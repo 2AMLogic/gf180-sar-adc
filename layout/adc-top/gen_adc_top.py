@@ -187,8 +187,11 @@ RING_STRAP_VIA_INSET = 2000
 #: issue #356 the rings are `Pplus`-marked and routed, so the pinned
 #: extraction deck's own `tap_pplus` derivation claims them and
 #: `connect_global` merges its synthesized `vsubs` global into the drawn
-#: `vss` net. The stand-alone comparator cell draws no ring and still reports
-#: `vsubs` -- see `lib/netlist.SUBSTRATE_NET`.
+#: `vss` net. The stand-alone comparator cell draws no ring and reports
+#: `vss` all the same: since DR-0049 its own `Pplus` tie strip is routed to
+#: its labelled `vss` trunk, so `gen_comparator.build` passes `"vss"` too.
+#: A ring is only one way to provide the tie -- see
+#: `lib/netlist.SUBSTRATE_NET`.
 SUBSTRATE_TIE_NET = "vss"
 #: Analog-to-digital separation: the plan (Sec 2.4/3) asks for the guard
 #: ring to occupy the boundary between the analog core and the SAR-logic
@@ -1055,10 +1058,11 @@ def build(
         if len(ordered) != len(side):
             raise RuntimeError(f"weight ordering dropped devices on side {tag}")
         cell = layout.create_cell(f"ADC_DECODE_BANK_{tag.upper()}")
-        # One placement group -- and therefore one Nwell island and one
-        # (unnamed) PMOS-body net -- per weighted CDAC cell, so each cell's
-        # seven internal nets stay local in X and the channel packs. See
-        # lib/place.draw_devices.
+        # One placement group per weighted CDAC cell keeps its seven
+        # internal nets local in X so the channel packs. Each cell's PMOS
+        # devices share one Nwell island. Its n+ tap routes to the `vdd`
+        # trunk, so every PMOS body in the bank extracts on `vdd`.
+        # See lib/place.draw_devices.
         cell_groups = [
             (
                 f"nw_{tag}{weight}",
@@ -1765,11 +1769,6 @@ def write_reference(path: str, info: dict, cell_name: str, key: str) -> None:
         "* Deliberate, documented differences from the schematic, each forced by",
         "* `klt extract`'s gf180mcu ExtractionDeck and restated in",
         "* layout/adc-top/README.md:",
-        "*   - NMOS bodies are on the deck's `vsubs` global (no tap layer);",
-        "*   - PMOS bodies are on their own Nwell island's net -- one island per",
-        "*     placed CDAC cell, one per top-plate switch side, and one per",
-        "*     comparator group -- not on `vdd`: the deck never connects `nwell`",
-        "*     to `contact`;",
         "*   - the CDAC arrays' capacitors are stated as the layout DRAWS them,",
         f"*     not as the schematic writes them: {info['cap_count']} unit-size",
         "*     `cap_mim_2f0_m4m5_noshield` devices (512 real positions per side",
@@ -1854,16 +1853,32 @@ def write_request(path: str, cell_name: str, key: str) -> None:
     )
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--outdir", default=HERE)
-    args = parser.parse_args()
+def emit_deliverables(
+    netlist_path: str, outdir: str, *, expected_mos: int = 368
+) -> dict:
+    """Build and write the two-stream deliverable set from `netlist_path`.
 
-    design = nl.design_dir(HERE)
-    subckts = nl.parse(os.path.join(design, "adc-top", "adc_top.spice"))
+    For each of `adc_top` (the stream whose LVS target is exactly
+    `netlist_path`) and `adc_block` (the same block with the comparator from
+    `design/comparator/comparator.spice` assembled in), this draws the
+    layout, asserts its dbu, on-grid geometry and exact contacts, and writes
+    `{key}.gds`, `{key}.ref.spice` and `{key}.lvs.json` into `outdir`.
+
+    ONE loop for this module's `main()` and both `candidates/` generators
+    (issue #1111): three copies had drifted -- the acquisition-leg candidate
+    shipped without the two geometry assertions, and the bank-fold candidate
+    wrote `area.json` once per stream.
+
+    `expected_mos` is the transistor count `build` asserts: the ratified 368,
+    or a candidate netlist's own count.
+
+    Returns the `adc_block` `info` dict (`build`'s tally), so the caller
+    writes its `area.json` from the stream that has the comparator.
+    """
+    subckts = nl.parse(netlist_path)
     block_subckt(subckts)
     comparator_subckts = nl.parse(
-        os.path.join(design, "comparator", "comparator.spice")
+        os.path.join(nl.design_dir(HERE), "comparator", "comparator.spice")
     )
 
     tally_info = None
@@ -1871,15 +1886,17 @@ def main() -> None:
         ("adc_top", CELL_NAME, None),
         ("adc_block", BLOCK_CELL_NAME, comparator_subckts),
     ):
-        layout, info = build(subckts, cmp_subckts, cell_name=cell_name)
+        layout, info = build(
+            subckts, cmp_subckts, cell_name=cell_name, expected_mos=expected_mos
+        )
         assert layout.dbu == geo.DBU_UM, f"dbu drifted to {layout.dbu}"
         geo.assert_on_grid(layout)
         geo.assert_contacts_exact(layout)
-        layout.write(os.path.join(args.outdir, f"{key}.gds"), geo.save_options())
+        layout.write(os.path.join(outdir, f"{key}.gds"), geo.save_options())
         write_reference(
-            os.path.join(args.outdir, f"{key}.ref.spice"), info, cell_name, key
+            os.path.join(outdir, f"{key}.ref.spice"), info, cell_name, key
         )
-        write_request(os.path.join(args.outdir, f"{key}.lvs.json"), cell_name, key)
+        write_request(os.path.join(outdir, f"{key}.lvs.json"), cell_name, key)
         box = layout.cell(cell_name).bbox()
         print(
             f"wrote {key}.gds  transistors={info['transistor_count']}  "
@@ -1888,6 +1905,18 @@ def main() -> None:
             f"= {geo.area_um2(box) / 1e6:.5f} mm^2"
         )
         tally_info = info
+    return tally_info
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--outdir", default=HERE)
+    args = parser.parse_args()
+
+    design = nl.design_dir(HERE)
+    tally_info = emit_deliverables(
+        os.path.join(design, "adc-top", "adc_top.spice"), args.outdir
+    )
 
     # Per-weight unit-position census, so the tiling is auditable without
     # re-running the generator.

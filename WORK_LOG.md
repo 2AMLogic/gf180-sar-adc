@@ -6,8 +6,56 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 
 - [2026-09](work_log/WORK_LOG_2026-09.md)
 
+### 2026-11-28
+
+- **PR #1026**: spec: ratify DR-0038 option 1 — offset graded as 3σ about the mean (#655)
+- **PR #1039**: fix: require two parsed draws for the Monte Carlo null control
+- **PR #1152**: refactor(flow): share one append-only record writer across drivers
+- **PR #1151**: refactor(signoff): share compound-citation traversal and check its shape from both sides
+- **PR #1150**: refactor(layout): share tap/tie strip drawing in geometry.draw_tap_strip
+- **PR #1147**: docs(sim): add dated erratum for the DR-0014 pair-5 first-attempt record
+- **PR #1145**: test(sim): add layout/ to sys.path in ToolchainRecordTests so it passes in isolation
+- **PR #1144**: refactor(harness): deduplicate timeout recording, provider lookup and klt CLI setup
+- **PR #1142**: refactor: share one conversion-chain emitter for the ex-tagged decks
+- **PR #1141**: fix(flow): report unreported STA slack as FAIL instead of crashing
+- **PR #1138**: refactor: share pinned toolchain and case-report writers in klt_env
+- **PR #1120**: fix(layout): drop stale body narrative from block-level LVS reference headers
+- **Issue #1036** (closed): mc_extracted_core: a one-draw null control is vacuous but passes
+- **Issue #1148** (closed): Share append-only record writing and klt sta request/verdict helpers in design/sar-logic/flow/flow_env.py
+- **Issue #1149** (closed): Share compound-citation traversal, structure checks, and JSON I/O helpers in signoff/run_signoff.py
+- **Issue #1143** (closed): check-main-clean.sh exits 3 on the untracked token-pool file .loom/account-ranking.codex (loom-managed .gitignore block lacks the pattern)
+- **Issue #1140** (closed): Requalification note 595 says record 20261020-231430-0bf0747 carries no measurement table; it carries a 27-row table
+- **Issue #1139** (closed): Share contacted tap/tie strip drawing in layout/adc-top/lib/geometry.py and filter uncontactable tie slivers
+- **Issue #1137** (closed): ToolchainRecordTests fails when run in isolation: relies on an earlier class for layout/ on sys.path
+- **Issue #1135** (closed): Share timeout point recording, fleet-provider lookup, and klt CLI setup in sim/harness/
+- **Issue #1134** (closed): Share conversion-chain and schematic-control assembly in gen_extracted_core_tb.py
+- **Issue #1133** (closed): Share klt.sta.request/1 builders and the corner-pass predicate in design/sar-logic/flow/flow_env.py
+- **Issue #1129** (closed): Share pinned toolchain provenance and case-report writers in layout/klt_env.py
+- **Issue #1117** (closed): Block-level LVS reference headers still claim PMOS bodies are off vdd and NMOS bodies on vsubs
+- **PR #1136**: fix(sim): reuse the shared corner-table reader in DR-0014 deltas
+- **Issue #1130** (closed): signoff: re-run the unclosed-file warning count on main once #1126 merges
+- **Issue #1127** (closed): Reuse the shared corner-table reader in DR-0014 requalification
+
 ### 2026-11-27
 
+- **PR #1131**: fix(signoff): wrap run_signoff.py's bare open() calls in with blocks
+- **PR #1126**: refactor(signoff): scope each --selftest overlay to its own temporary directory
+- **PR #1124**: docs(adc-top): correct generator prose on Nwell taps and the comparator's substrate tie
+- **Issue #1128** (closed): signoff: close the file handle in run_signoff.py's json.load(open(...)) sites
+- **Issue #1121** (closed): Release each signoff self-test scratch directory after its case finishes
+- **Issue #1119** (closed): Generator prose still says the stand-alone comparator keeps untapped bodies and unnamed PMOS-body nets
+- **PR #1125**: docs: drop stale stand-alone comparator claim from klayout-tools#555 known-limitations row
+- **Issue #1123** (closed): README known-limitations row still says the stand-alone comparator's body is unnamed
+- **PR #1118**: fix(layout): drop stale device narrative from leaf-cell LVS reference headers
+- **PR #1115**: refactor(adc-top): share one emit_deliverables loop across generators
+- **PR #1112**: refactor(sar-logic): STA drivers import datetime directly, not via synth_sar_ctrl
+- **PR #1107**: fix: isolate temporary specs for overlapping power checks
+- **Issue #1114** (closed): Remove stale device descriptions from generated leaf-cell LVS headers
+- **Issue #1111** (closed): Share the two-stream block emission loop between gen_adc_top.py and the two layout candidate generators
+- **Issue #1108** (closed): Drop stale synth_sar_ctrl imports from the SAR-logic STA drivers
+- **Issue #1106** (closed): Replace shared power-check scratch directory with a per-run temporary directory
+- **PR #1101**: refactor: share guard ring layer drawing
+- **Issue #1100** (closed): Share the layer, contact-array, and label drawing core between draw_guard_ring and draw_notched_guard_ring
 - **PR #1073**: evidence(sim,signoff): clean-tree switch-Ron retake, item 8 re-attest
 - **PR #1098**: refactor(layout): share the klt lvs request JSON writer in netlist.py
 - **PR #1095**: refactor(layout): share the extract verification core between proof cell and block checks
