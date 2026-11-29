@@ -69,7 +69,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import subprocess
 import sys
 import time
 
@@ -99,12 +98,16 @@ from klt_env import (  # noqa: E402  (import follows the sys.path setup above)
     control_cells,
     find_klayout_python,
     find_klt,
+    klt_version,
     load_manifest,
     record_id,
     reserve_record_slot,
+    run_generator_once,
+    run_klt_report,
     sha256,
     toolchain_record,
     verify_generators,
+    write_case_reports,
     write_record_text,
 )
 
@@ -115,13 +118,9 @@ from klt_env import (  # noqa: E402  (import follows the sys.path setup above)
 
 
 def regenerate(manifest: dict, python: str) -> None:
+    launched: set[str] = set()
     for cell in manifest["cells"]:
-        script = os.path.join(CELLS_DIR, cell["generator"])
-        proc = subprocess.run([python, script], capture_output=True, text=True)
-        if proc.returncode != 0:
-            raise ToolingError(
-                f"{cell['generator']} failed:\n{proc.stdout}{proc.stderr}"
-            )
+        run_generator_once(cell, CELLS_DIR, python, launched)
         print(f"  regenerated {cell['gds']}")
 
 
@@ -134,31 +133,15 @@ def run_cell(klt: str, gds_path: str, deck: str) -> tuple[dict, str, int]:
     across machines for no reason.
     """
     rel_path = os.path.relpath(gds_path, REPO_ROOT)
-    json_proc = subprocess.run(
-        [klt, "drc", rel_path, "--deck", deck, "--format", "json"],
-        capture_output=True,
-        text=True,
-        cwd=REPO_ROOT,
+    # Exit 3 is a valid report with violations.
+    return run_klt_report(
+        klt,
+        "drc",
+        (rel_path, "--deck", deck),
+        (0, 3),
+        label=gds_path,
+        repo_root=REPO_ROOT,
     )
-    # klt's documented exit codes for `drc`: 0 clean, 3 violations found,
-    # 1 an actual error. Only the last one means the tool could not answer.
-    if json_proc.returncode not in (0, 3):
-        raise ToolingError(
-            f"klt drc failed on {gds_path} (exit {json_proc.returncode}):\n"
-            f"{json_proc.stderr}"
-        )
-    try:
-        report = json.loads(json_proc.stdout)
-    except json.JSONDecodeError as exc:
-        raise ToolingError(f"klt drc emitted non-JSON for {gds_path}: {exc}") from exc
-
-    text_proc = subprocess.run(
-        [klt, "drc", rel_path, "--deck", deck, "--format", "text"],
-        capture_output=True,
-        text=True,
-        cwd=REPO_ROOT,
-    )
-    return report, text_proc.stdout, json_proc.returncode
 
 
 def check_cell(cell: dict, report: dict) -> list[str]:
@@ -206,17 +189,7 @@ def write_record(
     report_dir = reserve_record_slot(rec_id, REPORTS_DIR, RECORDS_DIR)
     record_path = os.path.join(RECORDS_DIR, f"{rec_id}.md")
 
-    for result in results:
-        base = os.path.join(report_dir, result["name"])
-        with open(f"{base}.drc.json", "w", encoding="utf-8") as fh:
-            json.dump(result["report"], fh, indent=2)
-            fh.write("\n")
-        with open(f"{base}.drc.txt", "w", encoding="utf-8") as fh:
-            fh.write(result["text"])
-
-    with open(os.path.join(report_dir, "toolchain.json"), "w", encoding="utf-8") as fh:
-        json.dump(toolchain, fh, indent=2)
-        fh.write("\n")
+    write_case_reports(report_dir, "drc", results, toolchain)
 
     lines = [
         f"# DRC record {rec_id}",
@@ -365,25 +338,21 @@ def main() -> int:
         pin = toolchain_pin.load_toolchain_pin()
         klt = find_klt()
         check_klt_capabilities(klt, pin)
-        klt_version = subprocess.run(
-            [klt, "--version"], capture_output=True, text=True
-        ).stdout.strip()
+        version = klt_version(klt)
 
         if args.regen:
             print("regenerating proof cells:")
             regenerate(manifest, find_klayout_python())
 
         toolchain = (
-            None
-            if args.check
-            else toolchain_record(klt, pin, REPO_ROOT, klt_version)
+            None if args.check else toolchain_record(klt, pin, REPO_ROOT, version)
         )
 
         results = []
         overall_ok = True
         deck = manifest["deck"]
 
-        print(f"deck: {deck}   klt: {klt_version or 'unknown'}")
+        print(f"deck: {deck}   klt: {version}")
         for cell in manifest["cells"]:
             gds_path = os.path.join(CELLS_DIR, cell["gds"])
             if not os.path.exists(gds_path):

@@ -146,7 +146,7 @@
       }
     },
     "4.analog": {
-      "file": "layout/lvs/reports/20261121-133215-c352caca/adc_block.lvs.json",
+      "file": "layout/lvs/reports/20261127-223321-a7958c95/adc_block.lvs.json",
       "manifest_pins": "sha256:1ce6b978e06b6ec7d13b64a3ee2ecfd9f5e09f66b05f326fa3a8a82d522e69d5",
       "manifest_pin_note": null,
       "note": [
@@ -200,13 +200,13 @@
         "top": "ADC_BLOCK",
         "mismatch_count": 0,
         "environment.layout_sha256": "1ce6b978e06b6ec7d13b64a3ee2ecfd9f5e09f66b05f326fa3a8a82d522e69d5",
-        "environment.reference_sha256": "d4007d88a86381f7f16a56c0279fb447dfe0c9dab808827f1258bf9464a6ca4b",
+        "environment.reference_sha256": "004f38dcb8b007efc98118505fbf213b4b3d710d3589a144ad897d7c5ac0b91c",
         "provenance.input.content_hash": "sha256:1ce6b978e06b6ec7d13b64a3ee2ecfd9f5e09f66b05f326fa3a8a82d522e69d5",
         "provenance.input.role": "netlist"
       },
       "artifacts": {
         "layout/adc-top/adc_block.spice": "sha256:1ce6b978e06b6ec7d13b64a3ee2ecfd9f5e09f66b05f326fa3a8a82d522e69d5",
-        "layout/adc-top/adc_block.ref.spice": "sha256:d4007d88a86381f7f16a56c0279fb447dfe0c9dab808827f1258bf9464a6ca4b"
+        "layout/adc-top/adc_block.ref.spice": "sha256:004f38dcb8b007efc98118505fbf213b4b3d710d3589a144ad897d7c5ac0b91c"
       }
     },
     "4.digital": {
@@ -403,7 +403,7 @@
         },
         {
           "role": "lvs",
-          "file": "layout/lvs/reports/20261121-133215-c352caca/adc_block.lvs.json",
+          "file": "layout/lvs/reports/20261127-223321-a7958c95/adc_block.lvs.json",
           "manifest_pins": "sha256:1ce6b978e06b6ec7d13b64a3ee2ecfd9f5e09f66b05f326fa3a8a82d522e69d5",
           "manifest_pin_note": [
             "SAME REPORT, SAME REASON 4.analog's `manifest_pins` is null -- see",
@@ -426,11 +426,11 @@
             "top": "ADC_BLOCK",
             "mismatch_count": 0,
             "environment.layout_sha256": "1ce6b978e06b6ec7d13b64a3ee2ecfd9f5e09f66b05f326fa3a8a82d522e69d5",
-            "environment.reference_sha256": "d4007d88a86381f7f16a56c0279fb447dfe0c9dab808827f1258bf9464a6ca4b"
+            "environment.reference_sha256": "004f38dcb8b007efc98118505fbf213b4b3d710d3589a144ad897d7c5ac0b91c"
           },
           "artifacts": {
             "layout/adc-top/adc_block.spice": "sha256:1ce6b978e06b6ec7d13b64a3ee2ecfd9f5e09f66b05f326fa3a8a82d522e69d5",
-            "layout/adc-top/adc_block.ref.spice": "sha256:d4007d88a86381f7f16a56c0279fb447dfe0c9dab808827f1258bf9464a6ca4b"
+            "layout/adc-top/adc_block.ref.spice": "sha256:004f38dcb8b007efc98118505fbf213b4b3d710d3589a144ad897d7c5ac0b91c"
           }
         }
       ]
@@ -705,7 +705,7 @@
     },
     "8.analog": {
       "file": "signoff/evidence/characterization-summary.analog.json",
-      "manifest_pins": "sha256:339de590d6b6a18015ef9467f7066686b6c33d2ea64cf1cf9065fa831dea4018",
+      "manifest_pins": "sha256:9730f97ad7966c0e0a5d491c5e1a1e17d47446c6322e80d0b830f5d1e3ec2fe8",
       "manifest_pin_note": null,
       "note": [
         "T1 item 8 (Characterization report), ANALOG partition. Issue #339.",
@@ -749,15 +749,15 @@
         "source": "sim/characterization-summary.md",
         "assertion.partition": "analog",
         "assertion.reread_commit": "93ddfe3",
-        "provenance.input.content_hash": "sha256:339de590d6b6a18015ef9467f7066686b6c33d2ea64cf1cf9065fa831dea4018"
+        "provenance.input.content_hash": "sha256:9730f97ad7966c0e0a5d491c5e1a1e17d47446c6322e80d0b830f5d1e3ec2fe8"
       },
       "artifacts": {
-        "sim/characterization-summary.md": "sha256:339de590d6b6a18015ef9467f7066686b6c33d2ea64cf1cf9065fa831dea4018"
+        "sim/characterization-summary.md": "sha256:9730f97ad7966c0e0a5d491c5e1a1e17d47446c6322e80d0b830f5d1e3ec2fe8"
       }
     },
     "8.digital": {
       "file": "signoff/evidence/characterization-summary.digital.json",
-      "manifest_pins": "sha256:339de590d6b6a18015ef9467f7066686b6c33d2ea64cf1cf9065fa831dea4018",
+      "manifest_pins": "sha256:9730f97ad7966c0e0a5d491c5e1a1e17d47446c6322e80d0b830f5d1e3ec2fe8",
       "manifest_pin_note": null,
       "note": [
         "T1 item 8 (Characterization report), DIGITAL partition. Issue #339.",
@@ -799,15 +799,15 @@
         "source": "sim/characterization-summary.md",
         "assertion.partition": "digital",
         "assertion.reread_commit": "93ddfe3",
-        "provenance.input.content_hash": "sha256:339de590d6b6a18015ef9467f7066686b6c33d2ea64cf1cf9065fa831dea4018"
+        "provenance.input.content_hash": "sha256:9730f97ad7966c0e0a5d491c5e1a1e17d47446c6322e80d0b830f5d1e3ec2fe8"
       },
       "artifacts": {
-        "sim/characterization-summary.md": "sha256:339de590d6b6a18015ef9467f7066686b6c33d2ea64cf1cf9065fa831dea4018"
+        "sim/characterization-summary.md": "sha256:9730f97ad7966c0e0a5d491c5e1a1e17d47446c6322e80d0b830f5d1e3ec2fe8"
       }
     },
     "9.analog": {
       "file": "signoff/testbench-inventory.analog.envelope.json",
-      "manifest_pins": "sha256:4044a1d211a4e480ab0b0b022b0420f28a15fc44933b03243acdecf53b487078",
+      "manifest_pins": "sha256:5b32c33704861618a68273a27f818e00fcb909b1eb9edba40a83faadbd0686d8",
       "manifest_pin_note": null,
       "note": [
         "T1 item 9 (Testbenches shipped), ANALOG partition. Issue #561.",
@@ -821,12 +821,12 @@
         "t1_item": 9,
         "source": "signoff/testbench-inventory.analog.json",
         "attestation.producer": "klt signoff --attest",
-        "attestation.check_count": 156,
-        "attestation.passed_count": 156,
-        "provenance.input.content_hash": "sha256:4044a1d211a4e480ab0b0b022b0420f28a15fc44933b03243acdecf53b487078"
+        "attestation.check_count": 157,
+        "attestation.passed_count": 157,
+        "provenance.input.content_hash": "sha256:5b32c33704861618a68273a27f818e00fcb909b1eb9edba40a83faadbd0686d8"
       },
       "artifacts": {
-        "signoff/testbench-inventory.analog.json": "sha256:4044a1d211a4e480ab0b0b022b0420f28a15fc44933b03243acdecf53b487078",
+        "signoff/testbench-inventory.analog.json": "sha256:5b32c33704861618a68273a27f818e00fcb909b1eb9edba40a83faadbd0686d8",
         "sim/acq-leg-width-sweep/analyze_width_sweep.py": "sha256:a2675bab61f653c1bb05a664b74faab4bba773fa44c16b5404a78f1e5ec99881",
         "sim/acq-leg-width-sweep/run_sweep.sh": "sha256:a99cf016f10b81bdbadfcdabd18365d5749434738882dfbd92de2d13c6c34f4f",
         "sim/acq-leg-width-sweep/testbench/tb.json": "sha256:bf9ce5af2ea561aea38e3db14c407dd570650e43d641a3896ed73c70e4ab4713",
@@ -903,7 +903,7 @@
         "sim/adc-offset-mc/testbench/tb_adc_offset_screen.spice": "sha256:563cd954565f5f3068e7d22a6225f36e5294e928623ea9f9c4347a0aac827b34",
         "sim/adc-offset-mc/testbench/tb_adc_offset_screen_null.spice": "sha256:d0bb43d952bd21c9f66053db66ae1db2fdbe1560b1b1ebecf5574af756da36ba",
         "sim/adc-power/testbench/tb.json": "sha256:ebd5850b1774c5955d6d4acd7ad5b75ed679a9ca230d729af24c6db3f15e5b0b",
-        "sim/adc-power/testbench/tb_adc_power.spice": "sha256:25a6ada17928f6e3701ec6cd896271815d149e28a346612a252e5bb98dd5f142",
+        "sim/adc-power/testbench/tb_adc_power.spice": "sha256:84cef64c2c1375c3ea3ec4bc0fc613b7ea9b0c83821ba710e3c8db593931d635",
         "sim/adc-power/testbench/tb_adc_power_extracted.spice": "sha256:2d41e5b1a56572bcd7fe91e13b3215961f50fc75594b30e773d91abcc29d3320",
         "sim/adc-rail-current/testbench/tb.json": "sha256:c2fde52f79b61971d36161b743259c25ce771669d9e5009e7726074af8f7178d",
         "sim/cdac-bit-settling/testbench/tb.json": "sha256:103e258a89049905b0e7e2f900047c39d70c56abfc6e1da3a41007768bb921c0",
@@ -912,9 +912,9 @@
         "sim/comparator-kickback/testbench/tb.json": "sha256:f2b2a1a379e6e35c4cebc5365434aa7c7d858350f14703bca116ea17600f90f4",
         "sim/comparator-kickback/testbench/tb_kickback.spice": "sha256:d298cecec278a1e7ad8261b89be79874db4fd118b90fb54c224acaca1e85e759",
         "sim/comparator-offset-gof/testbench/analyze_gof.py": "sha256:8e95faaeec8ef205134149595420fb7f0ca0ef5e0a701263efbfb0d1f8e4eddc",
-        "sim/comparator-offset-gof/testbench/tb.json": "sha256:b4a6a849b0ae2420fd4ba355fcbbc4d2be12d59db2fec30798b1facce37fe7ce",
+        "sim/comparator-offset-gof/testbench/tb.json": "sha256:f242e3176cc7dfbf482b8974015188b35d17bbed17304e11df63a21572a24321",
         "sim/comparator-offset-gof/testbench/tb_offset_gof.spice": "sha256:890a05fc6deaeb90d4264d5946e2c8941299c266a98632e197715654f24eb2c3",
-        "sim/comparator-offset-mc/testbench/tb.json": "sha256:b270b8867bd4ab3c558101691937a81b84e927975c1c40bd3ad83c4ab7910662",
+        "sim/comparator-offset-mc/testbench/tb.json": "sha256:a65681afd71d0d2c950b47458bfa472057b42887e6cb8ca026f2ddda0f7f79f2",
         "sim/comparator-offset-mc/testbench/tb_offset_mc.spice": "sha256:6e35348539e0f628934d8bb67f64f07b0689e3f281b7a0e0189340fe1b5054bf",
         "sim/comparator-offset/testbench/tb.json": "sha256:911b1ed0fb84d03ea25f32613251bb0b23f116524cdbabbd97d45f98cbbe6064",
         "sim/comparator-offset/testbench/tb_offset.spice": "sha256:acf463e5b2600866e783a69fc6a138b88243c1e8be4a68e4065f545063682985",
@@ -924,13 +924,13 @@
         "sim/comparator-preamp-noise/testbench/tb_preamp_noise.spice": "sha256:3e9eabc65d219f7794247688dcfbbc729388c6913602a5f7b98cdc34980b7784",
         "sim/comparator-regeneration/testbench/tb.json": "sha256:c1d63f784e01fbba2d2735734af0d8e825b40d414e8c9d76e3ec895148e38564",
         "sim/comparator-regeneration/testbench/tb_regeneration.spice": "sha256:eecef618bfaea9019aceaa4661bf4d8b450f3f66adcd3311cf64b8be4e000ad9",
-        "sim/device-cdac-cap/testbench/tb.json": "sha256:9ec216c9a3f6411c887cd9d7aa8fff1bbd0d444cdc548057817ea94af00b5756",
+        "sim/device-cdac-cap/testbench/tb.json": "sha256:17462e76db6e2f397135393548c098aa58d6e84aab9b5ce870844f5fab6af567",
         "sim/device-cdac-cap/testbench/tb_cdac_cap.spice": "sha256:7b7f11da23c7ab7276ea6e94b9ed75070c7a61808f4456ed900c1ad02fb51460",
-        "sim/device-comparator-flicker-noise/testbench/tb.json": "sha256:63b2cbb99cc5e1242a4ca083945383a8c6b29ae289a187a02afcc9e24fad2767",
+        "sim/device-comparator-flicker-noise/testbench/tb.json": "sha256:9230d2ec2abfb929aeae3ec149750f24c5a012eaec614514a39a1a797efdd512",
         "sim/device-comparator-flicker-noise/testbench/tb_flicker.spice": "sha256:428b8e05b04f6371752e150fcaf414dd22e553d0af00af7f98a9d0ebea46910c",
         "sim/device-comparator-gm-id/testbench/tb.json": "sha256:ae101624f33b3c8d91d429d2fe54fafba9e9367793b5f5518a6981ff72304ef3",
         "sim/device-comparator-gm-id/testbench/tb_gm_id.spice": "sha256:a4a1d142d14c05baeec2c8de05f27dce8181df3c05153da9c844faf88a76d121",
-        "sim/device-mismatch-mc/testbench/tb.json": "sha256:0c6df6936b9bd4af90310e90105bf2fae4a3e0cd12aaf19eb8fa8feabf97e7d1",
+        "sim/device-mismatch-mc/testbench/tb.json": "sha256:a3f1e84aa39c08a61cacedc992ff3a35890735563959538111468aa3e768e2ce",
         "sim/device-mismatch-mc/testbench/tb_mismatch_mc.spice": "sha256:42b4781c63046a2ae4e07081c590c30ffdebec83179e52c9721efd8ebc1360e8",
         "sim/device-switch-charge-injection/testbench/tb.json": "sha256:02f2c75b4e704b558734745c63fcfc3d490fae3b80f8a290f1cb14efc2ac7055",
         "sim/device-switch-charge-injection/testbench/tb_switch_chinj.spice": "sha256:7e99b2dfe2a13ce0391f07468b9629c25abb77739ccb8c4e2a6fa76199cf389b",
@@ -957,6 +957,7 @@
         "sim/timing-budget-closure/testbench/tb.json": "sha256:8da41b0fb076c4cdd2b476df9a290da8ca89ac146383ed99cfe1c9f8ccb5d5c4",
         "sim/timing-budget-closure/testbench/tb_timing_budget_closure.spice": "sha256:682998a31071d20b8b290e5fb5f15881eb2e33e09639b440fa1c79ab57689a79",
         "sim/timing-budget-closure/testbench/tb_timing_budget_closure_extracted.spice": "sha256:a23c441923d2be8b4ada3b02fac8bfd1c6202c4bcd06341b7ea1086f316c24a5",
+        "sim/tools/corner_table.py": "sha256:a3745b2ee132505d5e963a8d23023f0238bd07124c70632cc4978e424ef5ee37",
         "sim/top-plate-cpar/testbench/tb.json": "sha256:1f20756913def202b31476ed40f5b72ccf237093e0dbffe23616c260b39a29b1",
         "sim/top-plate-cpar/testbench/tb_cpar_acq2.068.spice": "sha256:0bb9a5f5b8fa7dcf32dfb056e79912a9dc7972b10e2ce73992e3b801a877a0bf",
         "sim/top-plate-cpar/testbench/tb_top_plate_cpar.spice": "sha256:8dfc5757fcf725c91eddf12f3861c26370b7400b82a63b8de3d8470029b582f4",
@@ -967,7 +968,7 @@
         "sim/vcm-drive-impedance/gen_vcm_variant.py": "sha256:66f15c2f5be8eba91bf997b6b188667fbeff88ffd2ac062f41e55467f8423b4e",
         "sim/vcm-drive-impedance/run_sweep.sh": "sha256:fa3c21b23830ee66f8cbd7b3cebf7f38e50afcb813515a76218a3f7f1a4422b0",
         "sim/vcm-drive-impedance/testbench/tb.json": "sha256:c98be770b6b77c66d7582309727e56cbb8ce538a5989b2cdcfb4c706ca4eef4f",
-        "sim/vcm-full-pvt/compare_vcm.py": "sha256:de4298f1e709ac81a6674bb6f660cb03f3d2329cf3d53c7a7f0db757a8ea4fac",
+        "sim/vcm-full-pvt/compare_vcm.py": "sha256:96e050a82dabb7e2a5a7e1f50420780202b6f7d9846a5014b1fe9cc7ffb8a5bc",
         "sim/vcm-full-pvt/run_full_pvt.sh": "sha256:96313aba7ea27be0a95fd7e49f93a672784a24e74bacfba288e54188921e9b6b",
         "sim/vdd-drive-impedance/gen_vdd_variant.py": "sha256:52ed5f847d1db31287726ed2e337798b300e4a9d9fa503b6f38203a23c67c9d2",
         "sim/vdd-full-pvt/compare_vdd.py": "sha256:e089e0e937ae9268ed159dbb94746f4d1bfe906732771f25faf6b90e20edd2a2",
@@ -1106,7 +1107,7 @@
       },
       "artifacts": {
         "design/adc-top/adc_top.spice": "sha256:e06adc532c014f8f997b72a7736b7abc892b5e1328192872a47cc2fc7073d9ba",
-        "design/adc-top/gen_adc_top.py": "sha256:8d1bd03d32f11edf823a3f370391e4ab4131e5ca58ec58117bc6d4c09cdb3e13",
+        "design/adc-top/gen_adc_top.py": "sha256:b31d62fa7546e54e1079df4da059405b58a31e9df299ff6267a2ca1ee48f3379",
         "design/cdac/cdac_array.sch": "sha256:6c061cbc8c36d9e5cf6ddce37312703e5eb83b92415f73d6e8f7801c886d77e5",
         "design/comparator/comparator.sch": "sha256:3524074b3ea1a6d26453d0f600c49a29b7636d8305cf403a2eda5d435f44f89e",
         "design/comparator/comparator.spice": "sha256:e729c3f132cb38565013b7dd47eda3ddad757b030788fae255b298f2da5cd03e",
@@ -1139,7 +1140,7 @@
         "design/sar-logic/flow/sar_ctrl/netlist/sar_ctrl.mcu7t5v0.synth.v": "sha256:69d5e68d54947621d734c75a17e23d20905a869fee5c41d0967a34776bacad2a",
         "design/sar-logic/flow/sar_ctrl/netlist/sar_ctrl.mcu9t5v0.synth.v": "sha256:9ddf42ae7eec87e0ab36ef531a692a77d27f92fb060783841b44781a0d27eec8",
         "design/sar-logic/flow/synth_sar_ctrl.py": "sha256:4252629182fa43596c4bacb3114be0bbfb1f02191aa5f923d0b18f4b04a8d686",
-        "design/sar-logic/gen_sar_logic.py": "sha256:22568418de015cb591f24b5e5de171de473e917227b793ca239bea4545fffb88",
+        "design/sar-logic/gen_sar_logic.py": "sha256:d4d5fce07d70f4a80818676a87031cad1320e54ddd1fb0e3c2b61f3fb5e77752",
         "design/sar-logic/rtl/sar_ctrl.v": "sha256:3b6f34fe70cc2fd70d953125f2428a194e8ef8aed4e5f2ff9eeb6bd4fda83287",
         "design/sar-logic/sar_ctrl.spice": "sha256:ca7406eb3d4d43d4b9dda94a3a1109adde3b7e8250c4ed8c5b2e11cf48044681",
         "signoff/design-source/inventory.digital.json": "sha256:f760e57c45eac02ecca11cf80f81c778c63438214eb72c7f22eccbd709ec9da9"
@@ -1291,11 +1292,11 @@
     }
   },
   "report": {
-    "record_id": "20261126-042707-18a0f3e9",
-    "json": "signoff/reports/20261126-042707-18a0f3e9/signoff.json",
-    "text": "signoff/reports/20261126-042707-18a0f3e9/signoff.txt",
-    "sha256": "sha256:0fe8c96b7a779bd1ec20955ea8e1871ed157c843c1d83e8c475e0b9ee97bc801",
-    "text_sha256": "sha256:ec3f66c26387d39f2efeec7c25fb871869107924b61b88d709a9f97b79dc0688",
+    "record_id": "20261127-223437-7b3bbc42",
+    "json": "signoff/reports/20261127-223437-7b3bbc42/signoff.json",
+    "text": "signoff/reports/20261127-223437-7b3bbc42/signoff.txt",
+    "sha256": "sha256:24c267cbaf21483e25799293aea956772236b1a4276db23a09e16b4bdd65bc9b",
+    "text_sha256": "sha256:ab48be9e2f862bd6e856ec5c533706239f6cda3cc87e5f1aa80b57775894e238",
     "tier": null,
     "t1_item_count": 22,
     "t1_met_count": 19,

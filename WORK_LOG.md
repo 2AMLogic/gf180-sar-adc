@@ -6,8 +6,186 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 
 - [2026-09](work_log/WORK_LOG_2026-09.md)
 
+## Entries
+
+### 2026-11-29
+
+- **PR #1157**: docs: budget per-corner ADC offset decision runs
+- **PR #1153**: chore: resync installed Loom surfaces
+- **Issue #1032** (closed): sim/adc-offset-mc README 6.7 prerequisites budget only the screening stage, not the per-corner decision runs 6.3 now requires
+
+### 2026-11-28
+
+- **PR #1026**: spec: ratify DR-0038 option 1 — offset graded as 3σ about the mean (#655)
+- **PR #1039**: fix: require two parsed draws for the Monte Carlo null control
+- **PR #1152**: refactor(flow): share one append-only record writer across drivers
+- **PR #1151**: refactor(signoff): share compound-citation traversal and check its shape from both sides
+- **PR #1150**: refactor(layout): share tap/tie strip drawing in geometry.draw_tap_strip
+- **PR #1147**: docs(sim): add dated erratum for the DR-0014 pair-5 first-attempt record
+- **PR #1145**: test(sim): add layout/ to sys.path in ToolchainRecordTests so it passes in isolation
+- **PR #1144**: refactor(harness): deduplicate timeout recording, provider lookup and klt CLI setup
+- **PR #1142**: refactor: share one conversion-chain emitter for the ex-tagged decks
+- **PR #1141**: fix(flow): report unreported STA slack as FAIL instead of crashing
+- **PR #1138**: refactor: share pinned toolchain and case-report writers in klt_env
+- **PR #1120**: fix(layout): drop stale body narrative from block-level LVS reference headers
+- **Issue #1036** (closed): mc_extracted_core: a one-draw null control is vacuous but passes
+- **Issue #1148** (closed): Share append-only record writing and klt sta request/verdict helpers in design/sar-logic/flow/flow_env.py
+- **Issue #1149** (closed): Share compound-citation traversal, structure checks, and JSON I/O helpers in signoff/run_signoff.py
+- **Issue #1143** (closed): check-main-clean.sh exits 3 on the untracked token-pool file .loom/account-ranking.codex (loom-managed .gitignore block lacks the pattern)
+- **Issue #1140** (closed): Requalification note 595 says record 20261020-231430-0bf0747 carries no measurement table; it carries a 27-row table
+- **Issue #1139** (closed): Share contacted tap/tie strip drawing in layout/adc-top/lib/geometry.py and filter uncontactable tie slivers
+- **Issue #1137** (closed): ToolchainRecordTests fails when run in isolation: relies on an earlier class for layout/ on sys.path
+- **Issue #1135** (closed): Share timeout point recording, fleet-provider lookup, and klt CLI setup in sim/harness/
+- **Issue #1134** (closed): Share conversion-chain and schematic-control assembly in gen_extracted_core_tb.py
+- **Issue #1133** (closed): Share klt.sta.request/1 builders and the corner-pass predicate in design/sar-logic/flow/flow_env.py
+- **Issue #1129** (closed): Share pinned toolchain provenance and case-report writers in layout/klt_env.py
+- **Issue #1117** (closed): Block-level LVS reference headers still claim PMOS bodies are off vdd and NMOS bodies on vsubs
+- **PR #1136**: fix(sim): reuse the shared corner-table reader in DR-0014 deltas
+- **Issue #1130** (closed): signoff: re-run the unclosed-file warning count on main once #1126 merges
+- **Issue #1127** (closed): Reuse the shared corner-table reader in DR-0014 requalification
+
+### 2026-11-27
+
+- **PR #1131**: fix(signoff): wrap run_signoff.py's bare open() calls in with blocks
+- **PR #1126**: refactor(signoff): scope each --selftest overlay to its own temporary directory
+- **PR #1124**: docs(adc-top): correct generator prose on Nwell taps and the comparator's substrate tie
+- **Issue #1128** (closed): signoff: close the file handle in run_signoff.py's json.load(open(...)) sites
+- **Issue #1121** (closed): Release each signoff self-test scratch directory after its case finishes
+- **Issue #1119** (closed): Generator prose still says the stand-alone comparator keeps untapped bodies and unnamed PMOS-body nets
+- **PR #1125**: docs: drop stale stand-alone comparator claim from klayout-tools#555 known-limitations row
+- **Issue #1123** (closed): README known-limitations row still says the stand-alone comparator's body is unnamed
+- **PR #1118**: fix(layout): drop stale device narrative from leaf-cell LVS reference headers
+- **PR #1115**: refactor(adc-top): share one emit_deliverables loop across generators
+- **PR #1112**: refactor(sar-logic): STA drivers import datetime directly, not via synth_sar_ctrl
+- **PR #1107**: fix: isolate temporary specs for overlapping power checks
+- **Issue #1114** (closed): Remove stale device descriptions from generated leaf-cell LVS headers
+- **Issue #1111** (closed): Share the two-stream block emission loop between gen_adc_top.py and the two layout candidate generators
+- **Issue #1108** (closed): Drop stale synth_sar_ctrl imports from the SAR-logic STA drivers
+- **Issue #1106** (closed): Replace shared power-check scratch directory with a per-run temporary directory
+- **PR #1101**: refactor: share guard ring layer drawing
+- **Issue #1100** (closed): Share the layer, contact-array, and label drawing core between draw_guard_ring and draw_notched_guard_ring
+- **PR #1073**: evidence(sim,signoff): clean-tree switch-Ron retake, item 8 re-attest
+- **PR #1098**: refactor(layout): share the klt lvs request JSON writer in netlist.py
+- **PR #1095**: refactor(layout): share the extract verification core between proof cell and block checks
+- **PR #1097**: refactor(layout): launch each generator once per DRC/LVS --regen
+- **PR #1096**: refactor: reuse library_and_core in the three se-tagged generators
+- **PR #1093**: docs: point README scipy prerequisite at the recorded 1.17.0 floor
+- **Issue #1066** (closed): Re-take the governing extracted device-switch-ron record on a clean tree with installer provenance and repoint its summary citation
+- **Issue #1094** (closed): Share klt lvs request JSON emission in layout/adc-top/lib/netlist.py
+- **Issue #1092** (closed): Share the extraction and netlist verification core between run_extract and run_block_extract
+- **Issue #1087** (closed): Run each layout generator once per DRC or LVS regeneration
+- **Issue #1091** (closed): Reuse library_and_core in the extracted FFT, INL/DNL, and power deck generators
+- **Issue #1088** (closed): Remove the obsolete SciPy pin follow-up from the README prerequisites
+- **PR #1086**: fix(layout): fail fast on acq-leg candidate scales the DR-0050 fold cannot pair
+- **PR #1084**: fix: retry interrupted artifact downloads from byte zero
+- **PR #1085**: feat(sim): enable batch deck transport for comparator offset sampling
+- **PR #1083**: refactor(layout): share corridor checks and drawing for Poly2 and Metal2 stitches
+- **PR #1075**: fix: retry artifact-broker 429s and report verify progress
+- **PR #1081**: refactor: tie the decode banks' shared nets through geo.stitch
+- **Issue #1080** (closed): acq-leg layout candidates at the six sweep scales no longer build since the DR-0050 fold
+- **Issue #1074** (closed): check_artifact_manifests.py verify ends the whole sweep on one stalled presigned GET (600 s), with no transfer retry
+- **Issue #1076** (closed): Share the corridor check and strap drawing core between geometry.stitch and geometry.stitch_metal2
+- **Issue #1071** (closed): Use the checked Poly2 stitch for the five decode-bank connections
+- **PR #1078**: refactor(sim): share one klt sim invocation between corner and deck submits
+- **Issue #1070** (closed): Share the single-request klt sim invocation between corner and deck submissions
+
+### 2026-11-26
+
+- **PR #1068**: feat(sim): record the PDK installer in records; re-run device grids with it
+- **Issue #599** (closed): Re-qualify device-* characterization records under open_pdks f6eeac7 (part of #593)
+- **PR #1052**: feat(sim): klt deck transport; re-qualify last device decks on f6eeac7
+- **PR #1063**: refactor: bind SAR controller bench nets by port name
+- **PR #1060**: fix: probe host ngspice only for local simulations
+- **Issue #1061** (closed): Bind SAR controller instance ports by name in all three bench generators
+- **Issue #1057** (closed): Probe host ngspice only when the simulation harness selects local execution
+- **PR #1056**: fix(sim): preserve later measurements after multiline corner errors
+- **PR #1059**: docs(parasitics): say which resistor side the ideal shadow reads
+- **PR #1054**: docs: call the parasitics ideal-shadow reference shared, not copied
+- **PR #1055**: fix: assert sorted comparator device inventories are equal in schematic test
+- **PR #1045**: refactor: define the ideal-shadow sources once for both ADC benches
+- **PR #1049**: fix(loom): stream config tiers to jq over stdin
+- **PR #1047**: fix: teach _wire_pin() the XCMP_pon/XCMP_pop load-pin spelling
+- **PR #1041**: refactor: share klt reports, version probes, and LVS extraction
+- **PR #1042**: fix: take the power deck's conversion count from PWR_CONV_PER_LEVEL
+- **PR #1040**: test: detect copied voltage matchers in extracted decks
+- **PR #1033**: refactor: share one node-voltage matcher between the harness and extracted decks
+- **Issue #1053** (closed): Share the corner-table reader so multiline errors do not truncate simulation comparisons
+- **Issue #1058** (closed): Clarify which side of the input resistors the extracted ideal shadow reads
+- **Issue #1046** (closed): docs: five parasitics prose sites still call the ideal-shadow reference a verbatim copy
+- **Issue #1051** (closed): Compare sorted comparator device inventories directly to catch unequal copy counts
+- **Issue #1043** (closed): Share the ideal DAC reference between schematic and extracted ADC benches
+- **Issue #1048** (closed): tooling: create-pr.sh exits 126 on the dispatch host: the config merge hands jq a defaults tier larger than the argv limit
+- **Issue #1044** (closed): layout: gen_extracted_core_tb cannot wire ADC_BLOCK: the extractor now names the comparator load pins XCMP_pon/XCMP_pop, _wire_pin() only knows XCMP.pon/XCMP.pop
+- **Issue #1038** (closed): Consolidate open-coded klt report, version, and extract calls in DRC/LVS runners onto klt_env
+- **Issue #1031** (closed): Derive the ADC power deck's conversion count from its timing constant
+- **Issue #1035** (closed): Make the extracted-deck matcher regression test catch an identical private copy
+- **Issue #1027** (closed): Share waveform reference parsing so extracted decks retain numeric nodes
+- **PR #1034**: fix: require a varying mismatch-on population in the MC null control
+- **PR #1025**: docs: shorten acq-leg generator docstring, retire stale 296-device claim
+- **PR #1023**: test(sim): check ADC_TGATE FET terminals by leg-set membership
+- **PR #1022**: refactor: share staircase stimuli across schematic and extracted ADC benches
+- **PR #1021**: fix: pass sta_rid in dropped-prose gate render test helper
+- **PR #1017**: fix: validate SAR controller extract and LVS reports before writing
+- **PR #1014**: fix: reuse the characterization-summary table parser in the README status check
+- **Issue #1029** (closed): Reject two frozen populations in the extracted-core Monte Carlo null control
+- **Issue #1024** (closed): Shorten the acquisition-leg generator docstring and retire its 296-device claim
+- **Issue #1020** (closed): Check ADC_TGATE source and drain nodes directly against extracted resistor legs
+- **Issue #1019** (closed): Share INL/DNL and power staircase stimuli between schematic and extracted decks
+- **Issue #1018** (closed): Fix red main CI: pass required sta_rid in test_run_functional_gate_dropped_prose._render()
+- **Issue #1016** (closed): Consolidate open-coded klt extract/lvs calls and remove dead leftovers in run_sar_ctrl_lvs.py
+- **Issue #1013** (closed): Reuse the characterization table parser in the README status check
+- **Issue #1012** (closed): Fix missing sta_rid in four nightly stage 1 gate-render tests
+
+### 2026-11-24
+
+- **PR #991**: fix: derive gate-record ifnone drop prose from corner evidence
+- **PR #972**: refactor(lvs): consolidate the three klt extract calls into one ToolingError-raising helper
+- **PR #1010**: fix(sim): drop stale ENOB figure from adc-enob-fft manifest note
+- **PR #1011**: test: assert --check skips record-only probes in all four layout runners
+- **PR #1003**: docs: update DR-0015 citation to renamed adc-top README heading
+- **PR #1009**: docs: make stale comparator-cell plural singular in friction table
+- **Issue #988** (closed): Gate replay record still reports 20 ifnone drops per corner when its evidence counts differ
+- **Issue #968** (closed): Consolidate three klt extract calls in the LVS runner so malformed JSON gets one tooling error
+- **Issue #996** (closed): sim/adc-enob-fft: testbench manifest note hard-codes a stale '8.005 bits worst' ENOB figure into every minted record
+- **Issue #1007** (closed): No test asserts the --check guard on record-only probes in the four layout runners
+- **Issue #998** (closed): DR-0015 cites a layout README section title that no longer exists ("why there are two comparator cells")
+- **Issue #1008** (closed): One stale 'comparator cells' plural left at layout/adc-top/README.md:1362
+
 ### 2026-11-23
 
+- **PR #1006**: docs: make comparator prose singular after the nores removal
+- **PR #1004**: perf: skip record-only git probes in ERC and power --check
+- **PR #1005**: evidence(sim): re-qualify switch-leakage and switch-ron schematic under pinned PDK
+- **PR #1001**: refactor: share toolchain provenance and skip it in DRC/LVS --check
+- **PR #997**: refactor: remove the redundant comparator_nores layout variant
+- **PR #978**: evidence(sim,layout): fold-stream campaign re-takes (INL/DNL, ENOB/FFT, settling, switch-ron, block PEX) + disjoint-convention economy re-take
+- **PR #995**: test: assert guard capacitor tracks the settle delay
+- **PR #984**: Compute the SAR guard capacitor from the documented settle delay
+- **PR #992**: test: pin rendered klt toolchain quotes to flow toolchain.json
+- **PR #979**: chore(design): drop dead TRACK_SW_* constants and fix stale adc_tgate_dum comments
+- **PR #980**: feat: clean-tree SDF/gate-level replay pair and working --sta-rid for 7.digital
+- **PR #994**: test: pin the SPEF record's layout toolchain quote to layout/toolchain.json
+- **PR #986**: test: add render tests for the SDF-mint and gate-replay evidence drivers
+- **PR #987**: refactor: remove sim-harness's 15 unused CLI evidence-override flags; statistical_convention moves to the manifest route
+- **PR #975**: refactor: remove always-empty merges plumbing from LVS reference generators
+- **PR #983**: docs(adc-power): quantify mid-code power sensitivity to ngspice
+- **PR #985**: refactor(sar-logic): dedupe the ngspice probe harness into probe_common
+- **Issue #1000** (closed): Three stale 'comparator cells' plurals left by the comparator_nores removal (#774 / PR #997)
+- **Issue #1002** (closed): ERC and power runners still build their toolchain record during --check
+- **Issue #999** (closed): Skip record-only toolchain probes in DRC and LVS --check runs
+- **Issue #774** (closed): Remove comparator_nores layout variant: its LVS reference is a strict subset of the full comparator case
+- **Issue #940** (closed): layout: adopt the decode-bank shared-S/D fold (bank-fold-2x) -- PEX, power re-baseline and campaign re-takes
+- **Issue #989** (closed): Lock the SAR guard capacitor's derivation with a generator test
+- **Issue #981** (closed): Derive the SAR code-settling capacitor from the documented guard delay
+- **Issue #990** (closed): Record prose hardcodes the klt toolchain pin (`0.8.0`) with no test pinning it to toolchain.json
+- **Issue #769** (closed): Remove three unused TRACK_SW constants and correct the adc_tgate_dum source comments
+- **Issue #949** (closed): Clean-tree re-run of the SDF/gate-level drivers, and wire or drop run_functional_gate.py --sta-rid
+- **Issue #993** (closed): Pin the klayout-tools quote in sta_postroute_spef_record.py prose to layout/toolchain.json
+- **Issue #971** (closed): Render tests for the two #645 SDF/gate-level evidence drivers (sdf_sar_ctrl.py, run_functional_gate.py)
+- **Issue #810** (closed): Remove the sim-harness's 15 never-used CLI evidence-override flags: one of them is why Monte Carlo records print "not a distribution claim"
+- **Issue #776** (closed): Remove the always-empty merges plumbing from the LVS reference generators
+- **Issue #952** (closed): adc-power: the mid-code (f050) per-block power windows are engine-sensitive (ngspice 46 -> 47 moves p_total_f050 up to 8.5 % per corner; worst case unchanged)
+- **Issue #973** (closed): Consolidate duplicated ngspice probe harness across probe_cmp_convergence.py and probe_code_readout.py
 - **PR #977**: sim(adc-enob-fft): record erratum for #943 Sec 4 N=64 ss_125c baseline verdict
 - **PR #970**: sim(adc-enob-fft): re-size class-A/B deciding measurements to a two-tone 256-sample capture
 - **PR #947**: feat(layout): adopt the decode-bank shared-S/D fold (DR-0050, -10.26% block area)
@@ -474,16 +652,4 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 - **Issue #393** (closed): sim(supply): measure the converter behind a real V_DD drive network at DR-0036's budget
 - **PR #405**: sim: measure the V_DD switching-event charge and width (#386)
 - **Issue #386** (closed): sim/adc-rail-current/ never integrates the CDAC switching event, so DR-0036's charge budget is bounded 4.3x loose
-
-### 2026-09-24
-
-- **PR #402**: signoff: extend the current-record check to the repo-root README.md
-- **PR #401**: refactor(layout): dedupe klt_identity() into klt_env.py
-- **PR #398**: signoff: check README.md's current-record pointer instead of hand-maintaining it
-- **PR #396**: fix(sim): correct the V_cm ammeter polarity and withdraw the sign-flipped p_total figure
-- **Issue #400** (closed): Dedupe klt_identity() between layout/erc/run_erc.py and layout/power/run_power.py
-- **Issue #399** (closed): signoff: repo-root README.md names the same two-re-grades-stale record, outside #397's new check
-- **Issue #397** (closed): signoff: README.md's "Current verdict" block names a record two re-grades stale
-- **Issue #395** (closed): sim(vcm): the #358 power pair's ammeter flipped i(vcms)'s sign between its arms -- p_total in the vcmnet arm is understated by 2x|p_vcm|
-- **Issue #382** (closed): layout(adc-top): contacts fail the PDK runset's CO.1 exact-size rule and MOSFETs fail DF.6/PL.4/PL.5, and the PDK runset has no committed runner
 

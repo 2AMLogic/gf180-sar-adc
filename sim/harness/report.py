@@ -346,6 +346,7 @@ def environment(
     git: dict | None = None,
     toolchain: dict | None = None,
     ngspice_banner: str = "",
+    installer_tools: dict | None = None,
 ) -> dict:
     """Reproducibility provenance for the record.
 
@@ -357,6 +358,10 @@ def environment(
     that produced this record satisfied the repo's pins. Recording only what
     was *found* would leave a reader unable to tell a pinned run from a
     deliberately-drifted one.
+
+    ``installer_tools`` is :func:`harness.pdk.installer_tools`, collected by
+    the caller on the host that composed the decks; ``None`` when it was not
+    collected, which is not the same as "nothing is on PATH".
     """
     try:
         user = getpass.getuser()
@@ -374,6 +379,7 @@ def environment(
         "host": socket.gethostname(),
         "user": user,
         "pdk": pdk.provenance(),
+        "installer_tools": installer_tools,
         "git": git if git is not None else git_provenance(repo_root),
         "toolchain": toolchain or {},
     }
@@ -451,6 +457,44 @@ def _launcher_lines(env: dict) -> list[str]:
     return lines
 
 
+def _installer_lines(pdk: dict, env: dict) -> list[str]:
+    installer = pdk.get("installer")
+    if not installer:
+        return ["- PDK installer: not recorded (record predates this field)"]
+    lines: list[str] = []
+    if installer.get("kind") == "pdk-store":
+        lines.append(
+            "- PDK installer: PDK store "
+            f"(via `{installer.get('via')}`), bundle sha256 `{installer.get('bundle_sha256')}`, "
+            f"synced `{installer.get('synced')}`; store marker `{installer.get('marker')}`"
+        )
+        lines.append(
+            "  - the tree at the path above was placed by the store's sync, "
+            "so no installer-tool version applies to it"
+        )
+    else:
+        lines.append(f"- PDK installer: **unrecorded** — {installer.get('reason')}")
+    who = "launcher" if env.get("execution") else "host"
+    tools = env.get("installer_tools")
+    if tools is None:
+        lines.append(f"- `ciel` on the {who} PATH: not collected")
+        return lines
+    version = tools.get("ciel")
+    if version is None:
+        lines.append(f"- `ciel` on the {who} PATH: not found")
+    elif version == "unavailable":
+        lines.append(
+            f"- `ciel` on the {who} PATH: on PATH, but `ciel --version` gave no version"
+        )
+    else:
+        shown = str(version).replace("`", "'")
+        lines.append(
+            f"- `ciel` on the {who} PATH: `{shown}` (present now; "
+            "it is not proof that it placed the tree)"
+        )
+    return lines
+
+
 def matrix_conformance(tb: Testbench, points: list[PvtPoint]) -> dict:
     """Is this run the full PVT matrix CLAUDE.md mandates, or a subset?
 
@@ -511,6 +555,7 @@ def build_record(
     toolchain: dict | None = None,
     execution: dict | None = None,
     ngspice_banner: str = "",
+    installer_tools: dict | None = None,
 ) -> dict:
     measure_names = list(tb.measure)
     summary = summarize(results, measure_names)
@@ -550,7 +595,9 @@ def build_record(
                 }
             )
 
-    environ = environment(pdk, ngspice, repo_root, git, toolchain, ngspice_banner)
+    environ = environment(
+        pdk, ngspice, repo_root, git, toolchain, ngspice_banner, installer_tools
+    )
     environ["front_end_mode"] = front_end_mode(results)
     if execution:
         # Only present for a grid that ran through `klt sim` (sim/README.md
@@ -843,6 +890,8 @@ def _execution_lines(execution: dict | None) -> list[str]:
     """Where the points actually ran, for a grid executed through ``klt sim``."""
     if not execution:
         return []
+    if execution.get("transport") == "decks":
+        return _deck_execution_lines(execution)
     remote = execution.get("remote") or {}
     pdk = execution.get("pdk") or {}
     lines = [
@@ -880,6 +929,52 @@ def _execution_lines(execution: dict | None) -> list[str]:
                 lines += _fleet_job_lines(entry["remote"], "      - ")
             if entry.get("error"):
                 lines.append(f"      - **NO REPORT**: {entry['error']}")
+    for caveat in execution.get("caveats") or []:
+        lines.append(f"  - **CAVEAT**: {caveat}")
+    return lines
+
+
+def _deck_execution_lines(execution: dict) -> list[str]:
+    """Deck transport: what ran is the composed decks and the staged PDK files.
+
+    A deck report names neither a runner PDK nor a request set, so the two
+    lines the corner path prints ("runner PDK as reported by klt", one entry
+    per supply) would both read ``None`` here. What a deck record can state
+    is stronger: the model bytes were shipped with the decks, and the
+    worker's own ``unit.json`` says what it staged.
+    """
+    pdk = execution.get("pdk") or {}
+    units = execution.get("units") or {}
+    remote = execution.get("remote") or {}
+    lines = [
+        f"- Executed via: `klt sim` deck transport (`decks[]`) on backend "
+        f"`{execution.get('backend')}` (requested: {execution.get('requested_backend')}), "
+        f"klt {execution.get('klt_version')}, engine {execution.get('engine')} "
+        f"{execution.get('engine_version')}; klt status `{execution.get('klt_status')}`",
+    ]
+    if remote:
+        lines += _fleet_job_lines(remote, "  - ")
+    lines += [
+        f"  - PDK: {pdk.get('name')} `{pdk.get('version')}` (source {pdk.get('source')}) — "
+        "the launcher's pinned install, staged with the decks: the fleet image's own "
+        "PDK is not read. Staged files (sha256):",
+    ]
+    lines += [
+        f"    - `{entry.get('name')}` `{entry.get('sha256')}`"
+        for entry in execution.get("staged_models") or []
+    ]
+    lines += [
+        f"  - one deck per PVT point ({units.get('decks')}), each the deck the local "
+        "runner composes with its file references spelled relative to the staged "
+        f"files; request sha256 `{execution.get('request_sha256')}`",
+        f"  - {units.get('reported')} of {units.get('decks')} decks reported; "
+        f"{units.get('with_transcript')} returned their engine streams, and the deck "
+        f"sha256 the runner executed equals the composed one for "
+        f"{units.get('deck_sha256_match')}",
+        f"  - the worker's `unit.json` came back for {units.get('worker_record')} "
+        "decks and confirms every staged byte for "
+        f"{units.get('worker_record_match')}",
+    ]
     for caveat in execution.get("caveats") or []:
         lines.append(f"  - **CAVEAT**: {caveat}")
     return lines
@@ -976,6 +1071,7 @@ def render_record(record: dict, experiment: str, manifest_rel: str | None = None
         "",
         f"- PDK: {pdk.get('variant')} @ open_pdks `{pdk.get('open_pdks_version')}`"
         f" ({pdk.get('path')}, found via {pdk.get('discovered_via')})",
+        *_installer_lines(pdk, env),
         f"- MIM metal stack for this variant: `{pdk.get('mim_stack')}` "
         "(binds the `mim_cap_*` CDAC unit-cap aliases)",
         f"- ngspice: {env['ngspice']}",
