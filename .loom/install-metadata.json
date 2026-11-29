@@ -1,6 +1,6 @@
 {
-  "loom_version": "0.20.51",
-  "loom_commit": "27d6bcd37598d723164781a8924901bfbea30331",
+  "loom_version": "0.20.59",
+  "loom_commit": "5ac7fd58d7cb4a88f0f072fbf730f9153c293310",
   "install_date": "2026-07-29",
   "installed_files": [
     ".claude/agents/loom-architect.md",
@@ -663,11 +663,22 @@
     ".loom/scripts/tests/test-spawn-generic-launch.sh",
     ".loom/scripts/tests/test-sweep-lease-renew-fd-hygiene.sh",
     ".loom/scripts/sweep-lease-fence.sh",
-    ".loom/scripts/sweep-lease-publish.sh"
+    ".loom/scripts/sweep-lease-publish.sh",
+    ".loom/scripts/tests/test-champion-pr-merge-unblock-gates.sh",
+    ".loom/scripts/tests/test-forge-helpers-resolve-failure.sh",
+    ".loom/scripts/tests/test-loom-tools-worktree.sh",
+    ".loom/scripts/tests/test-spawn-agy.sh",
+    ".loom/docs/native-runtime-usage-attribution.md",
+    ".loom/scripts/lib/atomic-mkdir.sh",
+    ".loom/scripts/spawn-agy.sh",
+    ".loom/scripts/tests/test-guide-docs-pinned-paths.sh",
+    ".loom/scripts/tests/test-guide-post-stage-hook.sh",
+    ".loom/scripts/tests/test-guide-work-plan-held-issue-suffix.sh",
+    ".loom/scripts/tests/test-resolve-role-model.sh"
   ],
-  "last_resync": "2026-11-28",
+  "last_resync": "2026-11-29",
   "loom_source_remote": "https://github.com/2AMLogic/loom.git",
-  "requires_daemon": "0.20.34",
+  "requires_daemon": "0.20.58",
   "held_back": [
     "scripts/lib/config-resolver.sh",
     "scripts/tests/test-config-resolver.sh"

@@ -96,9 +96,12 @@ Both Quick Install call sites now run `wire_quick_install_guard_hooks`, which ca
   (`provision_loom_dispatcher` is Full-Install-only), so on a quick-only machine these
   entries stay a silent no-op until a Full Install / `loom update` creates
   `~/.local/share/loom` — or `LOOM_HOME` points at a checkout.
-- **`ensure_project_hook_wiring`** — re-asserts the project-level
-  `${CLAUDE_PROJECT_DIR}/.loom/hooks/<name>` entries for every hook copy actually
-  present on disk. This is the layer that is guaranteed live on the quick path. It is a
+- **`ensure_project_hook_wiring`** — re-asserts a project-level entry for every hook
+  copy actually present on disk. Since #15741 the entry is the launcher command: it
+  routes through `.loom/hooks/hook-wiring.sh`, with an inline fallback that reports a
+  broken install and denies a missing PreToolUse guard. A bare
+  `${CLAUDE_PROJECT_DIR}/.loom/hooks/<name>` entry from an earlier install is upgraded
+  to it in place. This is the layer that is guaranteed live on the quick path. It is a
   **no-op** on a post-Phase-6 (migrated, copy-free) repo, where the machine-level path
   is the one true path.
 
@@ -106,7 +109,7 @@ The two compose to **exactly one** firing path in either configuration — copie
 ⇒ project entry runs, wrapper defers; copies absent ⇒ no project entry written, wrapper
 execs the machine hook. It is re-asserted on every install rather than made
 strip-proof: the uninstaller matches on the `.loom/hooks/` command prefix, not on
-provenance, so no project-level entry can survive an uninstall by design.
+provenance. That prefix match does not yet catch the quoted or launcher forms (#15764).
 
 If you want the machine-level end state (no per-repo copies at all), run
 `loom migrate` (Phase 6 / #4254) — it untracks the legacy copies, after which
@@ -2162,15 +2165,31 @@ Builder and Doctor work in `.loom/worktrees/issue-<N>`.
   `refs/review/prN` variant — a `git checkout <target>` whose target is no ref
   git can name and no path at hook time (the ref is created by the same
   compound command, or does not exist at all, as with a `FETCH_HEAD` chained
-  after a fetch) — and `gh pr checkout <N>`, which fetches the PR head and
+  after a fetch) — and `gh [global flags] pr checkout <N>` (including
+  `gh --repo owner/repo pr checkout 7` and the `-R owner/repo` / `-Rowner/repo`
+  / `--repo=owner/repo` forms, #15003), which fetches the PR head and
   moves the checkout onto it. git errors on a pathspec matching no tracked
   file, so denying these costs no working invocation.
+- **Denied, #15003**: `git checkout -` — a bare `-` is the `@{-1}`
+  previous-branch switch even when a file literally named `-` exists in the
+  working tree (restoring that file takes `git checkout -- -`, which stays
+  allowed).
 - **Allowed**: everything inside a linked worktree; checkout/switch whose target
   is `main`/`master` (the Auditor's `git checkout -B main origin/main`);
   `git checkout -- <path>` and `git checkout <path>` file restores (a path
   present in the working tree, or tracked — including one deleted from the
-  worktree); `-h/--help`;
-  read-only git. `worktree.sh`, `check-main-clean.sh --quarantine`,
+  worktree), quoted or unquoted. Quote removal preserves literal characters in
+  filenames, including the dollar sign in `prices$.md`. An unconditional
+  literal assignment (including `export`) can establish the target of the next
+  command, even after an earlier command such as `pwd`. For example,
+  `pwd; BR=main; git checkout "$BR"` is allowed, including when the commands
+  appear on consecutive lines. An intervening command discards earlier
+  bindings. Assignments whose execution or value the guard cannot establish
+  leave the target unknown. Checkout also accepts a path list on stdin through
+  either spelling of `--pathspec-from-file`. The help exception requires a
+  help flag in every possible interpretation of the arguments. For GitHub CLI,
+  the final help value must be known and true. Also allowed are
+  read-only git commands. `worktree.sh`, `check-main-clean.sh --quarantine`,
   `resync-installed.sh`, `merge-pr.sh` and `scripts/version.sh` are unaffected:
   the hook only sees the top-level command text, not their internal git calls.
 - **Decision-log tag**:

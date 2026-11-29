@@ -12,7 +12,7 @@ When working on issues, you should **create worktrees on-demand** to isolate you
 ### IMPORTANT: Use the Worktree Helper Script
 
 **Always use `./.loom/scripts/worktree.sh <issue-number>` to create worktrees.** This helper script ensures:
-- Correct path (`.loom/worktrees/issue-{number}`)
+- Correct path (`$WORKTREE_ROOT_DIR/issue-{number}`; worktree root default `.loom/worktrees`, or the `LOOM_WORKTREE_ROOT` / `worktree.root` override)
 - Prevents nested worktrees
 - Consistent branch naming
 - Sandbox compatibility
@@ -28,8 +28,8 @@ git worktree add .loom/worktrees/issue-84 -b feature/issue-84 main
 ### Why This Matters
 
 1. **Prevents Nested Worktrees**: Helper detects if you're already in a worktree and prevents double-nesting
-2. **Sandbox-Compatible**: Worktrees inside `.loom/worktrees/` stay within workspace
-3. **Gitignored**: `.loom/worktrees/` is already gitignored
+2. **Sandbox-Compatible**: Worktrees under the worktree root (default `.loom/worktrees/`) stay within workspace
+3. **Gitignored**: the default `.loom/worktrees/` is already gitignored
 4. **Consistent Naming**: `issue-{number}` naming matches GitHub issues
 5. **Safety Checks**: Validates issue numbers, checks for existing directories
 
@@ -41,12 +41,15 @@ gh issue edit 84 --remove-label "loom:issue" --add-label "loom:building"
 
 # 2. Create worktree using helper
 ./.loom/scripts/worktree.sh 84
-# -> Creates: .loom/worktrees/issue-84
+# -> Creates: .loom/worktrees/issue-84   (default root; an override places it under <worktree-root>/issue-84)
 # -> Branch: feature/issue-84
 
-# 3. Capture the worktree ABSOLUTE path ONCE (see warning below)
-WORKTREE_ABS="$(cd .loom/worktrees/issue-84 && pwd)"
-# -> e.g. /Users/you/repo/.loom/worktrees/issue-84
+# 3. Capture the worktree ABSOLUTE path ONCE (see warning below) — resolve the
+#    worktree root the way worktree.sh placed it, in the same shell invocation
+source ./.loom/scripts/lib/worktree-root.sh || exit 1
+WORKTREE_ROOT_DIR=$(loom_worktree_root "$(pwd -P)") || exit 1
+WORKTREE_ABS="$(cd "$WORKTREE_ROOT_DIR/issue-84" && pwd)"
+# -> e.g. /Users/you/repo/.loom/worktrees/issue-84 under the default root
 
 # 3a. Assert it's really a managed worktree BEFORE any edit — the same two
 #     checks guard-worktree-paths.sh applies to every Edit/Write/Bash write
@@ -82,9 +85,12 @@ silently contaminating main (#3513, recurrence of #2802).
 
 **Do this instead:**
 
-1. Capture the worktree's absolute path **once**, right after creating it:
+1. Capture the worktree's absolute path **once**, right after creating it —
+   resolve the worktree root and `cd` in the same shell invocation:
    ```bash
-   WORKTREE_ABS="$(cd .loom/worktrees/issue-N && pwd)"
+   source ./.loom/scripts/lib/worktree-root.sh || exit 1
+   WORKTREE_ROOT_DIR=$(loom_worktree_root "$(pwd -P)") || exit 1
+   WORKTREE_ABS="$(cd "$WORKTREE_ROOT_DIR/issue-N" && pwd)"
    ```
 2. Use absolute paths for **every** file-mutating operation thereafter:
    - **Write / Edit tools** — pass the full path `"$WORKTREE_ABS/path/to/file"`.
@@ -221,11 +227,13 @@ If conflicts are too complex or main has changed significantly:
 ```bash
 git diff --binary HEAD > ~/my-changes.patch   # 1. save tracked changes (copy untracked files separately)
 cd /path/to/main/repo                         # 2. back to the main repository
-git worktree remove .loom/worktrees/issue-XX --force   # 3. remove the stale worktree
+source ./.loom/scripts/lib/worktree-root.sh || exit 1   # resolve the worktree root (default .loom/worktrees)
+WORKTREE_ROOT_DIR=$(loom_worktree_root "$(pwd -P)") || exit 1
+git worktree remove "$WORKTREE_ROOT_DIR/issue-XX" --force   # 3. remove the stale worktree
 git branch -D feature/issue-XX                # 4. delete the old branch
 git fetch origin main                         # 5. fetch latest main
 ./.loom/scripts/worktree.sh XX                # 6. fresh worktree from updated main
-cd .loom/worktrees/issue-XX                   # 7. re-apply: cherry-pick, patch, or reimplement
+cd "$WORKTREE_ROOT_DIR/issue-XX"              # 7. re-apply: cherry-pick, patch, or reimplement
 ```
 
 **When to use this approach:**
@@ -341,6 +349,8 @@ loom-claim release "$ISSUE_NUMBER" "$AGENT_ID"
 ```bash
 #!/bin/bash
 AGENT_ID="${AGENT_ID:-builder-$$}"
+source ./.loom/scripts/lib/worktree-root.sh || exit 1   # worktree root (default .loom/worktrees)
+WORKTREE_ROOT_DIR=$(loom_worktree_root "$(pwd -P)") || exit 1
 
 while true; do
   # Check for stop signal
@@ -361,7 +371,7 @@ while true; do
 
       # Create worktree and do work
       ./.loom/scripts/worktree.sh "$ISSUE_NUMBER"
-      cd ".loom/worktrees/issue-$ISSUE_NUMBER"
+      cd "$WORKTREE_ROOT_DIR/issue-$ISSUE_NUMBER"
 
       # ... implement feature ...
       # ... run tests ...

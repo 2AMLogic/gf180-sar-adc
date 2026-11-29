@@ -111,7 +111,10 @@ caller-supplied set) plus the caller's wall-clock window:
     command *and* the step's own item (`/loom:builder N`, `/loom:curator N`,
     `/loom:champion --issue N`; `/loom:judge N`, `/loom:doctor N`,
     `/loom:champion --pr N`), so a concurrent transcript for another item
-    does not qualify.
+    does not qualify. A Claude tick or step always leaves one of the two
+    records: a scan that read a transcript but found no token row in the
+    window reports `no_usage_tokens`, and one that found no attributable
+    transcript at all reports `no_attributable_usage` (#15911).
   - **Pi step.** The step's own log is the only source: the daemon reads the
     event stream captured there, within the step's window.
 
