@@ -10,6 +10,9 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 
 ### 2026-11-29
 
+- **PR #1030**: fix: derive SPEF timing record exit status; reconcile aliased nets
+- **Issue #1028** (closed): sar_ctrl SPEF timing: reconcile AC 2's 11 drivers, bounded README/signoff claim, fix renderer contradiction (part of #486)
+- **Issue #486** (closed): Retry SAR extracted timing after SPEF alias and annotation capability fixes
 - **PR #1157**: docs: budget per-corner ADC offset decision runs
 - **PR #1153**: chore: resync installed Loom surfaces
 - **Issue #1032** (closed): sim/adc-offset-mc README 6.7 prerequisites budget only the screening stage, not the per-corner decision runs 6.3 now requires
