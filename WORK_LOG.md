@@ -6,6 +6,14 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 
 - [2026-09](work_log/WORK_LOG_2026-09.md)
 
+## Entries
+
+### 2026-11-29
+
+- **PR #1157**: docs: budget per-corner ADC offset decision runs
+- **PR #1153**: chore: resync installed Loom surfaces
+- **Issue #1032** (closed): sim/adc-offset-mc README 6.7 prerequisites budget only the screening stage, not the per-corner decision runs 6.3 now requires
+
 ### 2026-11-28
 
 - **PR #1026**: spec: ratify DR-0038 option 1 — offset graded as 3σ about the mean (#655)
