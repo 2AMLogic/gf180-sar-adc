@@ -349,8 +349,8 @@ is not a bound. Coverage:
 * Screening stage, 45 points: the five MOS corners (tt, ff, ss, fs, sf) x
   V_dd {2.97, 3.3, 3.63} V (V_ref, V_cm and the input common mode following,
   as in `sim/adc-block-pex/testbench/request.json`) x T {-40, 27, 125} C, with
-  `n = 30` draws each (about 1,350 simulations at roughly 200 s of fleet
-  ngspice each). The capacitor and resistor skews are held typical: this
+  `n = 30` draws each (1,350 simulations in total, budgeted in §6.7 item 3).
+  The capacitor and resistor skews are held typical: this
   population has no cap/resistor mismatch (section 1) and they move the
   residue gain, not the decision threshold, to first order. If the
   screening step reveals sensitivity to them, they are added.
@@ -489,29 +489,30 @@ needed N. Fix the stopping rule in advance.
 
 1. The offset-vs-total decision of 6.2 (a recorded decision, then the row can
    be evaluated against it): DR-0038, ratified 2026-11-26 (option 1).
-2. A fleet runner whose `klt` equals the client's, or an agreed pinned client:
-   the pilot ran under `runner_version_check = "warn"` on `klt 0.5.0`
-   (section 7). A 1,350-simulation campaign should not depend on an override,
-   and the fleet instance cap (`BATCH_MAX_CONCURRENT_INSTANCES = 8`, hit
-   repeatedly during this pilot, section 7) must accommodate the screening
-   stage. An old runner may also ignore `options.ngspice_init`
-   (klayout-tools#2917); this pilot reads only rail-level `dout` values, so it
-   is insensitive to print precision, a campaign that reads analog values is not.
-3. A serial-runtime plan: the batch job ran its 8 draws serially on one
-   instance (`concurrency: 1`, 2,725 s). 1,350 draws at roughly 340 s each
-   (fleet ngspice 46, 33 conversions with 1349 devices) is about 127 serial
-   hours unless klt shards the unit list across instances. The campaign request
-   should be split per corner (45 jobs) so the fleet parallelizes it, or the
-   staircase shortened by a coarse-to-fine two-pass design.
-   **Built (#454, not run):** `gen_pilot.py` emits the 45 per-point requests
-   `testbench/request_screen_<proc>_v<vdd>_t<temp>.json` (n = 30 each, declared
-   base seed `SCR_BASE_SEED`, per-request seed = `sha256(base:point)`; `--check`
-   asserts 45 points, n, and a unique seed schedule, also distinct from the pilot
-   seed). With the up+down staircase (82 conversions per draw) the cost model in
-   `sample_size.py --runtime-plan` is about 846 s per draw, 7.05 h per job,
-   317 h if run as one job, and about 42 h wall split per corner at the
-   8-instance cap (6 waves). The runtime is an extrapolation from the pilot's
-   per-conversion time, not a measurement of the new deck.
+2. Use a compatible batch runner in default `enforce` mode for both stages.
+   The pilot used a version override on `klt 0.5.0` (§7). Older runners may
+   ignore `options.ngspice_init` (klayout-tools#2917), which matters for
+   analog readout precision. The rebaked runner subsequently
+   reported `runner_compatibility: match` on the nominal mismatch-off request.
+   See the [#655 compatibility gate](campaigns/20261105-gate-655.md).
+3. Budget one job per PVT corner in each stage. Once all 45 screens are usable,
+   §6.5 fixes one decision size for every corner from the unrounded `r_max`.
+   Submit the decision jobs in the order specified in §6.3. A full-grid pass
+   needs the screening row below **plus one** of the two decision rows.
+
+   | Stage | Draws per corner | Draws across 45 corners | Hours per job | Serial hours | Wall hours at 8 instances |
+   |---|---:|---:|---:|---:|---:|
+   | Screening | 30 | 1,350 | 7.05 | 317 | 42 |
+   | Decision (`r_max <= 0.80`) | 150 | 6,750 | 35.3 | 1,587 | 212 |
+   | Decision (`r_max > 0.80`) | 490 | 22,050 | 115.2 | 5,184 | 691 |
+
+   These estimates use `runtime_plan(n=...)` in `testbench/sample_size.py`.
+   The fleet pilot took 2,725 s for eight serial draws of 33 conversions each
+   (about 340 s/draw). For both stages the model assumes the 82-conversion
+   ascending and descending staircase, giving about 846 s/draw. Wall time
+   assumes serial draws within each job and all eight fleet slots available
+   (`BATCH_MAX_CONCURRENT_INSTANCES = 8`), so 45 jobs take six waves per stage.
+   Queueing and retries add time.
 4. Descending-staircase readout added to the testbench (6.6), and the range
    widened per 6.6. **Built (#454):** `tb_adc_offset_screen.spice` (and a
    mismatch-off `..._screen_null.spice`) reads 41 levels from -6.0 to +14.0 mV
@@ -540,6 +541,16 @@ needed N. Fix the stopping rule in advance.
 6. Upstream: klayout-tools#2928 (mismatch report must cover the `.include`
    closure) so the report itself can carry the evidence that is now carried by
    the null control; klayout-tools#2929 if paired corner deltas are wanted.
+7. Prepare separate decision requests for #655. `testbench/gen_pilot.py`
+   emits the 45 per-corner screening requests with 30 draws each. Its
+   `--check` verifies the grid, draw counts and per-request seeds derived
+   from `SCR_BASE_SEED`. All 15
+   `request_screen_*_v3.63_*.json` files set V_DD = V_REF = 3.63 V and
+   V_CM = 1.815 V. The generator does not emit the required high-supply
+   decision requests. For those five process corners at each of the three
+   temperatures, set V_DD = 3.63 V, V_REF = 3.30 V and V_CM = 1.65 V (§6.3).
+   Set the chosen N on all 45 decision requests and record a fresh seed
+   schedule with draw seeds unique across corners and both stages (§6.4).
 
 ## 7. Limitations and what was not achieved
 
