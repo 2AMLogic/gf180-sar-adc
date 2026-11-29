@@ -8,6 +8,7 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 
 ### 2026-11-28
 
+- **PR #1026**: spec: ratify DR-0038 option 1 — offset graded as 3σ about the mean (#655)
 - **PR #1039**: fix: require two parsed draws for the Monte Carlo null control
 - **PR #1152**: refactor(flow): share one append-only record writer across drivers
 - **PR #1151**: refactor(signoff): share compound-citation traversal and check its shape from both sides
