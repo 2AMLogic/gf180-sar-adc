@@ -225,6 +225,15 @@ class SummaryMatchesExitStatus(unittest.TestCase):
                 self.assertNotIn("exits 1", summary)
                 if rejected:
                     self.assertIn(reason, self._why(summary))
+                # The baseline paragraph names the broken control, and only claims
+                # a rejected corner when one was actually rejected.
+                base = summary.split("**This record does not supersede**")[1]
+                self.assertIn("negative control", base)
+                self.assertIn("is broken", base)
+                if not rejected:
+                    self.assertIn("no corner is rejected", self._why(summary))
+                    self.assertNotIn("gate rejected at", base)
+                    self.assertNotIn("rejected at least one corner", base)
 
     def test_rejected_corners_with_different_reasons_are_all_stated(self):
         ev = _complete(_load())

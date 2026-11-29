@@ -71,6 +71,15 @@ def _supersedes(ev: dict, code: int) -> str:
     base = f"`{_baseline(ev)}`"
     # This run only establishes its own outcome; which record is currently cited
     # is stated by the live README, never by a later run's receipt.
+    if code == 2:
+        # A broken negative control disqualifies the run whatever the corners did,
+        # so do not claim a corner was rejected (all five may have passed).
+        return (
+            f"- **This record does not supersede** {base}: this run's negative control\n"
+            "  was not rejected for its own defect (the gate is broken), so it does not\n"
+            "  qualify as bounded timing evidence whichever way the corners went. The\n"
+            "  record currently cited is named by the README, not by this run."
+        )
     if code != 0:
         return (
             f"- **This record does not supersede** {base}: this run's gate rejected at\n"
