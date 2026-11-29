@@ -3,16 +3,14 @@
 Current queue from GitHub labels. Updated through Guide document maintenance.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-11-28T00:37:10Z (snapshot; compare against live labels)_
+_Generated: 2026-11-29T01:08:37Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
 - **#413**: spec(DR-0033): ratify DR-0033 and supersede DR-0029 (#363 Part B gate) *(held: champion ratification hold)*
 - **#961**: ci(nightly-pdk): add a klt-parasitics job for run_extract_parasitics.py --check *(held: champion critical-file hold)*
-- **#1026**: spec: ratify DR-0038 option 1 — offset graded as 3σ about the mean (#655) *(held: champion ratification hold)*
 - **#1030**: fix: derive SPEF timing record exit status; reconcile aliased nets *(held: champion merge-risk hold)*
-- **#1104**: test: verify guard-ring geometry and contact errors in nightly CI *(held: champion critical-file hold)*
 - **#1113**: chore: resync installed Loom files to v0.20.48 *(held: champion critical-file hold)*
 
 ## Very Important
@@ -49,24 +47,14 @@ Issues currently being built (`loom:building`).
 
 - **#958**: No CI job exercises layout/adc-top/parasitics/run_extract_parasitics.py against real klt
 - **#1028**: sar_ctrl SPEF timing: reconcile AC 2's 11 drivers, bounded README/signoff claim, fix renderer contradiction (part of #486)
-- **#1036**: mc_extracted_core: a one-draw null control is vacuous but passes
 - **#1102**: Test rectangular guard-ring geometry and both zero-contact errors in nightly layout CI
 - **#1110**: Committed .loom/ role files are older than the dispatched ones; guide.md cannot render the committed WORK_PLAN.md region
-- **#1117**: Block-level LVS reference headers still claim PMOS bodies are off vdd and NMOS bodies on vsubs
-- **#1129**: Share pinned toolchain provenance and case-report writers in layout/klt_env.py
-- **#1133**: Share klt.sta.request/1 builders and the corner-pass predicate in design/sar-logic/flow/flow_env.py
-- **#1134**: Share conversion-chain and schematic-control assembly in gen_extracted_core_tb.py
-- **#1135**: Share timeout point recording, fleet-provider lookup, and klt CLI setup in sim/harness/
-- **#1137**: ToolchainRecordTests fails when run in isolation: relies on an earlier class for layout/ on sys.path
-- **#1140**: Requalification note 595 says record 20261020-231430-0bf0747 carries no measurement table; it carries a 27-row table
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-- **#1141**: fix(flow): report unreported STA slack as FAIL instead of crashing
-- **#1142**: refactor: share one conversion-chain emitter for the ex-tagged decks
-- **#1144**: refactor(harness): deduplicate timeout recording, provider lookup and klt CLI setup
+_None._
 
 ## Approved (Awaiting Merge)
 
@@ -74,13 +62,8 @@ PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-me
 
 - **#413**: spec(DR-0033): ratify DR-0033 and supersede DR-0029 (#363 Part B gate) *(held: champion ratification hold)*
 - **#961**: ci(nightly-pdk): add a klt-parasitics job for run_extract_parasitics.py --check — closes #958 *(held: champion critical-file hold)*
-- **#1026**: spec: ratify DR-0038 option 1 — offset graded as 3σ about the mean (#655) *(held: champion ratification hold)*
 - **#1030**: fix: derive SPEF timing record exit status; reconcile aliased nets — closes #486, #1028 *(held: champion merge-risk hold)*
-- **#1039**: fix: require two parsed draws for the Monte Carlo null control — closes #1036
-- **#1104**: test: verify guard-ring geometry and contact errors in nightly CI — closes #1102 *(held: champion critical-file hold)*
 - **#1113**: chore: resync installed Loom files to v0.20.48 — closes #1110 *(held: champion critical-file hold)*
-- **#1120**: fix(layout): drop stale body narrative from block-level LVS reference headers — closes #1117
-- **#1138**: refactor: share pinned toolchain and case-report writers in klt_env — closes #1129
 
 ## Proposed
 
@@ -109,14 +92,9 @@ Issues carrying `loom:curated`.
 - **#937**: T1 item 5 (analog), first increment of #643: cite the klt sim envelopes that already exist for campaigns re-qualified under open_pdks f6eeac7, declare every other ratified row a gap *(curated)* *(held)*
 - **#958**: No CI job exercises layout/adc-top/parasitics/run_extract_parasitics.py against real klt *(curated)*
 - **#1028**: sar_ctrl SPEF timing: reconcile AC 2's 11 drivers, bounded README/signoff claim, fix renderer contradiction (part of #486) *(curated)*
-- **#1036**: mc_extracted_core: a one-draw null control is vacuous but passes *(curated)*
 - **#1067**: check_artifact_manifests.py verify stops at the artifact broker's per-caller rate limit after about 69 objects *(curated)* *(held)*
 - **#1102**: Test rectangular guard-ring geometry and both zero-contact errors in nightly layout CI *(curated)*
 - **#1110**: Committed .loom/ role files are older than the dispatched ones; guide.md cannot render the committed WORK_PLAN.md region *(curated)*
-- **#1117**: Block-level LVS reference headers still claim PMOS bodies are off vdd and NMOS bodies on vsubs *(curated)*
-- **#1133**: Share klt.sta.request/1 builders and the corner-pass predicate in design/sar-logic/flow/flow_env.py *(curated)*
-- **#1137**: ToolchainRecordTests fails when run in isolation: relies on an earlier class for layout/ on sys.path *(curated)*
-- **#1140**: Requalification note 595 says record 20261020-231430-0bf0747 carries no measurement table; it carries a 27-row table *(curated)*
 
 ## Proposed (Architect / Hermit)
 
@@ -124,7 +102,6 @@ Issues carrying `loom:curated`.
 - **#1050**: Remove the unused report.write_record helper and move its overwrite test to the artifact store *(hermit)* *(held)*
 - **#1079**: Remove the stale DRC expectations from the proof-cell generators *(hermit)* *(held)*
 - **#1089**: Remove the unused runner_expr helper from the batch exporter *(hermit)* *(held)*
-- **#1139**: Share contacted tap/tie strip drawing in layout/adc-top/lib/geometry.py and filter uncontactable tie slivers *(hermit)*
 
 ## Epics
 
@@ -134,15 +111,15 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 6 |
+| Operator merge-risk holds | 4 |
 | Very important | 1 |
 | Important | 5 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 12 |
-| Held, no other bucket | 11 |
-| PRs awaiting review | 3 |
-| Approved PRs awaiting merge | 9 |
-| Curated | 31 |
-| Architect / Hermit proposals | 5 |
+| In Progress (`loom:building`) | 4 |
+| Held, no other bucket | 10 |
+| PRs awaiting review | 0 |
+| Approved PRs awaiting merge | 4 |
+| Curated | 26 |
+| Architect / Hermit proposals | 4 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
