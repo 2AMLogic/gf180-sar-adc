@@ -3,7 +3,9 @@
 modifier in executed code under ``.loom/scripts/`` (issue #1116).
 
 ``${var,,}`` / ``${var^^}`` (lower- / upper-case everything) and the
-single-letter ``${var,}`` / ``${var^}`` are bash 4.0+ expansions. Under stock
+single-letter ``${var,}`` / ``${var^}`` are bash 4.0+ expansions -- in every
+form: the plain one, the pattern-selecting ``${var^^[aeiou]}`` /
+``${var,,[a-z]}``, and the indirect ``${!ref,,}`` (issue #1164). Under stock
 macOS ``/bin/bash`` 3.2 -- which ``#!/usr/bin/env bash`` resolves to there, and
 which Loom's ``defaults/scripts/`` explicitly target (``_lower`` in
 ``sync-labels.sh``, the ``#14222`` guard in ``test-resync-installed-stamp.sh``)
@@ -15,7 +17,9 @@ those sites (``.loom/resync-ignore``); this check keeps the whole tree clean,
 so neither a later edit to a pinned file nor a resync that brings a new
 ``defaults/scripts/`` file reintroduces one unnoticed.
 
-The scan mirrors the ``#14222`` guard so the two cannot disagree:
+The scan mirrors the ``#14222`` guard's scope and comment/escape rules, but
+its matcher is wider (#1164): that guard anchors on the modifier-then-``}``
+and so misses the pattern-selecting and indirect forms above.
 
 * scope: every ``*.sh`` under ``.loom/scripts/``, recursively;
 * a comment line (first non-blank character ``#``) is skipped, so prose that
@@ -45,13 +49,17 @@ EXIT_ERROR = 2
 
 SCRIPTS = Path(".loom") / "scripts"
 
-# `${name}`, an optional `[subscript]`, then the case modifier and `}`. The
-# backslash run before `$` is captured so an escaped `\$` (odd run) can be told
-# from a real expansion after an escaped backslash (even run).
+# `${`, an optional `!` (indirect: `${!ref,,}`), `name`, an optional
+# `[subscript]`, then the case modifier and anything up to the closing `}` --
+# `${var,,[a-z]}` and `${var^^[aeiou]}` select by pattern. A `,` / `^` directly
+# after the name is never valid bash 3.2, so the widened tail cannot add a false
+# positive. The backslash run before `$` is captured so an escaped `\$` (odd
+# run) can be told from a real expansion after an escaped backslash (even run).
 CASE_MODIFIER = re.compile(
-    r"(\\*)\$\{[A-Za-z_][A-Za-z0-9_]*(?:\[[^\]]*\])?(,,|\^\^|,|\^)\}")
+    r"(\\*)\$\{!?[A-Za-z_][A-Za-z0-9_]*(?:\[[^\]]*\])?(,,|\^\^|,|\^)[^}]*\}")
 
-MODIFIERS = "${var,,}/${var^^} (bash 4.0+; a bad substitution on bash 3.2)"
+MODIFIERS = ("${var,,}/${var^^} case modifier, plain, pattern-selecting or "
+             "indirect (bash 4.0+; a bad substitution on bash 3.2)")
 
 
 class ScanError(Exception):
