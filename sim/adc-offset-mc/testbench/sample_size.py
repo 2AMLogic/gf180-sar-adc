@@ -127,6 +127,21 @@ def tail_prob_normal(ratio_true: float) -> float:
     return 2 * (1 - NormalDist().cdf(z))
 
 
+def claim_b_plan(n: int, alpha: float = 0.05) -> dict:
+    """README 6.5 Claim B, fixed in advance from the decision size N: the raw-|offset| yield target and
+    the CI half-width `klt yield` is asked to reach. `klt yield` gates a yield target on the TWO-SIDED
+    Clopper-Pearson lower bound, which with zero exceedances is (alpha/2)^(1/n) -- wider than the one-sided
+    alpha^(1/n) the 6.5 table quotes -- so the target is the two-sided bound rounded down to 1 % and the
+    half-width its complement rounded up to 0.001. At either decision size (150, 490) a corner with zero
+    exceedances then reads `sample_size.verdict: sufficient`; the target is not tuned to the data."""
+    low = (alpha / 2) ** (1.0 / n)
+    return {"n": n, "target_yield": math.floor(low * 100) / 100,
+            "target_ci_halfwidth": math.ceil((1 - low) * 1000) / 1000,
+            "two_sided_lower_bound_zero_exceedances": low, "one_sided_lower_bound_zero_exceedances": alpha ** (1.0 / n),
+            "rule": (f"with zero exceedances the two-sided {1 - alpha:.0%} Clopper-Pearson lower bound at N={n} is "
+                     f"{low:.4f}; target_yield is that rounded down to 1 %, target_ci_halfwidth its complement rounded up")}
+
+
 def runtime_plan(draw_s: float = 2725 / 8, pilot_conv: int = 33, conv: int = 82, n: int = 30,
                  points: int = 45, cap: int = 8) -> dict:
     """Serial-runtime plan for the screening stage (README 6.7 item 3). `draw_s` is the

@@ -46,6 +46,7 @@ import gen_pilot as G  # noqa: E402
 import record_writer as W  # noqa: E402
 import sample_size as S  # noqa: E402
 
+TB_DIR = Path(__file__).resolve().parent
 ALPHA = 0.05                 # one-sided 95 % upper bound on sigma; two-sided 95 % bands on skew / kurtosis
 AD_CRITICAL = 0.787          # Anderson-Darling A2* at 5 %, both parameters estimated (Stephens)
 BOUND_LSB = 2.0              # DR-0006 / DR-0038: 3 sigma about the mean <= 2 LSB
@@ -94,8 +95,12 @@ def corner_population(report: dict, point: tuple[str, float, int]) -> dict:
     seeds = [s["seed"] for s in samples]
     hyst = [s["hysteresis_v"] for s in valid if "hysteresis_v" in s]
     flagged = [s["sample_index"] for s in valid if s.get("hysteresis_flag")]
+    distinct = len({round(v, 9) for v in vals})
     return {
         "point": {"process": proc, "vdd_v": vdd, "temperature_c": temp, "name": G.point_name(proc, vdd, temp)},
+        "path_failure": (f"all {len(vals)} valid draws read the identical value {vals[0] * 1e3:.3f} mV: a failure of "
+                         "the path (seed not applied / mismatch inactive), not a tight distribution")
+        if len(vals) >= 2 and distinct == 1 else None,
         "vref_v": vref,
         "lsb_mv": lsb_mv(vref),
         "n_requested": n_req, "n_returned": len(samples), "n_valid": len(valid), "n_failed": len(failed),
@@ -118,6 +123,7 @@ def corner_population(report: dict, point: tuple[str, float, int]) -> dict:
                    "hysteresis_mv": s["hysteresis_v"] * 1e3 if "hysteresis_v" in s else None,
                    "status": s["klt_status"], "failure": s["failure"]} for s in sorted(samples, key=lambda s: s["sample_index"])],
         "report_status": report.get("status"),
+        "corner_grid": [[c.get("process"), json.dumps(c.get("supply_v"), sort_keys=True), c.get("temperature_c")] for c in corners[:1]],
     }
 
 
@@ -502,6 +508,149 @@ def run_decide(args) -> int:
     return 0 if b["verdict"] == "pass" else 1
 
 
+def record_populations(screen: dict) -> list[dict]:
+    """The record writer's population shape for every screening corner plus the mismatch-off gate, so
+    `record_writer.build_record` enforces the same rules as every other record: duplicate draw seeds
+    across ALL populations are rejected, an all-identical mismatch-on population is a path failure,
+    failed draws are counted, a runner mismatch and a failure rate above 1 % are flagged."""
+    pops = [{"label": f"screen_{p['point']['name']}", "mismatch_on": True, "provenance": p["provenance"], "summary": p}
+            for p in screen["corners"]]
+    if screen.get("null_control"):
+        n = screen["null_control"]
+        pops.append({"label": "null_gate", "mismatch_on": False, "provenance": n["provenance"], "summary": n})
+    return pops
+
+
+def _toolchain_lines(pops: list[dict]) -> list[str]:
+    def vals(key, sub=None):
+        out = set()
+        for p in pops:
+            v = p["provenance"].get(key)
+            if sub and isinstance(v, dict):
+                v = v.get(sub)
+            out.add(str(v))
+        return ", ".join(sorted(out))
+    return [
+        f"- Client klt `{vals('klt_version')}`, KLayout `{vals('klayout_version')}`, {vals('engine')} `{vals('engine_version')}`",
+        f"- Fleet runner klt `{vals('runner_klt_version')}` (compatibility `{vals('runner_compatibility')}`), backend `{vals('backend')}`",
+        f"- PDK `{vals('pdk', 'name')}` ({vals('pdk', 'version')}); model deck sha256 `{vals('models_lib_sha256')}`",
+        "- Netlist closure: " + "; ".join(f"`{c['path']}` `{c['sha256'][:12]}`" for c in pops[0]["provenance"]["netlist_closure"] or []),
+        f"- Screening deck sha256 `{vals('netlist_sha256')}`",
+    ]
+
+
+def render_campaign_markdown(rec: dict, screen: dict, meta: dict) -> str:
+    """The compact, human record of the screening stage; every draw is in the stored `.json`."""
+    pops = rec["populations"]
+    by_name = {p["label"][len("screen_"):]: p["summary"] for p in pops if p["label"].startswith("screen_")}
+    ranked = screen["ranked"]
+    L = [f"# Record {rec['record_id']}", "",
+         f"- **Record ID**: {rec['record_id']}",
+         f"- **Kind**: `{rec['kind']}` (screening stage of #655); **status**: `{rec['status']}`",
+         f"- **Claim**: {rec['claim']}",
+         f"- **Claim note**: {rec['claim_note']}",
+         "- **Offset row touched**: no (`spec/` row, README spec row and `sim/characterization-summary.md` unchanged)",
+         f"- **Supersedes**: {rec['supersedes'] or 'none'}",
+         f"- **Timestamp / author**: {rec['timestamp']} / agent (loom builder)",
+         f"- **Protocol**: `sim/adc-offset-mc/README.md` §§6.3–6.6 under DR-0038 option 1; normality gate for the decision stage: DR-0051 (`{meta['dr_0051_status']}`)",
+         "", "## Toolchain and provenance", ""] + _toolchain_lines([p for p in pops if p["mismatch_on"]]) + [
+        f"- Estimator: step {rec['estimator']['step_mv']:.2f} mV, LSB_se {rec['estimator']['lsb_se_mv']:.4f} mV, screening range "
+        f"{rec['estimator']['screening_range_mv'][0]:.1f} .. {rec['estimator']['screening_range_mv'][1]:.1f} mV, ascending + descending staircase",
+        "", "## Flags", ""] + ([f"- {f}" for f in rec["flags"]] or ["- none"]) + [
+        "", "## Batch-compatibility gate (ran first, mismatch-off)", ""]
+    gate = screen.get("null_control")
+    if gate:
+        gp = gate["provenance"]
+        L += [f"- Job `{gp['job_id']}`, runner klt `{gp['runner_klt_version']}` vs client `{gp['klt_version']}`: "
+              f"`runner_compatibility: {gp['runner_compatibility']}`",
+              f"- {gate['n_valid']}/{gate['n_requested']} draws valid, all at {gate['stats']['mean_mv']:.2f} mV "
+              f"(spread {gate['stats']['spread_mv']:.3f} mV), hysteresis max {gate['hysteresis']['max_abs_mv']:.3f} mV: "
+              "no offset spread with mismatch off (negative control)"]
+    L += ["", "## Screening result (README 6.3, 6.5)", "",
+          f"- Usable screens: {screen['n_usable']}/{screen['n_corners']}" + (
+              "; unusable: " + ", ".join(f"{k} ({v})" for k, v in screen["unusable"].items()) if screen["unusable"] else ""),
+          f"- Largest screening ratio `r_max = {screen['r_max']:.6f}` at `{screen['r_max_corner']}`",
+          f"- Decision size fixed from it, before any decision draw: **N = {screen['decision_n']}** ({screen['decision_rule']})",
+          f"- Decision run order (6.3): {', '.join(screen['decision_order'][:6])}, ... (all 45 in the stored `.json`)",
+          "", r"| rank | corner | V_REF (V) | valid/req | mean (mV) | sd (mV) | 3σ_U (mV) | 3σ_U (LSB) | ratio | \|mean\|+3s (LSB) | hyst max (mV) | lag-1 r1 | job |",
+          "|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|"]
+    for i, name in enumerate(ranked, 1):
+        p, e = by_name[name], by_name[name]["estimate"]
+        h = p["hysteresis"]["max_abs_mv"] if p["hysteresis"] else float("nan")
+        r1 = p["lag1_autocorrelation"]
+        L.append(f"| {i} | `{name}` | {p['vref_v']:.2f} | {p['n_valid']}/{p['n_requested']} | {p['stats']['mean_mv']:.3f} | "
+                 f"{p['stats']['sd_mv']:.3f} | {e['bound_mv']:.3f} | {e['bound_lsb']:.4f} | {e['ratio']:.4f} | "
+                 f"{e['mean_plus_3s_lsb']:.3f} | {h:.3f} | {'n/a' if r1 is None else format(r1, '.3f')} | `{p['provenance']['job_id']}` |")
+    L += ["", "Each corner's limit B is 2 LSB at its screening reference V_REF = V_DD (5.801 / 6.445 / 7.090 mV); the decision "
+          "runs use the 6.3 reference (3.30 V at V_DD = 3.63 V), so the 3.63 V screening ratios are screening-only.", "",
+          "## Decision stage, fixed before any draw (README 6.4, 6.5, 6.7 item 7)", "",
+          f"- N = {screen['decision_n']} per corner, {45 * screen['decision_n']} draws; base seed {G.DEC_BASE_SEED} (request seeds "
+          f"`sha256('{G.DEC_BASE_SEED}:<point>')`), per-draw `timeout_s` {G.DEC_TIMEOUT_S} s, deck `{G.SCREEN_NETLIST}`",
+          f"- 45 requests `testbench/{G.DECISION_PREFIX}<point>.json`, combined sha256 `{meta['decision_requests_sha256']}`; "
+          f"cross-stage draw-seed schedule problems: {len(G.check_campaign_seed_schedule())}",
+          f"- Grading: `analyze_campaign.py decide --normality ... --normality-alpha ...` after the DR-0051 ruling; both gates "
+          "and every check's p-value are reported for every corner either way.",
+          "", "## Failed / censored draws (reported, never dropped)", ""]
+    bad = [(p["label"], p["summary"]["failed"]) for p in pops if p["summary"]["failed"]]
+    L += [f"- {lbl}: " + "; ".join(f"[{f['sample_index']}] seed {f['seed']}: {f['reason']}" for f in fl) for lbl, fl in bad] or ["- none"]
+    L += ["", "## Stored evidence", ""]
+    return "\n".join(L) + "\n"
+
+
+def run_record(args) -> int:
+    import hashlib
+    screen = json.loads(args.screen.read_text())
+    if not screen.get("all_usable"):
+        print(f"REFUSED: {len(screen['unusable'])} unusable screen(s); complete them before recording a size", file=sys.stderr)
+        return 2
+    if not G.DEC_N:
+        print("REFUSED: set gen_pilot.DEC_N to the screening decision size and generate the requests first", file=sys.stderr)
+        return 2
+    if G.DEC_N != screen["decision_n"]:
+        print(f"REFUSED: gen_pilot.DEC_N {G.DEC_N} != screening decision size {screen['decision_n']}", file=sys.stderr)
+        return 2
+    probs = G.check_campaign_seed_schedule()
+    if probs:
+        print("REFUSED: " + "; ".join(probs[:3]), file=sys.stderr)
+        return 2
+    pops = record_populations(screen)
+    try:
+        rec = W.build_record(pops, args.record_id, "campaign", args.note, None, args.timestamp)
+    except W.RecordError as e:
+        print(f"REJECTED: {e}", file=sys.stderr)
+        return 2
+    bad = W.validate_record(rec)
+    if bad:
+        print("REJECTED: " + "; ".join(bad), file=sys.stderr)
+        return 2
+    rec["claim"] = ("Screening stage of the #655 campaign: the 45-corner screening estimates, the ONE decision size N and the "
+                    "decision run order, fixed before any decision draw was collected. No spec verdict is given here.")
+    rec["claim_note"] = ("Statistics and the fixed decision size only; the Offset row stays Unmeasured until the decision "
+                         "samples are graded under DR-0038 option 1 (and DR-0051 for the normality gate).")
+    rec["screening"] = {k: screen[k] for k in ("n_usable", "n_corners", "unusable", "r_max", "r_max_corner", "decision_n",
+                                               "decision_rule", "decision_order", "ranked")}
+    reqs = sorted(Path(args.requests_dir).glob(f"{G.DECISION_PREFIX}*.json"))
+    if len(reqs) != 45:
+        print(f"REFUSED: {len(reqs)} decision requests under {args.requests_dir}, expected 45", file=sys.stderr)
+        return 2
+    h = hashlib.sha256()
+    for q in reqs:
+        h.update(q.name.encode() + q.read_bytes())
+    meta = {"decision_requests_sha256": h.hexdigest(), "dr_0051_status": args.dr_0051_status}
+    rec["decision_stage"] = {"n": G.DEC_N, "base_seed": G.DEC_BASE_SEED, "requests_sha256": h.hexdigest(),
+                             "per_draw_timeout_s": G.DEC_TIMEOUT_S, "seed_schedule_problems": 0}
+    args.out_dir.mkdir(parents=True, exist_ok=True)
+    jp, mp = args.out_dir / f"{args.record_id}.json", args.out_dir / f"{args.record_id}.md"
+    with open(jp, "x") as f:
+        f.write(json.dumps(rec, indent=2, sort_keys=True, default=str) + "\n")
+    with open(mp, "x") as f:
+        f.write(render_campaign_markdown(rec, screen, meta))
+    for f_ in rec["flags"]:
+        print("FLAG", f_)
+    print(f"wrote {jp}\nwrote {mp}")
+    return 0 if rec["status"] == "recorded" else 1
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0], formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -522,8 +671,16 @@ def main(argv=None) -> int:
                    help="significance level of every gate check (default 0.05, the README 6.6 text). With 45 corners gated "
                         "separately, a normal design clears all 45 about 90 %% of the time at one 5 %% check per corner and "
                         "about 1 %% with three (DR-0051); 0.05/45 is the Bonferroni level for a 5 %% block-level gate.")
+    r = sub.add_parser("record", help="append-only record of the screening stage (full .json + compact .md into a staging dir)")
+    r.add_argument("--screen", type=Path, required=True)
+    r.add_argument("--requests-dir", type=Path, default=TB_DIR, help="where the 45 decision requests live")
+    r.add_argument("--record-id", required=True)
+    r.add_argument("--out-dir", type=Path, required=True, help="staging directory outside the tracked tree")
+    r.add_argument("--note", default="")
+    r.add_argument("--timestamp", default="")
+    r.add_argument("--dr-0051-status", default="proposed")
     a = ap.parse_args(argv)
-    return run_screen(a) if a.cmd == "screen" else run_decide(a)
+    return {"screen": run_screen, "decide": run_decide, "record": run_record}[a.cmd](a)
 
 
 if __name__ == "__main__":

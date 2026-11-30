@@ -403,6 +403,39 @@ class EndToEnd(unittest.TestCase):
             rows = csvp.read_text().splitlines()
             self.assertEqual(len(rows) - 1, 45 * n)
             self.assertEqual(len(rows[0].split(",")), 15)
+            # the screening-stage record: compact .md + full .json, writer rules enforced, append-only
+            stage = root / "stage"
+            old_n = G.DEC_N
+            G.DEC_N = n
+            try:
+                reqs = root / "reqs"
+                reqs.mkdir()
+                for name, text in G.decision_outputs().items():
+                    (reqs / name).write_text(text)
+                rc = C.main(["record", "--screen", str(out), "--requests-dir", str(reqs), "--record-id", "20990101-000000-abcdef12",
+                             "--out-dir", str(stage), "--timestamp", "2099-01-01T00:00:00Z"])
+                self.assertEqual(rc, 0)
+                rec = json.loads((stage / "20990101-000000-abcdef12.json").read_text())
+                self.assertEqual(rec["schema"], W.SCHEMA)
+                self.assertEqual(rec["kind"], "campaign")
+                self.assertEqual(W.validate_record(rec), [])
+                self.assertEqual(len(rec["populations"]), 45)
+                self.assertEqual(rec["decision_stage"]["n"], n)
+                self.assertEqual(len(rec["decision_stage"]["requests_sha256"]), 64)
+                md = (stage / "20990101-000000-abcdef12.md").read_text()
+                self.assertIn(f"**N = {n}**", md)
+                self.assertIn("r_max =", md)
+                rows = [l for l in md.splitlines() if l.startswith("| ") and l[2:3].isdigit() and l.count("|") == 14]
+                self.assertEqual(len(rows), 45)                           # one ranked row per corner
+                self.assertIn("`klt-sim-000000000000`", rows[0])
+                self.assertIn("Toolchain and provenance", md)
+                self.assertEqual(W.check_seeds(rec["populations"]), None)   # every draw seed unique across the 45
+                # append-only: a second write with the same id is refused and writes nothing new
+                with self.assertRaises(FileExistsError):
+                    C.main(["record", "--screen", str(out), "--requests-dir", str(reqs), "--record-id", "20990101-000000-abcdef12",
+                            "--out-dir", str(stage)])
+            finally:
+                G.DEC_N = old_n
             # the protocol-as-written gate reports inconclusive at every corner and says why
             pout = root / "decision-protocol.json"
             C.main(["decide", "--screen", str(out), "--reports-dir", str(root / "dec"), "--out", str(pout)])
@@ -410,6 +443,75 @@ class EndToEnd(unittest.TestCase):
             self.assertEqual(prot["block"]["verdict"], "inconclusive")
             self.assertTrue(all("anderson_darling" in w for w in prot["block"]["unresolved"].values()))
             self.assertEqual(prot["block"]["largest_valid_bound_corner"], None)
+
+
+# ---- Claim B yield evidence (sim/adc-offset-mc/yield-evidence) -----------------------
+class ClaimBYield(unittest.TestCase):
+    def test_plan_is_fixed_by_n_and_sufficient_under_klt_s_two_sided_interval(self):
+        """klt yield gates on the two-sided Clopper-Pearson lower bound (alpha/2)^(1/n) and calls the size
+        sufficient only if both required counts are <= N; the plan must clear both at zero exceedances."""
+        for n, (ty, h) in ((150, (0.97, 0.025)), (490, (0.99, 0.008))):
+            plan = S.claim_b_plan(n)
+            self.assertEqual((plan["target_yield"], plan["target_ci_halfwidth"]), (ty, h))
+            required_n = math.ceil(math.log(0.025) / math.log(1 - 2 * h))
+            required_for_target = math.ceil(math.log(0.025) / math.log(ty))
+            self.assertLessEqual(required_n, n)
+            self.assertLessEqual(required_for_target, n)
+        self.assertGreater(S.claim_b_plan(150)["one_sided_lower_bound_zero_exceedances"], 0.98)   # the 6.5 table's 0.980
+
+    def test_bundle_from_a_decide_run(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("ye655", TB.parent / "yield-evidence" / "build_yield_evidence.py")
+        B = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(B)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            names = [G.point_name(p, v, t) for p, v, t in G.screen_points()]
+            for i, n in enumerate(names):
+                vdd = C.parse_point(n)[1]
+                d = root / "screen" / f"request_screen_{n}"
+                d.mkdir(parents=True)
+                (d / "report.json").write_text(json.dumps(make_report(n, normal_values(30, sd=1.2, seed=i), vdd, G.point_seed(n))))
+            out = root / "screen.json"
+            C.main(["screen", "--reports-dir", str(root / "screen"), "--out", str(out)])
+            n = json.loads(out.read_text())["decision_n"]
+            # one corner carries a deterministic failure and a censored draw: both are exceedances for Claim B
+            for i, name in enumerate(json.loads(out.read_text())["decision_order"]):
+                vref = G.decision_supplies(C.parse_point(name)[1])["Vref"][0]
+                vals = normal_values(n, sd=0.8, seed=500 + i)
+                if i == 0:
+                    vals[3] = None
+                d = root / "dec" / f"request_decision_{name}"
+                d.mkdir(parents=True)
+                rep = make_report(name, vals, vref, G.point_seed(name, G.DEC_BASE_SEED))
+                if i == 1:
+                    rep["corners"][2] = corner(2, NU - 1, 991, 990, vref)
+                (d / "report.json").write_text(json.dumps(rep))
+            dout, csvp = root / "decision.json", root / "draws.csv"
+            C.main(["decide", "--screen", str(out), "--reports-dir", str(root / "dec"), "--out", str(dout),
+                    "--draws-csv", str(csvp), "--normality", "grouped", "--normality-alpha", str(0.05 / 45)])
+            bundle = root / "bundle"
+            B.build(csvp, dout, bundle)
+            doc = json.loads((bundle / "mc-samples.json").read_text())
+            lim = json.loads((bundle / "spec-limits.json").read_text())
+            self.assertEqual(len(doc["measurements"]), 45)
+            self.assertEqual(lim["target_ci_halfwidth"], S.claim_b_plan(n)["target_ci_halfwidth"])
+            self.assertIn("DR-0038", lim["limit_source"])
+            order = json.loads(out.read_text())["decision_order"]
+            m0, m1 = doc["measurements"][:2]
+            self.assertEqual(m0["source_corners"], [order[0]])
+            self.assertEqual(m0["failed_unmeasurable"], 1)              # deterministic failure
+            self.assertEqual(len(m0["samples"]), n - 1)
+            self.assertEqual((m1["failed_unmeasurable"], len(m1["samples"])), (1, n - 1))   # censored draw
+            self.assertEqual(m0["negative_control"]["not_applicable"], True)
+            lsb = G.decision_supplies(C.parse_point(order[0])[1])["Vref"][0] / 1024 * 1e3
+            self.assertAlmostEqual(lim["measurements"][m0["name"]]["max"], 2 - 0.25 / lsb)
+            self.assertAlmostEqual(lim["measurements"][m0["name"]]["target_yield"], S.claim_b_plan(n)["target_yield"])
+            self.assertTrue(all(m["errored"] == 0 and "failed_unmeasurable" not in m for m in doc["measurements"][2:]))
+            # every draw of every corner is accounted for: valid + failed_unmeasurable + errored == N
+            self.assertEqual(sum(len(m["samples"]) + m.get("failed_unmeasurable", 0) + m["errored"] for m in doc["measurements"]), 45 * n)
+            B.build(csvp, dout, bundle)                                 # idempotent
+            self.assertEqual(json.loads((bundle / "mc-samples.json").read_text()), doc)
 
 
 if __name__ == "__main__":
