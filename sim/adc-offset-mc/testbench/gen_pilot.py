@@ -215,11 +215,17 @@ SCR_VDD = [2.97, 3.3, 3.63]
 SCR_TEMP_C = [-40, 27, 125]
 SCREEN_NETLIST = "tb_adc_offset_screen.spice"
 #: Worker pool per fleet job (options.max_workers). The runner image's default pool on a c7i.4xlarge is 8
-#: workers (the first #655 screening submission, 2026-11-30, ran 30 draws in 4 waves of ~310 s) and that is
-#: 8 x 4.84 GB = 39 GB on a 32 GiB instance: the OOM killer SIGKILLed 2-5 draws per job, each at 4.1-4.8 GB
-#: near completion. One draw peaks at 4.84 GB RSS, so 5 workers is 24 GB worst case and fits the smallest
-#: fleet instance; 30 draws then run in 6 waves of ~310 s.
+#: workers (8 x 4.84 GB = 39 GB on a 32 GiB instance) and the OOM killer SIGKILLed 2-5 draws per job in the
+#: first two #655 screening submissions (2026-11-30). One draw peaks at 4.84 GB RSS, so 5 workers is 24 GB
+#: worst case and fits the smallest fleet instance. NOTE: on the `batch` backend the client DROPS this
+#: field (klt's `_build_remote_request` pops `options.max_workers`; klayout-tools#8348), so the pool is
+#: bounded in practice by submitting 5-unit shards: `--max-units-per-job 5 --max-concurrent-jobs 1`.
 MAX_WORKERS = 5
+#: Per-draw engine kill budget for the screening and decision requests. A completed draw takes 250-390 s;
+#: 600 s is 1.8x the slowest observed. It also has to satisfy the fleet's whole-job ceiling arithmetic on
+#: the sharded path, which refuses (batch_job_ceiling_exceeded) when timeout_s x shard units + 120 exceeds
+#: 3600 s: 5 x 600 + 120 = 3120 s fits, the previous 36000 s did not (a single unit's bound exceeded it).
+SCREEN_TIMEOUT_S = 600
 SCREEN_NULL_NETLIST = "tb_adc_offset_screen_null.spice"
 PROCESS_SECTIONS = {
     "tt": TT,
@@ -287,7 +293,7 @@ def screen_request(proc: str, vdd: float, temp: int, netlist_name: str = SCREEN_
         "monte_carlo": {"n": n, "seed": point_seed(name), "vary": "mismatch"},
         "analysis": {"kind": "tran", "args": f"100p {ns(len(seq) * T_CYC)[:-1]}n 0 100p"},
         "measurements": meas,
-        "options": {"keep_artifacts": True, "timeout_s": 36000, "ngspice_init": ["set numdgt=10"], "max_workers": MAX_WORKERS},
+        "options": {"keep_artifacts": True, "timeout_s": SCREEN_TIMEOUT_S, "ngspice_init": ["set numdgt=10"], "max_workers": MAX_WORKERS},
     }
     if warn:
         req["batch"] = {"runner_version_check": "warn"}
@@ -321,8 +327,6 @@ DEC_BASE_SEED = 20261457   # fresh base seed for the decision stage (not the scr
                            # one whose full 45 x N schedule has no draw-seed collision at either candidate N (150, 490)
 DEC_N: int | None = None   # draws per corner, fixed from the screening r_max (README 6.5) BEFORE any decision draw;
                            # None until the 45 screens are graded, so no decision request is emitted before then
-DEC_TIMEOUT_S = 1800       # per-draw engine kill budget (6x the measured ~310 s/draw); a hung draw then costs one unit,
-                           # not a whole shard at the fleet's 3600 s whole-job ceiling
 DECISION_PREFIX = "request_decision_"
 MC_SEED_MODULUS = 2 ** 31 - 1
 
@@ -357,8 +361,9 @@ def decision_request(proc: str, vdd: float, temp: int, n: int | None = None) -> 
             "schedule: no draw seed is shared with the screening stage or the pilot (check_campaign_seed_schedule).",
             "n=%d draws: the ONE decision size fixed from the largest screening ratio r_max before any decision" % n,
             "draw was collected (README 6.5). Grade 3*sigma_U about the mean in this corner's own LSB (DR-0038).",
-            "options.timeout_s = %d s is the per-draw engine kill budget; the fleet's 3600 s whole-job ceiling is" % DEC_TIMEOUT_S,
-            "met by submitting with --max-units-per-job (shards), not by this per-unit bound.",
+            "options.timeout_s = %d s is the per-draw engine kill budget (1.8x the slowest observed draw); with" % SCREEN_TIMEOUT_S,
+            "the runner's 8-worker default pool and 4.84 GB per draw, submit as 5-unit shards (--max-units-per-job 5,",
+            "--max-concurrent-jobs 1): 5 x 600 + 120 = 3120 s fits the fleet's 3600 s whole-job ceiling.",
         ],
         "netlist": SCREEN_NETLIST,
         "engine": "ngspice",
@@ -371,7 +376,7 @@ def decision_request(proc: str, vdd: float, temp: int, n: int | None = None) -> 
         "monte_carlo": {"n": n, "seed": point_seed(name, DEC_BASE_SEED), "vary": "mismatch"},
         "analysis": {"kind": "tran", "args": f"100p {ns(len(seq) * T_CYC)[:-1]}n 0 100p"},
         "measurements": meas,
-        "options": {"keep_artifacts": True, "timeout_s": DEC_TIMEOUT_S, "ngspice_init": ["set numdgt=10"], "max_workers": MAX_WORKERS},
+        "options": {"keep_artifacts": True, "timeout_s": SCREEN_TIMEOUT_S, "ngspice_init": ["set numdgt=10"], "max_workers": MAX_WORKERS},
     }
 
 

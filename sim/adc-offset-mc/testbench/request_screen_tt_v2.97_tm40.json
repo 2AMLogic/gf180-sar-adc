@@ -465,7 +465,7 @@
   ],
   "options": {
     "keep_artifacts": true,
-    "timeout_s": 36000,
+    "timeout_s": 600,
     "ngspice_init": [
       "set numdgt=10"
     ],

@@ -514,14 +514,16 @@ needed N. Fix the stopping rule in advance.
    | Decision (`r_max <= 0.80`) | 150 | 6,750 | 35.3 | 1,587 | 212 |
    | Decision (`r_max > 0.80`) | 490 | 22,050 | 115.2 | 5,184 | 691 |
 
-   *(2026-11-30, #655, measured: the rebaked runner draws about 310 s each
-   single-threaded with a 4.84 GB peak, and its default pool on a
-   c7i.4xlarge (32 GiB) is 8 workers, 39 GB at peak -- the first screening
-   submission ran 30 draws in 4 waves and the OOM killer took 2-5 per job.
-   The requests now carry `options.max_workers: 5` (24 GB worst case), so
-   30 draws take 6 waves, about 35 min per job; a decision shard of 32
-   draws fits the 3600 s whole-job ceiling the same way. Submit the
-   decision stage with `--max-units-per-job 32`.)*
+   *(2026-11-30, #655, measured: the rebaked runner draws about 250-390 s
+   each single-threaded with a 4.84 GB peak, and its default pool on a
+   c7i.4xlarge (32 GiB) is 8 workers, 39 GB at peak -- two screening
+   submissions ran 30 draws in 4 waves and the OOM killer took 2-6 per job.
+   The client drops `options.max_workers` on the `batch` backend
+   (klayout-tools#8348), so the pool is bounded by submitting **5-unit
+   shards**: `--max-units-per-job 5 --max-concurrent-jobs 1` for both
+   stages, with `options.timeout_s` 600 s so a shard's serial bound
+   (5 x 600 + 120 = 3120 s) fits the 3600 s whole-job ceiling. A 30-draw
+   screen is then 6 shards of about 8 min each.)*
 
    These estimates use `runtime_plan(n=...)` in `testbench/sample_size.py`.
    The fleet pilot took 2,725 s for eight serial draws of 33 conversions each

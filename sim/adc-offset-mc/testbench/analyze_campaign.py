@@ -129,8 +129,28 @@ def corner_population(report: dict, point: tuple[str, float, int]) -> dict:
 
 def provenance(report: dict, path: Path) -> dict:
     """The record writer's provenance block (netlist closure, model deck, toolchain, backend, job, runner)
-    for one report, with the report's own path and sha256."""
-    return W.population_provenance(report, Path(path))
+    for one report, with the report's own path and sha256. A request submitted as shards (the fleet runs
+    `--max-units-per-job`, see README 6.7 item 3) reports `environment.remote` as a `fleet[]` array with a
+    `job_ids` roll-up instead of one `job_id`; every shard's job id, runner compatibility and instance are
+    kept, and the compatibility is the worst shard's."""
+    prov = W.population_provenance(report, Path(path))
+    remote = report.get("environment", {}).get("remote") or {}
+    fleet = remote.get("fleet") or []
+    if fleet:
+        live = [f for f in fleet if f]
+        prov["job_id"] = None
+        prov["job_ids"] = list(remote.get("job_ids") or [f.get("job_id") for f in live])
+        prov["runner_compatibility"] = worst = "mismatch" if any(
+            (f.get("runner_compatibility") == "mismatch") or (remote.get("runner_compatibility") == "mismatch") for f in live
+        ) else (remote.get("runner_compatibility") or "match")
+        prov["runner_klt_version"] = ", ".join(sorted({str(f.get("runner_klt_version")) for f in live})) or None
+        prov["elapsed_seconds"] = sum(f.get("elapsed_seconds") or 0 for f in live)
+        prov["fleet"] = [{k: f.get(k) for k in ("job_id", "instance_type", "state", "exit_code", "elapsed_seconds",
+                                               "runner_compatibility", "runner_klt_version")} for f in live]
+        prov["runner_request_features"] = remote.get("runner_request_features")
+    else:
+        prov["job_ids"] = [prov.get("job_id")] if prov.get("job_id") else []
+    return prov
 
 
 # ---- screening stage (6.3 ranking, 6.5 size) -------------------------------------
@@ -586,7 +606,7 @@ def render_campaign_markdown(rec: dict, screen: dict, meta: dict) -> str:
           "runs use the 6.3 reference (3.30 V at V_DD = 3.63 V), so the 3.63 V screening ratios are screening-only.", "",
           "## Decision stage, fixed before any draw (README 6.4, 6.5, 6.7 item 7)", "",
           f"- N = {screen['decision_n']} per corner, {45 * screen['decision_n']} draws; base seed {G.DEC_BASE_SEED} (request seeds "
-          f"`sha256('{G.DEC_BASE_SEED}:<point>')`), per-draw `timeout_s` {G.DEC_TIMEOUT_S} s, deck `{G.SCREEN_NETLIST}`",
+          f"`sha256('{G.DEC_BASE_SEED}:<point>')`), per-draw `timeout_s` {G.SCREEN_TIMEOUT_S} s, deck `{G.SCREEN_NETLIST}`",
           f"- 45 requests `testbench/{G.DECISION_PREFIX}<point>.json`, combined sha256 `{meta['decision_requests_sha256']}`; "
           f"cross-stage draw-seed schedule problems: {len(G.check_campaign_seed_schedule())}",
           f"- Grading: `analyze_campaign.py decide --normality ... --normality-alpha ...` after the DR-0051 ruling; both gates "
@@ -639,7 +659,7 @@ def run_record(args) -> int:
         h.update(q.name.encode() + q.read_bytes())
     meta = {"decision_requests_sha256": h.hexdigest(), "dr_0051_status": args.dr_0051_status}
     rec["decision_stage"] = {"n": G.DEC_N, "base_seed": G.DEC_BASE_SEED, "requests_sha256": h.hexdigest(),
-                             "per_draw_timeout_s": G.DEC_TIMEOUT_S, "seed_schedule_problems": 0}
+                             "per_draw_timeout_s": G.SCREEN_TIMEOUT_S, "seed_schedule_problems": 0}
     args.out_dir.mkdir(parents=True, exist_ok=True)
     jp, mp = args.out_dir / f"{args.record_id}.json", args.out_dir / f"{args.record_id}.md"
     with open(jp, "x") as f:
