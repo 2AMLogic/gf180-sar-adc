@@ -469,6 +469,7 @@
     "timeout_s": 36000,
     "ngspice_init": [
       "set numdgt=10"
-    ]
+    ],
+    "max_workers": 5
   }
 }

@@ -214,6 +214,11 @@ SCR_PROCESS = ["tt", "ff", "ss", "fs", "sf"]
 SCR_VDD = [2.97, 3.3, 3.63]
 SCR_TEMP_C = [-40, 27, 125]
 SCREEN_NETLIST = "tb_adc_offset_screen.spice"
+#: Worker pool per fleet job (options.max_workers). The runner image's default pool is unbounded: the first
+#: #655 screening submission (2026-11-30) launched all 30 draws at once on a c7i.4xlarge (32 GiB) and the
+#: OOM killer SIGKILLed 2-5 draws per job at 4.1-4.8 GB each. One draw peaks at 4.84 GB RSS, so 5 workers
+#: is 24 GB worst case and fits the smallest fleet instance; 30 draws then run in 6 waves of ~310 s.
+MAX_WORKERS = 5
 SCREEN_NULL_NETLIST = "tb_adc_offset_screen_null.spice"
 PROCESS_SECTIONS = {
     "tt": TT,
@@ -281,7 +286,7 @@ def screen_request(proc: str, vdd: float, temp: int, netlist_name: str = SCREEN_
         "monte_carlo": {"n": n, "seed": point_seed(name), "vary": "mismatch"},
         "analysis": {"kind": "tran", "args": f"100p {ns(len(seq) * T_CYC)[:-1]}n 0 100p"},
         "measurements": meas,
-        "options": {"keep_artifacts": True, "timeout_s": 36000, "ngspice_init": ["set numdgt=10"]},
+        "options": {"keep_artifacts": True, "timeout_s": 36000, "ngspice_init": ["set numdgt=10"], "max_workers": MAX_WORKERS},
     }
     if warn:
         req["batch"] = {"runner_version_check": "warn"}
@@ -365,7 +370,7 @@ def decision_request(proc: str, vdd: float, temp: int, n: int | None = None) -> 
         "monte_carlo": {"n": n, "seed": point_seed(name, DEC_BASE_SEED), "vary": "mismatch"},
         "analysis": {"kind": "tran", "args": f"100p {ns(len(seq) * T_CYC)[:-1]}n 0 100p"},
         "measurements": meas,
-        "options": {"keep_artifacts": True, "timeout_s": DEC_TIMEOUT_S, "ngspice_init": ["set numdgt=10"]},
+        "options": {"keep_artifacts": True, "timeout_s": DEC_TIMEOUT_S, "ngspice_init": ["set numdgt=10"], "max_workers": MAX_WORKERS},
     }
 
 
