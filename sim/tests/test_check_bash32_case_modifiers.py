@@ -85,12 +85,25 @@ class SweepTests(unittest.TestCase):
                 self.assertEqual(1, len(hits), hits)
                 self.assertRegex(hits[0], r"^\.loom/scripts/a\.sh:1: ")
 
+    def test_pattern_selecting_and_indirect_forms_report_the_expansion(self):
+        for body, expansion in [
+            ('x="${Y^^[aeiou]}"\n', "${Y^^[aeiou]}"),
+            ('x="${Y,,[a-z]}"\n', "${Y,,[a-z]}"),
+            ('x="${!V,,}"\n', "${!V,,}"),
+            ('x="${Y^[A-Z]}"\n', "${Y^[A-Z]}"),
+            ('x="${!V,,[0-9]}"\n', "${!V,,[0-9]}"),
+        ]:
+            with self.subTest(body=body):
+                self.assertEqual([f".loom/scripts/a.sh:1: {expansion}"],
+                                 self.hits(body))
+
     def test_comment_lines_are_skipped(self):
         for body in [
             '# ${x,,} is bash 4.0+\n',
             '   # see ${x^^}\n',
             '\t# ${x^} ${x,}\n',
             '#!/usr/bin/env bash\n# ${x,,}\n',
+            '# ${Y^^[aeiou]} ${Y,,[a-z]} ${!V,,} are bash 4.0+ too\n',
         ]:
             with self.subTest(body=body):
                 self.assertEqual([], self.hits(body))
@@ -99,6 +112,7 @@ class SweepTests(unittest.TestCase):
         # The #14222 guard's own PASS message (test-resync-installed-stamp.sh).
         self.assertEqual([], self.hits(r'pass "no \${var,,}/\${var^^} here"' + "\n"))
         self.assertEqual([], self.hits(r'echo \\\${x,,}' + "\n"))
+        self.assertEqual([], self.hits(r'pass "no \${!V,,} or \${Y^^[aeiou]}"' + "\n"))
 
     def test_fails_closed_outside_comment_lines(self):
         for body in [
@@ -113,6 +127,8 @@ class SweepTests(unittest.TestCase):
         for body in [
             'echo "${x/^/y}" "${x//,/}" "${#x}" "${x:-1}" "${x[1,2]}"\n',
             'echo "${x},}" "$x,}"\n',
+            'echo "${!V}" "${!V[@]}" "${!V[*]}" "${!V[0]}"\n',
+            'echo "${!prefix*}" "${!prefix@}"\n',
         ]:
             with self.subTest(body=body):
                 self.assertEqual([], self.hits(body))
@@ -151,6 +167,20 @@ class CliTests(unittest.TestCase):
         self.assertEqual(1, r.returncode, r.stdout)
         self.assertIn("FAIL: 1 bash-4+ case modifier", r.stderr)
         self.assertIn(".loom/scripts/lib/x.sh:2: ${OUT,,}", r.stderr)
+
+    def test_each_pattern_selecting_or_indirect_form_alone_exits_1(self):
+        for body, expansion in [
+            ('x="${Y^^[aeiou]}"\n', "${Y^^[aeiou]}"),
+            ('x="${Y,,[a-z]}"\n', "${Y,,[a-z]}"),
+            ('x="${!V,,}"\n', "${!V,,}"),
+        ]:
+            with self.subTest(body=body):
+                with tempfile.TemporaryDirectory() as d:
+                    tree(Path(d), {"a.sh": "x=1\n" + body})
+                    r = self.run_check("--repo", d)
+                self.assertEqual(1, r.returncode, r.stdout)
+                self.assertIn("FAIL: 1 bash-4+ case modifier", r.stderr)
+                self.assertIn(f".loom/scripts/a.sh:2: {expansion}", r.stderr)
 
     def test_default_repo_is_this_checkout_and_is_clean(self):
         r = self.run_check()
