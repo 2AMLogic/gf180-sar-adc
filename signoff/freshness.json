@@ -1049,7 +1049,7 @@
       },
       "artifacts": {
         "LICENSE": "sha256:15d2f103b1977f0f7406dbb20944453b53acb5f40966bf4aa5262a972f90d25b",
-        ".github/workflows/ci.yml": "sha256:cad5920efb71f259d98894eb1b85a27b8105ebfe8f72ae3a7f8347b4cb53d8aa",
+        ".github/workflows/ci.yml": "sha256:89354f8586915cde501bc446be78937b370f6f758c7b24ca9201f2d76561d83e",
         "sim/README.md": "sha256:947919419ff1759e9e9c5114af319a26e98cad327721c89adc5aa671f798e023",
         "docs/environment-setup.md": "sha256:516c19f0a225c50d81dc544f0c2cec56940b9fa2bff47de7e0ec03567c147130",
         "signoff/repo-hygiene-inventory.json": "sha256:a1ae31716db48fe1e08bb58d13b28d0f81034e2083ba5b69f5e70bc85209deba"
@@ -1078,7 +1078,7 @@
       },
       "artifacts": {
         "LICENSE": "sha256:15d2f103b1977f0f7406dbb20944453b53acb5f40966bf4aa5262a972f90d25b",
-        ".github/workflows/ci.yml": "sha256:cad5920efb71f259d98894eb1b85a27b8105ebfe8f72ae3a7f8347b4cb53d8aa",
+        ".github/workflows/ci.yml": "sha256:89354f8586915cde501bc446be78937b370f6f758c7b24ca9201f2d76561d83e",
         "sim/README.md": "sha256:947919419ff1759e9e9c5114af319a26e98cad327721c89adc5aa671f798e023",
         "docs/environment-setup.md": "sha256:516c19f0a225c50d81dc544f0c2cec56940b9fa2bff47de7e0ec03567c147130",
         "signoff/repo-hygiene-inventory.json": "sha256:a1ae31716db48fe1e08bb58d13b28d0f81034e2083ba5b69f5e70bc85209deba"
@@ -1292,9 +1292,9 @@
     }
   },
   "report": {
-    "record_id": "20261130-232229-bdd08044",
-    "json": "signoff/reports/20261130-232229-bdd08044/signoff.json",
-    "text": "signoff/reports/20261130-232229-bdd08044/signoff.txt",
+    "record_id": "20261130-235208-ccfa1f55",
+    "json": "signoff/reports/20261130-235208-ccfa1f55/signoff.json",
+    "text": "signoff/reports/20261130-235208-ccfa1f55/signoff.txt",
     "sha256": "sha256:24c267cbaf21483e25799293aea956772236b1a4276db23a09e16b4bdd65bc9b",
     "text_sha256": "sha256:ab48be9e2f862bd6e856ec5c533706239f6cda3cc87e5f1aa80b57775894e238",
     "tier": null,
