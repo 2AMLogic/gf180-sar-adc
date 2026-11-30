@@ -456,7 +456,15 @@ needed N. Fix the stopping rule in advance.
   before using its bound in the block verdict. Use Anderson-Darling at 5 %, plus
   skewness and excess kurtosis within the sampling error of a normal of that
   N, plus the ratio of the empirical 99.5th percentile of `|x - mean|` to
-  `3*s`. Failing the gate makes the option 1 spread verdict for that corner
+  `3*s`. *(2026-11-30, #655: calibrated before any decision draw, the
+  Anderson-Darling on these 0.5 mV bin midpoints rejects a **normal**
+  population outright at the pilot's sigma -- a ten-atom discrete distribution
+  is not a continuous normal -- and 45 separately gated 5 % corners pass as a
+  block about 1 % of the time. [DR-0051](../../spec/decision-records/DR-0051-normality-gate-grouped-chi-square-on-bins.md)
+  (proposed) replaces it with a grouped chi-square on the estimator's bins at
+  a Bonferroni level; `testbench/analyze_campaign.py` computes both and every
+  check's p-value on every corner, and grades on the protocol as written
+  until the record is ratified.)* Failing the gate makes the option 1 spread verdict for that corner
   inconclusive; raw-`|offset|` empirical quantiles (Claim B) and the
   normal-model sigma are still reported, but neither is used for the verdict. A mixture-like or heavy-tailed result (for example a population
   with a bimodal threshold from a latch metastability branch) is reported
@@ -505,6 +513,15 @@ needed N. Fix the stopping rule in advance.
    | Screening | 30 | 1,350 | 7.05 | 317 | 42 |
    | Decision (`r_max <= 0.80`) | 150 | 6,750 | 35.3 | 1,587 | 212 |
    | Decision (`r_max > 0.80`) | 490 | 22,050 | 115.2 | 5,184 | 691 |
+
+   *(2026-11-30, #655, measured: the rebaked runner draws about 310 s each
+   single-threaded with a 4.84 GB peak, and its default pool on a
+   c7i.4xlarge (32 GiB) is 8 workers, 39 GB at peak -- the first screening
+   submission ran 30 draws in 4 waves and the OOM killer took 2-5 per job.
+   The requests now carry `options.max_workers: 5` (24 GB worst case), so
+   30 draws take 6 waves, about 35 min per job; a decision shard of 32
+   draws fits the 3600 s whole-job ceiling the same way. Submit the
+   decision stage with `--max-units-per-job 32`.)*
 
    These estimates use `runtime_plan(n=...)` in `testbench/sample_size.py`.
    The fleet pilot took 2,725 s for eight serial draws of 33 conversions each
@@ -600,9 +617,13 @@ needed N. Fix the stopping rule in advance.
 | `corners/20261009-123828-refusal-478/` | #478 refusal evidence |
 | `testbench/request_screen_<point>.json` (45), `request_screen_probe.json` | per-corner screening requests (not run); n=1 local probe request |
 | `testbench/record_writer.py`, `testbench/fixtures/` | append-only record writer and its dry-run fixture (qualification, not a claim) |
-| `testbench/sample_size.py` | the section 6 sample-size tables |
+| `testbench/sample_size.py` | the section 6 sample-size tables and the Claim B yield plan `claim_b_plan(N)` |
+| `testbench/analyze_campaign.py` | #655 campaign grader: `screen` (ranking, `r_max`, decision N, run order), `decide` (6.6 checks, both normality gates, DR-0038 grading, block verdict), `record` (append-only screening-stage record) |
+| `testbench/request_decision_<point>.json` (45) | decision-stage requests at the 6.3 reference with the screening-fixed N and fresh seeds (not run by the generator) |
+| `yield-evidence/` | Claim B (raw absolute-offset yield) sample set, spec limits and `klt yield` report, separate from the option 1 verdict |
 | `corners/20261009-042900-2a4b3fac/` | klt reports (`*-report.json`), per-draw decks (`*/*/corner.cir`), refusal evidence, `pilot-summary.json`, `submit-attempts.log` |
 | `../tests/test_adc_offset_mc.py`, `../tests/test_adc_offset_mc_record.py` | generator-currency test and negative controls for every check; screening schedule, descending estimator and record-writer negative controls |
+| `../tests/test_adc_offset_mc_campaign.py` | decision-request generation, cross-stage seed schedule, screening reducer, both normality gates, rerun / censoring / failure-rate rules, block verdict, record writer and Claim B bundle, each with a negative control |
 
 Upstream issues (generic tool gaps, filed under the friction protocol):
 klayout-tools#2928 (mismatch family report ignores the `.include` closure),

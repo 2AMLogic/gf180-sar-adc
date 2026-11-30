@@ -214,10 +214,11 @@ SCR_PROCESS = ["tt", "ff", "ss", "fs", "sf"]
 SCR_VDD = [2.97, 3.3, 3.63]
 SCR_TEMP_C = [-40, 27, 125]
 SCREEN_NETLIST = "tb_adc_offset_screen.spice"
-#: Worker pool per fleet job (options.max_workers). The runner image's default pool is unbounded: the first
-#: #655 screening submission (2026-11-30) launched all 30 draws at once on a c7i.4xlarge (32 GiB) and the
-#: OOM killer SIGKILLed 2-5 draws per job at 4.1-4.8 GB each. One draw peaks at 4.84 GB RSS, so 5 workers
-#: is 24 GB worst case and fits the smallest fleet instance; 30 draws then run in 6 waves of ~310 s.
+#: Worker pool per fleet job (options.max_workers). The runner image's default pool on a c7i.4xlarge is 8
+#: workers (the first #655 screening submission, 2026-11-30, ran 30 draws in 4 waves of ~310 s) and that is
+#: 8 x 4.84 GB = 39 GB on a 32 GiB instance: the OOM killer SIGKILLed 2-5 draws per job, each at 4.1-4.8 GB
+#: near completion. One draw peaks at 4.84 GB RSS, so 5 workers is 24 GB worst case and fits the smallest
+#: fleet instance; 30 draws then run in 6 waves of ~310 s.
 MAX_WORKERS = 5
 SCREEN_NULL_NETLIST = "tb_adc_offset_screen_null.spice"
 PROCESS_SECTIONS = {
