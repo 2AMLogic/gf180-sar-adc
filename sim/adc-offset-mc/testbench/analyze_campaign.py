@@ -455,7 +455,8 @@ def run_screen(args) -> int:
     text = json.dumps(res, indent=2, default=str) + "\n"
     if args.out:
         args.out.write_text(text)
-    print(f"usable screens {res['n_usable']}/{res['n_corners']}; r_max {res['r_max']:.6f} at {res['r_max_corner']}; N = {res['decision_n']}")
+    r_max = f"{res['r_max']:.6f}" if res['r_max'] is not None else "n/a"
+    print(f"usable screens {res['n_usable']}/{res['n_corners']}; r_max {r_max} at {res['r_max_corner']}; N = {res['decision_n']}")
     for name, why in res["unusable"].items():
         print(f"  UNUSABLE {name}: {why}")
     return 0 if res["all_usable"] else 1

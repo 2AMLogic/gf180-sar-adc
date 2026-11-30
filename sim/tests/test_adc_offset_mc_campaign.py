@@ -183,6 +183,17 @@ class Screening(unittest.TestCase):
         self.assertEqual(set(res["unusable"]), {"ff_v3.30_tp27", "ss_v3.30_tp27", "fs_v3.30_tp27"})
         self.assertEqual(res["ranked"], ["tt_v3.30_tp27"])
 
+    def test_no_usable_screen_reports_no_size(self):
+        rep = make_report("tt_v3.30_tp27", normal_values(30), 3.3, 1, status="error")
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp) / "request_screen_tt_v3.30_tp27"
+            d.mkdir()
+            (d / "report.json").write_text(json.dumps(rep))
+            rc = C.main(["screen", "--reports-dir", tmp])
+        self.assertEqual(rc, 1)
+        res = C.grade_screening([C.corner_population(rep, ("tt", 3.3, 27))])
+        self.assertEqual((res["n_usable"], res["r_max"], res["decision_n"], res["decision_order"]), (0, None, None, []))
+
     def test_censored_side_is_recorded(self):
         rep = make_report("tt_v3.30_tp27", normal_values(30), 3.3, 1)
         rep["corners"][3] = corner(3, NU - 1, 99, 98, 3.3)       # never flips: offset above +14 mV
