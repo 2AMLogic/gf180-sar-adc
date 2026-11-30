@@ -51,10 +51,17 @@ SCRIPTS = Path(".loom") / "scripts"
 
 # `${`, an optional `!` (indirect: `${!ref,,}`), `name`, an optional
 # `[subscript]`, then the case modifier and anything up to the closing `}` --
-# `${var,,[a-z]}` and `${var^^[aeiou]}` select by pattern. A `,` / `^` directly
-# after the name is never valid bash 3.2, so the widened tail cannot add a false
-# positive. The backslash run before `$` is captured so an escaped `\$` (odd
-# run) can be told from a real expansion after an escaped backslash (even run).
+# `${var,,[a-z]}` and `${var^^[aeiou]}` select by pattern. A `,` / `^` at the
+# modifier position is never a valid bash 3.2 operator, so a hit is a bash-4
+# case modifier or already-invalid syntax -- with one exception (#1168): the
+# subscript group stops at the first `]`, so a nested array subscript whose
+# arithmetic comma operator reaches that position (`${foo[bar[1],2]}`, valid
+# bash -- the subscript is the arithmetic expression `bar[1],2`, so the index
+# is `2`) is a hit too. That one fails closed, per the module docstring: an
+# accepted false positive, not evidence the tail adds none, so any further
+# widening re-runs the negative controls. The backslash run before `$` is
+# captured so an escaped `\$` (odd run) can be told from a real expansion after
+# an escaped backslash (even run).
 CASE_MODIFIER = re.compile(
     r"(\\*)\$\{!?[A-Za-z_][A-Za-z0-9_]*(?:\[[^\]]*\])?(,,|\^\^|,|\^)[^}]*\}")
 
