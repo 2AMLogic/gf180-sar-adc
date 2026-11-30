@@ -51,11 +51,27 @@ run was minted for while `run_drc.py`/`run_lvs.py` kept hard-coding the
 issue that stood their flow up -- which is exactly the drift this module
 exists to prevent.
 
+`toolchain_record`, `pinned_toolchain_record` and `write_case_reports`
+(issue #1129) are what #795 left in the runners. The first two build the
+provenance dict a record's `toolchain.json` is written from -- eight fields
+for DRC/LVS, whose `klt` is identified by capability; nine or ten for
+ERC/power, whose `klt` is identified by pinned build -- and had been two
+inline copies there, already drifted on one key. The third is the loop
+between `reserve_record_slot` and `write_record_text` that writes each
+case's report, which all four runners open-coded. All three are for a run
+that mints a record only.
+
 `control_cells`/`verify_generators` (issue #821) are the check behind the
 manifests' "byte-reproducible" claim: every other check reads the
 *committed* GDS bytes, so a generator that drifted would leave them all
 green. They live here for the same reason as the probing above -- both
 runners' manifests make the same claim and must assert it the same way.
+
+`run_generator_once` (issue #1087) is `--regen`'s generator launch. The
+`adc-top` generators write several cells per run and take no cell name, so
+both runners' per-entry traversal was relaunching the identical command
+for every cell a script had already written. One implementation is what
+keeps the two traversals in agreement about what they skip.
 
 This module is import-only -- it runs no tool at import time and has no
 side effects, so `python3 -m compileall layout` (this repo's CI) covers it
@@ -75,6 +91,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from collections.abc import Sequence
 
 import toolchain_pin
 
@@ -302,40 +319,36 @@ def pdk_pin_error(pdk: dict) -> str | None:
 def run_klt_report(
     klt: str,
     subcommand: str,
-    layout_rel: str,
-    spec_rel: str,
+    args: Sequence[str],
     ok_exits: tuple[int, ...],
     *,
-    repo_root: str,
+    label: str,
+    repo_root: str | None = None,
 ) -> tuple[dict, str, int]:
-    """Run `klt <subcommand>` twice: JSON (the contract) and text (a courtesy
-    view, `NO_COLOR=1`). Returns `(report, text, json_exit_code)`.
+    """Return the decoded JSON report, courtesy text, and JSON exit code.
 
-    Invoked from `repo_root` with repo-relative `layout_rel`/`spec_rel`, so the
-    report's own `file`/`spec` fields are portable: an absolute path would
-    bake this machine's checkout location into committed evidence. Raises
-    `ToolingError` on an exit code outside `ok_exits` or non-JSON stdout.
-
-    Was a near-identical `run_case()` body in `layout/erc/run_erc.py` and
-    `layout/power/run_power.py` (differing only in the subcommand and exit
-    tuple); one implementation keeps a fix to one from missing the other.
+    Runners with repo-relative arguments supply `repo_root` as the working
+    directory. Use `label` to identify the input if the JSON invocation
+    fails or emits an invalid report.
     """
-    argv = [klt, subcommand, layout_rel, spec_rel, "--format", "json"]
-    json_proc = subprocess.run(argv, capture_output=True, text=True, cwd=repo_root)
+    argv = [klt, subcommand, *args, "--format"]
+    json_proc = subprocess.run(
+        [*argv, "json"], capture_output=True, text=True, cwd=repo_root
+    )
     if json_proc.returncode not in ok_exits:
         raise ToolingError(
-            f"klt {subcommand} failed on {spec_rel} (exit {json_proc.returncode}):\n"
+            f"klt {subcommand} failed on {label} (exit {json_proc.returncode}):\n"
             f"{json_proc.stderr}"
         )
     try:
         report = json.loads(json_proc.stdout)
     except json.JSONDecodeError as exc:
         raise ToolingError(
-            f"klt {subcommand} emitted non-JSON for {spec_rel}: {exc}"
+            f"klt {subcommand} emitted non-JSON for {label}: {exc}"
         ) from exc
 
     text_proc = subprocess.run(
-        [klt, subcommand, layout_rel, spec_rel, "--format", "text"],
+        [*argv, "text"],
         capture_output=True,
         text=True,
         cwd=repo_root,
@@ -385,6 +398,53 @@ def toolchain_record(klt: str, pin: dict, repo_root: "str | os.PathLike", klt_ve
         "klt_path": os.path.realpath(klt),
         "klt_required_commands": pin.get("klt_required_commands", []),
         "klayout_package": klayout_version(klayout_py) if klayout_py else "not installed",
+        "python": platform.python_version(),
+        "platform": f"{platform.system()} {platform.machine()}",
+        "repo_git_sha": git(repo_root, "rev-parse", "HEAD") or "unknown",
+        "repo_dirty": bool(git(repo_root, "status", "--porcelain")),
+    }
+
+
+def pinned_toolchain_record(
+    klt: str,
+    pin: dict,
+    identity: dict,
+    repo_root: "str | os.PathLike",
+    *,
+    include_git_tag: bool = False,
+) -> dict:
+    """The pinned-build toolchain provenance dict both `run_erc.py` and
+    `run_power.py` stamp into a record (key order is part of the record):
+    nine fields, ten with `include_git_tag`.
+
+    A second schema beside `toolchain_record`, not a variant of it. Those
+    two runners resolve `klt` by `klt version --format json` and refuse any
+    build that is not the pinned *commit*, so what their record has to say
+    is which build that was -- `identity`, as the resolver already verified
+    it, and the `klt_install` spec that reproduces it -- rather than which
+    commands it answers to. Accordingly nothing is probed here: the
+    `klayout` version is the one `klt` reported about its own environment,
+    so the only processes this launches are the two `git` calls.
+
+    Was two inline copies, which had already drifted on one key: the
+    committed power records carry `klt_git_tag` and the ERC ones do not.
+    `include_git_tag` makes that a visible argument of one call rather than
+    a difference between two dictionaries; the key goes straight after
+    `klt_git_commit`, where the committed power records have it.
+
+    Call this only on a run that writes a record, for the same reason as
+    `toolchain_record`.
+    """
+    git_tag = (
+        {"klt_git_tag": identity.get("git_tag") or "none"} if include_git_tag else {}
+    )
+    return {
+        "klt_version": identity.get("version", "unknown"),
+        "klt_git_commit": identity.get("git_commit", "unknown"),
+        **git_tag,
+        "klt_install": pin["klt_install"],
+        "klt_path": os.path.realpath(klt),
+        "klayout_package": identity.get("klayout_version", "unknown"),
         "python": platform.python_version(),
         "platform": f"{platform.system()} {platform.machine()}",
         "repo_git_sha": git(repo_root, "rev-parse", "HEAD") or "unknown",
@@ -447,6 +507,56 @@ def reserve_record_slot(rec_id: str, reports_dir: str, records_dir: str) -> str:
     os.makedirs(report_dir)
     os.makedirs(records_dir, exist_ok=True)
     return report_dir
+
+
+def write_case_reports(
+    report_dir: str,
+    kind: str,
+    results: Sequence[dict],
+    toolchain: dict,
+    *,
+    stamp_exit_code: bool = False,
+) -> None:
+    """Write each case's `klt` report into `report_dir`, then the run's
+    `toolchain.json`.
+
+    This is `write_record()`'s middle step in all four of
+    `layout/{drc,erc,lvs,power}/run_*.py`: `reserve_record_slot` above has
+    claimed the directory and `write_record_text` below writes the record
+    that cites these files, and in between every runner open-coded the same
+    loop -- `<name>.<kind>.json` (`indent=2` plus a trailing newline), the
+    courtesy `<name>.<kind>.txt`, and `toolchain.json` in the same JSON
+    format. Four copies of one serialization are four chances for the bytes
+    a report is made of to drift apart between flows under the same repo
+    state.
+
+    `stamp_exit_code` is the one difference between the copies, kept as a
+    visible argument rather than as a fifth and sixth fork: ERC and power
+    add a last `_klt_exit_code` key recording the process exit status,
+    which is the runner's own note and not part of `klt`'s envelope
+    (`--verify` strips it before asserting). It goes on a shallow copy
+    because `result["report"]` is the dict the runner's check already
+    asserted against, and must stay exactly what `klt` produced.
+
+    `run_lvs.py`'s extraction files are deliberately not written here: they
+    are not case reports (a different suffix, and a netlist rather than a
+    courtesy text), so they stay beside this call in that runner.
+    """
+    for result in results:
+        base = os.path.join(report_dir, result["name"])
+        payload = result["report"]
+        if stamp_exit_code:
+            payload = dict(payload)
+            payload["_klt_exit_code"] = result["exit_code"]
+        with open(f"{base}.{kind}.json", "w", encoding="utf-8") as fh:
+            json.dump(payload, fh, indent=2)
+            fh.write("\n")
+        with open(f"{base}.{kind}.txt", "w", encoding="utf-8") as fh:
+            fh.write(result["text"])
+
+    with open(os.path.join(report_dir, "toolchain.json"), "w", encoding="utf-8") as fh:
+        json.dump(toolchain, fh, indent=2)
+        fh.write("\n")
 
 
 def write_record_text(record_path: str, lines: list[str]) -> str:
@@ -709,6 +819,45 @@ def verify_generators(cells, cells_dir: str, python: str) -> None:
                     "diff, or fix the generator."
                 )
         print(f"  {name}: {generator} reproduces {gds} byte-for-byte")
+
+
+def run_generator_once(
+    entry: dict, cells_dir: str, python: str, launched: "set[str]"
+) -> None:
+    """Launch `entry["generator"]` unless this regeneration already did
+    (issue #1087).
+
+    Both runners' `regenerate()` walk their manifest and launch a generator
+    per entry, but the `adc-top` generators are multi-output and take no
+    cell name: one launch of `gen_adc_cells.py` writes all five leaf cells,
+    one of `gen_adc_top.py` writes both `adc_top` and `adc_block`. On the
+    committed manifests that was 10 launches for 5 distinct scripts (DRC)
+    and 9 for 4 (LVS) -- five redundant launches each, rebuilding the same
+    bytes.
+
+    The traversal stays the runner's: it still visits every entry, so each
+    one's own DRC run or `klt extract` still happens. Only the launch is
+    skipped, and only for a script this regeneration has already run.
+    `launched` is the caller's own set, created inside `regenerate()` and
+    never module state, so a second `--regen` rebuilds everything; a
+    generator that fails raises before any later entry is visited. Keyed
+    on the resolved script path: the runners pass a generator no
+    arguments, so two entries naming one script would have run the
+    identical command.
+
+    `entry` is any manifest entry with a `generator` key, relative to
+    `cells_dir`; `python` is an interpreter with the pip `klayout` package
+    (`find_klayout_python()`).
+    """
+    script = os.path.join(cells_dir, entry["generator"])
+    if script in launched:
+        return
+    launched.add(script)
+    proc = subprocess.run([python, script], capture_output=True, text=True)
+    if proc.returncode != 0:
+        raise ToolingError(
+            f"{entry['generator']} failed:\n{proc.stdout}{proc.stderr}"
+        )
 
 
 def latest_record(reports_dir: str) -> str:

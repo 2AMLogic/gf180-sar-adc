@@ -3,14 +3,14 @@
   "kind": "generic",
   "status": "pass",
   "t1_item": 9,
-  "summary": "T1 item 9 (Testbenches shipped): 156/156 attestation checks passed (klt signoff --attest)",
+  "summary": "T1 item 9 (Testbenches shipped): 157/157 attestation checks passed (klt signoff --attest)",
   "source": "signoff/testbench-inventory.analog.json",
   "attestation": {
     "producer": "klt signoff --attest",
     "inventory_schema_version": 1,
     "hash_algorithm": "sha256-raw-bytes",
-    "check_count": 156,
-    "passed_count": 156,
+    "check_count": 157,
+    "passed_count": 157,
     "checks": [
       {
         "check": "present",
@@ -549,7 +549,7 @@
         "role": "testbench",
         "path": "sim/adc-power/testbench/tb_adc_power.spice",
         "passed": true,
-        "content_hash": "sha256:25a6ada17928f6e3701ec6cd896271815d149e28a346612a252e5bb98dd5f142"
+        "content_hash": "sha256:84cef64c2c1375c3ea3ec4bc0fc613b7ea9b0c83821ba710e3c8db593931d635"
       },
       {
         "check": "present",
@@ -612,7 +612,7 @@
         "role": "testbench",
         "path": "sim/comparator-offset-gof/testbench/tb.json",
         "passed": true,
-        "content_hash": "sha256:b4a6a849b0ae2420fd4ba355fcbbc4d2be12d59db2fec30798b1facce37fe7ce"
+        "content_hash": "sha256:f242e3176cc7dfbf482b8974015188b35d17bbed17304e11df63a21572a24321"
       },
       {
         "check": "present",
@@ -626,7 +626,7 @@
         "role": "testbench",
         "path": "sim/comparator-offset-mc/testbench/tb.json",
         "passed": true,
-        "content_hash": "sha256:b270b8867bd4ab3c558101691937a81b84e927975c1c40bd3ad83c4ab7910662"
+        "content_hash": "sha256:a65681afd71d0d2c950b47458bfa472057b42887e6cb8ca026f2ddda0f7f79f2"
       },
       {
         "check": "present",
@@ -696,7 +696,7 @@
         "role": "testbench",
         "path": "sim/device-cdac-cap/testbench/tb.json",
         "passed": true,
-        "content_hash": "sha256:9ec216c9a3f6411c887cd9d7aa8fff1bbd0d444cdc548057817ea94af00b5756"
+        "content_hash": "sha256:17462e76db6e2f397135393548c098aa58d6e84aab9b5ce870844f5fab6af567"
       },
       {
         "check": "present",
@@ -710,7 +710,7 @@
         "role": "testbench",
         "path": "sim/device-comparator-flicker-noise/testbench/tb.json",
         "passed": true,
-        "content_hash": "sha256:63b2cbb99cc5e1242a4ca083945383a8c6b29ae289a187a02afcc9e24fad2767"
+        "content_hash": "sha256:9230d2ec2abfb929aeae3ec149750f24c5a012eaec614514a39a1a797efdd512"
       },
       {
         "check": "present",
@@ -738,7 +738,7 @@
         "role": "testbench",
         "path": "sim/device-mismatch-mc/testbench/tb.json",
         "passed": true,
-        "content_hash": "sha256:0c6df6936b9bd4af90310e90105bf2fae4a3e0cd12aaf19eb8fa8feabf97e7d1"
+        "content_hash": "sha256:a3f1e84aa39c08a61cacedc992ff3a35890735563959538111468aa3e768e2ce"
       },
       {
         "check": "present",
@@ -925,6 +925,13 @@
       {
         "check": "present",
         "role": "testbench",
+        "path": "sim/tools/corner_table.py",
+        "passed": true,
+        "content_hash": "sha256:a3745b2ee132505d5e963a8d23023f0238bd07124c70632cc4978e424ef5ee37"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
         "path": "sim/top-plate-cpar/testbench/tb.json",
         "passed": true,
         "content_hash": "sha256:1f20756913def202b31476ed40f5b72ccf237093e0dbffe23616c260b39a29b1"
@@ -997,7 +1004,7 @@
         "role": "testbench",
         "path": "sim/vcm-full-pvt/compare_vcm.py",
         "passed": true,
-        "content_hash": "sha256:de4298f1e709ac81a6674bb6f660cb03f3d2329cf3d53c7a7f0db757a8ea4fac"
+        "content_hash": "sha256:96e050a82dabb7e2a5a7e1f50420780202b6f7d9846a5014b1fe9cc7ffb8a5bc"
       },
       {
         "check": "present",
@@ -1132,7 +1139,7 @@
         "path": "signoff/testbench-inventory.analog.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:4044a1d211a4e480ab0b0b022b0420f28a15fc44933b03243acdecf53b487078"
+      "content_hash": "sha256:5b32c33704861618a68273a27f818e00fcb909b1eb9edba40a83faadbd0686d8"
     }
   }
 }

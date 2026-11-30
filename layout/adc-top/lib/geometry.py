@@ -104,6 +104,7 @@ from __future__ import annotations
 
 import os
 import sys
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 
 import klayout.db as kdb
@@ -858,6 +859,14 @@ def draw_mosfet(
     )
 
 
+def _union_box(boxes: list[kdb.Box]) -> kdb.Box:
+    """Bounding box of every box in `boxes`, which must not be empty."""
+    out = boxes[0]
+    for a in boxes[1:]:
+        out = out + a
+    return out
+
+
 def contact_array(
     cell: kdb.Cell,
     layers: dict[tuple[int, int], int],
@@ -908,6 +917,55 @@ def contact_array(
             )
             y += CO_PITCH
     return count
+
+
+def draw_tap_strip(
+    cell: kdb.Cell,
+    layers: dict[tuple[int, int], int],
+    box: kdb.Box,
+    implant_layer: tuple[int, int],
+    *,
+    draw_metal1: bool = True,
+    strip_name: str = "tap strip",
+) -> int:
+    """Draw ONE contacted, implant-marked diffusion strip and return the
+    number of contact cuts in it.
+
+    The single tap/tie primitive of this library: `box` on `Comp`, `box`
+    grown by `IMPLANT_MARGIN` on `implant_layer` (`L_NPLUS` for an Nwell
+    tap, `L_PPLUS` for a substrate tie), tiled along X by
+    :func:`contact_array` with `CO_SIDE` squares, and -- unless
+    `draw_metal1` is false -- `Metal1` exactly over it. Both the Nwell tap
+    strips :func:`draw_shared_nwell` draws and the per-row substrate-tie
+    strip `place._draw_substrate_tie_strip` draws are this. (The guard
+    rings are not: their bars are contacted through :func:`contact_array`
+    directly and their `Metal1` is inset from the `Comp` it sits on.)
+
+    `Metal1` exactly over the diffusion: `metal1.enclosing.contact.1` is
+    then the same `CO_ENCLOSURE` the diffusion gives, and the bar is the
+    strip's own height, over `metal1.width.1`. Pass `draw_metal1=False` for
+    a strip whose cuts land on a `Metal1` bar the caller draws instead --
+    the two Comp segments of a `trunk`-mode substrate tie share one
+    unbroken bar across their stitch corridor.
+
+    The cuts are tiled FIRST, and a strip that cannot hold one is refused
+    BEFORE anything is inserted, so a rejected strip leaves no orphan
+    diffusion or implant behind. The minimum is :func:`contact_array`'s
+    own: `CO_SIDE + 2 * CO_ENCLOSURE`, along X and across.
+    """
+    cuts = contact_array(cell, layers, box, along_x=True)
+    if cuts == 0:
+        raise RuntimeError(
+            f"{strip_name} {box} is too short to hold a single "
+            f"{CO_SIDE} nm contact with {CO_ENCLOSURE} nm enclosure"
+        )
+    cell.shapes(layers[L_COMP]).insert(box)
+    cell.shapes(layers[implant_layer]).insert(
+        box.enlarged(IMPLANT_MARGIN, IMPLANT_MARGIN)
+    )
+    if draw_metal1:
+        cell.shapes(layers[L_METAL1]).insert(box)
+    return cuts
 
 
 @dataclass(frozen=True)
@@ -967,9 +1025,7 @@ def draw_shared_nwell(
     """
     if not actives:
         return None
-    core = actives[0]
-    for a in actives[1:]:
-        core = core + a
+    core = _union_box(actives)
 
     tap_y0 = core.top + TAP_ACTIVE_GAP
     tap_y1 = tap_y0 + TAP_COMP_H
@@ -982,20 +1038,9 @@ def draw_shared_nwell(
     tap_comp = kdb.Box(core.left, tap_y0, core.right, tap_y1)
 
     cell.shapes(layers[L_NWELL]).insert(box)
-    cell.shapes(layers[L_COMP]).insert(tap_comp)
-    cell.shapes(layers[L_NPLUS]).insert(
-        tap_comp.enlarged(IMPLANT_MARGIN, IMPLANT_MARGIN)
+    cuts = draw_tap_strip(
+        cell, layers, tap_comp, L_NPLUS, strip_name="well tap strip"
     )
-    cuts = contact_array(cell, layers, tap_comp, along_x=True)
-    if cuts == 0:
-        raise RuntimeError(
-            f"well tap strip {tap_comp} is too short to hold a single "
-            f"{CO_SIDE} nm contact with {CO_ENCLOSURE} nm enclosure"
-        )
-    # Metal1 exactly over the tap diffusion: `metal1.enclosing.contact.1` is
-    # then the same 70 nm the diffusion gives, and the bar is `TAP_COMP_H`
-    # wide, over `metal1.width.1`.
-    cell.shapes(layers[L_METAL1]).insert(tap_comp)
 
     # EXTRA TAP STRIPS (DR-0049, issue #885). The 0.8.0 deck's
     # `comp.tap_distance.nwell.lv.1` (DF.13_LV) flags a whole PMOS S/D
@@ -1013,9 +1058,7 @@ def draw_shared_nwell(
     served_tops = tap_y1 - TAP_DISTANCE_LV
     uncovered = [a for a in actives if a.top <= served_tops]
     while uncovered:
-        sub = uncovered[0]
-        for a in uncovered[1:]:
-            sub = sub + a
+        sub = _union_box(uncovered)
         y0 = sub.top + TAP_ACTIVE_GAP
         y1 = y0 + TAP_COMP_H
         if y1 >= tap_y0:
@@ -1042,18 +1085,9 @@ def draw_shared_nwell(
                     "one-strip-per-band construction cannot tap it"
                 )
         strip = kdb.Box(sub.left, y0, sub.right, y1)
-        cell.shapes(layers[L_COMP]).insert(strip)
-        cell.shapes(layers[L_NPLUS]).insert(
-            strip.enlarged(IMPLANT_MARGIN, IMPLANT_MARGIN)
+        strip_cuts = draw_tap_strip(
+            cell, layers, strip, L_NPLUS, strip_name="extra well tap strip"
         )
-        strip_cuts = contact_array(cell, layers, strip, along_x=True)
-        if strip_cuts == 0:
-            raise RuntimeError(
-                f"extra well tap strip {strip} is too short to hold a "
-                f"single {CO_SIDE} nm contact with {CO_ENCLOSURE} nm "
-                "enclosure"
-            )
-        cell.shapes(layers[L_METAL1]).insert(strip)
         extra_taps.append((strip, strip, strip_cuts))
         served_tops = y1 - TAP_DISTANCE_LV
         uncovered = [a for a in actives if a.top <= served_tops]
@@ -1130,17 +1164,15 @@ def draw_sd_implants(
     """
     nplus_box: kdb.Box | None = None
     if nfet_actives:
-        core = nfet_actives[0]
-        for a in nfet_actives[1:]:
-            core = core + a
-        nplus_box = core.enlarged(SD_IMPLANT_MARGIN, SD_IMPLANT_MARGIN)
+        nplus_box = _union_box(nfet_actives).enlarged(
+            SD_IMPLANT_MARGIN, SD_IMPLANT_MARGIN
+        )
         cell.shapes(layers[L_NPLUS]).insert(nplus_box)
     pplus_box: kdb.Box | None = None
     if pfet_actives:
-        core = pfet_actives[0]
-        for a in pfet_actives[1:]:
-            core = core + a
-        pplus_box = core.enlarged(SD_IMPLANT_MARGIN, SD_IMPLANT_MARGIN)
+        pplus_box = _union_box(pfet_actives).enlarged(
+            SD_IMPLANT_MARGIN, SD_IMPLANT_MARGIN
+        )
         cell.shapes(layers[L_PPLUS]).insert(pplus_box)
     _assert_implant_clearances(nplus_box, pplus_box, tap_comp, pfet_actives)
     return SdImplants(nplus=nplus_box, pplus=pplus_box)
@@ -1406,6 +1438,64 @@ class Channel:
 # --------------------------------------------------------------------------- #
 
 
+def _stitch_corridor(
+    cell: kdb.Cell,
+    layers: dict[tuple[int, int], int],
+    x: int,
+    trunks: list[kdb.Box],
+    width: int,
+    *,
+    metal2: bool,
+    clearance: int = 0,
+) -> None:
+    if metal2:
+        caller = "stitch_metal2"
+        strap, cut, cut_side = L_METAL2, L_VIA1, VIA_SIDE
+        forbidden = (L_METAL2, L_VIA1)
+    else:
+        caller = "stitch"
+        strap, cut, cut_side = L_POLY2, L_CONTACT, RISER_CONTACT
+        forbidden = (L_COMP, L_POLY2)
+
+    if len(trunks) < 2:
+        raise ValueError(f"{caller} needs at least two trunks")
+    half_width = width // 2
+    for box in trunks:
+        if not (box.left + half_width <= x <= box.right - half_width):
+            raise RuntimeError(
+                f"{caller} x={x} is outside trunk {box.left}..{box.right}; "
+                "extend the trunk into the corridor first "
+                "(Channel.extend_drawn / the placer's `escape` argument)"
+            )
+
+    y_lo = min(b.bottom for b in trunks)
+    y_hi = max(b.top for b in trunks)
+    corridor = kdb.Box(x - half_width, y_lo - 100, x + half_width, y_hi + 100)
+    probe = kdb.Region(corridor.enlarged(clearance, clearance))
+    for layer in forbidden:
+        drawn = kdb.Region(cell.begin_shapes_rec(layers[layer]))
+        if not (drawn & probe).is_empty():
+            name = LAYER_NAMES[layer]
+            if metal2:
+                raise RuntimeError(
+                    f"Metal2 strap corridor at x={x} comes within {clearance} nm "
+                    f"of existing {name} -- it would short this net to whatever "
+                    "already occupies that column, or violate metal2.space.1"
+                )
+            raise RuntimeError(
+                f"stitch corridor at x={x} crosses existing {name} -- a Poly2 "
+                "strap there would create a parasitic device or a short"
+            )
+
+    cell.shapes(layers[strap]).insert(corridor)
+    cut_half = cut_side // 2
+    for box in trunks:
+        cy = box.center().y
+        cell.shapes(layers[cut]).insert(
+            kdb.Box(x - cut_half, cy - cut_half, x + cut_half, cy + cut_half)
+        )
+
+
 def stitch(
     cell: kdb.Cell,
     layers: dict[tuple[int, int], int],
@@ -1434,37 +1524,7 @@ def stitch(
     3. the corridor crosses no existing `Poly2` -- it would short this net to
        whatever riser already occupies that column.
     """
-    if len(trunks) < 2:
-        raise ValueError("stitch needs at least two trunks")
-    for box in trunks:
-        if not (box.left + riser_w // 2 <= x <= box.right - riser_w // 2):
-            raise RuntimeError(
-                f"stitch x={x} is outside trunk {box.left}..{box.right}; "
-                "extend the trunk into the corridor first "
-                "(Channel.extend_drawn / the placer's `escape` argument)"
-            )
-
-    y_lo = min(b.bottom for b in trunks)
-    y_hi = max(b.top for b in trunks)
-    corridor = kdb.Box(x - riser_w // 2, y_lo - 100, x + riser_w // 2, y_hi + 100)
-    corridor_region = kdb.Region(corridor)
-    for layer, name in ((L_COMP, "Comp"), (L_POLY2, "Poly2")):
-        drawn = kdb.Region(cell.begin_shapes_rec(layers[layer]))
-        if not (drawn & corridor_region).is_empty():
-            raise RuntimeError(
-                f"stitch corridor at x={x} crosses existing {name} -- a Poly2 "
-                "strap there would create a parasitic device or a short"
-            )
-
-    cell.shapes(layers[L_POLY2]).insert(corridor)
-    for box in trunks:
-        cy = box.center().y
-        cell.shapes(layers[L_CONTACT]).insert(
-            kdb.Box(
-                x - RISER_CONTACT // 2, cy - RISER_CONTACT // 2,
-                x + RISER_CONTACT // 2, cy + RISER_CONTACT // 2,
-            )
-        )
+    _stitch_corridor(cell, layers, x, trunks, riser_w, metal2=False)
 
 
 def stitch_metal2(
@@ -1512,38 +1572,7 @@ def stitch_metal2(
     made here for the same reason: a via landed on empty substrate is
     silent -- DRC-clean, and simply leaves the nets unconnected.
     """
-    if len(trunks) < 2:
-        raise ValueError("stitch_metal2 needs at least two trunks")
-    for box in trunks:
-        if not (box.left + strap_w // 2 <= x <= box.right - strap_w // 2):
-            raise RuntimeError(
-                f"stitch_metal2 x={x} is outside trunk {box.left}..{box.right}; "
-                "extend the trunk into the corridor first "
-                "(Channel.extend_drawn / the placer's `escape` argument)"
-            )
-
-    y_lo = min(b.bottom for b in trunks)
-    y_hi = max(b.top for b in trunks)
-    corridor = kdb.Box(x - strap_w // 2, y_lo - 100, x + strap_w // 2, y_hi + 100)
-    probe = kdb.Region(corridor.enlarged(clearance, clearance))
-    for layer, name in ((L_METAL2, "Metal2"), (L_VIA1, "Via1")):
-        drawn = kdb.Region(cell.begin_shapes_rec(layers[layer]))
-        if not (drawn & probe).is_empty():
-            raise RuntimeError(
-                f"Metal2 strap corridor at x={x} comes within {clearance} nm "
-                f"of existing {name} -- it would short this net to whatever "
-                "already occupies that column, or violate metal2.space.1"
-            )
-
-    cell.shapes(layers[L_METAL2]).insert(corridor)
-    for box in trunks:
-        cy = box.center().y
-        cell.shapes(layers[L_VIA1]).insert(
-            kdb.Box(
-                x - VIA_SIDE // 2, cy - VIA_SIDE // 2,
-                x + VIA_SIDE // 2, cy + VIA_SIDE // 2,
-            )
-        )
+    _stitch_corridor(cell, layers, x, trunks, strap_w, metal2=True, clearance=clearance)
 
 
 def find_stitch_column(
@@ -1623,6 +1652,47 @@ def guard_ring_metal1_annulus(box: kdb.Box, width: int) -> tuple[kdb.Box, kdb.Bo
     return box.enlarged(width - inset, width - inset), box.enlarged(inset, inset)
 
 
+def _draw_guard_ring_layers(
+    cell: kdb.Cell,
+    layers: dict[tuple[int, int], int],
+    box: kdb.Box,
+    width: int,
+    label_net: str | None,
+    *,
+    bars: list[kdb.Box],
+    metal1_shapes: Iterable[kdb.Box | kdb.Polygon],
+    runs: list[tuple[kdb.Box, bool]],
+    ring_name: str,
+) -> kdb.Box:
+    """Draw the supplied ring outline. The first Comp bar is the bottom bar."""
+    comp = cell.shapes(layers[L_COMP])
+    metal1 = cell.shapes(layers[L_METAL1])
+    for bar in bars:
+        comp.insert(bar)
+        cell.shapes(layers[L_PPLUS]).insert(
+            bar.enlarged(IMPLANT_MARGIN, IMPLANT_MARGIN)
+        )
+    for shape in metal1_shapes:
+        metal1.insert(shape)
+
+    cuts = 0
+    for band_box, along_x in runs:
+        # The runs describe the cuts themselves. Include the enclosure that
+        # contact_array removes before tiling each band.
+        cuts += contact_array(
+            cell, layers, band_box.enlarged(CO_ENCLOSURE, CO_ENCLOSURE), along_x=along_x
+        )
+    if cuts == 0:
+        raise RuntimeError(f"{ring_name} around {box} drew no contacts")
+
+    if label_net is not None:
+        # The symmetric Metal1 inset preserves the bottom Comp bar's center.
+        cell.shapes(layers[L_METAL1_LABEL]).insert(
+            kdb.Text(label_net, kdb.Trans(bars[0].center()))
+        )
+    return box.enlarged(width, width)
+
+
 def draw_guard_ring(
     cell: kdb.Cell,
     layers: dict[tuple[int, int], int],
@@ -1674,9 +1744,6 @@ def draw_guard_ring(
 
     Returns the ring's outer box.
     """
-    comp = layers[L_COMP]
-    metal1 = layers[L_METAL1]
-
     outer = box.enlarged(width, width)
     inner = box
     # Four Comp bars (a ring drawn as rectangles keeps every edge
@@ -1687,22 +1754,16 @@ def draw_guard_ring(
         kdb.Box(outer.left, inner.bottom, inner.left, inner.top),  # left
         kdb.Box(inner.right, inner.bottom, outer.right, inner.top),  # right
     ]
-    for bar in bars:
-        cell.shapes(comp).insert(bar)
-        cell.shapes(layers[L_PPLUS]).insert(
-            bar.enlarged(IMPLANT_MARGIN, IMPLANT_MARGIN)
-        )
 
     # Metal1: a CLOSED annulus. The left/right bars span the ring's full
     # outer height, so each overlaps the bottom and top bars at the corner.
     inset = width // 4
-    for bar in (
+    metal1_shapes = [
         kdb.Box(outer.left + inset, outer.bottom + inset, inner.left - inset, outer.top - inset),
         kdb.Box(inner.right + inset, outer.bottom + inset, outer.right - inset, outer.top - inset),
         kdb.Box(outer.left + inset, outer.bottom + inset, outer.right - inset, inner.bottom - inset),
         kdb.Box(outer.left + inset, inner.top + inset, outer.right - inset, outer.top - inset),
-    ):
-        cell.shapes(metal1).insert(bar)
+    ]
 
     # Contact array. The horizontal runs span the ring's full width; the
     # vertical runs stop `CO_SIDE + CO_SPACE` short of them at each end, so
@@ -1710,8 +1771,7 @@ def draw_guard_ring(
     # a straight run.
     band = (width - CO_SIDE) // 2
     corner = CO_SIDE + CO_SPACE
-    cuts = 0
-    for band_box, along_x in (
+    runs = [
         (
             kdb.Box(
                 outer.left + band, outer.bottom + band,
@@ -1740,27 +1800,11 @@ def draw_guard_ring(
             ),
             False,
         ),
-    ):
-        # `contact_array` insets by `CO_ENCLOSURE`; these bands are already
-        # the cut band itself, so grow them back by that much first.
-        cuts += contact_array(
-            cell,
-            layers,
-            band_box.enlarged(CO_ENCLOSURE, CO_ENCLOSURE),
-            along_x=along_x,
-        )
-    if cuts == 0:
-        raise RuntimeError(f"guard ring around {box} drew no contacts")
-
-    if label_net is not None:
-        strap = kdb.Box(
-            outer.left + inset, outer.bottom + inset,
-            outer.right - inset, inner.bottom - inset,
-        )
-        cell.shapes(layers[L_METAL1_LABEL]).insert(
-            kdb.Text(label_net, kdb.Trans(strap.center()))
-        )
-    return outer
+    ]
+    return _draw_guard_ring_layers(
+        cell, layers, box, width, label_net,
+        bars=bars, metal1_shapes=metal1_shapes, runs=runs, ring_name="guard ring",
+    )
 
 
 def notched_ring_bars(box: kdb.Box, notch: kdb.Box, width: int) -> list[kdb.Box]:
@@ -1819,14 +1863,7 @@ def draw_notched_guard_ring(
     L-shaped outer polygon's area is that minus the part of the notch the
     ring does not occupy, see `notched_ring_outer_area_dbu2`.
     """
-    comp = layers[L_COMP]
-    metal1 = layers[L_METAL1]
     bars = notched_ring_bars(box, notch, width)
-    for bar in bars:
-        cell.shapes(comp).insert(bar)
-        cell.shapes(layers[L_PPLUS]).insert(
-            bar.enlarged(IMPLANT_MARGIN, IMPLANT_MARGIN)
-        )
 
     # Metal1: the merged Comp annulus shrunk by `width // 4` on every side,
     # exactly the per-bar inset draw_guard_ring uses; the bars overlap at
@@ -1836,8 +1873,7 @@ def draw_notched_guard_ring(
     for bar in bars:
         ring.insert(bar)
     ring.merge()
-    for poly in ring.sized(-inset).each():
-        cell.shapes(metal1).insert(poly)
+    metal1_shapes = ring.sized(-inset)
 
     # Contact bands: horizontal runs full length, vertical runs stop
     # `CO_SIDE + CO_SPACE` short of the horizontal run they meet.
@@ -1858,25 +1894,10 @@ def draw_notched_guard_ring(
         (kdb.Box(b_right.right - band - CO_SIDE, b_bot.bottom + band + corner,
                  b_right.right - band, b_floor.bottom + band - CO_SPACE), False),
     ]
-    cuts = 0
-    for band_box, along_x in runs:
-        cuts += contact_array(
-            cell, layers,
-            band_box.enlarged(CO_ENCLOSURE, CO_ENCLOSURE), along_x=along_x,
-        )
-    if cuts == 0:
-        raise RuntimeError(f"notched guard ring around {box} drew no contacts")
-
-    if label_net is not None:
-        strap = kdb.Box(
-            b_bot.left + inset, b_bot.bottom + inset,
-            b_bot.right - inset, b_bot.top - inset,
-        )
-        cell.shapes(layers[L_METAL1_LABEL]).insert(
-            kdb.Text(label_net, kdb.Trans(strap.center()))
-        )
-    outer = box.enlarged(width, width)
-    return outer
+    return _draw_guard_ring_layers(
+        cell, layers, box, width, label_net,
+        bars=bars, metal1_shapes=metal1_shapes, runs=runs, ring_name="notched guard ring",
+    )
 
 
 def notched_ring_outer_area_dbu2(box: kdb.Box, notch: kdb.Box, width: int) -> int:

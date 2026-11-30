@@ -27,7 +27,13 @@ from . import batch as batch_mod
 from . import evidence_store as store_mod
 from . import report, runner, testbench as tb_mod, toolchain as toolchain_mod
 from .evidence import EvidenceFormatError
-from .pdk import PdkNotFound, UnknownVariant, find_pdk
+from .pdk import (
+    PdkNotFound,
+    UnknownVariant,
+    describe_installer,
+    find_pdk,
+    installer_tools,
+)
 from .runner import NgspiceMissing
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -406,6 +412,7 @@ def cmd_check_env() -> int:
         except UnknownVariant as exc:
             print(f"  MIM   : UNKNOWN\n{exc}")
             status = EXIT_ENVIRONMENT
+        print(f"  installer: {describe_installer(pdk.installer)}")
     except PdkNotFound as exc:
         print(f"PDK     : MISSING\n{exc}")
         status = EXIT_ENVIRONMENT
@@ -466,9 +473,31 @@ def merge_extensions(
     return merged
 
 
+def _klt_batch_and_backend(args):
+    """The request's ``batch`` block and the resolved off-host backend name.
+
+    Shared by the corner-set and the deck-transport submits, so a batch-block
+    flag or a backend rule has one place to land. Raises
+    :class:`batch.BatchError` when no off-host backend resolved.
+    """
+    block = batch_mod.batch_block(
+        runner_version_check=args.runner_version_check,
+        max_units_per_job=args.max_units_per_job,
+        max_concurrent_jobs=args.max_concurrent_jobs,
+    )
+    requested = batch_mod.klt_backend_name(args.backend)
+    if requested not in batch_mod.OFFHOST_BACKENDS:
+        raise batch_mod.BatchError("no off-host backend resolved; refusing to call klt sim without one")
+    return block, requested
+
+
+def _write_json(path: Path, payload) -> None:
+    path.write_text(json.dumps(payload, indent=2) + "\n")
+
+
 def _run_through_klt(
     args, tb, pdk, plan, corner_list, temperatures, supplies, points,
-    workdir, log_dir, experiment_dir, record_id, no_write, progress, pins,
+    workdir, log_dir, stage_exp, record_id, no_write, progress, pins,
 ):
     """Submit the grid as a ``klt sim`` request and read the report back.
 
@@ -477,6 +506,7 @@ def _run_through_klt(
     is no local fallback (see ``harness/batch.py``).
     """
     save_vectors = runner.measured_vectors(tb) if args.save_measured_vectors else None
+    block, requested = _klt_batch_and_backend(args)
     # One request per supply value, each body binding `.param vdd_val=<V>`
     # (issue #505): klt's corners.supply_v axis can only alter a source, and
     # vdd_val also sets the clocks, references and thresholds at parse time.
@@ -485,11 +515,7 @@ def _run_through_klt(
         timeout_s=args.timeout,
         num_threads=args.ngspice_threads,
         save_vectors=save_vectors,
-        batch=batch_mod.batch_block(
-            runner_version_check=args.runner_version_check,
-            max_units_per_job=args.max_units_per_job,
-            max_concurrent_jobs=args.max_concurrent_jobs,
-        ),
+        batch=block,
     )
     klt_dir = workdir / "klt"
     klt_dir.mkdir(parents=True, exist_ok=True)
@@ -497,21 +523,16 @@ def _run_through_klt(
         (klt_dir / member.body_name).write_text(member.body)
         (klt_dir / member.request_name).write_text(batch_mod.request_text(member.request))
 
-    requested = batch_mod.klt_backend_name(args.backend)
-    if requested not in batch_mod.OFFHOST_BACKENDS:
-        raise batch_mod.BatchError("no off-host backend resolved; refusing to call klt sim without one")
     outcomes, envelope = batch_mod.submit_set(
         members, klt_dir, klt_dir / "out", requested, klt_cmd=args.klt_cmd,
         max_in_flight=args.max_in_flight,
         capacity_retries=args.capacity_retries,
     )
     if envelope is not None:
-        (klt_dir / "set-report.json").write_text(json.dumps(envelope, indent=2) + "\n")
+        _write_json(klt_dir / "set-report.json", envelope)
     for member, outcome in zip(members, outcomes):
         if outcome.report is not None:
-            (klt_dir / f"{member.stem}.report.json").write_text(
-                json.dumps(outcome.report, indent=2) + "\n"
-            )
+            _write_json(klt_dir / f"{member.stem}.report.json", outcome.report)
 
     results = batch_mod.to_point_results(
         tb, plan, points, outcomes, workdir, log_dir or workdir, args.timeout
@@ -526,7 +547,7 @@ def _run_through_klt(
         outcomes, members, requested, identity=scored
     )
     if not no_write:
-        snap_dir = experiment_dir / report.SNAPSHOT_DIR
+        snap_dir = stage_exp / report.SNAPSHOT_DIR
         snap_dir.mkdir(parents=True, exist_ok=True)
         for member, outcome in zip(members, outcomes):
             (snap_dir / f"{record_id}.batch-body.{member.stem}.spice").write_text(member.body)
@@ -534,11 +555,9 @@ def _run_through_klt(
                 batch_mod.request_text(member.request)
             )
             if outcome.report is not None:
-                (log_dir / f"klt-report.{member.stem}.json").write_text(
-                    json.dumps(outcome.report, indent=2) + "\n"
-                )
+                _write_json(log_dir / f"klt-report.{member.stem}.json", outcome.report)
         if envelope is not None:
-            (log_dir / "klt-set-report.json").write_text(json.dumps(envelope, indent=2) + "\n")
+            _write_json(log_dir / "klt-set-report.json", envelope)
     batch_mod.apply_runner_caveats(
         execution, outcomes,
         needs_honored_options=bool(args.ngspice_threads or save_vectors),
@@ -551,6 +570,52 @@ def _run_through_klt(
     fleet_drifts = batch_mod.fleet_toolchain_drifts(scored, pins)
     return (results, execution,
             batch_mod.ngspice_label(outcomes, identity=scored), fleet_drifts)
+
+
+def _run_decks_through_klt(args, tb, pdk, points, workdir, log_dir, stage_exp, record_id,
+                           no_write, progress, pins):
+    """Submit the grid as one ``klt sim`` deck-list request and score it back.
+
+    The deck-transport twin of :func:`_run_through_klt`: nothing about the
+    measurement is re-expressed, so there is no corner plan to check -- each
+    PVT point's deck is the local runner's, and :func:`batch.deck_results`
+    scores each unit with the local runner's own rule once it has verified
+    that the deck which ran is the deck which was composed. Raises
+    :class:`batch.BatchError` on any failure to submit; there is no local
+    fallback.
+    """
+    block, requested = _klt_batch_and_backend(args)
+    build = batch_mod.build_deck_request(
+        tb, pdk, points, timeout_s=args.timeout,
+        num_threads=args.ngspice_threads, save_measured=bool(args.save_measured_vectors),
+        batch=block,
+    )
+    deck_dir = workdir / "klt-decks"
+    request_path = batch_mod.write_deck_request(build, deck_dir)
+    outdir = deck_dir / "out"
+    klt_report = batch_mod.submit_decks(request_path, outdir, requested, klt_cmd=args.klt_cmd)
+    results = batch_mod.deck_results(
+        tb, points, build, klt_report, outdir, log_dir or workdir, args.timeout
+    )
+    for result in results:
+        progress(result)
+    if not no_write:
+        # The decks are the netlist snapshots of this record: one per point,
+        # exactly as the runner read them. The request and klt's report go
+        # next to the logs, as on the corner path.
+        snap_dir = stage_exp / report.SNAPSHOT_DIR
+        snap_dir.mkdir(parents=True, exist_ok=True)
+        for corner_id, deck in build.decks.items():
+            (snap_dir / f"{record_id}.deck.{corner_id}.spice").write_text(deck)
+        (log_dir / "klt-request.json").write_text(batch_mod.request_text(build.request))
+        _write_json(log_dir / "klt-report.json", klt_report)
+    execution = batch_mod.deck_execution_summary(build, klt_report, outdir, pdk, requested, results)
+    batch_mod.apply_runner_caveats(
+        execution, klt_report,
+        needs_honored_options=bool(args.ngspice_threads or args.save_measured_vectors),
+    )
+    engine_label = batch_mod.ngspice_label(klt_report, engine_version=execution["engine_version"])
+    return results, execution, engine_label, batch_mod.deck_toolchain_drifts(klt_report, pins, results)
 
 
 def run(args: argparse.Namespace) -> int:
@@ -588,16 +653,14 @@ def run(args: argparse.Namespace) -> int:
     extensions = merge_extensions(tb.evidence, args)
 
     try:
-        pdk = find_pdk()
+        # Capture the installer before anything is staged or read, so the
+        # record names the install the grid used, not whatever the variant
+        # symlink points at when the grid returns.
+        pdk = find_pdk().capture_installer()
         pdk.mim_stack  # fail loudly here, not mid-grid  # noqa: B018
     except (PdkNotFound, UnknownVariant) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return EXIT_ENVIRONMENT
-    try:
-        ngspice = runner.ngspice_version()
-        ngspice_error = None
-    except NgspiceMissing as exc:
-        ngspice, ngspice_error = None, exc
     try:
         pins = toolchain_mod.load_pins()
     except toolchain_mod.PinsError as exc:
@@ -647,16 +710,25 @@ def run(args: argparse.Namespace) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return EXIT_ENVIRONMENT
     plan = None
+    decks = route == "klt" and tb.klt_decks
     if route == "klt":
         try:
-            plan = batch_mod.check_exportable(tb)
-            batch_mod._fragment_text(tb)
-            batch_mod.klt_available(args.klt_cmd)
+            if decks:
+                # Deck transport runs the composed decks verbatim; nothing is
+                # re-expressed, so there is no corner export to check.
+                batch_mod.klt_available(args.klt_cmd)
+            else:
+                plan = batch_mod.check_exportable(tb)
+                batch_mod._fragment_text(tb)
+                batch_mod.klt_available(args.klt_cmd)
         except batch_mod.BatchError as exc:
             print(
                 f"error: cannot run {tb.experiment} through klt sim: {exc}\n"
                 "(nothing was simulated, and nothing was run locally; "
-                "--backend local runs it on this host on purpose)",
+                "--backend local runs it on this host on purpose). A manifest "
+                "the corner request cannot carry can set \"klt_decks\": true to "
+                "run its composed decks verbatim instead (sim/harness/README.md, "
+                "\"Deck transport\").",
                 file=sys.stderr,
             )
             return EXIT_ENVIRONMENT
@@ -671,8 +743,10 @@ def run(args: argparse.Namespace) -> int:
             pdk.version, "ngspice-99", sys.version.split()[0], pins=pins
         ) if d.tool != "ngspice"]
     else:
-        if ngspice_error is not None:
-            print(f"error: {ngspice_error}", file=sys.stderr)
+        try:
+            ngspice = runner.ngspice_version()
+        except NgspiceMissing as exc:
+            print(f"error: {exc}", file=sys.stderr)
             return EXIT_ENVIRONMENT
         drifts = toolchain_mod.check(pdk.version, ngspice, sys.version.split()[0], pins=pins)
     # Pinned-toolchain gate. Checked before a single point is simulated -- so a
@@ -730,7 +804,8 @@ def run(args: argparse.Namespace) -> int:
         print(f"pdk       : {pdk.variant} @ {pdk.version}  ({pdk.path}, MIM {pdk.mim_stack})")
         if route == "klt":
             print(f"backend   : klt sim ({args.backend if args.backend != 'auto' else '$KLT_SIM_BACKEND=' + os.environ.get('KLT_SIM_BACKEND', '')})"
-                  " -- grid runs off this host; engine/PDK checked from klt's report")
+                  + (", deck transport (one verbatim deck per point)" if decks else "")
+                  + " -- grid runs off this host; engine/PDK checked from klt's report")
         else:
             print(f"ngspice   : {ngspice}")
         print(f"corners   : {', '.join(c.name for c in corner_list)}")
@@ -783,10 +858,16 @@ def run(args: argparse.Namespace) -> int:
     wall_start = time.monotonic()
     if route == "klt":
         try:
-            results, execution, ngspice, fleet_drifts = _run_through_klt(
-                args, tb, pdk, plan, corner_list, temperatures, supplies, points,
-                workdir, log_dir, stage_exp, record_id, no_write, progress, pins,
-            )
+            if decks:
+                results, execution, ngspice, fleet_drifts = _run_decks_through_klt(
+                    args, tb, pdk, points,
+                    workdir, log_dir, stage_exp, record_id, no_write, progress, pins,
+                )
+            else:
+                results, execution, ngspice, fleet_drifts = _run_through_klt(
+                    args, tb, pdk, plan, corner_list, temperatures, supplies, points,
+                    workdir, log_dir, stage_exp, record_id, no_write, progress, pins,
+                )
         except batch_mod.BatchError as exc:
             print(f"error: {exc}", file=sys.stderr)
             print("nothing was recorded, and no point was run on this host.", file=sys.stderr)
@@ -844,6 +925,7 @@ def run(args: argparse.Namespace) -> int:
         toolchain=toolchain_summary,
         execution=execution,
         ngspice_banner=runner.ngspice_banner() if route != "klt" else "",
+        installer_tools=installer_tools(),
     )
 
     print()

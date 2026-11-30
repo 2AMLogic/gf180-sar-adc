@@ -156,6 +156,7 @@ append-only.
 from __future__ import annotations
 
 import argparse
+import datetime as _dt
 import json
 import sys
 from pathlib import Path
@@ -165,7 +166,6 @@ sys.path.insert(0, str(REPO_ROOT))
 sys.path.insert(0, str(REPO_ROOT / "design" / "sar-logic" / "flow"))
 
 from sim.harness.pdk import Pdk, PdkNotFound, find_pdk  # noqa: E402
-import synth_sar_ctrl as synth  # noqa: E402  (reuses working_tree_dirty)
 
 #: The git/`klt` provenance plumbing every driver in this directory
 #: shares (issue #352) -- imported from the module that owns it rather
@@ -188,6 +188,7 @@ from flow_env import (  # noqa: E402
     run_klt_json,
     verdict_table,
     working_tree_dirty,
+    write_record,
 )
 
 #: This driver's own output tree, excluded from the dirty-working-tree check
@@ -436,7 +437,7 @@ def main() -> int:
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     SDC.write_text(build_sdc())
 
-    when = synth._dt.datetime.now(synth._dt.timezone.utc)
+    when = _dt.datetime.now(_dt.timezone.utc)
     rid = record_id(REPO_ROOT, when)
 
     results: list[CornerResult] = []
@@ -465,25 +466,26 @@ def main() -> int:
         )
 
     if not args.no_record:
-        RECORDS_DIR.mkdir(parents=True, exist_ok=True)
         record_path = RECORDS_DIR / f"{rid}.{LIB_TAG}.sta.md"
-        if record_path.exists():
-            print(f"ERROR: record {record_path} already exists -- refusing to overwrite", file=sys.stderr)
-            return 1
         sha = git(REPO_ROOT, "rev-parse", "HEAD") or "unknown"
         dirty = working_tree_dirty(REPO_ROOT, OWN_OUTPUT_PREFIXES)
-        record_path.write_text(
-            render_record(
-                rid=rid,
-                when=when,
-                pdk=pdk,
-                klt_v=klt_version(REPO_ROOT),
-                results=results,
-                dirty=dirty,
-                sha=sha,
-                friction_issue=args.friction_issue,
+        try:
+            write_record(
+                record_path,
+                render_record(
+                    rid=rid,
+                    when=when,
+                    pdk=pdk,
+                    klt_v=klt_version(REPO_ROOT),
+                    results=results,
+                    dirty=dirty,
+                    sha=sha,
+                    friction_issue=args.friction_issue,
+                ),
             )
-        )
+        except FileExistsError as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
+            return 1
         print(f"Evidence record written to {record_path}")
 
     bad = [r for r in results if not (r.setup_pass and r.hold_pass)]
