@@ -10,6 +10,10 @@ sim/adc-offset-mc/README.md for the estimator this implements and why.
 Screening stage (issue #454): also emits the 45 per-corner requests (request_screen_<point>.json, beside the netlist)
 (`--check` covers them and the unique seed schedule); never run by this script.
 
+Decision stage (issue #655): emits the 45 decision requests (request_decision_<point>.json) once DEC_N is fixed
+from the screening stage (README 6.3 reference per corner, 6.5 size, 6.4 fresh seeds); `--check` verifies that no
+draw seed is shared across corners or stages before any decision draw is collected. Never run by this script.
+
 Nothing here invents a `klt sim` field: the request uses the documented
 `monte_carlo` object {n, seed, vary} of the pinned klt (see README.md).
 """
@@ -305,6 +309,119 @@ def qual_request(null: bool) -> dict:
     return req
 
 
+# ---- decision stage (issue #655; README 6.3, 6.4, 6.5, 6.7 item 7) --------
+DEC_BASE_SEED = 20261457   # fresh base seed for the decision stage (not the screening's 20261454 nor the pilot's
+                           # 20261009), fixed before any screening draw was read: the first base above the screening
+                           # one whose full 45 x N schedule has no draw-seed collision at either candidate N (150, 490)
+DEC_N: int | None = None   # draws per corner, fixed from the screening r_max (README 6.5) BEFORE any decision draw;
+                           # None until the 45 screens are graded, so no decision request is emitted before then
+DEC_TIMEOUT_S = 1800       # per-draw engine kill budget (6x the measured ~310 s/draw); a hung draw then costs one unit,
+                           # not a whole shard at the fleet's 3600 s whole-job ceiling
+DECISION_PREFIX = "request_decision_"
+MC_SEED_MODULUS = 2 ** 31 - 1
+
+
+def decision_supplies(vdd: float) -> dict:
+    """README 6.3 / DR-0038: V_DD = vdd; V_REF = 2.97 V at V_DD = 2.97 V, otherwise 3.30 V; V_CM = V_REF / 2.
+    The high-supply decision bound is therefore 6.445 mV, not the 7.090 mV screening-only limit."""
+    vref = 2.97 if vdd == SCR_VDD[0] else 3.30
+    return {"Vdd": [vdd], "Vref": [vref], "Vcm": [round(vref / 2, 4)]}
+
+
+def decision_request(proc: str, vdd: float, temp: int, n: int | None = None) -> dict:
+    """One PVT point's decision-stage request: the screening deck (widened range, up+down staircase) at the
+    decision-run reference of 6.3, DEC_N fresh draws from a request seed derived from DEC_BASE_SEED."""
+    if n is None:
+        n = DEC_N
+    if not n:
+        raise ValueError("DEC_N is not fixed yet: grade the 45 screens first (README 6.5)")
+    name = point_name(proc, vdd, temp)
+    seq = screen_seq()
+    meas = []
+    for k, t in enumerate(read_times(len(seq))):
+        label = f"u{k:02d}" if k < SCR_N_UP else f"r{k - SCR_N_UP:02d}"
+        meas.append({"name": label, "spice": f".meas tran {label} FIND v(dout) AT={ns(t)}", "unit": "V"})
+    return {
+        "_comment": [
+            "Decision-stage request for ONE PVT point, issue #655 (README 6.3, 6.5, 6.7 item 7).",
+            "point %s: process %s, V_DD=%.2f V, V_REF=%.2f V, V_CM=%.2f V, T=%d C (the decision-run reference:" % (
+                name, proc, vdd, decision_supplies(vdd)["Vref"][0], decision_supplies(vdd)["Vcm"][0], temp),
+            "V_REF = 2.97 V at V_DD = 2.97 V, else 3.30 V, so the 2 LSB bound is 2 * V_REF/1024 per corner).",
+            "monte_carlo seed = sha256('%d:%s') & 0x7fffffff (gen_pilot.point_seed on DEC_BASE_SEED %d), a fresh" % (DEC_BASE_SEED, name, DEC_BASE_SEED),
+            "schedule: no draw seed is shared with the screening stage or the pilot (check_campaign_seed_schedule).",
+            "n=%d draws: the ONE decision size fixed from the largest screening ratio r_max before any decision" % n,
+            "draw was collected (README 6.5). Grade 3*sigma_U about the mean in this corner's own LSB (DR-0038).",
+            "options.timeout_s = %d s is the per-draw engine kill budget; the fleet's 3600 s whole-job ceiling is" % DEC_TIMEOUT_S,
+            "met by submitting with --max-units-per-job (shards), not by this per-unit bound.",
+        ],
+        "netlist": SCREEN_NETLIST,
+        "engine": "ngspice",
+        "models": {"pdk": "gf180mcuD", "lib": "libs.tech/ngspice/sm141064.ngspice"},
+        "corners": {
+            "process": [{"name": proc, "sections": PROCESS_SECTIONS[proc]}],
+            "supply_v": decision_supplies(vdd),
+            "temperature_c": [temp],
+        },
+        "monte_carlo": {"n": n, "seed": point_seed(name, DEC_BASE_SEED), "vary": "mismatch"},
+        "analysis": {"kind": "tran", "args": f"100p {ns(len(seq) * T_CYC)[:-1]}n 0 100p"},
+        "measurements": meas,
+        "options": {"keep_artifacts": True, "timeout_s": DEC_TIMEOUT_S, "ngspice_init": ["set numdgt=10"]},
+    }
+
+
+def decision_outputs() -> dict[str, str]:
+    """The 45 decision requests; empty until DEC_N is fixed from the screening stage."""
+    if not DEC_N:
+        return {}
+    return {f"{DECISION_PREFIX}{point_name(p, v, t)}.json": json.dumps(decision_request(p, v, t), indent=2) + "\n"
+            for p, v, t in screen_points()}
+
+
+def mc_sample_seeds(request_seed: int, n: int) -> list[tuple[int, int, int]]:
+    """klt's per-sample derivation for a one-corner `vary: "mismatch"` request (klayout_tools
+    `sim_monte_carlo.derive_mc_seed`): process = D(seed, 'process', 0, 'fixed') is the same for every
+    sample, mismatch = D(seed, 'mismatch', 0, i), rndseed = D(seed, 'rndseed', process, mismatch), with
+    D = int(sha256(':'.join(parts))[:4]) mod 2**31-1. Reproduces every seed in the committed reports."""
+    import hashlib
+
+    def d(*parts):
+        return int.from_bytes(hashlib.sha256(":".join(str(p) for p in parts).encode()).digest()[:4], "big") % MC_SEED_MODULUS
+
+    process = d(request_seed, "process", 0, "fixed")
+    out = []
+    for i in range(n):
+        mismatch = d(request_seed, "mismatch", 0, i)
+        out.append((process, mismatch, d(request_seed, "rndseed", process, mismatch)))
+    return out
+
+
+def check_campaign_seed_schedule() -> list[str]:
+    """README 6.4, checked BEFORE any decision draw: every draw's `seed` and `mismatch_seed` across the
+    45 x 30 screening and 45 x DEC_N decision schedules is unique (a duplicated draw is not an independent
+    sample), and no decision request seed equals a screening or the pilot request seed."""
+    bad = []
+    seen: dict[int, str] = {}
+    stages = [("screen", SCR_BASE_SEED, SCR_N, screen_request)]
+    if DEC_N:
+        stages.append(("decision", DEC_BASE_SEED, DEC_N, decision_request))
+    req_seeds = {}
+    for stage, base, n, builder in stages:
+        for p, v, t in screen_points():
+            req = builder(p, v, t)
+            rs = req["monte_carlo"]["seed"]
+            if rs == MC_SEED:
+                bad.append(f"{stage} {point_name(p, v, t)} reuses the pilot seed")
+            if rs in req_seeds and req_seeds[rs][0] != stage:
+                bad.append(f"request seed {rs} shared by {req_seeds[rs][1]} and {stage} {point_name(p, v, t)}")
+            req_seeds[rs] = (stage, point_name(p, v, t))
+            for i, (_, mismatch, rndseed) in enumerate(mc_sample_seeds(rs, n)):
+                for kind, s in (("seed", rndseed), ("mismatch_seed", mismatch)):
+                    if s in seen:
+                        bad.append(f"{kind} {s} used by {seen[s]} and {stage} {point_name(p, v, t)}[{i}]")
+                    seen[s] = f"{stage} {point_name(p, v, t)}[{i}]"
+    return bad
+
+
 def screening_outputs() -> dict[str, str]:
     out = {
         "request_screen_qual_enabled.json": json.dumps(qual_request(False), indent=2) + "\n",
@@ -365,10 +482,10 @@ def main(argv=None) -> int:
     ap.add_argument("--out", type=Path, default=HERE)
     args = ap.parse_args(argv)
     bad = 0
-    for msg in check_screening_schedule():
+    for msg in check_screening_schedule() + check_campaign_seed_schedule():
         print(f"SCHEDULE: {msg}")
         bad = 1
-    for name, text in {**outputs(), **screening_outputs()}.items():
+    for name, text in {**outputs(), **screening_outputs(), **decision_outputs()}.items():
         p = args.out / name
         if args.check:
             if not p.exists() or p.read_text() != text:
