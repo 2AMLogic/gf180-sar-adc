@@ -222,9 +222,12 @@
 #                                      fails when an executed line of any
 #                                      `*.sh` under `.loom/scripts/` carries a
 #                                      Bash 4+ case modifier -- `${var,,}` /
-#                                      `${var^^}`, or the single-letter
-#                                      `${var,}` / `${var^}` -- so neither an
-#                                      edit to a pinned script nor a resync
+#                                      `${var^^}`, the single-letter
+#                                      `${var,}` / `${var^}`, the
+#                                      pattern-selecting `${var^^[aeiou]}` /
+#                                      `${var,,[a-z]}`, or the indirect
+#                                      `${!ref,,}` (issue #1164) -- so neither
+#                                      an edit to a pinned script nor a resync
 #                                      that brings in a new `defaults/scripts/`
 #                                      file reintroduces one unnoticed)
 #       -> RUNS HERE, on every push and pull request, as `check:bash32` in
