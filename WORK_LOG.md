@@ -8,6 +8,12 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 
 ## Entries
 
+### 2026-11-30
+
+- **PR #1104**: test: verify guard-ring geometry and contact errors in nightly CI
+- **Issue #1110** (closed): Committed .loom/ role files are older than the dispatched ones; guide.md cannot render the committed WORK_PLAN.md region
+- **Issue #1102** (closed): Test rectangular guard-ring geometry and both zero-contact errors in nightly layout CI
+
 ### 2026-11-29
 
 - **PR #1030**: fix: derive SPEF timing record exit status; reconcile aliased nets
