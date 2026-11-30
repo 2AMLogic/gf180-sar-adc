@@ -80,7 +80,6 @@ MATCHING (floorplan plan Sec 2.1/2.3, `spec/comparator-budget-memo.md` Sec 9)
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import sys
 
@@ -95,8 +94,11 @@ from lib import place  # noqa: E402
 
 CELL_NAME = "COMPARATOR"
 
-#: Placement order along the row, one Nwell island (and therefore one
-#: unnamed PMOS-body net) per group. The order is the kickback constraint of
+#: Placement order along the row. The all-NMOS `nw_preamp` has no Nwell
+#: island or well tap. In each group containing PMOS devices, those devices
+#: share one Nwell island. `place.draw_devices` draws its n+ tap and
+#: `place.finish_block` routes it to the `vdd` trunk, so every PMOS body
+#: extracts on `vdd`. The order is the kickback constraint of
 #: `layout/floorplan-matching-plan.md` Sec 2.3 made physical: the preamp,
 #: whose inputs ARE the CDAC top plates, is at one end; the regenerating
 #: latch is at the other.
@@ -409,9 +411,6 @@ def write_outputs(outdir: str, layout, info: dict, key: str) -> None:
                 "*     `vsubs` global into that net;",
             ]
         ),
-        "*   - PMOS bodies on their own Nwell island's net, one per placed",
-        "*     group, not on `vdd` (the deck never connects `nwell` to",
-        "*     `contact`);",
         "*   - `Vpp`/`Vpn`, the schematic's zero-volt top-plate current probes,",
         "*     are net aliases, not components.",
     ]
@@ -442,22 +441,18 @@ def write_outputs(outdir: str, layout, info: dict, key: str) -> None:
         substrate_net=info["substrate_net"],
     )
 
-    request = {
-        "_comment": [
+    nl.write_lvs_request(
+        os.path.join(outdir, f"{key}.lvs.json"),
+        name,
+        key,
+        [
             f"klt lvs request for {name} -- the extracted layout netlist against",
             "the flat reference generated from design/comparator/comparator.spice.",
             "Both sides are pre-extracted / generated SPICE, for the reason",
             "layout/lvs/cells/lvs_request_match.json records. Paths resolve",
             "against THIS file's directory.",
-            "",
-            f"    klt lvs {request_rel} --format json",
         ],
-        "layout": {"netlist": f"{key}.spice", "top": name},
-        "reference": {"netlist": f"{key}.ref.spice", "top": name},
-    }
-    with open(os.path.join(outdir, f"{key}.lvs.json"), "w", encoding="utf-8") as fh:
-        json.dump(request, fh, indent=2)
-        fh.write("\n")
+    )
 
 
 def main() -> None:
