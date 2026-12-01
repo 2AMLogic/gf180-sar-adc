@@ -190,7 +190,7 @@ def build_record(populations: list[dict], record_id: str, kind: str = "qualifica
     flags = []
     for p in populations:
         s = p["summary"]
-        if s["path_failure"]:
+        if s["path_failure"] and p.get("mismatch_on", True):
             flags.append(f"{p['label']}: PATH FAILURE: {s['path_failure']}")
         if s["failure_rate"] and s["failure_rate"] > FAILURE_RATE_LIMIT:
             flags.append(f"{p['label']}: failure rate {s['failure_rate']:.1%} exceeds {FAILURE_RATE_LIMIT:.0%} "
@@ -198,7 +198,7 @@ def build_record(populations: list[dict], record_id: str, kind: str = "qualifica
         if p["provenance"].get("runner_compatibility") == "mismatch":
             flags.append(f"{p['label']}: fleet runner klt {p['provenance'].get('runner_klt_version')} != client "
                          f"{p['provenance'].get('klt_version')} (README 6.7 item 2)")
-    status = "path_failure" if any(p["summary"]["path_failure"] for p in populations) else "recorded"
+    status = "path_failure" if any(p["summary"]["path_failure"] for p in populations if p.get("mismatch_on", True)) else "recorded"
     return {
         "schema": SCHEMA,
         "record_id": record_id,

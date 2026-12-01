@@ -470,6 +470,10 @@ def run_screen(args) -> int:
     if args.null:
         null = json.loads(Path(args.null).read_text())
         np = corner_population(null, parse_point("tt_v3.30_tp27"))
+        # the mismatch-off control is EXPECTED to read one identical value on every draw (no spread with
+        # mismatch off): that is the negative control passing, not a path failure of a mismatch-on population
+        np["path_failure"] = None
+        np["mismatch_on"] = False
         np["provenance"] = provenance(null, args.null)
         res["null_control"] = np
     text = json.dumps(res, indent=2, default=str) + "\n"

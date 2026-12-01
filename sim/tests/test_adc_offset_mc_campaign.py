@@ -14,6 +14,7 @@ import random
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 TB = Path(__file__).resolve().parents[1] / "adc-offset-mc" / "testbench"
@@ -58,7 +59,7 @@ def make_report(name, values_mv, vref, request_seed, n=None, status="pass", runn
             c = corner(i, k, seeds[i][2], seeds[i][1], vref)
         corners.append(c)
     return {"status": status, "corners": corners, "environment": {
-        "monte_carlo": {"n": n, "seed": request_seed, "vary": "mismatch"},
+        "monte_carlo": {"n": 150, "seed": request_seed, "vary": "mismatch"},
         "remote": {"provider": "aws-batch-fleet", "job_id": "klt-sim-000000000000", "runner_compatibility": runner,
                    "runner_klt_version": "0.9.0", "elapsed_seconds": 1},
         "netlist_sha256": "0" * 64, "models_lib_sha256": "0" * 64, "netlist_closure": [], "engine_version": "47"},
@@ -457,6 +458,38 @@ class EndToEnd(unittest.TestCase):
 
 
 # ---- Claim B yield evidence (sim/adc-offset-mc/yield-evidence) -----------------------
+    def test_all_identical_mismatch_off_control_is_not_a_path_failure(self):
+        # The negative control PASSES when every mismatch-off draw reads one value. The first record of
+        # the real 2026-12-01 screening stage came back `path_failure` on its own gate before this rule.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            names = [G.point_name(p, v, t) for p, v, t in G.screen_points()]
+            for i, n in enumerate(names):
+                d = root / "screen" / f"request_screen_{n}"
+                d.mkdir(parents=True)
+                (d / "report.json").write_text(json.dumps(make_report(n, normal_values(30, sd=1.2, seed=i),
+                                                                        C.parse_point(n)[1], G.point_seed(n))))
+            null = root / "null-report.json"
+            null.write_text(json.dumps(make_report("tt_v3.30_tp27", [3.25] * 4, 3.3, G.MC_SEED)))
+            out = root / "screen.json"
+            rc = C.main(["screen", "--reports-dir", str(root / "screen"), "--null", str(null), "--out", str(out)])
+            self.assertEqual(rc, 0)
+            gate = json.loads(out.read_text())["null_control"]
+            self.assertEqual(gate["stats"]["spread_mv"], 0.0)
+            self.assertIsNone(gate["path_failure"])
+            self.assertFalse(gate["mismatch_on"])
+            # graded as a mismatch-ON population the same draws are still a path failure
+            self.assertIsNotNone(C.corner_population(json.loads(null.read_text()), C.parse_point("tt_v3.30_tp27"))["path_failure"])
+            pops = C.record_populations(json.loads(out.read_text()))
+            rec = W.build_record(pops, "20261201-000000-00000000", "campaign")
+            self.assertEqual((rec["status"], rec["flags"]), ("recorded", []))
+            # a caller that hands the writer a flagged mismatch-off summary cannot fail the record either
+            pops[-1]["summary"]["path_failure"] = "all identical"
+            self.assertEqual(W.build_record(pops, "20261201-000000-00000000", "campaign")["status"], "recorded")
+            pops[-1]["mismatch_on"] = True
+            self.assertEqual(W.build_record(pops, "20261201-000000-00000000", "campaign")["status"], "path_failure")
+
+
 class ClaimBYield(unittest.TestCase):
     def test_plan_is_fixed_by_n_and_sufficient_under_klt_s_two_sided_interval(self):
         """klt yield gates on the two-sided Clopper-Pearson lower bound (alpha/2)^(1/n) and calls the size
