@@ -59,7 +59,7 @@ def make_report(name, values_mv, vref, request_seed, n=None, status="pass", runn
             c = corner(i, k, seeds[i][2], seeds[i][1], vref)
         corners.append(c)
     return {"status": status, "corners": corners, "environment": {
-        "monte_carlo": {"n": 150, "seed": request_seed, "vary": "mismatch"},
+        "monte_carlo": {"n": n, "seed": request_seed, "vary": "mismatch"},
         "remote": {"provider": "aws-batch-fleet", "job_id": "klt-sim-000000000000", "runner_compatibility": runner,
                    "runner_klt_version": "0.9.0", "elapsed_seconds": 1},
         "netlist_sha256": "0" * 64, "models_lib_sha256": "0" * 64, "netlist_closure": [], "engine_version": "47"},
@@ -78,14 +78,18 @@ def bimodal_values(n, seed=0, split=2.0, sd=0.9):
 
 # ---- generator: decision stage --------------------------------------------------
 class DecisionRequests(unittest.TestCase):
-    def test_no_decision_output_before_n_is_fixed(self):
-        self.assertIsNone(G.DEC_N)
-        self.assertEqual(G.decision_outputs(), {})
-        with self.assertRaises(ValueError):
-            G.decision_request("tt", 3.3, 27)
+    def test_decision_n_is_fixed_at_490_before_any_decision_draw(self):
+        # README 6.5: every r_max > 0.90 takes N = 490; the completed screening stage found r_max > 0.90
+        self.assertEqual(G.DEC_N, 490)
+        self.assertEqual(len(G.decision_outputs()), 45)
+        with mock.patch.object(G, "DEC_N", None):
+            self.assertEqual(G.decision_outputs(), {})
+            with self.assertRaises(ValueError):
+                G.decision_request("tt", 3.3, 27)
 
     def test_45_requests_at_decision_reference_per_section_6_3(self):
         outs = G.decision_outputs() if G.DEC_N else {k: v for k, v in self._with_n(150).items()}
+        n = G.DEC_N or 150
         self.assertEqual(len(outs), 45)
         for p, v, t in G.screen_points():
             req = json.loads(outs[f"request_decision_{G.point_name(p, v, t)}.json"])
@@ -93,7 +97,7 @@ class DecisionRequests(unittest.TestCase):
             vref = 2.97 if v == 2.97 else 3.30
             self.assertEqual(sv, {"Vdd": [v], "Vref": [vref], "Vcm": [round(vref / 2, 4)]}, (p, v, t))
             self.assertEqual(req["netlist"], G.SCREEN_NETLIST)
-            self.assertEqual(req["monte_carlo"], {"n": 150, "seed": G.point_seed(G.point_name(p, v, t), G.DEC_BASE_SEED), "vary": "mismatch"})
+            self.assertEqual(req["monte_carlo"], {"n": n, "seed": G.point_seed(G.point_name(p, v, t), G.DEC_BASE_SEED), "vary": "mismatch"})
             self.assertNotEqual(req["monte_carlo"]["seed"], G.point_seed(G.point_name(p, v, t)))
             self.assertEqual(len(req["measurements"]), 82)
             self.assertNotIn("batch", req)
