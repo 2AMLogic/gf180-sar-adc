@@ -17,6 +17,11 @@ whoever reads the record gets, the printed line is what the log shows.
 Before the fix the verdict was the on/off sigma ratio alone, and a frozen
 control (sigma 0) made that ratio unbounded for ANY mismatch-on sigma: two
 frozen populations printed PASS and exited 0.
+
+Issue #1199 adds the module-identity and shared-helper pins: the runner
+reuses the directory's one `gen_extracted_core_tb` / `gen_adc_top` module
+graph instead of re-executing it, and fetches its conversion chain from
+`gen_extracted_core_tb.conversion_chain_lines()` instead of assembling it.
 """
 
 from __future__ import annotations
@@ -25,6 +30,7 @@ import contextlib
 import io
 import json
 import math
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -252,6 +258,112 @@ class PopulationStats(unittest.TestCase):
                              (VARYING, 0.00390625)):
             with self.subTest(sigma=sigma):
                 self.assertEqual(MC.population_stats(draws)[1], sigma)
+
+
+class SharedModuleAndChainTests(unittest.TestCase):
+    """`mc_extracted_core.py` shares the directory's one module graph and the
+    shared conversion-chain emitter -- issue #1199.
+
+    It loaded `gen_extracted_core_tb.py` through a private
+    `importlib.util.spec_from_file_location()` and unconditionally
+    `exec_module`'d it, so whenever the shared module was already imported
+    (under `unittest discover`, say) the runner re-executed it -- and
+    transitively `gen_adc_top.py` and `gen_sar_logic.py` -- into a SECOND set
+    of module objects, leaving `MC.G is gen_extracted_core_tb` and
+    `MC.gtop is G.gtop` both False. It also hand-rolled the `ex`-tagged
+    chain that `gen_extracted_core_tb.conversion_chain_lines()` already owns
+    (issue #1134 closed that drift for the other three scripts). Both forks
+    are gone; these tests keep them gone."""
+
+    #: The pieces `conversion_chain_lines()` owns: a script that fetches any
+    #: of them itself has re-forked the assembly, whatever order and
+    #: separators it gives them.
+    FORK_TELLS = (
+        "G.core_pins(",
+        "G._core_extracted(",
+        "G.shadow_dac_and_error(",
+        "gtop.comparator_block()",
+        "gtop.sar.library()",
+    )
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, str(REPO / "sim"))
+        import gen_extracted_core_tb  # noqa: PLC0415  (path-dependent import)
+        from harness import corners, pdk  # noqa: PLC0415  (path-dependent import)
+
+        cls.G = gen_extracted_core_tb
+        cls.corners, cls.pdk = corners, pdk
+
+    def test_reuses_the_shared_gen_extracted_core_tb_module(self):
+        """`G` IS the module a plain `import gen_extracted_core_tb` returns
+        and `gtop` IS its `gen_adc_top`: no second execution of either into
+        a module of the runner's own. (The old loader registered with
+        `setdefault`, so the registry was never clobbered -- identity is
+        what split.)"""
+        self.assertIs(MC.G, self.G)
+        self.assertIs(MC.gtop, MC.G.gtop)
+
+    def test_import_after_the_shared_module_keeps_one_identity(self):
+        """The scenario the split actually showed in: `gen_extracted_core_tb`
+        ALREADY imported (as under `unittest discover`), then the runner.
+        Pinned in a fresh interpreter so the order is fixed -- in-process,
+        the old loader's `sys.modules.setdefault` made its private copy THE
+        registered one whenever the runner happened to be imported first,
+        and the split hid."""
+        probe = (
+            "import sys\n"
+            f"sys.path.insert(0, {str(PARASITICS_DIR)!r})\n"
+            "import gen_extracted_core_tb as G\n"
+            "import mc_extracted_core as MC\n"
+            "assert MC.G is G, 'MC.G is not the shared module'\n"
+            "assert MC.gtop is G.gtop, 'MC.gtop is not G.gtop'\n"
+            "assert sys.modules['gen_extracted_core_tb'] is G, 're-registered'\n"
+            "assert sys.modules['gen_adc_top'] is G.gtop, 'gen_adc_top re-registered'\n"
+            "assert sys.modules['gen_sar_logic'] is G.gtop.sar, 'gen_sar_logic re-registered'\n"
+        )
+        result = subprocess.run(
+            [sys.executable, "-c", probe],
+            cwd=REPO, capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_assembles_the_chain_through_the_shared_helper(self):
+        """The structural tell: the chain comes from
+        `G.conversion_chain_lines()`, never pieced together from the pins,
+        the two libraries, the extracted core or the shadow reference."""
+        text = (PARASITICS_DIR / "mc_extracted_core.py").read_text()
+        self.assertIn(
+            "G.conversion_chain_lines(", text,
+            "mc_extracted_core.py does not call "
+            "gen_extracted_core_tb.conversion_chain_lines()",
+        )
+        for fork in self.FORK_TELLS:
+            self.assertNotIn(
+                fork, text,
+                f"mc_extracted_core.py assembles the library, the chain or "
+                f"the shadow reference itself ({fork!r}); call "
+                "gen_extracted_core_tb.conversion_chain_lines()",
+            )
+
+    def test_compose_deck_routes_both_tops_through_the_helper_with_the_shadow(self):
+        """Behavioural: `compose_deck()` calls the shared helper exactly once
+        per deck, for the caller's `top`, the shared tag and the shadow
+        reference on -- the deck's error voltage is measured against the
+        ideal reference, so `shadow=True` is not optional. Path-only `Pdk`:
+        deck composition reads the committed extraction and nothing else."""
+        path_only = self.pdk.Pdk(
+            path=Path("/nonexistent/gf180mcuD"), variant="gf180mcuD", source="test"
+        )
+        tt = self.corners.CORNERS["tt"]
+        for top in ("ADC_TOP", "ADC_BLOCK"):
+            with self.subTest(top=top):
+                with mock.patch.object(
+                    self.G, "conversion_chain_lines",
+                    wraps=self.G.conversion_chain_lines,
+                ) as spy:
+                    MC.compose_deck(top, path_only, tt, 27.0, 3.3, 10, True, 123)
+                spy.assert_called_once_with(top, tag=self.G.TAG, shadow=True)
 
 
 if __name__ == "__main__":

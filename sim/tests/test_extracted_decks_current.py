@@ -606,6 +606,65 @@ class ExtractedRegenerationDeckTests(unittest.TestCase):
                         f"ladder PWL does not start at vos_v + dv_halfn: {first[:40]!r}")
 
 
+class ExtractedTimingBudgetModuleTests(unittest.TestCase):
+    """`gen_extracted_timing_budget_tb.py` reads its timing constants from the
+    SAME `gen_sar_logic` module `gen_extracted_core_tb.gtop` already loaded --
+    issue #1199.
+
+    Its `import gen_extracted_core_tb as G` already brings `gen_adc_top.py`
+    (and with it `gen_sar_logic.py`) along as `G.gtop.sar`, yet the script
+    re-executed `design/sar-logic/gen_sar_logic.py` through a private
+    `importlib.util.spec_from_file_location()` and overwrote
+    `sys.modules["gen_sar_logic"]`, so `TB.gsar is G.gtop.sar` was False: the
+    deck's constants and the netlist it re-derives came from two executions of
+    one file. Every sibling reuses `G.gtop.sar` directly (#1194 did the same
+    for `measure_extracted_regeneration.py`); this keeps it that way.
+
+    Kept out of `SharedConversionChainTests` on purpose: that class guards
+    the three `ex`-tagged chain scripts, a different contract."""
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, str(PARASITICS_DIR))
+        import gen_extracted_timing_budget_tb  # noqa: PLC0415  (path-dependent import)
+
+        cls.tb = gen_extracted_timing_budget_tb
+
+    def test_reuses_the_shared_gen_sar_logic_module(self):
+        """`gsar` IS `G.gtop.sar`: no second execution of `gen_sar_logic.py`
+        into a module of the script's own."""
+        self.assertIs(self.tb.gsar, self.tb.G.gtop.sar)
+
+    def test_import_leaves_the_gen_sar_logic_registration_alone(self):
+        """The old script hard-set `sys.modules["gen_sar_logic"]` to its own
+        re-executed copy. Pinned in a fresh interpreter on purpose: this
+        suite's `_loadmod.py` legitimately re-registers `gen_sar_logic` by
+        path in later-discovered test modules, which an in-process check
+        could not tell apart from the script clobbering it."""
+        probe = (
+            "import sys\n"
+            f"sys.path.insert(0, {str(PARASITICS_DIR)!r})\n"
+            "import gen_extracted_core_tb as G\n"
+            "before = sys.modules['gen_sar_logic']\n"
+            "import gen_extracted_timing_budget_tb as TB\n"
+            "assert TB.gsar is G.gtop.sar, 'gsar is not G.gtop.sar'\n"
+            "assert sys.modules['gen_sar_logic'] is before, 're-registered'\n"
+            "assert sys.modules['gen_sar_logic'] is G.gtop.sar, 'not G.gtop.sar'\n"
+        )
+        result = subprocess.run(
+            [sys.executable, "-c", probe],
+            cwd=REPO, capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_loads_no_private_copy_of_gen_sar_logic(self):
+        """The structural tell: nothing in the script names `importlib` or a
+        file-path module load any more."""
+        text = (PARASITICS_DIR / "gen_extracted_timing_budget_tb.py").read_text()
+        self.assertNotIn("importlib", text)
+        self.assertNotIn("spec_from_file_location", text)
+
+
 class SharedEmitHelperTests(unittest.TestCase):
     """`gen_extracted_core_tb.emit_generated()` is the single copy of the
     check-or-write `main()` tail that all six generators in `GENERATORS` used

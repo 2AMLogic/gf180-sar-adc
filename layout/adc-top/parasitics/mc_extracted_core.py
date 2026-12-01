@@ -60,16 +60,12 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
 sys.path.insert(0, str(REPO / "sim"))
+sys.path.insert(0, str(HERE))
 
 from harness import corners as C  # noqa: E402
 from harness import pdk as PDK  # noqa: E402
 
-_spec = importlib.util.spec_from_file_location(
-    "gen_extracted_core_tb", HERE / "gen_extracted_core_tb.py"
-)
-G = importlib.util.module_from_spec(_spec)
-sys.modules.setdefault("gen_extracted_core_tb", G)
-_spec.loader.exec_module(G)  # type: ignore[union-attr]
+import gen_extracted_core_tb as G  # noqa: E402  (same directory)
 
 gtop = G.gtop
 
@@ -152,12 +148,7 @@ def compose_deck(top: str, pdk: PDK.Pdk, corner: C.Corner, temp_c: float,
     lines.append(f"v{tag}vinn {tag}_vinn 0 dc {{vcm}}")
     lines.append("")
 
-    pins, core_text = G.core_pins(top)
-    lines.append(gtop.comparator_block())
-    lines.append(gtop.sar.library())
-    lines.append(core_text)
-    lines += G._core_extracted(tag, "0", pins, top)
-    lines += G.shadow_dac_and_error(tag)
+    lines += G.conversion_chain_lines(top, tag=tag, shadow=True)
 
     lines += [
         "",
