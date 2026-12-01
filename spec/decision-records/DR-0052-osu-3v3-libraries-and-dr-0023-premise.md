@@ -49,10 +49,16 @@ Revision `open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`
 **Install qualifier.** Library presence is a property of the install, not the
 revision hash: `ciel enable -l/--include-libraries` selects a library set, and
 the OSU libraries are outside `ciel`'s default set for `gf180mcu`. These
-listings were taken on a host carrying an `-l all`-equivalent install. A
-default or restricted install of the same revision will not list them, so
-re-running the `ls` below there will not reproduce this record and does not
-refute it. (The `docs/environment-setup.md` §3 gap is tracked as #772.)
+listings were taken on a host installed with the seven-library bootstrap set
+that `docs/environment-setup.md` §3 documents — `ciel enable --pdk-family
+gf180mcu -l default -l gf180mcu_osu_sc_gp9t3v3 -l gf180mcu_osu_sc_gp12t3v3
+f6eeac7…` — which resolves to exactly the seven `libs.ref/` entries listed
+below. A default or restricted install of the same revision will not list
+them, so re-running the `ls` below there will not reproduce this record and
+does not refute it; `-l all` is not a match either (at this pin it resolves to
+14 libraries, `gf180mcu_as_sc_mcu7t3v3` included, so its listing differs from
+the one below). (That §3 command is the one #772 — closed 2026-11-13 — put
+there; before it, §3 documented an install that carried neither OSU library.)
 
 ```
 $ ls gf180mcuD/libs.ref/
