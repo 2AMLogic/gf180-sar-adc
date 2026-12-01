@@ -422,6 +422,14 @@ only upstreaming or pinning will make it stick — change strategy, do not repea
 the edit. A file added under those prefixes needs the same decision made
 explicitly, not by default. Full rule: `.loom/docs/repo-owned-files.md`.
 
+### Resync PR whose findings are all in upstream-matching files (#16050)
+
+On a `chore: resync installed Loom surfaces` PR, a finding in a file byte-identical to the upstream release is neither fixed here, pinned, nor routed to the operator: file it upstream and hand the PR back (operator ruling 2026-11-29). The proof and the hand-back are in:
+
+| File | Load when |
+|---|---|
+| [`resync-pr-upstream-defects.md`](../loom-resync-pr-upstream-defects/SKILL.md) | The PR title begins `chore: resync installed Loom surfaces` and a finding sits in a copied Loom file |
+
 ### Scope Verification
 
 **Before every commit**, verify your changes are scoped:
@@ -1208,12 +1216,24 @@ loom-daemon forge wait-checks <PR_NUMBER> --timeout 20
 
 ### Step 2: Fetch Logs for Each Failure
 
-For each failing check, fetch the relevant logs:
+For each failing check, fetch the relevant logs. Step 1's snapshot is early RED
+(no `--settle-red`), so the failing check's run may still be in progress, and
+`gh run view --log-failed` refuses then (`run <RUN_ID> is still in progress`,
+no log). On that refusal read the finished job's log through the API instead;
+do not wait for the run (#16081):
 
 ```bash
 # RUN_ID: 3rd field of a RED stderr line (else gh run list --limit 5)
 gh run view <RUN_ID> --log-failed | tail -100
+# Refused as "still in progress": list the run's failed jobs, then read each one's log
+gh api repos/{owner}/{repo}/actions/runs/<RUN_ID>/jobs --paginate --jq '.jobs[] | select(.conclusion=="failure") | "\(.id)\t\(.name)"'
+gh api --allow-escape-sequences repos/{owner}/{repo}/actions/jobs/<JOB_ID>/logs | tail -100
 ```
+
+`--allow-escape-sequences` is required for the log read —
+without it `gh api` exits 1 with an empty body (CI logs carry terminal escape
+sequences). A failed job whose log is still not readable leaves the verdict's
+named test and job URL: plan with those, not with a wait.
 
 ### Step 3: Create Comprehensive Fix Plan
 
@@ -1247,7 +1267,7 @@ pnpm exec tsc --noEmit # TypeScript
 shellcheck scripts/*.sh # Shell scripts (if applicable)
 ```
 
-**Your local shell is not clean (#5388)**: a dispatched sweep/daemon child inherits `LOOM_FORCE_SCOPE=protected` and `LOOM_GUARD_DECISION_LOG=1`, which can make a guard-hook suite asserting *factory-default* behavior fail where a clean shell (and CI) never would. Before treating such a failure as real, re-run with `env -u LOOM_FORCE_SCOPE -u LOOM_GUARD_DECISION_LOG <command>` — see `.loom/docs/guard-hooks.md` → "Known consequence".
+**Your local shell is not clean (#5388)**: a dispatched sweep/daemon child inherits `LOOM_FORCE_SCOPE=protected` and `LOOM_GUARD_DECISION_LOG=1`, plus the agent-step markers and role name the shipped guards read (`LOOM_SWEEP_ID`, `LOOM_WORKTREE_PATH`, `LOOM_WORKSPACE`, `LOOM_ROLE`). Any of them can make a guard-hook suite asserting *factory-default* behavior fail where a clean shell (and CI) never would. Before treating such a failure as real, re-run with `env -u LOOM_FORCE_SCOPE -u LOOM_GUARD_DECISION_LOG -u LOOM_SWEEP_ID -u LOOM_WORKTREE_PATH -u LOOM_WORKSPACE -u LOOM_ROLE <command>` — see `.loom/docs/guard-hooks.md` → "Known consequence".
 
 | File | Load when |
 |---|---|
@@ -1297,7 +1317,7 @@ An unreadable required-context lookup leaves the result *unknown*, never green: 
 err="$(mktemp)"; out="$(loom-daemon forge wait-checks <PR_NUMBER> --timeout 1200 2>"$err")"; first="${out%%$'\n'*}"
 case "$first" in
   LOOM-CHECKS-GREEN*|LOOM-CHECKS-NONE*) ;;   # settled green
-  LOOM-CHECKS-RED*) cat "$err" ;;            # <name>\t<url>\t<run_id> per failure; gh run view <run_id> --log-failed
+  LOOM-CHECKS-RED*) cat "$err" ;;            # <name>\t<url>\t<run_id> per failure; logs (Step 2): gh run view <run_id> --log-failed, else gh api repos/{owner}/{repo}/actions/jobs/<job_id>/logs if still in progress
   LOOM-CHECKS-TIMEOUT*|LOOM-CHECKS-HEAD-MOVED*|LOOM-CHECKS-ERROR*) echo "CI unsettled after the bounded wait; hand back to Judge" ;;
   *) gh pr checks <PR_NUMBER> ;;             # no sentinel (older binary / Gitea): one snapshot, no loop
 esac

@@ -713,6 +713,22 @@ Never fill an empty result from a checked box, `reason="..."` or other prose.
 Continue the PR evidence check, awaiting-revision conversion and due transient
 park release under their own rules below.
 
+A **newer reason-only park record is the current hold (#16111)**. Resolved
+`Blocked by` records are not the whole park when the body also carries a record
+naming no blocker (`blocker == null`, not `transient`) with a **later** `at=`:
+that later record is what the park is for now — a step only a role or a human
+can finish — and `check_and_unblock` leaves `loom:blocked` in place, with a
+kept-parked line and no comment. On 2am#8896, `reason="attended: telemetry
+store"` (14:08) was written over blockers that closed at 10:09; the sweep read
+only the closed blockers, restored `loom:issue` and dispatched a Builder about
+hourly. The comparison is newest-`at=`-wins over parsed timestamps (the
+daemon's `2026-11-30T14:08:39Z` shape), never line order. A record that is
+undated, unparseable, or `--transient` (its own release path) counts for
+nothing, so an **older** leftover `(unstated)` record — a released daemon hold,
+a superseded Curator park (#14683) — never holds: the newer `Blocked by` record
+wins and the sweep lifts when those blockers close. The PR side reads the same
+signal through `pr_has_superseding_block` (`additional-park-record-*`).
+
 Permanent block (#8742): `<!-- loom:permanent-block -->` (own line; quoted prose
 doesn't count) counts from a trusted comment, or the body **only if its author is trusted** (`--with-body`). Champion
 and `check_and_unblock_prs` check the same. Removing `loom:blocked` ⇒ audit comment.
@@ -810,6 +826,28 @@ check_and_unblock() {
     deps_fully_resolved "$deps" "$resolved_deps" || continue
 
     if [ "$all_resolved" = true ]; then
+      # Reason-only park gate (#16111): resolved `Blocked by` records are not
+      # the whole park when a record naming no blocker (`blocker == null`,
+      # not `transient`) was written AFTER them. That later record is what the
+      # park is for now, and only a role or a human lifts it (2am#8896:
+      # `attended: telemetry store`, parked 14:08 over blockers closed at
+      # 10:09, was re-released hourly). Newest `at=` wins, compared as parsed
+      # timestamps in the daemon's own `2026-11-30T14:08:39Z` shape, never
+      # line order. An undated or unparseable `at` counts for nothing, so an
+      # older leftover `(unstated)` record never holds (#14683); a
+      # `--transient` record keeps its own release path. Unreadable or
+      # non-JSON => no hold signal (the gates below still apply).
+      local reason_park
+      reason_park=$(loom-daemon park-record parse --json <<<"$body" 2>/dev/null | jq -r '
+        def ts: .at // "" | try fromdateiso8601 catch empty;
+        ([.records[]? | select(.blocker == null and .transient == null) | ts] | max) as $r
+        | ([.records[]? | select(.blocker != null) | ts] | max) as $b
+        | if $r != null and ($b == null or $r > $b) then "hold" else "clear" end') || reason_park=''
+      if [ "$reason_park" = hold ]; then
+        echo "Skipped #$number (body dependency resolved, but a newer reason-only park record remains — leaving loom:blocked): $title"
+        continue
+      fi
+
       # Superseding-block gate (#4634): a resolved body dependency is NOT
       # sufficient on its own — check whether a linked implementation PR is
       # still open with a blocking review state before trusting it.
@@ -852,6 +890,7 @@ check_and_unblock() {
   # Pull requests (#8925): a SEPARATE enumeration (`gh issue list` never
   # surfaces a PR) — see "Problem: Stuck Blocked Issues".
   check_and_unblock_prs
+  guide_stack_roots                # #15970: a stack whose root cannot progress -> the root gets an owner
   convert_awaiting_revision_parks  # #10936: unnamed awaiting-revision parks -> revise path
   release_due_transient_parks      # #13606: expired `--transient` parks release by `until`
 }
@@ -863,6 +902,153 @@ Load the full PR sweep, including its reason-only evidence helper, from
 `.loom/docs/park-record.md#the-unblock-sweeps-pr-side-functions`. Run
 `check_and_unblock_prs` to restore the review lane or hand a cleared conflict
 to Doctor. Verify any reported reason-only candidate through that section.
+
+### Stack Roots: a chain whose root cannot progress (#15970)
+
+**This is the one place the root-ownership rule is written.** Champion's
+`champion-pr-merge.md` → "Part 1c" points here and does only its own half: it
+never merges a stack member, and it posts one notice per chain on the root.
+
+A stack is a chain of open PRs, each targeting the previous one's branch.
+Nothing in it can merge until its **root** — the PR based on the default
+branch, or on a branch no open PR heads — lands. When the root is a draft,
+carries no label any role's queue reads, or conflicts with its base, the
+whole chain waits forever while the repo reads as quiet: zero ready issues,
+a set of Champion holds, nobody's item. On 2026-11-29 two repos sat three
+days like that (twelve and eight PRs). The landing mechanics already exist
+(`merge-pr.sh` retargets each child as its parent merges); what was missing
+is an owner for the root. **Guide is that owner.** Run this once per triage
+cycle, right after `check_and_unblock_prs`.
+
+`loom-daemon forge pr-stack --roots` finds every such chain in one read and
+prints one line per stack: the root and its head sha, the members, the lines
+off the default branch, and the root's `root_state` (`draft`, `unlabelled`,
+`conflicting`; `ok` when none) with its `lane`. **Guide acts once per chain
+per root head sha**; a second pass is a silent skip.
+
+| Root `lane=` | Meaning | Guide |
+|---|---|---|
+| `unowned` | No label gives the root an owner — `draft` / `unlabelled` / `conflicting` are its only obstacles | **Act**, below |
+| `frozen`, `external` | Hard exclusion (`hard-exclusion-labels.sh`) | Nothing — never comment, never relabel |
+| `held` | `loom:blocked` / `loom:operator` (or a retired name): a decision is pending | Nothing — the unblock sweep or the operator owns it |
+| `review`, `approved`, `changes-requested`, `claimed` | Already in a lane | Nothing — it is moving — **unless the root is a draft**: no lane owner un-drafts it, so Guide runs `gh pr ready` and comments once, and writes **no label** (the lane stays) |
+
+Acting on an `unowned` root, in order: mark a draft ready (`gh pr ready`),
+then route it — to **Doctor** (`loom:changes-requested` + `loom:merge-conflict`,
+the existing conflict-handoff pair, only where `loom-daemon park-record
+guide-conflict-route` answers `enabled`) when it is `conflicting`, otherwise
+to **review** (`loom:review-requested`, so Judge takes the chain root-first).
+When Guide must not or cannot do one of those steps — the root is a fork's
+branch (`fork=1`), a write fails, or conflict routing answers anything but
+`enabled` — the chain becomes **one ranked decision on the root**
+(`loom-daemon operator-decision apply`, per `label-state-machine.md` →
+"Routing to a human"): never a bare `loom:operator`, never one per member.
+
+```bash
+# pr_stack_field <LINE> <KEY> — one `key=value` field of a LOOM-PR-STACK
+# line (every value is one shell word). The same parser as champion-pr-merge.md.
+pr_stack_field() {
+  printf '%s\n' "$1" | tr ' ' '\n' | sed -n "s/^$2=//p" | head -n 1
+}
+
+# stack_root_body_has <ROOT> <NEEDLE> — does the root's description contain
+# NEEDLE? Asks after the operator-decision start marker (one hold per decision).
+stack_root_body_has() {
+  "$GH_READ" pr view "$1" --json body --jq .body | grep -qF -- "$2"
+}
+
+# stack_root_has_marker <ROOT> <MARKER> — does the root carry a comment that
+# STARTS with MARKER? A raw comment grep, like Champion's: it only suppresses
+# a repeat, it grants nothing (#5371: startswith, not a quote).
+stack_root_has_marker() {
+  [ "$("$GH_READ" pr view "$1" --json comments --jq "[.comments[].body] | any(startswith(\"$2\"))")" = "true" ]
+}
+
+# guide_stack_root_decide <ROOT> <MEMBERS> <WHY> <STEP> — the ONE operator ask
+# per chain: a ranked decision on the root (label-state-machine.md → "Routing
+# to a human"; apply writes the decision block, then loom:operator). A root
+# that already carries a decision is left alone: never a second hold on it.
+guide_stack_root_decide() {
+  local root="$1" members="$2" why="$3" step="$4"
+  if stack_root_body_has "$root" "loom:operator-decision:start"; then
+    echo "stack root #$root already carries an operator decision — no second ask"; return 0
+  fi
+  jq -n --arg root "$root" --arg members "$members" --arg why "$why" --arg step "$step" \
+    '{question: ("Should #" + $root + ", the root of a " + $members + "-PR stack, be moved forward by hand?"),
+      context: ("#" + $root + " is " + $why + ". Guide could not " + $step + ", and nothing in the stack can merge until this root lands."),
+      options: [
+        {id: "a", label: "Fix the root by hand and send it to review",
+         why: "Unblocks every member at once; costs the operator the one step Guide could not do."},
+        {id: "b", label: "Close the root and its stack",
+         why: "Ends the wait if the work is abandoned; worst when the work is wanted, since every member leaves the queue."}],
+      recommended: "a",
+      context_links: ["#" + $root]}' \
+    | loom-daemon operator-decision apply "$root" --input - >/dev/null \
+    && echo "stack root #$root: operator decision filed — $step"
+}
+
+# guide_stack_root <LINE> — act ONCE per chain per root head sha on one
+# LOOM-PR-STACK line. Idempotent: an act marker on the root stops a re-act
+# after someone undid the labels; a decision block stops a second ask; and a
+# root that has left the `unowned` lane (the usual result of acting) is
+# skipped by the lane check alone. Prints what it did; silent on a repeat.
+guide_stack_root() {
+  local line="$1" root head lane state members base fork route marker where
+  root=$(pr_stack_field "$line" root); head=$(pr_stack_field "$line" root_head)
+  lane=$(pr_stack_field "$line" lane); state=$(pr_stack_field "$line" root_state)
+  members=$(pr_stack_field "$line" members); base=$(pr_stack_field "$line" root_base)
+  fork=$(pr_stack_field "$line" fork)
+  [ -n "$root" ] && [ -n "$head" ] && [ -n "$state" ] || { echo "stack-root line unreadable — skipping"; return 0; }
+  # Who may act: an unowned root with any obstacle; a root already in a lane
+  # only for a draft (nobody in that lane un-drafts it). Anything else is
+  # held / frozen / external, or moving — and Champion's notice uses this same gate.
+  case "$lane" in
+    unowned) [ "$state" != ok ] || return 0 ;;
+    review|approved|changes-requested|claimed) case "$state" in *draft*) ;; *) return 0 ;; esac ;;
+    *) return 0 ;;
+  esac
+  marker="<!-- loom:guide-stack-root root=$root head=$head -->"
+  stack_root_has_marker "$root" "$marker" && { echo "stack root #$root already handled at this head"; return 0; }
+  [ "$fork" = 1 ] && { guide_stack_root_decide "$root" "$members" "$state" "act on a fork's branch ($base)"; return 0; }
+  case "$state" in
+    *draft*) gh pr ready "$root" 2>/dev/null || { guide_stack_root_decide "$root" "$members" "$state" "mark it ready (gh pr ready failed)"; return 0; } ;;
+  esac
+  if [ "$lane" != unowned ]; then
+    # Un-drafted; the lane already has its owner, so no label is written.
+    ./.loom/scripts/post-comment.sh "$root" --pr --body "$marker
+**Guide: stack root marked ready** — $members open PRs are stacked on #$root, which was still a draft in its \`$lane\` lane. It is ready for review now; the lane's owner continues from here and no label was changed."
+    "$GH_READ" --clear-cache
+    echo "stack root #$root: draft -> ready (lane $lane kept)"
+    return 0
+  fi
+  case "$state" in
+    *conflicting*)
+      route=$(loom-daemon park-record guide-conflict-route --base-ref "$base" 2>/dev/null)
+      if [ "$route" != enabled ]; then
+        guide_stack_root_decide "$root" "$members" "$state" "route it to Doctor (conflict routing answered: ${route:-nothing})"
+        return 0
+      fi
+      gh pr edit "$root" --add-label "loom:changes-requested" --add-label "loom:merge-conflict" \
+        || { guide_stack_root_decide "$root" "$members" "$state" "route it to Doctor (the label write failed)"; return 0; }
+      where="Doctor, with the conflict" ;;
+    *)
+      gh pr edit "$root" --add-label "loom:review-requested" \
+        || { guide_stack_root_decide "$root" "$members" "$state" "send it to review (the label write failed)"; return 0; }
+      where="review, root-first" ;;
+  esac
+  ./.loom/scripts/post-comment.sh "$root" --pr --body "$marker
+**Guide: stack root moved forward** — $members open PRs are stacked on #$root, which could not progress ($state). It is ready for review and goes to $where now; the chain lands bottom-up as \`merge-pr.sh\` retargets each base after its parent merges. Members need no action while the root is in review."
+  "$GH_READ" --clear-cache   # your own write must not be masked by your own cache
+  echo "stack root #$root: $state -> $where"
+}
+
+# The sweep: one resolver read, then one act per stranded chain. An
+# unanswered resolver (exit 5) prints nothing, so the cycle simply skips.
+guide_stack_roots() {
+  local line
+  loom-daemon forge pr-stack --roots 2>/dev/null | while IFS= read -r line; do guide_stack_root "$line"; done
+}
+```
 
 ### Awaiting-Revision Parks → Revise Path (#10936)
 
@@ -991,6 +1177,10 @@ resolve_dep_states "$deps"
 has_superseding_block 963
 # → false (no linked PR, or linked PR is merged/closed/not blocked)
 
+# 3b. Reason-only park gate (#16111): the body's newest park record is a
+#     `Blocked by: (unstated)` one (not `transient`) written AFTER the blocker
+#     records → hold; stay blocked, no label edit, no comment.
+
 # 4. Check whether #963 was approved before it was blocked
 was_previously_approved 963
 # → true  (loom:issue appears in its label history)
@@ -1011,6 +1201,13 @@ gh issue edit 963 --remove-label "loom:blocked" --add-label "loom:issue"
 
 # Counter-example (#7267: #6925 vs PR #7246): deps CLOSED, but #7246 is OPEN
 # with loom:operator and DIRTY → true → stay blocked, same as above.
+
+# Counter-example (#16111: 2am#8896): deps #8894/#8895 CLOSED, but the body's
+# newest park record is `Blocked by: (unstated) ... at=2026-11-30T14:08:37Z
+# reason="attended: telemetry store"`, written after the two blocker records
+# (10:09) → that reason-only record is the current hold → stay blocked, no
+# label edit, no comment; only a role or a human lifts it. Reverse the two
+# times and the older `(unstated)` record is a leftover (#14683): unblock.
 
 # A PR-side worked example (#8925's own #8314 shape) is in park-record.md's
 # "The unblock sweep's PR-side functions" section, alongside the three
@@ -1041,6 +1238,10 @@ pr_state=$(gh pr view "$pr_number" --json state,mergedAt --jq '.state')
   "CONFLICTING"` or `mergeStateStatus` in (`DIRTY`, `CONFLICTING`) → Keep
   blocked**, regardless of its labels (`has_superseding_block`, #7267) — a PR
   in that state cannot currently land no matter what
+- **If the body's newest park record is a non-transient `Blocked by:
+  (unstated)` one written after the resolved blocker records → Keep blocked**
+  (#16111) — that reason-only record is the current hold; the closed blockers
+  under it are history
 - If issue was blocked for non-dependency reasons → Check comments for context
 - **PR-side (#10937)**: a standing Champion hold (`loom-daemon champion-hold
   classify` → `state=champion-hold`) is a human evidence gate: never unblock it
@@ -1610,7 +1811,7 @@ writes) and names the offending entry on stderr — a Guide backfill once wrote
 another repository's merged history into a consumer repo's WORK_LOG.md
 (sg13g2-vco#311), and Judge's docs-only fast path approved the file-name shape
 without reading the content. Judge re-checks the same records independently
-from the PR diff (see "Docs-Only Fast Path" in judge.md, #13760); this gate
+from the PR diff (see `judge-docs-only-fast-path.md`, #13760); this gate
 stops the bad delta one step earlier, before the PR exists. Zero new entries
 skips the gate trivially (a no-op tick stays a no-op).
 
@@ -2740,6 +2941,9 @@ render_plan_body() {
   pr_inventory=$("$GH_READ" pr list --state open --limit 200 \
     --json number,title,labels,isDraft,headRefName,isCrossRepository,body,closingIssuesReferences \
     --jq 'sort_by(.number)') || { pr_inventory="[]"; inventory_ok=""; }
+  if [ -n "$inventory_ok" ] && ! printf '%s' "$pr_inventory" | jq -e -s 'length == 1 and (.[0] | type == "array")' >/dev/null 2>&1; then
+    pr_inventory="[]"; inventory_ok=""
+  fi
   local inventory_note=""
   if [ -z "$inventory_ok" ]; then
     inventory_note="_Open-PR inventory unreadable — Ready is NOT net of open-PR admission this tick (native admission still applies at claim time)._ <!-- loom:inventory-unreadable -->"
@@ -3128,7 +3332,7 @@ verify_plan_provenance() {
         openpr_inv=$("$GH_READ" pr list --state open --limit 200 \
           --json number,title,labels,isDraft,headRefName,isCrossRepository,body,closingIssuesReferences \
           --jq 'sort_by(.number)') || return 1
-        [ -n "${openpr_inv//[[:space:]]/}" ] || {
+        [[ "$openpr_inv" =~ [^[:space:]] ]] || {
           echo "provenance: cannot verify open-PR linkage of #$num in $GUIDE_REPO" >&2; return 1; }
       fi
       ann="$(printf '%s' "$openpr_inv" | open_pr_linkage_rows | open_pr_annotation "$num")"
@@ -3148,7 +3352,7 @@ verify_plan_provenance() {
       # jq 1.6 exits 0 on zero-byte or whitespace-only input without consuming
       # a JSON value, which would leave refs empty and accept a bare title:
       # require an actual JSON value for the matching PR first (#14575).
-      [ -n "${approved_json//[[:space:]]/}" ] || {
+      [[ "$approved_json" =~ [^[:space:]] ]] || {
         echo "provenance: cannot verify closing refs of #$num in $GUIDE_REPO" >&2; return 1
       }
       refs=$(jq -er --argjson n "$num" '.[] | select(.number == $n) | .closingIssuesReferences
@@ -3254,7 +3458,7 @@ check_readme_staleness() {
   fi
 
   # Check recently merged PRs for architectural file changes
-  local arch_patterns="Cargo.toml|package.json|loom-daemon/|loom-api/|install.sh|scripts/install"
+  local arch_patterns="Cargo.toml|package.json|loom-daemon/|install.sh|scripts/install"
 
   # Get last 10 merged PRs and check their changed files
   local recent_prs=$("$GH_READ" pr list --state merged --limit 10 --json number,files \
