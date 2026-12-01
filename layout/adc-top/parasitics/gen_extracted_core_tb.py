@@ -524,6 +524,82 @@ def compose_dc_op_deck(
     return "\n".join(lines) + "\n"
 
 
+def compose_transient_deck(
+    top: str,
+    pdk: PDK.Pdk,
+    corner: C.Corner,
+    temp_c: float,
+    vdd: float,
+    *,
+    header_lines: list[str],
+    stimulus_comment: str,
+    levels: list[str],
+    starts_ns: list[float],
+    end_ns: float,
+    meas_lines: list[str],
+    extra_header_lines: list[str] | None = None,
+    tag: str = TAG,
+    core: str = "extracted",
+    shadow: bool = False,
+    numdgt: int = 8,
+    num_threads: int = 0,
+) -> str:
+    """A transient staircase-conversion deck: the header and shared
+    `* corner=...` provenance line, the PVT preamble, `gtop._preamble()`, a
+    single-ended staircase on `v{tag}vinp` against a `vcm`-tied `v{tag}vinn`,
+    one conversion chain, and the common `.control` block (`tran` plus the
+    caller's `meas tran` lines) -- the shape
+    `verify_extracted_core_conversion.compose_deck()`,
+    `measure_extracted_gain_err.compose_deck()` and
+    `probe_gain_err_settling.compose_deck()` each hand-rolled byte-for-byte
+    identically apart from the things that are all parameters here (issue
+    #1196): the header comment lines (before, and with `extra_header_lines`
+    after, the provenance line), the stimulus comment and the staircase
+    itself (`levels` / `starts_ns` / `end_ns`, forwarded to
+    :func:`stair_pwl`), the `meas` lines, which analog core to wire and
+    whether the ideal-shadow reference is appended (`core` / `shadow`,
+    forwarded to :func:`conversion_chain_lines`), and the three `.control`
+    knobs -- `numdgt` (8 on the smoke and gain-error decks, 10 on the
+    settling probe), an optional `set num_threads=` (emitted only when
+    non-zero) and the `tran` ceiling, which is `end_ns` in microseconds: the
+    same `end_ns` the staircase's last level is held to.
+
+    The transient counterpart of :func:`compose_dc_op_deck` (#183), and for
+    the same reason: the three copies agreed because someone kept them in
+    step by hand, which is the drift `pvt_preamble()` (#162) and
+    `conversion_chain_lines()` (#1134) each already fixed once inside these
+    same three scripts. A deck-level change -- a new `set` option, the
+    `tran` step, how the single-ended input is wired -- is now made once.
+
+    Raises whatever :func:`conversion_chain_lines` raises (an unrecognised
+    `core`, or `core="schematic"` without a `pdk`); nothing is caught on the
+    way through, so a typo in `core` still refuses to wire either core.
+    """
+    lines = list(header_lines)
+    lines.append(f"* corner={corner.name} temp={temp_c}C vdd={vdd}V pdk={pdk.variant}")
+    lines += extra_header_lines or []
+    lines += pvt_preamble(pdk, corner, temp_c, vdd)
+    lines.append("")
+    lines += gtop._preamble("{vdd_val/1024}")
+    lines.append("")
+    lines.append(stimulus_comment)
+    lines += stair_pwl(f"v{tag}vinp", f"{tag}_vinp", levels, starts_ns, end_ns)
+    lines.append(f"v{tag}vinn {tag}_vinn 0 dc {{vcm}}")
+    lines.append("")
+    lines += conversion_chain_lines(top, tag=tag, core=core, pdk=pdk, shadow=shadow)
+    lines.append("")
+    lines.append(".control")
+    lines.append(f"set numdgt={numdgt}")
+    lines.append("set noaskquit")
+    if num_threads:
+        lines.append(f"set num_threads={num_threads}")
+    lines.append(f"tran 1n {end_ns / 1000:.3f}u 0 2n")
+    lines += meas_lines
+    lines.append(".endc")
+    lines.append(".end")
+    return "\n".join(lines) + "\n"
+
+
 def _wire_pin(pin: str, tag: str = TAG) -> str:
     """The net one extracted-core `.SUBCKT` pin connects to in this deck.
 
@@ -821,7 +897,9 @@ def conversion_chain_lines(top: str = "ADC_TOP", *, tag: str = TAG,
     `library_and_core()` returns one text block for the three `se`-tagged
     #13 decks. `verify_extracted_core_conversion.py`,
     `measure_extracted_gain_err.py` and `probe_gain_err_settling.py` build
-    their decks from a list of lines, the latter two add issue #98's
+    their decks from a list of lines -- through
+    :func:`compose_transient_deck` since #1196, which forwards their
+    `core` / `pdk` / `shadow` here -- the latter two add issue #98's
     `--core schematic` control arm, and both gain-error decks append the
     ideal-shadow reference. Each assembled all of that itself, and the
     copies drifted: the settling probe bound the MiM wrapper into extracted
