@@ -140,7 +140,7 @@ def provenance(report: dict, path: Path) -> dict:
         live = [f for f in fleet if f]
         prov["job_id"] = None
         prov["job_ids"] = list(remote.get("job_ids") or [f.get("job_id") for f in live])
-        prov["runner_compatibility"] = worst = "mismatch" if any(
+        prov["runner_compatibility"] = "mismatch" if any(
             (f.get("runner_compatibility") == "mismatch") or (remote.get("runner_compatibility") == "mismatch") for f in live
         ) else (remote.get("runner_compatibility") or "match")
         prov["runner_klt_version"] = ", ".join(sorted({str(f.get("runner_klt_version")) for f in live})) or None
@@ -514,7 +514,6 @@ def run_decide(args) -> int:
             w.writerow(["point", "process", "vdd_v", "vref_v", "temperature_c", "sample_index", "seed", "mismatch_seed",
                         "vos_mv", "vos_down_mv", "hysteresis_mv", "klt_status", "failure", "censored_side", "rerun"])
             for p in pops:
-                det = {d["seed"] for d in p["failed"]}
                 transient = {d["sample_index"] for d in p["rerun"]["transient"]}
                 for d in p["draws"]:
                     side = next((x["censored_side"] for x in p["failed"] if x["seed"] == d["seed"]), None)
@@ -609,7 +608,7 @@ def render_campaign_markdown(rec: dict, screen: dict, meta: dict) -> str:
           f"`sha256('{G.DEC_BASE_SEED}:<point>')`), per-draw `timeout_s` {G.SCREEN_TIMEOUT_S} s, deck `{G.SCREEN_NETLIST}`",
           f"- 45 requests `testbench/{G.DECISION_PREFIX}<point>.json`, combined sha256 `{meta['decision_requests_sha256']}`; "
           f"cross-stage draw-seed schedule problems: {len(G.check_campaign_seed_schedule())}",
-          f"- Grading: `analyze_campaign.py decide --normality ... --normality-alpha ...` after the DR-0051 ruling; both gates "
+          "- Grading: `analyze_campaign.py decide --normality ... --normality-alpha ...` after the DR-0051 ruling; both gates "
           "and every check's p-value are reported for every corner either way.",
           "", "## Failed / censored draws (reported, never dropped)", ""]
     bad = [(p["label"], p["summary"]["failed"]) for p in pops if p["summary"]["failed"]]
