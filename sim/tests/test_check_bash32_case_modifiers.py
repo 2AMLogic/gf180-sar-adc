@@ -133,6 +133,23 @@ class SweepTests(unittest.TestCase):
             with self.subTest(body=body):
                 self.assertEqual([], self.hits(body))
 
+    def test_nested_subscript_comma_is_an_accepted_hit(self):
+        # The one false positive the widened tail admits (#1168): the subscript
+        # group stops at the first `]`, so in `${foo[bar[1],2]}` -- valid bash,
+        # the subscript being the arithmetic expression `bar[1],2`, index 2 --
+        # the comma operator lands at the modifier position. Failing closed
+        # here is the docstring's stated trade; the flat `${x[1,2]}` above
+        # stays clean, and a narrowing that drops this hit must update the
+        # comment on CASE_MODIFIER.
+        self.assertEqual([".loom/scripts/a.sh:1: ${foo[bar[1],2]}"],
+                         self.hits('x="${foo[bar[1],2]}"\n'))
+
+    def test_nested_subscript_xor_is_an_accepted_hit(self):
+        # Sibling of the comma case (#1168): the arithmetic bitwise-XOR
+        # operator reaches the modifier position the same way, in valid bash.
+        self.assertEqual([".loom/scripts/a.sh:1: ${foo[bar[1]^2]}"],
+                         self.hits('x="${foo[bar[1]^2]}"\n'))
+
     def test_scope_is_recursive_and_limited_to_sh(self):
         with tempfile.TemporaryDirectory() as d:
             hits, scanned = chk.scan(tree(Path(d), {
