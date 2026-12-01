@@ -254,6 +254,30 @@ pool check and reports `api_keys:gemini` — the same source a native tap on
 the namespace reports — so `hold_pool_slot` reserves either route against
 the one cap.
 
+**Daemon version floor (`loom-daemon >= 0.20.41`, #15532).** Mandatory
+`credentialPool` enforcement landed in `0918138e9` (`runtime_launch::pooled_tier3`),
+first released in **`v0.20.41`**; a `loom-daemon` older than `0.20.41` ignores
+the manifest's `credentialPool` and lets an ambient `GEMINI_API_KEY` reach
+`agy`. Before creating the isolated `HOME` or invoking `agy`, `spawn-agy.sh`
+checks **only** the worker executable handed off for this launch
+(`LOOM_SPAWN_WORKER_DAEMON_BIN`, set as an absolute path by `spawn-worker.sh`
+from its `LOOM_DAEMON_SELF_BIN` / `loom_locate_daemon_bin` selection, or by
+`loom-daemon spawn-worker` from its own `current_exe()` on direct native
+dispatch). A missing handoff, missing or non-executable path, non-zero
+`--version` exit, unrecognized version line, or version `< 0.20.41` refuses at
+exit **78** (`LOOM_SKIP_DAEMON_VERSION_PREFLIGHT` does not bypass this spend
+control). Every release from `v0.20.41` on enforces the pool and is supported
+through `.loom/scripts/spawn-worker.sh`, which supplies the handoff — that
+includes every release cut before the native handoff landed, whichever one a
+host runs. Invoking `loom-daemon spawn-worker` directly without that wrapper
+requires a build containing the `worker_spawn` `current_exe()` handoff from
+#15556 (`02d19dd6e`, `loom-daemon/src/worker_spawn/mod.rs`), which supplies
+its own identity. No published release contained that commit when this was
+written, so there is no numeric direct-dispatch floor to quote; `git tag
+--contains 02d19dd6e --list 'v*' --sort=version:refname` names the earliest
+release that does. A bare `.loom/scripts/spawn-agy.sh` invocation always
+refuses because it cannot establish which worker selected a pool account.
+
 - **Supported roles**: none for dispatch; the pilot is **verification-only**.
   Its one task is a one-shot read-only prompt: read a disposable workspace
   fixture and return the value in the response. The capability check does not
@@ -2112,7 +2136,8 @@ unknown to known did not weaken this guard for other names.)
 Containers as a session-persistence and containment boundary for worker
 runtimes — per-account persistent session containers for runtimes with
 mutable interactive auth (Codex) and, opt-in per account, for Claude
-([below](#claude-per-seat-session-containers-issue-14371)); per-sweep
+([below](#claude-per-seat-session-containers-issue-14371)) and OpenCode
+([below](#opencode-per-seat-session-containers-issue-14370)); per-sweep
 ephemeral containers for stateless-auth runtimes (Claude by default,
 Pi/OpenCode) — are specified in
 [ADR-0017: Session-Container Architecture](https://github.com/2AMLogic/loom/blob/main/docs/adr/0017-session-container-architecture.md)
@@ -2127,6 +2152,7 @@ This is a pointer only — no contract-point changes ship with it.
 | Claude | per-seat **persistent session** (opt-in per account) | `ghcr.io/2amlogic/loom-worker-session` (or the `accounts.session.image` override, #14019) | `loom-daemon accounts session start <name> --provider claude` (#14371) | `claude-session` |
 | Codex | per-account **persistent session** | `ghcr.io/2amlogic/loom-worker-session` | ADR-0017 Phase 2 | — |
 | Pi, OpenCode | per-sweep **ephemeral** | `ghcr.io/2amlogic/loom-worker-native` | `runtimes.containment.native: "ephemeral"` (#8403) | `native-ephemeral` |
+| OpenCode | per-seat **persistent session** (opt-in per launch) | a **derived** `loom-worker-session` image that installs the OpenCode CLI (the stock one ships none) | `accounts session start <name> --provider opencode`, then a launch naming it with `LOOM_ACCOUNT_PROVIDER=opencode` + `LOOM_ACCOUNT_NAME=<name>` (#14370) | `opencode-session` |
 
 #### Claude per-seat session containers (issue #14371)
 
@@ -2201,27 +2227,136 @@ fake-Docker/image-smoke tests are merged (#14499, #14596). A provider-backed
 Builder step inside a real seat on a fleet host has not been run as part of this
 documentation change.
 
-#### Why native harnesses do NOT reuse Codex's session container
+#### OpenCode per-seat session containers (issue #14370)
 
-The per-account session container exists for exactly one reason: Codex's
-`CODEX_HOME/auth.json` is a **mutable OAuth refresh chain**. A refresh rotates
-the stored credential in place, so the chain needs exactly one owning process —
-a second concurrent owner invalidates the first — and container *persistence*
-is what gives it that owner.
+The same ruling gives OpenCode a seat. It is a third **opt-in** shape beside
+uncontained dispatch (the default) and `native-ephemeral`, adds no dispatch
+path, and changes no default.
+
+**What a seat is.** A Claude or Codex seat wraps an account another pool
+already holds. OpenCode has no OAuth-account pool — its logins live in
+`$XDG_DATA_HOME/opencode/auth.json`, written by `opencode auth login` inside
+the harness — so an OpenCode seat **is** the account:
+`loom-daemon accounts session start <name> --provider opencode` registers
+`<name>` and starts its container `loom-opencode-session-<name>`; the operator
+logs in once inside it (`docker exec -it loom-opencode-session-<name>
+opencode auth login`, or the tmux attach) and every later step in that seat
+reads the same login. `stop`, `status` and `accounts list --provider opencode`
+work as for Claude; `list` shows registered seats only, since there is no pool
+of unregistered accounts to show beside them. `LOOM_OPENCODE_SEAT_ROOT`
+overrides the seat-state root (default `~/.loom/opencode-seats`; empty
+disables seats).
+
+**The CLI is verified, never installed.** The stock session image is `FROM`
+`loom-worker` and ships no OpenCode CLI; the operator's **derived** image
+carries it ([`docker/session/README.md` § Derived session
+images](https://github.com/2AMLogic/loom/blob/main/docker/session/README.md#derived-session-images-and-extra-read-only-mounts-issue-14019))
+at the version `guardrail-parity-native.md` records as tested, with
+auto-update off (`OPENCODE_DISABLE_AUTOUPDATE=1` is set on the container).
+`start` runs `opencode --version` once in a throwaway container from the image
+and refuses to create a seat from an image whose CLI is missing or outside the
+guarded range, through the same parser the launch-time probe uses
+(`worker_spawn::opencode_version`). Plumbing-side installs would reintroduce
+the host-style drift the one-image rule exists to end. Point
+`accounts.session.image` (or `--image`) at the derived image; the stock image
+is refused with a message saying so.
+
+**What lives where.**
+
+| | Uncontained (default) | Per-sweep ephemeral (`native-ephemeral`) | Per-seat session (`opencode-session`) |
+|---|---|---|---|
+| Lifetime | none | one sweep, then removed | persistent; survives steps, daemon restarts, host reboots |
+| `XDG_DATA_HOME` (session store, `auth.json`) | relocated per launch by the guarded binding | per-launch path in the container's writable layer | the seat's own `<seat root>/<name>/data`, mounted at `/home/loom/.loom-opencode-seat/data`; two seats share no directory |
+| `XDG_CONFIG_HOME` | relocated per launch | per-launch path | the seat's own `<seat root>/<name>/config`, mounted at `/home/loom/.loom-opencode-seat/config` |
+| `XDG_STATE_HOME`, `XDG_CACHE_HOME` | relocated per launch | per-launch path | container-local defaults; shared by the seat's steps, lost at recreate |
+| Login | a `LOOM_NATIVE_AUTH_FILE` snapshot, copied per launch, or an env credential | credential forwarded by name; no login on disk | the seat's `auth.json`; **no** `LOOM_NATIVE_AUTH_FILE` (refused) |
+| API-key credential | process env | `-e NAME` at `docker run` | `--env NAME` on the `docker exec` only |
+| Guarded tool binding | `native_tools::provision`, per launch | the same, inside the container | the same, inside the seat; its plugin tree is per seat |
+| Workspace | host | parity-mounted read-write | parity-mounted read-write, narrowed to registered repositories |
+| Operator surface | none | config flag | `accounts session start`, `stop`, `status` with `--provider opencode`; `accounts list --provider opencode` |
+
+**How a step reaches a seat.** The Claude seat is chosen by the token pool's
+selector; an OpenCode launch has no OAuth account to select, so the
+dispatcher names the seat with the identity pair the Codex path already uses:
+`LOOM_ACCOUNT_PROVIDER=opencode` + `LOOM_ACCOUNT_NAME=<seat>`. With it,
+`spawn-worker` admits the launch and selects its model profile on the host as
+usual, then `exec`s `loom-daemon session-exec opencode-seat`, which runs
+`spawn-worker.sh` inside the seat through the same supervised `docker exec`
+transport Codex and Claude use. The in-container copy re-runs the preflight
+there (the recursion sentinel `LOOM_SPAWN_CONTAINERIZED=1` keeps it from
+routing to the seat again). The profile's credential variables ride as bare
+`--env NAME` entries — the same names the ephemeral shape forwards by name —
+and never as a value on argv. A seat does not support the LLM gateway
+(`LOOM_LLM_GATEWAY_PROFILES`), credential substitution (`credentialProxy`),
+or `LOOM_NATIVE_AUTH_FILE`; each refuses the launch with a message naming it.
+A launch that names a seat which is not registered, or names none while
+`LOOM_ACCOUNT_PROVIDER=opencode` is set, **refuses the step** (`78`) rather
+than falling back to the host. Without the identity pair the launch is
+byte-for-byte what it was.
+
+**Telemetry.** The host writes `# LOOM_SEAT seat=<name>
+container=loom-opencode-session-<name> containment=opencode-session` to the
+launch log; the supervisor writes `# LOOM_SEAT_DISPATCH dispatched_at=<RFC
+3339>` and `# LOOM_SEAT_FIRST_ACTIVITY dispatched_at=<..>
+first_activity_at=<..> elapsed_ms=<n>` (the Claude seat's markers, unchanged),
+and binds the launch record to the inspected instance: `# LOOM_DISPATCH_MODE
+mode=container image=<image> cpus=none memory=none
+containment=opencode-session container_id=<id> image_digest=sha256:…`. A run
+record therefore names the seat, the exact container and the image, and
+carries dispatch and first-activity time, so start time host-against-container
+can be recomputed from run records. First activity is a stderr signal, as for
+Claude.
+
+**Parity with the uncontained native path** is listed in
+[`guardrail-parity-native.md` § OpenCode under a per-seat session
+container](guardrail-parity-native.md#opencode-under-a-per-seat-session-container-issue-14370).
+
+#### Why native harnesses do not reuse Codex's session container by default
+
+Two things are true at once, and the choice between the shapes is made per
+account, not per runtime.
+
+**Why the default is not a session container.** The per-account session
+container was built for exactly one reason: Codex's `CODEX_HOME/auth.json` is
+a **mutable OAuth refresh chain**. A refresh rotates the stored credential in
+place, so the chain needs exactly one owning process — a second concurrent
+owner invalidates the first — and container *persistence* is what gives it
+that owner.
 
 An API-key subscription has no refresh chain. There is no rotating stored
-credential, nothing to own, and therefore nothing for persistence to buy. The
-key is injected as container **env** at `docker run` time (by NAME, `-e VAR`
-with no `=value`, so it is read live from the dispatching process's own
-environment and never appears in the container's argv) and exists nowhere on
-the container's filesystem — not in a profile directory, not in a mounted
-volume, not in a config file.
+credential, nothing to own, and therefore nothing for persistence to buy on
+that score. The key is injected as container **env** at `docker run` time (by
+NAME, `-e VAR` with no `=value`, so it is read live from the dispatching
+process's own environment and never appears in the container's argv) and
+exists nowhere on the container's filesystem — not in a profile directory, not
+in a mounted volume, not in a config file. Reusing the session shape for such
+an account would cost both properties the ephemeral shape gives for free — a
+guaranteed-clean filesystem per sweep and a hard teardown at sweep end — in
+exchange for solving a problem the account does not have. So the default for
+native harnesses stays uncontained, and `native-ephemeral` stays the opt-in
+contained default.
 
-Reusing the session shape here would therefore cost both of the properties the
-ephemeral shape gives for free — a guaranteed-clean filesystem per sweep, and a
-hard teardown at sweep end — in exchange for solving a problem native harnesses
-do not have. The two images differ by **lifetime**, not by which CLI they
-install; see [`docker/native/README.md`](https://github.com/2AMLogic/loom/blob/main/docker/native/README.md).
+**Why that argument no longer decides it.** It is an argument about *auth*,
+and it only holds for an account whose credential is a stateless API key. It
+does not hold for an OpenCode OAuth login — `auth.json` written by
+`opencode auth login` is a refresh chain of exactly the Codex kind — and it
+says nothing about the operator's reason for the per-seat shape, which is a
+different property: **one image for every runtime, one login per container**,
+so a new provider becomes a login in a container rather than host setup.
+For an account where that property is worth an idle
+persistent container and lifecycle operations, the seat is the right shape;
+for an API-key account it usually is not. The decision is therefore made per
+account — a launch names a seat with `LOOM_ACCOUNT_PROVIDER=opencode` +
+`LOOM_ACCOUNT_NAME` or it does not — and nothing flips by default. The two
+images still differ by **lifetime** and by which CLI they carry, not by the
+dispatch path; see [`docker/native/README.md`](https://github.com/2AMLogic/loom/blob/main/docker/native/README.md)
+and [`docker/session/README.md`](https://github.com/2AMLogic/loom/blob/main/docker/session/README.md).
+
+**Status.** Registration, supervised dispatch, the image CLI check, routing and
+their unit tests are in place. A `LOOM_RUNTIME=opencode` canary (#8362) inside
+a real seat, the two-seat `docker inspect` comparison and the post-run
+credential scan are out-of-band criteria on #14370 and have not been run as
+part of this change.
 
 ### Native-harness ephemeral containment (issue #8403, epic #6896 Phase 3)
 

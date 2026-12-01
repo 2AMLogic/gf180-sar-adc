@@ -1,6 +1,6 @@
 {
-  "loom_version": "0.20.59",
-  "loom_commit": "5ac7fd58d7cb4a88f0f072fbf730f9153c293310",
+  "loom_version": "0.20.62",
+  "loom_commit": "d0b97fcb1d03639643da2a5d2c1cca485c79d20d",
   "install_date": "2026-07-29",
   "installed_files": [
     ".claude/agents/loom-architect.md",
@@ -504,11 +504,9 @@
     ".agents/skills/loom-loom/SKILL.md",
     ".loom/scripts/create-pr.sh",
     ".loom/scripts/guide-docs-telemetry.sh",
-    ".loom/scripts/merge-admission-telemetry.sh",
     ".loom/scripts/tests/test-epic-label-preserved-on-escalation.sh",
     ".loom/scripts/tests/test-filing-lock.sh",
     ".loom/scripts/tests/test-guide-docs-telemetry.sh",
-    ".loom/scripts/tests/test-merge-admission-telemetry.sh",
     ".claude/commands/loom/watch.md",
     ".loom/docs/dispatcher-repo-sharding.md",
     ".loom/docs/issue-filing-lock.md",
@@ -676,11 +674,7 @@
     ".loom/scripts/tests/test-guide-work-plan-held-issue-suffix.sh",
     ".loom/scripts/tests/test-resolve-role-model.sh"
   ],
-  "last_resync": "2026-11-29",
+  "last_resync": "2026-12-01",
   "loom_source_remote": "https://github.com/2AMLogic/loom.git",
-  "requires_daemon": "0.20.58",
-  "held_back": [
-    "scripts/lib/config-resolver.sh",
-    "scripts/tests/test-config-resolver.sh"
-  ]
+  "requires_daemon": "0.20.62"
 }

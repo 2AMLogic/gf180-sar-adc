@@ -25,6 +25,9 @@
 #   5. a failing sweep neither fails nor changes the launch (`find` shadowed)
 #   6. N launches leave no abandoned HOME past the cutoff
 #   7. the two adapter-doc claims the issue found stale
+#   8. a TMPDIR containing a space reaches the CLI as ONE intact `--settings`
+#      argv element, and operator extra args follow the guarded argv as whole
+#      tokens (#16049)
 #
 # Usage:
 #   bash defaults/scripts/tests/test-spawn-agy.sh
@@ -223,6 +226,8 @@ if [[ -n "$settings" && -r "$settings" ]] && \
 else
     echo "stub-agy: settings=MISSING"
 fi
+# The ONE argv element that followed --settings, verbatim (#16049).
+echo "stub-agy: settings-path=$settings"
 marker="$HOME/.loom-pid"
 if [[ -r "$marker" ]] && kill -0 "$(cat "$marker" 2>/dev/null)" 2>/dev/null; then
     echo "stub-agy: marker=live"
@@ -234,19 +239,33 @@ chmod +x "$MOCK_BIN/agy"
 
 # launch <tmpdir> [path-prepend] — run the INSTALLED spawn-agy.sh against the
 # stub agy with every per-launch HOME under <tmpdir>. Prints the launch's
-# combined output and exits with the launch's status. LOOM_SWEEP_NICE defaults
-# to 0 here, keeping the chain free of the `nice` re-exec as in
+# combined output and exits with the launch's status. Supplies
+# LOOM_SPAWN_WORKER_DAEMON_BIN from the pinned checkout daemon (matching the
+# spawn-worker handoff required by #15532) so this suite tests the HOME
+# lifecycle directly without needing a real API-key pool. LOOM_SWEEP_NICE
+# defaults to 0 here, keeping the chain free of the `nice` re-exec as in
 # test-spawn-generic-launch.sh; set AGY_TEST_SWEEP_NICE=1 to take that re-exec
-# the way a production launch does.
+# the way a production launch does. AGY_TEST_EXTRA_ARGS, when non-empty,
+# becomes LOOM_GENERIC_EXTRA_ARGS and AGY_TEST_MODEL the LOOM_MODEL of the
+# launch (both empty otherwise).
 launch() {
     local path="$MOCK_BIN:$PATH"
     if [[ -n "${2:-}" ]]; then
         path="$2:$path"
     fi
-    (cd "$FAKE_ROOT" && env -u LOOM_GENERIC_EXTRA_ARGS -u LOOM_GENERIC_CLI_BIN \
+    (cd "$FAKE_ROOT" && env -u LOOM_GENERIC_CLI_BIN \
         -u LOOM_GENERIC_PROMPT_FLAG PATH="$path" TMPDIR="$1" \
+        LOOM_GENERIC_EXTRA_ARGS="${AGY_TEST_EXTRA_ARGS:-}" \
+        LOOM_MODEL="${AGY_TEST_MODEL:-}" \
+        LOOM_SPAWN_WORKER_DAEMON_BIN="$LOOM_DAEMON_SELF_BIN" \
         LOOM_SWEEP_NICE="${AGY_TEST_SWEEP_NICE:-0}" bash "$SPAWN_AGY" -p "hi" 2>&1)
 }
+
+# stub_argv <output> — the stub CLI's argv as the one flattened line it
+# printed ("" when the launch never reached the stub). No token in the
+# argv-order cases below contains a space, so the line is a faithful
+# rendering of the element sequence.
+stub_argv() { printf '%s\n' "$1" | sed -n 's/^stub-agy: argv=//p'; }
 
 echo ""
 echo "Testing a launch creates one isolated HOME whose pid marker lives and dies with the launch..."
@@ -496,6 +515,64 @@ set -e
 assert_eq "0" "$rc" "the launch after three abandoned HOMEs succeeds"
 assert_eq "1" "$(count_homes "$ACC")" \
     "only the newest launch's HOME remains: all three backdated dead-pid HOMEs were reclaimed"
+
+echo ""
+echo "Testing a TMPDIR containing a space reaches the CLI as one intact --settings path..."
+# #16049. The per-launch HOME lives under TMPDIR, which the operator controls.
+# Its settings path used to travel through the space-delimited
+# LOOM_GENERIC_EXTRA_ARGS channel, which spawn-generic-launch.sh word-splits,
+# so a HOME under a path with a space handed the CLI a `--settings` value
+# naming a nonexistent file. The stub records the ONE element that follows
+# `--settings`; it must be exactly the policy file under the one HOME created.
+SPACED="$TMPROOT/homes with space"
+mkdir -p "$SPACED"
+set +e
+out="$(launch "$SPACED")"
+rc=$?
+set -e
+assert_eq "0" "$rc" "the launch under a TMPDIR containing a space succeeds"
+assert_contains "$out" "stub-agy: settings=ok" "the CLI can open the settings file its --settings argument names"
+assert_eq "1" "$(count_homes "$SPACED")" "exactly one loom-agy-* HOME is created under the spaced TMPDIR"
+SPACED_HOME="$(echo "$SPACED"/loom-agy-*)"
+assert_eq "$SPACED_HOME/settings.json" "$(printf '%s\n' "$out" | sed -n 's/^stub-agy: settings-path=//p')" \
+    "--settings is followed by ONE argv element: the intact settings path, space included"
+assert_eq "600" "$(mode_of "$SPACED_HOME/settings.json")" "…and that path names the policy file the adapter wrote"
+case "$(stub_argv "$out")" in
+  "--settings $SPACED_HOME/settings.json --sandbox"*" -p hi") order="yes" ;;
+  *) order="no: $(stub_argv "$out")" ;;
+esac
+assert_eq "yes" "$order" \
+    "the guarded policy still leads the argv (settings, then containment), ahead of the model and the prompt"
+
+echo ""
+echo "Testing operator extra args follow the guarded argv as whole tokens..."
+# The tokens that survive screening used to be re-joined into the same
+# space-delimited string as the guarded argv. They now travel as their own
+# argv elements after it — the exact order the daemon's own integration
+# suite pins (worker_spawn_api_keys.rs): settings, containment, every
+# surviving token (a bare --sandbox override is dropped as a duplicate),
+# then the model, then the prompt.
+KEPT="$TMPROOT/homes-kept"
+mkdir -p "$KEPT"
+set +e
+out="$(AGY_TEST_EXTRA_ARGS="--output-format json --print-timeout=5m" AGY_TEST_MODEL=gemini-4-neon launch "$KEPT")"
+rc=$?
+set -e
+assert_eq "0" "$rc" "a launch with compatible operator extra args succeeds"
+assert_contains "$out" "stub-agy: settings=ok" "the guarded settings file is still handed over"
+KEPT_HOME="$(echo "$KEPT"/loom-agy-*)"
+assert_eq "--settings $KEPT_HOME/settings.json --sandbox --output-format json --print-timeout=5m --model gemini-4-neon -p hi" \
+    "$(stub_argv "$out")" "settings, containment, then every surviving token as one argv element each, then the model, then the prompt"
+DUP="$TMPROOT/homes-dup"
+mkdir -p "$DUP"
+set +e
+out="$(AGY_TEST_EXTRA_ARGS="--sandbox" AGY_TEST_MODEL=gemini-4-neon launch "$DUP")"
+rc=$?
+set -e
+assert_eq "0" "$rc" "a launch with a bare --sandbox override succeeds"
+DUP_HOME="$(echo "$DUP"/loom-agy-*)"
+assert_eq "--settings $DUP_HOME/settings.json --sandbox --model gemini-4-neon -p hi" \
+    "$(stub_argv "$out")" "a bare --sandbox override is dropped as a duplicate of the guarded one, exactly once on the argv"
 
 echo ""
 echo "Testing the adapter docs no longer call agy poolless..."

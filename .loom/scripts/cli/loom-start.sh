@@ -204,7 +204,10 @@ check_config() {
         fi
     done < <(_loom_start_config_tiers "$REPO_ROOT")
 
-    EFFECTIVE_CONFIG="$(loom_resolve_config "$REPO_ROOT")"
+    # A failed resolve (jq itself) is neither of the two soft conditions above:
+    # it is fatal, and the checked wrapper names the step and the root rather
+    # than leaving jq's raw stderr as the only output (#15873).
+    EFFECTIVE_CONFIG=$(loom_resolve_config_checked "$REPO_ROOT" "loom-start") || exit $?
 
     local has_terminals
     has_terminals=$(echo "$EFFECTIVE_CONFIG" | jq '(.terminals // []) | length > 0' 2>/dev/null || echo false)

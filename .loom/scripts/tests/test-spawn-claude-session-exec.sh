@@ -89,6 +89,13 @@ echo 'LOOM_STEP_OUTCOME role=builder target=42 class=verdict reason=pr_opened'
 CLI
 # The wrapper probes API reachability and caches auth status. Keep both local.
 printf '#!/bin/sh\nexit 0\n' > bin/curl
+# A daemon below the marker's floor (#15879): every verb answers except the one
+# the seat path hard-requires, so only that refusal is under test.
+cat > bin/old-daemon <<SH
+#!/usr/bin/env bash
+[[ "\${1:-}" != session-exec || "\${2:-}" != claude-seat ]] || exit 1
+exec "$daemon" "\$@"
+SH
 chmod +x bin/*
 export PATH="$scratch/bin:$PATH"
 cd "$LOOM_WORKSPACE"
@@ -98,14 +105,29 @@ run() {
     local expected=$1
     shift
     rm -f result.txt
+    # SELF_BIN swaps only the binary the seat path resolves (the real daemon
+    # still selects the token); SUBJECT runs a variant copy of the scripts dir.
     env -i PATH="$PATH" HOME="$HOME" TMPDIR="${TMPDIR:-/tmp}" LOOM_WORKSPACE="$LOOM_WORKSPACE" \
-        LOOM_DAEMON_SELF_BIN="$daemon" LOOM_DAEMON_BIN="$daemon" LOOM_TOKEN_SPREAD_TOP_N=1 \
+        LOOM_DAEMON_SELF_BIN="${SELF_BIN:-$daemon}" LOOM_DAEMON_BIN="$daemon" LOOM_TOKEN_SPREAD_TOP_N=1 \
         LOOM_SWEEP_CPU_QUOTA=0 LOOM_SWEEP_NICE=0 LOOM_SWEEP_CONTAINERIZED="$LOOM_SWEEP_CONTAINERIZED" \
         LOOM_SWEEP_CREDENTIAL_PROXY="${LOOM_SWEEP_CREDENTIAL_PROXY:-0}" \
         LOOM_SHARED_TOKENS_DIR="$LOOM_SHARED_TOKENS_DIR" LOOM_CLAUDE_SEAT_ROOT="$LOOM_CLAUDE_SEAT_ROOT" \
         LOOM_TOKEN_NAME="${LOOM_TOKEN_NAME:-}" CLAUDE_CODE_OAUTH_TOKEN="${CLAUDE_CODE_OAUTH_TOKEN:-}" \
-        "$scripts/spawn-claude.sh" "$@" -p "/loom:builder 42" >out 2>log || status=$?
+        "${SUBJECT:-$scripts}/spawn-claude.sh" "$@" -p "/loom:builder 42" >out 2>log || status=$?
     [[ "$status" = "$expected" ]] || { cat log >&2; echo "expected exit $expected, got $status" >&2; exit 1; }
+}
+# variant_scripts <name> <sed-script> -- a sibling of the scripts dir whose
+# spawn-claude.sh is a copy with its marker rewritten; everything else is
+# symlinked, so the copy resolves the same libs as the original.
+variant_scripts() {
+    local dir="$scratch/$1" f
+    mkdir -p "$dir"
+    for f in "$scripts"/*; do
+        [[ "${f##*/}" != spawn-claude.sh ]] || continue
+        ln -s "$f" "$dir/${f##*/}"
+    done
+    sed "$2" "$scripts/spawn-claude.sh" > "$dir/spawn-claude.sh"
+    chmod +x "$dir/spawn-claude.sh"
 }
 # Capture the same representative command through the host adapter.
 LOOM_CLAUDE_SEAT_ROOT='' run 0
@@ -145,6 +167,31 @@ grep -q 'name=alpha' log
 # an unranked (random) draw of alpha would skip the violation under test.
 rm "$LOOM_SHARED_TOKENS_DIR/.bad_tokens"
 printf 'beta|available\nalpha|available\n' > "$LOOM_SHARED_TOKENS_DIR/.ranking"
+# #15879: a daemon below the floor refuses the step (exit 78) and names the
+# floor it reads back from this file's own marker, so the gate's version and
+# the message's version are the same string. The expected value is pulled from
+# the marker independently (awk, not the script's sed); a bumped marker moves
+# both together.
+SELF_BIN="$scratch/bin/old-daemon" run 78
+grep -q "requires an updated loom-daemon >= $(awk '/^[[:space:]]*#[[:space:]]*requires-daemon: session-exec >= /{print $5; exit}' "$scripts/spawn-claude.sh") with session-exec claude-seat" log
+# The message tracks the marker with no other edit...
+variant_scripts bumped 's/^\([[:space:]]*#[[:space:]]*requires-daemon: session-exec >= \)[0-9][0-9.]*/\19.9.9/'
+SUBJECT="$scratch/bumped" SELF_BIN="$scratch/bin/old-daemon" run 78
+grep -q 'requires an updated loom-daemon >= 9.9.9 with session-exec claude-seat' log
+# ...and so does a marker reformatted with the whitespace the gate's grammar
+# accepts between its tokens — any run of spaces or tabs, not only single
+# spaces (#15995). The read is lib/locate-daemon-bin.sh's one marker parser,
+# so it cannot drift narrower than check-daemon-subcommand-versions.sh and
+# drop a marker the gate holds well-formed to the version-less wording.
+variant_scripts spaced $'s/^[[:space:]]*#[[:space:]]*requires-daemon: session-exec >= [0-9][0-9.]*/\t#\t requires-daemon:\t session-exec\t>=\t9.9.9/'
+SUBJECT="$scratch/spaced" SELF_BIN="$scratch/bin/old-daemon" run 78
+grep -q 'requires an updated loom-daemon >= 9.9.9 with session-exec claude-seat' log
+# ...and an unreadable marker falls back to the version-less wording rather
+# than turning the exit-78 refusal into a `set -e` abort.
+variant_scripts unmarked '/^[[:space:]]*#[[:space:]]*requires-daemon: session-exec >= /d'
+SUBJECT="$scratch/unmarked" SELF_BIN="$scratch/bin/old-daemon" run 78
+grep -q 'requires an updated loom-daemon with session-exec claude-seat' log
+grep -q 'ERROR.*selected Claude seat.*>=' log && { cat log >&2; echo "an unreadable marker still named a floor" >&2; exit 1; }
 touch "$LOOM_CLAUDE_SEAT_ROOT/beta/wrong-home"
 run 78
 grep -q 'registered home' log
