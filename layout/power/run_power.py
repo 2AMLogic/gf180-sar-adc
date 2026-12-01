@@ -82,7 +82,6 @@ import math
 import os
 import sys
 import tempfile
-import time
 from contextlib import nullcontext
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -106,6 +105,7 @@ from klt_env import (  # noqa: E402  (import follows the sys.path setup above)
     EXIT_TOOLING,
     ToolingError,
     author_line,
+    case_failures_section,
     latest_record,
     load_manifest,
     pinned_toolchain_record,
@@ -115,6 +115,8 @@ from klt_env import (  # noqa: E402  (import follows the sys.path setup above)
     resolve_klt as _resolve_klt,
     run_klt_report,
     sha256,
+    timestamp_line,
+    toolchain_section,
     write_case_reports,
     write_record_text,
 )
@@ -714,15 +716,14 @@ def write_record(
     `report_dir` is already reserved by `reserve_record_slot()` below --
     unlike the other `layout/` runners, this flow writes each case's
     *composed spec* into the record slot before `klt power` runs (the spec
-    is the tool's input), so the slot cannot be created here.
+    is the tool's input), so the slot cannot be created here. The record
+    file's own append-only guard is likewise not here: `write_record_text`
+    opens it with `"x"`, so an existing record is refused by the OS in the
+    same call that would have created it (issue #1186) rather than by an
+    `os.path.exists` check that `reserve_record_slot` had already made and
+    that left a window between the check and the write.
     """
-    os.makedirs(RECORDS_DIR, exist_ok=True)
     record_path = os.path.join(RECORDS_DIR, f"{rec_id}.md")
-    if os.path.exists(record_path):
-        raise ToolingError(
-            f"record {rec_id} already exists -- refusing to overwrite "
-            "(layout/ evidence is append-only)."
-        )
 
     write_case_reports(report_dir, "power", results, toolchain, stamp_exit_code=True)
 
@@ -759,14 +760,8 @@ def write_record(
             if overall_ok
             else "FAIL (at least one case did not match its expectation)"
         ),
-        "",
-        "## Toolchain",
-        "",
-        "| Component | Value |",
-        "|---|---|",
     ]
-    for key, value in toolchain.items():
-        lines.append(f"| `{key}` | `{value}` |")
+    lines += toolchain_section(toolchain)
 
     lines += [
         "",
@@ -919,12 +914,7 @@ def write_record(
             "`reports/{rid}/{name}.power.txt` |".format(name=result["name"], rid=rec_id)
         )
 
-    failed = [r for r in results if r["failures"]]
-    if failed:
-        lines += ["", "## Failures", ""]
-        for result in failed:
-            for failure in result["failures"]:
-                lines.append(f"- `{result['name']}`: {failure}")
+    lines += case_failures_section(results)
 
     lines += [
         "",
@@ -953,7 +943,7 @@ def write_record(
         "re-composes it from `adc_block.power-spec.json` + `cases.json` and "
         "compares it byte for byte.",
         "",
-        f"- **Timestamp** — {time.strftime('%Y-%m-%dT%H:%M:%S%z')}",
+        timestamp_line(),
         author_line(issue),
         "",
     ]

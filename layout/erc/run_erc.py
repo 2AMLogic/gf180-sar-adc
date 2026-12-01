@@ -71,7 +71,6 @@ from __future__ import annotations
 import json
 import os
 import sys
-import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CASES = os.path.join(HERE, "cases.json")
@@ -94,6 +93,7 @@ from klt_env import (  # noqa: E402  (import follows the sys.path setup above)
     EXIT_TOOLING,
     ToolingError,
     author_line,
+    case_failures_section,
     latest_record,
     load_manifest,
     pinned_toolchain_record,
@@ -103,6 +103,8 @@ from klt_env import (  # noqa: E402  (import follows the sys.path setup above)
     resolve_klt as _resolve_klt,
     run_klt_report,
     sha256,
+    timestamp_line,
+    toolchain_section,
     write_case_reports,
     write_record_text,
 )
@@ -377,14 +379,8 @@ def write_record(
             if overall_ok
             else "FAIL (at least one case did not match its expectation)"
         ),
-        "",
-        "## Toolchain",
-        "",
-        "| Component | Value |",
-        "|---|---|",
     ]
-    for key, value in toolchain.items():
-        lines.append(f"| `{key}` | `{value}` |")
+    lines += toolchain_section(toolchain)
 
     lines += [
         "",
@@ -450,12 +446,7 @@ def write_record(
             )
         )
 
-    failed = [r for r in results if r["failures"]]
-    if failed:
-        lines += ["", "## Failures", ""]
-        for result in failed:
-            for failure in result["failures"]:
-                lines.append(f"- `{result['name']}`: {failure}")
+    lines += case_failures_section(results)
 
     lines += [
         "",
@@ -473,7 +464,7 @@ def write_record(
         "runner's record of the process exit status rather than part of "
         "`klt erc`'s own envelope — `--verify` strips it before asserting.",
         "",
-        f"- **Timestamp** — {time.strftime('%Y-%m-%dT%H:%M:%S%z')}",
+        timestamp_line(),
         author_line(issue),
         "",
     ]

@@ -82,7 +82,6 @@ import os
 import subprocess
 import sys
 import tempfile
-import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CELLS_DIR = os.path.join(HERE, "cells")
@@ -117,7 +116,9 @@ from klt_env import (  # noqa: E402  (import follows the sys.path setup above)
     run_generator_once,
     run_klt_report,
     sha256,
+    timestamp_line,
     toolchain_record,
+    toolchain_section,
     verify_generators,
     write_case_reports,
     write_record_text,
@@ -590,14 +591,8 @@ def write_record(
             if overall_ok
             else "FAIL (at least one assertion did not match)"
         ),
-        "",
-        "## Toolchain",
-        "",
-        "| Component | Value |",
-        "|---|---|",
     ]
-    for key, value in toolchain.items():
-        lines.append(f"| `{key}` | `{value}` |")
+    lines += toolchain_section(toolchain)
 
     lines += [
         "",
@@ -728,7 +723,7 @@ def write_record(
         "`klt lvs` request document under `cells/` also states its own "
         "stand-alone command in its header comment.",
         "",
-        f"- **Timestamp** — {time.strftime('%Y-%m-%dT%H:%M:%S%z')}",
+        timestamp_line(),
         author_line(issue),
         "",
     ]

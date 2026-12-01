@@ -70,7 +70,6 @@ import argparse
 import json
 import os
 import sys
-import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CELLS_DIR = os.path.join(HERE, "cells")
@@ -94,6 +93,7 @@ from klt_env import (  # noqa: E402  (import follows the sys.path setup above)
     ToolingError,
     add_issue_argument,
     author_line,
+    case_failures_section,
     check_klt_capabilities,
     control_cells,
     find_klayout_python,
@@ -105,7 +105,9 @@ from klt_env import (  # noqa: E402  (import follows the sys.path setup above)
     run_generator_once,
     run_klt_report,
     sha256,
+    timestamp_line,
     toolchain_record,
+    toolchain_section,
     verify_generators,
     write_case_reports,
     write_record_text,
@@ -214,14 +216,8 @@ def write_record(
             if overall_ok
             else "FAIL (at least one cell's report did not match its expectation)"
         ),
-        "",
-        "## Toolchain",
-        "",
-        "| Component | Value |",
-        "|---|---|",
     ]
-    for key, value in toolchain.items():
-        lines.append(f"| `{key}` | `{value}` |")
+    lines += toolchain_section(toolchain)
 
     lines += [
         "",
@@ -267,12 +263,7 @@ def write_record(
             )
         )
 
-    failed = [r for r in results if r["failures"]]
-    if failed:
-        lines += ["", "## Failures", ""]
-        for result in failed:
-            for failure in result["failures"]:
-                lines.append(f"- `{result['name']}`: {failure}")
+    lines += case_failures_section(results)
 
     lines += [
         "",
@@ -286,7 +277,7 @@ def write_record(
         "JSON report is the stable contract; the `.txt` capture beside it is "
         "a courtesy view, not the source of truth.",
         "",
-        f"- **Timestamp** — {time.strftime('%Y-%m-%dT%H:%M:%S%z')}",
+        timestamp_line(),
         author_line(issue),
         "",
     ]
