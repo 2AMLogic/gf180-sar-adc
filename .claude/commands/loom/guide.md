@@ -2881,8 +2881,6 @@ render_plan_body() {
     --jq 'sort_by(.number)')
   building=$("$GH_READ" issue list --label "loom:building" --search "$(sed 's/^/-label:/' <<<"$op_q" | tr '\n' ' ') -label:loom:frozen" --state open --limit 200 --json number,title \
     --jq 'sort_by(.number) | .[] | "- **#\(.number)**: \(.title)"')
-  review=$("$GH_READ" pr list --label "loom:review-requested" --state open --limit 200 --json number,title,labels \
-    --jq 'sort_by(.number) | .[] | select(any(.labels[]?.name; . == "loom:frozen") | not) | "- **#\(.number)**: \(.title)"'"$held_sfx")
   # #5930/#6457: PRs carrying `loom:operator` are Judge-approved work stuck on
   # a human merge-risk-hold decision — folded into the generated region (see
   # the "#5930, DO NOT put a hand-written narrative section outside the
@@ -2938,6 +2936,21 @@ render_plan_body() {
   local approved_json
   approved_json=$(printf '%s' "$pr_inventory" | jq -c \
     '[.[] | select(any(.labels[]?.name; . == "loom:pr")) | select(any(.labels[]?.name; . == "loom:frozen") | not)]')
+  # #16147: `review` — the "PRs Awaiting Review" section AND its
+  # `| PRs awaiting review | N |` count — is the third jq filter of this one
+  # inventory, not its own search-backed labelled `gh pr list` query. That
+  # query resolves through GitHub's search index, which was measured missing
+  # an open PR entirely (the unlabelled listing returned 4 open PRs, the
+  # labelled search 3, seconds apart), so a live, labelled PR silently
+  # vanished from the section and from the count meant to disclose it — and
+  # a hand-restored row was erased again by the next byte-for-byte
+  # regeneration. Same guarantees as before (#14099): the label select, the
+  # frozen exclusion and the `$held_sfx` suffix; the inventory's one
+  # number-sort (#6993) is inherited, not repeated. An unreadable inventory
+  # renders it empty behind the inventory-unreadable note, which already
+  # makes update_work_plan() refuse to write.
+  review=$(printf '%s' "$pr_inventory" | jq -r \
+    '.[] | select(any(.labels[]?.name; . == "loom:review-requested")) | select(any(.labels[]?.name; . == "loom:frozen") | not) | "- **#\(.number)**: \(.title)"'"$held_sfx")
   # #13928: surface the closes-graph this query already fetched — a
   # merge-pending PR bullet annotates the issues it closes ("— closes #N"),
   # the single fact that explains why those issues are absent from "Ready"

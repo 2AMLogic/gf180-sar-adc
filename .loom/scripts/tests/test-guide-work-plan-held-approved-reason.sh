@@ -179,7 +179,8 @@ exit 1
 STUB
 chmod +x "$TMPROOT/bin/loom-daemon"
 
-# Inventory (the unlabelled `pr list --state open`).
+# Inventory (the unlabelled `pr list --state open`) — the one fetch
+# `approved`/`held` (#14785) and `review` (#16147) all filter.
 #   9001 ordinary approved PR closing #7001            -> unchanged row
 #   9002 held (blocked) approval + release prerequisite, closes #7002
 #   9003 held (operator), no park record
@@ -207,7 +208,6 @@ cat > "$FIX/pr-.json" <<'JSON'
 ]
 JSON
 jq -c '[.[] | select(any(.labels[]?.name; . == "loom:pr"))]' "$FIX/pr-.json" > "$FIX/pr-loom_pr.json"
-jq -c '[.[] | select(any(.labels[]?.name; . == "loom:review-requested"))]' "$FIX/pr-.json" > "$FIX/pr-loom_review-requested.json"
 # Ready: #7001/#7002 are closed by open PRs (excluded), #7100 is plain.
 cat > "$FIX/issue-loom_issue.json" <<'JSON'
 [

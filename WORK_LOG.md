@@ -10,6 +10,19 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 
 ### 2026-12-01
 
+- **PR #1190**: docs(adc-offset-mc): record #655 decision resume pass, raw draws only
+- **PR #1189**: refactor(layout): share the Toolchain/Failures/Timestamp record sections in klt_env; open records with "x"
+- **PR #1187**: docs(signoff): document the analog item-9 re-attest for an inventory membership edit
+- **PR #1175**: chore: resync installed Loom surfaces
+- **Issue #1186** (closed): Share layout record Markdown sections and exclusive append-only write in klt_env
+- **Issue #1183** (closed): Document how to re-attest analog item 9 after adding or removing a testbench inventory entry
+- **Issue #1181** (closed): signoff: `--attest 9`'s cold_start check and `--regen`'s item-9 preflight are circular once an item-9-attested file moves
+- **Issue #1180** (closed): Share the klt_env file hasher in sim/ tools instead of three local sha256 copies
+- **Issue #1177** (closed): adc-offset-mc campaign grader: three unguarded edge cases abort the decision / Claim-B path on an incomplete corner set
+- **Issue #1174** (closed): Installed Loom surfaces are missing judge-docs-only-fast-path.md, so the docs-only fast path fails closed on every Guide tick
+- **Issue #1162** (closed): ci.yml INVENTORY: document the check:bash32 gate and re-attest T1 item 10
+- **Issue #781** (closed): docs(environment-setup §3): cites DR-0045's OSU listings as a committed record before DR-0045 exists on main
+- **Issue #765** (closed): DR-0023's 'no 3.3 V-device standard-cell library' premise does not reproduce at open_pdks f6eeac7 (OSU gp9t3v3 / gp12t3v3 ship)
 - **PR #1185**: fix(adc-offset-mc): harden the decision grader and Claim B builder; record the decision-stage gate and fleet submission (raw draws, no verdict)
 - **PR #1184**: docs(signoff): order the item-9/10 hand re-attest and document the analog-9 bridge
 - **PR #1182**: refactor(sim): bind the three record-stamping modules' file hasher to klt_env; re-pin T1 item 9

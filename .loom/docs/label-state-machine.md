@@ -554,6 +554,15 @@ escalation; Curator leaves it as found. Remove the marker to restore normal
 evaluation. It does not suppress a human-filed `loom:operator` decision.
 `loom:needs-capability` waits need no marker: the registry `hold` set covers them.
 
+The daemon's own restore writers do not re-arm `loom:issue` on a tracker
+(#16162): the claim release, the quarantine release, the no-op hold lift, the
+claim reconciliation's reclaim and the startup quarantine reconciliation each
+lift their own label and skip the re-add, logging one `NOT re-adding
+`loom:issue`` line that names the writer (site, issue, repo). A body those
+writers could not read fails open to the re-add. Not covered: `check-promotion-landed.sh`
+`--apply`, `curation-complete`'s `points:N`, and any `gh api` write by a role
+or a human.
+
 ### Capability marker (`<!-- loom:capability=<name> -->`, #6885/#6892)
 
 The marker states, machine-readably, what capability an item needs. On a

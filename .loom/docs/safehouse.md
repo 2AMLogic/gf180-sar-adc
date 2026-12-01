@@ -359,7 +359,7 @@ hand. `loom-daemon fleet add-worker <ssh-host> --repo <owner/name> --safehouse
 onboarding **encoded as an ordered, idempotent plan** that a cloud worker's
 spin-up runs unattended over SSH — no cloud-init fragment, no cloud CLI, no
 Tailscale API call from loom itself (epic #4340's boundary: a VM comes from
-`repo:remote`, loom only consumes "a reachable box + an SSH alias").
+the operator's provider, loom only consumes "a reachable box + an SSH alias").
 
 ### What the plan does
 

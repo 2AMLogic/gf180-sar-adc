@@ -1355,10 +1355,20 @@ or routed to Doctor.
 - Conflicting logic or behavior changes
 - Structural changes (renamed files, moved code)
 - Multiple files with interdependent conflicts
+- **Any conflict on a resync PR, whatever its textual shape** (#16170): the PR title begins `chore(loom): resync installed Loom to v` or `chore: resync installed Loom surfaces` — the two patterns Doctor's resync drift gate keys on (#16126). A resync PR's installed files are DEFINED by the release it pins, so the union that is right for "both sides adding to same list/config" is always wrong here, and the Simple recipe below has no gate to catch it. Never hand-resolve one: abort the update and route it to Doctor through the DIRTY fallback above (`changes-requested` + `loom:merge-conflict`); Doctor's push path runs the drift gate.
 
 ### For Simple Conflicts (Judge Resolves)
 
 ```bash
+# Resync PR guard (#16170): first step, before any hand-resolution. A PR whose title begins either pattern Doctor's resync drift gate (#16126) keys on is ALWAYS a Complex conflict (table above): its installed files are DEFINED by the release it pins, so a hand-resolved union is always wrong, and this recipe carries no drift gate to catch one. Fail closed: a title that cannot be read stops too, since a resync PR cannot be ruled out. Either way exit 1 -> abort the in-progress update (git merge --abort; git rebase --abort in rebase mode) and apply the DIRTY fallback above (changes-requested + loom:merge-conflict): Doctor's push path runs the drift gate.
+RS_TITLE=$(gh pr view "$PR_NUMBER" --json title --jq .title) || RS_TITLE=
+[ -n "$RS_TITLE" ] || { echo "Cannot read the PR title, so cannot rule out a resync PR - not hand-resolving. Abort the update and route to Doctor via the DIRTY fallback (changes-requested + loom:merge-conflict)." >&2; exit 1; }
+case "$RS_TITLE" in "chore(loom): resync installed Loom to v"*|"chore: resync installed Loom surfaces"*)
+  echo "Resync PR ($RS_TITLE): a resync PR's installed files are DEFINED by the release it pins, so a hand-resolved union is always wrong - a COMPLEX conflict. Not hand-resolving. Abort the update (git merge --abort, or git rebase --abort in rebase mode) and route to Doctor via the DIRTY fallback: changes-requested + loom:merge-conflict (#16170)." >&2
+  exit 1 ;;
+esac
+# End resync PR guard (#16170)
+
 # Resolve the conflict (e.g., keep both additions), `git add <resolved-files>`, then finish
 if [ "$BRANCH_UPDATE" = rebase ]; then git rebase --continue; else git commit --no-edit; fi
 

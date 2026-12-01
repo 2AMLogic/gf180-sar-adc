@@ -1,6 +1,6 @@
 {
-  "loom_version": "0.20.62",
-  "loom_commit": "d0b97fcb1d03639643da2a5d2c1cca485c79d20d",
+  "loom_version": "0.20.65",
+  "loom_commit": "38e2d998fb79c038707e053aeff209fd9cd66e5b",
   "install_date": "2026-07-29",
   "installed_files": [
     ".claude/agents/loom-architect.md",
@@ -670,7 +670,10 @@
     ".loom/scripts/tests/test-guide-docs-pinned-paths.sh",
     ".loom/scripts/tests/test-guide-post-stage-hook.sh",
     ".loom/scripts/tests/test-guide-work-plan-held-issue-suffix.sh",
-    ".loom/scripts/tests/test-resolve-role-model.sh"
+    ".loom/scripts/tests/test-resolve-role-model.sh",
+    ".loom/scripts/tests/test-resync-conflict-union-gate.sh",
+    ".loom/docs/operator-decision.md",
+    ".loom/scripts/tests/test-guide-work-plan-held-approved-reason.sh"
   ],
   "last_resync": "2026-12-01",
   "loom_source_remote": "https://github.com/2AMLogic/loom.git",

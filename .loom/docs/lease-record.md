@@ -996,12 +996,16 @@ release can tell a pass that pushed (the head moved) from one that did not.
   (#14951): `seat_busy` (the seat refused the run),
   `launch_rejected` (a typed `LOOM_LAUNCH_REJECTED` report, or an untyped
   exit 78, a spawn script's preflight refusal, inside the fast-fail window
-  with no outcome line) and `provider_exhausted` (#13966: the run died on
-  the provider, not on the PR) each say the step never reached a review, so
-  its reap writes no no-verdict record at all and counts toward neither
-  the 1 h / 4 h ladder nor the window cap: the backstop bounds re-runs of
-  a Judge that ran and ended without a verdict (`exited`, `timeout`), not
-  a runtime fault unrelated to the PR. The skip goes further than the
+  with no outcome line), `provider_exhausted` (#13966: the run died on
+  the provider, not on the PR) and `sandbox_unavailable` (#16163: the step's
+  own terminal record said its seat's sandbox refused every tool call, #14455,
+  so it exited 0 having reviewed nothing) each say the step never reached a
+  review, so its reap writes no no-verdict record at all and counts toward
+  neither the 1 h / 4 h ladder nor the window cap: the backstop bounds
+  re-runs of a Judge that ran and ended without a verdict (`exited`,
+  `timeout`), not a runtime fault unrelated to the PR. A record from an
+  earlier dispatch of the item grants nothing: the step's own section of the
+  log is what is read. The skip goes further than the
   release-side exemptions above: a gate-refused pass still writes a record
   (`refused=<token>`) that holds the PR for only 15 minutes (#13135), and
   a CI-exempt release skips the record only for a pass that ran — CI, not
