@@ -2,10 +2,11 @@
 
 - **Status**: proposed
 - **Date**: 2026-12-01
-- **Decided by**: Doctor agent revising Builder's record for issue #765, on the
-  operator-chosen option (a) recorded at the top of #765 (2026-11-18). Ratification
-  is via PR per `2AMLogic/2am#357` Class 1: the operator's PR approval is the
-  ratification act.
+- **Decided by**: option (a) as recorded at the top of #765 (resolved
+  2026-11-18 under `--yolo 70` at 75% confidence — per that record, not itself an
+  operator ruling), written up by the Doctor agent revising Builder's record for
+  issue #765. Ratification is via PR per `2AMLogic/2am#357` Class 1: the
+  operator's PR approval is the ratification act.
 - **Supersedes**: none. This record decides a different question from DR-0023 —
   whether DR-0023's decision survives the falsification of one of its premises —
   and re-affirms it. DR-0023's header is not edited (this directory defines no
@@ -60,6 +61,11 @@ gf180mcu_fd_sc_mcu9t5v0  gf180mcu_osu_sc_gp12t3v3  gf180mcu_osu_sc_gp9t3v3
 $ ls -d gf180mcu{A,B,C,D}/libs.ref/gf180mcu_osu_sc_* | wc -l
 8
 ```
+
+This listing is not exhaustive of the PDK's 3.3 V libraries: it shows the two
+OSU libraries because the third, `gf180mcu_as_sc_mcu7t3v3`, is not installed on
+the hosts these listings were taken on. See Context — this record makes no claim
+that the OSU libraries are the only ones, and none about any library's corners.
 
 Two OSU libraries at all four variants, each built from the 3.3 V device only:
 
@@ -166,3 +172,26 @@ cite the premise, which is why correcting it does not reverse the decision.
 
 Non-spec prose corrected (same false premise): `design/sar-logic/README.md`,
 `design/sar-logic/rtl/README.md`, `docs/chipalooza/challenge-3-proposal.md`.
+
+**Not corrected, deliberately** — the same sentence without the word "device"
+("ships no 3.3 V standard-cell library"), found with `git grep -ln "ships no 3.3
+V"`. These are generated header comments on committed artifacts and append-only
+evidence, not live prose:
+
+- `design/adc-top/gen_adc_top.py` (the `Fidelity (DR-0010)` header it emits) and
+  its committed output `design/adc-top/adc_top.spice`, which
+  `signoff/design-source/inventory.analog.json` lists with a `--check`;
+- `layout/adc-top/gen_adc_top.py` (the `SAR_RESERVED_W` rationale) and the 8
+  `layout/adc-top/candidates/*/adc_top.candidate.spice` carrying that header;
+- 6 `sim/*/testbench/*.spice` and 76 `sim/*/netlist-snapshots/*.spice` that
+  inline it, and `sim/t1-checklist-reread-20260825.md`,
+  `sim/t1-drc-lvs-spec-verification.md`;
+- DR-0010, DR-0023 and DR-0044 (append-only records).
+
+Correcting the two generators and regenerating would move hash-pinned artifact
+bytes and force a re-attestation of the analog design-source envelope, which
+this record's "nothing needs re-running" does not cover. The generators' stated
+reason for keeping the sequencer at rung 1 is the withdrawn premise; the reason
+that survives is Decision 3 — no 3.3 V library has been shown usable for
+`sar_ctrl`, and nothing here is re-targeted. That is what the next regeneration
+should say.
