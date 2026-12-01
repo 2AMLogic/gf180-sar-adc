@@ -39,8 +39,6 @@
     ".claude/commands/loom/imagine.md",
     ".claude/commands/loom/judge-reference.md",
     ".claude/commands/loom/judge.md",
-    ".claude/commands/loom/loom-iteration.md",
-    ".claude/commands/loom/loom-parent.md",
     ".claude/commands/loom/loom.md",
     ".claude/commands/loom/probe-protocol.md",
     ".claude/commands/loom/sweep.md",
