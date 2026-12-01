@@ -266,6 +266,13 @@ class Normality(unittest.TestCase):
         self.assertFalse(C.normality_gate(bimodal_values(150), "grouped")["verdict_by_mode"]["grouped"])
         self.assertEqual(C.normality_gate([3.25] * 10)["verdict"], "degenerate")
 
+    def test_three_draws_are_insufficient_samples_not_a_zero_division(self):
+        """The excess-kurtosis term divides by (n - 3), so a 3-draw sample must read insufficient_samples
+        (the 5 % shape check and kurtosis both need n >= 4), not raise ZeroDivisionError."""
+        g = C.normality_gate([3.25, 3.75, 4.25])
+        self.assertEqual((g["n"], g["verdict"]), (3, "insufficient_samples"))
+        self.assertNotIn("checks", g)
+
 
 # ---- decision grading -----------------------------------------------------------
 class Decision(unittest.TestCase):
@@ -298,6 +305,17 @@ class Decision(unittest.TestCase):
         self.assertIn("runner/client klt mismatch", C.grade_decision(good, 150, False, "grouped")["reason"])
         short = self.pop(normal_values(149, seed=1), n=150)
         self.assertIn("not returned", C.grade_decision(short, 150, True, "grouped")["reason"])
+
+    def test_gate_without_failed_checks_grades_inconclusive_not_a_crash(self):
+        """A gate that returns early (too few draws for its checks, or a sample too coarse for the grouped
+        chi-square) carries no `failed_checks`; the corner is inconclusive with the gate's reason, and
+        `decide` is not aborted by a KeyError or a ZeroDivisionError."""
+        for vals, n, mode in (([3.25, 3.75], 2, "grouped"), ([3.25, 3.75, 4.25], 3, "grouped"),
+                              ([3.25, 3.75] * 75, 150, "grouped")):
+            g = C.grade_decision(self.pop(vals, n=n), None, True, mode)
+            self.assertEqual(g["verdict"], "inconclusive", (n, g.get("reason")))
+            self.assertIn("normality gate", g["reason"])
+            self.assertIsNotNone(g["bound_lsb"])                 # the bound is still reported beside the verdict
 
     def test_failure_rate_above_one_percent_blocks_the_verdict(self):
         vals = normal_values(150, sd=1.2, seed=1)
@@ -625,6 +643,43 @@ class ClaimBYield(unittest.TestCase):
             self.assertEqual(sum(len(m["samples"]) + m.get("failed_unmeasurable", 0) + m["errored"] for m in doc["measurements"]), 45 * n)
             B.build(csvp, dout, bundle)                                 # idempotent
             self.assertEqual(json.loads((bundle / "mc-samples.json").read_text()), doc)
+
+    def test_incomplete_decision_run_emits_only_the_corners_with_reports(self):
+        """`decide` grades only the corners that have a report; the builder iterated every name in
+        `decision_order`, and the entry it created for a corner still on the fleet has `vref` None
+        (TypeError on `vref / 1024`). A run in progress must emit exactly the graded corners, in
+        decision order, and nothing else."""
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("ye655c", TB.parent / "yield-evidence" / "build_yield_evidence.py")
+        B = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(B)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            names = [G.point_name(p, v, t) for p, v, t in G.screen_points()[:3]]
+            for i, n in enumerate(names):
+                d = root / "screen" / f"request_screen_{n}"
+                d.mkdir(parents=True)
+                (d / "report.json").write_text(json.dumps(make_report(n, normal_values(30, sd=1.2, seed=i), C.parse_point(n)[1], G.point_seed(n))))
+            out = root / "screen.json"
+            C.main(["screen", "--reports-dir", str(root / "screen"), "--out", str(out)])
+            screen = json.loads(out.read_text())
+            n, order = screen["decision_n"], screen["decision_order"]
+            for i in (0, 2):                                            # the second corner in order has not come back
+                name = order[i]
+                vref = G.decision_supplies(C.parse_point(name)[1])["Vref"][0]
+                d = root / "dec" / f"request_decision_{name}"
+                d.mkdir(parents=True)
+                (d / "report.json").write_text(json.dumps(make_report(name, normal_values(n, sd=0.8, seed=500 + i), vref, G.point_seed(name, G.DEC_BASE_SEED))))
+            dout, csvp = root / "decision.json", root / "draws.csv"
+            C.main(["decide", "--screen", str(out), "--reports-dir", str(root / "dec"), "--out", str(dout),
+                    "--draws-csv", str(csvp), "--normality", "grouped"])
+            self.assertEqual([g["point"]["name"] for g in json.loads(dout.read_text())["corners"]], [order[0], order[2]])
+            self.assertEqual(len(json.loads(dout.read_text())["decision_order"]), 3)
+            bundle = root / "bundle"
+            B.build(csvp, dout, bundle)
+            doc = json.loads((bundle / "mc-samples.json").read_text())
+            self.assertEqual([m["source_corners"][0] for m in doc["measurements"]], [order[0], order[2]])
+            self.assertEqual(sum(len(m["samples"]) for m in doc["measurements"]), 2 * n)
 
 
 if __name__ == "__main__":

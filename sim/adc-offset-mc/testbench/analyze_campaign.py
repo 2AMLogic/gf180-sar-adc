@@ -294,10 +294,11 @@ def normality_gate(xs: list[float], mode: str = "protocol", alpha: float = ALPHA
     the verdict follows: "protocol" is §6.6 as written (Anderson-Darling on the bin midpoints, which
     rejects a quantised normal outright, DR-0051); "grouped" is the grouped chi-square on the
     estimator's bins (DR-0051, proposed). The default is the protocol as written, so nothing is graded
-    on an unratified test."""
+    on an unratified test. Fewer than 4 draws read `insufficient_samples`: the excess-kurtosis term
+    divides by (n - 3)."""
     n = len(xs)
-    if n < 3:
-        return {"n": n, "verdict": "insufficient_samples", "mode": mode, "reason": "fewer than 3 valid draws"}
+    if n < 4:
+        return {"n": n, "verdict": "insufficient_samples", "mode": mode, "reason": "fewer than 4 valid draws"}
     m, s = statistics.fmean(xs), statistics.stdev(xs)
     if s <= 0:
         return {"n": n, "verdict": "degenerate", "mode": mode, "reason": "zero spread: path failure, not a tight distribution"}
@@ -413,8 +414,9 @@ def grade_decision(pop: dict, expected_n: int | None, runner_ok: bool, mode: str
     if problems or n < 2:
         out["verdict"], out["reason"] = "ungraded", "; ".join(problems) or "fewer than 2 valid draws"
     elif gate["verdict"] != "consistent":
+        why = ", ".join(gate.get("failed_checks") or [gate.get("reason", gate["verdict"])])
         out["verdict"], out["reason"] = "inconclusive", (
-            f"normality gate rejected ({', '.join(gate['failed_checks'])}): the option 1 spread verdict is "
+            f"normality gate rejected ({why}): the option 1 spread verdict is "
             "inconclusive until a record specifies a justified confidence bound on the same spread (6.1)")
     else:
         out["verdict"] = "fail" if out["bound_lsb"] > BOUND_LSB else "pass"

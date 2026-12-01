@@ -91,7 +91,8 @@ def build(draws_csv: Path, decision_json: Path, out_dir: Path) -> dict:
     by = read_draws(draws_csv)
     missing = {g["point"]["name"]: g["n_valid"] + g["n_failed"] for g in decision["corners"]}
     measurements, limits = [], {}
-    for name in decision["decision_order"]:
+    for g in decision["corners"]:                       # the graded corners only: one still on the fleet has no V_REF
+        name = g["point"]["name"]
         c = by[name]
         lsb_mv = c["vref"] / 1024 * 1e3
         c["errored"] += max(n - missing.get(name, n), 0)   # draws the fleet never returned
