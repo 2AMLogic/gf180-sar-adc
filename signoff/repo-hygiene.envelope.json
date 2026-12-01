@@ -31,7 +31,7 @@
         "role": "hygiene",
         "path": "README.md",
         "passed": true,
-        "content_hash": "sha256:5dc4955c7b670c965b23d6629420244545393100a92075aa8783d6659f11e56e"
+        "content_hash": "sha256:2ccd8833ed3a18b81c4dd5ac64f057bbee29e1740f98ad772d66392b2632b83d"
       },
       {
         "check": "present",
@@ -79,7 +79,8 @@
           "sim",
           "layout",
           "design",
-          "signoff"
+          "signoff",
+          "scripts"
         ],
         "cwd": ".",
         "exit_status": 0,
@@ -121,7 +122,7 @@
         "path": "signoff/repo-hygiene-inventory.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:a1ae31716db48fe1e08bb58d13b28d0f81034e2083ba5b69f5e70bc85209deba"
+      "content_hash": "sha256:f9f9c49e450d934c94b9ae8a6e3b9abbffb3d4fd2e3a8a864513b6d9675b9b0d"
     }
   }
 }
