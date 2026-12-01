@@ -28,7 +28,6 @@ Usage::
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import re
 import shutil
@@ -41,8 +40,13 @@ EXP = HERE.parent
 REPO = EXP.parent.parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(REPO / "sim"))
+# `layout/` is a plain directory, so its shared `klt_env` helper module has to
+# be put on the path explicitly -- the same line the `design/sar-logic/flow/`
+# and `signoff/` runners use.
+sys.path.insert(0, str(REPO / "layout"))
 import gen_requests as G  # noqa: E402
 from harness import evidence_store as es  # noqa: E402
+from klt_env import sha256  # noqa: E402  (import follows the sys.path setup above)
 
 PINS = json.loads((REPO / "sim" / "toolchain.json").read_text())
 
@@ -66,10 +70,6 @@ CHECKS = {
                 "would mean this run did not resolve anything that one could not"),
     "i_pk_ma": (1.0, 200.0, "peak of the summed vdd current (same sanity rails as sim/adc-rail-current/)"),
 }
-
-
-def sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def corner_id(process: str, temp_c: float, vdd: float) -> str:
