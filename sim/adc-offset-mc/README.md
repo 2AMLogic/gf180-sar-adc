@@ -303,7 +303,7 @@ per-corner mean 1.317 .. 7.633 mV; hysteresis is 0.00 mV on every draw.
 
 The largest screening ratio is `r_max = 1.3009` at `sf_v2.97_tp27` (7.546 mV against
 B = 5.801 mV), so the one decision size fixed before any decision draw is
-**N = 490 per corner** (r_max 1.300874 > 0.80: N = 490 (the largest size in the table; at a TRUE ratio above 0.90 this cap gives less than 95 % assurance)). The 45 decision requests are
+**N = 490 per corner** (6.5: every `r_max > 0.90` takes the largest size in the table, here at a TRUE ratio above 0.90 with less than 95 % assurance; the reducer's own rule string reads `r_max 1.300874 > 0.80: N = 490`). The 45 decision requests are
 `testbench/request_decision_<point>.json` (`gen_pilot.DEC_N`), with the 6.3 reference (3.30 V at
 V_DD = 3.63 V) and a fresh seed schedule (base 20261457, no draw seed shared with the screening stage).
 The decision samples, the 6.6 normality gate (DR-0051, still `proposed`) and the block verdict are

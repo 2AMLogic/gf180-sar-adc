@@ -585,7 +585,7 @@ def render_campaign_markdown(rec: dict, screen: dict, meta: dict) -> str:
     gate = screen.get("null_control")
     if gate:
         gp = gate["provenance"]
-        L += [f"- Job `{gp['job_id']}`, runner klt `{gp['runner_klt_version']}` vs client `{gp['klt_version']}`: "
+        L += [f"- Job `{W.job_label(gp)}`, runner klt `{gp['runner_klt_version']}` vs client `{gp['klt_version']}`: "
               f"`runner_compatibility: {gp['runner_compatibility']}`",
               f"- {gate['n_valid']}/{gate['n_requested']} draws valid, all at {gate['stats']['mean_mv']:.2f} mV "
               f"(spread {gate['stats']['spread_mv']:.3f} mV), hysteresis max {gate['hysteresis']['max_abs_mv']:.3f} mV: "
@@ -604,7 +604,7 @@ def render_campaign_markdown(rec: dict, screen: dict, meta: dict) -> str:
         r1 = p["lag1_autocorrelation"]
         L.append(f"| {i} | `{name}` | {p['vref_v']:.2f} | {p['n_valid']}/{p['n_requested']} | {p['stats']['mean_mv']:.3f} | "
                  f"{p['stats']['sd_mv']:.3f} | {e['bound_mv']:.3f} | {e['bound_lsb']:.4f} | {e['ratio']:.4f} | "
-                 f"{e['mean_plus_3s_lsb']:.3f} | {h:.3f} | {'n/a' if r1 is None else format(r1, '.3f')} | `{p['provenance']['job_id']}` |")
+                 f"{e['mean_plus_3s_lsb']:.3f} | {h:.3f} | {'n/a' if r1 is None else format(r1, '.3f')} | `{W.job_label(p['provenance'])}` |")
     L += ["", "Each corner's limit B is 2 LSB at its screening reference V_REF = V_DD (5.801 / 6.445 / 7.090 mV); the decision "
           "runs use the 6.3 reference (3.30 V at V_DD = 3.63 V), so the 3.63 V screening ratios are screening-only.", "",
           "## Decision stage, fixed before any draw (README 6.4, 6.5, 6.7 item 7)", "",
@@ -617,7 +617,6 @@ def render_campaign_markdown(rec: dict, screen: dict, meta: dict) -> str:
           "", "## Failed / censored draws (reported, never dropped)", ""]
     bad = [(p["label"], p["summary"]["failed"]) for p in pops if p["summary"]["failed"]]
     L += [f"- {lbl}: " + "; ".join(f"[{f['sample_index']}] seed {f['seed']}: {f['reason']}" for f in fl) for lbl, fl in bad] or ["- none"]
-    L += ["", "## Stored evidence", ""]
     return "\n".join(L) + "\n"
 
 
