@@ -325,8 +325,9 @@ def qual_request(null: bool) -> dict:
 DEC_BASE_SEED = 20261457   # fresh base seed for the decision stage (not the screening's 20261454 nor the pilot's
                            # 20261009), fixed before any screening draw was read: the first base above the screening
                            # one whose full 45 x N schedule has no draw-seed collision at either candidate N (150, 490)
-DEC_N: int | None = None   # draws per corner, fixed from the screening r_max (README 6.5) BEFORE any decision draw;
-                           # None until the 45 screens are graded, so no decision request is emitted before then
+DEC_N: int | None = 490   # draws per corner, fixed from the screening r_max (README 6.5) BEFORE any decision draw:
+                         # the completed 45-screen stage (records/20261201-041316-8fc7dc36.md) found r_max > 0.90, and every
+                         # r_max > 0.90 takes the largest size in the table
 DECISION_PREFIX = "request_decision_"
 MC_SEED_MODULUS = 2 ** 31 - 1
 

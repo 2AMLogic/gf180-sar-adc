@@ -130,7 +130,7 @@ def population_provenance(rep: dict, report_path: Path) -> dict:
     prov = rep.get("provenance", {})
     remote = env.get("remote") or {}
     corners = rep.get("corners", [])
-    return {
+    out = {
         "report_path": repo_rel(report_path),
         "report_sha256": sha256_file(report_path),
         "report_status": rep.get("status"),
@@ -151,6 +151,18 @@ def population_provenance(rep: dict, report_path: Path) -> dict:
         "corner_grid": sorted({(c.get("process"), json.dumps(c.get("supply_v"), sort_keys=True), c.get("temperature_c"))
                                for c in corners}, key=str),
     }
+    if remote.get("fleet"):
+        # a request the fleet split into shards (README 6.7 item 3) has no single job: keep every shard's
+        out["job_ids"] = list(remote.get("job_ids") or [f.get("job_id") for f in remote["fleet"] if f])
+    return out
+
+
+def job_label(prov: dict) -> str:
+    """The fleet job ids one population ran under, for the human record: every shard's id for a request
+    the fleet split, the one `job_id` otherwise. The committed record must state the fleet job id
+    (issue #655 AC): never `None` where a shard id exists."""
+    ids = prov.get("job_ids") or []
+    return ", ".join(str(j) for j in ids) if ids else str(prov.get("job_id"))
 
 
 def load_population(label: str, report_path: Path, mismatch_on: bool = True) -> dict:
@@ -190,7 +202,7 @@ def build_record(populations: list[dict], record_id: str, kind: str = "qualifica
     flags = []
     for p in populations:
         s = p["summary"]
-        if s["path_failure"]:
+        if s["path_failure"] and p.get("mismatch_on", True):
             flags.append(f"{p['label']}: PATH FAILURE: {s['path_failure']}")
         if s["failure_rate"] and s["failure_rate"] > FAILURE_RATE_LIMIT:
             flags.append(f"{p['label']}: failure rate {s['failure_rate']:.1%} exceeds {FAILURE_RATE_LIMIT:.0%} "
@@ -198,7 +210,7 @@ def build_record(populations: list[dict], record_id: str, kind: str = "qualifica
         if p["provenance"].get("runner_compatibility") == "mismatch":
             flags.append(f"{p['label']}: fleet runner klt {p['provenance'].get('runner_klt_version')} != client "
                          f"{p['provenance'].get('klt_version')} (README 6.7 item 2)")
-    status = "path_failure" if any(p["summary"]["path_failure"] for p in populations) else "recorded"
+    status = "path_failure" if any(p["summary"]["path_failure"] for p in populations if p.get("mismatch_on", True)) else "recorded"
     return {
         "schema": SCHEMA,
         "record_id": record_id,
@@ -290,7 +302,7 @@ def render_markdown(rec: dict) -> str:
               f"- Toolchain: klt `{pr['klt_version']}`, KLayout `{pr['klayout_version']}`, "
               f"{pr['engine']} `{pr['engine_version']}`, PDK `{(pr['pdk'] or {}).get('name')}` "
               f"({(pr['pdk'] or {}).get('version')})",
-              f"- Backend: `{pr['backend']}`, job `{pr['job_id']}`, runner klt `{pr['runner_klt_version']}` "
+              f"- Backend: `{pr['backend']}`, job `{job_label(pr)}`, runner klt `{pr['runner_klt_version']}` "
               f"(compatibility `{pr['runner_compatibility']}`), {pr['elapsed_seconds']} s",
               f"- Corners: {pr['corner_grid']}",
               f"- Monte Carlo: `{json.dumps(pr['monte_carlo'])}` (base seed `{pr['monte_carlo'].get('seed')}`)", "",

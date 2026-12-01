@@ -14,6 +14,7 @@ import random
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 TB = Path(__file__).resolve().parents[1] / "adc-offset-mc" / "testbench"
@@ -65,6 +66,16 @@ def make_report(name, values_mv, vref, request_seed, n=None, status="pass", runn
         "provenance": {"klt_version": "x", "klayout_version": "x", "pdk": {"name": "gf180mcuD", "version": "x"}}}
 
 
+def sharded(report, shard_ids):
+    """The `environment.remote` of a request the fleet split into shards (README 6.7 item 3): a `fleet[]`
+    array and a `job_ids` roll-up, and no single `job_id`."""
+    report["environment"]["remote"] = {
+        "job_ids": list(shard_ids), "runner_compatibility": "match",
+        "fleet": [{"job_id": j, "instance_type": "c7i.4xlarge", "state": "done", "exit_code": "0", "elapsed_seconds": 1,
+                   "runner_compatibility": "match", "runner_klt_version": "0.9.0"} for j in shard_ids]}
+    return report
+
+
 def normal_values(n, mean=3.7, sd=1.2, seed=0):
     rng = random.Random(seed)
     return [quant(rng.gauss(mean, sd)) for _ in range(n)]
@@ -77,14 +88,18 @@ def bimodal_values(n, seed=0, split=2.0, sd=0.9):
 
 # ---- generator: decision stage --------------------------------------------------
 class DecisionRequests(unittest.TestCase):
-    def test_no_decision_output_before_n_is_fixed(self):
-        self.assertIsNone(G.DEC_N)
-        self.assertEqual(G.decision_outputs(), {})
-        with self.assertRaises(ValueError):
-            G.decision_request("tt", 3.3, 27)
+    def test_decision_n_is_fixed_at_490_before_any_decision_draw(self):
+        # README 6.5: every r_max > 0.90 takes N = 490; the completed screening stage found r_max > 0.90
+        self.assertEqual(G.DEC_N, 490)
+        self.assertEqual(len(G.decision_outputs()), 45)
+        with mock.patch.object(G, "DEC_N", None):
+            self.assertEqual(G.decision_outputs(), {})
+            with self.assertRaises(ValueError):
+                G.decision_request("tt", 3.3, 27)
 
     def test_45_requests_at_decision_reference_per_section_6_3(self):
         outs = G.decision_outputs() if G.DEC_N else {k: v for k, v in self._with_n(150).items()}
+        n = G.DEC_N or 150
         self.assertEqual(len(outs), 45)
         for p, v, t in G.screen_points():
             req = json.loads(outs[f"request_decision_{G.point_name(p, v, t)}.json"])
@@ -92,7 +107,7 @@ class DecisionRequests(unittest.TestCase):
             vref = 2.97 if v == 2.97 else 3.30
             self.assertEqual(sv, {"Vdd": [v], "Vref": [vref], "Vcm": [round(vref / 2, 4)]}, (p, v, t))
             self.assertEqual(req["netlist"], G.SCREEN_NETLIST)
-            self.assertEqual(req["monte_carlo"], {"n": 150, "seed": G.point_seed(G.point_name(p, v, t), G.DEC_BASE_SEED), "vary": "mismatch"})
+            self.assertEqual(req["monte_carlo"], {"n": n, "seed": G.point_seed(G.point_name(p, v, t), G.DEC_BASE_SEED), "vary": "mismatch"})
             self.assertNotEqual(req["monte_carlo"]["seed"], G.point_seed(G.point_name(p, v, t)))
             self.assertEqual(len(req["measurements"]), 82)
             self.assertNotIn("batch", req)
@@ -457,6 +472,93 @@ class EndToEnd(unittest.TestCase):
 
 
 # ---- Claim B yield evidence (sim/adc-offset-mc/yield-evidence) -----------------------
+    def test_all_identical_mismatch_off_control_is_not_a_path_failure(self):
+        # The negative control PASSES when every mismatch-off draw reads one value. The first record of
+        # the real 2026-12-01 screening stage came back `path_failure` on its own gate before this rule.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            names = [G.point_name(p, v, t) for p, v, t in G.screen_points()]
+            for i, n in enumerate(names):
+                d = root / "screen" / f"request_screen_{n}"
+                d.mkdir(parents=True)
+                (d / "report.json").write_text(json.dumps(make_report(n, normal_values(30, sd=1.2, seed=i),
+                                                                        C.parse_point(n)[1], G.point_seed(n))))
+            null = root / "null-report.json"
+            null.write_text(json.dumps(make_report("tt_v3.30_tp27", [3.25] * 4, 3.3, G.MC_SEED)))
+            out = root / "screen.json"
+            rc = C.main(["screen", "--reports-dir", str(root / "screen"), "--null", str(null), "--out", str(out)])
+            self.assertEqual(rc, 0)
+            gate = json.loads(out.read_text())["null_control"]
+            self.assertEqual(gate["stats"]["spread_mv"], 0.0)
+            self.assertIsNone(gate["path_failure"])
+            self.assertFalse(gate["mismatch_on"])
+            # graded as a mismatch-ON population the same draws are still a path failure
+            self.assertIsNotNone(C.corner_population(json.loads(null.read_text()), C.parse_point("tt_v3.30_tp27"))["path_failure"])
+            pops = C.record_populations(json.loads(out.read_text()))
+            rec = W.build_record(pops, "20261201-000000-00000000", "campaign")
+            self.assertEqual((rec["status"], rec["flags"]), ("recorded", []))
+            # a caller that hands the writer a flagged mismatch-off summary cannot fail the record either
+            pops[-1]["summary"]["path_failure"] = "all identical"
+            self.assertEqual(W.build_record(pops, "20261201-000000-00000000", "campaign")["status"], "recorded")
+            pops[-1]["mismatch_on"] = True
+            self.assertEqual(W.build_record(pops, "20261201-000000-00000000", "campaign")["status"], "path_failure")
+
+
+class ShardedMembers(unittest.TestCase):
+    """A request the fleet split into shards (README 6.7 item 3) has no single `job_id`: the committed
+    record must still state every shard's fleet job id (issue #655 AC), never `None`. The first record of
+    the real 2026-12-01 screening stage printed `None` for its 29 sharded corners and stubbed a second,
+    empty "Stored evidence" heading ahead of the one the store tool appends."""
+
+    def test_campaign_record_states_every_shard_job_id_and_stubs_no_stored_evidence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            names = [G.point_name(p, v, t) for p, v, t in G.screen_points()]
+            shard_ids = {}
+            for i, n in enumerate(names):
+                d = root / "screen" / f"request_screen_{n}"
+                d.mkdir(parents=True)
+                rep = make_report(n, normal_values(30, sd=1.2, seed=i), C.parse_point(n)[1], G.point_seed(n))
+                if i % 2:                                   # every other screen went to the fleet in shards
+                    shard_ids[n] = [f"klt-sim-{i:06d}{k:06d}" for k in range(6)]
+                    rep = sharded(rep, shard_ids[n])
+                (d / "report.json").write_text(json.dumps(rep))
+            gate_ids = ["klt-sim-gate0000000", "klt-sim-gate0000001"]
+            null = root / "null-report.json"
+            null.write_text(json.dumps(sharded(make_report("tt_v3.30_tp27", [3.25] * 4, 3.3, G.MC_SEED), gate_ids)))
+            out = root / "screen.json"
+            self.assertEqual(C.main(["screen", "--reports-dir", str(root / "screen"), "--null", str(null), "--out", str(out)]), 0)
+            screen = json.loads(out.read_text())
+            self.assertEqual(screen["n_usable"], 45)
+            sharded_prov = [p["provenance"] for p in screen["corners"] if p["provenance"].get("fleet")]
+            self.assertEqual(len(sharded_prov), 22)
+            self.assertTrue(all(p["job_id"] is None and len(p["job_ids"]) == 6 for p in sharded_prov))
+            stage = root / "stage"
+            old_n, G.DEC_N = G.DEC_N, screen["decision_n"]
+            try:
+                reqs = root / "reqs"
+                reqs.mkdir()
+                for name, text in G.decision_outputs().items():
+                    (reqs / name).write_text(text)
+                rc = C.main(["record", "--screen", str(out), "--requests-dir", str(reqs), "--record-id",
+                             "20990101-000000-abcdef12", "--out-dir", str(stage), "--timestamp", "2099-01-01T00:00:00Z"])
+            finally:
+                G.DEC_N = old_n
+            self.assertEqual(rc, 0)
+            md = (stage / "20990101-000000-abcdef12.md").read_text()
+            rows = [l for l in md.splitlines() if l.startswith("| ") and l[2:3].isdigit() and l.count("|") == 14]
+            self.assertEqual(len(rows), 45)                           # one ranked row per corner
+            self.assertNotIn("`None`", "\n".join(rows))
+            for row in rows:
+                for j in shard_ids.get(row.split("`")[1], ["klt-sim-000000000000"]):
+                    self.assertIn(j, row, row)
+            # the gate line states both of its shard ids too
+            self.assertIn(f"Job `{', '.join(gate_ids)}`", md)
+            # the store tool appends its own "Stored evidence" section: the generator must not stub one
+            self.assertEqual(md.count("## Stored evidence"), 0)
+            self.assertTrue(md.rstrip("\n").endswith("- none"))
+
+
 class ClaimBYield(unittest.TestCase):
     def test_plan_is_fixed_by_n_and_sufficient_under_klt_s_two_sided_interval(self):
         """klt yield gates on the two-sided Clopper-Pearson lower bound (alpha/2)^(1/n) and calls the size

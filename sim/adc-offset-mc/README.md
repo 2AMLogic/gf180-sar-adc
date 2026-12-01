@@ -292,6 +292,32 @@ and measured per-draw runtime are all still **unmeasured**; the pilot's +3.25 mV
 still the older deck's; the runtime plan in 6.7 item 3 is still an extrapolation. This
 is a refusal record only and makes no claim; the Offset row stays Unmeasured.
 
+### 5c. Screening stage (#655): 45/45 screens, decision size fixed
+
+Record [`records/20261201-041316-8fc7dc36.md`](records/20261201-041316-8fc7dc36.md); campaign note
+[`campaigns/20261130-232530-screen-655-sharded.md`](campaigns/20261130-232530-screen-655-sharded.md). The 45 screening requests ran on the
+batch fleet as 5-unit shards (`--max-units-per-job 5 --max-concurrent-jobs 1`, `timeout_s` 600 s)
+after two submissions were withdrawn for OOM kills (6.7 item 3). All 1,350 draws are valid; no
+`engine_killed`. Per-corner sd over the 30 draws ranges 1.003 .. 1.966 mV and the
+per-corner mean 1.317 .. 7.633 mV; hysteresis is at most one 0.5 mV estimator step (1,345 of 1,350 draws read 0.000 mV, 5 read ±0.500 mV across 5 corners, and no draw exceeds one step).
+
+The largest screening ratio is `r_max = 1.3009` at `sf_v2.97_tp27` (7.546 mV against
+B = 5.801 mV), so the one decision size fixed before any decision draw is
+**N = 490 per corner** (6.5: every `r_max > 0.90` takes the largest size in the table, here at a TRUE ratio above 0.90 with less than 95 % assurance; the reducer's own rule string reads `r_max 1.300874 > 0.80: N = 490`). The 45 decision requests are
+`testbench/request_decision_<point>.json` (`gen_pilot.DEC_N`), with the 6.3 reference (3.30 V at
+V_DD = 3.63 V) and a fresh seed schedule (base 20261457, no draw seed shared with the screening stage).
+The decision samples, the 6.6 normality gate (DR-0051, still `proposed`) and the block verdict are
+**not** done: the Offset row stays Unmeasured.
+
+Two shards lost all five units to the 600 s kill on single instances (`ss_v3.63_tm40` shard 0 on
+`i-0f59de265f06c8378`, `sf_v3.63_tp27` shard 5 on `i-0e0e6199139d7608f`, 613 s each). A two-draw probe of
+the first corner at a 1,700 s budget ran in 313 s and 297 s, so the corner is not slow; both members were
+re-run whole under the same seeds (6.6) and the ten units passed in 291-318 s, so both were transient; the
+campaign note has the detail. Lag-1 autocorrelation of
+the ordered offsets is outside the +/- 2/sqrt(30) = 0.365 sanity band at 1 of 45 corners
+(`ss_v2.97_tp125`): with 45 corners a 95 % band is expected to exclude about
+two by chance; the per-draw seeds are all distinct and the schedule is unchanged.
+
 ## 6. Full-campaign protocol (follow-on, not run here)
 
 The pilot qualifies a path; it does not support a verdict. Eight draws give a
