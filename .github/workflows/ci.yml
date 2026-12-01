@@ -217,6 +217,32 @@
 #          they are skipped, while a *.lvs.json that is neither request nor
 #          recognizable report fails.
 #
+#   scripts/check_bash32_case_modifiers.py  (Bash 3.2 portability guard for
+#                                      the installed Loom scripts, issue #1116:
+#                                      fails when an executed line of any
+#                                      `*.sh` under `.loom/scripts/` carries a
+#                                      Bash 4+ case modifier -- `${var,,}` /
+#                                      `${var^^}`, the single-letter
+#                                      `${var,}` / `${var^}`, the
+#                                      pattern-selecting `${var^^[aeiou]}` /
+#                                      `${var,,[a-z]}`, or the indirect
+#                                      `${!ref,,}` (issue #1164) -- so neither
+#                                      an edit to a pinned script nor a resync
+#                                      that brings in a new `defaults/scripts/`
+#                                      file reintroduces one unnoticed)
+#       -> RUNS HERE, on every push and pull request, as `check:bash32` in
+#          package.json's `check:ci`. Stdlib-only, no PDK. Loom's installed
+#          scripts target stock macOS `/bin/bash` 3.2 (which
+#          `#!/usr/bin/env bash` resolves to there), where each of those
+#          expansions is a `bad substitution` that aborts the script at that
+#          line. `bash -n` cannot see it: a Bash 4+ shell parses the
+#          expansion as valid syntax. Comment lines and an escaped `\$` are
+#          skipped; everything else fails closed -- exit 1 on any hit, exit 2
+#          when the tree cannot be scanned, never a vacuous pass. This
+#          repo's pinned, tr-based rewrites of the three sites Loom v0.20.59
+#          shipped (`.loom/resync-ignore`) keep the tree clean today.
+#          Negative control: sim/tests/test_check_bash32_case_modifiers.py.
+#
 # Nothing here installs ngspice, xschem, or the gf180mcu PDK. Keep it that way:
 # if a check needs the PDK it belongs in nightly-pdk.yml, listed above with a
 # reason, not on the default PR path.
