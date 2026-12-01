@@ -36,9 +36,16 @@ preserves it); do not reorder.
 from __future__ import annotations
 
 import csv
-import hashlib
 import json
+import sys
 from pathlib import Path
+
+# `layout/` is a plain directory, so its shared `klt_env` helper module has to
+# be put on the path explicitly -- the same line the `design/sar-logic/flow/`
+# and `signoff/` runners use.
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "layout"))
+
+from klt_env import sha256  # noqa: E402  (import follows the sys.path setup above)
 
 #: 3-sigma two-sided normal yield -- the "3 sigma" pass criterion
 #: `spec/cdac-sizing-memo.md` SS3.1-3.3 states, expressed as the
@@ -58,11 +65,6 @@ def read_column(path: Path, column: str) -> list[float]:
     """Every value of one column of a trials CSV, in row (draw) order."""
     with path.open(newline="") as f:
         return [float(row[column]) for row in csv.DictReader(f)]
-
-
-def sha256(path: Path) -> str:
-    """Hex SHA-256 of a file's bytes, for the input-provenance lines."""
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def _render_pct(value: str | float) -> str:
