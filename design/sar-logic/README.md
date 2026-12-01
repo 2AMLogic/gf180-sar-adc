@@ -239,8 +239,8 @@ implicit.
 
 One finding from this work that the transistor-level step has to confront
 first, recorded here because it is a property of the PDK and not of this
-design: **no 3.3 V-device standard-cell library in the open gf180mcu PDK is
-characterized across this block's ratified STA corner set.**
+design: **the open gf180mcu PDK's 3.3 V-device standard-cell libraries are
+not what this block's digital partition is built from.**
 Both `gf180mcu_fd_sc_mcu7t5v0` and `gf180mcu_fd_sc_mcu9t5v0` are built
 *entirely* from `nfet_05v0`/`pfet_05v0` (verified by counting device
 references in their `spice/` netlists under the pinned open_pdks `f6eeac7`:
@@ -255,23 +255,12 @@ and moved no `W`/`L`. `../../spec/decision-records/DR-0044-standard-cell-device-
 re-takes the count.)
 
 At `f6eeac7` the PDK **does** ship two 3.3 V-device standard-cell libraries,
-`gf180mcu_osu_sc_gp9t3v3` and `gp12t3v3` — with GDS, LEF, techLEF and Liberty,
-at all four installed variants. What they do *not* ship is corner coverage:
-**one** Liberty corner each (`tt_025C_3v30`), where this block's ratified grid
-also needs `ss_125C_3v00` and `ff_n40C_3v60`. Hence the qualifier in the bold
-sentence above. DR-0023 stated flatly that no 3.3 V-device standard-cell
-library existed in this PDK at all; **that statement is false at `f6eeac7`**,
-and `../../spec/decision-records/DR-0045-osu-3v3-libraries-and-dr-0023-premise.md`
-corrects it, re-affirming the `mcu7t5v0` choice on the corner-characterization
-gap — a ground that does hold — rather than on the availability claim that
-does not.
-
-DR-0004, meanwhile, ratified "3.3 V devices throughout … analog signal path
-**and** SAR logic / digital interface". That ratification and the corner
-coverage the PDK actually ships for 3.3 V-device cells cannot both be
-honoured, so the choice — use the shipped thick-oxide cells
-and supersede DR-0004's digital half, or take the 3.3 V-device route and pay
-for the two missing STA corners (characterizing a shipped OSU library, or
-building a bespoke one) — is a real decision that a record has to make. It is
-not made here: DR-0023 makes it and DR-0045 re-affirms it. DR-0004 is not
-relaxed here.
+`gf180mcu_osu_sc_gp9t3v3` and `gp12t3v3`, built only from `nfet_03v3`/`pfet_03v3`.
+DR-0023 stated that no 3.3 V-device standard-cell library existed in this PDK;
+**that statement is false at `f6eeac7`**, and
+`../../spec/decision-records/DR-0052-osu-3v3-libraries-and-dr-0023-premise.md` corrects it. That record
+re-affirms the `mcu7t5v0` choice on DR-0023's device-rating argument alone, and
+states plainly that the area and power of a 3.3 V-device library were **not
+measured**. DR-0004 ratified "3.3 V devices throughout … analog signal path
+**and** SAR logic / digital interface"; the choice DR-0023 makes against it is
+DR-0023's to make and is not made or relaxed here.

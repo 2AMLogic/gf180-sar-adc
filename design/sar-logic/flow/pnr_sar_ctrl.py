@@ -151,27 +151,24 @@ from flow_env import (  # noqa: E402  (import follows the sys.path setup above)
     CLOCK_PERIOD_NS,
     CLOCK_PORT,
     LIB_TAG,
+    OUT_DIR,
+    RECORDS_DIR,
+    REPORTS_DIR,
     TOP,
     git,
-    git_status_porcelain,
     klt_version,
     record_id,
     run,
     run_klt_json,
     working_tree_dirty,
+    write_record,
 )
 
 CORNER = "tt_025C_3v30"
 
-NETLIST = (
-    REPO_ROOT / "design" / "sar-logic" / "flow" / "sar_ctrl" / "netlist"
-    / f"sar_ctrl.{LIB_TAG}.synth.v"
-)
+NETLIST = OUT_DIR / "netlist" / f"sar_ctrl.{LIB_TAG}.synth.v"
 AREA_JSON = REPO_ROOT / "layout" / "adc-top" / "area.json"
 
-FLOW_DIR = REPO_ROOT / "design" / "sar-logic" / "flow" / "sar_ctrl"
-REPORTS_DIR = FLOW_DIR / "reports"
-RECORDS_DIR = FLOW_DIR / "records"
 LAYOUT_OUT_DIR = REPO_ROOT / "layout" / "adc-top" / "sar_ctrl"
 
 #: `gen_adc_top.py`'s own reserved-footprint constants (DBU = 1 nm, i.e.
@@ -464,11 +461,9 @@ def main() -> int:
     print(f"  klt drc status={drc.get('status')} violation_count={drc.get('violation_count')}")
 
     if not args.no_record:
-        RECORDS_DIR.mkdir(parents=True, exist_ok=True)
         record_path = RECORDS_DIR / f"{rid}.{LIB_TAG}.pnr.md"
-        if record_path.exists():
-            raise PnrError(f"record {record_path} already exists -- refusing to overwrite")
-        record_path.write_text(
+        write_record(
+            record_path,
             render_record(
                 rid=rid,
                 when=when,
@@ -485,7 +480,8 @@ def main() -> int:
                 gds_rel=str(gds_out.relative_to(REPO_ROOT)),
                 def_rel=str(def_out.relative_to(REPO_ROOT)),
                 verilog_rel=str(v_out.relative_to(REPO_ROOT)),
-            )
+            ),
+            error_cls=PnrError,
         )
         print(f"Evidence record written to {record_path}")
 

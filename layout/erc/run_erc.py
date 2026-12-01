@@ -68,10 +68,8 @@ install is needed. See ./README.md.
 
 from __future__ import annotations
 
-import argparse
 import json
 import os
-import platform
 import sys
 import time
 
@@ -95,14 +93,18 @@ from klt_env import (  # noqa: E402  (import follows the sys.path setup above)
     EXIT_OK,
     EXIT_TOOLING,
     ToolingError,
-    git,
+    author_line,
     latest_record,
     load_manifest,
+    pinned_toolchain_record,
     record_id,
+    report_runner_parser,
     reserve_record_slot,
     resolve_klt as _resolve_klt,
     run_klt_report,
     sha256,
+    write_case_reports,
+    write_record_text,
 )
 
 # `klt erc`'s documented exit codes: 0 clean / clean_partial, 3 violations,
@@ -147,7 +149,12 @@ def run_case(klt: str, layout_rel: str, spec_rel: str) -> tuple[dict, str, int]:
     machine's checkout location into committed evidence.
     """
     return run_klt_report(
-        klt, "erc", layout_rel, spec_rel, ERC_REPORT_EXITS, repo_root=REPO_ROOT
+        klt,
+        "erc",
+        (layout_rel, spec_rel),
+        ERC_REPORT_EXITS,
+        label=spec_rel,
+        repo_root=REPO_ROOT,
     )
 
 
@@ -322,19 +329,7 @@ def write_record(
     report_dir = reserve_record_slot(rec_id, REPORTS_DIR, RECORDS_DIR)
     record_path = os.path.join(RECORDS_DIR, f"{rec_id}.md")
 
-    for result in results:
-        base = os.path.join(report_dir, result["name"])
-        payload = dict(result["report"])
-        payload["_klt_exit_code"] = result["exit_code"]
-        with open(f"{base}.erc.json", "w", encoding="utf-8") as fh:
-            json.dump(payload, fh, indent=2)
-            fh.write("\n")
-        with open(f"{base}.erc.txt", "w", encoding="utf-8") as fh:
-            fh.write(result["text"])
-
-    with open(os.path.join(report_dir, "toolchain.json"), "w", encoding="utf-8") as fh:
-        json.dump(toolchain, fh, indent=2)
-        fh.write("\n")
+    write_case_reports(report_dir, "erc", results, toolchain, stamp_exit_code=True)
 
     supply = next(r for r in results if r["name"] == "adc_block.supply")
     lines = [
@@ -479,18 +474,11 @@ def write_record(
         "`klt erc`'s own envelope — `--verify` strips it before asserting.",
         "",
         f"- **Timestamp** — {time.strftime('%Y-%m-%dT%H:%M:%S%z')}",
-        # The issue this run was minted FOR, not the issue that stood the
-        # flow up: #330 built it, and every later re-run has its own reason.
-        # Hard-coding #330 here made each new record misattribute itself.
-        "- **Author** — Loom Builder agent"
-        + (f" (issue {issue})" if issue else ""),
+        author_line(issue),
         "",
     ]
 
-    with open(record_path, "w", encoding="utf-8") as fh:
-        fh.write("\n".join(lines))
-
-    return record_path
+    return write_record_text(record_path, lines)
 
 
 # --------------------------------------------------------------------------- #
@@ -499,31 +487,7 @@ def write_record(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(
-        description=__doc__.splitlines()[0],
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-    )
-    parser.add_argument(
-        "--check",
-        action="store_true",
-        help="run the cases and assert expectations, but write no record",
-    )
-    parser.add_argument(
-        "--verify",
-        action="store_true",
-        help="re-derive the committed reports with the stdlib only (no klt)",
-    )
-    parser.add_argument(
-        "--record",
-        help="with --verify: the reports/<record-id> to verify (default: latest)",
-    )
-    parser.add_argument("--klt", help="path to the pinned klt binary")
-    parser.add_argument(
-        "--issue",
-        help="issue this run is minted for, stamped into the record's "
-        "Author line (e.g. '#340'); omitted from the record when unset",
-    )
-    args = parser.parse_args()
+    args = report_runner_parser(__doc__.splitlines()[0]).parse_args()
 
     try:
         manifest = load_manifest(CASES)
@@ -545,19 +509,11 @@ def main() -> int:
                 "leave a report describing a GDS this repo no longer holds."
             )
 
-        toolchain = {
-            "klt_version": identity.get("version", "unknown"),
-            "klt_git_commit": identity.get("git_commit", "unknown"),
-            "klt_install": pin["klt_install"],
-            "klt_path": os.path.realpath(klt),
-            "klayout_package": identity.get("klayout_version", "unknown"),
-            "python": platform.python_version(),
-            "platform": f"{platform.system()} {platform.machine()}",
-            "repo_git_sha": git(REPO_ROOT, "rev-parse", "HEAD") or "unknown",
-            "repo_dirty": bool(git(REPO_ROOT, "status", "--porcelain")),
-        }
+        toolchain = (
+            None if args.check else pinned_toolchain_record(klt, pin, identity, REPO_ROOT)
+        )
 
-        print(f"layout: {layout_rel}   klt: {toolchain['klt_version']}")
+        print(f"layout: {layout_rel}   klt: {identity.get('version', 'unknown')}")
         results = []
         overall_ok = True
         for case in manifest["cases"]:

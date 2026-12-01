@@ -12,7 +12,7 @@
     "separately keeps every row's evidence about the silicon that row names --",
     "the whole point of a mixed-signal claim stating its partition boundary --",
     "at the cost of leaving a row honestly uncited where that side has no",
-    "artifact of its own (6.digital, 7.digital).",
+    "artifact of its own (6.digital).",
     "",
     "THE ONE EXCEPTION TO 'THIS DIRECTORY STORES NO EVIDENCE OF ITS OWN' is",
     "item 8's pair of citations, which point at signoff/evidence/ rather than",
@@ -63,16 +63,16 @@
   "kind": "mixed-signal",
   "evidence": {
     "3.analog": {
-      "file": "layout/drc/reports/20261101-061621-f44f1140/adc_block.drc.json",
-      "content_hash": "sha256:fc10bb2870fed8bc5849f188d4f5f37e95b8596a9cfeec21ece2f3ce1225690a"
+      "file": "layout/drc/reports/20261121-133250-c352caca/adc_block.drc.json",
+      "content_hash": "sha256:b70635c8b3a7ced119222048716f297c289857d8435559f9bee5148d5c5fbf79"
     },
     "3.digital": {
       "file": "design/sar-logic/flow/sar_ctrl/reports/20261015-221946-0a0ab20b.mcu7t5v0.pnr_drc.json",
       "content_hash": "sha256:53da9fb64f557c7e711674d10c9e466e7d7b41be709d0aa65340d61b80a7b3b8"
     },
     "4.analog": {
-      "file": "layout/lvs/reports/20261101-061724-f44f1140/adc_block.lvs.json",
-      "content_hash": "sha256:8beb908ac54b740980570b0a0d206c5528bbb627f0fbbda7b6a544053f4954c1"
+      "file": "layout/lvs/reports/20261127-223321-a7958c95/adc_block.lvs.json",
+      "content_hash": "sha256:1ce6b978e06b6ec7d13b64a3ee2ecfd9f5e09f66b05f326fa3a8a82d522e69d5"
     },
     "4.digital": {
       "file": "layout/lvs/sar_ctrl/reports/20261015-222058-0a0ab20b/gatelevel.lvs.json",
@@ -89,12 +89,12 @@
     ],
     "11.analog": [
       {
-        "file": "layout/erc/reports/20261101-061745-f44f1140/adc_block.supply.erc.json",
-        "content_hash": "sha256:fc10bb2870fed8bc5849f188d4f5f37e95b8596a9cfeec21ece2f3ce1225690a"
+        "file": "layout/erc/reports/20261121-133538-c352caca/adc_block.supply.erc.json",
+        "content_hash": "sha256:b70635c8b3a7ced119222048716f297c289857d8435559f9bee5148d5c5fbf79"
       },
       {
-        "file": "layout/lvs/reports/20261101-061724-f44f1140/adc_block.lvs.json",
-        "content_hash": "sha256:8beb908ac54b740980570b0a0d206c5528bbb627f0fbbda7b6a544053f4954c1"
+        "file": "layout/lvs/reports/20261127-223321-a7958c95/adc_block.lvs.json",
+        "content_hash": "sha256:1ce6b978e06b6ec7d13b64a3ee2ecfd9f5e09f66b05f326fa3a8a82d522e69d5"
       }
     ],
     "11.digital": [
@@ -128,20 +128,24 @@
       }
     },
     "7.analog": {
-      "file": "signoff/evidence/adc-block-pex-20261106-204055-26617d82.pex-report.json",
-      "content_hash": "sha256:fc10bb2870fed8bc5849f188d4f5f37e95b8596a9cfeec21ece2f3ce1225690a"
+      "file": "signoff/evidence/adc-block-pex-20261119-090400-5d1b101d.pex-report.json",
+      "content_hash": "sha256:e34ae69ab18339bac65466c16617e9b6483c28b2c95373cac510f287b957f36d"
+    },
+    "7.digital": {
+      "file": "design/sar-logic/tb/reports/20261123-084213-2e9fed0e/fv_response.ss_125C_3v00.json",
+      "content_hash": "sha256:7600767d1ccbeacc913058a7d38b62c39a7f9b8785f339f7e300f0b12a436442"
     },
     "8.analog": {
       "file": "signoff/evidence/characterization-summary.analog.json",
-      "content_hash": "sha256:3c50d6aea0980c135b316b8a2fc6906f80f3a5c147178caae6d21f4013627b7e"
+      "content_hash": "sha256:9730f97ad7966c0e0a5d491c5e1a1e17d47446c6322e80d0b830f5d1e3ec2fe8"
     },
     "8.digital": {
       "file": "signoff/evidence/characterization-summary.digital.json",
-      "content_hash": "sha256:3c50d6aea0980c135b316b8a2fc6906f80f3a5c147178caae6d21f4013627b7e"
+      "content_hash": "sha256:9730f97ad7966c0e0a5d491c5e1a1e17d47446c6322e80d0b830f5d1e3ec2fe8"
     },
     "9.analog": {
       "file": "signoff/testbench-inventory.analog.envelope.json",
-      "content_hash": "sha256:4044a1d211a4e480ab0b0b022b0420f28a15fc44933b03243acdecf53b487078"
+      "content_hash": "sha256:988d79101f2b8aa3db244e835b6a35bd1498e41e5c436c519d76127e944a5750"
     },
     "9.digital": {
       "file": "signoff/testbench-inventory.digital.envelope.json",
@@ -149,11 +153,11 @@
     },
     "10.analog": {
       "file": "signoff/repo-hygiene.envelope.json",
-      "content_hash": "sha256:a1ae31716db48fe1e08bb58d13b28d0f81034e2083ba5b69f5e70bc85209deba"
+      "content_hash": "sha256:f9f9c49e450d934c94b9ae8a6e3b9abbffb3d4fd2e3a8a864513b6d9675b9b0d"
     },
     "10.digital": {
       "file": "signoff/repo-hygiene.envelope.json",
-      "content_hash": "sha256:a1ae31716db48fe1e08bb58d13b28d0f81034e2083ba5b69f5e70bc85209deba"
+      "content_hash": "sha256:f9f9c49e450d934c94b9ae8a6e3b9abbffb3d4fd2e3a8a864513b6d9675b9b0d"
     },
     "1.analog": {
       "file": "signoff/design-source/design-source.analog.json",
@@ -165,7 +169,7 @@
     },
     "2.analog": {
       "file": "signoff/layout/layout.analog.json",
-      "content_hash": "sha256:fc10bb2870fed8bc5849f188d4f5f37e95b8596a9cfeec21ece2f3ce1225690a"
+      "content_hash": "sha256:b70635c8b3a7ced119222048716f297c289857d8435559f9bee5148d5c5fbf79"
     },
     "2.digital": {
       "file": "signoff/layout/layout.digital.json",

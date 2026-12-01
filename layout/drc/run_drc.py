@@ -35,6 +35,11 @@ Usage
     python3 layout/drc/run_drc.py            # run and mint a new record
     python3 layout/drc/run_drc.py --check    # run, assert, write nothing
     python3 layout/drc/run_drc.py --regen    # regenerate the GDS first
+    python3 layout/drc/run_drc.py --verify-generators
+                                            # prove the control-cell
+                                            # generators still reproduce
+                                            # the committed GDS (writes
+                                            # nothing; issue #821)
 
 Exit codes
 ----------
@@ -52,10 +57,11 @@ is recorded per cell but is not this script's exit code.
 Requirements
 ------------
 `klt` (2AMLogic/klayout-tools) on PATH with every verb in
-`../toolchain.json`'s `klt_required_commands`, and -- only for `--regen` --
-an interpreter with the pip `klayout` package. Both are headless; neither the
-KLayout GUI application nor the gf180mcu PDK install is needed. See
-../README.md.
+`../toolchain.json`'s `klt_required_commands`, and -- only for `--regen`
+and `--verify-generators` -- an interpreter with the pip `klayout`
+package. `--verify-generators` additionally needs no `klt` at all. Both
+are headless; neither the KLayout GUI application nor the gf180mcu PDK
+install is needed. See ../README.md.
 """
 
 from __future__ import annotations
@@ -63,8 +69,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import platform
-import subprocess
 import sys
 import time
 
@@ -88,15 +92,23 @@ from klt_env import (  # noqa: E402  (import follows the sys.path setup above)
     EXIT_OK,
     EXIT_TOOLING,
     ToolingError,
+    add_issue_argument,
+    author_line,
     check_klt_capabilities,
+    control_cells,
     find_klayout_python,
     find_klt,
-    git,
-    klayout_version,
+    klt_version,
     load_manifest,
     record_id,
     reserve_record_slot,
+    run_generator_once,
+    run_klt_report,
     sha256,
+    toolchain_record,
+    verify_generators,
+    write_case_reports,
+    write_record_text,
 )
 
 
@@ -106,13 +118,9 @@ from klt_env import (  # noqa: E402  (import follows the sys.path setup above)
 
 
 def regenerate(manifest: dict, python: str) -> None:
+    launched: set[str] = set()
     for cell in manifest["cells"]:
-        script = os.path.join(CELLS_DIR, cell["generator"])
-        proc = subprocess.run([python, script], capture_output=True, text=True)
-        if proc.returncode != 0:
-            raise ToolingError(
-                f"{cell['generator']} failed:\n{proc.stdout}{proc.stderr}"
-            )
+        run_generator_once(cell, CELLS_DIR, python, launched)
         print(f"  regenerated {cell['gds']}")
 
 
@@ -125,31 +133,15 @@ def run_cell(klt: str, gds_path: str, deck: str) -> tuple[dict, str, int]:
     across machines for no reason.
     """
     rel_path = os.path.relpath(gds_path, REPO_ROOT)
-    json_proc = subprocess.run(
-        [klt, "drc", rel_path, "--deck", deck, "--format", "json"],
-        capture_output=True,
-        text=True,
-        cwd=REPO_ROOT,
+    # Exit 3 is a valid report with violations.
+    return run_klt_report(
+        klt,
+        "drc",
+        (rel_path, "--deck", deck),
+        (0, 3),
+        label=gds_path,
+        repo_root=REPO_ROOT,
     )
-    # klt's documented exit codes for `drc`: 0 clean, 3 violations found,
-    # 1 an actual error. Only the last one means the tool could not answer.
-    if json_proc.returncode not in (0, 3):
-        raise ToolingError(
-            f"klt drc failed on {gds_path} (exit {json_proc.returncode}):\n"
-            f"{json_proc.stderr}"
-        )
-    try:
-        report = json.loads(json_proc.stdout)
-    except json.JSONDecodeError as exc:
-        raise ToolingError(f"klt drc emitted non-JSON for {gds_path}: {exc}") from exc
-
-    text_proc = subprocess.run(
-        [klt, "drc", rel_path, "--deck", deck, "--format", "text"],
-        capture_output=True,
-        text=True,
-        cwd=REPO_ROOT,
-    )
-    return report, text_proc.stdout, json_proc.returncode
 
 
 def check_cell(cell: dict, report: dict) -> list[str]:
@@ -192,21 +184,12 @@ def write_record(
     results: list[dict],
     toolchain: dict,
     overall_ok: bool,
+    issue: str | None = None,
 ) -> str:
     report_dir = reserve_record_slot(rec_id, REPORTS_DIR, RECORDS_DIR)
     record_path = os.path.join(RECORDS_DIR, f"{rec_id}.md")
 
-    for result in results:
-        base = os.path.join(report_dir, result["name"])
-        with open(f"{base}.drc.json", "w", encoding="utf-8") as fh:
-            json.dump(result["report"], fh, indent=2)
-            fh.write("\n")
-        with open(f"{base}.drc.txt", "w", encoding="utf-8") as fh:
-            fh.write(result["text"])
-
-    with open(os.path.join(report_dir, "toolchain.json"), "w", encoding="utf-8") as fh:
-        json.dump(toolchain, fh, indent=2)
-        fh.write("\n")
+    write_case_reports(report_dir, "drc", results, toolchain)
 
     lines = [
         f"# DRC record {rec_id}",
@@ -304,14 +287,11 @@ def write_record(
         "a courtesy view, not the source of truth.",
         "",
         f"- **Timestamp** — {time.strftime('%Y-%m-%dT%H:%M:%S%z')}",
-        "- **Author** — Loom Builder agent (issue #15)",
+        author_line(issue),
         "",
     ]
 
-    with open(record_path, "w", encoding="utf-8") as fh:
-        fh.write("\n".join(lines))
-
-    return record_path
+    return write_record_text(record_path, lines)
 
 
 def main() -> int:
@@ -330,45 +310,49 @@ def main() -> int:
         help="regenerate the proof-cell GDS from its generators first "
         "(needs the pip `klayout` package)",
     )
+    parser.add_argument(
+        "--verify-generators",
+        action="store_true",
+        help="regenerate each control cell into a temp dir and byte-compare "
+        "against the committed GDS (issue #821; needs the pip `klayout` "
+        "package but no `klt`, and writes nothing in the repo)",
+    )
+    add_issue_argument(parser)
     args = parser.parse_args()
 
     try:
         manifest = load_manifest(MANIFEST)
+
+        if args.verify_generators:
+            cells = control_cells(manifest["cells"])
+            if not cells:
+                raise ToolingError("no control cells found in the manifest")
+            print("verifying control-cell generators:")
+            verify_generators(cells, CELLS_DIR, find_klayout_python())
+            print(
+                "--verify-generators: every control cell reproduces its "
+                "committed GDS"
+            )
+            return EXIT_OK
+
         pin = toolchain_pin.load_toolchain_pin()
         klt = find_klt()
         check_klt_capabilities(klt, pin)
-        klt_version = subprocess.run(
-            [klt, "--version"], capture_output=True, text=True
-        ).stdout.strip()
+        version = klt_version(klt)
 
         if args.regen:
             print("regenerating proof cells:")
             regenerate(manifest, find_klayout_python())
 
-        klayout_py = None
-        try:
-            klayout_py = find_klayout_python()
-        except ToolingError:
-            pass  # only needed for --regen; recorded as unknown otherwise
-
-        toolchain = {
-            "klt_version": klt_version or "unknown",
-            "klt_path": os.path.realpath(klt),
-            "klt_required_commands": pin.get("klt_required_commands", []),
-            "klayout_package": (
-                klayout_version(klayout_py) if klayout_py else "not installed"
-            ),
-            "python": platform.python_version(),
-            "platform": f"{platform.system()} {platform.machine()}",
-            "repo_git_sha": git(REPO_ROOT, "rev-parse", "HEAD") or "unknown",
-            "repo_dirty": bool(git(REPO_ROOT, "status", "--porcelain")),
-        }
+        toolchain = (
+            None if args.check else toolchain_record(klt, pin, REPO_ROOT, version)
+        )
 
         results = []
         overall_ok = True
         deck = manifest["deck"]
 
-        print(f"deck: {deck}   klt: {toolchain['klt_version']}")
+        print(f"deck: {deck}   klt: {version}")
         for cell in manifest["cells"]:
             gds_path = os.path.join(CELLS_DIR, cell["gds"])
             if not os.path.exists(gds_path):
@@ -411,7 +395,9 @@ def main() -> int:
             print("--check: no record written")
         else:
             rec_id = record_id(REPO_ROOT)
-            path = write_record(rec_id, manifest, results, toolchain, overall_ok)
+            path = write_record(
+                rec_id, manifest, results, toolchain, overall_ok, args.issue
+            )
             print(f"wrote {os.path.relpath(path, REPO_ROOT)}")
 
         return EXIT_OK if overall_ok else EXIT_MISMATCH

@@ -138,14 +138,8 @@ def fft_netlist_extracted(top: str = "ADC_TOP") -> str:
     a(f"v{TAG}vinn {TAG}_vinn 0 dc {{vcm}}")
     a("")
 
-    pins, core_text = G.core_pins(top)
     a("* ---- library: comparator + SAR controller + extracted core -------")
-    L.append(gtop.comparator_block())
-    L.append(gtop.sar.library())
-    L.append(core_text)
-    a("")
-    L += G._core_extracted(TAG, "0", pins, top)
-    a("")
+    L.append(G.library_and_core(top, tag=TAG)[0])
     L += G.shadow_dac_and_error(TAG, gated=True)
     a("")
     a("* Sample-and-hold on the output code, opened at the end of each")
@@ -169,21 +163,7 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
 
     text = fft_netlist_extracted(args.top)
-    if args.stdout:
-        sys.stdout.write(text)
-        return 0
-    if args.check:
-        if not OUT_PATH.is_file() or OUT_PATH.read_text() != text:
-            print(f"STALE: {OUT_PATH.relative_to(REPO)}", file=sys.stderr)
-            return 1
-        return 0
-    OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    if OUT_PATH.is_file() and OUT_PATH.read_text() == text:
-        print(f"  unchanged  {OUT_PATH.relative_to(REPO)}")
-        return 0
-    OUT_PATH.write_text(text)
-    print(f"  wrote      {OUT_PATH.relative_to(REPO)}")
-    return 0
+    return G.emit_generated(text, OUT_PATH, check=args.check, stdout=args.stdout)
 
 
 if __name__ == "__main__":

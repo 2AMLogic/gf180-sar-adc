@@ -189,22 +189,12 @@ def power_netlist_extracted(top: str = "ADC_TOP") -> str:
     a("* PWR_CONV_PER_LEVEL/PWR_WARMUP_CONV schedule, same tag. Switching")
     a("* energy in an MCS array is code-dependent, so both decks convert at")
     a("* five input levels rather than reporting one point of a curve.")
-    L += G.stair_pwl(
-        f"v{TAG}inp", f"{TAG}_vinp",
-        [f"{{{f!r}*vref}}" if f else "0" for f in gtop.PWR_LEVELS],
-        [gtop._pwr_level_start_ns(i) for i in range(len(gtop.PWR_LEVELS))],
-        gtop._pwr_end_ns())
+    L += gtop.power_stimulus(f"v{TAG}inp", f"{TAG}_vinp")
     a(f"v{TAG}vinn {TAG}_vinn 0 dc {{vcm}}")
     a("")
 
-    pins, core_text = G.core_pins(top)
     a("* ---- library: comparator + SAR controller + extracted core -------")
-    L.append(gtop.comparator_block())
-    L.append(gtop.sar.library())
-    L.append(core_text)
-    a("")
-    L += G._core_extracted(TAG, "0", pins, top)
-    a("")
+    L.append(G.library_and_core(top, tag=TAG)[0])
     a("* ---- vddt topology tie ---------------------------------------------")
     a("* The extracted core merges the top-plate switch onto its single vdd")
     a("* pin (see the header), so NO device is left on vddt -- `_preamble()`'s")
@@ -232,21 +222,7 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
 
     text = power_netlist_extracted(args.top)
-    if args.stdout:
-        sys.stdout.write(text)
-        return 0
-    if args.check:
-        if not OUT_PATH.is_file() or OUT_PATH.read_text() != text:
-            print(f"STALE: {OUT_PATH.relative_to(REPO)}", file=sys.stderr)
-            return 1
-        return 0
-    OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    if OUT_PATH.is_file() and OUT_PATH.read_text() == text:
-        print(f"  unchanged  {OUT_PATH.relative_to(REPO)}")
-        return 0
-    OUT_PATH.write_text(text)
-    print(f"  wrote      {OUT_PATH.relative_to(REPO)}")
-    return 0
+    return G.emit_generated(text, OUT_PATH, check=args.check, stdout=args.stdout)
 
 
 if __name__ == "__main__":

@@ -76,15 +76,14 @@ install is needed. See ./README.md.
 
 from __future__ import annotations
 
-import argparse
 import copy
 import json
 import math
 import os
-import platform
-import shutil
 import sys
+import tempfile
 import time
+from contextlib import nullcontext
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CASES = os.path.join(HERE, "cases.json")
@@ -106,14 +105,18 @@ from klt_env import (  # noqa: E402  (import follows the sys.path setup above)
     EXIT_OK,
     EXIT_TOOLING,
     ToolingError,
-    git,
+    author_line,
     latest_record,
     load_manifest,
+    pinned_toolchain_record,
     record_id,
+    report_runner_parser,
     reserve_record_slot,
     resolve_klt as _resolve_klt,
     run_klt_report,
     sha256,
+    write_case_reports,
+    write_record_text,
 )
 
 # `klt power`'s exit codes on a run that produced a report at all: 0 a
@@ -435,7 +438,12 @@ def run_case(klt: str, layout_rel: str, spec_path: str) -> tuple[dict, str, int]
     """
     spec_rel = os.path.relpath(spec_path, REPO_ROOT)
     return run_klt_report(
-        klt, "power", layout_rel, spec_rel, POWER_REPORT_EXITS, repo_root=REPO_ROOT
+        klt,
+        "power",
+        (layout_rel, spec_rel),
+        POWER_REPORT_EXITS,
+        label=spec_rel,
+        repo_root=REPO_ROOT,
     )
 
 
@@ -703,10 +711,10 @@ def write_record(
 ) -> str:
     """Write the committed reports and the append-only summary record.
 
-    `report_dir` is already reserved by `reserve_slot()` below -- unlike the
-    other `layout/` runners, this flow writes each case's *composed spec*
-    into the record slot before `klt power` runs (the spec is the tool's
-    input), so the slot cannot be created here.
+    `report_dir` is already reserved by `reserve_record_slot()` below --
+    unlike the other `layout/` runners, this flow writes each case's
+    *composed spec* into the record slot before `klt power` runs (the spec
+    is the tool's input), so the slot cannot be created here.
     """
     os.makedirs(RECORDS_DIR, exist_ok=True)
     record_path = os.path.join(RECORDS_DIR, f"{rec_id}.md")
@@ -716,19 +724,7 @@ def write_record(
             "(layout/ evidence is append-only)."
         )
 
-    for result in results:
-        base = os.path.join(report_dir, result["name"])
-        payload = dict(result["report"])
-        payload["_klt_exit_code"] = result["exit_code"]
-        with open(f"{base}.power.json", "w", encoding="utf-8") as fh:
-            json.dump(payload, fh, indent=2)
-            fh.write("\n")
-        with open(f"{base}.power.txt", "w", encoding="utf-8") as fh:
-            fh.write(result["text"])
-
-    with open(os.path.join(report_dir, "toolchain.json"), "w", encoding="utf-8") as fh:
-        json.dump(toolchain, fh, indent=2)
-        fh.write("\n")
+    write_case_reports(report_dir, "power", results, toolchain, stamp_exit_code=True)
 
     budget = manifest["budget"]
     lines = [
@@ -958,15 +954,11 @@ def write_record(
         "compares it byte for byte.",
         "",
         f"- **Timestamp** — {time.strftime('%Y-%m-%dT%H:%M:%S%z')}",
-        "- **Author** — Loom Builder agent"
-        + (f" (issue {issue})" if issue else ""),
+        author_line(issue),
         "",
     ]
 
-    with open(record_path, "w", encoding="utf-8") as fh:
-        fh.write("\n".join(lines))
-
-    return record_path
+    return write_record_text(record_path, lines)
 
 
 # --------------------------------------------------------------------------- #
@@ -975,31 +967,7 @@ def write_record(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(
-        description=__doc__.splitlines()[0],
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-    )
-    parser.add_argument(
-        "--check",
-        action="store_true",
-        help="run the cases and assert expectations, but write no record",
-    )
-    parser.add_argument(
-        "--verify",
-        action="store_true",
-        help="re-derive the committed reports with the stdlib only (no klt)",
-    )
-    parser.add_argument(
-        "--record",
-        help="with --verify: the reports/<record-id> to verify (default: latest)",
-    )
-    parser.add_argument("--klt", help="path to the pinned klt binary")
-    parser.add_argument(
-        "--issue",
-        help="issue this run is minted for, stamped into the record's "
-        "Author line (e.g. '#346'); omitted from the record when unset",
-    )
-    args = parser.parse_args()
+    args = report_runner_parser(__doc__.splitlines()[0]).parse_args()
 
     try:
         manifest = load_manifest(CASES)
@@ -1023,36 +991,34 @@ def main() -> int:
                 "holds."
             )
 
-        toolchain = {
-            "klt_version": identity.get("version", "unknown"),
-            "klt_git_commit": identity.get("git_commit", "unknown"),
-            "klt_git_tag": identity.get("git_tag") or "none",
-            "klt_install": pin["klt_install"],
-            "klt_path": os.path.realpath(klt),
-            "klayout_package": identity.get("klayout_version", "unknown"),
-            "python": platform.python_version(),
-            "platform": f"{platform.system()} {platform.machine()}",
-            "repo_git_sha": git(REPO_ROOT, "rev-parse", "HEAD") or "unknown",
-            "repo_dirty": bool(git(REPO_ROOT, "status", "--porcelain")),
-        }
+        toolchain = (
+            None
+            if args.check
+            else pinned_toolchain_record(
+                klt, pin, identity, REPO_ROOT, include_git_tag=True
+            )
+        )
 
-        print(f"layout: {layout_rel}   klt: {toolchain['klt_version']}")
+        print(f"layout: {layout_rel}   klt: {identity.get('version', 'unknown')}")
 
         # The composed specs have to live somewhere `klt power` can read and
         # the record can keep. Write them straight into the record slot when
-        # minting; --check uses a scratch dir it removes.
+        # minting. Each --check owns its scratch directory.
         if args.check:
-            spec_dir = os.path.join(HERE, ".check-specs")
-            os.makedirs(spec_dir, exist_ok=True)
             rec_id = None
+            spec_directory = tempfile.TemporaryDirectory(
+                prefix=".check-specs-", dir=HERE
+            )
         else:
             rec_id = record_id(REPO_ROOT)
-            spec_dir = reserve_record_slot(rec_id, REPORTS_DIR, RECORDS_DIR)
+            spec_directory = nullcontext(
+                reserve_record_slot(rec_id, REPORTS_DIR, RECORDS_DIR)
+            )
 
         results = []
         previous: dict = {}
         overall_ok = True
-        try:
+        with spec_directory as spec_dir:
             for case in manifest["cases"]:
                 spec = compose_spec(base, manifest, case)
                 spec_path = os.path.join(spec_dir, f"{case['name']}.power-spec.json")
@@ -1093,9 +1059,6 @@ def main() -> int:
                 )
                 for failure in failures:
                     print(f"      - {failure}")
-        finally:
-            if args.check:
-                shutil.rmtree(os.path.join(HERE, ".check-specs"), ignore_errors=True)
 
         if args.check:
             print("--check: no record written")

@@ -46,7 +46,7 @@ warning it prints: a single point cannot verify corner switching.
 | Tool | Why | Install |
 |---|---|---|
 | `ngspice` | simulation | `brew install ngspice` / `apt-get install ngspice` |
-| gf180mcu PDK | device models | `pip install ciel==2.6.1 && ciel enable --pdk-family gf180mcu -l gf180mcu_fd_pr <hash>` (hash = `open_pdks` in `sim/toolchain.json`) |
+| gf180mcu PDK | device models | `pip install ciel==2.6.1 && ciel enable --pdk-family gf180mcu -l default -l gf180mcu_osu_sc_gp9t3v3 -l gf180mcu_osu_sc_gp12t3v3 <hash>` (hash = `open_pdks` in `sim/toolchain.json`; `-l` *selects* the set, so the two OSU libraries outside ciel's default must be named — [`docs/environment-setup.md` §3](../../docs/environment-setup.md)) |
 | `xschem` | schematic capture (optional for simulation) | build from source, see `docs/environment-setup.md` |
 | python3 ≥ 3.9 | the harness | stdlib only, no packages |
 
@@ -125,6 +125,27 @@ pin check uses:
   with no log) contributes nothing; a missing note is **never** read as "no
   compatibility mode". The init file (`spinit` / `~/.spiceinit`) that supplied
   the mode is not identified.
+- **Who placed the PDK tree** (issue #599), read from the tree and never
+  inferred. The `~/.ciel` path is a *layout* name: the fleet's PDK store
+  fills it on the evidence hosts, and `ciel enable` fills it on a developer
+  box and in CI. The record's `PDK installer:` line is one of:
+  - `PDK store (via …), bundle sha256 …, synced …` — the store's
+    `.pdk-store.json` marker sits in the tree or in the directory holding it
+    and names this tree's family and the revision in the tree's own
+    `SOURCES`. The bundle sha256 identifies every byte of the install, and
+    the record says that no installer-tool version applies to such a tree.
+  - `**unrecorded**` — anything else. `ciel enable`, volare and a hand copy
+    leave no per-install record, so there is no installer version to report.
+    A marker that names another family or revision is not adopted; the
+    record quotes it and says why.
+
+  Beside it, one line for the installer tools on the PATH of the process
+  that ran the harness (`ciel` today): the first line of `--version`, or
+  `not found`, `unavailable` (on PATH, no version printed) or `not
+  collected`. It is what is installed *now*. The record says it is not
+  proof that it placed the tree: an install recipe, or a tool's presence,
+  cannot establish what installed a PDK — only the tree's own marker can.
+  `--check-env` prints the installer line under the PDK.
 
 Records written before this change lack these keys and render
 "not recorded"; no existing record is edited.
@@ -305,6 +326,152 @@ point). The exporter is `harness/batch.py`; the format of the record it writes,
 what it refuses to export and the version-skew policy are in
 `sim/README.md` section "Running a grid on the batch fleet".
 
+A manifest the corner request cannot carry can instead opt into **deck
+transport** (`"klt_decks": true`, below), which ships the composed decks
+themselves. A run whose export is refused names that route in its error.
+
+### Two scopes for a derived measurement
+
+`klt sim` runs one analysis, then evaluates every measurement in one of two
+places, and a measurement can only read results that live in its own place:
+
+| Scope | What it is | Can read |
+|---|---|---|
+| file scope | a `.meas` card, written into the deck, evaluated by ngspice itself | vectors, and earlier `.meas` results |
+| control scope | an `expr`, a `let` in the generated `.control` block | vectors, and earlier `expr` results |
+
+The exporter puts a harness measurement in file scope — as a
+`.meas <kind> <name> param='...'` card — when it only combines results visible
+in file scope at its position in manifest order, and that decision is
+**transitive**: each card extends file scope for later manifest entries (while
+a control-scope `let m_<name>` shadowing an earlier file-scope name moves
+`m_<name>` to control scope thereafter). Forward or self sibling references
+with no earlier binding, and any `expr` that names a visible file-scope result,
+are refused before submit.
+
+The transitivity is load-bearing. Deciding each measurement against the
+analysis's own `.meas` names alone exported `device-switch-charge-injection`'s
+input-dependent spreads as `expr`s over file-scope pedestals, which cannot
+resolve: all 45 fleet points came back "produced no value" (PR #1005,
+[klayout-tools#7659](https://github.com/2AMLogic/klayout-tools/issues/7659)).
+With the spreads emitted as cards, all 45 corners passed. The largest
+relative difference across the 15 recorded metrics was 0.06657% for
+`chinj_share_n_f50` at `sf_-40c_2.97v`. It rose from 0.238847 in the
+local run to 0.239006 in the fleet run.
+[Local record](../device-switch-charge-injection/records/20260731-195006-5f5288b.md) ·
+[Fleet record](../device-switch-charge-injection/records/20261126-162758-38c5fdd.md)
+
+### Deck transport (`"klt_decks": true`)
+
+Some decks cannot be re-expressed as a corner request at all, only
+approximated: a `setseed` loop with `reset` per draw, an `alterparam` +
+`reset` between analyses, a `.param` the harness rebinds per point. For those
+the manifest sets `"klt_decks": true` and the batch route becomes `klt sim`'s
+deck-list request (`decks[]`) — the route klt documents for "a verification
+harness that already renders its own decks":
+
+- **One deck per PVT point, and it is the local runner's deck.**
+  `runner.compose_deck` renders each point exactly as it would for
+  `ngspice -b` on this host. Only the spelling of its three file references
+  changes, to files staged beside it; measured on the three decks below, 8
+  lines of ~100 differ and all are file references.
+- **The PDK travels with the decks.** `design.ngspice`, the model library and
+  every file they reference (followed from the files, not listed by name) are
+  copied under `pdk/` and staged as unit inputs, so the worker executes the
+  launcher's model bytes — the ones the pin check verified against `SOURCES`
+  — and not whatever PDK its image carries. A reference that leaves the PDK's
+  model directory or resolves nowhere is refused before anything is submit.
+  A deck report states no PDK revision, so this is also the only way a
+  deck-transport record can satisfy the open_pdks pin.
+- **Nothing is re-expressed, so nothing can drift.** The control script, the
+  per-instance `dtemp` arithmetic, the seed and the measurement expressions
+  are the manifest's. On one point of each of the three decks below the
+  transported unit and a local `ngspice -b` of the same point returned every
+  measurement identical — for `device-mismatch-mc` including the 300-draw
+  seeded population.
+- **Scored by the local runner's rule, after the evidence is checked.** klt
+  does not grade a deck; it returns each unit's stdout and stderr.
+  `harness/batch.py` concatenates them as `runner.run_point` does and hands
+  them to the same `runner.score_output` (so an aborted analysis is never
+  `ok`, issue #341), but only once it has confirmed that the deck the worker
+  executed has the composed deck's sha256 and that the worker's own
+  `unit.json` independently confirms that deck hash and every staged file.
+  Missing or invalid worker evidence makes the point an `error` and its
+  transcript is retained when available. The harness checks the ngspice
+  version of each scored unit against the engine floor. An older or unknown
+  version requires `--allow-toolchain-drift` to record the run, and the
+  drift entry names the affected corner.
+- **Recorded.** The record's *Executed via* block names the fleet job, the
+  engine, the staged PDK revision, each staged file's sha256 and the two
+  counts above. Every deck is stored as a netlist snapshot
+  (`<record-id>.deck.<corner-id>.spice`) beside the request and klt's report.
+
+Deck transport is for decks the corner request cannot carry, and nothing else:
+the corner path's smaller job and its `klt_sim` pin should not be bypassed by
+an exportable manifest. A unit test holds every committed `klt_decks` manifest
+to that. The flag and `klt_sim` are mutually exclusive.
+
+Cost shape: one unit per PVT point, as on the corner path, so the same
+whole-job ceiling applies — pick `--timeout` and `--max-units-per-job` so
+`timeout × units + 120` fits (under "Splitting a long grid across batch
+jobs", above). A deck's worker pool runs a list's units concurrently.
+
+### Splitting a long grid across batch jobs
+
+The fleet kills any single job that outruns its whole-job ceiling
+(`BATCH_MAX_JOB_SECONDS`, 3600 s on 2am's default slice), and `klt sim` bounds
+a job at `--timeout x units + 120 s`. One per-supply request of a 45-point mos
+grid is 15 units, so **any `--timeout` above ~232 s already describes a job
+that cannot finish**: it is accepted, it runs, and it is killed part-way with
+every one of its points reported `batch_job_timeout`.
+
+`--max-units-per-job N` (`batch.max_units_per_job`) splits each per-supply
+request into jobs of at most `N` units so the bound fits. Pick `N` so that
+`--timeout x N + 120 <= 3600`.
+
+Splitting also bounds what a **Spot reclamation** costs. `klt sim` does not
+re-launch a reclaimed job -- after `batch.interrupted_grace_s` its units come
+back `batch_job_interrupted` -- so a reclaimed 15-unit job loses 15 points
+where a 5-unit one loses 5.
+
+Then bound what the run *occupies*. The fleet is vCPU-budgeted
+(`BATCH_MAX_VCPU`), and a job submitted past the budget sits `pending` and is
+reported `not_launched` once `--wait-for-capacity` is spent -- losing whole
+supplies, not just slowing them down. The instance count a run asks for is
+`--max-in-flight` (per-supply requests in flight, klt's default 4) times
+`--max-concurrent-jobs` (shard jobs in flight per request). `--capacity-retries
+N` re-submits a member the fleet refused for capacity after that window is
+spent, with doubling backoff; no other failure is ever retried.
+
+```
+# 45-point grid, ~130 core-s/point measured on a fleet instance.
+# 15 units/supply -> 3 jobs of 5: 600*5+120 = 3120 s, inside the ceiling;
+# 1 x 3 = at most 3 instances occupied, which a busy fleet still launches.
+python3 sim/run_corners.py sar-logic-timing-gates-ok \
+    --timeout 600 --max-units-per-job 5 --max-in-flight 1 \
+    --max-concurrent-jobs 3 --capacity-retries 2 --supersedes <record-id>
+```
+
+**The ceiling is a hard bound on the per-point budget**: a job of one unit
+still has to fit, so no point may be given more than `3600 - 120 = 3480 s` on
+the default slice, however finely the grid is split. A deck that needs more
+than that per point cannot run on this fleet slice at all -- see
+`sim/requalification-596-sar-logic.md`, which names the one experiment this
+currently excludes.
+
+A split request reports its jobs differently: `environment.remote.fleet` is a
+**list**, one entry per shard, with no job identity at the top level (a single
+job is reported flat). `harness.batch.fleet_blocks` normalises both shapes, so
+the record names every job the run touched and the runner/client skew check
+sees every shard.
+
+`sim/README.md`'s "Running a grid on the batch fleet" section does not yet
+carry any of this: that file's bytes are attested by T1 item 10
+(`signoff/repo-hygiene.envelope.json`), so adding it there needs a re-attest
+plus `signoff/run_signoff.py --regen` under the pinned `klt` build
+(`signoff/toolchain.json`) -- a signoff-owning change rather than a harness
+one.
+
 ## Writing a testbench
 
 Create `sim/<experiment-slug>/testbench/` with a manifest and a netlist
@@ -425,12 +592,15 @@ Axis names: `process`, `temperature`, `supply`.
 ### Evidence extensions
 
 `sim/README.md` adds five ADC-specific field groups on top of the base record.
-Declare them in the manifest's `evidence` block or pass them per run; both are
-**validated** (`harness/evidence.py`), so a mistyped methodology tag is an
-error rather than free text nobody notices:
+Declare them in the manifest's `evidence` block — the single committed,
+reviewable route every evidence field travels (#810; the never-used per-run
+CLI override flags were withdrawn, since a record cannot show which route
+produced a field). They are **validated** (`harness/evidence.py`), so a
+mistyped methodology tag is an error rather than free text nobody notices:
 
-| Group | Manifest keys / CLI flags |
+| Group | Manifest keys |
 |---|---|
+| Base `Statistical convention` field | `statistical_convention` |
 | Dynamic-test (FFT) | `fft_n`, `fft_input_hz`, `fft_bin`, `fft_window`, `fft_fs_hz` |
 | Linearity methodology | `linearity_method` (one of the four ratified tags) |
 | Monte Carlo convention | `mc_seed`, `mc_scope`, `mc_sigma` |
@@ -443,6 +613,12 @@ must say why coherent sampling was not used; a `transient-noise` record must
 state its seed and justify its duration; a Monte Carlo record must state seed
 handling, scope and sigma level together.
 
+When `statistical_convention` is omitted, the rendered record derives the
+field: `N/A (corner-matrix claim, not a distribution claim)` for a plain
+corner-matrix run, and for a Monte Carlo record a distribution-claim line
+pointing at the seed/scope/sigma sub-bullets — never a contradiction of
+them.
+
 ## What a run writes
 
 One run mints one `<record-id>` (`<YYYYMMDD>-<HHMMSS>-<short-git-sha>`) and
@@ -450,7 +626,7 @@ writes, under `sim/<experiment-slug>/`:
 
 | Path | Contents |
 |---|---|
-| `records/<record-id>.md` | the append-only summary record (the fields from `sim/README.md`, the per-axis sensitivity table, and an Environment section with PDK / MIM stack / ngspice / platform / hostname / full ngspice banner / observed front-end mode / harness / git provenance) |
+| `records/<record-id>.md` | the append-only summary record (the fields from `sim/README.md`, the per-axis sensitivity table, and an Environment section with PDK / PDK installer / MIM stack / ngspice / platform / hostname / full ngspice banner / observed front-end mode / harness / git provenance) |
 | `netlist-snapshots/<record-id>.spice` | verbatim frozen copy of the testbench fragment, with its sha256 |
 | `corners/<record-id>/<corner-id>.log` | raw ngspice output, one file per PVT point |
 

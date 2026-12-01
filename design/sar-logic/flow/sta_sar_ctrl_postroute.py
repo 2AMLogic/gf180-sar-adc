@@ -94,8 +94,8 @@ the committed routed DEF, 62.5 ns clock, no SPEF (the extracted-SPEF case is
 `--spef`'s, #486). Request `def` is relative to the request file, so the
 committed JSON re-runs from any checkout. The record cites the response for
 the manifest's `5.digital` row; a corner whose `timing_status` is not
-`constrained`, or whose setup or hold slack is negative, is recorded as
-failing and the driver exits 1. Writes
+`constrained`, or whose setup or hold slack is negative or was not reported
+(it renders as `n/a`), is recorded as failing and the driver exits 1. Writes
 `<rid>.mcu7t5v0.sta_postroute_multicorner.sta_{request,response}.json` and
 `records/<rid>.mcu7t5v0.sta_postroute_multicorner.md`.
 
@@ -137,8 +137,8 @@ per-corner `sta_postroute_ref_*`/`sta_postroute_spef_*` and
 from __future__ import annotations
 
 import argparse
+import datetime as _dt
 import json
-import os
 import sys
 from pathlib import Path
 
@@ -147,7 +147,6 @@ sys.path.insert(0, str(REPO_ROOT))
 sys.path.insert(0, str(REPO_ROOT / "design" / "sar-logic" / "flow"))
 
 from sim.harness.pdk import Pdk, PdkNotFound, find_pdk  # noqa: E402
-import synth_sar_ctrl as synth  # noqa: E402  (reuses working_tree_dirty)
 
 #: The git/`klt` provenance plumbing every driver in this directory
 #: shares (issue #352) -- imported from the module that owns it rather
@@ -158,18 +157,21 @@ from flow_env import (  # noqa: E402
     CLOCK_PORT,
     CORNERS,
     LIB_TAG,
-    OUT_DIR,
     RECORDS_DIR,
     REPORTS_DIR,
-    TOP,
     CornerResult as _BaseCornerResult,
     StaError,
+    corner_timing_ok,
+    fmt_slack,
     git,
     klt_version,
     record_id,
     run_klt_json,
+    sta_request,
     verdict_table,
     working_tree_dirty,
+    # `run_multicorner_mode`'s `write_record: bool` parameter shadows the bare name inside it.
+    write_record as _write_record,
 )
 
 #: This driver's own output tree, excluded from the dirty-working-tree check
@@ -189,14 +191,7 @@ TARGET = "postroute"
 
 
 def build_sta_request(corner: str) -> dict:
-    return {
-        "schema": "klt.sta.request/1",
-        "def": str(ROUTED_DEF),
-        "hdl_toplevel": TOP,
-        "pdk": {"cell_library": CELL_LIBRARY, "corner": corner},
-        "constraints": {"clock_port": CLOCK_PORT, "clock_period_ns": CLOCK_PERIOD_NS},
-        "geometry_source": "routed",
-    }
+    return sta_request(ROUTED_DEF, corner=corner)
 
 
 def run_sta(pdk: Pdk, request: dict, request_path: Path) -> dict:
@@ -350,22 +345,11 @@ convention and is not edited or deleted.
 def build_multicorner_request(request_dir: Path) -> dict:
     """One `pdk.corners` request over every CORNERS entry; `def` is relative
     to the request file's directory (what `klt sta` resolves it against)."""
-    return {
-        "schema": "klt.sta.request/1",
-        "def": os.path.relpath(ROUTED_DEF, request_dir),
-        "hdl_toplevel": TOP,
-        "pdk": {"cell_library": CELL_LIBRARY, "corners": [c for c, _ in CORNERS]},
-        "constraints": {"clock_port": CLOCK_PORT, "clock_period_ns": CLOCK_PERIOD_NS},
-        "geometry_source": "routed",
-    }
+    return sta_request(ROUTED_DEF, request_dir=request_dir)
 
 
 def _corner_ok(entry: dict) -> bool:
-    return (
-        entry.get("timing_status") == "constrained"
-        and entry["worst_slack_ns"] >= 0
-        and entry["worst_hold_slack_ns"] >= 0
-    )
+    return corner_timing_ok(entry)
 
 
 def render_multicorner_record(*, rid: str, when, pdk: Pdk, klt_v: str, response: dict, dirty: bool, sha: str) -> str:
@@ -373,10 +357,10 @@ def render_multicorner_record(*, rid: str, when, pdk: Pdk, klt_v: str, response:
     failing = [e["corner"] for e in response["corners"] if not _corner_ok(e)]
     for entry in response["corners"]:
         status = entry.get("timing_status")
-        setup, hold = entry["worst_slack_ns"], entry["worst_hold_slack_ns"]
+        setup, hold = entry.get("worst_slack_ns"), entry.get("worst_hold_slack_ns")
         ok = _corner_ok(entry)
         rows.append(
-            f"| `{entry['corner']}` | {status} | {setup:+.4f} | {hold:+.4f} | "
+            f"| `{entry['corner']}` | {status} | {fmt_slack(setup)} | {fmt_slack(hold)} | "
             f"{entry['setup_violation_count']} / {entry['hold_violation_count']} | {'PASS' if ok else 'FAIL'} |"
         )
     verdict = "FAIL" if failing else "PASS"
@@ -428,12 +412,12 @@ def run_multicorner_mode(*, pdk: Pdk, rid: str, when, write_record: bool) -> int
         sha=sha,
     )
     if write_record:
-        RECORDS_DIR.mkdir(parents=True, exist_ok=True)
         record_path = RECORDS_DIR / f"{rid}.{LIB_TAG}.sta_{TARGET}_multicorner.md"
-        if record_path.exists():
-            print(f"ERROR: record {record_path} already exists -- refusing to overwrite", file=sys.stderr)
+        try:
+            _write_record(record_path, text)
+        except FileExistsError as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
             return 1
-        record_path.write_text(text)
         print(f"Evidence record written to {record_path}")
     bad = [c["corner"] for c in response["corners"] if not _corner_ok(c)]
     if bad:
@@ -470,7 +454,7 @@ def main() -> int:
 
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
 
-    when = synth._dt.datetime.now(synth._dt.timezone.utc)
+    when = _dt.datetime.now(_dt.timezone.utc)
     rid = record_id(REPO_ROOT, when)
 
     if args.multicorner:
@@ -508,24 +492,25 @@ def main() -> int:
         )
 
     if not args.no_record:
-        RECORDS_DIR.mkdir(parents=True, exist_ok=True)
         record_path = RECORDS_DIR / f"{rid}.{LIB_TAG}.sta_{TARGET}.md"
-        if record_path.exists():
-            print(f"ERROR: record {record_path} already exists -- refusing to overwrite", file=sys.stderr)
-            return 1
         sha = git(REPO_ROOT, "rev-parse", "HEAD") or "unknown"
         dirty = working_tree_dirty(REPO_ROOT, OWN_OUTPUT_PREFIXES)
-        record_path.write_text(
-            render_record(
-                rid=rid,
-                when=when,
-                pdk=pdk,
-                klt_v=klt_version(REPO_ROOT),
-                results=results,
-                dirty=dirty,
-                sha=sha,
+        try:
+            _write_record(
+                record_path,
+                render_record(
+                    rid=rid,
+                    when=when,
+                    pdk=pdk,
+                    klt_v=klt_version(REPO_ROOT),
+                    results=results,
+                    dirty=dirty,
+                    sha=sha,
+                ),
             )
-        )
+        except FileExistsError as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
+            return 1
         print(f"Evidence record written to {record_path}")
 
     bad = [r for r in results if not (r.setup_pass and r.hold_pass)]

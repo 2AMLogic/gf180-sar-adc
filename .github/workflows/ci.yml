@@ -16,14 +16,17 @@
 #                             -s sim/tests -t sim/tests`)
 #       -> RUNS HERE, on every push and pull request. The script's own banner
 #          calls stage 1 "no PDK required"; it is the headless half of the
-#          acceptance test. One test in this discovery,
+#          acceptance test. sim/tests/test_notched_guard_ring.py skips here
+#          because the KLayout Python package is absent. The `klt-layout` job
+#          in nightly-pdk.yml requires the full guard-ring module to pass.
 #          sim/tests/test_sar_ctrl_gate_netlist.py (issue #272's SAR-sequencer
-#          gate-netlist drift check), SKIPS itself here rather than running:
+#          gate-netlist drift check) also skips here:
 #          it needs `klt`+`yosys`+the PDK, none of which this job installs.
 #          It runs for real wherever those are present -- a contributor's
 #          machine today, and this same discovery command in nightly-pdk.yml
 #          once the synthesis klt/yosys pin is CI-installable (the layout/
-#          runners below are already nightly: the `klt-layout` job).
+#          runners below are already nightly: the `klt-layout` job, plus
+#          `klt-parasitics` for the one runner that needs the PDK).
 #
 #   sim/selftest.sh stage 2  (`run_corners.py --check-env`)
 #       -> NOT HERE, but covered: runs in nightly-pdk.yml, which installs the
@@ -120,6 +123,23 @@
 #       -> RUNS HERE, on every push and pull request, for exactly the reason the
 #          ERC --verify lane above does.
 #
+#   layout/adc-top/parasitics/run_extract_parasitics.py
+#                                     (parasitic extraction, issue #17 Scope
+#                                     item 1: `klt extract --parasitics` on the
+#                                     adc-top blocks and leaf cells, every
+#                                     summary asserted against
+#                                     layout/adc-top/parasitics/cells.json)
+#       -> EXCLUDED from execution on the PR path, same reason as the runners
+#          above -- and, unlike them, it cannot run PDK-free either, so it is
+#          not in the PDK-free `klt-layout` job: even under `--check` it calls
+#          `klt pdk find --pdk gf180mcuD` to bind every extracted MOS device
+#          to the real PDK subcircuit, and that exits 1 when gf180mcuD is
+#          absent at the pinned open_pdks hash (measured). It runs nightly in
+#          nightly-pdk.yml's own `klt-parasitics` job instead, which restores
+#          the same cached gf180mcuD PDK as `selftest` and runs `--check`
+#          under the pinned klt. Byte-compiled here via the "python syntax"
+#          step.
+#
 #   signoff/run_signoff.py --check   (T1 verdict freshness: re-derives every
 #                                     input behind the committed
 #                                     `klt signoff --manifest` report -- cited
@@ -179,6 +199,49 @@
 #          pushed commit's first parent). Stdlib-only, no PDK. Needs full
 #          history, hence `fetch-depth: 0` on checkout. Escape hatch:
 #          sim/tools/append_only_allowlist.txt (justification mandatory).
+#
+#   sim/tools/check_lvs_request_invocations.py  (LVS request-document
+#                                      provenance, issue #804: every committed
+#                                      `*.lvs.json` request document's
+#                                      `_comment` must document a `klt lvs`
+#                                      invocation that resolves to that same
+#                                      file, and every committed `*.ref.spice`
+#                                      header must name its sibling request
+#                                      document, so a copy-pasted re-run
+#                                      re-runs THAT request -- not, as the
+#                                      candidate generators once emitted, the
+#                                      production one)
+#       -> RUNS HERE, on every push and pull request. Stdlib-only, no PDK.
+#          `klt lvs --format json` output reports share the *.lvs.json suffix
+#          but carry report-only keys (`schema_version`/`status`/`engine`);
+#          they are skipped, while a *.lvs.json that is neither request nor
+#          recognizable report fails.
+#
+#   scripts/check_bash32_case_modifiers.py  (Bash 3.2 portability guard for
+#                                      the installed Loom scripts, issue #1116:
+#                                      fails when an executed line of any
+#                                      `*.sh` under `.loom/scripts/` carries a
+#                                      Bash 4+ case modifier -- `${var,,}` /
+#                                      `${var^^}`, the single-letter
+#                                      `${var,}` / `${var^}`, the
+#                                      pattern-selecting `${var^^[aeiou]}` /
+#                                      `${var,,[a-z]}`, or the indirect
+#                                      `${!ref,,}` (issue #1164) -- so neither
+#                                      an edit to a pinned script nor a resync
+#                                      that brings in a new `defaults/scripts/`
+#                                      file reintroduces one unnoticed)
+#       -> RUNS HERE, on every push and pull request, as `check:bash32` in
+#          package.json's `check:ci`. Stdlib-only, no PDK. Loom's installed
+#          scripts target stock macOS `/bin/bash` 3.2 (which
+#          `#!/usr/bin/env bash` resolves to there), where each of those
+#          expansions is a `bad substitution` that aborts the script at that
+#          line. `bash -n` cannot see it: a Bash 4+ shell parses the
+#          expansion as valid syntax. Comment lines and an escaped `\$` are
+#          skipped; everything else fails closed -- exit 1 on any hit, exit 2
+#          when the tree cannot be scanned, never a vacuous pass. This
+#          repo's pinned, tr-based rewrites of the three sites Loom v0.20.59
+#          shipped (`.loom/resync-ignore`) keep the tree clean today.
+#          Negative control: sim/tests/test_check_bash32_case_modifiers.py.
 #
 # Nothing here installs ngspice, xschem, or the gf180mcu PDK. Keep it that way:
 # if a check needs the PDK it belongs in nightly-pdk.yml, listed above with a

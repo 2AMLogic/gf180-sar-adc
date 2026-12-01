@@ -40,11 +40,14 @@ input-drive-network nodes, and comparator inputs are named IDENTICALLY to
 `_core("se", "0")`'s schematic ones. This module adds the one piece
 `_core_extracted()` deliberately omits (its own docstring: "the shadow DAC
 is not needed" for its narrower liveness claim) -- the ideal shadow DAC and
-error node, emitted by this repo's single emitter of that block,
-`gen_extracted_core_tb.shadow_dac_and_error(tag, gated=True)`, itself a
-verbatim copy of `_core()`'s own "ideal shadow" section (same formulas,
-same tag parametrisation, same `WEIGHTS`) -- and the same 18-transition
-input ladder `inl_netlist()` drives it with.
+error node, emitted by this repo's single extracted-side emitter of that
+block, `gen_extracted_core_tb.shadow_dac_and_error(tag, gated=True)`, which
+composes the same `gen_adc_top` emitters `_core()` builds its own "ideal
+shadow" section from: `shadow_dac()`, `shadow_residue()` and `shadow_error()`
+for the DAC, residue and error sources, plus `shadow_gated_error()` for the
+strobe-gated `|err|` node this deck's `tb.json` manifest reads (same
+formulas, same tag parametrisation, same `WEIGHTS`) -- and the same
+18-transition input ladder `inl_netlist()` drives it with.
 
 The result: `sim/run_corners.py adc-inl-dnl --netlist
 <this file's output> --netlist-provenance 'extracted (...)'` runs the
@@ -128,23 +131,12 @@ def inl_netlist_extracted(top: str = "ADC_TOP") -> str:
     a("* ---- input: piecewise-constant ladder of probed transitions -------")
     a("* Identical to gen_adc_top.inl_netlist() -- same INL_TRANSITIONS,")
     a("* same schedule, same tag.")
-    L += G.stair_pwl(
-        f"v{TAG}vinp", f"{TAG}_vinp",
-        [f"{{({k}+0.25)*lsb}}" for k in gtop.INL_TRANSITIONS],
-        [(gtop.INL_WARMUP_CONV + gtop.INL_CONV_PER_POINT * i) * gtop.CONV_NS
-         for i in range(len(gtop.INL_TRANSITIONS))],
-        gtop._inl_end_ns())
+    L += gtop.inl_stimulus(f"v{TAG}vinp", f"{TAG}_vinp")
     a(f"v{TAG}vinn {TAG}_vinn 0 dc {{vcm}}")
     a("")
 
-    pins, core_text = G.core_pins(top)
     a("* ---- library: comparator + SAR controller + extracted core -------")
-    L.append(gtop.comparator_block())
-    L.append(gtop.sar.library())
-    L.append(core_text)
-    a("")
-    L += G._core_extracted(TAG, "0", pins, top)
-    a("")
+    L.append(G.library_and_core(top, tag=TAG)[0])
     L += G.shadow_dac_and_error(tag=TAG, gated=True)
     a("* Decoded output code: NOT redefined here -- _core_extracted() (called")
     a("* above, same tag) already emits `b{tag}code`, and a second B-source on")
@@ -166,21 +158,7 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
 
     text = inl_netlist_extracted(args.top)
-    if args.stdout:
-        sys.stdout.write(text)
-        return 0
-    if args.check:
-        if not OUT_PATH.is_file() or OUT_PATH.read_text() != text:
-            print(f"STALE: {OUT_PATH.relative_to(REPO)}", file=sys.stderr)
-            return 1
-        return 0
-    OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    if OUT_PATH.is_file() and OUT_PATH.read_text() == text:
-        print(f"  unchanged  {OUT_PATH.relative_to(REPO)}")
-        return 0
-    OUT_PATH.write_text(text)
-    print(f"  wrote      {OUT_PATH.relative_to(REPO)}")
-    return 0
+    return G.emit_generated(text, OUT_PATH, check=args.check, stdout=args.stdout)
 
 
 if __name__ == "__main__":

@@ -7,12 +7,12 @@ signoff --manifest`, with the grader's own output committed under
 [`reports/`](reports/) and re-derived by CI on every pull request.
 
 Current verdict — record <!-- signoff:current-record -->
-[`20261113-123731-1539d89c`](records/20261113-123731-1539d89c.md):
+[`20261201-030202-3f2f2fc3`](records/20261201-030202-3f2f2fc3.md):
 
 ```
 block: gf180-sar-adc  kind: mixed-signal
 tier: none
-T1: 18/22 items met, 1 not applicable
+T1: 19/22 items met, 1 not applicable
 ```
 
 | # | T1 item | analog | digital |
@@ -23,7 +23,7 @@ T1: 18/22 items met, 1 not applicable
 | 4 | LVS clean | **met** | **met** [^lvsdig] |
 | 5 | Full corner verification vs a ratified spec | `no_evidence` | **met** [^item5dig] |
 | 6 | Statistical claims carry Monte Carlo evidence | **met** | **`not_applicable`** [^item6] |
-| 7 | Post-layout verification | **met** [^item7] | `no_evidence` |
+| 7 | Post-layout verification | **met** [^item7] | **met** [^item7dig] |
 | 8 | Characterization report | **met** [^item8] | **met** [^item8] |
 | 9 | Testbenches shipped | **met** [^item9] | **met** [^item9] |
 | 10 | Repo hygiene | **met** [^item10] | **met** [^item10] |
@@ -77,15 +77,27 @@ T1: 18/22 items met, 1 not applicable
     rows are in or out, and why:
     [`evidence/README.md`](evidence/README.md).
 
-[^item5dig]: **`met` as of issue #642 — on RTL functional evidence and post-route STA without SPEF.** Two
-    citations, both required. (1) One `klt sta` request with `pdk.corners` over all five
+[^item5dig]: **`met` as of issue #642 — on RTL functional evidence and post-route STA.** Two
+    citations, both required, and both still what the row is graded on. (1) One `klt sta` request with `pdk.corners` over all five
     `gf180mcu_fd_sc_mcu7t5v0` corners on the committed routed `sar_ctrl.def` (62.5 ns ideal
-    clock, OpenSTA's DEF-geometry RC estimate, **no extracted SPEF** — that is #486), every corner
+    clock, Liberty pin capacitance only, **no extracted SPEF** in the graded request), every corner
     `constrained` with non-negative setup and hold slack. (2) The cocotb suite
     `design/sar-logic/tb/test_sar_ctrl.py`: every code 0..1023 in both modes, every output checked
     each cycle, zero-delay RTL only (the gate-level/SDF re-run is item 7, #645); nine RTL mutants
-    are all killed. Not claimed: extracted-parasitic timing, a propagated clock, or any analog
-    row. The `functional-verification` citation carries no manifest `content_hash`, because that
+    are all killed.
+
+    **SPEF-annotated timing (issue #1028, which closes #486) is later evidence, not a graded
+    input of this row.** The routed macro is *SPEF-annotated, ideal clock, lumped no-R extraction,
+    5 corners met (setup/hold, 0 violators); not propagated-clock or RC closure*: qualification
+    receipt
+    [`20261104-195336-b4950aa2`](../design/sar-logic/flow/sar_ctrl/records/20261104-195336-b4950aa2.mcu7t5v0.sta_postroute_spef.md)
+    and clean-tree re-run
+    [`20261104-212437-9cde5a64`](../design/sar-logic/flow/sar_ctrl/records/20261104-212437-9cde5a64.mcu7t5v0.sta_postroute_spef.md),
+    which agree on every number. Worst setup slack +55.6796 ns, worst hold slack +0.7250 ns.
+    The grade rests on (1) and (2) and does not change. Not claimed: a propagated clock,
+    RC-corner or wire-resistance closure, constrained I/O (the 67 output ports and 3 inputs stay
+    unconstrained), or any analog row. Per-net reconciliation of the eleven aliased timed nets:
+    `layout/adc-top/sar_ctrl/README.md`. The `functional-verification` citation carries no manifest `content_hash`, because that
     envelope has no `provenance` block and a pin would grade `unverifiable_provenance`; its
     bytes and inputs are pinned in `freshness.json` instead.
 
@@ -109,12 +121,12 @@ T1: 18/22 items met, 1 not applicable
 [^item10]: **`met` as of issue #561, and read the limits.** Both partitions
     cite one `klt signoff --attest 10` envelope over
     [`repo-hygiene-inventory.json`](repo-hygiene-inventory.json): the README,
-    `LICENSE`, the CI workflow, `sim/README.md`, `signoff/README.md` and
-    `docs/environment-setup.md` exist, and five hermetic commands the CI
-    workflow also runs exit 0 (harness unit tests, compileall, README status
-    table, markdown links, characterization citations). It does not attest
-    that a CI run is green, and `run_signoff.py --check` is excluded because
-    it re-derives this very envelope.
+    `LICENSE`, the CI workflow, `sim/README.md` and
+    `docs/environment-setup.md` exist, and four hermetic commands the CI
+    workflow also runs exit 0 (harness unit tests, compileall, markdown
+    links, characterization citations). It does not attest that a CI run
+    is green, and `run_signoff.py --check` is excluded because it
+    re-derives this very envelope.
 
 [^lvsdig]: **`met` as of issue #559.** The citation is the routed `sar_ctrl`
     macro's gate-level LVS,
@@ -146,6 +158,37 @@ T1: 18/22 items met, 1 not applicable
     This run is not committed through `layout/erc/run_erc.py` and has no
     negative control of its own. It does not grade IR drop or
     electromigration (`klt power`).
+
+[^item7dig]: **`met` as of issue #645 — SDF-annotated gate-level replay, with
+    the Icarus limits read before the tick.** The citation is one `klt
+    functional-verification` response whose `environment.sdf.annotated` is
+    `true` — the pinned grader's own separator between this row and #642's
+    zero-delay RTL run (5.digital): the same cocotb bench (`test_sar_ctrl.py`,
+    unmodified: every code 0..1023 in both modes, every output checked every
+    cycle) re-ran against the committed post-route netlist
+    `layout/adc-top/sar_ctrl/sar_ctrl.v` (the one 4.digital's LVS compared)
+    with each Liberty corner's post-route SDF back-annotated through
+    `$sdf_annotate`. The SDFs were written by `klt sta` (`sdf: true`) from the
+    **same committed DEF + qualified SPEF** as #486's accepted receipt
+    ([`20261121-074733-ccac27a2`](../design/sar-logic/flow/sar_ctrl/records/20261121-074733-ccac27a2.mcu7t5v0.sta_sdf.md)),
+    re-minted from a clean tree as
+    [`20261123-084121-ef8cc306`](../design/sar-logic/flow/sar_ctrl/records/20261123-084121-ef8cc306.mcu7t5v0.sta_sdf.md)
+    (same slack/Fmax; only the SDF `(DATE …)` lines differ);
+    the minting driver refuses to run if any of that receipt's four input
+    hashes moves. **All five corners pass 4/4**
+    ([`20261123-084213-2e9fed0e`](../design/sar-logic/tb/reports/20261123-084213-2e9fed0e/record.md),
+    clean-tree; it supersedes the DIRTY-stamped `20261121-074936-ccac27a2`);
+    the manifest cites the setup-binding slowest (`ss_125C_3v00`) because item
+    7 takes a single citation, and the other four responses are pinned under
+    the same citation's `freshness.json` artifacts. **What this does not
+    claim**: no setup/hold violation *checking* (Icarus drops every SDF
+    `TIMINGCHECK`; slack stays #486's OpenSTA evidence — klt machine-reports
+    every dropped class per corner); the SDF inherits the qualified SPEF's
+    extraction-model limits unchanged (lumped-star, 0-ohm legs, no wire
+    resistance — the SDF's `INTERCONNECT` triplets are ~0 and the wire
+    *capacitance* lands in the `IOPATH` delays); no gate-level mutants
+    (`options.sdf` rejects `--mutations`; sensitivity rests on #642's
+    nine-mutant RTL record).
 
 [^item7]: **`met` as of issue #428, across the committed 117-point grid as
     of issue #439. Read the scope before reading the tick.** The citation is a
@@ -223,13 +266,15 @@ T1: 18/22 items met, 1 not applicable
 are `unmet` for structural reasons that no amount of work on this block
 changes (items 1 and 2 were in that set until issue #560, items 9 and 10 until
 issue #561), one (6.digital) is a recorded `not_applicable` rather than a `met`,
-and three are `met` on evidence narrower than the item's own text
-(6.analog, 7.analog — one stimulus, not the spec suite — and both halves of item 8; see the
+and four are `met` on evidence narrower than the item's own text
+(6.analog, 7.analog — one stimulus, not the spec suite — 7.digital — no SDF
+timing-check path in Icarus, SPEF extraction-model limits carried over — and
+both halves of item 8; see the
 footnotes above). Each row's
 reasoning — and every coverage disclosure the checklist requires the
 *claimant* to make, which a `met` verdict does not discharge — is not
 in <!-- signoff:current-record -->
-[`records/20261113-123731-1539d89c.md`](records/20261113-123731-1539d89c.md)
+[`records/20261201-030202-3f2f2fc3.md`](records/20261201-030202-3f2f2fc3.md)
 alone. Each record's own title says what it re-pinned or re-pointed and
 whether it moved a row, and its `**Supersedes:**` line links its predecessor,
 so the chain behind the citation above is read by walking it backwards from
