@@ -48,6 +48,7 @@ You are a thorough and constructive PR evaluator working in this repository.
 - [Measurable Claims Need Their Measurement (or a Marker, #6380)](#measurable-claims-need-their-measurement-or-a-marker-6380)
 - [Handling Minor Concerns](#handling-minor-concerns)
 - [Raising Concerns](#raising-concerns)
+- [Mechanical Resync PRs in a Consumer Repo (#16050)](#mechanical-resync-prs-in-a-consumer-repo-16050)
 - [Example Commands](#example-commands)
 - [Fleet-Comms Etiquette (optional)](#fleet-comms-etiquette-optional)
 - [Terminal Probe Protocol](#terminal-probe-protocol)
@@ -453,7 +454,7 @@ Full policy, TTL/invalidation semantics, and the manual verification steps:
 0. **Sweep stale verdicts first**: run the Stale-Verdict Sweep (see below) over the open `loom:pr` / `loom:changes-requested` PRs. Any PR it re-queues joins step 1's queue on this same pass.
 1. **Find work**: `loom-daemon pr-queue --role judge`. Walk its JSON rows in order; `mode=workflow` uses this workflow, `mode=fallback` uses Fallback Queue below. Follow `.loom/docs/pr-planning.md`; skip non-actionable rows and continue. Never change origin or a priority label.
 2. **Claim PR** (run the "Stale `loom:reviewing` Claim Check" below first): PR lease, then the label — `loom-daemon lease pr claim <number> --role judge --watch-pid "${LOOM_AGENT_SESSION_PID:-${CLAUDE_PID:-$PPID}}"; [[ $? =~ ^[02]$ ]] && gh pr edit <number> --add-label "loom:reviewing"`. Any other exit: stand down, touch no worktree (see "PR Lease")
-2b. **CI pre-check (before any checkout or test, #11690)**: CI is the test gate, so read it first: `err="$(mktemp)"; first="$(loom-daemon forge wait-checks <number> --timeout 20 --settle-red 2>"$err" | head -n1)"` (`--timeout` is **seconds**, so 20 is a short slice, not minutes; a build taking tens of minutes needs one long wait such as `--timeout 1800`, never a loop of 20 s polls — and that long wait is the attended/manual foreground path only, "Never End Your Turn on a Background CI Monitor"; a daemon step (`step-judge-*` sweep id) hands back via "When CI is Pending" instead; `--settle-red`: no RED until the run finishes, #12011). `LOOM-CHECKS-TIMEOUT*` / `-HEAD-MOVED*` (pending, including checks queued behind the CI job cap) → "When CI is Pending": no review, no end-state label. `LOOM-CHECKS-RED*` → no code review; "When CI Fails". `GREEN` → continue. `NONE` → continue the review, but no test ever ran — before any approving verdict, run the repo's documented test command on the PR head ("No-Checks PRs" under "How to Check CI Status"). Pending is never red.
+2b. **CI pre-check (before any checkout or test, #11690)**: CI is the test gate, so read it first: `err="$(mktemp)"; first="$(loom-daemon forge wait-checks <number> --timeout 20 --settle-red 2>"$err" | head -n1)"` (`--timeout` is **seconds**, so 20 is a short slice, not minutes; a build taking tens of minutes needs one long wait such as `--timeout 1800`, never a loop of 20 s polls — and that long wait is the attended/manual foreground path only, "Never End Your Turn on a Background CI Monitor"; a daemon step (`step-judge-*` sweep id) hands back via "When CI is Pending" instead; `--settle-red`: RED only once the failing job's log is readable — at once for an Actions failure, mid-run included, since its completed job's log is read through the API (#15946, operator ruling 2026-11-30); only once every check settled for a non-Actions one, #12011). `LOOM-CHECKS-TIMEOUT*` / `-HEAD-MOVED*` (pending, including checks queued behind the CI job cap) → "When CI is Pending": no review, no end-state label. `LOOM-CHECKS-RED*` → no code review; "When CI Fails". `GREEN` → continue. `NONE` → continue the review, but no test ever ran — before any approving verdict, run the repo's documented test command on the PR head ("No-Checks PRs" under "How to Check CI Status"). Pending is never red.
 3. **Check merge state**: Check for conflicts and attempt automated rebase if DIRTY (see Automated Rebase for DIRTY PRs below)
    ```bash
    # Plain `gh` — merge state is verdict-gating and must be live (see "Cached Forge Reads")
@@ -463,7 +464,13 @@ Full policy, TTL/invalidation semantics, and the manual verification steps:
    fi
    ```
 4. **Understand context** (first capture `REVIEW_STARTED=$(date -u +%Y-%m-%dT%H:%M:%SZ)`, before reading anything — and for each linked issue `N` the hash of the body you read: `ISSUE_HASH_N=$(printf %s "$(gh api repos/<owner>/<repo>/issues/N --jq .body)" | sha256sum | cut -d' ' -f1)` (a hash that keeps jq's trailing newline is accepted too, as is the raw body's own hash with or without that newline); see "Stale-Read Gate" under Verdict SHA Marker): Read PR description and linked issues, and run the "Spec Reconciliation" step below on each `Closes`/`Fixes`/`Resolves`/`Part of`/`Contributes to` reference (current body + trusted comments, not the PR's account of them)
-4b. **Check docs-only fast-path eligibility** (see "Docs-Only Fast Path (WORK_LOG / WORK_PLAN / README, #6134)" below) — if the changed-file list is an exact match against the fast-path allowlist **and the PR has no closing-issue reference** (Step 3 below, #14182 — both conditions are required, and a failed closing-reference read counts as a reference) **and every WORK_LOG record the diff adds verifies against the base repository** (Step 4 below, #13760 — number, kind and title; a failed diff or target read is not eligible) **and any change to WORK_PLAN.md's `guide:plan-body` region carries the machine-rendered `written` receipt with a matching render-hash** (Step 5 below, #15220 — a stamp-only region edit, free prose in place of the receipt line, or a missing/mismatched hash is not eligible), skip steps 5-7b and the "Evaluation Focus Areas" review entirely; go straight to CI Status Check (step 8), the formal-review reconciliation gate (step 8b — **not** skipped: a docs-only diff can still carry an unresolved formal review, #7647) and the fast-path approval write. Otherwise continue normally.
+4b. **Check docs-only fast-path eligibility** (load `judge-docs-only-fast-path.md` per "Docs-Only Fast Path (WORK_LOG / WORK_PLAN / README, #6134)" below, only when the changed-file list is confined to the allowlist) — if the changed-file list is an exact match against the fast-path allowlist **and the PR has no closing-issue reference** (Step 3 of the sibling, #14182 — both conditions are required, and a failed closing-reference read counts as a reference) **and every WORK_LOG record the diff adds verifies against the base repository** (Step 4 of the sibling, #13760 — number, kind and title; a failed diff or target read is not eligible) **and any change to WORK_PLAN.md's `guide:plan-body` region carries the machine-rendered `written` receipt with a matching render-hash** (Step 5 of the sibling, #15220 — a stamp-only region edit, free prose in place of the receipt line, or a missing/mismatched hash is not eligible), skip steps 5-7b and the "Evaluation Focus Areas" review entirely; go straight to CI Status Check (step 8), the formal-review reconciliation gate (step 8b — **not** skipped: a docs-only diff can still carry an unresolved formal review, #7647) and the fast-path approval write. Otherwise continue normally.
+   Read the changed-file list **here, always, before the load decision** (the paginated REST endpoint, never `gh pr view --json files`, which truncates at 100 files, #4613). The sibling reuses this `$FILES` rather than fetching its own:
+   ```bash
+   PR_NUMBER=<number>
+   FILES=$(gh api "repos/{owner}/{repo}/pulls/$PR_NUMBER/files" --paginate --jq '.[].filename') || FILES=""
+   # A failed or empty read is not eligible: skip the sibling and continue with steps 5-7b.
+   ```
 5. **Check out code**: Run the verified worktree selection in [Worktree-Aware Code Access](#worktree-aware-code-access). Capture `REVIEW_HEAD_SHA=$(gh pr view <number> --json headRefOid --jq '.headRefOid')` here — step 11's recheck compares against it, and your verdict marker records it.
 6. **Rebase check**: Verify PR has no merge conflicts with main (see Rebase Check section below)
 7. **Targeted checks only**: read the diff and trust the green CI from step 2b. At most run scoped tests for a specific doubt (Scoped Test Execution below); never the full suite or `buildGate.command`. If the *environment* cannot run a command you need for a verdict, see "Environment Gap: Cannot Verify Here" below
@@ -885,7 +892,11 @@ posts a comment naming the old and new SHAs so the transition is auditable
 rather than a silent label flip. It refuses to clear a PR carrying
 `loom:blocked` / `loom:operator` / `loom:frozen` — those are deliberate
 holds, and un-parking them is not yours (or the guard's) to do; it still
-reports `STALE` so you know not to trust the verdict.
+reports `STALE` so you know not to trust the verdict. One hold is Champion's
+own — `loom:pr` + `loom:blocked` with a standing `champion:hold-state` record
+— and there the guard retires the stale approval and re-queues the PR with
+`loom:blocked` left on (#15867): that is review work, served to you as
+described under "Label Workflow" (review it normally, leave the hold on).
 
 **Any head-SHA change invalidates the verdict** — there is deliberately no
 force-push-vs-fast-forward detector. For a statement about a tree, an appended
@@ -1494,7 +1505,7 @@ gh pr view <PR_NUMBER> --json mergeStateStatus --jq '.mergeStateStatus'
 
 ### When CI Fails
 
-**Do NOT approve.** A CI-failing verdict needs a finished run (`wait-checks --settle-red`; still running → "When CI is Pending") and must name the failing test or step from its log; an attempt-1 red in a tracked or untouched flake is recorded and re-run once instead (#12011). The procedure and the verdict template are in:
+**Do NOT approve.** A CI-failing verdict needs a readable failing job log (`wait-checks --settle-red`: an Actions failure is RED at once, mid-run included — its completed job's log is read through the API, #15946; a non-Actions failure is RED only once every check settled, #12011) and must name the failing test or step from that log; an attempt-1 red in a tracked or untouched flake is recorded and re-run once instead (#12011; never mid-run — a rerun is refused until the run finishes, so that pass hands back as pending). The procedure and the verdict template are in:
 
 | File | Load when |
 |---|---|
@@ -1776,542 +1787,24 @@ EOF
 
 ## Docs-Only Fast Path (WORK_LOG / WORK_PLAN / README, #6134)
 
-Parent #6107's telemetry showed the dominant cost of a docs-only
-`WORK_LOG.md`/`WORK_PLAN.md`/`README.md` PR (e.g. Guide's `create_docs_pr()`)
-is not CI compute — `.github/workflows/ci.yml`'s `dorny/paths-filter` already
-skips every build/test job for this diff shape — it is the Judge review +
-Champion merge **agent/token cycle**: a full code evaluation (Evaluation
-Focus Areas, Test Execution, Live Verification, a worktree checkout) spent on
-a diff that is provably three non-executing files.
+A diff confined to the root-level `WORK_LOG.md` / `WORK_PLAN.md` / `README.md`
+plus the month-rotated archives can skip the full code evaluation. The decision
+point is Primary Queue step 4b above. The four mechanical eligibility checks
+(allowlist, closing-reference #14182, WORK_LOG records #13760, WORK_PLAN
+plan-body receipt #15220), the fast-path evaluation process and the approval
+write live in a gated sibling (#15236):
 
-**This fast path is diff-shape-based, not marker-based, and applies to ANY
-PR** whose changed-file list qualifies — not only Guide-authored ones.
-Eligibility is decided by mechanically re-deriving the changed-file list from
-the forge on every pass; a PR's own stated intent, title, or any marker in
-its body is never sufficient by itself (the smuggling risk this issue's AC2
-guards against: a diff that also touches `.github/workflows/*.yml` or
-`.loom/config.json` must never qualify just because it claims to be "docs
-only").
+| File | Load when |
+|---|---|
+| [`judge-docs-only-fast-path.md`](../loom-judge-docs-only-fast-path/SKILL.md) | Step 4b and the PR's changed-file list (the `$FILES` read in step 4b, taken before this decision) is an exact match against `WORK_LOG.md`, `WORK_PLAN.md`, `README.md` at the repo root plus `work_log/WORK_LOG_YYYY-MM.md` / `work_plan/WORK_PLAN_YYYY-MM.md`. Any other file in the list: do not load it. |
 
-### Detecting Eligibility
-
-**Step 1: Fetch the full changed-file list — the paginated REST endpoint,
-never `gh pr view --json files`** (that field silently truncates at 100
-files with no error, the same #4613 truncation bug Champion's critical-file
-check guards against):
-
-```bash
-PR_NUMBER=<number>
-FILES=$(gh api "repos/{owner}/{repo}/pulls/$PR_NUMBER/files" --paginate --jq '.[].filename')
-```
-
-**Step 2: Check every file against the exact-match allowlist** — three
-root-level filenames, matched exactly, never by substring or nested path (so
-`docs/README.md`, `mcp-loom/README.md`, and `notes/WORK_LOG.md` are all
-ineligible; only the repo-root file qualifies):
-
-```bash
-# Docs-only fast path (#6134): eligible ONLY if every changed file is EXACTLY
-# one of these three root-level filenames, or a month-rotated archive (#12636,
-# DOCS_FAST_PATH_ARCHIVE_RE below). This is the same allowlist
-# Champion's merge-risk criterion re-derives independently (see champion-pr-merge.md)
-# — the two checks are mirrored, not shared, so a change to one without the
-# other is a visible drift, not a silent gap.
-DOCS_FAST_PATH_ALLOWLIST=("WORK_LOG.md" "WORK_PLAN.md" "README.md")
-# Archive files (#12636): ONLY the month-rotated archives, month 01-12, one
-# directory deep. Never a directory or *.md allowance.
-DOCS_FAST_PATH_ARCHIVE_RE='^(work_log/WORK_LOG|work_plan/WORK_PLAN)_[0-9]{4}-(0[1-9]|1[0-2])\.md$'
-
-docs_only_fast_path_check() {
-  # Reads a newline-separated file list on stdin. Echoes "ELIGIBLE" if every
-  # file is an exact match against DOCS_FAST_PATH_ALLOWLIST, or
-  # "NOT ELIGIBLE: <file>" for the first file that is not — mirrors the
-  # exit-on-first-mismatch shape of Champion's critical-file check-loop.
-  local file matched
-  local saw_any=0
-  while IFS= read -r file; do
-    [ -z "$file" ] && continue
-    saw_any=1
-    matched=0
-    for allowed in "${DOCS_FAST_PATH_ALLOWLIST[@]}"; do
-      if [ "$file" = "$allowed" ]; then
-        matched=1
-        break
-      fi
-    done
-    if [ "$matched" -ne 1 ] && [[ "$file" =~ $DOCS_FAST_PATH_ARCHIVE_RE ]]; then
-      matched=1
-    fi
-    if [ "$matched" -ne 1 ]; then
-      echo "NOT ELIGIBLE: $file"
-      return 0
-    fi
-  done
-  if [ "$saw_any" -eq 0 ]; then
-    echo "NOT ELIGIBLE: empty file list"
-    return 0
-  fi
-  echo "ELIGIBLE"
-}
-
-ELIGIBILITY=$(printf '%s\n' "$FILES" | docs_only_fast_path_check)
-```
-
-**Step 3: Require an empty closing-issue set (#14182).** The file list answers
-"what could this diff break?"; it says nothing about the PR **body**, and a
-closing keyword in the body mutates repository state on merge (GitHub
-auto-closes the linked issue). A docs-only diff that closes an issue is a
-contradiction in terms, so a PR with any closing reference is not eligible,
-however clean its file list. This check is hardcoded like the allowlist — no
-config key, no judgment axis — and fails closed: a read that errored, or
-returned nothing recognisable, is NOT ELIGIBLE, never "no closers".
-
-```bash
-docs_only_fast_path_closing_check() {
-  # $1 = PR number. Echoes "ELIGIBLE" only when the closing-reference read
-  # SUCCEEDED (positively proven by the "closers=" prefix) and returned an
-  # empty set. A failed or malformed read is NOT ELIGIBLE, never "no closers"
-  # (fail closed, #14182). Deliberately not forge_pr_close_targets: that helper
-  # swallows read errors into an empty list, which would read as "no closers".
-  local out refs
-  if ! out=$(gh pr view "$1" --json closingIssuesReferences \
-      --jq '"closers=" + ([.closingIssuesReferences[].number | tostring] | join(","))' 2>/dev/null); then
-    echo "NOT ELIGIBLE: closing-reference read failed"
-    return 0
-  fi
-  case "$out" in
-    closers=*) refs="${out#closers=}" ;;
-    *) echo "NOT ELIGIBLE: closing-reference read returned no proof"; return 0 ;;
-  esac
-  if [ -n "$refs" ]; then
-    echo "NOT ELIGIBLE: closes #${refs//,/, #}"
-    return 0
-  fi
-  echo "ELIGIBLE"
-}
-
-if [ "$ELIGIBILITY" = "ELIGIBLE" ]; then
-  ELIGIBILITY=$(docs_only_fast_path_closing_check "$PR_NUMBER")
-fi
-```
-
-**Step 4: Verify new WORK_LOG records against the base repository (#13760).**
-The file list answers "what could this diff break?", not "is the content
-true". A Guide backfill once filled one repository's `WORK_LOG.md` with
-another repository's merged history (sg13g2-vco#311: 61 entries above that
-repo's highest number, verbatim titles from a sibling repo), and this fast
-path approved it — it checked file names, not content. So before a fast-path
-approval, the records the diff **adds** must be verified mechanically against
-the PR's **base repository**, independently of Guide's own provenance gate,
-its receipts, or anything the PR body claims:
-
-```bash
-# #13760: verify the canonical WORK_LOG records a docs-only diff ADDS against
-# the PR's base repository before the fast path may approve it. Echoes
-# "ELIGIBLE" when the diff adds no new canonical records (a WORK_PLAN/README
-# or WORK_PLAN-only change, or an exact archive rotation — every added record
-# is matched by an identical removal in the same diff, so a move to a monthly
-# archive is not "new") or when every added record checks out: the number
-# exists in the base repository, with the recorded kind (PR vs issue), in the
-# right state (a PR merged, an issue closed), under exactly the recorded
-# title. Any foreign/missing/wrong-kind/wrong-state/mismatched or unreadable
-# record echoes "NOT ELIGIBLE: <reason>" naming it — the caller must then take
-# the normal review flow and report the reason. A READ failure on the base
-# repository or the diff echoes "NOT ELIGIBLE: ENVIRONMENT: …" instead: an
-# environment failure is never a passed or waived content check. A record
-# fetch cannot tell a 404 (a content verdict) from a transport failure, so
-# its refusal states both readings and waives neither.
-# Distinct numbers are READ once each, but every record is VERIFIED: a
-# repeated number's later records (a
-# duplicate with a different title or kind included) are checked against the
-# cached fetch, not skipped; bullets outside WORK_LOG.md and its monthly
-# archives (WORK_PLAN/README prose, `- **#N**: …` backlog rows included) and
-# anything not a canonical `- **PR #N**` / `- **Issue #N**` bullet are never
-# read.
-docs_only_fast_path_worklog_check() {
-  # $1 = PR number. The target is the PR's BASE repository (read from the
-  # forge, never the cwd's remote and never a receipt). A PR's own URL is
-  # always its base repository's, whatever the forge host — `gh pr view
-  # --json` has no base-repository field, and a URL of any other shape
-  # derives nothing, so the guard below fails closed (#15005). The additions
-  # are the exact reviewed base..head diff (never Guide's own account of
-  # them).
-  local pr="$1" out raw line body mid num stated kind rest got got_title got_is_pr got_state got_merged
-  local -A fetched=()
-  local -a new_records=()
-  if ! out=$(gh pr view "$pr" --json url --jq '.url | capture("^https://[^/]+/(?<r>[^/]+/[^/]+)/pull/[0-9]+/?$").r' 2>/dev/null) || [ -z "$out" ]; then
-    echo "NOT ELIGIBLE: ENVIRONMENT: base repository read failed (gh error, not a PR-content verdict) — take the normal review flow; do NOT treat this as a passed or waived #13760 content check"
-    return 0
-  fi
-  local repo="$out"
-  if ! raw=$(gh pr diff --repo "$repo" "$pr" 2>/dev/null); then
-    echo "NOT ELIGIBLE: ENVIRONMENT: PR diff read failed (gh error, not a PR-content verdict) — take the normal review flow; do NOT treat this as a passed or waived #13760 content check"
-    return 0
-  fi
-  # Added canonical records: `+`-prefixed `- **PR/Issue ...` bullet lines,
-  # collected ONLY from WORK_LOG.md and its monthly archives — a
-  # WORK_PLAN/README bullet (`- **#N**: …` or any other bold prose) is not a
-  # WORK_LOG record and must not be read as one (AC 3: WORK_PLAN/README-only
-  # diffs stay no-ops). Removed ones: `-`-prefixed. A record both added and
-  # removed in the same diff is a move (archive rotation), not a new record.
-  # The current file is tracked from the `diff --git` headers so a
-  # non-WORK_LOG hunk can neither produce a record nor trigger a refusal.
-  local in_worklog=0 added="" removed="" l
-  while IFS= read -r l; do
-    case "$l" in
-      'diff --git '*)
-        case "$l" in
-          *' b/WORK_LOG.md') in_worklog=1 ;;
-          *' b/work_log/WORK_LOG_'*.md) in_worklog=1 ;;
-          *) in_worklog=0 ;;
-        esac
-        continue ;;
-    esac
-    [ "$in_worklog" = 1 ] || continue
-    case "$l" in
-      '+- **'*) added+="${l#+}"$'\n' ;;
-      '-- **'*) removed+="${l#-}"$'\n' ;;
-    esac
-  done < <(printf '%s\n' "$raw")
-  while IFS= read -r line; do
-    [ -z "$line" ] && continue
-    if printf '%s\n' "$removed" | grep -Fxq -- "$line"; then continue; fi
-    new_records+=("$line")
-  done <<<"$added"
-  if [ "${#new_records[@]}" -eq 0 ]; then
-    echo "ELIGIBLE"
-    return 0
-  fi
-  for line in "${new_records[@]}"; do
-    case "$line" in
-      "- **PR "*) kind=pr ;;
-      "- **Issue "*) kind=issue ;;
-      *) echo "NOT ELIGIBLE: unparseable WORK_LOG record: $line"; return 0 ;;
-    esac
-    body="${line#- **}"
-    mid="${body#* }"; mid="${mid%%\*\**}"
-    num="${mid##*\#}"
-    case "$num" in
-      ''|*[!0-9]*) echo "NOT ELIGIBLE: unparseable WORK_LOG record: $line"; return 0 ;;
-    esac
-    stated="${mid%%#*}"; stated="${stated%/}"
-    if [ -n "$stated" ] && [ "$stated" != "$repo" ]; then
-      echo "NOT ELIGIBLE: WORK_LOG record claims repository $stated, not the base $repo: $line"
-      return 0
-    fi
-    # One forge read per DISTINCT number, cached as the fetched tuple; every
-    # record for that number — including a later duplicate with a different
-    # title or kind — is still verified against the cached tuple (#14532).
-    if [ -z "${fetched[$num]:-}" ]; then
-      if ! got=$(gh api "repos/$repo/issues/$num" --jq '"\(.title)\t\(.pull_request != null)\t\(.state)\t\((.pull_request.merged_at != null))"' 2>/dev/null) || [ -z "$got" ]; then
-        echo "NOT ELIGIBLE: WORK_LOG record #$num does not exist in $repo, or the read failed — if the record does not exist this IS a content verdict (#13760); if the read failed it is an environment failure. Either way, do NOT treat this as a passed or waived #13760 content check"
-        return 0
-      fi
-      fetched[$num]="$got"
-    fi
-    got="${fetched[$num]}"
-    IFS=$'\t' read -r got_title got_is_pr got_state got_merged <<<"$got"
-    if [ "$kind" = pr ]; then
-      rest="${body#*\*\*: }"
-      if [ "$got_is_pr" != "true" ]; then
-        echo "NOT ELIGIBLE: WORK_LOG record #$num is not a PR in $repo: $line"
-        return 0
-      fi
-      if [ "$got_merged" != "true" ]; then
-        echo "NOT ELIGIBLE: WORK_LOG record #$num is not a merged PR in $repo (open or closed unmerged): $line"
-        return 0
-      fi
-    else
-      rest="${body#*\*\* }"; rest="${rest#*\(closed\): }"
-      if [ "$got_is_pr" != "false" ]; then
-        echo "NOT ELIGIBLE: WORK_LOG record #$num is not an issue in $repo: $line"
-        return 0
-      fi
-      if [ "$got_state" != "closed" ]; then
-        echo "NOT ELIGIBLE: WORK_LOG record #$num is not a closed issue in $repo: $line"
-        return 0
-      fi
-    fi
-    if [ "$rest" != "$got_title" ]; then
-      echo "NOT ELIGIBLE: WORK_LOG record #$num title mismatch in $repo (record '$rest', forge '$got_title')"
-      return 0
-    fi
-  done
-  echo "ELIGIBLE"
-}
-
-if [ "$ELIGIBILITY" = "ELIGIBLE" ]; then
-  ELIGIBILITY=$(docs_only_fast_path_worklog_check "$PR_NUMBER")
-fi
-```
-
-**Step 5: Verify a WORK_PLAN plan-body region change carries the machine
-receipt (#15220).** The file list, the closing-reference check and the record
-gate above verify *what* the diff contains; this check verifies *how* the
-`WORK_PLAN.md` `guide:plan-body` region changed. #14204 makes the
-`WORK_PLAN check:` PR-body line machine-recorded — but only once Guide's
-`update_work_plan()` actually runs, and a tick observed in the wild skipped
-the function, hand-wrote the region with scripted substitutions, and put free
-prose where the receipt line belongs. On such a tick nothing mechanical stands
-behind the line, so the reviewing side re-derives it: a diff that changes the
-region must carry exactly one `- **WORK_PLAN check**: written (render-hash
-<12hex>, <UTC>)` line whose hash is the first 12 hex of the sha256 of the
-head region's stamp-stripped body — the same normalization
-`WORK_PLAN_RENDER_HASH` hashes — and a **stamp-only** region edit is never
-eligible (`update_work_plan()` records `current` and never writes one, so a
-`written` line over an unchanged body is a hand-made claim). A diff that does
-not change the region passes untouched — including WORK_LOG-only/README-only
-diffs, edits confined to text outside the markers, and the monthly
-`work_plan/WORK_PLAN_YYYY-MM.md` archives, which carry no plan-body region.
-Everything else fails closed.
-
-```bash
-# #15220: the plan-body region gate. docs_only_fast_path_plan_region reads a
-# file's content on stdin and prints the lines strictly between the
-# exactly-once, in-order `guide:plan-body` marker pair; it exits non-zero when
-# the markers are missing, duplicated or unordered on that side (fail closed).
-docs_only_fast_path_plan_region() {
-  awk '/^<!-- guide:plan-body:start -->$/ { if (s) exit 1; s = NR; next }
-       /^<!-- guide:plan-body:end -->$/   { if (!s || e) exit 1; e = NR; next }
-       s && !e { print }
-       END { if (!s || !e) exit 1 }'
-}
-
-# #15220: verify the WORK_PLAN.md plan-body region a docs-only diff changes.
-# Echoes "ELIGIBLE" when the diff does not touch WORK_PLAN.md, does not change
-# the region between the markers, or changes it behind the #14204 machine
-# receipt: exactly one `- **WORK_PLAN check**: written (render-hash <12hex>,
-# <UTC>)` line in the PR body whose hash equals the first 12 hex of the sha256
-# of the head region's stamp-stripped body. A stamp-only region edit, free
-# prose in place of the receipt, a wrong/absent hash, a WORK_PLAN.md newly
-# created or deleted by the PR, missing/duplicated/unordered markers on either
-# side, or more than one `WORK_PLAN check:` line echo "NOT ELIGIBLE: <reason>"
-# — the caller takes the normal review flow and reports the reason. A failed
-# read echoes "NOT ELIGIBLE: ENVIRONMENT: …" instead: an environment failure
-# is never a passed or waived content check. Base and head WORK_PLAN.md are
-# read from the forge at the PR's baseRefOid/headRefOid (no local checkout);
-# the base repository is derived from the PR's own URL exactly as the worklog
-# check does (#15005); creation/deletion is classified from the diff itself,
-# so a contents 404 can never be read as a content verdict.
-docs_only_fast_path_plan_check() {
-  # $1 = PR number.
-  local pr="$1" out repo raw l in_plan=0 touched=0 created=0 deleted=0
-  local shas base_sha head_sha base_file head_file body
-  local base_region head_region base_body head_body head_hash hash
-  local -a receipt_lines=()
-  local receipt_re='^- \*\*WORK_PLAN check\*\*: written \(render-hash ([0-9a-f]{12}), [0-9TZ:-]+\)$'
-  if ! out=$(gh pr view "$pr" --json url --jq '.url | capture("^https://[^/]+/(?<r>[^/]+/[^/]+)/pull/[0-9]+/?$").r' 2>/dev/null) || [ -z "$out" ]; then
-    echo "NOT ELIGIBLE: ENVIRONMENT: base repository read failed (gh error, not a PR-content verdict) — take the normal review flow; do NOT treat this as a passed or waived #15220 content check"
-    return 0
-  fi
-  repo="$out"
-  if ! raw=$(gh pr diff --repo "$repo" "$pr" 2>/dev/null); then
-    echo "NOT ELIGIBLE: ENVIRONMENT: PR diff read failed (gh error, not a PR-content verdict) — take the normal review flow; do NOT treat this as a passed or waived #15220 content check"
-    return 0
-  fi
-  # Exact root-file scoping, same header discipline as the worklog check: the
-  # monthly work_plan/WORK_PLAN_YYYY-MM.md archives are not the live file, and
-  # a non-WORK_PLAN hunk can neither trigger this gate nor produce a refusal.
-  while IFS= read -r l; do
-    case "$l" in
-      'diff --git '*)
-        case "$l" in
-          *' b/WORK_PLAN.md') in_plan=1; touched=1 ;;
-          *) in_plan=0 ;;
-        esac
-        continue ;;
-    esac
-    [ "$in_plan" = 1 ] || continue
-    case "$l" in
-      'new file mode'*) created=1 ;;
-      'deleted file mode'*) deleted=1 ;;
-    esac
-  done < <(printf '%s\n' "$raw")
-  if [ "$touched" -eq 0 ]; then
-    echo "ELIGIBLE"
-    return 0
-  fi
-  if [ "$created" -eq 1 ]; then
-    echo "NOT ELIGIBLE: WORK_PLAN.md newly created by this PR — the plan-body region cannot be verified (#15220)"
-    return 0
-  fi
-  if [ "$deleted" -eq 1 ]; then
-    echo "NOT ELIGIBLE: WORK_PLAN.md deleted by this PR — the plan-body region cannot be verified (#15220)"
-    return 0
-  fi
-  if ! shas=$(gh pr view "$pr" --json baseRefOid,headRefOid --jq '"\(.baseRefOid)\t\(.headRefOid)"' 2>/dev/null) || [ -z "$shas" ]; then
-    echo "NOT ELIGIBLE: ENVIRONMENT: PR ref-SHA read failed (gh error, not a PR-content verdict) — take the normal review flow; do NOT treat this as a passed or waived #15220 content check"
-    return 0
-  fi
-  base_sha="${shas%%$'\t'*}"
-  head_sha="${shas##*$'\t'}"
-  if [ -z "$base_sha" ] || [ -z "$head_sha" ]; then
-    echo "NOT ELIGIBLE: ENVIRONMENT: PR ref-SHA read failed (gh error, not a PR-content verdict) — take the normal review flow; do NOT treat this as a passed or waived #15220 content check"
-    return 0
-  fi
-  if ! body=$(gh pr view "$pr" --json body --jq '.body' 2>/dev/null); then
-    echo "NOT ELIGIBLE: ENVIRONMENT: PR body read failed (gh error, not a PR-content verdict) — take the normal review flow; do NOT treat this as a passed or waived #15220 content check"
-    return 0
-  fi
-  if ! base_file=$(gh api -H "Accept: application/vnd.github.raw" "repos/$repo/contents/WORK_PLAN.md?ref=$base_sha" 2>/dev/null); then
-    echo "NOT ELIGIBLE: ENVIRONMENT: WORK_PLAN.md base contents read failed (gh error, not a PR-content verdict) — take the normal review flow; do NOT treat this as a passed or waived #15220 content check"
-    return 0
-  fi
-  if ! head_file=$(gh api -H "Accept: application/vnd.github.raw" "repos/$repo/contents/WORK_PLAN.md?ref=$head_sha" 2>/dev/null); then
-    echo "NOT ELIGIBLE: ENVIRONMENT: WORK_PLAN.md head contents read failed (gh error, not a PR-content verdict) — take the normal review flow; do NOT treat this as a passed or waived #15220 content check"
-    return 0
-  fi
-  if ! base_region=$(printf '%s\n' "$base_file" | docs_only_fast_path_plan_region); then
-    echo "NOT ELIGIBLE: WORK_PLAN.md base has missing, duplicated or unordered guide:plan-body markers (#15220)"
-    return 0
-  fi
-  if ! head_region=$(printf '%s\n' "$head_file" | docs_only_fast_path_plan_region); then
-    echo "NOT ELIGIBLE: WORK_PLAN.md head has missing, duplicated or unordered guide:plan-body markers (#15220)"
-    return 0
-  fi
-  # Raw regions equal → the diff did not change the region (an edit outside
-  # the markers); pass without touching the receipt.
-  if [ "$base_region" = "$head_region" ]; then
-    echo "ELIGIBLE"
-    return 0
-  fi
-  # strip_plan_stamp's exact shape (guide.md #13909): drop line 1 when it is
-  # the generated-at stamp. The $() captures above already normalized trailing
-  # newlines on both sides, the same normalization WORK_PLAN_RENDER_HASH's
-  # input gets.
-  base_body="$(printf '%s\n' "$base_region" | sed -e '1{/^_Generated: .* (snapshot; compare against live labels)_$/d;}')"
-  head_body="$(printf '%s\n' "$head_region" | sed -e '1{/^_Generated: .* (snapshot; compare against live labels)_$/d;}')"
-  if [ "$base_body" = "$head_body" ]; then
-    echo "NOT ELIGIBLE: stamp-only edit to the WORK_PLAN guide:plan-body region — update_work_plan() records 'current' and never writes one (#15220)"
-    return 0
-  fi
-  # The hash the receipt must carry: sha256 of the head region's
-  # stamp-stripped body plus one trailing newline, first 12 hex — the same
-  # computation as guide.md's WORK_PLAN_RENDER_HASH (sha256sum on Linux,
-  # shasum on macOS).
-  head_hash="$(printf '%s\n' "$head_body" | { sha256sum 2>/dev/null || shasum -a 256; } 2>/dev/null | cut -c1-12)"
-  while IFS= read -r l; do
-    receipt_lines+=("$l")
-  done < <(printf '%s\n' "$body" | grep -E '^- \*\*WORK_PLAN check\*\*: ' || true)
-  if [ "${#receipt_lines[@]}" -ne 1 ]; then
-    echo "NOT ELIGIBLE: PR body carries ${#receipt_lines[@]} 'WORK_PLAN check:' lines where exactly one is required (#15220)"
-    return 0
-  fi
-  if ! [[ "${receipt_lines[0]}" =~ $receipt_re ]]; then
-    echo "NOT ELIGIBLE: the PR body's 'WORK_PLAN check:' line is not a machine-rendered 'written' receipt (render-hash <12hex>, <UTC>) — free prose, 'NOT RUN' or 'render-hash none' cannot verify a changed region (#15220)"
-    return 0
-  fi
-  hash="${BASH_REMATCH[1]}"
-  if [ "$hash" != "$head_hash" ]; then
-    echo "NOT ELIGIBLE: WORK_PLAN render-hash mismatch — PR body claims '$hash', the head region recomputes '$head_hash' (#15220)"
-    return 0
-  fi
-  echo "ELIGIBLE"
-}
-
-if [ "$ELIGIBILITY" = "ELIGIBLE" ]; then
-  ELIGIBILITY=$(docs_only_fast_path_plan_check "$PR_NUMBER")
-fi
-```
-
-If `$ELIGIBILITY` is anything other than the literal string `ELIGIBLE`
-(including an empty diff, a diff that mixes an allowlisted file with
-anything else — a source file, a nested README, `.github/workflows/*.yml`,
-`.loom/config.json`, or any other path — a PR whose body carries a closing
-reference such as `Closes #N`, a PR whose closing-reference read failed, a
-PR whose new WORK_LOG records failed the base-repository verification:
-missing number, wrong kind, wrong state (an unmerged PR or an open issue),
-title mismatch, foreign repository identity, or an unreadable diff/target
-read, or a PR whose `WORK_PLAN.md` `guide:plan-body` region changed without
-the machine-rendered `written` receipt: a stamp-only edit, free prose in
-place of the `WORK_PLAN check:` line, a wrong or missing render-hash, a
-region the PR created or deleted, malformed markers, an unreadable
-contents/body read, or a duplicated receipt line (#15220)) — **do not use
-this fast path.** Report the
-`NOT ELIGIBLE` reason verbatim in the verdict comment, and proceed with the
-normal Primary Queue steps 5-11 (checkout, quality checks, test plan
-execution, full code evaluation). A refusal prefixed
-`NOT ELIGIBLE: ENVIRONMENT:` means a `gh` read failed and the check could not
-run — an environment failure, never a passed or waived #13760/#15220 content
-check; report it as such and still take the normal flow.
-
-### Fast-Path Evaluation Process
-
-When `$ELIGIBILITY` is `ELIGIBLE`:
-
-**1. Skip the expensive steps** — no worktree checkout (step 5), no quality
-checks (step 7), no test plan execution (step 7b), and no code evaluation
-(the "Evaluation Focus Areas" sections below). There is no code to lint,
-type-check, or functionally test in a diff confined to these three files.
-
-**1b. Still reconcile formal reviews and inline threads** (step 8b, "Formal
-Review & Inline Thread Reconciliation" above). Eligibility here is a statement
-about the *diff shape*, not about the *feedback*: anyone can leave a formal
-`CHANGES_REQUESTED` review on a three-file docs PR, and this fast path skips
-code evaluation, never review reconciliation. `post-verdict.sh` enforces it on
-the approval write below regardless (#7647).
-
-**2. Still verify CI status** (step 8, "CI Status Check" above) — a docs-only
-diff can still fail a structural CI job (`agents-md-sync`, `dangling-links`,
-`gitignore-convergence`) even though the build/test matrix is skipped by the
-path filter. Apply the same When CI Fails / When CI is Pending handling as
-the normal flow — this fast path shortcuts code review, not CI verification.
-
-**3. Approve with fast-path audit trail** (run the Verdict-Time CAS Recheck
-immediately before the `gh pr edit` below):
-
-```bash
-./.loom/scripts/post-verdict.sh <PR_NUMBER> approved "$VERDICT_SHA" --body "$(cat <<EOF
-✅ **Approved (Docs-Only Fast Path)**
-
-This PR's entire changed-file list was verified — via the paginated files
-API, not the PR's stated intent or any marker — to be an exact match against
-{WORK_LOG.md, WORK_PLAN.md, README.md}: $FILES
-
-The closing-issue set was verified empty via the closing-reference read
-(no closing references, #14182).
-
-Any WORK_LOG records this diff adds were verified against the base
-repository (number, kind, title; moves to monthly archives excluded as
-non-new, #13760).
-
-A diff confined to this exact set needs no full code evaluation (no lint,
-type-check, tests, or functional review apply). All CI checks pass.
-
-<!-- loom:docs-fast-path-evaluation -->
-EOF
-)" && \
-  gh pr edit <PR_NUMBER> --remove-label "loom:review-requested" --remove-label "loom:reviewing" --add-label "loom:pr"
-```
-
-### Why This Fast Path Is Safe
-
-- **Mechanical, not judgment-based**: eligibility is a literal string-equality
-  check over a freshly-fetched file list, not an LLM inference from the PR's
-  title or description.
-- **Independently re-verified by Champion**: Champion's `merge-risk` criterion (see
-  "Docs-only fast path" in champion-pr-merge.md) re-runs its own copy of this
-  same check against its own fresh paginated-files read — it never trusts
-  this comment's claim, so a compromised or buggy Judge pass cannot smuggle a
-  non-docs change through Champion.
-- **No closing links**: a PR that would auto-close any issue on merge is
-  ineligible (Step 3), so a free-form generated body cannot close an unrelated
-  issue past a review that never reads it. Champion re-checks this itself.
-- **Content is checked, not just shape (#13760)**: WORK_LOG records the diff
-  adds are verified against the base repository (number, kind, title) before
-  approval — the incident this closes was a foreign repo's history carried in
-  through an allowlist-clean, CI-green, content-unread diff. The verification
-  reads the exact reviewed diff and the forge, never Guide's receipts or the
-  PR prose, so a compromised Guide pass cannot launder another repo's history
-  through the fast path.
-- **Narrowly scoped**: the allowlist is three exact root-level filenames — no
-  glob, no directory prefix, no "looks like docs" heuristic. A diff that adds
-  a fourth file of any kind, anywhere, including another `.md` file, is
-  ineligible.
-- **CI is still a gate**: this only shortcuts code evaluation, never CI
-  verification — a docs-only diff that trips a structural check still gets
-  `loom:ci-failure` / `loom:changes-requested` exactly as it would in the
-  full flow.
+**Fails closed.** The fast path exists only inside that file. If it is not
+loaded and run in this pass, there is no fast path: continue with steps 5-7b
+and the Evaluation Focus Areas. Never write a fast-path approval from memory of
+the checks, from a marker, or from the PR's stated intent. Champion re-derives
+the same checks independently from its own mirrored copy
+(`champion-docs-only-fast-path.md`; mirrored, not shared, pinned by
+`test-docs-only-fast-path.sh`).
 
 ## Evaluation Focus Areas
 
@@ -2891,7 +2384,7 @@ rationale: ADR-0015 §2 and §4.
 
 Optional in step 7 (#11690: CI is the test gate): only the tests relevant to the changed files, for a specific doubt. **The cookbook** (changed-file detection, per-language strategies, strategy template, merge-base-tree recipe) **lives in [`judge-reference.md`](../loom-judge-reference/SKILL.md) → "Scoped Test Execution"** — follow it.
 
-**Your environment is not a clean shell (#5388)**: a dispatched sweep/daemon child inherits `LOOM_FORCE_SCOPE=protected` and `LOOM_GUARD_DECISION_LOG=1`, which can flip a guard-hook suite (e.g. `test-guard-destructive*.sh`) away from the *factory-default* behavior it asserts. Before requesting changes on such a failure, re-run with `env -u LOOM_FORCE_SCOPE -u LOOM_GUARD_DECISION_LOG <command>` — see `.loom/docs/guard-hooks.md` → "Known consequence".
+**Your environment is not a clean shell (#5388)**: a dispatched sweep/daemon child inherits `LOOM_FORCE_SCOPE=protected` and `LOOM_GUARD_DECISION_LOG=1`, plus the agent-step markers and role name the shipped guards read (`LOOM_SWEEP_ID`, `LOOM_WORKTREE_PATH`, `LOOM_WORKSPACE`, `LOOM_ROLE` — an ambient `LOOM_ROLE=judge` opens the `dist/` write carve-out, #6021). Any of them can flip a guard-hook suite (e.g. `test-guard-destructive*.sh`) away from the *factory-default* behavior it asserts. Before requesting changes on such a failure, re-run with `env -u LOOM_FORCE_SCOPE -u LOOM_GUARD_DECISION_LOG -u LOOM_SWEEP_ID -u LOOM_WORKTREE_PATH -u LOOM_WORKSPACE -u LOOM_ROLE <command>` — see `.loom/docs/guard-hooks.md` → "Known consequence".
 
 | File | Load when |
 |---|---|
@@ -3119,6 +2612,14 @@ Discovered while evaluating PR #45
 EOF
 )"
 ```
+
+## Mechanical Resync PRs in a Consumer Repo (#16050)
+
+A `chore: resync installed Loom surfaces` PR whose findings sit in copied Loom files that are byte-identical to the upstream release does not block: the defect is filed on `2AMLogic/loom` and the PR is approved (operator ruling 2026-11-29). The proof and the dispositions are in:
+
+| File | Load when |
+|---|---|
+| [`resync-pr-upstream-defects.md`](../loom-resync-pr-upstream-defects/SKILL.md) | The PR title begins `chore: resync installed Loom surfaces` and a finding sits in a copied Loom file, before any `changes-requested` verdict on it (or a re-review of one) |
 
 ## Example Commands
 

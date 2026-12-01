@@ -79,7 +79,6 @@ import re
 import subprocess
 import sys
 import tempfile
-import time
 from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -89,7 +88,7 @@ sys.path.insert(0, os.path.join(REPO_ROOT, "design", "sar-logic", "flow"))
 
 import gate_netlist_to_spice as g  # noqa: E402
 import klt_env  # noqa: E402
-from klt_env import author_line, write_record_text  # noqa: E402
+from klt_env import author_line, timestamp_line, write_record_text  # noqa: E402
 
 MACRO_DIR = "layout/adc-top/sar_ctrl"
 GDS = f"{MACRO_DIR}/sar_ctrl.gds"
@@ -491,7 +490,7 @@ def write_record(
              f"`cd layout/lvs/sar_ctrl/reports/{rec_id} && klt lvs --check committed.lvs.json` (relative paths "
              "resolve against the current directory).")
     L.append("")
-    L.append(f"- **Timestamp** — {time.strftime('%Y-%m-%dT%H:%M:%S%z')}")
+    L.append(timestamp_line())
     L.append(author_line(issue))
     L.append("")
     path = os.path.join(RECORDS_DIR, f"{rec_id}.md")

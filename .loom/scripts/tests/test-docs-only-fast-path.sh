@@ -4,8 +4,8 @@
 # diff is confined to WORK_LOG.md/WORK_PLAN.md/README.md skip the full code
 # evaluation + merge-risk judgment cycle, while still landing safely.
 #
-# Judge's "Docs-Only Fast Path" section and Champion's merge-risk criterion "Docs-only
-# fast path" subsection are prose an LLM instance reads and executes, not a
+# Judge's judge-docs-only-fast-path.md and Champion's champion-docs-only-fast-path.md
+# (gated siblings of judge.md / champion-pr-merge.md, #15236) are prose an LLM instance reads and executes, not a
 # standalone script (same situation as test-champion-critical-file-check.sh)
 # — so this file mirrors the documented `docs_only_fast_path_check()`
 # function in a local copy and pins the shipped markdown's exact commands
@@ -45,8 +45,14 @@ if [[ -d "$SCRIPTS_DIR/../../.claude/commands/loom" ]]; then
 else
     PROMPT_DIR="$(cd "$SCRIPTS_DIR/../.claude/commands/loom" && pwd)"
 fi
-JUDGE_MD="$PROMPT_DIR/judge.md"
-CHAMPION_MD="$PROMPT_DIR/champion-pr-merge.md"
+# #15236: the check functions, their prose and the approval write live in gated
+# sibling files, one per role (two copies, not one shared file, so divergence
+# stays a visible drift). JUDGE_MD / CHAMPION_MD name those siblings; the role
+# prompts keep only the decision points (JUDGE_PROMPT_MD / CHAMPION_PROMPT_MD).
+JUDGE_MD="$PROMPT_DIR/judge-docs-only-fast-path.md"
+CHAMPION_MD="$PROMPT_DIR/champion-docs-only-fast-path.md"
+JUDGE_PROMPT_MD="$PROMPT_DIR/judge.md"
+CHAMPION_PROMPT_MD="$PROMPT_DIR/champion-pr-merge.md"
 GUIDE_MD="$PROMPT_DIR/guide.md"
 
 # shellcheck source=lib/assert.sh
@@ -246,10 +252,10 @@ assert_doc_contains "$CHAMPION_MD" "closingIssuesReferences" "champion-pr-merge.
 # block, so prose narrower than the code block's gate (file list only) would
 # grant a fast path the code refuses. Pin the closing-issue clause so adding a
 # condition to the code block without updating its prose turns this red.
-assert_doc_contains "$CHAMPION_MD" \
+assert_doc_contains "$CHAMPION_PROMPT_MD" \
     "and the PR has no closing-issue" \
     "champion-pr-merge.md fast-path lead-in states the no-closing-issue condition (#14182)"
-assert_doc_contains "$JUDGE_MD" \
+assert_doc_contains "$JUDGE_PROMPT_MD" \
     "and the PR has no closing-issue reference" \
     "judge.md Primary Queue step 4b states the no-closing-issue condition (#14182)"
 
@@ -278,9 +284,21 @@ assert_doc_contains "$JUDGE_MD" \
     'DOCS_FAST_PATH_ALLOWLIST=("WORK_LOG.md" "WORK_PLAN.md" "README.md")' \
     "judge.md defines the exact 3-file allowlist"
 
-assert_doc_contains "$JUDGE_MD" \
-    'FILES=$(gh api "repos/{owner}/{repo}/pulls/$PR_NUMBER/files" --paginate --jq '"'"'.[].filename'"'"')' \
-    "judge.md fetches the changed-file list via the paginated REST endpoint (not the truncating gh pr view --json files)"
+FILES_READ='FILES=$(gh api "repos/{owner}/{repo}/pulls/$PR_NUMBER/files" --paginate --jq '"'"'.[].filename'"'"')'
+assert_doc_contains "$JUDGE_PROMPT_MD" "$FILES_READ" \
+    "judge.md (always-loaded) reads the changed-file list via the paginated REST endpoint (not the truncating gh pr view --json files)"
+assert_doc_contains "$JUDGE_PROMPT_MD" '|| FILES=""' \
+    "judge.md: a failed file-list read leaves FILES empty (full review)"
+assert_doc_lacks "$JUDGE_MD" "$FILES_READ" \
+    "judge sibling does not fetch the file list itself; it reuses the parent's read"
+FILES_LN=$(grep -nF -- "$FILES_READ" "$JUDGE_PROMPT_MD" | head -1 | cut -d: -f1)
+GATE_LN=$(grep -nF -- '[`judge-docs-only-fast-path.md`](judge-docs-only-fast-path.md) |' "$JUDGE_PROMPT_MD" | head -1 | cut -d: -f1)
+STEP4B_LN=$(grep -n '^4b\. \*\*Check docs-only' "$JUDGE_PROMPT_MD" | head -1 | cut -d: -f1)
+if [ -n "$FILES_LN" ] && [ -n "$STEP4B_LN" ] && [ "$FILES_LN" -gt "$STEP4B_LN" ] && [ "$FILES_LN" -lt "${GATE_LN:-0}" ]; then
+    pass "judge.md: file-list read sits in step 4b, before the load gate row"
+else
+    fail "judge.md: file-list read sits in step 4b, before the load gate row (4b=$STEP4B_LN read=$FILES_LN gate=$GATE_LN)"
+fi
 
 assert_doc_contains "$JUDGE_MD" \
     'docs_only_fast_path_check() {' \
@@ -295,6 +313,27 @@ assert_doc_contains "$JUDGE_MD" \
     "judge.md documents the #6134 fast path"
 
 echo
+echo "--- Load gate (#15236): role prompts keep the decision point, the siblings hold the bodies ---"
+for fn in docs_only_fast_path_check docs_only_fast_path_closing_check docs_only_fast_path_plan_check; do
+    assert_doc_lacks "$JUDGE_PROMPT_MD" "${fn}() {" "judge.md no longer carries ${fn}() inline"
+    assert_doc_lacks "$CHAMPION_PROMPT_MD" "${fn}() {" "champion-pr-merge.md no longer carries ${fn}() inline"
+done
+assert_doc_lacks "$JUDGE_PROMPT_MD" "docs_only_fast_path_worklog_check() {" \
+    "judge.md no longer carries docs_only_fast_path_worklog_check() inline"
+assert_doc_contains "$JUDGE_PROMPT_MD" '[`judge-docs-only-fast-path.md`](judge-docs-only-fast-path.md) |' \
+    "judge.md has a load-gate row for judge-docs-only-fast-path.md"
+assert_doc_contains "$CHAMPION_PROMPT_MD" '[`champion-docs-only-fast-path.md`](champion-docs-only-fast-path.md) |' \
+    "champion-pr-merge.md has a load-gate row for champion-docs-only-fast-path.md"
+assert_doc_contains "$JUDGE_PROMPT_MD" "there is no fast path" \
+    "judge.md states an unloaded sibling means no fast path (fails closed)"
+# Champion's standing-authorization check reads FAST_PATH_FILES whether or not the
+# sibling loads, so the fresh read AND a non-eligible default stay inline.
+assert_doc_contains "$CHAMPION_PROMPT_MD" 'FAST_PATH_RESULT="NOT ELIGIBLE: docs-only fast path not run"' \
+    "champion-pr-merge.md defaults FAST_PATH_RESULT to not-eligible (fails closed when the sibling is not loaded)"
+assert_doc_lacks "$CHAMPION_MD" 'FAST_PATH_FILES=$(gh api' \
+    "champion-docs-only-fast-path.md does not re-fetch the file list (champion-pr-merge.md owns the read)"
+echo
+
 echo "--- Doc pins: champion-pr-merge.md independently re-derives eligibility, never trusts Judge's marker ---"
 
 assert_doc_contains "$CHAMPION_MD" \
@@ -305,11 +344,11 @@ assert_doc_contains "$CHAMPION_MD" \
     'docs_only_fast_path_check() {' \
     "champion-pr-merge.md defines its own docs_only_fast_path_check()"
 
-assert_doc_contains "$CHAMPION_MD" \
+assert_doc_contains "$CHAMPION_PROMPT_MD" \
     'FAST_PATH_FILES=$(gh api "repos/{owner}/{repo}/pulls/$PR_NUMBER/files" --paginate --jq '"'"'.[].filename'"'"')' \
     "champion-pr-merge.md fetches the changed-file list via the paginated REST endpoint for its own fast-path check"
 
-assert_doc_contains "$CHAMPION_MD" \
+assert_doc_contains "$CHAMPION_PROMPT_MD" \
     "Never trust a marker, label, or the PR body's stated intent" \
     "champion-pr-merge.md explicitly states it never trusts Judge's marker/label for the fast path"
 
@@ -817,7 +856,7 @@ assert_doc_contains "$JUDGE_MD" \
 assert_doc_contains "$JUDGE_MD" \
     "#13760" \
     "judge.md documents the #13760 record gate"
-assert_doc_contains "$JUDGE_MD" \
+assert_doc_contains "$JUDGE_PROMPT_MD" \
     "and every WORK_LOG record the diff adds verifies against the base repository" \
     "judge.md Primary Queue step 4b states the record-verification condition"
 assert_doc_contains "$JUDGE_MD" \
@@ -843,12 +882,12 @@ assert_doc_contains "$JUDGE_MD" \
 # edit (#15048 AC: judge.md and SKILL.md stay in lockstep). Mirror of the
 # PROMPT_DIR probe above (#6725).
 if [[ -d "$SCRIPTS_DIR/../../.claude/commands/loom" ]]; then
-    JUDGE_SKILL_MD="$SCRIPTS_DIR/../../.agents/skills/loom-judge/SKILL.md"
+    JUDGE_SKILL_MD="$SCRIPTS_DIR/../../.agents/skills/loom-judge-docs-only-fast-path/SKILL.md"
 else
-    JUDGE_SKILL_MD="$SCRIPTS_DIR/../.agents/skills/loom-judge/SKILL.md"
+    JUDGE_SKILL_MD="$SCRIPTS_DIR/../.agents/skills/loom-judge-docs-only-fast-path/SKILL.md"
 fi
 assert_eq "$(worklog_fn_block "$JUDGE_MD")" "$(worklog_fn_block "$JUDGE_SKILL_MD")" \
-    "judge.md and loom-judge SKILL.md ship a byte-identical worklog gate (#15048)"
+    "judge-docs-only-fast-path.md and its SKILL.md ship a byte-identical worklog gate (#15048)"
 
 # The Guide-side gate is the counterpart — guide.md must ship it and wire it.
 assert_doc_contains "$GUIDE_MD" \
@@ -1040,11 +1079,36 @@ out="$(PP_BODY="$PP_WRONGHASH_BODY" docs_only_fast_path_plan_check 1)"
 assert_eq "NOT ELIGIBLE: WORK_PLAN render-hash mismatch — PR body claims '000000000000', the head region recomputes '$(pp_plan_hash "$PP_REGION_HEAD")' (#15220)" "$out" \
     "'written' with a wrong hash is not eligible"
 
-out="$(PP_BODY='### Changes
+# The reviewer may run in a linked worktree with a different installed Guide.
+PP_WORKSPACE="$(mktemp -d)" || exit 1
+trap 'rm -rf "$PP_WORKSPACE"' EXIT
+git init -q "$PP_WORKSPACE/main" || exit 1
+git -C "$PP_WORKSPACE/main" -c user.name=Test -c user.email=test@example.org \
+    -c commit.gpgsign=false commit --allow-empty -qm fixture || exit 1
+git -C "$PP_WORKSPACE/main" worktree add -q --detach "$PP_WORKSPACE/review" || exit 1
+mkdir -p "$PP_WORKSPACE"/{main,review}/.loom/roles
+PP_GUIDE="$PP_WORKSPACE/main/.loom/roles/guide.md"
+printf '%s\n' 'WORK_PLAN check' > "$PP_WORKSPACE/review/.loom/roles/guide.md"
+pp_review_without_receipt() (
+    cd "$PP_WORKSPACE/review" || exit 1
+    PP_BODY='no receipt line at all' docs_only_fast_path_plan_check 1
+)
+PP_NO_RECEIPT="NOT ELIGIBLE: PR body carries 0 'WORK_PLAN check:' lines where exactly one is required (#15220)"
+assert_eq "$PP_NO_RECEIPT" "$(pp_review_without_receipt)" \
+    "a missing primary Guide keeps the generic missing-receipt reason"
+printf '%s\n' 'WORK_PLAN check' > "$PP_GUIDE"
+assert_eq "$PP_NO_RECEIPT" "$(pp_review_without_receipt)" \
+    "a receipt-capable Guide keeps the generic missing-receipt reason"
+printf '%s\n' '# Guide' > "$PP_GUIDE"
+assert_eq "NOT ELIGIBLE: installed Guide (.loom/roles/guide.md) lacks the #14204 receipt emitter — resync installed surfaces with ./.loom/scripts/resync-installed.sh; do NOT hand-type the receipt (#15220)" \
+    "$(pp_review_without_receipt)" "a stale primary Guide names the resync even from a receipt-capable worktree"
 
-no receipt line at all' docs_only_fast_path_plan_check 1)"
-assert_eq "NOT ELIGIBLE: PR body carries 0 'WORK_PLAN check:' lines where exactly one is required (#15220)" "$out" \
-    "a changed region with no receipt line is not eligible"
+# A read error must not be mistaken for grep's successful search with no match.
+chmod 000 "$PP_GUIDE"
+if [[ ! -r "$PP_GUIDE" ]]; then
+    assert_eq "$PP_NO_RECEIPT" "$(pp_review_without_receipt)" \
+        "an unreadable primary Guide keeps the generic missing-receipt reason"
+fi
 
 PP_DUP_BODY="### Changes
 
@@ -1156,7 +1220,7 @@ assert_doc_contains "$JUDGE_MD" \
 assert_doc_contains "$JUDGE_MD" \
     "#15220" \
     "judge.md documents the #15220 plan-body gate"
-assert_doc_contains "$JUDGE_MD" \
+assert_doc_contains "$JUDGE_PROMPT_MD" \
     'guide:plan-body` region carries the machine-rendered `written` receipt' \
     "judge.md Primary Queue step 4b states the plan-body receipt condition (#15220)"
 
@@ -1169,7 +1233,7 @@ assert_doc_contains "$CHAMPION_MD" \
 assert_doc_contains "$CHAMPION_MD" \
     "#15220" \
     "champion-pr-merge.md documents the #15220 plan-body gate"
-assert_doc_contains "$CHAMPION_MD" \
+assert_doc_contains "$CHAMPION_PROMPT_MD" \
     'guide:plan-body` region carries the machine-rendered `written` receipt' \
     "champion-pr-merge.md fast-path lead-in states the plan-body receipt condition (#15220)"
 
@@ -1183,7 +1247,7 @@ assert_eq "$(plan_fn_block "$JUDGE_MD" | grep -v '^[[:space:]]*#')" \
 # edit (JUDGE_SKILL_MD is the #6725-layout probe from the worklog section
 # above).
 assert_eq "$(plan_fn_block "$JUDGE_MD")" "$(plan_fn_block "$JUDGE_SKILL_MD")" \
-    "judge.md and loom-judge SKILL.md ship a byte-identical plan-body gate (#15220)"
+    "judge-docs-only-fast-path.md and its SKILL.md ship a byte-identical plan-body gate (#15220)"
 
 echo
 echo "Results: $TESTS_PASSED/$TESTS_RUN passed, $TESTS_FAILED failed"

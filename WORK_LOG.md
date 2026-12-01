@@ -10,6 +10,13 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 
 ### 2026-12-01
 
+- **PR #1185**: fix(adc-offset-mc): harden the decision grader and Claim B builder; record the decision-stage gate and fleet submission (raw draws, no verdict)
+- **PR #1184**: docs(signoff): order the item-9/10 hand re-attest and document the analog-9 bridge
+- **PR #1182**: refactor(sim): bind the three record-stamping modules' file hasher to klt_env; re-pin T1 item 9
+- **PR #1178**: feat(adc-offset-mc): record the 45/45 #655 screening stage and fix the decision size at N = 490
+- **PR #1176**: feat(adc-offset-mc): add the offset-MC campaign grader, decision-request generator and sharded screening evidence
+- **PR #1167**: docs(ci): list check:bash32 in the INVENTORY, re-attest T1 item 10
+- **PR #771**: spec(DR-0052): correct DR-0023’s 3.3 V library premise and reaffirm the device rating
 - **PR #1172**: docs(signoff): correct the item-10 footnote to match the committed envelope
 - **PR #1170**: docs: correct the no-false-positive claim in the bash-3.2 checker
 - **PR #1169**: evidence(signoff): widen T1 item 10's python-syntax attestation to scripts/ and re-grade

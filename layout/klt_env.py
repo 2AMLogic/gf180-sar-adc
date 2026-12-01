@@ -61,6 +61,18 @@ between `reserve_record_slot` and `write_record_text` that writes each
 case's report, which all four runners open-coded. All three are for a run
 that mints a record only.
 
+`toolchain_section`, `case_failures_section` and `timestamp_line`
+(issue #1186) are what #1129 left in the runners: the Markdown that
+*displays* the records those helpers build. Four verbatim copies of the
+`## Toolchain` table, three of the `## Failures` loop, and five of the
+`- **Timestamp**` line -- each the only reason its runner imported `time`.
+Same issue closed the one thing `write_record_text` still left open: it
+wrote with `"w"` and trusted `reserve_record_slot`'s `os.path.exists`
+check, a check-then-write window it now shuts with an exclusive `"x"`
+open, the way `design/sar-logic/flow/flow_env.py` did for its records
+(#1148). The emitted bytes of every record are unchanged; what changes is
+that one edit now reaches all five runners.
+
 `control_cells`/`verify_generators` (issue #821) are the check behind the
 manifests' "byte-reproducible" claim: every other check reads the
 *committed* GDS bytes, so a generator that drifted would leave them all
@@ -488,6 +500,15 @@ def reserve_record_slot(rec_id: str, reports_dir: str, records_dir: str) -> str:
     directory (and the records directory, if it does not exist yet) for the
     caller to write into. Returns the report directory path.
 
+    The record-file half of that refusal is an `os.path.exists` check, so
+    it is a courtesy that names the record ID early -- not the thing that
+    makes the record append-only. That is `write_record_text` below, whose
+    `"x"` open has the OS refuse an existing path in the same call that
+    would have created it (issue #1186). This check stays because the
+    report directory has no equivalent: it is created here, before any
+    `klt` run, and a second run must be told it is occupied before it
+    spends that run.
+
     `reports_dir`/`records_dir` are parameters, not module constants, for the
     same reason `git`/`record_id` take `repo_root` above: this file sits one
     directory nearer the repo root than either caller, and each runner
@@ -567,18 +588,129 @@ def write_record_text(record_path: str, lines: list[str]) -> str:
     and that encoding are the record's definition of what a line break is,
     not a detail of any one flow.
 
-    `reserve_record_slot` above already created the containing directory and
-    refused an existing `record_path`, so this does the write and nothing
-    else. It lives here because it was a byte-identical three-line tail in
-    all four of `layout/{drc,erc,lvs,power}/run_*.py`'s `write_record()`,
-    and because "how a record's bytes reach disk" (the encoding, the line
-    join) is a property of a `layout/` evidence record rather than of DRC,
-    ERC, LVS or IR/EM specifically: four forks of it could disagree about
-    the bytes a record is made of under the same repo state.
+    This is also the append-only rule's last line, and it is enforced here
+    rather than trusted to `reserve_record_slot` above (issue #1186).
+    `reserve_record_slot` refuses an existing `record_path` with an
+    `os.path.exists` check and then this writes -- a check-then-write
+    window in which a second run minting the same record ID could create
+    the file and be overwritten silently. So the file is opened with
+    `"x"`: exclusive creation, and the OS refuses an existing path in the
+    same call that would have created it. `FileExistsError` becomes the
+    `ToolingError` every other append-only refusal raises, so a runner's
+    `except ToolingError` reports it as the tooling problem it is. This is
+    the same fix `design/sar-logic/flow/flow_env.py`'s `write_record` made
+    for its own records (#1148), and it is what let `run_power.py` drop the
+    `os.makedirs` + `os.path.exists` block it carried in front of this call.
+
+    The parent directory is created here for the same reason: every one of
+    the six callers reaches this through `reserve_record_slot`, which has
+    already made it, but `run_sar_ctrl_lvs.py` relies on that happening in
+    `main()` rather than in `write_record()`, and a helper whose exclusive
+    open is the append-only guarantee should not fail for want of a
+    directory it can create. It lives here because it was a byte-identical
+    three-line tail in all four of `layout/{drc,erc,lvs,power}/run_*.py`'s
+    `write_record()`, and because "how a record's bytes reach disk" (the
+    encoding, the line join) is a property of a `layout/` evidence record
+    rather than of DRC, ERC, LVS or IR/EM specifically: four forks of it
+    could disagree about the bytes a record is made of under the same repo
+    state.
     """
-    with open(record_path, "w", encoding="utf-8") as fh:
-        fh.write("\n".join(lines))
+    parent = os.path.dirname(record_path)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+    try:
+        with open(record_path, "x", encoding="utf-8") as fh:
+            fh.write("\n".join(lines))
+    except FileExistsError as exc:
+        raise ToolingError(
+            f"record {record_path} already exists -- refusing to overwrite "
+            "(layout/ evidence is append-only). Wait a second and re-run."
+        ) from exc
     return record_path
+
+
+def toolchain_section(toolchain: dict) -> list[str]:
+    """The `## Toolchain` Markdown table of an evidence record.
+
+    One row per `toolchain` item, in dict order, with both cells
+    backticked. Was a byte-identical copy in all four of
+    `layout/{drc,erc,lvs,power}/run_*.py`'s `write_record()` (issue #1186)
+    -- the rendering of the dict `toolchain_record` /
+    `pinned_toolchain_record` above already build, which #1129 had
+    consolidated without taking the table that displayed it. Four copies
+    of one table is four chances for the provenance a reader sees to drift
+    from the provenance `toolchain.json` records under the same repo state.
+
+    Dict order is deliberately preserved: it is the pinned schema #999 and
+    #1129 assert on, and a table that re-sorted its rows would make two
+    records of the same run differ for no reason. Backticks on both cells
+    are not cosmetic either -- a `klt_path` with a pipe in it would
+    otherwise split the row. The leading empty string is the blank line
+    that separates the section from the one above it, so a caller writes
+    `lines += toolchain_section(toolchain)` and the heading is never
+    glued to the previous section's last line.
+    """
+    lines = [
+        "",
+        "## Toolchain",
+        "",
+        "| Component | Value |",
+        "|---|---|",
+    ]
+    for key, value in toolchain.items():
+        lines.append(f"| `{key}` | `{value}` |")
+    return lines
+
+
+def case_failures_section(results: Sequence[dict]) -> list[str]:
+    """The `## Failures` block of a record whose `results` carry
+    `name` + `failures`, or `[]` when nothing failed.
+
+    Was a byte-identical copy in `run_drc.py`, `run_erc.py` and
+    `run_power.py` (issue #1186) -- the three runners whose `results` is
+    the `write_case_reports` dict schema above, so the same two keys drive
+    both the per-case report and this roll-up. Each failure becomes a
+    bullet naming its case in backticks, cases in `results` order and
+    failures in their own order, and a case with no failures contributes
+    nothing.
+
+    Returning `[]` rather than `None` is what lets a runner write an
+    unguarded `lines += case_failures_section(results)` where it used to
+    carry `if failed:` around the block: a passing record still carries no
+    empty heading. `run_lvs.py` is deliberately not a client -- its block
+    merges `extract_failures`, `block_results` and `lvs_results` and
+    writes plain bullets with no backticks, so forcing it through this
+    helper would reformat committed-record shape.
+    """
+    lines: list[str] = []
+    failed = [r for r in results if r["failures"]]
+    if failed:
+        lines += ["", "## Failures", ""]
+        for result in failed:
+            for failure in result["failures"]:
+                lines.append(f"- `{result['name']}`: {failure}")
+    return lines
+
+
+def timestamp_line() -> str:
+    """The `- **Timestamp** —` line that closes an evidence record.
+
+    Was five verbatim `time.strftime('%Y-%m-%dT%H:%M:%S%z')` copies across
+    all of `layout/{drc,erc,lvs,power}/run_*.py` and
+    `run_sar_ctrl_lvs.py` (issue #1186), each the sole reason its runner
+    imported `time`. The format -- ISO-8601 date and time with a numeric
+    zone and no colon in it -- is the one every committed record carries,
+    so it is pinned here rather than left to five callers to keep agreeing
+    on. This module already imported `time` for `record_id`.
+
+    Kept separate from `author_line` below on purpose: the two lines are
+    always adjacent, but each runner's `write_record()` must go on calling
+    `author_line(issue)` directly (that call is what
+    `sim/tests/test_record_self_description.py`'s wiring check reads to
+    prove the `--issue` value is what got stamped), and folding one into
+    the other would hide it.
+    """
+    return f"- **Timestamp** — {time.strftime('%Y-%m-%dT%H:%M:%S%z')}"
 
 
 def author_line(issue: str | None) -> str:

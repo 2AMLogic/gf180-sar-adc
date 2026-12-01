@@ -838,6 +838,7 @@ echo "0 LOOM-VERDICT-GATE PROCEED overruling the changes-requested verdict seen-
 run_pv 320 approved abc1234 --body "ok" --overrules-prior "each prior point was fixed in the follow-up commit"
 assert_eq "0" "$EXIT_CODE" "reconcile STABLE -> exit 0"
 assert_contains "$(cat "$STUB_DIR/daemon-calls.log")" "forge verdict-reconcile 320 --repo owner/repo --verdict approved --sha abc1234 --seen-opposite 2 --seen-same-max-id 0 --nonce" "reconcile runs with the gate's counts"
+assert_not_contains "$OUTPUT" "listed only on read" "a first-read STABLE records no lag (#16004)"
 
 # An approval that lost the race: superseding changes-requested marker, flipped
 # labels, exit 7.
@@ -861,6 +862,43 @@ echo "0 LOOM-VERDICT-RECONCILE PREVAILS 1 concurrent approved verdict(s) landed"
 run_pv 322 changes-requested abc1234 --body "fix"
 assert_eq "0" "$EXIT_CODE" "changes-requested prevails -> exit 0"
 assert_eq "1" "$(grep -c 'forge verdict-labels 322 --repo owner/repo --verdict changes-requested' "$STUB_DIR/daemon-calls.log")" "prevailing changes-requested applies its labels once, after the reconcile"
+assert_not_contains "$OUTPUT" "listed only on read" "a first-read PREVAILS records no lag (#16004)"
+
+# --- #16004: a lag the reconcile waited out is recorded, and nothing else changes
+# The verb answers a comment its re-read listed only on read N as a plain STABLE /
+# PREVAILS with a ` listed-after=N` suffix: the forge's read-after-write lag clearing
+# inside the verb's bounded re-reads (#15992). The suffix stays inside the case arm's
+# trailing `*`; the lag gets exactly one stderr line naming the read; the verdict
+# proceeds exactly as before.
+
+# The post-write reconcile waited (read 3); the post-label re-read listed it at once.
+reset_state
+echo "0 LOOM-VERDICT-RECONCILE STABLE listed-after=3" > "$STUB_DIR/reconcile-answer.1"
+echo "0 LOOM-VERDICT-RECONCILE STABLE" > "$STUB_DIR/reconcile-answer.2"
+run_pv 329 approved abc1234 --body "ok"
+assert_eq "0" "$EXIT_CODE" "STABLE listed-after=N -> exit 0 (the suffix stays inside the STABLE arm)"
+assert_contains "$OUTPUT" "approved verdict comment on PR #329 was listed only on read 3 of the post-write reconcile (read-after-write lag on the forge, #16004)" "the lag is recorded on stderr, naming the read and the reconcile"
+assert_eq "1" "$(printf '%s\n' "$OUTPUT" | grep -c 'was listed only on read')" "exactly one lag line: a first-read post-label re-read adds none"
+assert_eq "1" "$(grep -c 'forge verdict-labels 329 --repo owner/repo --verdict approved' "$STUB_DIR/daemon-calls.log")" "a lagging STABLE still continues to the label step"
+assert_not_contains "$OUTPUT" "Re-run this command" "a waited-out lag is nothing to repair"
+
+# The post-write reconcile listed it at once; only the post-label re-read had to wait.
+reset_state
+echo "0 LOOM-VERDICT-RECONCILE STABLE" > "$STUB_DIR/reconcile-answer.1"
+echo "0 LOOM-VERDICT-RECONCILE STABLE listed-after=2" > "$STUB_DIR/reconcile-answer.2"
+run_pv 337 approved abc1234 --body "ok"
+assert_eq "0" "$EXIT_CODE" "post-label STABLE listed-after=N -> exit 0"
+assert_contains "$OUTPUT" "approved verdict comment on PR #337 was listed only on read 2 of the post-label reconcile (read-after-write lag on the forge, #16004)" "the post-label arm records the lag too"
+assert_eq "1" "$(printf '%s\n' "$OUTPUT" | grep -c 'was listed only on read')" "exactly one lag line"
+assert_not_contains "$OUTPUT" "loom:pr was withdrawn" "a lagging post-label STABLE keeps the approval live"
+
+# The suffix follows the PREVAILS message; the prevailing labels are still applied.
+reset_state
+echo "0 LOOM-VERDICT-RECONCILE PREVAILS 1 concurrent approved verdict(s) landed listed-after=2" > "$STUB_DIR/reconcile-answer"
+run_pv 338 changes-requested abc1234 --body "fix"
+assert_eq "0" "$EXIT_CODE" "PREVAILS listed-after=N -> exit 0 (the suffix stays inside the PREVAILS arm)"
+assert_contains "$OUTPUT" "changes-requested verdict comment on PR #338 was listed only on read 2 of the post-write reconcile" "the lag is recorded on a PREVAILS answer"
+assert_eq "1" "$(grep -c 'forge verdict-labels 338 --repo owner/repo --verdict changes-requested' "$STUB_DIR/daemon-calls.log")" "a lagging PREVAILS applies its labels once"
 
 # An unreadable / unavailable reconcile is never silent.
 reset_state

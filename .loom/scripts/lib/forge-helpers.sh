@@ -97,22 +97,14 @@ _forge_config_root() {
 # _forge_resolve_config <root> -> the resolved effective config JSON, or the
 # resolver's own status with one diagnostic line on stderr (#15793).
 #
-# loom_resolve_config fails only when jq itself does (a missing jq soft-fails
-# to '{}'), and jq's raw stderr ("Argument list too long") names neither the
-# failed step nor the root: create-issue.sh exited 126 with nothing to act on.
-# The explicit `|| rc=$?` + `return` is what keeps the failure fatal: a command
-# substitution drops `set -e` in its subshell, and a caller may run
-# forge_detect in an `||`/`if` context (errexit suspended), where a bare
-# assignment let it carry on with an empty config. Fail closed -- never fall
+# The shared loom_resolve_config_checked (#15873), under this file's own name
+# so the diagnostic keeps naming forge-helpers. loom_resolve_config fails only
+# when jq itself does (a missing jq soft-fails to '{}'), and jq's raw stderr
+# ("Argument list too long") names neither the failed step nor the root:
+# create-issue.sh exited 126 with nothing to act on. Fail closed -- never fall
 # back to '{}' or "auto".
 _forge_resolve_config() {
-  local root="$1" cfg rc=0
-  cfg=$(loom_resolve_config "$root") || rc=$?
-  if [[ "$rc" -ne 0 ]]; then
-    echo "forge-helpers: config resolution failed (rc=$rc) for $root; resync .loom/scripts or check jq" >&2
-    return "$rc"
-  fi
-  printf '%s\n' "$cfg"
+  loom_resolve_config_checked "$1" "forge-helpers"
 }
 
 # Detect forge type from environment, config, or remote URL.

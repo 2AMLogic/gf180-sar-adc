@@ -57,7 +57,7 @@ make_fake_bin() {
         printf '#!%s\nexec "%s" "$@"\n' "$REAL_BASH" "$REAL_MKDIR" > "$bin/gnumkdir"
         chmod +x "$bin/gnumkdir"
     fi
-    for tool in awk cat date dirname git grep head kill python3 perl rm rmdir sed sleep stat tr wc; do
+    for tool in awk cat date dirname git grep head kill mv python3 perl rm rmdir sed sleep stat tr wc; do
         tpath="$(command -v "$tool" 2>/dev/null || true)"
         if [[ -n "$tpath" ]]; then ln -s "$tpath" "$bin/$tool"; fi
     done
