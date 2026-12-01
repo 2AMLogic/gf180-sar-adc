@@ -119,7 +119,6 @@ The schematic manifest's own check description already frames this probe as
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import json
 import re
 import sys
@@ -139,11 +138,7 @@ from harness import runner as RUN  # noqa: E402
 import gen_extracted_core_tb as G  # noqa: E402  (same directory)
 import remediate_extracted as R  # noqa: E402  (same directory)
 
-_GEN_ADC_TOP = REPO / "design" / "adc-top" / "gen_adc_top.py"
-_spec = importlib.util.spec_from_file_location("gen_adc_top", _GEN_ADC_TOP)
-gtop = importlib.util.module_from_spec(_spec)
-sys.modules["gen_adc_top"] = gtop
-_spec.loader.exec_module(gtop)  # type: ignore[union-attr]
+gtop = G.gtop  # design/adc-top/gen_adc_top.py, already imported by G
 
 TOP = "ADC_BLOCK"
 TAG = "rg"
@@ -241,16 +236,22 @@ def _dut_and_biases(pins: list[str]) -> list[str]:
     return L
 
 
-def compose_offset_deck(pdk: PDK.Pdk, corner: C.Corner, temp_c: float, vdd: float) -> str:
-    """Single `Xdut`, `topp`-`topn` ramped slowly, `cmpclk` free-running.
-    Measures `vos_v`: the `topp`-`topn` differential at which `dout` crosses
-    0.5, i.e. the extracted core's own decision threshold (offset).
+def _compose_deck(pdk: PDK.Pdk, corner: C.Corner, temp_c: float, vdd: float,
+                  title: str, header: tuple[str, ...], pwl: str,
+                  control: list[str]) -> str:
+    """The ONE `ADC_BLOCK` deck skeleton both passes share: the offset ramp
+    and the overdrive ladder must exercise the exact same extracted
+    comparator for `vos_v` measured in the first to refer accurately to the
+    second (issue #1194). `title` and `header` are the pass-specific `*`
+    comment lines, `pwl` the body of the differential ramp's `pwl(...)` and
+    `control` the lines between the shared `.control` header and `.endc`.
     """
     pins, core_text = G.core_pins(TOP)
     L: list[str] = []
     a = L.append
-    a("* extracted ADC_BLOCK comparator offset -- issue #116 Scope item 2")
+    a(title)
     a(f"* corner={corner.name} temp={temp_c}C vdd={vdd}V pdk={pdk.variant}")
+    L += header
     L += G.pvt_preamble(pdk, corner, temp_c, vdd)
     a("")
     a(gtop.comparator_block())
@@ -261,24 +262,35 @@ def compose_offset_deck(pdk: PDK.Pdk, corner: C.Corner, temp_c: float, vdd: floa
     a("")
     L += _dut_and_biases(pins)
     a("")
-    a(
-        f"v{TAG}da {TAG}_da 0 pwl(0 {-_VOS_SPAN_V!r} "
-        f"{_VOS_DURATION_NS!r}n {_VOS_SPAN_V!r})"
-    )
+    a(f"v{TAG}da {TAG}_da 0 pwl({pwl})")
     a(f"E{TAG}p {TAG}_topp vcmn {TAG}_da 0 0.5")
     a(f"E{TAG}n {TAG}_topn vcmn {TAG}_da 0 -0.5")
     a("")
     a(".control")
     a("set numdgt=10")
     a("set noaskquit")
-    a(f"tran 2n {_VOS_DURATION_NS!r}n")
-    a(
-        f"meas tran vos_v find v({TAG}_da) when v({TAG}_doutn)=0.5 rise=1"
-    )
-    a("print vos_v")
+    L += control
     a(".endc")
     a(".end")
     return "\n".join(L) + "\n"
+
+
+def compose_offset_deck(pdk: PDK.Pdk, corner: C.Corner, temp_c: float, vdd: float) -> str:
+    """Single `Xdut`, `topp`-`topn` ramped slowly, `cmpclk` free-running.
+    Measures `vos_v`: the `topp`-`topn` differential at which `dout` crosses
+    0.5, i.e. the extracted core's own decision threshold (offset).
+    """
+    return _compose_deck(
+        pdk, corner, temp_c, vdd,
+        "* extracted ADC_BLOCK comparator offset -- issue #116 Scope item 2",
+        (),
+        f"0 {-_VOS_SPAN_V!r} {_VOS_DURATION_NS!r}n {_VOS_SPAN_V!r}",
+        [
+            f"tran 2n {_VOS_DURATION_NS!r}n",
+            f"meas tran vos_v find v({TAG}_da) when v({TAG}_doutn)=0.5 rise=1",
+            "print vos_v",
+        ],
+    )
 
 
 def compose_ladder_deck(pdk: PDK.Pdk, corner: C.Corner, temp_c: float, vdd: float,
@@ -286,7 +298,6 @@ def compose_ladder_deck(pdk: PDK.Pdk, corner: C.Corner, temp_c: float, vdd: floa
     """The sequential 0.5 LSB / 100 mV / 0.1 mV overdrive ladder, referred
     to the MEASURED offset `vos_v` (see this module's docstring).
     """
-    pins, core_text = G.core_pins(TOP)
     windows = _windows()
 
     pwl: list[tuple[float, float]] = [(0.0, vos_v + ladder["dv_halfn"])]
@@ -325,28 +336,8 @@ def compose_ladder_deck(pdk: PDK.Pdk, corner: C.Corner, temp_c: float, vdd: floa
     timing["t_stop_ns"] = t_stop
     pwl_str = " ".join(f"{t:.3f}n {v!r}" for t, v in pwl)
 
-    L: list[str] = []
-    a = L.append
-    a("* extracted ADC_BLOCK comparator regeneration -- issue #116 Scope item 2")
-    a(f"* corner={corner.name} temp={temp_c}C vdd={vdd}V pdk={pdk.variant}")
-    a(f"* offset-referred ladder: vos_v={vos_v!r} (see measure_offset())")
-    L += G.pvt_preamble(pdk, corner, temp_c, vdd)
-    a("")
-    a(gtop.comparator_block())
-    a(gtop.sar.library())
-    a(core_text)
-    a("")
-    L += gtop._preamble("{vdd_val/1024}")
-    a("")
-    L += _dut_and_biases(pins)
-    a("")
-    a(f"v{TAG}da {TAG}_da 0 pwl(" + pwl_str + ")")
-    a(f"E{TAG}p {TAG}_topp vcmn {TAG}_da 0 0.5")
-    a(f"E{TAG}n {TAG}_topn vcmn {TAG}_da 0 -0.5")
-    a("")
-    a(".control")
-    a("set numdgt=10")
-    a("set noaskquit")
+    control: list[str] = []
+    a = control.append
     a(f"tran 20p {t_stop:.3f}n")
     for label, td_var in (("half", "td_a"), ("big", "td_d"), ("tiny", "td_e")):
         p = timing["pairs"][label]
@@ -378,9 +369,15 @@ def compose_ladder_deck(pdk: PDK.Pdk, corner: C.Corner, temp_c: float, vdd: floa
         a(f"let m_{name} = {expr}")
     for name in measure:
         a(f"print m_{name}")
-    a(".endc")
-    a(".end")
-    return "\n".join(L) + "\n", timing
+
+    deck = _compose_deck(
+        pdk, corner, temp_c, vdd,
+        "* extracted ADC_BLOCK comparator regeneration -- issue #116 Scope item 2",
+        (f"* offset-referred ladder: vos_v={vos_v!r} (see measure_offset())",),
+        pwl_str,
+        control,
+    )
+    return deck, timing
 
 
 def _run(deck: str, workdir: Path, name: str, timeout_s: int) -> str:

@@ -501,6 +501,111 @@ class SharedPvtPreambleTests(unittest.TestCase):
                 )
 
 
+class ExtractedRegenerationDeckTests(unittest.TestCase):
+    """`measure_extracted_regeneration.py` runs TWO ngspice decks per PVT
+    point against the same extracted `ADC_BLOCK` comparator: an offset ramp
+    (`compose_offset_deck()`) and #9's overdrive ladder referred to that
+    measured offset (`compose_ladder_deck()`). `vos_v` from the first pass
+    only means something for the second if both decks drive the exact same
+    core, so issue #1194 routes both composers through ONE `_compose_deck()`
+    skeleton and reuses `gen_extracted_core_tb.gtop` instead of re-executing
+    `design/adc-top/gen_adc_top.py` into a second module object (which left
+    `G.gtop is gtop` False and `sys.modules["gen_adc_top"]` clobbered), as
+    every sibling parasitics script already does.
+
+    Stdlib-only like the rest of this file: deck composition reads nothing but
+    the committed extraction, so the `Pdk` is a path-only stand-in and nothing
+    is simulated."""
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, str(PARASITICS_DIR))
+        sys.path.insert(0, str(REPO / "sim"))
+        import measure_extracted_regeneration  # noqa: PLC0415  (path-dependent import)
+        from harness import corners, pdk  # noqa: PLC0415  (path-dependent import)
+
+        cls.regen = measure_extracted_regeneration
+        path_only = pdk.Pdk(
+            path=Path("/nonexistent/gf180mcuD"), variant="gf180mcuD", source="test"
+        )
+        tt = corners.CORNERS["tt"]
+        cls.vos_v = 0.0032
+        cls.offset = cls.regen.compose_offset_deck(path_only, tt, 27.0, 3.3)
+        cls.ladder, _timing = cls.regen.compose_ladder_deck(
+            path_only, tt, 27.0, 3.3, cls.vos_v, cls.regen._read_ladder()
+        )
+
+    def test_reuses_the_shared_gen_adc_top_module(self):
+        """`gtop` IS the module `gen_extracted_core_tb` already loaded: no
+        second execution of `gen_adc_top.py`, no clobbered registration."""
+        self.assertIs(self.regen.gtop, self.regen.G.gtop)
+        self.assertIs(sys.modules["gen_adc_top"], self.regen.G.gtop)
+
+    def test_both_passes_assemble_the_deck_through_one_skeleton(self):
+        """The structural tell: every skeleton step is written ONCE, in
+        `_compose_deck()` -- never once per pass -- so a change to the library
+        block, bias preamble, differential driver or `.control` header cannot
+        land in one deck and silently miss the other."""
+        text = (PARASITICS_DIR / "measure_extracted_regeneration.py").read_text()
+        for step in ("G.core_pins(", "G.pvt_preamble(", "gtop.comparator_block()",
+                     "gtop.sar.library()", "gtop._preamble(",
+                     "_dut_and_biases(pins)", '".control"', '".endc"', '".end"'):
+            with self.subTest(step=step):
+                self.assertEqual(
+                    text.count(step), 1,
+                    f"{step} appears {text.count(step)}x -- a pass re-forked the "
+                    "deck skeleton instead of routing through _compose_deck()",
+                )
+
+    def _pwl_line(self, deck: str) -> int:
+        """Index of the pass-specific `v<TAG>da ... pwl(...)` source line."""
+        return next(i for i, line in enumerate(deck.splitlines())
+                    if line.startswith(f"v{self.regen.TAG}da "))
+
+    @staticmethod
+    def _header_len(lines: list[str]) -> int:
+        """The deck's leading block of `*` comment lines: its pass-specific
+        header, which the shared skeleton does not own."""
+        n = 0
+        while lines[n].startswith("*"):
+            n += 1
+        return n
+
+    def test_both_decks_drive_the_same_extracted_comparator(self):
+        """Byte-level: apart from the pass-specific header, PWL source and
+        `.control` body, the two decks are the same text -- corner line, PVT
+        preamble, library, remediated core, bias preamble, `Xdut` + array
+        ties, then the differential driver and the `.control` header."""
+        off = self.offset.splitlines()
+        lad = self.ladder.splitlines()
+        i_off = self._pwl_line(self.offset)
+        i_lad = self._pwl_line(self.ladder)
+        self.assertEqual(off[1], lad[1])
+        self.assertTrue(off[1].startswith("* corner="))
+        self.assertEqual(off[self._header_len(off):i_off],
+                         lad[self._header_len(lad):i_lad])
+        tag = self.regen.TAG
+        self.assertEqual(off[i_off + 1:i_off + 7], lad[i_lad + 1:i_lad + 7])
+        self.assertEqual(off[i_off + 1:i_off + 7], [
+            f"E{tag}p {tag}_topp vcmn {tag}_da 0 0.5",
+            f"E{tag}n {tag}_topn vcmn {tag}_da 0 -0.5",
+            "",
+            ".control",
+            "set numdgt=10",
+            "set noaskquit",
+        ])
+        self.assertEqual(off[-2:], [".endc", ".end"])
+        self.assertEqual(lad[-2:], [".endc", ".end"])
+
+    def test_ladder_pwl_is_referred_to_the_measured_offset(self):
+        """The skeleton takes the PWL body from its caller: the ladder's first
+        point sits at `vos_v + dv_halfn`, not at the bare ladder step."""
+        dv_halfn = self.regen._read_ladder()["dv_halfn"]
+        first = self.ladder.splitlines()[self._pwl_line(self.ladder)].split("pwl(")[1]
+        self.assertTrue(first.startswith(f"0.000n {self.vos_v + dv_halfn!r} "),
+                        f"ladder PWL does not start at vos_v + dv_halfn: {first[:40]!r}")
+
+
 class SharedEmitHelperTests(unittest.TestCase):
     """`gen_extracted_core_tb.emit_generated()` is the single copy of the
     check-or-write `main()` tail that all six generators in `GENERATORS` used
