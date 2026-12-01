@@ -144,6 +144,12 @@ class SweepTests(unittest.TestCase):
         self.assertEqual([".loom/scripts/a.sh:1: ${foo[bar[1],2]}"],
                          self.hits('x="${foo[bar[1],2]}"\n'))
 
+    def test_nested_subscript_xor_is_an_accepted_hit(self):
+        # Sibling of the comma case (#1168): the arithmetic bitwise-XOR
+        # operator reaches the modifier position the same way, in valid bash.
+        self.assertEqual([".loom/scripts/a.sh:1: ${foo[bar[1]^2]}"],
+                         self.hits('x="${foo[bar[1]^2]}"\n'))
+
     def test_scope_is_recursive_and_limited_to_sh(self):
         with tempfile.TemporaryDirectory() as d:
             hits, scanned = chk.scan(tree(Path(d), {

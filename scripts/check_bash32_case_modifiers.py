@@ -55,11 +55,12 @@ SCRIPTS = Path(".loom") / "scripts"
 # modifier position is never a valid bash 3.2 operator, so a hit is a bash-4
 # case modifier or already-invalid syntax -- with one exception (#1168): the
 # subscript group stops at the first `]`, so a nested array subscript whose
-# arithmetic comma operator reaches that position (`${foo[bar[1],2]}`, valid
-# bash -- the subscript is the arithmetic expression `bar[1],2`, so the index
-# is `2`) is a hit too. That one fails closed, per the module docstring: an
-# accepted false positive, not evidence the tail adds none, so any further
-# widening re-runs the negative controls. The backslash run before `$` is
+# arithmetic comma or bitwise-XOR operator reaches that position
+# (`${foo[bar[1],2]}`, `${foo[bar[1]^2]}`, both valid bash -- the subscript is
+# the arithmetic expression `bar[1],2` / `bar[1]^2`) is a hit too. The doubled
+# forms (`bar[1],,2`, `bar[1]^^2`) are already-invalid syntax. These fail
+# closed, per the module docstring: accepted false positives, not evidence the
+# tail adds none, so any further widening re-runs the negative controls. The backslash run before `$` is
 # captured so an escaped `\$` (odd run) can be told from a real expansion after
 # an escaped backslash (even run).
 CASE_MODIFIER = re.compile(
