@@ -109,12 +109,19 @@ exist, so both of DR-0023's quoted statements are false.
    affected"). DR-0023's and DR-0044's bodies are not edited.
 
 2. **DR-0023's decision is re-affirmed on the device-rating argument alone.**
-   The SAR-logic sequencer and digital interface continue to use
-   `gf180mcu_fd_sc_mcu7t5v0` at the block's 3.3 V rail. DR-0023's argument that a
-   6 V-oxide transistor operating at a 3.3 V rail is well within its voltage
-   rating is a claim about the device actually chosen, confirmed by DR-0044's
-   model-card evidence (`*fet_05v0` binds the `*fet_06v0` model card). It does
-   not depend on the false premise. Nothing is re-targeted at any 3.3 V library.
+   Two separate decisions are in play and are kept apart here. (a) DR-0023
+   legalized *both* thick-oxide libraries, `gf180mcu_fd_sc_mcu7t5v0` and
+   `gf180mcu_fd_sc_mcu9t5v0`, for the digital rail at the block's 3.3 V supply
+   (DR-0023 lines 95-109), and explicitly deferred the 7-track / 9-track choice.
+   Its argument that a 6 V-oxide transistor operating at a 3.3 V rail is well
+   within its voltage rating applies equally to both and is confirmed by
+   DR-0044's model-card evidence (`*fet_05v0` binds the `*fet_06v0` model
+   card). That is the argument re-affirmed here, and it does not depend on the
+   false premise. (b) The later selection of `mcu7t5v0` over `mcu9t5v0` was made
+   by the synthesis comparison in `design/sar-logic/rtl/README.md` (lines
+   681-692: smaller area and better fit to the reserved footprint), not by
+   DR-0023. Nothing is re-targeted at any 3.3 V library, and option (a) on #765
+   is preserved.
 
 3. **What is not established.** This record does **not** measure or claim
    anything about the area or power of a 3.3 V-device library for `sar_ctrl`,
@@ -166,8 +173,11 @@ cite the premise, which is why correcting it does not reverse the decision.
   `mcu7t5v0` would be chosen against them is unknown.
 - Three records (DR-0023, DR-0044, DR-0052) now concern one question, the cost
   of the append-only rule.
-- No `sim/` or `signoff/` record, flow script, Liberty path, corner list or
-  testbench is touched; nothing needs re-running.
+- No `sim/` record, flow script, Liberty path, corner list or testbench is
+  touched; no simulation or physical-design evidence needs re-running. The one
+  `signoff/` change is the T1 item 10 re-attestation
+  (`signoff/records/20261201-040935-a212857b.md`), needed only because
+  `docs/environment-setup.md`, an item-10 attested input, was edited.
 
 ## Spec lines affected
 
@@ -196,7 +206,8 @@ evidence, not live prose:
 
 Correcting the two generators and regenerating would move hash-pinned artifact
 bytes and force a re-attestation of the analog design-source envelope, which
-this record's "nothing needs re-running" does not cover. The generators' stated
+this record's "no simulation or physical-design evidence needs re-running"
+(the item-10 re-attestation above is separate) does not cover. The generators' stated
 reason for keeping the sequencer at rung 1 is the withdrawn premise; the reason
 that survives is Decision 3 — no 3.3 V library has been shown usable for
 `sar_ctrl`, and nothing here is re-targeted. That is what the next regeneration

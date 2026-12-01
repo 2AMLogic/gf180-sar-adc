@@ -259,7 +259,9 @@ At `f6eeac7` the PDK **does** ship two 3.3 V-device standard-cell libraries,
 DR-0023 stated that no 3.3 V-device standard-cell library existed in this PDK;
 **that statement is false at `f6eeac7`**, and
 `../../spec/decision-records/DR-0052-osu-3v3-libraries-and-dr-0023-premise.md` corrects it. That record
-re-affirms the `mcu7t5v0` choice on DR-0023's device-rating argument alone, and
+re-affirms DR-0023's thick-oxide device choice on its device-rating argument
+alone (DR-0023 legalized both `mcu7t5v0` and `mcu9t5v0`; the later `mcu7t5v0`
+selection is the synthesis comparison in `rtl/README.md`, not DR-0023), and
 states plainly that the area and power of a 3.3 V-device library were **not
 measured**. DR-0004 ratified "3.3 V devices throughout … analog signal path
 **and** SAR logic / digital interface"; the choice DR-0023 makes against it is
