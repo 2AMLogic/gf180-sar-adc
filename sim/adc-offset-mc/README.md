@@ -307,7 +307,10 @@ B = 5.801 mV), so the one decision size fixed before any decision draw is
 `testbench/request_decision_<point>.json` (`gen_pilot.DEC_N`), with the 6.3 reference (3.30 V at
 V_DD = 3.63 V) and a fresh seed schedule (base 20261457, no draw seed shared with the screening stage).
 The decision samples, the 6.6 normality gate (DR-0051, still `proposed`) and the block verdict are
-**not** done: the Offset row stays Unmeasured.
+**not** done: the Offset row stays Unmeasured. The decision stage was submitted to the batch fleet on
+2026-12-01 after a passing compatibility gate
+([`campaigns/20261201-070200-gate-655.md`](campaigns/20261201-070200-gate-655.md)) and is in progress across
+sessions ([`campaigns/20261201-070934-decision-655.md`](campaigns/20261201-070934-decision-655.md)); its raw draws are recorded as they come back, without a verdict.
 
 Two shards lost all five units to the 600 s kill on single instances (`ss_v3.63_tm40` shard 0 on
 `i-0f59de265f06c8378`, `sf_v3.63_tp27` shard 5 on `i-0e0e6199139d7608f`, 613 s each). A two-draw probe of
