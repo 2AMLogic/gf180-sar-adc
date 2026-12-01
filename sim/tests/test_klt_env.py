@@ -30,6 +30,19 @@ The detector tests pin the detector itself against both measured shapes --
 the inline expression that slipped through, and the delegating wrapper that
 must keep passing -- so the scan above cannot pass vacuously.
 
+The `sim/` side (issue #1180): the same net over the three `sim/` modules
+that stamp `*_sha256` fields into evidence records and had re-grown a local
+`hashlib.sha256(<bytes>).hexdigest()` copy each -- `sim/tools/
+yield_evidence.py`, `sim/adc-offset-mc/testbench/record_writer.py` and
+`sim/vdd-switching-event/testbench/make_record.py`. Deliberately a named
+module list, not a tree scan: `sim/harness/evidence_store.py` returns
+`(digest, size)`, `sim/harness/batch.py` hashes text rather than a file,
+and the tests and the dated `investigations/` scripts are legitimately
+their own `hashlib` users. Each listed module is also held to the positive
+half -- it must take `sha256` from `klt_env` -- so a module that dropped
+`hashlib` for some other digest library would not pass by process of
+elimination.
+
 No PDK, no `klt`, no ngspice needed:
 
     python3 -m unittest discover -s sim/tests -t sim/tests -v
@@ -64,6 +77,16 @@ RUN_EXTRACT_PARASITICS = (
     LAYOUT_DIR / "adc-top" / "parasitics" / "run_extract_parasitics.py"
 )
 
+#: The `sim/` modules that stamp `*_sha256` fields into evidence records and
+#: so must take the file hasher from `layout/klt_env.py` (issue #1180). A
+#: named list on purpose -- see the module docstring for why this is not a
+#: tree scan the way the `layout/` net above is.
+SIM_EVIDENCE_MODULES = (
+    REPO / "sim" / "tools" / "yield_evidence.py",
+    REPO / "sim" / "adc-offset-mc" / "testbench" / "record_writer.py",
+    REPO / "sim" / "vdd-switching-event" / "testbench" / "make_record.py",
+)
+
 
 def _hashlib_uses(tree: ast.AST) -> list[tuple[int, str]]:
     """Every way a module can bring `hashlib` in, as (line, spelling) pairs.
@@ -92,6 +115,24 @@ def _hashlib_uses(tree: ast.AST) -> list[tuple[int, str]]:
         ):
             uses.append((node.lineno, f"hashlib.{node.attr}"))
     return uses
+
+
+def _takes_sha256_from_klt_env(tree: ast.AST) -> bool:
+    """Whether a module binds its file hasher to `klt_env`'s: either
+    `from klt_env import sha256` (under any alias) or `klt_env.sha256(...)`
+    off an `import klt_env`. The positive half of the `sim/` net."""
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.module == "klt_env":
+            if any(alias.name == "sha256" for alias in node.names):
+                return True
+        elif (
+            isinstance(node, ast.Attribute)
+            and isinstance(node.value, ast.Name)
+            and node.value.id == "klt_env"
+            and node.attr == "sha256"
+        ):
+            return True
+    return False
 
 
 class NoLayoutModuleUsesHashlibDirectlyTests(unittest.TestCase):
@@ -125,6 +166,61 @@ class NoLayoutModuleUsesHashlibDirectlyTests(unittest.TestCase):
         """The exemption is load-bearing: the exempted module is a real
         `hashlib` user, so this scan can never pass by matching nothing."""
         self.assertTrue(_hashlib_uses(ast.parse(KLT_ENV.read_text())))
+
+
+class SimEvidenceModulesDelegateTheirFileHasherTests(unittest.TestCase):
+    r"""The `sim/` half of the same invariant (issue #1180): a `sim/` module
+    that stamps `*_sha256` into a record takes the hasher from `klt_env`.
+
+    Two-sided on purpose. No `hashlib` under any spelling (the mechanism
+    net, so a copy cannot hide behind a new name), AND a binding to
+    `klt_env.sha256` (so the module cannot pass merely by hashing with
+    something else). `sim/harness/evidence_store.py`'s `(digest, size)`
+    helper and `sim/harness/batch.py`'s text hasher are different contracts
+    and are not listed.
+    """
+
+    def test_every_listed_module_exists(self):
+        """A renamed or moved module must fail here, not quietly drop out of
+        the scan below -- an empty scan is a green scan."""
+        missing = [
+            str(p.relative_to(REPO)) for p in SIM_EVIDENCE_MODULES if not p.is_file()
+        ]
+        self.assertEqual(
+            missing, [], f"listed sim/ evidence modules are missing: {missing}"
+        )
+
+    def test_no_listed_module_uses_hashlib_directly(self):
+        offenders: dict[str, list[str]] = {}
+        for path in SIM_EVIDENCE_MODULES:
+            tree = ast.parse(path.read_text(), filename=str(path))
+            uses = [f"line {line}: {what}" for line, what in _hashlib_uses(tree)]
+            if uses:
+                offenders[str(path.relative_to(REPO))] = uses
+        self.assertEqual(
+            offenders,
+            {},
+            "these sim/ modules import or reference hashlib directly: "
+            f"{offenders} -- layout/klt_env.py owns the file hasher; import "
+            "`sha256` from it instead (issue #1180: the digest an evidence "
+            "record stamps must come from the audited shared implementation).",
+        )
+
+    def test_every_listed_module_takes_sha256_from_klt_env(self):
+        not_delegating = [
+            str(path.relative_to(REPO))
+            for path in SIM_EVIDENCE_MODULES
+            if not _takes_sha256_from_klt_env(
+                ast.parse(path.read_text(), filename=str(path))
+            )
+        ]
+        self.assertEqual(
+            not_delegating,
+            [],
+            "these sim/ modules stamp digests without binding to klt_env.sha256: "
+            f"{not_delegating} -- import `sha256` from layout/klt_env.py "
+            "(issue #1180: one file hasher, one implementation).",
+        )
 
 
 class HashlibNetDetectorTests(unittest.TestCase):
@@ -185,6 +281,26 @@ class HashlibNetDetectorTests(unittest.TestCase):
             "    ).stdout.strip()\n"
         )
         self.assertEqual(_hashlib_uses(ast.parse(git_sha)), [])
+
+    def test_delegation_detector_accepts_both_spellings(self):
+        # `sim/tools/yield_evidence.py` and `make_record.py` bind the name
+        # directly; a module that keeps its own wrapper (`signoff/
+        # run_signoff.py`'s prefixing `sha256`) reaches it off the module.
+        from_import = "from klt_env import sha256\nprint(sha256('x'))\n"
+        aliased = "from klt_env import sha256 as digest\nprint(digest('x'))\n"
+        via_module = "import klt_env\nprint(klt_env.sha256('x'))\n"
+        for spelling in (from_import, aliased, via_module):
+            with self.subTest(spelling=spelling.splitlines()[0]):
+                self.assertTrue(_takes_sha256_from_klt_env(ast.parse(spelling)))
+
+    def test_delegation_detector_rejects_other_klt_env_imports_and_hashlib(self):
+        # Binding `git` from klt_env is not binding the hasher; a bare
+        # `hashlib` copy -- the exact shape #1180 removed -- must not pass.
+        other_helper = "from klt_env import git, record_id\nprint(git('.'))\n"
+        local_copy = "import hashlib\nprint(hashlib.sha256(b'').hexdigest())\n"
+        for spelling in (other_helper, local_copy):
+            with self.subTest(spelling=spelling.splitlines()[0]):
+                self.assertFalse(_takes_sha256_from_klt_env(ast.parse(spelling)))
 
 
 class RunExtractParasiticsDelegationTests(unittest.TestCase):

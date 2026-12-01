@@ -136,7 +136,7 @@
         "role": "testbench",
         "path": "sim/adc-offset-mc/testbench/record_writer.py",
         "passed": true,
-        "content_hash": "sha256:289abaf7de963ba2f97e852520035e0aec7428b56eec70e7bb2308d4da3429d2"
+        "content_hash": "sha256:444d840fad6468ebbfe54225409e749cbaa1cf75c885307c61779c691361cadc"
       },
       {
         "check": "present",
@@ -1060,7 +1060,7 @@
         "role": "testbench",
         "path": "sim/vdd-switching-event/testbench/make_record.py",
         "passed": true,
-        "content_hash": "sha256:49de333a2162479e02a61b9decf9866243e0d950cbdb68ed7b6cf1f9ed944623"
+        "content_hash": "sha256:49b729e8b19ff29fea42fe6925e19c0411bf9f06f430eafe79bd05fad2ee14f0"
       },
       {
         "check": "present",
