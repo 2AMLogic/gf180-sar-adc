@@ -472,14 +472,16 @@ WRITE_ATTEMPTS=0 WRITE_FAILURES=0
 # many repos back to back trips it predictably. Any other error fails at once.
 # Captured output lands in GH_WRITE_OUT. Wait: Retry-After when the output
 # names one, else 5s doubling per attempt, capped at 60s. SYNC_LABELS_RETRY_DELAY
-# (seconds) pins the wait, so a test need not sleep.
+# (seconds) pins the wait, so a test need not sleep. The output is matched
+# case-insensitively through _lower (tr), not `${x,,}` (bash 4.0+ only, the
+# same 3.2 constraint as the _lower helper below).
 GH_WRITE_OUT=""
 gh_label_write() {
   local attempt=0 delay
   while ! GH_WRITE_OUT=$(gh label "$@" 2>&1); do
-    [[ "$attempt" -lt 4 && "${GH_WRITE_OUT,,}" =~ rate.limit|http.429 ]] || return 1
+    [[ "$attempt" -lt 4 && "$(_lower "$GH_WRITE_OUT")" =~ rate.limit|http.429 ]] || return 1
     delay=$((5 << attempt))
-    [[ "${GH_WRITE_OUT,,}" =~ retry-after:?[[:space:]]*([0-9]+) ]] && delay="${BASH_REMATCH[1]}"
+    [[ "$(_lower "$GH_WRITE_OUT")" =~ retry-after:?[[:space:]]*([0-9]+) ]] && delay="${BASH_REMATCH[1]}"
     delay="${SYNC_LABELS_RETRY_DELAY:-$((delay > 60 ? 60 : delay))}"
     warning "GitHub rate limit on label write; retrying in ${delay}s ($((++attempt))/4)"
     sleep "$delay"

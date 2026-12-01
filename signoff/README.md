@@ -7,7 +7,7 @@ signoff --manifest`, with the grader's own output committed under
 [`reports/`](reports/) and re-derived by CI on every pull request.
 
 Current verdict — record <!-- signoff:current-record -->
-[`20261127-223437-7b3bbc42`](records/20261127-223437-7b3bbc42.md):
+[`20261130-234148-bd60d6ed`](records/20261130-234148-bd60d6ed.md):
 
 ```
 block: gf180-sar-adc  kind: mixed-signal
@@ -121,12 +121,12 @@ T1: 19/22 items met, 1 not applicable
 [^item10]: **`met` as of issue #561, and read the limits.** Both partitions
     cite one `klt signoff --attest 10` envelope over
     [`repo-hygiene-inventory.json`](repo-hygiene-inventory.json): the README,
-    `LICENSE`, the CI workflow, `sim/README.md`, `signoff/README.md` and
-    `docs/environment-setup.md` exist, and five hermetic commands the CI
-    workflow also runs exit 0 (harness unit tests, compileall, README status
-    table, markdown links, characterization citations). It does not attest
-    that a CI run is green, and `run_signoff.py --check` is excluded because
-    it re-derives this very envelope.
+    `LICENSE`, the CI workflow, `sim/README.md` and
+    `docs/environment-setup.md` exist, and four hermetic commands the CI
+    workflow also runs exit 0 (harness unit tests, compileall, markdown
+    links, characterization citations). It does not attest that a CI run
+    is green, and `run_signoff.py --check` is excluded because it
+    re-derives this very envelope.
 
 [^lvsdig]: **`met` as of issue #559.** The citation is the routed `sar_ctrl`
     macro's gate-level LVS,
@@ -274,7 +274,7 @@ footnotes above). Each row's
 reasoning — and every coverage disclosure the checklist requires the
 *claimant* to make, which a `met` verdict does not discharge — is not
 in <!-- signoff:current-record -->
-[`records/20261127-223437-7b3bbc42.md`](records/20261127-223437-7b3bbc42.md)
+[`records/20261130-234148-bd60d6ed.md`](records/20261130-234148-bd60d6ed.md)
 alone. Each record's own title says what it re-pinned or re-pointed and
 whether it moved a row, and its `**Supersedes:**` line links its predecessor,
 so the chain behind the citation above is read by walking it backwards from
