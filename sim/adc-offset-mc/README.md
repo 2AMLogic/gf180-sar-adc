@@ -299,7 +299,7 @@ Record [`records/20261201-041316-8fc7dc36.md`](records/20261201-041316-8fc7dc36.
 batch fleet as 5-unit shards (`--max-units-per-job 5 --max-concurrent-jobs 1`, `timeout_s` 600 s)
 after two submissions were withdrawn for OOM kills (6.7 item 3). All 1,350 draws are valid; no
 `engine_killed`. Per-corner sd over the 30 draws ranges 1.003 .. 1.966 mV and the
-per-corner mean 1.317 .. 7.633 mV; hysteresis is 0.00 mV on every draw.
+per-corner mean 1.317 .. 7.633 mV; hysteresis is at most one 0.5 mV estimator step (1,345 of 1,350 draws read 0.000 mV, 5 read ±0.500 mV across 5 corners, and no draw exceeds one step).
 
 The largest screening ratio is `r_max = 1.3009` at `sf_v2.97_tp27` (7.546 mV against
 B = 5.801 mV), so the one decision size fixed before any decision draw is
