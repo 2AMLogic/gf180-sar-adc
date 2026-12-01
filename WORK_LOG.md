@@ -8,8 +8,23 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 
 ## Entries
 
+### 2026-12-01
+
+- **PR #1172**: docs(signoff): correct the item-10 footnote to match the committed envelope
+- **PR #1170**: docs: correct the no-false-positive claim in the bash-3.2 checker
+- **PR #1169**: evidence(signoff): widen T1 item 10's python-syntax attestation to scripts/ and re-grade
+- **Issue #1171** (closed): signoff/README.md's [^item10] footnote overstates what the item-10 envelope attests (five commands vs four; lists signoff/README.md as a present-file check)
+- **Issue #1168** (closed): check_bash32_case_modifiers.py overstates its no-false-positive rationale (nested array subscript with the arithmetic comma operator)
+- **Issue #1166** (closed): T1 item 10 inventory: python-syntax attestation does not byte-compile scripts/, though check:syntax does
+
 ### 2026-11-30
 
+- **PR #1165**: fix: widen check:bash32 matcher to catch pattern-selecting and indirect case modifiers
+- **PR #1163**: fix(loom): replace bash-4 ${var,,} with tr in two installed scripts
+- **PR #961**: ci(nightly-pdk): add a klt-parasitics job for run_extract_parasitics.py --check
+- **Issue #1164** (closed): check:bash32 misses the pattern-selecting and indirect bash-4 case modifiers (${v^^[aeiou]}, ${!v,,})
+- **Issue #1116** (closed): Vendored Loom payload reintroduces a Bash 4-only ${var,,} in verdict-staleness-guard.sh
+- **Issue #958** (closed): No CI job exercises layout/adc-top/parasitics/run_extract_parasitics.py against real klt
 - **PR #1104**: test: verify guard-ring geometry and contact errors in nightly CI
 - **Issue #1110** (closed): Committed .loom/ role files are older than the dispatched ones; guide.md cannot render the committed WORK_PLAN.md region
 - **Issue #1102** (closed): Test rectangular guard-ring geometry and both zero-contact errors in nightly layout CI
