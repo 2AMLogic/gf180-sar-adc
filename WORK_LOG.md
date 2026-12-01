@@ -10,6 +10,10 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 
 ### 2026-12-01
 
+- **PR #1195**: refactor(parasitics): dedupe regeneration decks, reuse G.gtop
+- **PR #1192**: docs(adc-offset-mc): record decision-stage resume pass 3 (2,270/22,050 raw draws) and its artifact manifest
+- **Issue #1194** (closed): Share deck assembly and G.gtop in measure_extracted_regeneration.py
+- **Issue #1193** (closed): Friction protocol: file the klayout-tools issue for `klt sim --attach`'s exact-`batch-shards.json` basename requirement
 - **PR #1190**: docs(adc-offset-mc): record #655 decision resume pass, raw draws only
 - **PR #1189**: refactor(layout): share the Toolchain/Failures/Timestamp record sections in klt_env; open records with "x"
 - **PR #1187**: docs(signoff): document the analog item-9 re-attest for an inventory membership edit
