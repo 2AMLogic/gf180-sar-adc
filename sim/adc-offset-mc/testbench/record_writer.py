@@ -32,7 +32,6 @@ the offset definition is DR-0038's decision, not this tool's.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import math
 import statistics
@@ -40,8 +39,13 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+# `layout/` is a plain directory, so its shared `klt_env` helper module has to
+# be put on the path explicitly -- the same line the `design/sar-logic/flow/`
+# and `signoff/` runners use.
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "layout"))
 import analyze_pilot as A  # noqa: E402
 import gen_pilot as G  # noqa: E402
+from klt_env import sha256  # noqa: E402  (import follows the sys.path setup above)
 
 SCHEMA = "gf180-sar-adc/adc-offset-mc-record/1"
 KINDS = ("qualification", "campaign")
@@ -61,10 +65,6 @@ def repo_rel(p: Path) -> str:
         return str(Path(p).resolve().relative_to(REPO_ROOT))
     except ValueError:
         return str(p)
-
-
-def sha256_file(p: Path) -> str:
-    return hashlib.sha256(Path(p).read_bytes()).hexdigest()
 
 
 def lag1_autocorrelation(xs: list[float]) -> float | None:
@@ -132,7 +132,7 @@ def population_provenance(rep: dict, report_path: Path) -> dict:
     corners = rep.get("corners", [])
     out = {
         "report_path": repo_rel(report_path),
-        "report_sha256": sha256_file(report_path),
+        "report_sha256": sha256(report_path),
         "report_status": rep.get("status"),
         "netlist": rep.get("netlist"),
         "netlist_sha256": env.get("netlist_sha256"),
