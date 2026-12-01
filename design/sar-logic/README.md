@@ -239,7 +239,8 @@ implicit.
 
 One finding from this work that the transistor-level step has to confront
 first, recorded here because it is a property of the PDK and not of this
-design: **the open gf180mcu PDK ships no 3.3 V-device standard-cell library.**
+design: **the open gf180mcu PDK's 3.3 V-device standard-cell libraries are
+not what this block's digital partition is built from.**
 Both `gf180mcu_fd_sc_mcu7t5v0` and `gf180mcu_fd_sc_mcu9t5v0` are built
 *entirely* from `nfet_05v0`/`pfet_05v0` (verified by counting device
 references in their `spice/` netlists under the pinned open_pdks `f6eeac7`:
@@ -251,13 +252,17 @@ transistors. (`nfet_05v0`/`pfet_05v0` are subcircuit wrappers on the PDK's
 card — so this is the same 6 V-oxide device DR-0023 counted under its old
 name; the `c6d73a3` -> `f6eeac7` re-pin renamed what the cell netlists bind
 and moved no `W`/`L`. `../../spec/decision-records/DR-0044-standard-cell-device-under-f6eeac7.md`
-re-takes the count. DR-0044 also records that at `f6eeac7` the PDK **does**
-ship two 3.3 V-device standard-cell libraries, `gf180mcu_osu_sc_gp9t3v3` and
-`gp12t3v3` — with a single `tt_025C_3v30` Liberty corner each — which the
-sentence above does not account for; that discrepancy is an open question
-there, not resolved here or by this paragraph.) DR-0004 ratified "3.3 V devices
-throughout … analog signal path **and** SAR logic / digital interface". Those
-two facts cannot both hold, so the choice — use the shipped cells and supersede
-DR-0004's digital half, or hand-build 3.3 V-device cells with no GDS, no LEF
-and no Liberty — is a real decision that a future record has to make. It is not
-made here, and DR-0004 is not relaxed here.
+re-takes the count.)
+
+At `f6eeac7` the PDK **does** ship two 3.3 V-device standard-cell libraries,
+`gf180mcu_osu_sc_gp9t3v3` and `gp12t3v3`, built only from `nfet_03v3`/`pfet_03v3`.
+DR-0023 stated that no 3.3 V-device standard-cell library existed in this PDK;
+**that statement is false at `f6eeac7`**, and
+`../../spec/decision-records/DR-0052-osu-3v3-libraries-and-dr-0023-premise.md` corrects it. That record
+re-affirms DR-0023's thick-oxide device choice on its device-rating argument
+alone (DR-0023 legalized both `mcu7t5v0` and `mcu9t5v0`; the later `mcu7t5v0`
+selection is the synthesis comparison in `rtl/README.md`, not DR-0023), and
+states plainly that the area and power of a 3.3 V-device library were **not
+measured**. DR-0004 ratified "3.3 V devices throughout … analog signal path
+**and** SAR logic / digital interface"; the choice DR-0023 makes against it is
+DR-0023's to make and is not made or relaxed here.

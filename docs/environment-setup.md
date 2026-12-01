@@ -222,7 +222,7 @@ plus the two OSU names is preferred.
 gf180mcu_fd_sc_mcu7t5v0` to keep its cache small; it covers what the nightly
 jobs actually read and no more. The seven-library selection here is the
 *human bootstrap* set — the one that reproduces every committed record,
-including the DR-0044/DR-0045 OSU listings the nightly does not exercise.
+including the DR-0044/DR-0052 OSU listings the nightly does not exercise.
 
 This creates `~/.ciel/gf180mcuA` / `gf180mcuB` / `gf180mcuC` / `gf180mcuD`
 (symlinks into `~/.ciel/ciel/gf180mcu/versions/<hash>/...`) — one
