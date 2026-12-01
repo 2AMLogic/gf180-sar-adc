@@ -121,12 +121,12 @@ T1: 19/22 items met, 1 not applicable
 [^item10]: **`met` as of issue #561, and read the limits.** Both partitions
     cite one `klt signoff --attest 10` envelope over
     [`repo-hygiene-inventory.json`](repo-hygiene-inventory.json): the README,
-    `LICENSE`, the CI workflow, `sim/README.md`, `signoff/README.md` and
-    `docs/environment-setup.md` exist, and five hermetic commands the CI
-    workflow also runs exit 0 (harness unit tests, compileall, README status
-    table, markdown links, characterization citations). It does not attest
-    that a CI run is green, and `run_signoff.py --check` is excluded because
-    it re-derives this very envelope.
+    `LICENSE`, the CI workflow, `sim/README.md` and
+    `docs/environment-setup.md` exist, and four hermetic commands the CI
+    workflow also runs exit 0 (harness unit tests, compileall, markdown
+    links, characterization citations). It does not attest that a CI run
+    is green, and `run_signoff.py --check` is excluded because it
+    re-derives this very envelope.
 
 [^lvsdig]: **`met` as of issue #559.** The citation is the routed `sar_ctrl`
     macro's gate-level LVS,
