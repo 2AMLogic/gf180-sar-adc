@@ -217,6 +217,7 @@ test-repo-mismatch-fallback.sh
 test-require-daemon-bin.sh
 test-require-daemon-bin-provenance.sh
 test-resolve-config-checked.sh
+test-resync-conflict-union-gate.sh
 test-resync-installed-agent-skills-guard.sh
 test-resync-installed-agents-hooks.sh
 test-resync-installed-gh-config-guard.sh

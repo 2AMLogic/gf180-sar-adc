@@ -302,6 +302,19 @@ is_loom_owned() {
             [[ "$path" == "$prefix" ]] && return 0
         fi
     done
+    # Stale role-run marker (#16140): `.loom/.<role>-<N>-started`, found as a
+    # two-day-old `.loom/.judge-43-started` that no script in this repo
+    # writes. In a consumer repo whose managed .gitignore block predates the
+    # `.loom/.*-*-started` rule it is `?? .loom/.judge-43-started`: exit 3
+    # for every role on the host, and `--quarantine` stashed it. The array is
+    # exact-or-trailing-slash only, so the class is matched by glob here. A
+    # `case` `*` spans `/` where gitignore's does not: the marker is a file
+    # directly under .loom/, and the second test keeps a nested
+    # `.loom/.dir/judge-43-started` visible as dirt, exactly as the ignore
+    # rule leaves it.
+    case "$path" in
+        .loom/.*-*-started) [[ "$path" != .loom/*/* ]] && return 0 ;;
+    esac
     return 1
 }
 

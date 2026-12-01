@@ -106,7 +106,8 @@ input, `4` a forge read or write failed. With `--new`, `create-issue.sh`'s
 recorded resolution does not verify as an operator's; nothing was released). A
 `--confirmation` attestation that is refused, unverified or replayed is `1`; a
 malformed or unreadable attestation file is `2`; a dispatched run, or no
-trusted client key, is `5`.
+trusted client key, is `5`. An `--attended-session` run under a dispatched run
+is `5`; a missing or malformed `--round`/`--question` is `2`.
 
 ## Resolving a decision: the attended return path (#14399)
 
@@ -128,7 +129,9 @@ loom-daemon operator-decision resolve 1234 --option a --effect proceed --release
 a terminal on stdin and stderr, makes you type the option id to confirm, and
 exits `5` under a dispatched sweep (`LOOM_SWEEP_ID`,
 `LOOM_AGENT_SESSION_PID`) — or, since #15384, takes a confirmation a trusted
-client attests ("Confirming from an attended chat session" below). It then:
+client attests ("Confirming from an attended chat session" below), or, since
+#16032, records an attended session's ruling with `--attended-session`
+("Recording from an attended session" below). It then:
 
 1. reads the published decision with the ranked-options parser and shows what
    you are approving. When the body carries no ` ```decision ` block at all —
@@ -347,9 +350,74 @@ deliberate human response from a client that signs without asking. Name a key
 only for a client that shows the exact review and attests to the operator's
 answer outside the agent's control — never on the strength of agent-session
 output. The client that signs is a separate slice; until one exists, leave the
-key unset and the path stays dormant. The nonce ledger is the daemon user's
+key unset and the path stays dormant, and an attended session records through
+`--attended-session` instead (next section). The nonce ledger is the daemon user's
 own state: an actor who can rewrite it can replay an attestation, so it gives
 one-time use, not tamper evidence.
+
+### Recording from an attended session (#16032)
+
+The attested path needs a signing client, and none exists; the operator does
+not want one, or a second terminal. Their ruling on the round of 2026-11-30
+(`/fleet:decide` r21-od1) is that **the answer the operator gives in an
+attended session is the approval**, and the session records it.
+`--attended-session` runs `resolve` with no terminal and no key, in either
+form:
+
+```bash
+loom-daemon operator-decision resolve 1234 --option a --attended-session \
+  --round 20261126-r21 --question r21-od1 --release
+loom-daemon operator-decision resolve --from slate.txt --attended-session \
+  --round 20261126-r21 --question r21-od1 --effect proceed --release
+```
+
+Both forms review every item (the review blocks the terminal path prints),
+ask nothing, and run the same re-read, record, read-back and release steps per
+item: one receipt per item, `RECORDED=`/`VERIFIED=`/`RELEASED=`, the
+`BATCH_SUMMARY` table, and the retry block on a failed run — whose printed
+command carries `--attended-session --round … --question …`, so a retry stays
+a session run. `--from -` reads the slate from stdin here too: nothing needs
+the terminal. Before recording, the run prints `VIA=attended-session`,
+`VIA_ROUND=` and `VIA_QUESTION=` (namespaced so they cannot be read as the
+review block's per-item `QUESTION=`). Each receipt's marker carries
+`via=attended-session round=20261126-r21 question=r21-od1`, and its text names
+the round and question, so it is told apart from a typed terminal confirmation
+and from a `--confirmation` attestation (neither writes `via=`; the attested
+comment stays byte-identical to the terminal one). `premise-check` verifies
+it through the same `verify`: a marker without `via=` reads as before,
+`via=attended-session` requires both ids, and any other `via=`, or a
+`round=`/`question=` without it, is a malformed operator record.
+
+- **Round and question are required**: `--round` and `--question`, each
+  letters, digits, `. _ : -` (e.g. `20261126-r21`, `r21-od1`). A missing one,
+  an unmarkable one, or a `--round`/`--question` without
+  `--attended-session`, is a usage error (exit `2`) before any forge call.
+- **A dispatched run is refused** (exit `5`) before anything is read, on any
+  of `LOOM_SWEEP_ID`, `LOOM_AGENT_SESSION_PID`,
+  `LOOM_SWEEP_LEASE_RENEW_DISPATCHED` — the same gate as `--confirmation`.
+  That list is the only thing separating an attended session from a
+  dispatched run, and it already does: `LOOM_AGENT_SESSION_PID` is set only
+  by the daemon's worker launcher, never by a session the operator attends.
+- **`--attended-session` conflicts** with `--dry-run`, `--prepare` and
+  `--confirmation`. The attested path is unchanged and stays the optional
+  stronger mode.
+
+**Residual limit: the trusted party is whoever holds the operator credential
+in the attended session.** Nothing is typed and nothing signs, so the daemon
+verifies nothing about the caller's claim to be attended or that the operator
+really answered; it can only refuse the markers of a dispatched run. The
+control is the audit trail: the ruling comment that quotes the operator, named
+by the receipt's round and question, next to the receipt itself. Read the two
+together before trusting a `via=attended-session` resolution.
+
+**Caller rule: a `--yolo` auto-selection is never an operator resolution.**
+A session that auto-selected an option — a `--yolo` round, a default, a timed
+choice, the agent's own recommendation — must not record it with
+`--attended-session`; nothing is recorded until the operator answers in their
+own words. The daemon **cannot verify this**: a session that passes the flag
+after an auto-selection produces a receipt identical to a real one. The rule
+binds the caller, and the round's quoted ruling is what an auditor checks it
+against.
 
 ### What the resolution binds
 

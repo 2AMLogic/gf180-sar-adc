@@ -50,6 +50,10 @@
 #   - the daemon-written runtime directories (.loom/claims/, .loom/metrics/)
 #     are Loom-owned by subtree the same way, while a lookalike sibling such
 #     as .loom/claims-old/ is still flagged (#15488)
+#   - the stale role-run marker class `.loom/.<role>-<N>-started` is Loom-owned
+#     the same way despite a stale .gitignore, while lookalikes outside the
+#     class (`.loom/judge-43-started.txt`, `src/.judge-43-started`, a nested
+#     `.loom/.dir/judge-43-started`) are still flagged (#16140)
 #
 # Usage:
 #   ./.loom/scripts/tests/test-check-main-clean.sh
@@ -1379,6 +1383,101 @@ if [[ "$RC" -eq 4 ]] \
     pass "quarantine exits 4, stashes only the stray, stop request still readable"
 else
     fail "expected rc=4 with only the stray stashed; got rc=$RC stashes=$STASH_COUNT stash_files=$STASH_FILES out=$out"
+fi
+rm -rf "${REPO:?}"
+
+# ========================================================================
+# Stale role-run markers: owned despite a stale managed block (#16140)
+# ========================================================================
+# A `.loom/.<role>-<N>-started` marker (found as a two-day-old
+# `.loom/.judge-43-started`) is runtime state no script in this repo writes,
+# so it is not in DAEMON_RUNTIME_PATTERNS, yet in a consumer repo whose
+# managed .gitignore block predates the `.loom/.*-*-started` rule it showed as
+# `?? .loom/.judge-43-started`: exit 3 naming it as builder contamination for
+# every role on the host, and `--quarantine` stashed it. LOOM_OWNED_PREFIXES
+# is exact-or-trailing-slash only, so is_loom_owned matches the class by glob
+# — and, exactly like the ignore rule, only for a file directly under .loom/.
+
+echo "Test 16140: stale .loom/.<role>-<N>-started marker is Loom-owned (stale .gitignore)"
+REPO=$(make_repo_stale_gitignore)
+MARKER="$REPO/.loom/.judge-43-started"
+SNAP="$REPO/.loom/sweep-checkpoint/main-clean-baseline-16140.txt"
+( cd "$REPO" && "$SCRIPT" --snapshot "$SNAP" >/dev/null 2>&1 ); RC=$?
+if [[ "$RC" -ne 0 ]]; then fail "Test 16140 setup: --snapshot expected 0, got $RC"; fi
+
+# The marker lands AFTER the baseline: new dirt, the dangerous case.
+echo '{"pid":12345}' > "$MARKER"
+MARKER_CONTENT=$(cat "$MARKER")
+if ! grep -qF '?? .loom/.judge-43-started' <<<"$(git -C "$REPO" status --porcelain)"; then
+    fail "Test 16140 setup: expected an untracked .loom/.judge-43-started in a stale-gitignore repo"
+fi
+
+# Plain detection must report clean and leave the marker alone.
+out=$( cd "$REPO" && "$SCRIPT" 2>&1 ); RC=$?
+if [[ "$RC" -eq 0 && -f "$MARKER" ]] && ! grep -qF '.loom/.judge-43-started' <<<"$out"; then
+    pass "plain detection treats .loom/.judge-43-started as Loom-owned (exit 0)"
+else
+    fail "expected 0 with the marker still present, got rc=$RC; out=$out"
+fi
+
+# --quarantine must neither stash nor remove it.
+out=$( cd "$REPO" && "$SCRIPT" --baseline "$SNAP" --quarantine \
+       --label "run=RUNID-16140" 2>&1 ); RC=$?
+STASH_COUNT=$(git -C "$REPO" stash list | wc -l | tr -d ' ')
+if [[ "$RC" -eq 0 && "$STASH_COUNT" -eq 0 && -f "$MARKER" ]] \
+   && [[ "$(cat "$MARKER")" == "$MARKER_CONTENT" ]]; then
+    pass "--quarantine reports clean, stashes nothing, leaves the marker in place"
+else
+    fail "expected rc=0, no stash, marker intact; got rc=$RC stashes=$STASH_COUNT out=$out"
+fi
+
+# Lookalikes outside the class are real dirt: only they are reported, only
+# they are stashed.
+echo "stray" > "$REPO/.loom/judge-43-started.txt"
+mkdir -p "$REPO/src"
+echo "stray" > "$REPO/src/.judge-43-started"
+out=$( cd "$REPO" && "$SCRIPT" 2>&1 ); RC=$?
+if [[ "$RC" -eq 3 ]] \
+   && grep -qF '.loom/judge-43-started.txt' <<<"$out" \
+   && ! grep -qF '.loom/.judge-43-started' <<<"$out"; then
+    pass "lookalikes outside the class are flagged (exit 3); the marker is not"
+else
+    fail "expected 3 naming the lookalikes but not the marker, got rc=$RC; out=$out"
+fi
+
+out=$( cd "$REPO" && "$SCRIPT" --baseline "$SNAP" --quarantine \
+       --label "run=RUNID-16140" 2>&1 ); RC=$?
+STASH_COUNT=$(git -C "$REPO" stash list | wc -l | tr -d ' ')
+STASH_FILES=$( for r in 'stash@{0}' 'stash@{0}^2' 'stash@{0}^3'; do
+    git -C "$REPO" ls-tree -r --name-only "$r" 2>/dev/null || true
+done )
+if [[ "$RC" -eq 4 ]] \
+   && [[ "$STASH_COUNT" -eq 1 ]] \
+   && grep -qF '.loom/judge-43-started.txt' <<<"$STASH_FILES" \
+   && grep -qF 'src/.judge-43-started' <<<"$STASH_FILES" \
+   && ! grep -qF '.loom/.judge-43-started' <<<"$STASH_FILES" \
+   && [[ -f "$MARKER" ]] \
+   && [[ "$(cat "$MARKER")" == "$MARKER_CONTENT" ]]; then
+    pass "quarantine exits 4, stashes only the lookalikes, marker still in place"
+else
+    fail "expected rc=4 with only the lookalikes stashed; got rc=$RC stashes=$STASH_COUNT stash_files=$STASH_FILES out=$out"
+fi
+rm -rf "${REPO:?}"
+
+# A nested lookalike stays dirt too: a `case` `*` spans `/` where gitignore's
+# does not, and git reports the path individually once the dot-dir holds a
+# tracked file.
+REPO=$(make_repo_stale_gitignore)
+mkdir -p "$REPO/.loom/.dir"
+echo "keep" > "$REPO/.loom/.dir/keep"
+git -C "$REPO" add .loom/.dir/keep
+git -C "$REPO" commit -q -m keep
+echo "stray" > "$REPO/.loom/.dir/judge-43-started"
+out=$( cd "$REPO" && "$SCRIPT" 2>&1 ); RC=$?
+if [[ "$RC" -eq 3 ]] && grep -qF '.loom/.dir/judge-43-started' <<<"$out"; then
+    pass "a nested .loom/.dir/judge-43-started is flagged (exit 3), as the ignore rule leaves it visible"
+else
+    fail "expected 3 naming the nested lookalike, got rc=$RC; out=$out"
 fi
 rm -rf "${REPO:?}"
 

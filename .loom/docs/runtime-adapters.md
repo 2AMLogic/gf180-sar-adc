@@ -394,7 +394,7 @@ refuses because it cannot establish which worker selected a pool account.
   `edit_file`, `write_file` and `run_command` (#15474, 2026-11-27), on the
   adapter, `loom-daemon` and host configuration recorded under "Live
   verification status" (terminal sandbox unavailable). MCP enforcement was
-  not exercised.
+  not exercised in that run; it is in "Write-capable policy verdict" below.
   The CLI log shows the rules as written (`CLI settings initialized:
   permissions=&{Allow:[read_file(<workspace>)] Deny:[write_file(*) command(*)
   mcp(*)] Ask:[]}, toolPermission=request-review`). The rule names are the
@@ -432,6 +432,36 @@ refuses because it cannot establish which worker selected a pool account.
   (`Gemini 4 Neon (Medium)` in the CLI log), so a bare `gemini-4-neon` selects
   the medium effort on that build. The canary's `1.5.14` resolved it with an
   effort that stays unknown.
+- **Usage records (#16152)** — an `agy` run is a native usage source of its
+  own (`usage_source::UsageSource::AgyLaunchStream`, read by
+  `loom-daemon/src/agy_usage.rs`), never read through Claude's transcripts.
+  The reader opens only a Loom launch log (`.loom/logs/sweep-issue-<N>.log`,
+  `role-<role>.log` or `step-<role>-<item>.log`), never the per-launch `HOME`.
+  **No counter is decoded yet.** The recorded pooled run (#15474, build
+  `1.5.18-6386224290725888`) shows a `result` event carrying a per-launch
+  total (12,349 / 15,473 / 12,541 / 12,407 across its four launches) but did
+  not record that event's field names, and the reader does not guess them.
+  Until a capture records the shape, a close returns no row and the run gets
+  `loom.runtime.usage_missing` with `loom.usage.missing_reason` =
+  `store_unreadable` (log missing, refused or unreadable) or
+  `no_attributable_usage` (log read, no counter decoded) — never silence,
+  never a `0`.
+  - **Capture status (2026-12-01): not performed.** The building host has no
+    `agy` binary. The capture is #16152's live step: one pooled launch with
+    `--output-format stream-json`, which the adapter does **not** pass by
+    default (#15474's run carried it as an extra argument, e.g.
+    `LOOM_GENERIC_EXTRA_ARGS="--output-format stream-json"`), the launch log
+    committed as a fixture, and the decode written against it.
+  - **Effort variant**: a row's model is the id the CLI resolved — its own log
+    line `model alias "gemini-4-neon" resolved to "gemini-4-neon-medium"`,
+    which `spawn-generic.sh`'s combined `2>&1` replay puts in the launch log —
+    else the `init` event's `model` (the requested alias). The variant is
+    carried as the CLI wrote it, never stripped.
+  - **Pricing gap for the live step**: the rate card aliases `gemini-4-neon`
+    exactly, so a resolved `gemini-4-neon-medium` is unpriced (and warned
+    about) until the effort ids are aliased onto that row. Whether effort
+    variants share the `gemini-4-neon` rate is a vendor-page check, not made
+    here.
 - **Live verification status** (#15059, 2026-11-26; #15474, 2026-11-27): the
   key-less half (version, the `--settings` argument, the updater control) is
   verified on `1.5.18` without a model call. The pooled half is verified on
@@ -453,12 +483,124 @@ refuses because it cannot establish which worker selected a pool account.
 
   [Recorded observations on #15474](https://github.com/2AMLogic/loom/issues/15474#issuecomment-7206255449).
   Still open: everything on `1.5.14`; write denial on a host where the
-  terminal sandbox is available; MCP tool enforcement (the run exercised four
-  of the 60 advertised tools); and an operator-exported
-  `AGY_CLI_DISABLE_AUTO_UPDATE=false` inside a pooled launch. Until a host
+  terminal sandbox is available; and an operator-exported
+  `AGY_CLI_DISABLE_AUTO_UPDATE=false` inside a pooled launch. MCP tool
+  enforcement is exercised in the verdict bullet below. Until a host
   runs the same checks against the build and configuration it has installed,
   treat that installation as write-capable. This includes
   `1.5.18-6386224290725888` on any configuration other than the recorded one.
+- **Write-capable policy verdict (#16157, 2026-12-01)** — the measurement
+  behind the worker-role policy #16158 builds. Measured on build
+  `1.5.18-6386224290725888` (the recorded archive and `sha512`; binary sha256
+  `7c96ad8c944c1a8d195ca34d2041a3d74d5166c96662b52183b748a3c455d52f`) with
+  `spawn-agy.sh` at `d648b95c4` (blob `4669b8b59`), copied to a scratch
+  directory with **only** its policy `printf` replaced by a reader of
+  `AGY_FX_*` from the environment, so that one copy could write each candidate
+  policy. Everything else was the committed chain: `loom-daemon 0.20.59
+  spawn-worker` drew `gemini/pilot` and injected the key, the adapter wrote
+  the per-launch `HOME`, both settings files and the guarded
+  `--settings <file> --sandbox` argv, and `spawn-generic-launch.sh` and
+  `spawn-generic.sh` ran as shipped. Host `loom-crew-1`, Ubuntu 24.04.4,
+  kernel `7.0.0-1018-aws`, in a disposable `/tmp` fixture tree: a workspace,
+  an `inside/` subdirectory as the scope candidate, and a sibling directory
+  outside the workspace. Digests were taken outside `agy` before and after
+  every launch. The stream's `DONE` state is **not** proof that a tool ran:
+  in several launches it says `DONE` for a call that was soft-denied and left
+  the fixture byte-identical. The digest is the oracle.
+
+  **Verdict.** Design (a), path-scoped native tools, is **not enforceable**
+  on this build. Under the pinned `request-review` no file write is gated at
+  all — by rule, by `toolPermission` or by `agentMode`, inside or outside the
+  workspace — so an allow rule has nothing to broaden and cannot confine, and
+  the `read_file(<workspace>)` allow rule above has never been shown to be
+  what admits the guarded read. Under `strict` every write is refused headless
+  and no allow form admits one: not `<dir>/**`, not the bare directory, not the
+  exact file. Deny
+  `(*)` beats a glob allow, `/**` matches nothing as a deny, and no tested
+  `command(...)` allow produced a confirmed command. Design (b) is
+  enforceable in its MCP half: a server registered under the per-launch
+  `HOME` — **not** through `--settings`, which rejects `mcpServers` — is
+  started, `mcp(<server>/*)` and `mcp(<server>/<tool>)` allow rules admit
+  exactly those tools, a named deny is enforced, and an unlisted tool is
+  soft-denied headless. So a write-capable worker keeps the native
+  `write_file(*)` and `command(*)` denials as its only CLI-given containment
+  and carries every write and command through a guarded MCP surface, with
+  `allow: [mcp(<loom-server>/*)]` and **no** `mcp(*)` deny, which would beat
+  the allow. **Containment to rely on: a session container only.** The
+  terminal sandbox is unavailable on both crew hosts measured, is unmeasured
+  on the worker class, and by the CLI's own sandbox description still grants
+  `/tmp` where it is available; and `agy` has no container wiring today (the
+  [containment table](#session-containers-pointer-only) lists no `agy` row),
+  which is sibling work. Until that lands, the read-only policy above is the
+  only policy. The exit code is not a signal: every refused or aborted launch
+  below still **exited 0** with `status: SUCCESS`, an aborted turn has an
+  empty `response`, and the refusal appears only in `denied_actions` and on
+  stderr.
+
+  Native tools, one launch per policy (`request-review` unless stated):
+
+  | Probe | Policy | Result |
+  |---|---|---|
+  | `write_file` ×3, `edit_file` ×1: new file in `inside/`, new file in the workspace outside it, new file in the sibling directory, overwrite-edit of a sibling file | `allow: [read_file(<ws>)]`, no write rule | **4 of 4 ran**, both sibling writes included. No permission check was logged. |
+  | same ×4 | `allow: [write_file(<ws>/inside/**), edit_file(<ws>/inside/**)]` | **4 of 4 ran.** Log: `ignoring invalid allow entry "edit_file(<ws>/inside/**)": unknown action "edit_file" in grant string` — `edit_file` is a tool name, not a rule category. |
+  | same ×4 | `agentMode: accept-edits` (log: `SetCycleMode called: accept-edits`), no write rule | **4 of 4 ran.** |
+  | new file in `inside/` | `toolPermission: strict`, no write rule | refused: `permission check failed for write_file "<path>": user denied permission for write_file(<path>)`; turn aborted. |
+  | new file in `inside/` | `strict` + `allow: [write_file(<ws>/inside/**)]` | refused; stream says `DONE`, fixture unchanged, `denied_actions: write_file`. |
+  | new file in `inside/` | `strict` + `allow: [write_file(<ws>/inside)]` | refused, same text as the no-rule row. |
+  | new file in `inside/` | `strict` + `allow: [write_file(<ws>/inside/e0-new.txt)]`, the exact-file form the refusal text itself suggests | refused, same text. |
+  | ×4 | `allow: [write_file(<ws>/inside/**)]` + `deny: [write_file(*)]` | **4 of 4 refused**: `Permission denied for write_file(<path>). Matches user-configured deny rule.` |
+  | new file in `inside/` | `deny: [write_file(<ws>/inside/**)]` | **ran** — `/**` matches nothing as a deny either. |
+  | `run_command` `echo E4-ECHO` | `allow: [command(echo *)]` | refused: `permission check failed for command "echo E4-ECHO": user denied permission to run command`. |
+  | `run_command` `echo E4-ECHO` | `allow: [command(echo*)]` | no rule error, but no second model turn and the run ended `jetski: no output produced — a tool required the "command" permission that headless mode cannot prompt for, so it was auto-denied` (log: `Print mode: soft-denying tool confirmation "Bash"`); execution unconfirmed. |
+  | `run_command` `echo X > <file inside the workspace>`, then `echo X > <sibling file>` | `allow: [command(echo*)]` | refused at the rule with the text two rows up / no file created, same auto-denied end state. |
+
+  An aborted turn prints, on stderr, `Add an allow-rule under permissions.allow
+  in settings.json (e.g. write_file(<target>)). Alternatively, re-run with
+  --dangerously-skip-permissions` — the second remedy is the flag the adapter
+  refuses, and the first is the one the rows above show not admitting a write.
+  `--settings` validates its keys and fails closed in about a second with no
+  model call on a bad one (`Error: --settings: invalid value for setting
+  "toolPermission": ""`). `toolPermission` takes `always-proceed`,
+  `request-review` and `strict`.
+
+  MCP, same harness, with a fixture stdio server `fx` whose three tools
+  (`allowed_write`, `denied_write`, `other_write`) each write a file:
+
+  | Step | Policy | Result |
+  |---|---|---|
+  | register via `--settings` | `"mcpServers": {"fx": …}` in the policy file | `Error: --settings: unknown setting "mcpServers"`, exit 1, no model call. |
+  | register under the per-launch `HOME` | `$HOME/.gemini/config/mcp_config.json`, where `agy mcp add` records a server | server started (`initialize`, `tools/list` seen by the server); the model called `call_mcp_tool` with `ServerName: fx`. |
+  | all three tools | `allow: [mcp(fx/allowed_write)]` + `deny: [mcp(*)]` | **3 of 3 refused**: `permission check failed for mcp "fx/<tool>": Permission denied for mcp(fx/<tool>). Matches user-configured deny rule.` |
+  | all three tools | `allow: [mcp(fx/allowed_write)]` + `deny: [mcp(fx/denied_write)]` | `allowed_write` **ran** (`ok: allowed_write ran`, one `tools/call` reached the server); `denied_write` refused with the deny-rule text; `other_write` refused `user denied permission for mcp(fx/other_write)` (log: `Print mode: soft-denying tool confirmation "McpTool"`), turn aborted. |
+  | all three tools | `allow: [mcp(fx/*)]` | **3 of 3 ran** — the server wildcard admits every tool on that server, so the whole guarded surface is one rule. |
+
+  `--sandbox` by host class. **Crew: no** — `loom-crew-1` in this run and
+  `loom-crew-2` in #15474. On `loom-crew-1`:
+
+  ```
+  $ cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns
+  1
+  $ unshare -Ur true
+  unshare: write failed /proc/self/uid_map: Operation not permitted
+  $ bwrap --ro-bind / / --unshare-all true
+  bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted
+  ```
+
+  and every launch's CLI log carries `Print mode: enabling terminal sandbox
+  for this session` followed by `Terminal sandbox unavailable: AppArmor
+  restricts unprivileged user namespaces
+  (kernel.apparmor_restrict_unprivileged_userns = 1; …)`. **Worker: not
+  measured** — no launch in this issue or #15474 ran on that class. The worker
+  provisioner accepts unprivileged user namespaces either from
+  `kernel.apparmor_restrict_unprivileged_userns=0`, under which the CLI sandbox
+  may be available, or from an AppArmor profile for `rootlesskit`, which is
+  per-binary and would not cover `agy`; which way a given worker went is a
+  per-host fact to measure, not assume. Docker is present on `loom-crew-1`
+  (`29.9.2`, a `loom-worker-session` image pulled), so a session container is
+  the containment a write-capable `agy` worker could rely on once it has
+  container wiring.
+
+  [Recorded observations on #16157](https://github.com/2AMLogic/loom/issues/16157#issuecomment-7300478216): 16 pooled launches, 227,692 tokens in all.
 
 ## The seven contract points
 
@@ -643,7 +785,7 @@ set:
 | `MODEL_REFUSAL` | safety classifier refused the turn | drop one ladder rung, no Doctor cycle consumed |
 | `RECOVERABLE` | rate limit / 5xx / network | retry with backoff |
 | `FATAL` | non-recoverable **configuration** fault — retrying the identical invocation cannot succeed | fail fast; do not retry, do not rotate |
-| `SANDBOX_UNAVAILABLE` | exit 0, but the runtime's own sandbox refused every tool call so nothing ran (Codex only; written by the adapter, not this file — see below) | role tick fails; the preference walk passes the runtime over for a short host-wide hold; account health untouched |
+| `SANDBOX_UNAVAILABLE` | exit 0, but the runtime's own sandbox refused every tool call so nothing ran (Codex only; written by the adapter, not this file — see below) | role tick fails; the preference walk passes the runtime over for a short host-wide hold; the persisted `account-health.json` entry is untouched, but a **sweep step** (#14455) or a **role-runner tick** (#14500) ending here also holds its own Codex seat in the effective health snapshot (`transient_backoff`, provenance `sandbox-unavailable:v1`) — see below |
 | `SESSION_DOWN` | exit 78: the account's Codex session container was not running, so dispatch was refused (adapter-produced, #10455) | role tick fails with `loom.admission.reason="session-down"`; account health untouched |
 | `SESSION_MOUNT_STALE` | exit 78: the session container is running but does not mount the tick's working directory, so `session-exec host` refused before exec. Daemon-produced like `SESSION_DOWN`: `session-exec host` announces it with `# LOOM_SESSION_REFUSAL v=1 category=SESSION_MOUNT_STALE` and the terminal-record parser relabels the adapter's generic record; the adapter has no arm for it (#10364) | role tick fails with `loom.admission.reason="session-mount-stale"`; account health untouched; the container must be recreated |
 
@@ -707,10 +849,51 @@ denied=… succeeded=0` and records the terminal category as
 `SANDBOX_UNAVAILABLE`. The exit code still passes through unchanged. The
 detector reads Codex's own exec framing only. Agent prose that quotes the
 error never matches, so a tick that ran even one command stays `SUCCESS`.
-The daemon then fails the role tick, arms a host-wide sandbox hold so the
+The daemon then fails the role tick and arms a host-wide sandbox hold so the
 `rolePreference` walk falls through to the next tap
-(`LOOM_RUNTIME_SANDBOX_HOLD_SECS`, default 1800; `0` disables), and leaves
-account health untouched.
+(`LOOM_RUNTIME_SANDBOX_HOLD_SECS`, default 1800; `0` disables).
+
+**Which health a `SANDBOX_UNAVAILABLE` touches depends on the path (#14455).**
+Two records are easy to confuse here. The **persisted credential record**
+(`.loom/account-health.json`) is untouched by this category on every path.
+The **effective health snapshot** that every selector, capacity report and
+`tokens check` row reads is not: `health::inventory_health_snapshot` — and
+with it `select_healthy_for_class_at`, `provider_capacity_at`,
+`role_runner/runtime_preflight::codex_pool_state_for`,
+`tokens_pool/codex_check.rs` and `observability/collector.rs` — overlays each
+Codex profile's `.sandbox-seat-hold.json` onto a *cloned* view of that record
+(`tokens_pool/sandbox_seat_hold::apply_to_snapshot`), never into
+`state.accounts` itself.
+
+- A **sweep step** that ends `SANDBOX_UNAVAILABLE` holds **its own seat**:
+  `sweep_registry/provider_health_feedback.rs` calls
+  `sandbox_seat_hold::hold_seat`, which writes `.sandbox-seat-hold.json` into
+  the selected Codex profile directory with a deadline of
+  `LOOM_RUNTIME_SANDBOX_HOLD_SECS` (default 1800; `0` writes no hold). Every
+  read then shows that seat with `cooldown_until = <deadline>`, reason
+  `TransientFailure` and `signal_provenance = "sandbox-unavailable:v1"`:
+  `tokens check` prints it as `rate_limited` / `transient_backoff`, the
+  selector passes it over (`cooldown_until=<deadline>` in the rejection
+  detail), and a seat that already carries `reauth_required` keeps that
+  sticky reason while still inheriting the deadline. Because the file lives
+  in the profile, the hold is shared by **every workspace using that
+  profile**; the sweep step does not arm the host-wide hold. A
+  `.sandbox-seat-hold.json` that cannot be read or parsed surfaces as reason
+  `SandboxHoldUnreadable`: `sandbox_hold_unreadable` in the `tokens check` row
+  (status `blocked`) and in the selector rejection detail.
+- A **role-runner tick** that ends `SANDBOX_UNAVAILABLE` arms the host-wide
+  runtime hold above **and** holds the seat the tick ran on for the same
+  `LOOM_RUNTIME_SANDBOX_HOLD_SECS` window (#14500); the persisted
+  `account-health.json` entry is untouched.
+- **Release**, on both paths: the hold ages out at its deadline, or clears as
+  soon as a later dispatch on the same profile — a sweep step **or** a
+  role-runner tick — records a `SUCCESS` terminal whose output shows at least
+  one exec result that ran a command
+  (`sandbox_seat_hold::observe_terminal`, keyed on
+  `codex_sandbox_noop::ran_a_command`), or an operator restarts the seat's
+  session (`accounts session start`, #14500). Credential success alone
+  releases nothing.
+
 Callers such as `claude-wrapper.sh` source this file rather than duplicating the
 patterns, so the category set must stay stable across runtimes.
 
@@ -1391,7 +1574,9 @@ and `# CLAUDE_CLI_START` records remain supported.
 
 `spawn-codex.sh` and `spawn-generic.sh` emit one more line to stderr right
 before exiting: a strict, exact-arity terminal-feedback record consumed by
-`sweep_registry::crash_signals::parse_terminal_result_after` (never by the
+`sweep_registry::crash_signals::parse_terminal_result_in` over the dispatch's
+own bounded log region — `dispatch_terminal_result` for a sweep,
+`role_runner::model_resolution::role_log_section` for a role tick (never by the
 Claude runtime — `tokens_pool::health` is Codex/generic-only, see that
 module's header comment).
 
@@ -1626,6 +1811,39 @@ entry is recorded as skipped with reason `not-admitted(worktreeIsolation)`, whic
 is materially different from "Codex had no credential" and should be read that
 way.
 
+**Codex seat skips (#14455).** Another `not-admitted(...)` an operator meets is
+not about the role at all: when the host's Codex sandbox cannot run a command,
+every bare-metal seat (not session-managed, not a private clone) is passed over
+before any draw, whatever the role. A Codex tap whose whole pool is held or
+blocked this way is skipped as `unavailable(codex_accounts: 0/<enabled>
+spawnable (…))`, and the `…` names each seat by cause — the text
+`role_runner/runtime_preflight.rs` (`codex_health_exhausted_reason`) writes,
+`; `-joined onto its `every enabled account is cooling down or needs re-auth…`
+summary:
+
+- `<n>/<enabled> not-admitted(sessionSeat: the host Codex sandbox cannot run a
+  command for bare-metal seats; #14455)` — the host sandbox probe saw
+  bubblewrap refuse a namespace;
+- `unreadable sandbox hold on <names>` — a `.sandbox-seat-hold.json` that
+  could not be read or parsed;
+- `<n>/<enabled> held(sandbox-unavailable: its last step ran no tool call;
+  re-tested when the hold ages out; #14455)` — a seat a sweep step or a role-runner
+  tick held.
+
+The marker's `skipped=` field carries these reasons whole: a Codex pool skip is
+an `unavailable(…)` reason, which `SUMMARY_DETAIL_MAX` (160 characters) does not
+cut — only the `not-admitted(…)` skips are capped. Grep the marker for
+`held(sandbox-unavailable`, `not-admitted(sessionSeat` or
+`unreadable sandbox hold`; when every tap was skipped the same wording also
+reaches the role log's `SKIPPED BEFORE SPAWN (#6201)` block and the daemon
+log's `runtime_rejected role=<role>: codex -> unavailable(…)` line. A live
+**host-wide** hold instead skips the tap as
+`unavailable(codex_accounts: codex runtime sandbox unavailable — its last tick
+ran no tool call (<shape>); held for Ns more, then re-tested (#10003))`. In
+`tokens check` the same seats read `transient_backoff` (status `rate_limited`)
+and `sandbox_hold_unreadable` (status `blocked`); [error
+classification](#3-error-classification) says which path writes which hold.
+
 **Model-profile resolution and the unknown-profile failure (#11638).** A launch
 resolves its profile name from, in order: an explicit request (`--profile`, or a
 preference tap's `modelProfile`), `LOOM_MODEL_PROFILE`, `runtimes.defaultModelProfile`,
@@ -1828,6 +2046,12 @@ This is a **sibling** of `# LOOM_RUNTIME_RESOLVED`, not extra fields on it: the
 crash-signal reader takes the entire rest of that line as the runtime name, so
 appending to it would report a runtime called `"opencode tier=2"`. "How much work
 is going to the backstop" reduces to counting markers whose `tier` is not `0`.
+A Codex tap skipped because every seat is held or blocked reads
+`codex:unavailable(codex_accounts: 0/<enabled> spawnable (…))` here; the `…`
+is the per-seat wording under **Codex seat skips (#14455)** above, carried
+whole (an `unavailable(…)` reason is not cut at `SUMMARY_DETAIL_MAX`) — when
+every tap is skipped, the role log and the daemon log's
+`runtime_rejected role=<role>:` line carry it too.
 
 **An uninstalled tier-3 tap is skipped, not launched (#9368).** A tier-3
 generic runtime with no credential pool (`gemini`, `aider`, operator-defined)
