@@ -572,7 +572,11 @@ Any change to what this block claims goes through the same four steps:
    #     the new file on disk first. For a removal, KEEP the departing file
    #     on disk through (iii): the old envelope's checks[] still hashes it,
    #     and a missing attested file fails cold_start exactly like a moved one.
-   #
+   (
+   set -e
+   # From the repo root, list every added or removed path, one argument per file.
+   set -- 'path/to/changed/testbench'
+
    # (ii) The ONE pin that moves before attesting: freshness.json's artifact
    #     pin for the inventory itself, re-pinned to the edited bytes. Leave
    #     the manifest pin, freshness.json's manifest_pins and
@@ -596,10 +600,9 @@ Any change to what this block claims goes through the same four steps:
    #     artifact the envelope is bound to, not the envelope file, so the
    #     manifest's 9.analog pin becomes the new envelope's
    #     provenance.input.content_hash; and artifacts membership follows the
-   #     edit -- the new path added, the departing one dropped. Pass every
-   #     path you added or removed.
-   python3 - <added or removed path>... <<'EOF'
-   import hashlib, json, pathlib, sys
+   #     edit -- the new path added, the departing one dropped.
+   python3 - "$@" <<'EOF'
+   import hashlib, json, os.path, pathlib, sys
    sha = lambda p: "sha256:" + hashlib.sha256(pathlib.Path(p).read_bytes()).hexdigest()
    fresh_path = pathlib.Path("signoff/freshness.json")
    manifest_path = pathlib.Path("signoff/gf180-sar-adc.manifest.json")
@@ -613,11 +616,16 @@ Any change to what this block claims goes through the same four steps:
    manifest["evidence"]["9.analog"]["content_hash"] = bound
    pins = fresh["citations"]["9.analog"]["artifacts"]
    attested = {c["path"] for c in envelope["attestation"]["checks"] if "path" in c}
-   for p in sys.argv[1:]:
+   paths = {os.path.normpath(arg) for arg in sys.argv[1:]}
+   for p in sorted(paths):
        if p in attested:
            pins[p] = sha(p)
+       elif p in pins and p != inventory:
+           del pins[p]
        else:
-           pins.pop(p, None)
+           sys.exit(f"{p}: expected an attested path or a previously pinned testbench")
+   if attested != pins.keys() - {inventory}:
+       sys.exit("9.analog membership differs from the envelope. Check the list of changed paths.")
    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
    fresh_path.write_text(json.dumps(fresh, indent=2) + "\n")
    EOF
@@ -625,6 +633,7 @@ Any change to what this block claims goes through the same four steps:
    # (v) Finish as for any verdict change: --regen last, then the record,
    #     then both current-record pointers (step 4 below), then --check.
    python3 signoff/run_signoff.py --regen
+   )
    ```
 
    Why that pin and not the manifest's: `check()`'s step 1 compares
@@ -644,23 +653,31 @@ Any change to what this block claims goes through the same four steps:
    after the report directory is written but before `freshness.json` is
    updated, leaving an orphaned `reports/<record-id>/` (verified).
 
-   **Stop on a failed attestation.** `klt signoff --attest` exits 3 and
+   **Stop on a failed attestation.** The Bash subshell exits on the first
+   failed command, before any later step can write a report.
+   `klt signoff --attest` exits 3 and
    writes nothing to `-o` when any check is red, so the tree is left exactly
    at (ii) — the inventory edit plus one `freshness.json` pin — with the
    committed envelope, manifest and report untouched. Fix whatever
    `cold_start` named (for a removal, usually the departing file deleted
-   too early) and re-run (iii), or `git checkout -- signoff/freshness.json`
-   to abandon. **Never `--regen` before (iii) has exited 0:** in the (ii)
+   too early) and re-run the block. If abandoning the edit, discard the
+   temporary freshness pin along with the inventory change.
+   **Never `--regen` before (iii) has exited 0:** in the (ii)
    state `preflight_attestations()` passes (no attested file moved), so
    `--regen` is not refused, and it mints an interim report that renders
    `9.analog` `unmet / stale_evidence` with no citation — `18/22` — and
    consumes an append-only `reports/<record-id>/` slot doing it. Commit
-   only the completed update: the inventory edit and the added or removed
-   file, the envelope (iii) wrote, the manifest, `freshness.json`, the new
+   only the completed update, including the inventory and any file changes,
+   the envelope (iii) wrote, the manifest, `freshness.json`, the new
    `reports/<record-id>/` and `records/<record-id>.md`, and both READMEs'
-   pointers. `--regen` only ever adds a report directory, so every
-   superseded report keeps its bytes; and once (iii) has exited 0 the
-   signoff files no longer reference a removed file, so it may be deleted.
+   pointers. `--regen` only adds a report directory, so every superseded
+   report keeps its bytes.
+
+   Step (iv) drops a departing path from `9.analog` only. Before deleting
+   the file from disk, check the other citations in `signoff/freshness.json`
+   and retain it if any still needs it. For example, `7.analog` also pins
+   `adc_block_schematic.spice`, `tb_adc_block_pex.spice` and `request.json`
+   in `sim/adc-block-pex/testbench/`.
 
    Measured on scratch trees at `90db9b4f` under klt `0.7.1.dev1744+g44cc42323184`
    (`--klt` at a venv built from the pinned commit), following (i)–(v)
