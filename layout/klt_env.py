@@ -90,6 +90,21 @@ both runners' per-entry traversal was relaunching the identical command
 for every cell a script had already written. One implementation is what
 keeps the two traversals in agreement about what they skip.
 
+`verify_layout_digest`, `verify_committed_reports` and `prepare_report_run`
+(issue #1211) are what #1129/#1186/#1203 left in the ERC/power pair. Those
+two runners identify their `klt` by pinned build rather than by capability,
+so #1203's `require_klt` bootstrap is not theirs; what they did share, as
+two open-coded copies each, was everything around it: the pre-run
+layout-digest gate (a GDS `cases.json` no longer describes must not get a
+record minted against it), the `--verify` loop (banner, committed GDS
+digest, one `[ok]`/`[FAIL]` line per case, the failure count on stderr),
+and the pre-loop `main()` setup that #1007's `--check` record-probe guard
+lived in. Both take the runner-specific half as a parameter -- the pinned
+fields, pin path and remediation hint of each runner's `resolve_klt`, the
+report each `--verify` asserts -- because those genuinely differ between
+ERC and power; the stdout, stderr, exit codes and messages do not, and one
+implementation is what keeps them from drifting apart.
+
 This module is import-only -- it runs no tool at import time and has no
 side effects, so `python3 -m compileall layout` (this repo's CI) covers it
 without needing `klt` installed.
@@ -108,7 +123,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 
 import toolchain_pin
 
@@ -1087,3 +1102,164 @@ def resolve_klt(
             + hint
         )
     return found, identity
+
+
+def verify_layout_digest(
+    manifest: dict, repo_root: "str | os.PathLike", *, verdict_noun: str = "report"
+) -> str:
+    """Refuse, as `ToolingError`, a layout whose bytes `cases.json` no longer
+    describes; return its digest otherwise.
+
+    This is the pre-run gate of `layout/erc/run_erc.py` and
+    `layout/power/run_power.py`'s `main()`: every report a run mints
+    asserts itself against `manifest["layout_sha256"]`, so a GDS that moved
+    under a stale `cases.json` would mint a record describing geometry this
+    repo no longer holds -- evidence of nothing, that looks green. Was two
+    inline copies differing in exactly one phrase, what the record would
+    misdescribe: a `report` (ERC) or a `droop verdict` (power), which is
+    what `verdict_noun` names.
+
+    `repo_root` is a parameter for the same reason `git`/`record_id` take
+    it: each runner already computes its own `REPO_ROOT`.
+
+    `--verify` deliberately does not come through here. It has no run to
+    refuse, so the same mismatch is one failure among the rest, in its own
+    `-- re-run` wording, in `verify_committed_reports` below.
+    """
+    layout_rel = manifest["layout"]
+    actual_sha = sha256(os.path.join(repo_root, layout_rel))
+    expected_sha = manifest["layout_sha256"]
+    if actual_sha != expected_sha:
+        raise ToolingError(
+            f"{layout_rel} sha256 {actual_sha} != cases.json "
+            f"{expected_sha}. The geometry moved; update "
+            "cases.json deliberately and mint a new record -- do not "
+            f"leave a {verdict_noun} describing a GDS this repo no longer "
+            "holds."
+        )
+    return actual_sha
+
+
+def verify_committed_reports(
+    manifest: dict,
+    rec_id: str | None,
+    *,
+    reports_dir: str,
+    repo_root: "str | os.PathLike",
+    runner_rel: str,
+    check_committed_case: Callable[[dict, str], list[str] | str],
+    ok_message: str,
+    pre_checks: Callable[[list[str]], None] | None = None,
+) -> int:
+    """The `--verify` loop `layout/erc/run_erc.py` and
+    `layout/power/run_power.py`'s `verify()` delegate to: re-derive the
+    COMMITTED reports, stdlib only, and return `EXIT_OK` / `EXIT_MISMATCH`.
+
+    In order: resolve `rec_id` (`None` means `latest_record(reports_dir)`),
+    print the banner, check the committed GDS digest against
+    `manifest["layout_sha256"]`, run `pre_checks(failures)` if given, then
+    one `check_committed_case(case, report_dir)` call per
+    `manifest["cases"]` -- `  [ok] <name>`, or `  [FAIL] <name>` with each
+    failure as a `      - ` bullet -- and finally the failure count on
+    stderr, or `ok_message` when there is none. `runner_rel` is the re-run
+    the digest failure names.
+
+    What stays with each runner is the half that genuinely differs, passed
+    in as callbacks: which report to read and how to assert it
+    (`check_committed_case`), and anything that is not a case (power's
+    budget record, `pre_checks`; ERC has none). `check_committed_case`
+    returns the case's failures, or -- when the committed report is absent
+    -- a single string saying so, which is counted without a `[FAIL]`
+    banner: there was nothing to assert against, and the banner would claim
+    a case was checked and failed.
+
+    Was two inline copies of the same six steps (54 lines in `run_erc.py`,
+    80 in `run_power.py`) that differed only in those callbacks and in
+    `ok_message`. `reports_dir`/`repo_root` are parameters for the reason
+    `reserve_record_slot` takes its directories.
+    """
+    rec_id = rec_id or latest_record(reports_dir)
+    report_dir = os.path.join(reports_dir, rec_id)
+    print(f"verifying committed reports in reports/{rec_id} (no klt needed)")
+    failures: list[str] = []
+
+    actual_sha = sha256(os.path.join(repo_root, manifest["layout"]))
+    expected_sha = manifest["layout_sha256"]
+    if actual_sha != expected_sha:
+        failures.append(
+            f"{manifest['layout']}: sha256 {actual_sha} != cases.json "
+            f"{expected_sha} -- re-run {runner_rel}"
+        )
+    else:
+        print(f"  [ok] {manifest['layout']} sha256 matches cases.json")
+
+    if pre_checks is not None:
+        pre_checks(failures)
+
+    for case in manifest["cases"]:
+        name = case["name"]
+        case_failures = check_committed_case(case, report_dir)
+        if isinstance(case_failures, str):
+            failures.append(case_failures)
+            continue
+        case_failures = list(case_failures)
+        if case_failures:
+            failures.extend(f"{name}: {f}" for f in case_failures)
+            print(f"  [FAIL] {name}")
+            for failure in case_failures:
+                print(f"      - {failure}")
+        else:
+            print(f"  [ok] {name}")
+
+    if failures:
+        print(f"\n{len(failures)} failure(s)", file=sys.stderr)
+        return EXIT_MISMATCH
+    print(ok_message)
+    return EXIT_OK
+
+
+def prepare_report_run(
+    manifest: dict,
+    toolchain_path: str,
+    resolve_klt_fn: Callable[[dict, str | None], tuple[str, dict]],
+    args: argparse.Namespace,
+    repo_root: "str | os.PathLike",
+    *,
+    include_git_tag: bool = False,
+    verdict_noun: str = "report",
+) -> tuple[str, dict, str, dict | None]:
+    """The pre-loop bootstrap of `layout/erc/run_erc.py` and
+    `layout/power/run_power.py`'s `main()`; returns
+    `(klt, identity, layout_sha, toolchain)`.
+
+    In the order both runners always ran it: load `toolchain_path`, invoke
+    the runner's own `resolve_klt_fn(pin, args.klt)`, refuse a moved layout
+    (`verify_layout_digest` above, with `verdict_noun`), build the
+    pinned-build provenance record -- only when minting, because
+    `pinned_toolchain_record` launches the two `git` processes a `--check`
+    run that writes no record has no use for (#1007) -- and print the
+    `layout: ... klt: ...` header. `toolchain` is `None` under `--check`.
+
+    `resolve_klt_fn` is a parameter rather than a call to `resolve_klt`
+    above because the pinned identity fields, the pin path named in the
+    error and the remediation hint genuinely differ between ERC and power
+    (`klt power` also asserts the pip `klayout` version): each runner's
+    `resolve_klt` wrapper stays, and is what its tests patch. Same reason
+    for `include_git_tag`: the committed power records carry `klt_git_tag`
+    and the ERC ones do not.
+
+    Was two inline copies (19 lines in `run_erc.py`, 25 in `run_power.py`)
+    of the pin load, the digest gate, the `--check` guard and the header.
+    """
+    pin = load_manifest(toolchain_path)
+    klt, identity = resolve_klt_fn(pin, args.klt)
+    layout_sha = verify_layout_digest(manifest, repo_root, verdict_noun=verdict_noun)
+    toolchain = (
+        None
+        if args.check
+        else pinned_toolchain_record(
+            klt, pin, identity, repo_root, include_git_tag=include_git_tag
+        )
+    )
+    print(f"layout: {manifest['layout']}   klt: {identity.get('version', 'unknown')}")
+    return klt, identity, layout_sha, toolchain

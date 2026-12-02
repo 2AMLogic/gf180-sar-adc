@@ -50,6 +50,7 @@ No PDK, no `klt`, no ngspice needed:
 
 from __future__ import annotations
 
+import argparse
 import ast
 import hashlib
 import io
@@ -659,8 +660,11 @@ class SignoffRunnerTests(unittest.TestCase):
     def test_erc_and_power_build_their_toolchain_only_when_minting(self):
         """The pinned-build provenance dict (#1129) is built from exactly the
         runner's resolved inputs, and not at all under `--check`: it launches
-        two `git` processes a run that writes no record has no use for."""
+        two `git` processes a run that writes no record has no use for. The
+        `--check` guard lives in `klt_env.prepare_report_run` (issue #1211),
+        so it is that module's name the runners resolve at runtime."""
         identity = {"git_commit": "abc1234", "version": "1.2.3"}
+        klt_env = sys.modules["klt_env"]
         for name in ("erc", "power"):
             runner = self.runners[name]
             for argv in ([], ["--check"]):
@@ -672,7 +676,7 @@ class SignoffRunnerTests(unittest.TestCase):
                         return_value=("/nonexistent/klt", identity),
                     ),
                     mock.patch.object(
-                        runner, "pinned_toolchain_record", side_effect=StopIteration
+                        klt_env, "pinned_toolchain_record", side_effect=StopIteration
                     ) as record,
                     mock.patch.object(
                         runner, "run_case", side_effect=RuntimeError("case loop")
@@ -697,8 +701,37 @@ class SignoffRunnerTests(unittest.TestCase):
                         )
                         self.assertEqual(
                             record.call_args.kwargs,
-                            {"include_git_tag": True} if name == "power" else {},
+                            {"include_git_tag": name == "power"},
                         )
+
+    def test_erc_and_power_verify_still_walk_every_committed_case(self):
+        """`verify()` keeps its `[ok]`/`[FAIL]` bytes after delegating the loop
+        (issue #1211): the layout line, power's budget-record line, and one
+        line per manifest case, all `[ok]` against the committed reports --
+        the stdlib-only check CI runs as `--verify`."""
+        for name, extra_ok in (("erc", 0), ("power", 1)):
+            runner = self.runners[name]
+            manifest = runner.load_manifest(runner.CASES)
+            out, err = io.StringIO(), io.StringIO()
+            with self.subTest(runner=name):
+                with redirect_stdout(out), redirect_stderr(err):
+                    self.assertEqual(runner.verify(manifest, None), runner.EXIT_OK)
+                self.assertEqual(err.getvalue(), "")
+                lines = out.getvalue().splitlines()
+                self.assertRegex(
+                    lines[0],
+                    r"^verifying committed reports in reports/\S+ \(no klt needed\)$",
+                )
+                self.assertEqual(
+                    lines[1], f"  [ok] {manifest['layout']} sha256 matches cases.json"
+                )
+                self.assertEqual(
+                    sum(line.startswith("  [ok] ") for line in lines),
+                    1 + extra_ok + len(manifest["cases"]),
+                )
+                for case in manifest["cases"]:
+                    self.assertIn(f"  [ok] {case['name']}", lines)
+                self.assertNotIn("[FAIL]", out.getvalue())
 
 
 class ToolchainRecordTests(unittest.TestCase):
@@ -1164,6 +1197,326 @@ class LayoutRunnerKltBootstrapTests(unittest.TestCase):
                 if has_verify_generators:
                     self.assertIn("run_verify_generators", imports, rel)
                     self.assertEqual(calls.count("run_verify_generators"), 1, rel)
+
+
+class VerifyLayoutDigestTests(unittest.TestCase):
+    """`klt_env.verify_layout_digest` is the one pre-run layout-digest gate
+    of the two `cases.json` report runners (issue #1211): `main()` refuses to
+    mint a record against geometry `cases.json` no longer describes."""
+
+    @classmethod
+    def setUpClass(cls):
+        if str(LAYOUT_DIR) not in sys.path:
+            sys.path.insert(0, str(LAYOUT_DIR))
+        cls.mod = load_module("klt_env_verify_layout_digest", KLT_ENV)
+
+    def test_matching_digest_is_returned(self):
+        with tempfile.TemporaryDirectory() as td:
+            gds = Path(td) / "layout" / "top.gds"
+            gds.parent.mkdir()
+            gds.write_bytes(b"gds bytes")
+            digest = hashlib.sha256(b"gds bytes").hexdigest()
+            manifest = {"layout": "layout/top.gds", "layout_sha256": digest}
+            self.assertEqual(self.mod.verify_layout_digest(manifest, td), digest)
+
+    def test_moved_geometry_is_a_tooling_error_naming_what_is_at_stake(self):
+        digest = hashlib.sha256(b"moved").hexdigest()
+        zeros = "0" * 64
+        manifest = {"layout": "layout/top.gds", "layout_sha256": zeros}
+        for noun in ("report", "droop verdict"):
+            with self.subTest(verdict_noun=noun), tempfile.TemporaryDirectory() as td:
+                gds = Path(td) / "layout" / "top.gds"
+                gds.parent.mkdir()
+                gds.write_bytes(b"moved")
+                kwargs = {} if noun == "report" else {"verdict_noun": noun}
+                with self.assertRaises(self.mod.ToolingError) as ctx:
+                    self.mod.verify_layout_digest(manifest, td, **kwargs)
+                self.assertEqual(
+                    str(ctx.exception),
+                    f"layout/top.gds sha256 {digest} != cases.json {zeros}. "
+                    "The geometry moved; update cases.json deliberately and mint "
+                    "a new record -- do not leave a "
+                    f"{noun} describing a GDS this repo no longer holds.",
+                )
+
+
+class VerifyCommittedReportsTests(unittest.TestCase):
+    """`klt_env.verify_committed_reports` is the one `--verify` loop of the
+    two `cases.json` report runners (issue #1211): banner, layout digest,
+    optional pre-checks, one `[ok]`/`[FAIL]` line per case, then the count on
+    stderr and the exit code. The runner-specific half -- asserting one
+    committed report -- is the callback; these tests drive it with a fake."""
+
+    LAYOUT_OK = "  [ok] layout/top.gds sha256 matches cases.json\n"
+
+    @classmethod
+    def setUpClass(cls):
+        if str(LAYOUT_DIR) not in sys.path:
+            sys.path.insert(0, str(LAYOUT_DIR))
+        cls.mod = load_module("klt_env_verify_committed_reports", KLT_ENV)
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        (self.root / "layout").mkdir()
+        (self.root / "layout" / "top.gds").write_bytes(b"gds bytes")
+        self.digest = hashlib.sha256(b"gds bytes").hexdigest()
+        self.manifest = {
+            "layout": "layout/top.gds",
+            "layout_sha256": self.digest,
+            "cases": [{"name": "a"}, {"name": "b"}],
+        }
+        self.out, self.err = io.StringIO(), io.StringIO()
+
+    def _banner(self, rec_id):
+        return f"verifying committed reports in reports/{rec_id} (no klt needed)\n"
+
+    def _verify(self, check, rec_id="rec-1", **overrides):
+        kwargs = {
+            "reports_dir": str(self.root / "reports"),
+            "repo_root": str(self.root),
+            "runner_rel": "layout/x/run_x.py",
+            "check_committed_case": check,
+            "ok_message": "\nx reports still hold",
+        }
+        kwargs.update(overrides)
+        with redirect_stdout(self.out), redirect_stderr(self.err):
+            return self.mod.verify_committed_reports(self.manifest, rec_id, **kwargs)
+
+    def test_happy_path_prints_banner_digest_and_one_ok_line_per_case(self):
+        seen = []
+
+        def check(case, report_dir):
+            seen.append((case["name"], report_dir))
+            return []
+
+        self.assertEqual(self._verify(check), self.mod.EXIT_OK)
+        report_dir = str(self.root / "reports" / "rec-1")
+        self.assertEqual(seen, [("a", report_dir), ("b", report_dir)])
+        self.assertEqual(
+            self.out.getvalue(),
+            self._banner("rec-1") + self.LAYOUT_OK + "  [ok] a\n  [ok] b\n"
+            "\nx reports still hold\n",
+        )
+        self.assertEqual(self.err.getvalue(), "")
+
+    def test_moved_geometry_is_a_failure_naming_the_runner_to_re_run(self):
+        self.manifest["layout_sha256"] = "0" * 64
+        snapshots, checked = [], []
+        expected = (
+            f"layout/top.gds: sha256 {self.digest} != cases.json {'0' * 64} "
+            "-- re-run layout/x/run_x.py"
+        )
+
+        def check(case, report_dir):
+            checked.append(case["name"])
+            return []
+
+        def pre_checks(failures):
+            snapshots.append(list(failures))
+
+        self.assertEqual(self._verify(check, pre_checks=pre_checks), self.mod.EXIT_MISMATCH)
+        self.assertEqual(snapshots, [[expected]])
+        self.assertEqual(checked, ["a", "b"])
+        self.assertEqual(self.out.getvalue(), self._banner("rec-1") + "  [ok] a\n  [ok] b\n")
+        self.assertEqual(self.err.getvalue(), "\n1 failure(s)\n")
+
+    def test_pre_check_failures_count_toward_the_exit_code(self):
+        checked = []
+
+        def pre_checks(failures):
+            failures.append("budget record spec/x.md does not exist")
+
+        def check(case, report_dir):
+            checked.append(case["name"])
+            return []
+
+        self.assertEqual(self._verify(check, pre_checks=pre_checks), self.mod.EXIT_MISMATCH)
+        self.assertEqual(checked, ["a", "b"])
+        self.assertEqual(
+            self.out.getvalue(),
+            self._banner("rec-1") + self.LAYOUT_OK + "  [ok] a\n  [ok] b\n",
+        )
+        self.assertEqual(self.err.getvalue(), "\n1 failure(s)\n")
+
+    def test_a_missing_committed_report_is_counted_but_gets_no_banner(self):
+        def check(case, report_dir):
+            if case["name"] == "a":
+                return f"a: no committed report at {report_dir}/a.x.json"
+            return []
+
+        self.assertEqual(self._verify(check), self.mod.EXIT_MISMATCH)
+        self.assertEqual(
+            self.out.getvalue(), self._banner("rec-1") + self.LAYOUT_OK + "  [ok] b\n"
+        )
+        self.assertEqual(self.err.getvalue(), "\n1 failure(s)\n")
+
+    def test_case_failures_are_bulleted_under_a_fail_banner_and_counted(self):
+        def check(case, report_dir):
+            return ["first", "second"] if case["name"] == "a" else []
+
+        self.assertEqual(self._verify(check), self.mod.EXIT_MISMATCH)
+        self.assertEqual(
+            self.out.getvalue(),
+            self._banner("rec-1") + self.LAYOUT_OK
+            + "  [FAIL] a\n      - first\n      - second\n  [ok] b\n",
+        )
+        self.assertEqual(self.err.getvalue(), "\n2 failure(s)\n")
+
+    def test_record_defaults_to_the_latest_slot(self):
+        with mock.patch.object(self.mod, "latest_record", return_value="rec-latest") as latest:
+            self.assertEqual(self._verify(lambda case, report_dir: [], rec_id=None), self.mod.EXIT_OK)
+        latest.assert_called_once_with(str(self.root / "reports"))
+        self.assertTrue(self.out.getvalue().startswith(self._banner("rec-latest")))
+
+    def test_an_explicit_record_skips_the_latest_slot_lookup(self):
+        with mock.patch.object(
+            self.mod, "latest_record", side_effect=AssertionError("looked up the latest slot")
+        ) as latest:
+            self.assertEqual(
+                self._verify(lambda case, report_dir: [], rec_id="rec-explicit"),
+                self.mod.EXIT_OK,
+            )
+        latest.assert_not_called()
+        self.assertTrue(self.out.getvalue().startswith(self._banner("rec-explicit")))
+
+
+class PrepareReportRunTests(unittest.TestCase):
+    """`klt_env.prepare_report_run` is the one pre-loop bootstrap of the two
+    `cases.json` report runners (issue #1211): pin load, the runner's own
+    `resolve_klt`, the layout-digest gate, the `--check`-guarded provenance
+    record (#1007) and the `layout: ... klt: ...` header."""
+
+    @classmethod
+    def setUpClass(cls):
+        if str(LAYOUT_DIR) not in sys.path:
+            sys.path.insert(0, str(LAYOUT_DIR))
+        cls.mod = load_module("klt_env_prepare_report_run", KLT_ENV)
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        (self.root / "layout").mkdir()
+        (self.root / "layout" / "top.gds").write_bytes(b"gds bytes")
+        self.digest = hashlib.sha256(b"gds bytes").hexdigest()
+        self.pin = {"klt_install": "klayout-tools==0.6.0"}
+        self.pin_path = self.root / "toolchain.json"
+        self.pin_path.write_text(json.dumps(self.pin), encoding="utf-8")
+        self.manifest = {"layout": "layout/top.gds", "layout_sha256": self.digest}
+        self.identity = {"git_commit": "abc1234", "version": "1.2.3"}
+        self.resolved: list = []
+        self.out = io.StringIO()
+
+    def _resolve(self, pin, override):
+        self.resolved.append((pin, override))
+        return "/bin/klt", self.identity
+
+    def _prepare(self, check=False, klt=None, **kwargs):
+        with redirect_stdout(self.out):
+            return self.mod.prepare_report_run(
+                self.manifest,
+                str(self.pin_path),
+                self._resolve,
+                argparse.Namespace(check=check, klt=klt),
+                str(self.root),
+                **kwargs,
+            )
+
+    def test_minting_resolves_the_pinned_build_and_stamps_the_record(self):
+        with mock.patch.object(
+            self.mod, "pinned_toolchain_record", return_value={"stamped": True}
+        ) as record:
+            got = self._prepare(klt="/override/klt", include_git_tag=True)
+        self.assertEqual(self.resolved, [(self.pin, "/override/klt")])
+        record.assert_called_once_with(
+            "/bin/klt", self.pin, self.identity, str(self.root), include_git_tag=True
+        )
+        self.assertEqual(got, ("/bin/klt", self.identity, self.digest, {"stamped": True}))
+        self.assertEqual(self.out.getvalue(), "layout: layout/top.gds   klt: 1.2.3\n")
+
+    def test_the_default_omits_the_git_tag(self):
+        with mock.patch.object(self.mod, "pinned_toolchain_record", return_value={}) as record:
+            self._prepare()
+        self.assertEqual(record.call_args.kwargs, {"include_git_tag": False})
+
+    def test_an_identity_without_a_version_reads_unknown_in_the_header(self):
+        self.identity = {"git_commit": "abc1234"}
+        with mock.patch.object(self.mod, "pinned_toolchain_record", return_value={}):
+            self._prepare()
+        self.assertEqual(self.out.getvalue(), "layout: layout/top.gds   klt: unknown\n")
+
+    def test_check_skips_the_record_but_still_prints_the_header(self):
+        with mock.patch.object(
+            self.mod,
+            "pinned_toolchain_record",
+            side_effect=AssertionError("--check built a record"),
+        ) as record:
+            klt, identity, layout_sha, toolchain = self._prepare(check=True)
+        record.assert_not_called()
+        self.assertEqual((klt, identity, layout_sha), ("/bin/klt", self.identity, self.digest))
+        self.assertIsNone(toolchain)
+        self.assertEqual(self.out.getvalue(), "layout: layout/top.gds   klt: 1.2.3\n")
+
+    def test_moved_geometry_is_a_tooling_error_before_the_record_or_header(self):
+        self.manifest["layout_sha256"] = "0" * 64
+        with (
+            mock.patch.object(self.mod, "pinned_toolchain_record") as record,
+            self.assertRaises(self.mod.ToolingError) as ctx,
+        ):
+            self._prepare(verdict_noun="droop verdict")
+        self.assertEqual(self.resolved, [(self.pin, None)])
+        record.assert_not_called()
+        self.assertEqual(self.out.getvalue(), "")
+        message = str(ctx.exception)
+        self.assertIn(f"layout/top.gds sha256 {self.digest} != cases.json {'0' * 64}", message)
+        self.assertIn("do not leave a droop verdict describing a GDS", message)
+
+
+class ReportRunnerBootstrapTests(unittest.TestCase):
+    """AST guard (issue #1211): the two `cases.json` report runners delegate
+    the `--verify` loop to `klt_env.verify_committed_reports` and the pre-loop
+    bootstrap to `klt_env.prepare_report_run`, and carry no copy of the text
+    those two own."""
+
+    REPORT_RUNNERS = (
+        LAYOUT_DIR / "erc" / "run_erc.py",
+        LAYOUT_DIR / "power" / "run_power.py",
+    )
+
+    def test_both_runners_delegate_verify_and_bootstrap_to_klt_env(self):
+        for path in self.REPORT_RUNNERS:
+            rel = str(path.relative_to(REPO))
+            source = path.read_text(encoding="utf-8")
+            tree = ast.parse(source, filename=str(path))
+            calls = LayoutRunnerKltBootstrapTests._called_names(tree)
+            imports = LayoutRunnerKltBootstrapTests._imported_names(tree)
+            defs = {
+                node.name
+                for node in ast.walk(tree)
+                if isinstance(node, ast.FunctionDef)
+            }
+            with self.subTest(runner=rel):
+                for helper in ("verify_committed_reports", "prepare_report_run"):
+                    self.assertIn(helper, imports, f"{rel} does not import {helper}")
+                    self.assertEqual(
+                        calls.count(helper), 1, f"{rel}: expected exactly one {helper}() call"
+                    )
+                for retired in ("latest_record", "pinned_toolchain_record"):
+                    self.assertNotIn(retired, imports, f"{rel} still imports {retired}")
+                    self.assertNotIn(retired, calls, f"{rel} still calls {retired}")
+                for literal in (
+                    "verifying committed reports in",
+                    "sha256 matches cases.json",
+                    "failure(s)",
+                    "   klt: ",
+                ):
+                    self.assertNotIn(
+                        literal, source, f"{rel} open-codes {literal!r}; that is klt_env's text"
+                    )
+                for kept in ("verify", "resolve_klt", "main", "write_record"):
+                    self.assertIn(kept, defs, f"{rel} lost its public {kept}()")
 
 
 if __name__ == "__main__":
