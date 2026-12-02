@@ -3,7 +3,7 @@
 Current queue from GitHub labels. Updated through Guide document maintenance.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-02T07:11:19Z (snapshot; compare against live labels)_
+_Generated: 2026-12-02T08:39:23Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -30,7 +30,7 @@ Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human 
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-- **#1214**: Share DC-op PVT sweep and CLI scaffolding in gen_extracted_core_tb.py across the two DC verification scripts
+- **#1179**: gen_adc_top.py: header rationale cites DR-0023's withdrawn "ships no 3.3 V library" premise — correct on next regeneration (DR-0052 follow-up)
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -43,13 +43,14 @@ _None._
 Issues currently being built (`loom:building`).
 
 - **#655**: ADC_BLOCK comparator-inclusive offset 3σ Monte Carlo population + klt yield report (split from #654)
-- **#1179**: gen_adc_top.py: header rationale cites DR-0023's withdrawn "ships no 3.3 V library" premise — correct on next regeneration (DR-0052 follow-up)
+- **#1214**: Share DC-op PVT sweep and CLI scaffolding in gen_extracted_core_tb.py across the two DC verification scripts
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
 - **#1215**: Bump Repo Skills 0.26.1 -> 0.27.3
+- **#1219**: refactor: share the DC verifiers' PVT sweep and CLI tail
 
 ## Approved (Awaiting Merge)
 
@@ -103,7 +104,7 @@ _None._
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 1 |
 | In Progress (`loom:building`) | 2 |
 | Held, no other bucket | 8 |
-| PRs awaiting review | 1 |
+| PRs awaiting review | 2 |
 | Approved PRs awaiting merge | 1 |
 | Curated | 21 |
 | Architect / Hermit proposals | 3 |

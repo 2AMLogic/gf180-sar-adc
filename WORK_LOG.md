@@ -10,6 +10,8 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 
 ### 2026-12-02
 
+- **PR #1220**: refactor(sim): share the KLayout import fallback across the layout tests via _loadmod.stub_klayout
+- **Issue #1217** (closed): Share the KLayout import fallback across five layout tests
 - **PR #1213**: docs(adc-offset-mc): record decision-stage resume pass 6 (3,985/22,050 raw draws) and its artifact manifest
 - **PR #1212**: refactor(layout): share the ERC/power --verify loop and pre-run bootstrap
 - **PR #1207**: refactor: share the STA drivers' klt request write and per-corner sweep in flow_env
