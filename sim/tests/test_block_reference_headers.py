@@ -36,43 +36,25 @@ asserts that
   both substrate nets the generator can be handed.
 
 Needs neither ngspice, the PDK nor KLayout: the generators' `klayout.db`
-import is stubbed when the package is absent (as `test_lvs_request_writer.py`
-does), and `netlist.write_reference` is intercepted, so nothing is drawn or
-written.
+import is stubbed by `_loadmod.stub_klayout()` when the package is absent,
+and `netlist.write_reference` is intercepted, so nothing is drawn or written.
 """
 
 from __future__ import annotations
 
 import re
-import sys
-import types
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from _loadmod import load_module
+from _loadmod import load_module, stub_klayout
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 ADC_TOP = REPO / "layout" / "adc-top"
 
 
-def _stub_klayout() -> None:
-    """Make `import klayout.db` resolve to an empty placeholder when the
-    wheel is absent. The real package is preferred whenever it is installed,
-    so this never shadows a working install."""
-    try:
-        import klayout.db  # noqa: F401, PLC0415
-    except ImportError:
-        klayout = types.ModuleType("klayout")
-        klayout.__path__ = []  # mark as a package so `klayout.db` resolves
-        db = types.ModuleType("klayout.db")
-        klayout.db = db
-        sys.modules.setdefault("klayout", klayout)
-        sys.modules.setdefault("klayout.db", db)
-
-
-_stub_klayout()
+stub_klayout()
 gen_top = load_module("refhdr_gen_adc_top", ADC_TOP / "gen_adc_top.py")
 gen_cmp = load_module("refhdr_gen_comparator", ADC_TOP / "gen_comparator.py")
 nl = gen_top.nl
