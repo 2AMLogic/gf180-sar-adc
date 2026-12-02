@@ -10,6 +10,14 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 
 ### 2026-12-02
 
+- **PR #1232**: docs: restate sequencer rung-1 rationale per DR-0052 and re-mint dependent evidence
+- **PR #1231**: refactor(sim): share artifact helper and CLI test base in test_batch
+- **PR #1229**: refactor(sim): share write_testbench helper across PVT harness tests
+- **PR #1228**: test: set up extracted-deck imports once and restore sys.path
+- **Issue #1179** (closed): gen_adc_top.py: header rationale cites DR-0023's withdrawn "ships no 3.3 V library" premise — correct on next regeneration (DR-0052 follow-up)
+- **Issue #1230** (closed): Share the corner-artifact fixture and mocked CLI harness across the batch tests
+- **Issue #1227** (closed): Share the on-disk testbench fixture across the PVT harness tests
+- **Issue #1223** (closed): Set up extracted-deck test imports once and restore the module search path
 - **PR #1224**: docs(adc-offset-mc): record decision-stage resume pass 7 (4,560/22,050 raw draws) and its artifact manifest
 - **PR #1222**: fix: resolve T-gate terminal legs in the layout pin connectivity check
 - **PR #1219**: refactor: share the DC verifiers' PVT sweep and CLI tail
