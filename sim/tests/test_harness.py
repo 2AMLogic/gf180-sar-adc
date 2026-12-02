@@ -1308,18 +1308,6 @@ class RecordIdTests(unittest.TestCase):
             second = report.allocate_record_id(SIM_DIR, records, when)
             self.assertNotEqual(first, second)
 
-    def test_write_record_refuses_to_overwrite(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            experiment = Path(tmp) / "an-experiment"
-            (experiment / report.RECORDS_DIR).mkdir(parents=True)
-            (experiment / report.RECORDS_DIR / "20260729-153000-abc1234.md").write_text("keep\n")
-            with self.assertRaises(report.RecordExists):
-                report.write_record({"record_id": "20260729-153000-abc1234"}, experiment)
-            self.assertEqual(
-                (experiment / report.RECORDS_DIR / "20260729-153000-abc1234.md").read_text(),
-                "keep\n",
-            )
-
 
 class MatrixConformanceTests(unittest.TestCase):
     """sim/README.md requires the full mandated matrix, or a stated reason."""

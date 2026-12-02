@@ -133,13 +133,25 @@ class Writer(Base):
                     self.store_files(uri=uri)
                 self.assert_nothing_committed()
 
-    def test_existing_manifest_or_summary_is_never_overwritten(self):
+    def test_existing_manifest_refuses_upload(self):
         self.mpath.parent.mkdir(parents=True)
-        self.mpath.write_text("{}")
+        original = b'{"entries": []}\n'
+        self.mpath.write_bytes(original)
         with self.assertRaises(es.StoreError):
             self.store_files()
-        self.assertEqual(self.mpath.read_text(), "{}")
-        self.assertEqual(self.store, {})  # refused before any put
+        self.assertEqual(self.mpath.read_bytes(), original)
+        self.assertFalse(self.summary.exists())
+        self.assertEqual(self.store, {})
+
+    def test_existing_summary_refuses_upload(self):
+        self.summary.parent.mkdir(parents=True)
+        original = b"# Original summary\n"
+        self.summary.write_bytes(original)
+        with self.assertRaises(es.StoreError):
+            self.store_files()
+        self.assertEqual(self.summary.read_bytes(), original)
+        self.assertFalse(self.mpath.exists())
+        self.assertEqual(self.store, {})
 
     def test_nothing_but_empty_files_is_refused(self):
         self.files = [(self.stage / "corners/r1/empty.log", "sim/b/corners/r1/empty.log")]
