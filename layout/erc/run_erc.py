@@ -174,6 +174,52 @@ def skipped_reasons(report: dict) -> dict:
     return counts
 
 
+def checked_rule_counts(report: dict) -> dict:
+    """`erc_coverage.checked` ids (`<rule>:[<scope>]`), counted per rule.
+
+    A rule that fired zero times and a rule that never ran produce the SAME
+    empty `finding_counts`; which rules `klt erc` actually evaluated lives
+    only in this list, so the record reads it from here rather than stating
+    it from the template (issue #1239).
+    """
+    counts: dict = {}
+    for entry in (report.get("erc_coverage") or {}).get("checked") or []:
+        rule = entry.split(":", 1)[0]
+        counts[rule] = counts.get(rule, 0) + 1
+    return counts
+
+
+def finding_nets(report: dict) -> dict:
+    """The distinct nets each rule's findings name, in first-seen order.
+
+    A count says a rule fired; the nets say where. Findings with no net
+    (`erc.floating_gate` names a gate, not a net) contribute nothing.
+    """
+    nets: dict = {}
+    for finding in report.get("erc_findings") or []:
+        net = finding.get("net")
+        if net is None:
+            continue
+        named = nets.setdefault(finding["rule"], [])
+        if net not in named:
+            named.append(net)
+    return nets
+
+
+def antenna_skip_reasons(report: dict) -> dict:
+    """The antenna half's `coverage.skipped`, counted per reason.
+
+    This is the observed reason behind a `status` of `not_checked`. The
+    record used to assert that every gf180mcu run exits 4 for this cause;
+    reporting the list is the same information, and it is true whatever
+    this particular run did.
+    """
+    counts: dict = {}
+    for entry in (report.get("coverage") or {}).get("skipped") or []:
+        counts[entry["reason"]] = counts.get(entry["reason"], 0) + 1
+    return counts
+
+
 def check_case(
     case: dict, report: dict, exit_code: int, spec: dict, layout_sha: str
 ) -> list[str]:
@@ -312,6 +358,86 @@ def verify(manifest: dict, rec_id: str | None) -> int:
 # --------------------------------------------------------------------------- #
 
 
+def expected_section(results: list[dict]) -> list[str]:
+    """`## Expected (cases.json)`: each case's claim and the `expect` block
+    `check_case` asserts, copied from `cases.json`.
+
+    The record used to carry its own prose description of what the supply
+    case and its controls were expected to show. It drifted: the template
+    still described the discrimination control as narrowed on `Pplus` after
+    #836 had moved it to `Poly2`, which `cases.json` recorded. The
+    expectation has exactly one home, so the record quotes that.
+    """
+    lines = [
+        "",
+        "## Expected (cases.json)",
+        "",
+        "What `check_case` asserts each case against; the **Match** column "
+        "above is that comparison's verdict.",
+        "",
+    ]
+    for result in results:
+        case = result["case"]
+        claim = case.get("claim") or "(no claim in cases.json)"
+        lines.append(f"- `{result['name']}` — {case['role']}: {claim}")
+        lines.append(f"  - `expect`: `{json.dumps(case['expect'])}`")
+    lines += [
+        "",
+        "A check that reports nothing is evidence only if it could have "
+        "reported something: the controls above are what make the supply "
+        "case's result mean something, and each is asserted against its own "
+        "expected outcome in `cases.json`. `layout/erc/README.md` carries "
+        "the reasoning behind each one.",
+    ]
+    return lines
+
+
+def supply_observation_section(supply: dict) -> list[str]:
+    """`## Supply case: observed`: what the supply report retains, and
+    nothing else.
+
+    Every value here is read from `supply['report']` (issue #1239). The
+    template used to restate the expected outcome as an observation --
+    "`erc_status`: `clean` -- no connectivity rule fired", "`erc.missing_tie`:
+    zero", "`vdd`: one island" -- so a failing supply case minted a record
+    whose table said `violations`, `{"erc.missing_tie": 1}`, `FAIL` and
+    whose prose said nothing fired. The JSON report carries no per-net
+    island or label data, so island counts are not stated at all: they
+    belong to the claim, which `## Expected` labels as an expectation.
+    """
+    report = supply["report"]
+    coverage = report.get("erc_coverage") or {}
+    antenna = report.get("coverage") or {}
+    findings = finding_counts(report)
+    checked = coverage.get("checked") or []
+    skipped = coverage.get("skipped") or []
+    return [
+        "",
+        "## Supply case: observed",
+        "",
+        f"- `klt erc` exit `{supply['exit_code']}`; `status`: "
+        f"`{report.get('status')}` -- the antenna half of the envelope: "
+        f"`coverage` lists {len(antenna.get('checked') or [])} checked and "
+        f"{len(antenna.get('skipped') or [])} skipped, by reason "
+        f"`{json.dumps(antenna_skip_reasons(report))}`.",
+        f"- `erc_status`: `{report.get('erc_status')}` -- the connectivity "
+        "half of the envelope.",
+        f"- `erc_findings`: {sum(findings.values())} -- by rule "
+        f"`{json.dumps(findings)}`; nets `{json.dumps(finding_nets(report))}`.",
+        f"- `erc_coverage.checked`: {len(checked)} -- by rule "
+        f"`{json.dumps(checked_rule_counts(report))}`.",
+        f"- `erc_coverage.skipped`: {len(skipped)} -- by reason "
+        f"`{json.dumps(skipped_reasons(report))}`.",
+        f"- `gate_count`: {report.get('gate_count')} gate nets.",
+        "- **Match** — "
+        + (
+            "yes, the report matched `cases.json`."
+            if not supply["failures"]
+            else "**NO**, see the failure list below."
+        ),
+    ]
+
+
 def write_record(
     rec_id: str,
     manifest: dict,
@@ -326,6 +452,7 @@ def write_record(
     write_case_reports(report_dir, "erc", results, toolchain, stamp_exit_code=True)
 
     supply = next(r for r in results if r["name"] == "adc_block.supply")
+    supply_claim = supply["case"].get("claim") or "(no claim in cases.json)"
     lines = [
         f"# ERC record {rec_id}",
         "",
@@ -335,42 +462,28 @@ def write_record(
         "new record.",
         "",
         f"- **Record ID** — `{rec_id}`",
-        "- **Claim** — every supply `layout/erc/adc_block.supply-spec.json` "
-        "declares resolves to exactly one electrical island in "
-        f"`{manifest['layout']}`: zero `erc.unconnected_net`, zero "
-        "`erc.supply_short`. **And** every one of the block's 25 drawn "
-        "`Nwell` islands carries an `Nplus`-marked tap that reaches `vdd`: "
-        "zero `erc.missing_tie`, from a rule that was **checked**, not "
-        "skipped (`erc_coverage.checked` carries "
-        "`erc.missing_tie:[\"nwell_tap\"]`, asserted by `cases.json`).",
-        "- **Why that zero is not vacuous** — a check that reports nothing "
-        "is evidence only if it could have reported something. "
-        "`adc_block.tie-wrong-implant.control` below is the same tie "
-        "declaration narrowed on `Pplus` 31/0 instead of `Nplus` 32/0 -- a "
-        "non-empty implant this stream really draws, on the substrate ties "
-        "outside every well -- and it reports all 25 wells untapped. Issue "
-        "#356; `spec/decision-records/DR-0035-well-taps-and-tie-straps.md`.",
-        "- **Not claimed** — the substrate tie. `klt erc`'s `ties[]` needs "
-        "a drawn `well_layer` and the p-substrate is not drawn, so the two "
-        "`Pplus`-marked guard rings are graded here only as part of the "
-        "`vss` island (they carry `vss` labels and are routed into it, "
-        "which is what zero `erc.unconnected_net` on `vss` asserts) -- not "
-        "by `erc.missing_tie`. `layout/erc/well_tap_audit.py` measures the "
-        "rings' geometry directly.",
-        "- **Cross-checked from geometry** — `layout/erc/well_tap_audit.py` "
-        "(`layout/erc/well-tap-audit.json`) re-derives the same answer from "
-        "the drawn layers alone, with no extraction deck and no net model: "
-        "25 well-tap candidates in 25 wells, and both substrate-tie rings "
-        "closed and carrying `Metal1` labels.",
-        f"- **Geometry** — `{manifest['layout']}` "
-        f"(sha256 `{manifest['layout_sha256']}`), top cell "
-        f"`{manifest['layout_top']}`.",
+        "- **Expected claim** — what `layout/erc/cases.json` expects of the "
+        f"supply case, not what this run observed: {supply_claim}",
         "- **Overall** — "
         + (
             "PASS (every case reported exactly what it was expected to)"
             if overall_ok
             else "FAIL (at least one case did not match its expectation)"
         ),
+        "- **Not claimed** — the substrate tie. `klt erc`'s `ties[]` needs "
+        "a drawn `well_layer` and the p-substrate is not drawn, so the two "
+        "`Pplus`-marked guard rings are graded by `erc.unconnected_net` "
+        "only, as part of the `vss` net -- never by `erc.missing_tie`. "
+        "`layout/erc/well_tap_audit.py` measures the rings' geometry "
+        "directly.",
+        "- **Separate geometry audit** — `layout/erc/well_tap_audit.py` "
+        "(`layout/erc/well-tap-audit.json`) re-derives the well-tap and "
+        "substrate-tie picture from the drawn layers alone, with no "
+        "extraction deck and no net model. Its findings are that record's "
+        "and are not restated here.",
+        f"- **Geometry** — `{manifest['layout']}` "
+        f"(sha256 `{manifest['layout_sha256']}`), top cell "
+        f"`{manifest['layout_top']}`.",
     ]
     lines += toolchain_section(toolchain)
 
@@ -399,30 +512,18 @@ def write_record(
 
     lines += [
         "",
-        "`klt erc` exit codes: `0` clean/clean_partial, `3` violations, `4` "
-        "no antenna level could be graded (`status: \"not_checked\"`). Exit "
-        "`4` is the expected code for **every** gf180mcu run: `klt erc` "
-        "ships an antenna-ratio table for sky130 only, so no level on this "
-        "PDK is ever compared against a limit. That is a statement about "
-        "the antenna half of the envelope and says nothing about the "
-        "connectivity half, whose verdict is `erc_status`. Item 11 grades "
-        "the supply-continuity rules directly, not this `status`.",
-        "",
-        "## What the supply case actually says",
-        "",
-        f"- `erc_status`: `{supply['report'].get('erc_status')}` — no "
-        "connectivity rule fired and no connectivity work was skipped.",
-        f"- `gate_count`: {supply['report'].get('gate_count')} gate nets, "
-        "identified as `poly ∩ diff` (`stackup[0].active_layer`).",
-        "- `vdd`: one island, carrying all four `vdd` labels "
-        "(`ADC_DECODE_BANK_N`, `ADC_DECODE_BANK_P`, `ADC_TOP_SW`, "
-        "`COMPARATOR`) — and, since #356, the 25 n-well taps routed into "
-        "it.",
-        "- `vss`: one island, carrying all six `vss` labels — the same four "
-        "sub-blocks plus both `Pplus`-marked substrate-tie guard rings — "
-        "and **not** the same island as `vdd`.",
-        "- `erc.missing_tie`: zero, over 25 wells, with the rule in "
-        "`erc_coverage.checked`.",
+        "`status` is the antenna half of `klt erc`'s envelope and "
+        "`erc_status` is the connectivity half; Item 11 grades the "
+        "connectivity rules -- `erc_status`, `erc_findings` and "
+        "`erc_coverage` -- not `status`. `klt erc`'s own exit code (`0` "
+        "clean/clean_partial, `3` violations, `4` no antenna level could be "
+        "graded) is recorded per case above and is not this runner's exit "
+        "code.",
+    ]
+    lines += expected_section(results)
+    lines += supply_observation_section(supply)
+
+    lines += [
         "",
         "## Artifacts",
         "",
