@@ -10,6 +10,11 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 
 ### 2026-12-02
 
+- **PR #1224**: docs(adc-offset-mc): record decision-stage resume pass 7 (4,560/22,050 raw draws) and its artifact manifest
+- **PR #1222**: fix: resolve T-gate terminal legs in the layout pin connectivity check
+- **PR #1219**: refactor: share the DC verifiers' PVT sweep and CLI tail
+- **Issue #1218** (closed): verify_layout_pin_dc.py finds no pinp/pinn bottom plates on any extraction since 20260806-193910 -- reaches_fourth_leg_t_gate_source fails on the current netlist
+- **Issue #1214** (closed): Share DC-op PVT sweep and CLI scaffolding in gen_extracted_core_tb.py across the two DC verification scripts
 - **PR #1220**: refactor(sim): share the KLayout import fallback across the layout tests via _loadmod.stub_klayout
 - **Issue #1217** (closed): Share the KLayout import fallback across five layout tests
 - **PR #1213**: docs(adc-offset-mc): record decision-stage resume pass 6 (3,985/22,050 raw draws) and its artifact manifest
