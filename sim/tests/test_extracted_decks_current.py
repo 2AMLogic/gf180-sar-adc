@@ -31,6 +31,7 @@ on every pull request (`sim/selftest.sh` stage 1 /
 
 from __future__ import annotations
 
+import ast
 import contextlib
 import io
 import json
@@ -41,7 +42,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 REPO = Path(__file__).resolve().parents[2]
 PARASITICS_DIR = REPO / "layout" / "adc-top" / "parasitics"
@@ -1954,6 +1955,489 @@ class SharedSeDeckTests(unittest.TestCase):
                     status = module.main(["--stdout"])
                 self.assertEqual(status, 0)
                 self.assertEqual(stdout.getvalue(), committed)
+
+
+class SharedDcVerifyTests(unittest.TestCase):
+    """`gen_extracted_core_tb.run_dc_op_sweep()` and `.dc_verify_main()` are
+    the single copies of the PVT-sweep loop and the CLI tail that
+    `verify_layout_pin_dc.py` and `verify_remediation_dc.py` each carried
+    (issue #1214) -- the DC-op counterpart of `se_deck_main()` (#1202). #164,
+    #180 and #183 had already moved the preamble, `run_op()` and the deck
+    under both verifiers; the loop around them and the 19-line `main()`
+    stayed hand-rolled in each, with no test on either.
+
+    These tests pin what the shared pair promises -- the grid and its order,
+    the per-point row (a `nan` supply current recorded as `None`), `all_ok`,
+    the per-point hook the layout-pin probe needs, the no-PDK skip, flag
+    forwarding, the exit code -- and that neither verifier carries its own
+    copy again. Stdlib-only like the rest of this file: `run_op` is a stub
+    and the PDK a stand-in, so nothing is simulated."""
+
+    #: (verifier module, the core filename its sweep writes, whether its
+    #: sweep passes an `on_point` hook) -- only the layout-pin verifier
+    #: reads a point's rawfile back.
+    VERIFIERS = (
+        ("verify_layout_pin_dc", "adc_top.raw_core.spice", True),
+        ("verify_remediation_dc", "adc_top.remediated.spice", False),
+    )
+
+    #: One result carrying every key either verifier's summary reads; the
+    #: layout-pin probe has one plate the rawfile did not name (`None`).
+    RESULT = {
+        "top": "ADC_TOP",
+        "corner_set": "cdac",
+        "grid_points": 3,
+        "all_converged": True,
+        "source_extraction": "reports/x/adc_top.spice",
+        "pin_declared_in_raw_extraction": True,
+        "reaches_fourth_leg_t_gate_source": True,
+        "bottom_plates_reached_by_pinp": ["$10"],
+        "bottom_plates_reached_by_pinn": ["$11"],
+        "probe": {
+            "corner_id": "tt_27c_3.30v",
+            "pinp_driven_v": 1.0,
+            "pinn_driven_v": 2.3,
+            "bottom_plates_p": {"$10": 1.000001, "$10__t": None},
+            "bottom_plates_n": {"$11": 2.299999},
+        },
+        "body_tie_invariant_holds": True,
+        "body_tie": {
+            "pmos_bodies_rewritten_to_vdd": 0,
+            "pmos_bodies_already_tied_in_layout": 5,
+            "pmos_body_terminals": 5,
+            "disposition": "drawn",
+            "pmos_body_nets_after": ["vdd"],
+        },
+        "remediation": {
+            "input_rails_promoted": {"vinp": "$8", "vinn": "$91"},
+            "mim_caps_native_pdk_subckt": 2,
+            "mim_subckt": "mimcap",
+        },
+    }
+
+    #: Each verifier's stdout for `RESULT`, byte for byte -- the two pad
+    #: `RESULT` differently, which is why `report_fn` owns that line.
+    LAYOUT_PIN_STDOUT = (
+        "top                        : ADC_TOP\n"
+        "source extraction          : reports/x/adc_top.spice\n"
+        "pinp/pinn declared (raw)   : True\n"
+        "corner set                 : cdac\n"
+        "grid points                : 3\n"
+        "all converged              : True\n"
+        "bottom plates via pinp     : 1\n"
+        "bottom plates via pinn     : 1\n"
+        "probe corner               : tt_27c_3.30v\n"
+        "  pinp driven 1.0 V -> bottom plates [1.000001]\n"
+        "  pinn driven 2.3 V -> bottom plates [2.299999]\n"
+        "reaches T-gate source      : True\n"
+        "RESULT                     : PASS\n"
+    )
+    REMEDIATION_STDOUT = (
+        "top               : ADC_TOP\n"
+        "corner set        : cdac\n"
+        "grid points       : 3\n"
+        "all converged     : True\n"
+        "body tie -> vdd   : True (0 rewritten + 5 already tied in layout "
+        "of 5 PMOS bodies, drawn -> ['vdd'])\n"
+        "input rails        : {'vinp': '$8', 'vinn': '$91'}\n"
+        "MiM PDK subckts    : 2 x mimcap\n"
+        "RESULT            : PASS\n"
+    )
+    #: The layout-pin summary with no probe block to print (the first point
+    #: did not converge, so nothing was probed and nothing was reached).
+    LAYOUT_PIN_NO_PROBE_STDOUT = "".join(
+        line for line in LAYOUT_PIN_STDOUT.splitlines(keepends=True)
+        if not line.startswith(("probe corner", "  pinp driven", "  pinn driven"))
+    ).replace("reaches T-gate source      : True", "reaches T-gate source      : False").replace(
+        "RESULT                     : PASS", "RESULT                     : FAIL"
+    )
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+
+    @staticmethod
+    def _core():
+        sys.path.insert(0, str(PARASITICS_DIR))
+        import gen_extracted_core_tb  # noqa: PLC0415  (path-dependent import)
+
+        return gen_extracted_core_tb
+
+    @staticmethod
+    def _verifiers():
+        sys.path.insert(0, str(PARASITICS_DIR))
+        import verify_layout_pin_dc  # noqa: PLC0415  (path-dependent import)
+        import verify_remediation_dc  # noqa: PLC0415  (path-dependent import)
+
+        return (verify_layout_pin_dc, verify_remediation_dc)
+
+    def _grid(self, core):
+        """The grid both verifiers always asked for: `cdac`, every default
+        temperature, every supply point."""
+        return core.C.build_grid(
+            core.C.resolve_corners(["cdac"]),
+            core.C.DEFAULT_TEMPERATURES_C,
+            core.C.supply_points(),
+        )
+
+    def test_sweep_runs_the_corner_grid_in_order_through_compose_and_run_op(self):
+        """The grid is `C.resolve_corners([corner_set])` x
+        `C.DEFAULT_TEMPERATURES_C` x `C.supply_points()` through
+        `C.build_grid`, run in that order; `compose_fn` receives the written
+        core's path, the grid point and its index; `run_op` receives the
+        returned deck, that same directory and the point's `corner_id`."""
+        core = self._core()
+        grid = self._grid(core)
+        self.assertEqual(len(grid), 63)
+        composed, ran = [], []
+
+        def compose(core_path, pt, index):
+            composed.append((core_path, pt, index))
+            return f"deck {index} {pt.corner_id}"
+
+        def run_op(deck, work, name):
+            ran.append((deck, work, name, (work / "adc_top.x.spice").read_text()))
+            return True, 1e-3, ""
+
+        with patch.object(core.C, "resolve_corners", wraps=core.C.resolve_corners) as corners, \
+                patch.object(core.C, "build_grid", wraps=core.C.build_grid) as build, \
+                patch.object(core, "run_op", run_op):
+            points, all_ok = core.run_dc_op_sweep(
+                "core text", "adc_top.x.spice", "cdac", compose
+            )
+        corners.assert_called_once_with(["cdac"])
+        build.assert_called_once()
+        self.assertEqual(
+            build.call_args.args,
+            (core.C.resolve_corners(["cdac"]), core.C.DEFAULT_TEMPERATURES_C,
+             core.C.supply_points()),
+        )
+
+        work = ran[0][1]
+        self.assertEqual(
+            composed, [(work / "adc_top.x.spice", pt, i) for i, pt in enumerate(grid)]
+        )
+        self.assertEqual(
+            ran,
+            [(f"deck {i} {pt.corner_id}", work, pt.corner_id, "core text")
+             for i, pt in enumerate(grid)],
+        )
+        self.assertEqual(
+            points,
+            [{"corner_id": pt.corner_id, "converged": True, "isupply_a": 1e-3}
+             for pt in grid],
+        )
+        self.assertTrue(all_ok)
+        self.assertFalse(work.exists(), "the temp directory goes with the sweep")
+
+    def test_sweep_records_a_nan_supply_current_as_none_and_fails_the_sweep(self):
+        """A point `run_op` could not measure (`nan`) is a row with
+        `isupply_a: None`, whatever `converged` says, and any non-converged
+        point fails `all_ok`. One failure does not stop the sweep: the record
+        lists every point, so every point still runs."""
+        core = self._core()
+        grid = self._grid(core)
+        nan = float("nan")
+        outcomes = {0: (False, nan, ""), 4: (True, 2.5e-3, ""), 7: (True, nan, "")}
+        names = []
+
+        def run_op(_deck, _work, name):
+            names.append(name)
+            return outcomes.get(len(names) - 1, (True, 1e-3, ""))
+
+        with patch.object(core, "run_op", run_op):
+            points, all_ok = core.run_dc_op_sweep(
+                "c", "x.spice", "cdac", lambda _core_path, _pt, _index: "deck"
+            )
+        self.assertEqual(names, [pt.corner_id for pt in grid])
+        self.assertEqual(points[0], {"corner_id": grid[0].corner_id,
+                                     "converged": False, "isupply_a": None})
+        self.assertEqual(points[1], {"corner_id": grid[1].corner_id,
+                                     "converged": True, "isupply_a": 1e-3})
+        self.assertEqual(points[4], {"corner_id": grid[4].corner_id,
+                                     "converged": True, "isupply_a": 2.5e-3})
+        self.assertEqual(points[7], {"corner_id": grid[7].corner_id,
+                                     "converged": True, "isupply_a": None})
+        self.assertFalse(all_ok)
+
+    def test_sweep_on_point_runs_after_each_point_inside_the_live_workdir(self):
+        """`on_point(index, pt, ok, work)` is the only window in which a
+        caller can read back what its own deck wrote: it runs once per point
+        with that point's result and the directory `run_op` ran in -- which
+        persists across the sweep, so a file one point wrote is still there
+        for the next -- and is gone once the sweep returns."""
+        core = self._core()
+        grid = self._grid(core)
+        calls = []
+
+        def run_op(_deck, _work, name):
+            return name != grid[3].corner_id, 1e-3, ""
+
+        def on_point(index, pt, ok, work):
+            marker = work / "probe.raw"
+            calls.append((index, pt.corner_id, ok,
+                          marker.read_text() if marker.exists() else None))
+            if index == 0:
+                marker.write_text("left by point 0")
+
+        with patch.object(core, "run_op", run_op):
+            points, all_ok = core.run_dc_op_sweep(
+                "c", "x.spice", "cdac", lambda _core_path, _pt, _index: "deck",
+                on_point=on_point,
+            )
+        self.assertEqual(
+            calls,
+            [(i, pt.corner_id, i != 3, "left by point 0" if i else None)
+             for i, pt in enumerate(grid)],
+        )
+        self.assertEqual([p["converged"] for p in points].count(False), 1)
+        self.assertFalse(all_ok)
+
+    def test_dc_verify_main_skips_without_a_pdk(self):
+        """No PDK: the `SKIP:` line on stderr and a `0` exit, so a PDK-less
+        run is clean without fabricating a result -- and neither `verify_fn`
+        nor `report_fn` runs, nor is the `--json` file written."""
+        core = self._core()
+        verify, report = Mock(return_value=self.RESULT), Mock(return_value=True)
+        out = self.tmp / "never.json"
+        with patch.object(core.PDK, "pdk_available", return_value=False), \
+                contextlib.redirect_stdout(io.StringIO()) as stdout, \
+                contextlib.redirect_stderr(io.StringIO()) as stderr:
+            status = core.dc_verify_main("d", verify, report, ["--json", str(out)])
+        self.assertEqual(status, 0)
+        self.assertEqual(stdout.getvalue(), "")
+        self.assertEqual(
+            stderr.getvalue(),
+            "SKIP: no gf180mcu PDK found (see sim/harness/pdk.py). "
+            "This verification needs the PDK to run ngspice.\n",
+        )
+        verify.assert_not_called()
+        report.assert_not_called()
+        self.assertFalse(out.exists())
+
+    def test_dc_verify_main_forwards_each_flag_and_writes_json_before_the_report(self):
+        """`--corners` (`cdac` by default) and `--top` (`ADC_TOP` by default,
+        or `ADC_BLOCK`) are what `verify_fn(corners, top=...)` receives, and
+        `report_fn` gets the very `dict` it returned. `--json` writes
+        `json.dumps(result, indent=2) + "\\n"` -- on disk before `report_fn`
+        runs, as both `main()`s always wrote it -- and nothing is written
+        without it. `argv=None` reads `sys.argv`."""
+        core = self._core()
+        result = dict(self.RESULT)
+        out = self.tmp / "result.json"
+        for argv, corners, top, wants_json in (
+            ([], "cdac", "ADC_TOP", False),
+            (["--corners", "full"], "full", "ADC_TOP", False),
+            (["--corners", "full", "--top", "ADC_BLOCK"], "full", "ADC_BLOCK", False),
+            (["--top", "ADC_BLOCK", "--json", str(out)], "cdac", "ADC_BLOCK", True),
+        ):
+            with self.subTest(argv=argv):
+                out.unlink(missing_ok=True)
+                seen = []
+
+                def report_fn(_result, seen=seen, out=out):
+                    seen.append(out.exists())
+                    return True
+
+                verify, report = Mock(return_value=result), Mock(side_effect=report_fn)
+                with patch.object(core.PDK, "pdk_available", return_value=True), \
+                        contextlib.redirect_stdout(io.StringIO()):
+                    status = core.dc_verify_main("d", verify, report, argv)
+                self.assertEqual(status, 0)
+                verify.assert_called_once_with(corners, top=top)
+                report.assert_called_once_with(result)
+                self.assertIs(report.call_args.args[0], result)
+                self.assertEqual(seen, [wants_json])
+                if wants_json:
+                    self.assertEqual(out.read_text(), json.dumps(result, indent=2) + "\n")
+                else:
+                    self.assertFalse(out.exists())
+
+        verify, report = Mock(return_value=result), Mock(return_value=True)
+        with patch.object(sys, "argv", ["verify", "--corners", "mc"]), \
+                patch.object(core.PDK, "pdk_available", return_value=True), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(core.dc_verify_main("d", verify, report), 0)
+        verify.assert_called_once_with("mc", top="ADC_TOP")
+
+    def test_dc_verify_main_exit_code_is_the_reports_verdict(self):
+        """`report_fn` owns the summary and returns the verdict; the shared
+        main prints nothing of its own and turns that verdict into `0`/`1`."""
+        core = self._core()
+        for verdict in (True, False):
+            with self.subTest(verdict=verdict), \
+                    patch.object(core.PDK, "pdk_available", return_value=True), \
+                    contextlib.redirect_stdout(io.StringIO()) as stdout, \
+                    contextlib.redirect_stderr(io.StringIO()) as stderr:
+                status = core.dc_verify_main(
+                    "d", Mock(return_value=self.RESULT),
+                    Mock(return_value=verdict), [],
+                )
+            self.assertEqual(status, 0 if verdict else 1)
+            self.assertEqual(stdout.getvalue() + stderr.getvalue(), "")
+
+    def test_dc_verify_main_refuses_an_unknown_top_and_prints_the_description_on_help(self):
+        """`--top` is a choice, so a top the verifiers were never written for
+        is a usage error that never reaches `verify_fn`; `--help` prints the
+        verifier's own description above the same three flags."""
+        core = self._core()
+        verify = Mock(return_value=self.RESULT)
+        with patch.object(core.PDK, "pdk_available", return_value=True):
+            for bad in (["--top", "adc_top"], ["--top", "TOP"], ["--unknown"]):
+                with self.subTest(argv=bad), self.assertRaises(SystemExit) as raised:
+                    with contextlib.redirect_stderr(io.StringIO()):
+                        core.dc_verify_main("d", verify, Mock(return_value=True), bad)
+                self.assertEqual(raised.exception.code, 2)
+            verify.assert_not_called()
+
+            with contextlib.redirect_stdout(io.StringIO()) as stdout, \
+                    self.assertRaises(SystemExit) as raised:
+                core.dc_verify_main(
+                    "verifier description", verify, Mock(return_value=True), ["--help"]
+                )
+        self.assertEqual(raised.exception.code, 0)
+        self.assertIn("verifier description", stdout.getvalue())
+        for flag in ("--corners CORNERS", "--top {ADC_TOP,ADC_BLOCK}", "--json JSON"):
+            self.assertIn(flag, stdout.getvalue())
+
+    def test_each_verifier_delegates_its_sweep_and_cli_and_keeps_no_copy(self):
+        """The point of #1214: neither verifier carries the loop or the CLI
+        again. Checked against the parsed module, not a substring scan --
+        the docstrings still cite the sweep and the probe. No `argparse` /
+        `json` / `tempfile` import, no grid builder, no `run_op`, no
+        `TemporaryDirectory`, no `MIM_SECTION`; `verify()` calls
+        `G.run_dc_op_sweep` and `main()` calls `G.dc_verify_main`."""
+        def dotted(node):
+            parts = []
+            while isinstance(node, ast.Attribute):
+                parts.append(node.attr)
+                node = node.value
+            return ".".join([node.id, *parts]) if isinstance(node, ast.Name) else None
+
+        for script, _core_filename, _hooks in self.VERIFIERS:
+            with self.subTest(script=script):
+                tree = ast.parse((PARASITICS_DIR / f"{script}.py").read_text())
+                imported = {a.name for n in ast.walk(tree) if isinstance(n, ast.Import)
+                            for a in n.names}
+                self.assertTrue(imported.isdisjoint({"argparse", "json", "tempfile"}), imported)
+                assigned = {t.id for n in ast.walk(tree) if isinstance(n, ast.Assign)
+                            for t in n.targets if isinstance(t, ast.Name)}
+                self.assertNotIn("MIM_SECTION", assigned)
+
+                functions = {n.name: n for n in tree.body if isinstance(n, ast.FunctionDef)}
+                calls = {name: {dotted(c.func) for c in ast.walk(fn) if isinstance(c, ast.Call)}
+                         for name, fn in functions.items()}
+                self.assertIn("G.run_dc_op_sweep", calls["verify"])
+                self.assertIn("G.dc_verify_main", calls["main"])
+                referenced = {dotted(n) for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
+                for made in calls.values():
+                    referenced |= made
+                self.assertTrue(referenced.isdisjoint({
+                    "C.resolve_corners", "C.build_grid", "C.supply_points",
+                    "C.DEFAULT_TEMPERATURES_C", "G.run_op",
+                    "tempfile.TemporaryDirectory", "argparse.ArgumentParser",
+                    "json.dumps",
+                }), referenced)
+
+    def test_each_verifiers_sweep_goes_through_the_shared_helper(self):
+        """`verify()` hands the shared sweep its own core filename and corner
+        set, composes each deck through its own public `compose_dc_deck`, and
+        only the layout-pin verifier passes the per-point hook -- and makes
+        the index-0 deck alone the one that carries `write probe.raw`. Run
+        against the committed extraction with the shared sweep replaced by a
+        recorder, so nothing is simulated."""
+        class StubPdk:
+            variant = "gf180mcuSTUB"
+            design_include = "/stub/design.include"
+            model_lib = "/stub/models.spice"
+
+            def provenance(self):
+                return {"variant": self.variant}
+
+        core = self._core()
+        point = self._grid(core)[1]
+        row = {"corner_id": point.corner_id, "converged": True, "isupply_a": 1e-3}
+        for V, (name, core_filename, hooks) in zip(self._verifiers(), self.VERIFIERS):
+            with self.subTest(verifier=name):
+                seen = []
+
+                def sweep(_core_text, filename, corner_set, compose_fn, *,
+                          on_point=None):
+                    seen.append((filename, corner_set, on_point is not None,
+                                 compose_fn(Path("core.spice"), point, 0)))
+                    return [dict(row)], True
+
+                with patch.object(core, "run_dc_op_sweep", sweep), \
+                        patch.object(V.PDK, "find_pdk", return_value=StubPdk()):
+                    result = V.verify("cdac", top="ADC_TOP")
+                self.assertEqual(seen[0][:3], (core_filename, "cdac", hooks))
+                self.assertEqual("write probe.raw" in seen[0][3], hooks)
+                self.assertIn(f"* corner={point.corner.name} ", seen[0][3])
+                self.assertEqual(result["points"], [row])
+                self.assertEqual(result["grid_points"], 1)
+                self.assertIs(result["all_converged"], True)
+
+    def test_each_verifier_keeps_its_own_summary_and_exit_code_through_the_shared_cli(self):
+        """Through the real shared CLI, each verifier's `main()` forwards
+        `--corners`/`--top` to its own `verify()`, prints its own summary --
+        `RESULT` included, which the two pad differently, which is why
+        `report_fn` owns that line -- and exits on its own pass criteria: the
+        layout-pin verifier needs the pin declared, every point converged and
+        the probe to reach the T-gate; the remediation verifier needs every
+        point converged and the body tie to hold."""
+        pin, rem = self._verifiers()
+        stdout_of = {pin.__name__: self.LAYOUT_PIN_STDOUT,
+                     rem.__name__: self.REMEDIATION_STDOUT}
+        result_line = {name: text.splitlines(keepends=True)[-1]
+                       for name, text in stdout_of.items()}
+        # (override, what the verifier's own summary prints, exit code)
+        failing = {
+            pin.__name__: (
+                ({"all_converged": False}, "all converged              : False"),
+                ({"pin_declared_in_raw_extraction": False}, "pinp/pinn declared (raw)   : False"),
+                ({"reaches_fourth_leg_t_gate_source": False},
+                 "reaches T-gate source      : False"),
+            ),
+            rem.__name__: (
+                ({"all_converged": False}, "all converged     : False"),
+                ({"body_tie_invariant_holds": False}, "body tie -> vdd   : False ("),
+            ),
+        }
+        for V in (pin, rem):
+            name = V.__name__
+            with self.subTest(verifier=name):
+                out = io.StringIO()
+                with patch.object(V.PDK, "pdk_available", return_value=True), \
+                        patch.object(V, "verify", return_value=dict(self.RESULT)) as verify, \
+                        contextlib.redirect_stdout(out):
+                    status = V.main([])
+                verify.assert_called_once_with("cdac", top="ADC_TOP")
+                self.assertEqual(status, 0, out.getvalue())
+                self.assertEqual(out.getvalue(), stdout_of[name])
+
+                # no probe block at all is its own path through the summary
+                if V is pin:
+                    out = io.StringIO()
+                    with patch.object(V.PDK, "pdk_available", return_value=True), \
+                            patch.object(V, "verify", return_value=dict(
+                                self.RESULT, probe={},
+                                reaches_fourth_leg_t_gate_source=False)), \
+                            contextlib.redirect_stdout(out):
+                        status = V.main([])
+                    self.assertEqual(status, 1)
+                    self.assertEqual(out.getvalue(), self.LAYOUT_PIN_NO_PROBE_STDOUT)
+
+                for override, line in failing[name]:
+                    with self.subTest(override=override):
+                        out = io.StringIO()
+                        with patch.object(V.PDK, "pdk_available", return_value=True), \
+                                patch.object(V, "verify", return_value=dict(self.RESULT, **override)), \
+                                contextlib.redirect_stdout(out):
+                            status = V.main([])
+                        self.assertEqual(status, 1)
+                        self.assertEqual(out.getvalue().splitlines(keepends=True)[-1],
+                                         result_line[name].replace("PASS", "FAIL"))
+                        self.assertIn(line, out.getvalue())
 
 
 if __name__ == "__main__":

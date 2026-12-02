@@ -82,9 +82,11 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+import json
 import re
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from typing import Callable
 
@@ -524,6 +526,66 @@ def compose_dc_op_deck(
     return "\n".join(lines) + "\n"
 
 
+def run_dc_op_sweep(
+    core_text: str,
+    core_filename: str,
+    corner_set: str,
+    compose_fn: Callable[[Path, C.PvtPoint, int], str],
+    *,
+    on_point: Callable[[int, C.PvtPoint, bool, Path], None] | None = None,
+) -> tuple[list[dict], bool]:
+    """One DC `op` per point of the requested PVT grid against a core written
+    to disk: the temp directory, the core file, the grid, the :func:`run_op`
+    loop and the per-point result rows that `verify_layout_pin_dc.verify()`
+    and `verify_remediation_dc.verify()` each hand-rolled identically apart
+    from which deck they composed (issue #1214) -- the loop left around
+    :func:`run_op` (#180) and :func:`compose_dc_op_deck` (#183) once those
+    were shared.
+
+    `core_text` is written to `<tempdir>/<core_filename>`, and that path is
+    what `compose_fn(core_path, pt, index)` receives once per grid point --
+    `index` is the point's position in the grid, which is how the layout-pin
+    verifier makes the first deck alone the one that carries `write
+    probe.raw`. Each returned deck goes through :func:`run_op` under its
+    point's `corner_id`, in `C.build_grid`'s stable order over
+    `C.resolve_corners([corner_set])` x `C.DEFAULT_TEMPERATURES_C` x
+    `C.supply_points()`.
+
+    Returns `(points, all_ok)`: one `{"corner_id", "converged", "isupply_a"}`
+    row per point in grid order, `isupply_a` being `None` where `run_op`
+    returned `nan` (a point that did not converge prints no `isupply`), and
+    the conjunction of every point's `converged`. Every point runs even after
+    one has failed, because the record lists them all.
+
+    `on_point(index, pt, ok, work)` runs after each point, while `work` (the
+    directory `run_op` ran in) still exists -- the only window in which a
+    caller can read a file its own deck wrote back, which is what the
+    layout-pin verifier's binary-rawfile bottom-plate probe needs. The temp
+    directory is gone by the time this returns.
+    """
+    with tempfile.TemporaryDirectory() as td:
+        work = Path(td)
+        core_path = work / core_filename
+        core_path.write_text(core_text)
+
+        corners = C.resolve_corners([corner_set])
+        temps = C.DEFAULT_TEMPERATURES_C
+        supplies = C.supply_points()
+        grid = C.build_grid(corners, temps, supplies)
+
+        points = []
+        all_ok = True
+        for index, pt in enumerate(grid):
+            deck = compose_fn(core_path, pt, index)
+            ok, isup, _log = run_op(deck, work, pt.corner_id)
+            all_ok = all_ok and ok
+            points.append({"corner_id": pt.corner_id, "converged": ok,
+                           "isupply_a": None if isup != isup else isup})
+            if on_point is not None:
+                on_point(index, pt, ok, work)
+    return points, all_ok
+
+
 def compose_transient_deck(
     top: str,
     pdk: PDK.Pdk,
@@ -713,6 +775,62 @@ def se_deck_main(
 
     text = build_fn(args.top)
     return emit_generated(text, out_path, check=args.check, stdout=args.stdout)
+
+
+def dc_verify_main(
+    description: str,
+    verify_fn: Callable[..., dict],
+    report_fn: Callable[[dict], bool],
+    argv: list[str] | None = None,
+) -> int:
+    """The `main()` of a DC-op verifier: the `--corners` / `--top` / `--json`
+    parser, the no-PDK skip, the `verify()` call and the `--json` write that
+    `verify_layout_pin_dc.main()` and `verify_remediation_dc.main()` carried
+    byte-identically (issue #1214) -- the CLI counterpart of
+    :func:`run_dc_op_sweep`, and for the verifiers what :func:`se_deck_main`
+    is for the `se` generators (#1202).
+
+    | flag | behaviour |
+    |---|---|
+    | `--corners` | corner set from `sim/harness/corners.py`, `cdac` by default |
+    | `--top` | `ADC_TOP` (default) or `ADC_BLOCK`, the extracted top cell to verify |
+    | `--json` | write the full result JSON here |
+
+    With no PDK found the script skips -- the `SKIP:` line on stderr and a
+    `0` exit, so a PDK-less run is clean without fabricating a result -- and
+    `verify_fn` is never called. Otherwise `verify_fn(args.corners,
+    top=args.top)` runs, the `--json` file (if asked for) is written before
+    `report_fn(result)` is invoked, and `report_fn` owns the rest of the
+    script's stdout: its own summary and its own `RESULT` line, which the two
+    verifiers pad differently. What it returns is the verdict, and the exit
+    code: `0` passed, `1` failed.
+
+    `description` is the verifier's own `__doc__`, printed verbatim by
+    `--help` (`RawDescriptionHelpFormatter`) so each verifier's help reads as
+    it did before the tail was shared. `argv` defaults to `sys.argv` the way
+    `argparse` does.
+    """
+    ap = argparse.ArgumentParser(
+        description=description, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    ap.add_argument("--corners", default="cdac",
+                    help="corner set from sim/harness/corners.py (default: cdac)")
+    ap.add_argument("--top", default="ADC_TOP", choices=["ADC_TOP", "ADC_BLOCK"],
+                    help="extracted top cell to verify (default: ADC_TOP)")
+    ap.add_argument("--json", help="write the full result JSON here")
+    args = ap.parse_args(argv)
+
+    if not PDK.pdk_available():
+        print("SKIP: no gf180mcu PDK found (see sim/harness/pdk.py). "
+              "This verification needs the PDK to run ngspice.", file=sys.stderr)
+        return 0
+
+    result = verify_fn(args.corners, top=args.top)
+    if args.json:
+        Path(args.json).write_text(json.dumps(result, indent=2) + "\n")
+
+    ok = report_fn(result)
+    return 0 if ok else 1
 
 
 def _wire_pin(pin: str, tag: str = TAG) -> str:
