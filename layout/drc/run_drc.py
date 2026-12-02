@@ -10,9 +10,9 @@ underlying command is deliberately unremarkable --
 -- and you can always run that by hand. What this script adds is the part
 that makes a run *evidence* rather than a screenful of output:
 
-  * it runs every proof cell in `cells/cells.json`, both the positive
-    control (seeded violations) and the negative control (illegal geometry
-    on layers the deck does not cover);
+  * it runs every proof cell in `cells/cells.json`, control cells and
+    block-level cells alike -- see that manifest for each cell's `role` and
+    its active `expect`/`expect_status`, the sole source of what is asserted;
   * it **asserts** each cell's reported `rule_counts` against the expected
     mapping in that manifest, so a run that silently stops catching the
     seeded violations fails instead of looking green;
