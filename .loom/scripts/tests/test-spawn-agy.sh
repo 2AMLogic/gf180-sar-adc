@@ -786,7 +786,9 @@ echo "Testing a worker-role launch with an unusable worktree path refuses at 78 
 # HOME exists: unset, relative, missing, a control character, or a character
 # the read_file(<path>) rule cannot quote. This is also what keeps a
 # roleDraw or preference entry naming agy for a worker role from launching
-# anything until the dispatch wiring lands (#16159).
+# anything: no dispatched child is pinned to a worktree path (recorded
+# decision, #16159), so this refusal is the only gate until the live Builder
+# and Judge runs lift the restriction.
 mkdir -p "$FAKE_ROOT/star[*]" "$FAKE_ROOT/bracket[1]" "$FAKE_ROOT/brace{1}" "$FAKE_ROOT/paren(1)" \
     "$FAKE_ROOT/wt"$'\n'"line"
 REFUSE_SEQ=0

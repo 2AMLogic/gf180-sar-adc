@@ -2712,6 +2712,16 @@ The generated region of `WORK_PLAN.md` is delimited by
 between those markers is machine-generated and is overwritten wholesale; nothing
 else in the file is touched.**
 
+**Never-list (#16436) — the region is rendered, never written.**
+`loom-daemon guide work-plan-splice` is internal to `update_work_plan()`: the
+tick calls `update_work_plan()`, never the verb by hand, and the verb's only
+permitted input is `render_plan_body()`'s output — never a hand-written region,
+however faithfully it imitates the section shapes (a 2026-11-28 tick did
+exactly that, then hand-typed a `written` receipt with no render-hash: the
+#15220 gate refused the fast path, and a two-file docs diff paid a full review
+for a region nobody could verify). A region that looks stale or oddly shaped is
+a reason to run `update_work_plan()`, not to write over it.
+
 **First creation (#14009).** If `$DOCS_WT/WORK_PLAN.md` does not exist, this
 pass **creates it without asking** — create-by-default, never defer (see
 "WORK_PLAN.md vs a hand-written ROADMAP.md", rules 2 and 5). Build the file as
@@ -4177,6 +4187,16 @@ exactly the unverifiable claim this line exists to replace, and it replaced a
 fixed bullet that claimed "Regenerated backlog snapshot from current GitHub
 label state" on every PR regardless of what actually happened.
 
+**Never-list (#16436) — the docs-PR body is composed by `create_docs_pr()`
+only.** Never open the docs PR with a hand-run `gh pr create`, and never
+compose that body anywhere but inside `create_docs_pr()` (or
+`loom-daemon guide create-docs-pr`, the verb that replaces the inline function
+once #15858 lands). The `WORK_PLAN check:` line is never hand-typed,
+paraphrased or "corrected" — not as a `written` claim, and not as a
+`NOT RUN (...)` with a reason of the tick's own. If no machine receipt exists,
+the only permitted text is the function's own `NOT RUN` fallback; a tick that
+skipped Step 3 says so through that fallback and nothing else.
+
 #### Post-stage hook (optional, repo-provided) — #13892
 
 `create_docs_pr()` supports one arbitration surface for a conflict the tick
@@ -4354,6 +4374,12 @@ Document Maintenance Phase
   "Regenerated backlog snapshot from current GitHub label state"). A tick that
   never reached Step 3's check renders `NOT RUN`, so a missing run is visible
   instead of silent
+- **Never-list (#16436) — `guide work-plan-splice` is internal to
+  `update_work_plan()` and fed only by `render_plan_body()`, never a
+  hand-written region; the docs-PR body is composed only by
+  `create_docs_pr()`, never a hand-run `gh pr create`; and the
+  `WORK_PLAN check:` line is never hand-typed** — with no machine receipt, only
+  the function's own `NOT RUN` fallback is permitted (see Step 3 and Step 5)
 - **A pending WORK_LOG.md delta is batched, not written on every tick that
   finds one** (#6133) — WORK_LOG is append-only/event-driven (unlike
   WORK_PLAN's periodic full-regenerate), so the gate combines two knobs

@@ -306,12 +306,14 @@ refuses because it cannot establish which worker selected a pool account.
   because `defaults/runtimes/agy.json` declares both `"yes"` since #16158 —
   a declaration the worker policy pays for, not a terminal sandbox — and a
   launch of theirs REFUSES at 78 unless it names the directory its guarded
-  tools run in through `LOOM_WORKTREE_PATH`. A daemon-dispatched step carries
-  no such variable, so **do not name agy in `runtimes.preference`,
-  `runtimes.rolePreference` or `runtimes.roleDraw`**: the restriction stands
-  until #16159 lifts it with live Builder and Judge evidence, and until then
-  a worker-role launch that reaches the adapter without a worktree path
-  refuses before the CLI runs rather than run unpinned. Narrowing
+  tools run in through `LOOM_WORKTREE_PATH`. A daemon-dispatched step is
+  pinned to no such variable (a recorded decision, #16159 — see "A
+  worker-role launch must name its worktree" below), so **do not name agy
+  in `runtimes.preference`, `runtimes.rolePreference` or
+  `runtimes.roleDraw`**: the restriction stands until #16159 lifts it with
+  live Builder and Judge evidence, and until then a worker-role launch that
+  reaches the adapter without a worktree path refuses before the CLI runs
+  rather than run unpinned. Narrowing
   `command(*)` would change the containment policy approved in #15474 and
   needs its own decision.
 - **Pilot invocation**: an explicit
@@ -499,6 +501,33 @@ refuses because it cannot establish which worker selected a pool account.
   the same way rather than guess a profile — a guess could hand a worker a
   read-only run that still exits 0.
 
+  **A dispatched step names no worktree — a recorded decision (#16159,
+  2026-12-02, `c0b8082bb`).** The daemon pins no `LOOM_WORKTREE_PATH` on any
+  dispatched child: `launch_env::apply_launch_env`, the one seam that pins
+  `LOOM_RUNTIME`, `LOOM_ROLE` and the preference marker on a sweep, a step, a
+  role tick and a `worker run`, neither sets nor removes the variable in any
+  admission shape — asserted by `launch_env.rs`'s
+  `a_dispatched_child_is_pinned_to_no_worktree_path` (red the moment a pin
+  is added) rather than left to a grep — the tmux terminal path
+  (`agent_session::spawn`) is the only setter, and `session-exec host`'s
+  `seat_context_env` only forwards a value already present. The exit 78 above
+  is therefore **the only gate** a worker-role `agy` entry has, kept that way
+  by decision and not by omission. Measured on that revision:
+  `test-spawn-agy.sh` refuses at 78, before anything is created, a Builder
+  and a Judge launch with no worktree path (and a relative, missing,
+  control-character or unquotable one); the ordered walk
+  (`runtime_preference.rs`) falls through only on what it can see before a
+  spawn — availability and admission — so an adapter refusal after the child
+  is launched is not a "try the next tap" signal and such an entry strands
+  the launch; and no committed config names `agy` in a `preference`,
+  `rolePreference` or `roleDraw` entry, so nothing is stranded today. A pin
+  was weighed and declined: for a Builder step it would have the daemon
+  create the issue worktree before the session that owns it runs, and for a
+  Judge step, which has no worktree, it would confine the guarded write
+  surface to the primary checkout for a role that must not write — and
+  neither could be verified without a host that has the CLI. Revisit the
+  decision before adding a pin; the test is the tripwire.
+
   **Not measured, and not claimed.** Whether the CLI honours the `cwd` and
   `env` keys of an `mcp_config.json` entry (only `command`, `args` and
   `disabled` were read back from `agy mcp add`); whether the guarded
@@ -528,7 +557,9 @@ refuses because it cannot establish which worker selected a pool account.
   (`Gemini 4 Neon (Medium)` in the CLI log), so a bare `gemini-4-neon` selects
   the medium effort on that build. The canary's `1.5.14` resolved it with an
   effort that stays unknown.
-- **Usage records (#16152)** — an `agy` run is a native usage source of its
+- **Usage records (#16152)** — **still open on 2026-12-02 (`c0b8082bb`), as
+  is #16148 (model on outcome spans): neither is merged**, so #16159 names
+  them rather than closes them. An `agy` run is a native usage source of its
   own (`usage_source::UsageSource::AgyLaunchStream`, read by
   `loom-daemon/src/agy_usage.rs`), never read through Claude's transcripts.
   The reader opens only a Loom launch log (`.loom/logs/sweep-issue-<N>.log`,

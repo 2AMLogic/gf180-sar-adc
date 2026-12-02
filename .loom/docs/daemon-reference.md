@@ -1949,8 +1949,21 @@ workspace's default branch (never the working tree) and classifies it:
 | `W3` | too old for this daemon or the floor, and the files differ | as `W1`, first. Dispatch is held only if nothing vouches for the files (see "Dispatch holds") |
 | `W4` | the installed files need a newer daemon, or record a version that cannot be ordered | reports only |
 | `repo-ahead` | installed by a newer daemon, and still compatible with this one | reports only |
-| `skipped` | the Loom source repo, a non-GitHub origin, or no Loom on the default branch | nothing |
+| `skipped` | the Loom source repo, a non-GitHub origin, no Loom on the default branch, or a linked consumer whose layout is not intact | nothing |
 
+- **A linked consumer is never resynced (#16392).** A workspace whose
+  default-branch metadata says `"mode": "linked"` (the linked-mode schema of
+  [`docs/design/linked-install-mode.md`](https://github.com/2AMLogic/loom/blob/main/docs/design/linked-install-mode.md),
+  #16389) holds the host's files through symlinks, not copies of this daemon's
+  payload, and its marker records no version. With every link a symlink into
+  `<link_root>/loom/<channel>/` and the channel's `layout_version` equal to the
+  consumer's it is `W0` whatever release the host runs: no diff, no claim, no
+  commit. Otherwise it is `skipped`, and the reason names what is wrong: a link
+  that is a real directory (partially linked), missing, dangling or outside the
+  channel, or a `layout_version` the channel no longer has. Nothing is written
+  over it either way; `install.sh --link` repairs it. Its marker holds no
+  dispatch; a checkout whose links dangle on this host is still held
+  `link-root-missing` (#16408, see "Dispatch holds").
 - **An empty payload diff is `W0`, whatever the stamp says.** A resync that
   changes no installed file writes nothing, so a daemon-only release makes no
   claim and no commit, and a stamp that is old or lacks `requires_daemon` over
@@ -1985,6 +1998,7 @@ cannot work with this daemon. The checkout copy is
 
 | Verdict for a copy | Hold | Typed outcome | Asks for a roll |
 |---|---|---|---|
+| (checkout only) a committed payload link points at a path missing on this host | held | `link-root-missing` | no |
 | its `requires_daemon` is above the running daemon (`W4`) | held | `daemon-too-old` | yes |
 | a contract field that cannot be ordered, such as `0.20.0-rc1`, and `requires_daemon` above the running daemon | held | `daemon-too-old` | yes, for `requires_daemon` |
 | a contract field that cannot be ordered, and `requires_daemon` at or below the running daemon | held | `daemon-too-old` | no |
@@ -1995,6 +2009,7 @@ cannot work with this daemon. The checkout copy is
 | behind only the floor, `requires_daemon` at or below the running daemon (`W3`) | not held; still resynced first | | no |
 | too old by its stamp, files equal to the payload (`W0`) | not held | | no |
 | installed by a newer daemon, `requires_daemon` at or below this one (`repo-ahead`) | not held | | no |
+| a linked consumer (metadata `"mode": "linked"`, #16392): its files are the host's, not this payload's, and no resync of this daemon's would ever clear a hold on it. Its links are judged first (`link-root-missing`, above) | not held by its metadata, layout intact or not | | no |
 | compatible, or a resync owed (no `requires_daemon`) | not held | | no |
 | could not be read this pass | the previous verdict stands | | as before |
 
@@ -2022,6 +2037,29 @@ cannot work with this daemon. The checkout copy is
   `status --json` as `per_repo[].maintain_only` (`{"by": "fleet-store" |
   "operator", "since": …}`). The `Fleet store:` block lists only the pass's
   own `W3`/`W4` holds.
+- **A linked consumer whose link root is missing is held (#16408).** The
+  linked install mode (#16387) installs the payload once per machine under a
+  link root (`/opt/2amlogic` by default) and has a consumer commit
+  directory symlinks into it: `.loom/scripts`, `.loom/roles`, `.loom/docs`,
+  `.loom/runtimes`, `.loom/bin`, `.loom/hooks`, `.claude/commands/loom` and
+  `.agents/skills/loom`. Those links are only as good as the host's root. On
+  a host where the root, or the version directory a link points at, is
+  missing, every committed link dangles and a sweep or role run started there
+  has no scripts, roles or hooks behind them, so the checkout copy is held
+  with the typed outcome `link-root-missing` and the `workspace_halted`
+  cause `link_root_missing`, on every path in the table under "Where it is
+  enforced". The refusal names the missing path: the link, what it points
+  at, and the first path on the way there that does not exist, so a missing
+  root (`/opt/2amlogic does not exist`) and a missing version directory
+  (`…/versions/0.20.68 does not exist`) read differently. A symlink loop or
+  an unresolvable link counts as missing. It is judged on the checkout only
+  (a host path has no default-branch copy), it asks for no roll and no
+  resync, and it clears on the first workspace pass after the path exists.
+  When a workspace also has a `W3` or `W4` hold, `link-root-missing` is the
+  one named, since it is the one a person has to fix; a roll demand the
+  other copy raises still stands. Copy mode (the default) commits no payload
+  symlink, so no copy-mode workspace is ever held this way, and the Loom
+  source repo's in-repo links resolve and do not hold.
 - **The ratchet guard.** A repo that is only *ahead* of this daemon is
   neither held nor a reason to roll. Hosts roll at different moments, so a
   host that has just rolled resyncs repos to a release the others do not run
@@ -2077,7 +2115,7 @@ cannot work with this daemon. The checkout copy is
   | Path | Refused by |
   |---|---|
   | Sweeps: the work finder, IPC/MCP `DispatchSweep`, epic child sweeps, watchdog re-dispatch, crash resume | the sweep registry, for issue and PR-set dispatch, with a typed `WorkspaceHeldDispatchError` before any lock, label flip or forge call |
-  | Work-finder selection, the pre-flight recovery probe, the red-main fix lane | the per-root pre-filter: the held workspace's batch is skipped once per tick with `workspace_halted` rows whose cause is `install_incompatible`, `daemon_too_old` or `maintain_only` |
+  | Work-finder selection, the pre-flight recovery probe, the red-main fix lane | the per-root pre-filter: the held workspace's batch is skipped once per tick with `workspace_halted` rows whose cause is `install_incompatible`, `daemon_too_old`, `maintain_only` or `link_root_missing` |
   | Role runner, interval ticks | the tick's root filter; the hold is logged once when it starts and once when it ends |
   | Role runner, idle-edge (`onIdle`) runs | the idle-edge planner. A hold stops new sweeps, so the workspace drains and goes idle; the hold therefore causes the idle edge, and the planner refuses it. The edge is spent: the role fires on the next idle edge after the hold clears |
   | Epic supervisor (`LOOM_EPIC_SUPERVISOR=1`): singleton roles (Architect, Champion) and epic child sweeps | the supervisor skips the held workspace's whole tick, logged each tick. Its role dispatch runs the checkout's spawn script outside the registry, so it also refuses on its own with the same typed `WorkspaceHeldDispatchError` before that script runs |
@@ -2093,8 +2131,9 @@ cannot work with this daemon. The checkout copy is
   `W3` hold on the checkout copy is judged again right after the checkout
   step fast-forwards that checkout, so it clears in the same pass the
   checkout caught up, not one interval later. `W4` clears once this host runs
-  a daemon at or above `requires_daemon`. A workspace that leaves the
-  registry is dropped.
+  a daemon at or above `requires_daemon`. `link-root-missing` clears on the
+  first pass after the missing path exists on the host. A workspace that
+  leaves the registry is dropped.
 - **How long a roll held dispatch.** When the last `install-incompatible`
   hold since the daemon started clears, the daemon logs one INFO line: how
   many workspaces were held and how long after the first workspace pass the
@@ -3219,9 +3258,13 @@ tokens are never candidates for the writer, so they cannot admit a job that
 pushes. A valid token in the process environment, an owner-matched writer
 under the primary root (with or without a copy in the managed checkout), and
 a sidecar-less directory (expiry unknown, which is not expiry) are admitted
-as before. A launch with no push of its own — Judge, Curator — keeps its
-earlier rule and is refused only for the expired state; a repository not on
-the GitHub host is never refused here.
+as before. Only a launch whose job is a push — Builder, Doctor, and the sweep
+that hosts them — needs the writer. Judge and Guide do push in some lanes (a
+branch update or conflict resolution, a docs PR branch), but those pushes are
+conditional and most of their launches only read; like Curator, which has no
+push of its own, they keep the earlier rule and are refused only for the
+expired state, failing at push time if a pushing lane is reached. A repository
+not on the GitHub host is never refused here.
 
 The refusal reaches the dispatch walk's report (`<seat> failed: …` inside
 `no eligible seat could be prepared`), so the draw falls through to a runtime
