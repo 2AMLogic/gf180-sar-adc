@@ -3,7 +3,7 @@
 Current queue from GitHub labels. Updated through Guide document maintenance.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-02T13:08:55Z (snapshot; compare against live labels)_
+_Generated: 2026-12-02T14:38:00Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -26,13 +26,12 @@ Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human 
 - **#652**: Bump klayout-tools pin 0.6.0, 0.7.0, 4 dev commits → 0.8.0 *(held)*
 - **#838**: layout: clear SB.10 on the comparator load resistors with the fixed extraction deck *(held)*
 - **#867**: Re-take the block PEX and the five extracted campaigns after the 0.8.0 layout family (T1 item 7 reports input: CHANGED) *(held)*
-- **#1239**: Remove hardcoded passing verdicts from generated ERC records
 
 ## Ready
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-- **#1239**: Remove hardcoded passing verdicts from generated ERC records
+_None._
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -44,13 +43,13 @@ _None._
 
 Issues currently being built (`loom:building`).
 
-- **#1235**: Fold test_run_functional_gate_dropped_prose.py into test_run_functional_gate_record.py
+- **#1243**: Trim the refactor history from the klt_env module docstring
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-- **#1240**: test(sim): fold dropped-prose render tests into the functional-gate record tests
+_None._
 
 ## Approved (Awaiting Merge)
 
@@ -58,6 +57,7 @@ PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-me
 
 - **#413**: spec(DR-0033): ratify DR-0033 and supersede DR-0029 (#363 Part B gate) *(held: champion ratification hold)*
 - **#1215**: Bump Repo Skills 0.26.1 -> 0.27.3 *(held: champion merge-risk hold)*
+- **#1246**: docs: shorten klt_env module docstring to a shared-helpers overview — closes #1243
 
 ## Proposed
 
@@ -100,12 +100,12 @@ _None._
 |------|-------|
 | Operator merge-risk holds | 2 |
 | Very important | 1 |
-| Important | 6 |
-| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 1 |
+| Important | 5 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 1 |
 | Held, no other bucket | 9 |
-| PRs awaiting review | 1 |
-| Approved PRs awaiting merge | 2 |
+| PRs awaiting review | 0 |
+| Approved PRs awaiting merge | 3 |
 | Curated | 20 |
 | Architect / Hermit proposals | 3 |
 | Active epics | 0 |
