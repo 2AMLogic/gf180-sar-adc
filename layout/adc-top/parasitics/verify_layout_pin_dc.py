@@ -133,8 +133,8 @@ def _rail_to_plates(nl: R.Netlist, bottom_plates: set[str]) -> dict[str, set[str
     for card in nl.cards:
         if not R._is_mos(card):
             continue
-        d, g, s, _b = R._mos_terminals(card)
-        chan = [d, s]
+        d, _g, s, _b = R._mos_terminals(card)
+        chan = [R._hub(d), R._hub(s)]
         touched = [n for n in chan if n in bottom_plates]
         if len(touched) != 1:
             continue
