@@ -36,22 +36,20 @@ device cannot contradict one. For every leaf cell this module asserts that
   fails here rather than at the next LVS run.
 
 Needs neither ngspice, the PDK nor KLayout: the generator's `klayout.db`
-import is stubbed when the package is absent (as `test_layout_centroid_
-tiling.py` does), the source devices come from the parsed design netlist,
-and `netlist.write_reference` is intercepted, so nothing is drawn or
-written.
+import is stubbed by `_loadmod.stub_klayout()` when the package is absent,
+the source devices come from the parsed design netlist, and
+`netlist.write_reference` is intercepted, so nothing is drawn or written.
 """
 
 from __future__ import annotations
 
 import re
-import sys
 import types
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from _loadmod import load_module
+from _loadmod import load_module, stub_klayout
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
@@ -61,17 +59,9 @@ DESIGN = REPO / "design" / "adc-top" / "adc_top.spice"
 
 def _load_generator():
     """Import `layout/adc-top/cells/gen_adc_cells.py` without KLayout
-    installed -- the same placeholder `test_layout_centroid_tiling.py`
-    installs. The real package is preferred whenever it is installed."""
-    try:
-        import klayout.db  # noqa: F401, PLC0415
-    except ImportError:
-        klayout = types.ModuleType("klayout")
-        klayout.__path__ = []  # mark as a package so `klayout.db` resolves
-        db = types.ModuleType("klayout.db")
-        klayout.db = db
-        sys.modules.setdefault("klayout", klayout)
-        sys.modules.setdefault("klayout.db", db)
+    installed, through the placeholder `_loadmod.stub_klayout()` registers
+    when the real package is absent."""
+    stub_klayout()
     return load_module("refhdr_gen_adc_cells", CELLS / "gen_adc_cells.py")
 
 

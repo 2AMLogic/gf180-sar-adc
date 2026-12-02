@@ -22,10 +22,11 @@ files against that shape; this module guards the WRITERS:
   documents fails here rather than at the next LVS run.
 
 Needs neither ngspice nor the PDK, and not KLayout either: the generators'
-`klayout.db` import is stubbed below when the package is absent (as in CI),
-the same way `test_layout_centroid_tiling.py` loads `gen_adc_top.py`. Only the
-request writing is exercised; the geometry assertions and GDS save options
-`gen_comparator.write_outputs` wraps around it are stubbed per test.
+`klayout.db` import is stubbed by `_loadmod.stub_klayout()` when the package
+is absent (as in CI), the same way `test_layout_centroid_tiling.py` loads
+`gen_adc_top.py`. Only the request writing is exercised; the geometry
+assertions and GDS save options `gen_comparator.write_outputs` wraps around
+it are stubbed per test.
 """
 
 from __future__ import annotations
@@ -34,7 +35,6 @@ import json
 import os
 import sys
 import tempfile
-import types
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -43,28 +43,13 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 
-from _loadmod import load_module  # noqa: E402
+from _loadmod import load_module, stub_klayout  # noqa: E402
 
 sys.path.insert(0, str(REPO / "sim" / "tools"))
 import check_lvs_request_invocations as chk  # noqa: E402
 
 
-def _stub_klayout() -> None:
-    """Make `import klayout.db` resolve to an empty placeholder when the
-    wheel is absent. The real package is preferred whenever it is installed,
-    so this never shadows a working install."""
-    try:
-        import klayout.db  # noqa: F401, PLC0415
-    except ImportError:
-        klayout = types.ModuleType("klayout")
-        klayout.__path__ = []  # mark as a package so `klayout.db` resolves
-        db = types.ModuleType("klayout.db")
-        klayout.db = db
-        sys.modules.setdefault("klayout", klayout)
-        sys.modules.setdefault("klayout.db", db)
-
-
-_stub_klayout()
+stub_klayout()
 gen_cells = load_module(
     "lvs_req_gen_adc_cells", REPO / "layout/adc-top/cells/gen_adc_cells.py"
 )
