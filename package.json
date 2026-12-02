@@ -3,7 +3,6 @@
   "description": "Loom-managed workspace with AI development orchestration",
   "private": true,
   "scripts": {
-    "worktree:return": "./.loom/scripts/worktree-return.sh",
     "check:ci": "npm run --silent test && npm run --silent check:syntax && npm run --silent check:bash32 && npm run --silent check:readme && npm run --silent check:links && npm run --silent check:char-summary && npm run --silent check:records && npm run --silent check:artifact-manifests && npm run --silent check:layout-pins && npm run --silent check:erc && npm run --silent check:power && npm run --silent check:decision-status && npm run --silent check:signoff && npm run --silent check:lvs-requests && npm run --silent report:evidence-footprint",
     "check:all": "bash sim/selftest.sh",
     "check:pdk": "bash sim/selftest.sh --require-pdk",
