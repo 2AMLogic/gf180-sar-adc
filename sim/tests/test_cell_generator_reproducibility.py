@@ -18,6 +18,8 @@ payload file. Stdlib only.
 
 from __future__ import annotations
 
+import contextlib
+import io
 import os
 import shutil
 import subprocess
@@ -258,6 +260,137 @@ class VerifyGenerators(unittest.TestCase):
         with self.assertRaises(mod.ToolingError) as ctx:
             self._run([("sw_unit", "gen_absent.py", "sw_unit.gds")])
         self.assertIn("gen_absent.py", str(ctx.exception))
+
+
+class RunVerifyGenerators(unittest.TestCase):
+    """`klt_env.run_verify_generators` is the shared `--verify-generators`
+    handler for `run_drc.py` and `run_lvs.py` (issue #1203)."""
+
+    def test_empty_control_cells_raises_before_probing_python(self):
+        for entries in ([], DRC_FIXTURE["cells"][2:]):
+            with (
+                self.subTest(entries=entries),
+                mock.patch.object(
+                    mod,
+                    "find_klayout_python",
+                    side_effect=AssertionError("probed python on empty control cells"),
+                ),
+            ):
+                with self.assertRaises(mod.ToolingError) as ctx:
+                    mod.run_verify_generators(entries, "/nonexistent")
+                self.assertEqual(
+                    str(ctx.exception), "no control cells found in the manifest"
+                )
+
+    def test_happy_path_runs_control_cells_and_returns_exit_ok(self):
+        with tempfile.TemporaryDirectory() as root_dir:
+            root = Path(root_dir)
+            cells_dir = root / "cells"
+            cells_dir.mkdir()
+            (cells_dir / "gen_ok.py").write_text(FAKE_GENERATOR, encoding="utf-8")
+            payload = root / "payload.bin"
+            payload.write_bytes(PAYLOAD)
+            (cells_dir / "sw_unit.gds").write_bytes(PAYLOAD)
+            log = root / "gen.log"
+            entries = [
+                {"name": "sw_unit", "generator": "gen_ok.py", "gds": "sw_unit.gds"},
+                *DRC_FIXTURE["cells"][2:],
+            ]
+            buf = io.StringIO()
+            with (
+                mock.patch.dict(
+                    os.environ,
+                    {
+                        "REPRO_TEST_PAYLOAD": str(payload),
+                        "REPRO_TEST_LOG": str(log),
+                    },
+                ),
+                mock.patch.object(
+                    mod, "find_klayout_python", return_value=sys.executable
+                ),
+                contextlib.redirect_stdout(buf),
+            ):
+                rc = mod.run_verify_generators(entries, str(cells_dir))
+            self.assertEqual(rc, mod.EXIT_OK)
+            self.assertEqual(
+                buf.getvalue().splitlines(),
+                [
+                    "verifying control-cell generators:",
+                    "  sw_unit: gen_ok.py reproduces sw_unit.gds byte-for-byte",
+                    "--verify-generators: every control cell reproduces its committed GDS",
+                ],
+            )
+
+    def test_drc_and_lvs_runners_delegate_verify_generators_cli(self):
+        with tempfile.TemporaryDirectory() as root_dir:
+            root = Path(root_dir)
+            (root / "cells").mkdir()
+            (root / "cells" / "gen_ok.py").write_text(FAKE_GENERATOR, encoding="utf-8")
+            payload = root / "payload.bin"
+            payload.write_bytes(PAYLOAD)
+            (root / "cells" / "sw_unit.gds").write_bytes(PAYLOAD)
+            log = root / "gen.log"
+            drc_manifest = root / "drc_cells.json"
+            drc_manifest.write_text(
+                '{"cells": [{"name": "sw_unit", "generator": "gen_ok.py", "gds": "sw_unit.gds"}]}',
+                encoding="utf-8",
+            )
+            lvs_manifest = root / "lvs_cells.json"
+            lvs_manifest.write_text(
+                '{"extract": {"name": "sw_unit", "generator": "gen_ok.py", "gds": "sw_unit.gds"}}',
+                encoding="utf-8",
+            )
+            empty_drc_manifest = root / "empty_drc.json"
+            empty_drc_manifest.write_text('{"cells": []}', encoding="utf-8")
+            empty_lvs_manifest = root / "empty_lvs.json"
+            empty_lvs_manifest.write_text(
+                '{"extract": {"name": "ext", "generator": "../../adc-top/gen_adc_top.py", "gds": "x.gds"}}',
+                encoding="utf-8",
+            )
+
+            drc = load_module("run_drc_verify_gen", LAYOUT / "drc" / "run_drc.py")
+            lvs = load_module("run_lvs_verify_gen", LAYOUT / "lvs" / "run_lvs.py")
+            env = {"REPRO_TEST_PAYLOAD": str(payload), "REPRO_TEST_LOG": str(log)}
+
+            for name, runner, ok_manifest, empty_manifest in (
+                ("drc", drc, drc_manifest, empty_drc_manifest),
+                ("lvs", lvs, lvs_manifest, empty_lvs_manifest),
+            ):
+                with self.subTest(runner=name):
+                    buf = io.StringIO()
+                    with (
+                        mock.patch.dict(os.environ, env),
+                        mock.patch.object(sys, "argv", [name, "--verify-generators"]),
+                        mock.patch.object(runner, "MANIFEST", str(ok_manifest)),
+                        mock.patch.object(runner, "CELLS_DIR", str(root / "cells")),
+                        mock.patch.object(
+                            sys.modules["klt_env"],
+                            "find_klayout_python",
+                            return_value=sys.executable,
+                        ),
+                        contextlib.redirect_stdout(buf),
+                    ):
+                        rc = runner.main()
+                    self.assertEqual(rc, mod.EXIT_OK)
+                    self.assertEqual(
+                        buf.getvalue().splitlines(),
+                        [
+                            "verifying control-cell generators:",
+                            "  sw_unit: gen_ok.py reproduces sw_unit.gds byte-for-byte",
+                            "--verify-generators: every control cell reproduces its committed GDS",
+                        ],
+                    )
+
+                    err = io.StringIO()
+                    with (
+                        mock.patch.object(sys, "argv", [name, "--verify-generators"]),
+                        mock.patch.object(runner, "MANIFEST", str(empty_manifest)),
+                        mock.patch.object(runner, "CELLS_DIR", str(root / "cells")),
+                        contextlib.redirect_stderr(err),
+                    ):
+                        rc_empty = runner.main()
+                    self.assertEqual(rc_empty, mod.EXIT_TOOLING)
+                    self.assertIn("no control cells found in the manifest", err.getvalue())
 
 
 class FindKlayoutPythonAbsent(unittest.TestCase):

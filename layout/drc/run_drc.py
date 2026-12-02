@@ -85,7 +85,6 @@ LAYOUT_DIR = os.path.abspath(os.path.join(HERE, os.pardir))
 if LAYOUT_DIR not in sys.path:
     sys.path.insert(0, LAYOUT_DIR)
 
-import toolchain_pin  # noqa: E402  (import follows the sys.path setup above)
 from klt_env import (  # noqa: E402  (import follows the sys.path setup above)
     EXIT_MISMATCH,
     EXIT_OK,
@@ -94,21 +93,19 @@ from klt_env import (  # noqa: E402  (import follows the sys.path setup above)
     add_issue_argument,
     author_line,
     case_failures_section,
-    check_klt_capabilities,
-    control_cells,
     find_klayout_python,
-    find_klt,
     klt_version,
     load_manifest,
     record_id,
+    require_klt,
     reserve_record_slot,
     run_generator_once,
     run_klt_report,
+    run_verify_generators,
     sha256,
     timestamp_line,
     toolchain_record,
     toolchain_section,
-    verify_generators,
     write_case_reports,
     write_record_text,
 )
@@ -315,20 +312,9 @@ def main() -> int:
         manifest = load_manifest(MANIFEST)
 
         if args.verify_generators:
-            cells = control_cells(manifest["cells"])
-            if not cells:
-                raise ToolingError("no control cells found in the manifest")
-            print("verifying control-cell generators:")
-            verify_generators(cells, CELLS_DIR, find_klayout_python())
-            print(
-                "--verify-generators: every control cell reproduces its "
-                "committed GDS"
-            )
-            return EXIT_OK
+            return run_verify_generators(manifest["cells"], CELLS_DIR)
 
-        pin = toolchain_pin.load_toolchain_pin()
-        klt = find_klt()
-        check_klt_capabilities(klt, pin)
+        klt, pin = require_klt()
         version = klt_version(klt)
 
         if args.regen:
