@@ -94,9 +94,8 @@ from klt_env import (  # noqa: E402  (import follows the sys.path setup above)
     ToolingError,
     author_line,
     case_failures_section,
-    latest_record,
     load_manifest,
-    pinned_toolchain_record,
+    prepare_report_run,
     record_id,
     report_runner_parser,
     reserve_record_slot,
@@ -105,6 +104,7 @@ from klt_env import (  # noqa: E402  (import follows the sys.path setup above)
     sha256,
     timestamp_line,
     toolchain_section,
+    verify_committed_reports,
     write_case_reports,
     write_record_text,
 )
@@ -260,35 +260,27 @@ def check_case(
 
 
 def verify(manifest: dict, rec_id: str | None) -> int:
-    rec_id = rec_id or latest_record(REPORTS_DIR)
-    report_dir = os.path.join(REPORTS_DIR, rec_id)
-    layout_path = os.path.join(REPO_ROOT, manifest["layout"])
-    expected_sha = manifest["layout_sha256"]
+    """Re-assert the committed ERC reports; the loop itself is
+    `klt_env.verify_committed_reports`.
 
-    print(f"verifying committed reports in reports/{rec_id} (no klt needed)")
-    failures: list[str] = []
+    What stays here is the ERC half: read `<name>.erc.json` and the spec
+    on disk, run `check_case`, and insist the spec on disk is still the one
+    the report was run against.
+    """
 
-    actual_sha = sha256(layout_path)
-    if actual_sha != expected_sha:
-        failures.append(
-            f"{manifest['layout']}: sha256 {actual_sha} != cases.json "
-            f"{expected_sha} -- re-run layout/erc/run_erc.py"
-        )
-    else:
-        print(f"  [ok] {manifest['layout']} sha256 matches cases.json")
-
-    for case in manifest["cases"]:
+    def check_committed_case(case: dict, report_dir: str) -> list[str] | str:
         path = os.path.join(report_dir, f"{case['name']}.erc.json")
         if not os.path.exists(path):
-            failures.append(f"{case['name']}: no committed report at {path}")
-            continue
+            return f"{case['name']}: no committed report at {path}"
         with open(path, encoding="utf-8") as fh:
             report = json.load(fh)
         spec_path = os.path.join(HERE, case["spec"])
         with open(spec_path, encoding="utf-8") as fh:
             spec = json.load(fh)
         exit_code = report.pop("_klt_exit_code", None)
-        case_failures = check_case(case, report, exit_code, spec, expected_sha)
+        case_failures = check_case(
+            case, report, exit_code, spec, manifest["layout_sha256"]
+        )
         # The spec on disk must still be the one the report was run against.
         spec_hash = ((report.get("provenance") or {}).get("spec") or {}).get(
             "content_hash"
@@ -299,20 +291,20 @@ def verify(manifest: dict, rec_id: str | None) -> int:
                 f"spec {case['spec']} has changed since the report was minted "
                 f"({actual_spec_hash} != {spec_hash})"
             )
-        if case_failures:
-            failures.extend(f"{case['name']}: {f}" for f in case_failures)
-            print(f"  [FAIL] {case['name']}")
-            for failure in case_failures:
-                print(f"      - {failure}")
-        else:
-            print(f"  [ok] {case['name']}")
+        return case_failures
 
-    if failures:
-        print(f"\n{len(failures)} failure(s)", file=sys.stderr)
-        return EXIT_MISMATCH
-    print("\nall committed ERC reports still describe the committed geometry "
-          "and match cases.json")
-    return EXIT_OK
+    return verify_committed_reports(
+        manifest,
+        rec_id,
+        reports_dir=REPORTS_DIR,
+        repo_root=REPO_ROOT,
+        runner_rel="layout/erc/run_erc.py",
+        check_committed_case=check_committed_case,
+        ok_message=(
+            "\nall committed ERC reports still describe the committed geometry "
+            "and match cases.json"
+        ),
+    )
 
 
 # --------------------------------------------------------------------------- #
@@ -486,25 +478,10 @@ def main() -> int:
         if args.verify:
             return verify(manifest, args.record)
 
-        pin = load_manifest(TOOLCHAIN)
-        klt, identity = resolve_klt(pin, args.klt)
-
-        layout_rel = manifest["layout"]
-        layout_path = os.path.join(REPO_ROOT, layout_rel)
-        layout_sha = sha256(layout_path)
-        if layout_sha != manifest["layout_sha256"]:
-            raise ToolingError(
-                f"{layout_rel} sha256 {layout_sha} != cases.json "
-                f"{manifest['layout_sha256']}. The geometry moved; update "
-                "cases.json deliberately and mint a new record -- do not "
-                "leave a report describing a GDS this repo no longer holds."
-            )
-
-        toolchain = (
-            None if args.check else pinned_toolchain_record(klt, pin, identity, REPO_ROOT)
+        klt, _identity, layout_sha, toolchain = prepare_report_run(
+            manifest, TOOLCHAIN, resolve_klt, args, REPO_ROOT
         )
-
-        print(f"layout: {layout_rel}   klt: {identity.get('version', 'unknown')}")
+        layout_rel = manifest["layout"]
         results = []
         overall_ok = True
         for case in manifest["cases"]:
