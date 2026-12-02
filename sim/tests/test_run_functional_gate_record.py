@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
-"""Render tests for `design/sar-logic/tb/run_functional_gate.py` (issue #971).
+"""Render tests for `design/sar-logic/tb/run_functional_gate.py` (issues #971, #988).
 
 The record text must not narrate findings its own audit data says are absent:
 the per-corner rows (test counts, SDF names, Icarus-dropped class counts,
 verdicts) must track the committed `fv_response.*.json` (mutated copies
 included), and the tool versions must come from the call arguments and the
-responses, not from hardcoded prose. `corner_verdict()` gets a failing case
-per guarded field, against the committed SDFs it hashes. No `klt`, OpenROAD
-or PDK needed:
+responses, not from hardcoded prose. The dropped-class prose below the table
+is held to the same rule: the `iopath_ifnone_edge_modpath` count it quotes must
+follow the responses (uniform, mixed-across-corners and none-dropped cases, all
+in-memory mutations), never the archived run's counts. `corner_verdict()` gets a
+failing case per guarded field, against the committed SDFs it hashes. No `klt`,
+OpenROAD or PDK needed:
 
     python3 -m unittest discover -s sim/tests -t sim/tests
 """
@@ -36,6 +39,7 @@ SHA = "c0ffee0000000000000000000000000000000000"
 PDK_VARIANT = "gf180mcuD"
 PDK_VERSION = "open_pdks-unit-test"
 PDK_SOURCE = "stub (no install searched)"
+IFNONE = "iopath_ifnone_edge_modpath"
 
 
 class _StubPdk:
@@ -83,6 +87,10 @@ def _row(text: str, corner: str) -> str:
         if line.startswith(f"| `{corner}` |"):
             return line
     raise AssertionError(f"no table row for corner {corner}")
+
+
+def _flat(text: str) -> str:
+    return " ".join(text.split())
 
 
 class CornerVerdict(unittest.TestCase):
@@ -239,14 +247,75 @@ class RenderTracksData(unittest.TestCase):
         # arcs as simulating with NO module-path delay at all; an earlier revision
         # described them as a mere condition-parser limitation (it lumped them with
         # `iopath_cond_expression`), which understates what the run leaves
-        # unrepresented. Pin the explanation, and the entry count it quotes.
-        text = " ".join(self.text.split())
+        # unrepresented. Pin the explanation, and the entry count it quotes: the
+        # count in the prose must equal the count in each corner's own row.
+        text = _flat(self.text)
+        self.assertIn("Icarus discards at elaboration", text)
         self.assertIn("simulate with NO module-path delay at all", text)
+        self.assertIn(
+            "NO module-path delay at all (neither the SDF's nor the model's placeholder)",
+            text,
+        )
         self.assertIn("not represented in this run", text)
         self.assertNotIn("`iopath_cond_expression` / `iopath_ifnone_edge_modpath`", text)
         for corner, response, _, _, _ in self.corners:
-            count = response["environment"]["sdf"]["dropped"]["iopath_ifnone_edge_modpath"]["count"]
+            count = response["environment"]["sdf"]["dropped"][IFNONE]["count"]
             self.assertIn(f"({count} entries per corner)", text, corner)
+            self.assertIn(f"{IFNONE}×{count}", _row(self.text, corner), corner)
+
+    def test_uniform_count_different_from_archived(self):
+        corners = copy.deepcopy(self.corners)
+        archived = corners[0][1]["environment"]["sdf"]["dropped"][IFNONE]["count"]
+        self.assertNotEqual(archived, 7)
+        for i, (corner, response, sdf, _, _) in enumerate(corners):
+            response["environment"]["sdf"]["dropped"][IFNONE]["count"] = 7
+            corners[i] = (corner, response, sdf, True, [])
+        text = _render(corners)
+        flat = _flat(text)
+        self.assertIn("not represented in this run (7 entries per corner)", flat)
+        self.assertNotIn(f"({archived} entries per corner)", flat)
+        for corner, _, _, _, _ in corners:
+            self.assertIn(f"{IFNONE}×7", _row(text, corner), corner)
+
+    def test_rows_show_none_and_prose_claims_no_lost_module_path_delay(self):
+        corners = copy.deepcopy(self.corners)
+        for i, (corner, response, sdf, _, _) in enumerate(corners):
+            response["environment"]["sdf"]["dropped"] = {}
+            corners[i] = (corner, response, sdf, True, [])
+        text = _render(corners)
+        for corner, _, _, _, _ in corners:
+            row = _row(text, corner)
+            self.assertIn("| none |", row, corner)
+            self.assertNotIn(IFNONE, row, corner)
+        flat = _flat(text)
+        self.assertNotIn("entries per corner", flat)
+        self.assertNotIn("not represented in this run", flat)
+        self.assertIn("this run dropped none", flat)
+
+    def test_each_row_reports_own_evidence_and_no_common_count_claimed(self):
+        corners = copy.deepcopy(self.corners)
+        counts = {}
+        for i, (corner, response, sdf, _, _) in enumerate(corners):
+            if i == 0:
+                response["environment"]["sdf"]["dropped"] = {}
+                counts[corner] = None
+            else:
+                response["environment"]["sdf"]["dropped"][IFNONE]["count"] = i
+                counts[corner] = i
+            corners[i] = (corner, response, sdf, True, [])
+        text = _render(corners)
+        for corner, _, _, _, _ in corners:
+            row = _row(text, corner)
+            if counts[corner] is None:
+                self.assertIn("| none |", row, corner)
+                self.assertNotIn(IFNONE, row, corner)
+            else:
+                self.assertIn(f"{IFNONE}×{counts[corner]}", row, corner)
+        flat = _flat(text)
+        self.assertNotIn("entries per corner", flat)
+        self.assertNotIn("not represented in this run", flat)
+        self.assertIn("corners that dropped them", flat)
+        self.assertIn("per-corner counts in the table", flat)
 
     def test_bench_hash_from_committed_bench(self):
         bench = TB / "test_sar_ctrl.py"
