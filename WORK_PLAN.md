@@ -3,12 +3,13 @@
 Current queue from GitHub labels. Updated through Guide document maintenance.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-02T11:52:43Z (snapshot; compare against live labels)_
+_Generated: 2026-12-02T13:08:55Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
 - **#413**: spec(DR-0033): ratify DR-0033 and supersede DR-0029 (#363 Part B gate) *(held: champion ratification hold)*
+- **#1215**: Bump Repo Skills 0.26.1 -> 0.27.3 *(held: champion merge-risk hold)*
 
 ## Very Important
 
@@ -25,12 +26,13 @@ Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human 
 - **#652**: Bump klayout-tools pin 0.6.0, 0.7.0, 4 dev commits → 0.8.0 *(held)*
 - **#838**: layout: clear SB.10 on the comparator load resistors with the fixed extraction deck *(held)*
 - **#867**: Re-take the block PEX and the five extracted campaigns after the 0.8.0 layout family (T1 item 7 reports input: CHANGED) *(held)*
+- **#1239**: Remove hardcoded passing verdicts from generated ERC records
 
 ## Ready
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-- **#1233**: Trim the duplicate toolchain guide from the SAR gate-netlist test header
+- **#1239**: Remove hardcoded passing verdicts from generated ERC records
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -42,19 +44,20 @@ _None._
 
 Issues currently being built (`loom:building`).
 
-_None._
+- **#1235**: Fold test_run_functional_gate_dropped_prose.py into test_run_functional_gate_record.py
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-- **#1215**: Bump Repo Skills 0.26.1 -> 0.27.3
+- **#1240**: test(sim): fold dropped-prose render tests into the functional-gate record tests
 
 ## Approved (Awaiting Merge)
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
 - **#413**: spec(DR-0033): ratify DR-0033 and supersede DR-0029 (#363 Part B gate) *(held: champion ratification hold)*
+- **#1215**: Bump Repo Skills 0.26.1 -> 0.27.3 *(held: champion merge-risk hold)*
 
 ## Proposed
 
@@ -80,14 +83,12 @@ Issues carrying `loom:curated`.
 - **#863**: tb_kickback.spice header still calls the fixed-V_cm excitation the converter's 'actual operating condition' *(curated)* *(held)*
 - **#937**: T1 item 5 (analog), first increment of #643: cite the klt sim envelopes that already exist for campaigns re-qualified under open_pdks f6eeac7, declare every other ratified row a gap *(curated)* *(held)*
 - **#1067**: check_artifact_manifests.py verify stops at the artifact broker's per-caller rate limit after about 69 objects *(curated)* *(held)*
-- **#1233**: Trim the duplicate toolchain guide from the SAR gate-netlist test header *(curated)*
 
 ## Proposed (Architect / Hermit)
 
 - **#817**: Dedup: synth_sar_ctrl.py reimplements flow_env.working_tree_dirty *(hermit)* *(held)*
 - **#1050**: Remove the unused report.write_record helper and move its overwrite test to the artifact store *(hermit)* *(held)*
 - **#1089**: Remove the unused runner_expr helper from the batch exporter *(hermit)* *(held)*
-- **#1235**: Fold test_run_functional_gate_dropped_prose.py into test_run_functional_gate_record.py *(hermit)*
 
 ## Epics
 
@@ -97,15 +98,15 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 1 |
+| Operator merge-risk holds | 2 |
 | Very important | 1 |
-| Important | 5 |
+| Important | 6 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 1 |
-| In Progress (`loom:building`) | 0 |
+| In Progress (`loom:building`) | 1 |
 | Held, no other bucket | 9 |
 | PRs awaiting review | 1 |
-| Approved PRs awaiting merge | 1 |
-| Curated | 21 |
-| Architect / Hermit proposals | 4 |
+| Approved PRs awaiting merge | 2 |
+| Curated | 20 |
+| Architect / Hermit proposals | 3 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
