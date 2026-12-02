@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import ast
 import contextlib
+import copy
 import datetime as dt
 import hashlib
 import io
@@ -61,9 +62,12 @@ SHARED_NAMES = ("run", "git", "git_status_porcelain", "klt_version", "record_id"
 #: Added by issue #537: the `klt` runner and STA result pieces the STA drivers share.
 #: Extended by issue #1133: the `klt.sta.request/1` builder, the corner-pass
 #: predicate and the slack table cell the post-route STA drivers share.
+#: Extended by issue #1206: the request-JSON write + `klt` run wrapper and the
+#: per-corner sweep / record minting / exit loop the two STA drivers share.
 STA_SHARED_NAMES = (
     "pdk_env", "run_klt_json", "StaError", "CornerResult", "verdict_table",
     "sta_request", "corner_timing_ok", "fmt_slack",
+    "run_klt_request", "run_sta_corner_sweep",
 )
 #: Added by issue #569: the sar_ctrl design-point constants the drivers share.
 DESIGN_POINT_NAMES = (
@@ -968,12 +972,582 @@ class KltRunnerAndStaSharedPiecesTests(unittest.TestCase):
         shared = {
             "StaError", "run_klt_json", "pdk_env", "verdict_table", "_env",
             "sta_request", "corner_timing_ok", "fmt_slack",
+            "run_klt_request", "run_sta_corner_sweep",
         }
         for name in DRIVERS:
             with self.subTest(driver=name):
                 tree = ast.parse((FLOW_DIR / name).read_text())
                 defined = {n.name for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.ClassDef))}
                 self.assertFalse(defined & shared, f"{name} re-defines {sorted(defined & shared)}")
+
+
+class RunKltRequestTests(unittest.TestCase):
+    """`flow_env.run_klt_request` (issue #1206): the request-JSON write and
+    `klt` run that `sta_sar_ctrl.run_pnr`, `sta_sar_ctrl_postroute.run_sta`
+    and `run_multicorner_mode` each open-coded -- three copies of
+    ``write_text(json.dumps(request, indent=2) + "\\n")`` feeding
+    ``run_klt_json(root, pdk, [<subcommand>, str(request_path)], ...)``.
+
+    The byte-level oracle is the committed multicorner request under
+    `reports/`: the helper writing what `sta_request` builds must reproduce
+    it exactly, since those files are what `klt` was actually handed.
+    """
+
+    PDK = type("P", (), {"variant": "gf180mcuD", "path": Path("/pdks/gf180mcuD")})()
+    REQUEST = {"schema": "klt.sta.request/1", "def": "d.def", "pdk": {"cell_library": "lib", "corner": "c"}}
+
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.request_path = self.root / "x.sta_request.json"
+
+    def test_writes_the_request_indent_2_with_one_trailing_newline_and_runs_klt_on_it(self):
+        ok = subprocess.CompletedProcess([], 0, '{"worst_slack_ns": 1}', "")
+        with mock.patch.object(subprocess, "run", return_value=ok) as run:
+            out = flow_env.run_klt_request(
+                self.root, self.PDK, "sta", self.REQUEST, self.request_path, label="klt sta (corner c)"
+            )
+        self.assertEqual(out, {"worst_slack_ns": 1})
+        self.assertEqual(self.request_path.read_text(), json.dumps(self.REQUEST, indent=2) + "\n")
+        self.assertEqual(
+            run.call_args.args[0], ["klt", "sta", str(self.request_path), "--pdk", "gf180mcuD", "--format", "json"]
+        )
+        self.assertEqual(run.call_args.kwargs["cwd"], self.root)
+
+    def test_reproduces_a_committed_request_byte_for_byte(self):
+        name, _, kwargs = COMMITTED_STA_REQUESTS[0]
+        ok = subprocess.CompletedProcess([], 0, "{}", "")
+        with mock.patch.object(subprocess, "run", return_value=ok):
+            flow_env.run_klt_request(
+                self.root, self.PDK, "sta", flow_env.sta_request(ROUTED_DEF, **kwargs), self.request_path
+            )
+        self.assertEqual(self.request_path.read_bytes(), (FLOW_REPORTS / name).read_bytes())
+
+    def test_label_defaults_to_the_subcommand_and_error_cls_passes_through(self):
+        class Boom(RuntimeError):
+            pass
+
+        with mock.patch.object(flow_env, "run_klt_json", return_value={"ok": 1}) as runner:
+            out = flow_env.run_klt_request(self.root, self.PDK, "place-and-route", self.REQUEST, self.request_path)
+            self.assertEqual(out, {"ok": 1})
+            runner.assert_called_once_with(
+                self.root,
+                self.PDK,
+                ["place-and-route", str(self.request_path)],
+                error_cls=flow_env.StaError,
+                label="klt place-and-route",
+            )
+            flow_env.run_klt_request(
+                self.root, self.PDK, "sta", self.REQUEST, self.request_path, error_cls=Boom, label="klt sta (corner c)"
+            )
+            runner.assert_called_with(
+                self.root, self.PDK, ["sta", str(self.request_path)], error_cls=Boom, label="klt sta (corner c)"
+            )
+
+    def test_a_klt_failure_raises_the_labelled_error_and_leaves_the_request_on_disk(self):
+        bad = subprocess.CompletedProcess([], 1, "not json", "boom")
+        with mock.patch.object(subprocess, "run", return_value=bad):
+            with self.assertRaises(flow_env.StaError) as cm:
+                flow_env.run_klt_request(
+                    self.root, self.PDK, "sta", self.REQUEST, self.request_path, label="klt sta (corner c)"
+                )
+        self.assertTrue(str(cm.exception).startswith("klt sta (corner c) did not print JSON"), str(cm.exception))
+        self.assertEqual(
+            self.request_path.read_text(),
+            json.dumps(self.REQUEST, indent=2) + "\n",
+            "the request `klt` was handed stays on disk, as the drivers always left it",
+        )
+
+
+class RunStaCornerSweepTests(unittest.TestCase):
+    """`flow_env.run_sta_corner_sweep` (issue #1206): the per-corner loop,
+    progress lines, record minting and pass/fail exit both STA drivers
+    open-coded -- 54 lines each, identical but for what only their stage
+    reports. Every driver callback is a fake here and the three provenance
+    readers are stubbed, so what is under test is the loop itself: the files
+    it writes, the lines it prints, what it catches, and when it exits.
+
+    The progress lines are the byte-level oracle, restated verbatim from the
+    pre-#1206 loops (the pre-route one reports hold as a violation count, the
+    post-route one as a slack), so the shared loop cannot drift from what
+    both drivers printed.
+    """
+
+    PDK = type("P", (), {"variant": "gf180mcuD", "path": Path("/pdks/gf180mcuD")})()
+    RID = "20261128-011203-abcdef12"
+    KLT_V = "9.9.9.dev1+gfeedface"
+    SHA = "c0ffee0000000000000000000000000000000000"
+    PASS_MESSAGE = "All corners: setup and hold met (unit-test stage)."
+    #: Two corners, so the expected output stays readable; the real five are
+    #: swept in `test_no_record_skips_the_record_and_every_provenance_read`.
+    CORNERS = [("tt_025C_3v30", "typical"), ("ss_125C_3v00", "slow")]
+    STAGE_LABEL = "pre-route, target_stage=place"
+    #: `stage_reached` is the pre-route shape's check; the post-route shape
+    #: ignores it.
+    RESPONSE = {
+        "stage_reached": "place",
+        "worst_slack_ns": 1.5,
+        "total_negative_slack_ns": 0.0,
+        "setup_violation_count": 0,
+        "hold_violation_count": 0,
+        "fmax_mhz": 70.0,
+        "estimated_power_mw": 1.0,
+    }
+    #: `_sweep`'s "the record at `self.record`" default, told apart from an
+    #: explicit ``record_path=None`` (`--no-record`).
+    THIS_RECORD = object()
+
+    class PreRoute(flow_env.CornerResult):
+        """The pre-route driver's shape: no `hold_slack_ns`, and a stage check
+        that raises `StaError` before the base class reads the response."""
+
+        def __init__(self, corner, desc, response):
+            if response.get("stage_reached") != "place":
+                raise flow_env.StaError(
+                    f"corner {corner}: expected stage_reached='place', got {response.get('stage_reached')!r}"
+                )
+            super().__init__(corner, desc, response)
+
+    class PostRoute(flow_env.CornerResult):
+        """The post-route driver's shape: `hold_slack_ns`, a field only the
+        routed stage reports -- absent, and the result is a `KeyError`."""
+
+        def __init__(self, corner, desc, response):
+            super().__init__(corner, desc, response)
+            self.hold_slack_ns = response["worst_hold_slack_ns"]
+
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        (self.root / "reports").mkdir()
+        self.record = self.root / "records" / f"{self.RID}.mcu7t5v0.sta.md"
+        self.responses: dict[str, dict] = {}
+        self.run_calls: list[tuple] = []
+        self.run_error: Exception | None = None
+        self.rendered: dict | None = None
+
+    def _build_request(self, corner: str) -> dict:
+        return {"schema": "unit.request/1", "pdk": {"corner": corner}}
+
+    def _run_corner(self, pdk, request, request_path) -> dict:
+        self.run_calls.append((pdk, request, request_path))
+        if self.run_error is not None:
+            raise self.run_error
+        return copy.deepcopy(self.responses[request["pdk"]["corner"]])
+
+    def _corner_paths(self, corner: str) -> tuple[Path, Path]:
+        reports = self.root / "reports"
+        return reports / f"{corner}.req.json", reports / f"{corner}.resp.json"
+
+    def _render_record(self, **kwargs) -> str:
+        self.rendered = kwargs
+        return "# Record\n" + "".join(f"- {r.corner}: {r.setup_slack_ns:+.4f}\n" for r in kwargs["results"])
+
+    def _sweep(
+        self,
+        *,
+        result_cls=PreRoute,
+        stage_label=STAGE_LABEL,
+        corners=None,
+        responses=None,
+        sha=SHA,
+        dirty=False,
+        record_path=THIS_RECORD,
+    ) -> tuple[int, str, str]:
+        """One sweep over `corners` (default: the two above), each corner
+        answered with `responses[corner]` (default: `RESPONSE`), the record
+        at `self.record` unless ``record_path=None`` is passed. Returns (exit
+        code, stdout, stderr)."""
+        corners = self.CORNERS if corners is None else corners
+        self.responses = {corner: dict(self.RESPONSE) for corner, _ in corners} if responses is None else responses
+        record_path = self.record if record_path is self.THIS_RECORD else record_path
+        out, err = io.StringIO(), io.StringIO()
+        with (
+            mock.patch.object(flow_env, "CORNERS", corners),
+            mock.patch.object(flow_env, "git", return_value=sha) as self.git_reader,
+            mock.patch.object(flow_env, "klt_version", return_value=self.KLT_V) as self.klt_reader,
+            mock.patch.object(flow_env, "working_tree_dirty", return_value=dirty) as self.dirty_reader,
+            contextlib.redirect_stdout(out),
+            contextlib.redirect_stderr(err),
+        ):
+            rc = flow_env.run_sta_corner_sweep(
+                repo_root=self.root,
+                pdk=self.PDK,
+                own_prefixes=("own/",),
+                stage_label=stage_label,
+                build_request=self._build_request,
+                run_corner=self._run_corner,
+                result_cls=result_cls,
+                corner_paths=self._corner_paths,
+                render_record=self._render_record,
+                record_path=record_path,
+                pass_message=self.PASS_MESSAGE,
+            )
+        return rc, out.getvalue(), err.getvalue()
+
+    def _progress_lines(self) -> str:
+        """What both corners print before any record is minted: each
+        ``STA (...)`` line followed by its summary line."""
+        summary = "  setup PASS (worst +1.5000 ns, 0 violating endpoints), hold PASS (0 violating endpoints), Fmax 70.00 MHz\n"
+        return "".join(f"STA ({self.STAGE_LABEL}): corner {corner} ...\n{summary}" for corner, _ in self.CORNERS)
+
+    def test_sweeps_every_corner_in_order_and_prints_the_pre_route_lines(self):
+        rc, out, err = self._sweep()
+        self.assertEqual((rc, err), (0, ""))
+        self.assertEqual(out, self._progress_lines() + f"Evidence record written to {self.record}\n" + self.PASS_MESSAGE + "\n")
+        self.assertEqual(
+            self.run_calls,
+            [(self.PDK, self._build_request(corner), self._corner_paths(corner)[0]) for corner, _ in self.CORNERS],
+            "each runner call hands over the request and the path to write it to",
+        )
+        for corner, _ in self.CORNERS:
+            request_path, response_path = self._corner_paths(corner)
+            self.assertFalse(request_path.exists(), "the request JSON is the runner's to write (run_klt_request)")
+            self.assertEqual(response_path.read_text(), json.dumps(self.RESPONSE, indent=2) + "\n")
+
+    def test_the_record_is_the_renderer_text_over_the_provenance_read_here(self):
+        for sha, dirty in ((self.SHA, False), ("", True)):
+            with self.subTest(sha=sha or "<git failed>", dirty=dirty):
+                self.record.unlink(missing_ok=True)  # the previous subTest minted it
+                rc, _, _ = self._sweep(sha=sha, dirty=dirty)
+                self.assertEqual(rc, 0)
+                self.assertEqual([r.corner for r in self.rendered["results"]], [corner for corner, _ in self.CORNERS])
+                self.assertEqual(
+                    (self.rendered["klt_v"], self.rendered["dirty"], self.rendered["sha"]),
+                    (self.KLT_V, dirty, sha or "unknown"),
+                )
+                self.assertEqual(self.record.read_text(), self._render_record(**self.rendered))
+                self.git_reader.assert_called_once_with(self.root, "rev-parse", "HEAD")
+                self.klt_reader.assert_called_once_with(self.root)
+                self.dirty_reader.assert_called_once_with(self.root, ("own/",))
+
+    def test_prints_the_hold_slack_only_when_the_result_carries_it(self):
+        responses = {corner: {**self.RESPONSE, "worst_hold_slack_ns": 0.1} for corner, _ in self.CORNERS}
+        rc, out, err = self._sweep(result_cls=self.PostRoute, stage_label="post-route, routed DEF", responses=responses)
+        self.assertEqual((rc, err), (0, ""))
+        summary = (
+            "  setup PASS (worst +1.5000 ns, 0 violating endpoints), "
+            "hold PASS (worst +0.1000 ns, 0 violating endpoints), Fmax 70.00 MHz\n"
+        )
+        want = "".join(f"STA (post-route, routed DEF): corner {corner} ...\n{summary}" for corner, _ in self.CORNERS)
+        self.assertEqual(out, want + f"Evidence record written to {self.record}\n" + self.PASS_MESSAGE + "\n")
+
+    def test_no_record_skips_the_record_and_every_provenance_read(self):
+        self.rendered = None
+        with mock.patch.object(flow_env, "write_record") as writer:
+            rc, out, err = self._sweep(record_path=None, corners=list(flow_env.CORNERS))
+        self.assertEqual((rc, err), (0, ""))
+        self.assertEqual(out.count("STA ("), 5, "the real corner set is swept")
+        self.assertNotIn("Evidence record written", out)
+        self.assertTrue(out.endswith(self.PASS_MESSAGE + "\n"))
+        writer.assert_not_called()
+        self.assertIsNone(self.rendered)
+        for reader in (self.git_reader, self.klt_reader, self.dirty_reader):
+            reader.assert_not_called()
+        self.assertFalse(self.record.parent.exists())
+
+    def test_an_existing_record_is_refused_reported_and_left_alone(self):
+        self.record.parent.mkdir()
+        self.record.write_bytes(b"minted by an earlier run\n")
+        rc, out, err = self._sweep()
+        self.assertEqual(rc, 1)
+        self.assertEqual(err, f"ERROR: record {self.record} already exists -- refusing to overwrite\n")
+        self.assertEqual(out, self._progress_lines())
+        self.assertEqual(self.record.read_bytes(), b"minted by an earlier run\n")
+
+    def test_a_runner_error_stops_the_sweep_with_the_error_line(self):
+        self.run_error = flow_env.StaError("klt sta (corner tt_025C_3v30) failed: no Liberty")
+        rc, out, err = self._sweep()
+        self.assertEqual(rc, 1)
+        self.assertEqual(err, "ERROR: klt sta (corner tt_025C_3v30) failed: no Liberty\n")
+        self.assertEqual(out, "STA (pre-route, target_stage=place): corner tt_025C_3v30 ...\n")
+        self.assertEqual(list((self.root / "reports").iterdir()), [], "no response, no second corner")
+        self.assertFalse(self.record.parent.exists())
+
+    def test_a_stage_error_from_the_result_stops_the_sweep_with_its_line(self):
+        responses = {"tt_025C_3v30": {**self.RESPONSE, "stage_reached": "route"}, "ss_125C_3v00": dict(self.RESPONSE)}
+        rc, out, err = self._sweep(responses=responses)
+        self.assertEqual(rc, 1)
+        self.assertEqual(err, "ERROR: corner tt_025C_3v30: expected stage_reached='place', got 'route'\n")
+        self.assertEqual(out, "STA (pre-route, target_stage=place): corner tt_025C_3v30 ...\n")
+        self.assertEqual(
+            [p.name for p in (self.root / "reports").iterdir()],
+            ["tt_025C_3v30.resp.json"],
+            "the response is kept: the result, not the run, is what could not be recorded",
+        )
+
+    def test_a_missing_field_is_an_error_line_for_either_result_shape_not_a_traceback(self):
+        """The drift #1206 fixes: the pre-route loop caught only `StaError`
+        around its result, so a response without `worst_slack_ns` or
+        `setup_violation_count` escaped as a `KeyError` traceback; the
+        post-route loop caught only `KeyError`. Both shapes now report the
+        field and exit 1."""
+        for shape in (self.PreRoute, self.PostRoute):
+            for field in ("worst_slack_ns", "setup_violation_count", "worst_hold_slack_ns"):
+                if field == "worst_hold_slack_ns" and shape is self.PreRoute:
+                    continue  # the pre-route shape never reads it
+                with self.subTest(shape=shape.__name__, field=field):
+                    response = dict(self.RESPONSE)
+                    response.pop(field, None)
+                    rc, out, err = self._sweep(result_cls=shape, responses={"tt_025C_3v30": response})
+                    self.assertEqual(rc, 1)
+                    self.assertEqual(err, f"ERROR: corner tt_025C_3v30: response missing field {field!r}\n")
+                    self.assertEqual(out, "STA (pre-route, target_stage=place): corner tt_025C_3v30 ...\n")
+
+    def test_a_failing_corner_fails_the_run_after_the_record_is_minted(self):
+        responses = {
+            "tt_025C_3v30": {**self.RESPONSE, "hold_violation_count": 1},
+            "ss_125C_3v00": {**self.RESPONSE, "worst_slack_ns": -0.5, "setup_violation_count": 2},
+        }
+        rc, out, err = self._sweep(responses=responses)
+        self.assertEqual(rc, 1)
+        self.assertEqual(err, "FAIL at corner(s): tt_025C_3v30, ss_125C_3v00\n")
+        self.assertIn("  setup PASS (worst +1.5000 ns, 0 violating endpoints), hold FAIL (1 violating endpoints), Fmax 70.00 MHz\n", out)
+        self.assertIn("  setup FAIL (worst -0.5000 ns, 2 violating endpoints), hold PASS (0 violating endpoints), Fmax 70.00 MHz\n", out)
+        self.assertIn(f"Evidence record written to {self.record}\n", out, "minted before the verdict, as both drivers did")
+        self.assertNotIn(self.PASS_MESSAGE, out)
+        self.assertEqual([r.corner for r in self.rendered["results"]], [corner for corner, _ in self.CORNERS])
+
+
+class StaDriversDelegateTheCornerSweepTests(unittest.TestCase):
+    """Issue #1206, the live half: both STA drivers' per-corner `main()` --
+    request/response artifacts, progress lines, record minting and exit code
+    -- is `flow_env.run_sta_corner_sweep`, reaching `klt` through
+    `flow_env.run_klt_request` under each driver's own delegate and label.
+
+    Each driver is run end to end with `klt` stubbed at the request seam
+    (`run_klt_request`; the stub writes the request JSON the way the helper
+    does), its inputs and both output directories redirected into a temp
+    root, and the three provenance readers stubbed. The captured stdout is
+    compared byte for byte with the lines the pre-#1206 loops printed over
+    the same canned responses (restated verbatim below), so a delegate that
+    drifted -- another label, a dropped ``...``, a renamed file -- fails here
+    instead of in a record.
+    """
+
+    RID = "20261128-011203-abcdef12"
+    WHEN = dt.datetime(2026, 11, 28, 1, 12, 3, tzinfo=dt.timezone.utc)
+    KLT_V = "9.9.9.dev1+gfeedface"
+    SHA = "c0ffee0000000000000000000000000000000000"
+    FRICTION = "2AMLogic/klayout-tools#0000"
+    PDK = type(
+        "P", (), {"variant": "gf180mcuD", "version": "open_pdks-unit-test", "source": "stub", "path": Path("/pdks/gf180mcuD")}
+    )()
+    #: (`worst_slack_ns`, `fmax_mhz`) per corner, distinct, so a line printed
+    #: for the wrong corner cannot match the oracle.
+    SLACK_FMAX = {
+        "tt_025C_3v30": (1.5, 70.0),
+        "ss_125C_3v00": (0.25, 60.5),
+        "ff_n40C_3v60": (2.0, 80.0),
+        "ss_n40C_3v00": (0.75, 65.0),
+        "ff_125C_3v60": (1.0, 75.0),
+    }
+    PRE_ROUTE_STDOUT = (
+        "STA (pre-route, target_stage=place): corner tt_025C_3v30 ...\n"
+        "  setup PASS (worst +1.5000 ns, 0 violating endpoints), hold PASS (0 violating endpoints), Fmax 70.00 MHz\n"
+        "STA (pre-route, target_stage=place): corner ss_125C_3v00 ...\n"
+        "  setup PASS (worst +0.2500 ns, 0 violating endpoints), hold PASS (0 violating endpoints), Fmax 60.50 MHz\n"
+        "STA (pre-route, target_stage=place): corner ff_n40C_3v60 ...\n"
+        "  setup PASS (worst +2.0000 ns, 0 violating endpoints), hold PASS (0 violating endpoints), Fmax 80.00 MHz\n"
+        "STA (pre-route, target_stage=place): corner ss_n40C_3v00 ...\n"
+        "  setup PASS (worst +0.7500 ns, 0 violating endpoints), hold PASS (0 violating endpoints), Fmax 65.00 MHz\n"
+        "STA (pre-route, target_stage=place): corner ff_125C_3v60 ...\n"
+        "  setup PASS (worst +1.0000 ns, 0 violating endpoints), hold PASS (0 violating endpoints), Fmax 75.00 MHz\n"
+    )
+    PRE_ROUTE_PASS = "All corners: setup and hold met (pre-route -- see evidence record's Known Limitations).\n"
+    POST_ROUTE_STDOUT = (
+        "STA (post-route, routed DEF): corner tt_025C_3v30 ...\n"
+        "  setup PASS (worst +1.5000 ns, 0 violating endpoints), hold PASS (worst +0.1000 ns, 0 violating endpoints), Fmax 70.00 MHz\n"
+        "STA (post-route, routed DEF): corner ss_125C_3v00 ...\n"
+        "  setup PASS (worst +0.2500 ns, 0 violating endpoints), hold PASS (worst +0.1000 ns, 0 violating endpoints), Fmax 60.50 MHz\n"
+        "STA (post-route, routed DEF): corner ff_n40C_3v60 ...\n"
+        "  setup PASS (worst +2.0000 ns, 0 violating endpoints), hold PASS (worst +0.1000 ns, 0 violating endpoints), Fmax 80.00 MHz\n"
+        "STA (post-route, routed DEF): corner ss_n40C_3v00 ...\n"
+        "  setup PASS (worst +0.7500 ns, 0 violating endpoints), hold PASS (worst +0.1000 ns, 0 violating endpoints), Fmax 65.00 MHz\n"
+        "STA (post-route, routed DEF): corner ff_125C_3v60 ...\n"
+        "  setup PASS (worst +1.0000 ns, 0 violating endpoints), hold PASS (worst +0.1000 ns, 0 violating endpoints), Fmax 75.00 MHz\n"
+    )
+    POST_ROUTE_PASS = (
+        "All corners: setup and hold met (post-route, no extracted SPEF -- see evidence record's Known Limitations).\n"
+    )
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, str(FLOW_DIR))
+        cls.addClassCleanup(cls._drop_flow_dir)
+        cls.pre = load_module("sta_sar_ctrl_sweep", FLOW_DIR / "sta_sar_ctrl.py")
+        cls.post = load_module("sta_sar_ctrl_postroute_sweep", FLOW_DIR / "sta_sar_ctrl_postroute.py")
+
+    @classmethod
+    def _drop_flow_dir(cls) -> None:
+        sys.path.remove(str(FLOW_DIR))
+
+    def _responses(self, **stage_fields) -> dict[str, dict]:
+        return {
+            corner: {
+                "worst_slack_ns": slack,
+                "total_negative_slack_ns": 0.0,
+                "setup_violation_count": 0,
+                "hold_violation_count": 0,
+                "fmax_mhz": fmax,
+                "estimated_power_mw": 1.0,
+                **stage_fields,
+            }
+            for corner, (slack, fmax) in self.SLACK_FMAX.items()
+        }
+
+    def _run(self, driver, responses: dict, *, argv=(), run_error=None) -> tuple[int, str, str, Path, list]:
+        """`driver.main()` once under a temp repo root with `klt` stubbed at
+        the request seam. Returns (exit code, stdout, stderr, the root,
+        ``[(subcommand, label)]`` per `klt` call, in corner order)."""
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        flow = root / "design" / "sar-logic" / "flow" / "sar_ctrl"
+        reports, records, sta_dir = flow / "reports", flow / "records", flow / "sta"
+        reports.mkdir(parents=True)
+        netlist, routed_def = flow / "netlist" / "sar_ctrl.mcu7t5v0.synth.v", root / "layout" / "adc-top" / "sar_ctrl" / "sar_ctrl.def"
+        for stand_in in (netlist, routed_def):
+            stand_in.parent.mkdir(parents=True, exist_ok=True)
+            stand_in.write_text("unit-test stand-in\n")
+        calls: list[tuple[str, str]] = []
+
+        def fake_request(repo_root, pdk, subcommand, request, request_path, *, error_cls=RuntimeError, label=None):
+            calls.append((subcommand, label))
+            request_path.write_text(json.dumps(request, indent=2) + "\n")
+            if run_error is not None:
+                raise run_error
+            return copy.deepcopy(responses[request["pdk"]["corner"]])
+
+        #: `_dt.datetime.now(_dt.timezone.utc)`, pinned: the record stamps it.
+        clock = type("DT", (), {"now": staticmethod(lambda tz: self.WHEN)})
+        fixed_dt = type("D", (), {"datetime": clock, "timezone": dt.timezone})
+        own = (
+            {"NETLIST": netlist, "STA_DIR": sta_dir, "SDC": sta_dir / "sar_ctrl.sdc"}
+            if driver is self.pre
+            else {"ROUTED_DEF": routed_def}
+        )
+        patches = [
+            mock.patch.object(sys, "argv", ["x", *argv]),
+            mock.patch.object(driver, "REPO_ROOT", root),
+            mock.patch.object(driver, "REPORTS_DIR", reports),
+            mock.patch.object(driver, "RECORDS_DIR", records),
+            mock.patch.object(driver, "_dt", fixed_dt),
+            *(mock.patch.object(driver, name, value) for name, value in own.items()),
+            mock.patch.object(driver, "find_pdk", return_value=self.PDK),
+            mock.patch.object(driver, "record_id", return_value=self.RID),
+            mock.patch.object(driver, "run_klt_request", side_effect=fake_request),
+            mock.patch.object(flow_env, "git", return_value=self.SHA),
+            mock.patch.object(flow_env, "klt_version", return_value=self.KLT_V),
+            mock.patch.object(flow_env, "working_tree_dirty", return_value=False),
+            contextlib.redirect_stdout(out := io.StringIO()),
+            contextlib.redirect_stderr(err := io.StringIO()),
+        ]
+        with contextlib.ExitStack() as stack:
+            for patch in patches:
+                stack.enter_context(patch)
+            rc = driver.main()
+        return rc, out.getvalue(), err.getvalue(), root, calls
+
+    def _responses_for_both(self) -> dict[str, dict]:
+        """Canned responses both drivers' `CornerResult`s accept: the
+        pre-route stage check and the post-route hold fields."""
+        return self._responses(stage_reached="place", worst_hold_slack_ns=0.1, total_negative_hold_slack_ns=0.0)
+
+    def test_each_delegate_runs_klt_through_run_klt_request_under_its_own_label(self):
+        request = {"pdk": {"corner": "c"}}
+        for driver, delegate, subcommand, label in (
+            (self.pre, self.pre.run_pnr, "place-and-route", "klt place-and-route (corner c)"),
+            (self.post, self.post.run_sta, "sta", "klt sta (corner c)"),
+        ):
+            with self.subTest(delegate=delegate.__qualname__), mock.patch.object(driver, "run_klt_request", return_value={"a": 1}) as helper:
+                self.assertEqual(delegate(self.PDK, request, Path("r.json")), {"a": 1})
+                helper.assert_called_once_with(driver.REPO_ROOT, self.PDK, subcommand, request, Path("r.json"), label=label)
+
+    def test_pre_route_main_prints_what_the_open_coded_loop_printed_and_mints_the_record(self):
+        responses = self._responses(stage_reached="place", wirelength_um=1234)
+        rc, out, err, root, calls = self._run(self.pre, responses, argv=("--friction-issue", self.FRICTION))
+        self.assertEqual((rc, err), (0, ""))
+        record = root / "design/sar-logic/flow/sar_ctrl/records" / f"{self.RID}.mcu7t5v0.sta.md"
+        self.assertEqual(out, self.PRE_ROUTE_STDOUT + f"Evidence record written to {record}\n" + self.PRE_ROUTE_PASS)
+        self.assertEqual(calls, [("place-and-route", f"klt place-and-route (corner {c})") for c, _ in flow_env.CORNERS])
+        reports = root / "design/sar-logic/flow/sar_ctrl/reports"
+        netlist = root / "design/sar-logic/flow/sar_ctrl/netlist/sar_ctrl.mcu7t5v0.synth.v"
+        self.assertEqual(
+            sorted(p.name for p in reports.iterdir()),
+            sorted(f"{self.RID}.mcu7t5v0.sta_{c}.pnr_{k}.json" for c, _ in flow_env.CORNERS for k in ("request", "response")),
+        )
+        for corner, _ in flow_env.CORNERS:
+            written = (reports / f"{self.RID}.mcu7t5v0.sta_{corner}.pnr_request.json").read_text()
+            self.assertEqual(written, json.dumps({**self.pre.build_pnr_request(corner), "netlist": str(netlist)}, indent=2) + "\n")
+        self.assertEqual(
+            record.read_text(),
+            self.pre.render_record(
+                rid=self.RID, when=self.WHEN, pdk=self.PDK, klt_v=self.KLT_V,
+                results=[self.pre.CornerResult(c, d, responses[c]) for c, d in flow_env.CORNERS],
+                dirty=False, sha=self.SHA, friction_issue=self.FRICTION,
+            ),
+        )
+
+    def test_post_route_main_prints_what_the_open_coded_loop_printed_and_mints_the_record(self):
+        responses = self._responses(worst_hold_slack_ns=0.1, total_negative_hold_slack_ns=0.0)
+        rc, out, err, root, calls = self._run(self.post, responses)
+        self.assertEqual((rc, err), (0, ""))
+        record = root / "design/sar-logic/flow/sar_ctrl/records" / f"{self.RID}.mcu7t5v0.sta_postroute.md"
+        self.assertEqual(out, self.POST_ROUTE_STDOUT + f"Evidence record written to {record}\n" + self.POST_ROUTE_PASS)
+        self.assertEqual(calls, [("sta", f"klt sta (corner {c})") for c, _ in flow_env.CORNERS])
+        reports = root / "design/sar-logic/flow/sar_ctrl/reports"
+        self.assertEqual(
+            sorted(p.name for p in reports.iterdir()),
+            sorted(f"{self.RID}.mcu7t5v0.sta_postroute_{c}.sta_{k}.json" for c, _ in flow_env.CORNERS for k in ("request", "response")),
+        )
+        self.assertEqual(
+            record.read_text(),
+            self.post.render_record(
+                rid=self.RID, when=self.WHEN, pdk=self.PDK, klt_v=self.KLT_V,
+                results=[self.post.CornerResult(c, d, responses[c]) for c, d in flow_env.CORNERS],
+                dirty=False, sha=self.SHA,
+            ),
+        )
+
+    def test_no_record_leaves_the_record_directory_uncreated(self):
+        responses = self._responses_for_both()
+        for label, driver, progress, passed in (
+            ("pre-route", self.pre, self.PRE_ROUTE_STDOUT, self.PRE_ROUTE_PASS),
+            ("post-route", self.post, self.POST_ROUTE_STDOUT, self.POST_ROUTE_PASS),
+        ):
+            with self.subTest(driver=label):
+                rc, out, err, root, _ = self._run(driver, responses, argv=("--no-record",))
+                self.assertEqual((rc, err), (0, ""))
+                self.assertEqual(out, progress + passed)
+                self.assertFalse((root / "design/sar-logic/flow/sar_ctrl/records").exists())
+
+    def test_a_failing_corner_exits_one_after_minting_the_record(self):
+        responses = self._responses(stage_reached="place")
+        responses["ff_n40C_3v60"]["hold_violation_count"] = 1
+        rc, out, err, root, _ = self._run(self.pre, responses)
+        record = root / "design/sar-logic/flow/sar_ctrl/records" / f"{self.RID}.mcu7t5v0.sta.md"
+        self.assertEqual((rc, err), (1, "FAIL at corner(s): ff_n40C_3v60\n"))
+        self.assertIn("  setup PASS (worst +2.0000 ns, 0 violating endpoints), hold FAIL (1 violating endpoints), Fmax 80.00 MHz\n", out)
+        self.assertTrue(out.endswith(f"Evidence record written to {record}\n"), out)
+        self.assertTrue(record.is_file())
+
+    def test_the_pre_route_driver_reports_a_missing_field_instead_of_a_traceback(self):
+        responses = self._responses(stage_reached="place")
+        del responses["ss_125C_3v00"]["worst_slack_ns"]
+        rc, out, err, root, _ = self._run(self.pre, responses)
+        self.assertEqual((rc, err), (1, "ERROR: corner ss_125C_3v00: response missing field 'worst_slack_ns'\n"))
+        self.assertEqual(out, "".join(self.PRE_ROUTE_STDOUT.splitlines(keepends=True)[:3]))
+        self.assertFalse((root / "design/sar-logic/flow/sar_ctrl/records").exists())
+
+    def test_a_klt_error_is_reported_by_either_driver(self):
+        error = flow_env.StaError("klt sta (corner tt_025C_3v30) failed: m")
+        for label, driver, progress in (
+            ("pre-route", self.pre, self.PRE_ROUTE_STDOUT),
+            ("post-route", self.post, self.POST_ROUTE_STDOUT),
+        ):
+            with self.subTest(driver=label):
+                rc, out, err, root, calls = self._run(driver, self._responses_for_both(), run_error=error)
+                self.assertEqual((rc, err), (1, "ERROR: klt sta (corner tt_025C_3v30) failed: m\n"))
+                self.assertEqual(out, progress.splitlines(keepends=True)[0])
+                self.assertEqual(len(calls), 1, "the sweep stops at the first corner that cannot run")
+                self.assertFalse((root / "design/sar-logic/flow/sar_ctrl/records").exists())
 
 
 class StaDriversDelegateTheRequestAndVerdictTests(unittest.TestCase):
@@ -1253,16 +1827,24 @@ class NoFlowModuleKeepsItsOwnCopyOfTheRecordGuardTests(unittest.TestCase):
 
 
 class DriversDelegateTheRecordWriteTests(unittest.TestCase):
-    """Issue #1148, the driver half: the seven unpinned drivers write their
-    records through `flow_env.write_record`, under the name each imported.
+    """Issue #1148, the driver half: the unpinned drivers write their records
+    through `flow_env.write_record`, under the name each imported.
 
-    Two of them -- `sta_sar_ctrl_postroute.py` and `sta_postroute_spef.py` --
-    take a ``write_record: bool`` mode flag in the very function that writes
-    the record, so the bare name is a bool there; they import the helper as
+    Six of them import the writer directly. Two of those --
+    `sta_sar_ctrl_postroute.py` and `sta_postroute_spef.py` -- take a
+    ``write_record: bool`` mode flag in the very function that writes the
+    record, so the bare name is a bool there; they import the helper as
     `_write_record`. The AST checks see that each call site uses the name the
     module imported (a swap is a `NameError`, or ``'bool' object is not
     callable``, at the end of a real run), and the live ones, that the name
     is `flow_env`'s own function.
+
+    The seventh, `sta_sar_ctrl.py`, writes no record of its own since issue
+    #1206: its per-corner sweep, provenance read, record minting and exit are
+    `flow_env.run_sta_corner_sweep`, which calls `write_record` itself. So it
+    imports neither the writer nor the provenance readers, and the last tests
+    here hold it to that delegate and the delegate to writing -- and refusing
+    -- through `flow_env.write_record`.
     """
 
     #: module file -> the name its record writer is bound to. `pnr_sar_ctrl.py`
@@ -1272,10 +1854,24 @@ class DriversDelegateTheRecordWriteTests(unittest.TestCase):
     LOADABLE = {
         "prove_no_net_sar_ctrl.py": "write_record",
         "sdf_sar_ctrl.py": "write_record",
-        "sta_sar_ctrl.py": "write_record",
         "sta_sar_ctrl_postroute.py": "_write_record",
         "sta_postroute_spef.py": "_write_record",  # imports the module above by bare name
     }
+    #: The unpinned driver whose record is minted by the shared sweep, and the
+    #: name it imports that sweep under (issue #1206).
+    SWEEPS = {"sta_sar_ctrl.py": "run_sta_corner_sweep"}
+    #: The other six, spelled out rather than derived (a comprehension in a
+    #: class body cannot read the class's own names); the first test below
+    #: keeps this and `SWEEPS` a partition of `UNPINNED`, so a new driver
+    #: has to be classified into one or the other.
+    WRITES_DIRECTLY = (
+        "pnr_sar_ctrl.py",
+        "sta_sar_ctrl_postroute.py",
+        "sta_postroute_spef.py",
+        "drc_pdk_cells_isolated.py",
+        "prove_no_net_sar_ctrl.py",
+        "sdf_sar_ctrl.py",
+    )
     UNPINNED = tuple(name for name in DRIVERS if name not in PINNED_LOCAL_DEFS)
 
     @classmethod
@@ -1288,16 +1884,20 @@ class DriversDelegateTheRecordWriteTests(unittest.TestCase):
         sys.path.remove(str(FLOW_DIR))
 
     @staticmethod
-    def _record_writer_aliases(name: str) -> dict[str, str]:
-        """{the name `name` binds the record writer to: its name in `flow_env`}."""
+    def _imports_from_flow_env(name: str) -> dict[str, str]:
+        """{the name `name` binds a `flow_env` helper to: its name in `flow_env`}."""
         tree = ast.parse((FLOW_DIR / name).read_text(), filename=name)
         return {
             alias.asname or alias.name: alias.name
             for node in tree.body
             if isinstance(node, ast.ImportFrom) and node.module == "flow_env"
             for alias in node.names
-            if alias.name == "write_record"
         }
+
+    @classmethod
+    def _record_writer_aliases(cls, name: str) -> dict[str, str]:
+        """{the name `name` binds the record writer to: its name in `flow_env`}."""
+        return {bound: src for bound, src in cls._imports_from_flow_env(name).items() if src == "write_record"}
 
     @staticmethod
     def _record_writer_calls(name: str) -> set[str]:
@@ -1310,14 +1910,17 @@ class DriversDelegateTheRecordWriteTests(unittest.TestCase):
             and node.func.id in ("write_record", "_write_record")
         }
 
-    def test_every_unpinned_driver_imports_the_shared_writer(self):
+    def test_every_unpinned_driver_writes_directly_or_through_the_sweep(self):
         self.assertEqual(len(self.UNPINNED), 7)
-        for name in self.UNPINNED:
+        self.assertEqual(sorted(self.WRITES_DIRECTLY + tuple(self.SWEEPS)), sorted(self.UNPINNED))
+
+    def test_every_direct_writer_imports_the_shared_writer(self):
+        for name in self.WRITES_DIRECTLY:
             with self.subTest(driver=name):
                 self.assertEqual(sorted(self._record_writer_aliases(name).values()), ["write_record"])
 
-    def test_every_unpinned_driver_calls_the_writer_under_the_name_it_imported(self):
-        for name in self.UNPINNED:
+    def test_every_direct_writer_calls_the_writer_under_the_name_it_imported(self):
+        for name in self.WRITES_DIRECTLY:
             with self.subTest(driver=name):
                 bound = set(self._record_writer_aliases(name))
                 called = self._record_writer_calls(name)
@@ -1329,6 +1932,81 @@ class DriversDelegateTheRecordWriteTests(unittest.TestCase):
             with self.subTest(driver=name):
                 driver = load_module(Path(name).stem, FLOW_DIR / name)
                 self.assertIs(getattr(driver, attr), flow_env.write_record)
+
+    def test_the_sweep_driver_reaches_its_record_only_through_the_shared_sweep(self):
+        """`sta_sar_ctrl.py` imports and calls `run_sta_corner_sweep`, and
+        neither imports nor calls the record writer or the three provenance
+        readers the sweep now does the reading for."""
+        for name, sweep in self.SWEEPS.items():
+            with self.subTest(driver=name):
+                self.assertEqual(self._imports_from_flow_env(name).get(sweep), "run_sta_corner_sweep")
+                tree = ast.parse((FLOW_DIR / name).read_text(), filename=name)
+                called = {n.func.id for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)}
+                self.assertIn(sweep, called)
+                self.assertFalse(called & {"write_record", "_write_record", "git", "klt_version", "working_tree_dirty"})
+                imported = set(self._imports_from_flow_env(name))
+                self.assertFalse(imported & {"write_record", "git", "klt_version", "working_tree_dirty"})
+
+    def test_the_sweep_the_driver_holds_is_flow_envs(self):
+        driver = load_module("sta_sar_ctrl", FLOW_DIR / "sta_sar_ctrl.py")
+        self.assertIs(driver.run_sta_corner_sweep, flow_env.run_sta_corner_sweep)
+
+    def test_the_sweep_writes_its_record_through_flow_envs_writer_and_refuses_a_taken_path(self):
+        """`run_sta_corner_sweep` end to end with every driver callback faked:
+        the record is the renderer's text, written by one `write_record(record_path,
+        text)` call; a record already at that path is refused with the line every
+        driver printed, exits 1, and is left as the earlier run wrote it."""
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        record = root / "records" / "20261128-011203-abcdef12.mcu7t5v0.sta.md"
+        corners = [("tt_025C_3v30", "d"), ("ss_125C_3v00", "d")]
+        response = {
+            "worst_slack_ns": 1.0, "total_negative_slack_ns": 0.0,
+            "setup_violation_count": 0, "hold_violation_count": 0, "fmax_mhz": 70.0,
+        }
+        requests: dict[str, Path] = {}
+
+        def run_corner(pdk, request, request_path) -> dict:
+            requests[request["corner"]] = request_path
+            return dict(response)
+
+        def render_record(**kw) -> str:
+            return "# Record\n" + "".join(f"- {r.corner}\n" for r in kw["results"])
+
+        def sweep() -> tuple[int, str, str]:
+            out, err = io.StringIO(), io.StringIO()
+            with (
+                mock.patch.object(flow_env, "CORNERS", corners),
+                mock.patch.object(flow_env, "git", return_value="c0ffee"),
+                mock.patch.object(flow_env, "klt_version", return_value="9.9.9"),
+                mock.patch.object(flow_env, "working_tree_dirty", return_value=False),
+                mock.patch.object(flow_env, "write_record", wraps=flow_env.write_record) as writer,
+                contextlib.redirect_stdout(out),
+                contextlib.redirect_stderr(err),
+            ):
+                rc = flow_env.run_sta_corner_sweep(
+                    repo_root=root, pdk=object(), own_prefixes=("own/",), stage_label="unit-test",
+                    build_request=lambda corner: {"corner": corner},
+                    run_corner=run_corner,
+                    result_cls=flow_env.CornerResult,
+                    corner_paths=lambda corner: (root / f"{corner}.req.json", root / f"{corner}.resp.json"),
+                    render_record=render_record,
+                    record_path=record, pass_message="met",
+                )
+            writer.assert_called_once_with(record, "# Record\n- tt_025C_3v30\n- ss_125C_3v00\n")
+            self.assertEqual(len(requests), 2)
+            return rc, out.getvalue(), err.getvalue()
+
+        rc, out, err = sweep()
+        self.assertEqual((rc, err), (0, ""))
+        self.assertEqual(record.read_text(), "# Record\n- tt_025C_3v30\n- ss_125C_3v00\n")
+        self.assertIn(f"Evidence record written to {record}\n", out)
+
+        record.write_bytes(b"minted by an earlier run\n")
+        rc, out, err = sweep()
+        self.assertEqual(rc, 1)
+        self.assertEqual(err, f"ERROR: record {record} already exists -- refusing to overwrite\n")
+        self.assertNotIn("Evidence record written", out)
+        self.assertEqual(record.read_bytes(), b"minted by an earlier run\n")
 
     def test_prove_no_net_main_writes_then_refuses_through_the_shared_writer(self):
         """`prove_no_net_sar_ctrl.main()` end to end with the prover stubbed:

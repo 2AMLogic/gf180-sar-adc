@@ -41,7 +41,7 @@ import json
 import os
 import subprocess
 import sys
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 # `layout/` is a plain directory, so its shared `klt_env` helper module has to
@@ -393,3 +393,139 @@ def fmt_slack(value: object) -> str:
     as every record has rendered it, or ``n/a`` when `klt sta` reported none
     (`None` -- also what an absent key reads as through `dict.get`)."""
     return "n/a" if value is None else f"{value:+.4f}"
+
+
+# --- request write and per-corner sweep (issue #1206) ------------------------
+# The two STA drivers' last parallel copies, around the helpers above: the
+# request-JSON write + `run_klt_json` call (`sta_sar_ctrl.run_pnr`,
+# `sta_sar_ctrl_postroute.run_sta` and `run_multicorner_mode`) and the
+# 54-line per-corner loop each `main()` carried -- build the request, run it,
+# write the response, build the result, print the progress lines, mint the
+# record, exit on the failing corners. Kept open-coded twice, the loops had
+# already drifted on the one thing they differed in by accident: the
+# pre-route copy caught only `StaError` around its result (a response missing
+# a field escaped as a `KeyError` traceback), the post-route copy only
+# `KeyError`. One loop catches both, for both.
+
+
+def run_klt_request(
+    repo_root: Path,
+    pdk,
+    subcommand: str,
+    request: dict,
+    request_path: Path,
+    *,
+    error_cls: type[Exception] = StaError,
+    label: str | None = None,
+) -> dict:
+    """Write `request` to `request_path`, run ``klt <subcommand> <request_path>``.
+
+    The request is written as every committed ``*_request.json`` under
+    `reports/` reads: `json.dumps(request, indent=2)` and one trailing
+    newline -- the file stays on disk whatever `klt` answers, as the drivers
+    always left it. Everything else is :func:`run_klt_json`'s (the PDK
+    environment, the ``--format json`` envelope, the error wording);
+    `error_cls` and `label` are passed through, and an unnamed `label` is
+    ``klt <subcommand>``.
+    """
+    request_path.write_text(json.dumps(request, indent=2) + "\n")
+    return run_klt_json(
+        repo_root,
+        pdk,
+        [subcommand, str(request_path)],
+        error_cls=error_cls,
+        label=f"klt {subcommand}" if label is None else label,
+    )
+
+
+def run_sta_corner_sweep(
+    *,
+    repo_root: Path,
+    pdk,
+    own_prefixes: tuple[str, ...],
+    stage_label: str,
+    build_request: Callable[[str], dict],
+    run_corner: Callable[..., dict],
+    result_cls: type[CornerResult],
+    corner_paths: Callable[[str], tuple[Path, Path]],
+    render_record: Callable[..., str],
+    record_path: Path | None,
+    pass_message: str,
+) -> int:
+    """Sweep every `CORNERS` entry and mint the record; the driver's exit code.
+
+    What only the driver knows comes in as callbacks. Per corner,
+    ``build_request(corner)`` is run through ``run_corner(pdk, request,
+    request_path)`` -- a driver's :func:`run_klt_request` delegate -- with the
+    request and response JSON written to the ``(request_path, response_path)``
+    pair ``corner_paths(corner)`` returns; the response becomes
+    ``result_cls(corner, desc, response)``; one ``STA ({stage_label}): corner
+    <corner> ...`` line and one ``setup ... hold ... Fmax ... MHz`` summary
+    are printed. The summary carries the hold slack only when the result
+    object has a ``hold_slack_ns`` attribute (the post-route `CornerResult`;
+    pre-route reports hold as a violation count alone).
+
+    A `StaError` from the runner or from `result_cls` (the pre-route stage
+    check) and a `KeyError` from `result_cls` (a field `klt` did not report)
+    are each an ``ERROR:`` line on stderr and exit 1, at the corner they
+    happened; the response JSON already written stays.
+
+    `record_path` `None` is ``--no-record``. Otherwise, once every corner has
+    run, the provenance is read here -- ``git rev-parse HEAD`` (``"unknown"``
+    when that fails), `working_tree_dirty(repo_root, own_prefixes)` and
+    ``klt_version(repo_root)`` -- and the record is the text
+    ``render_record(results=, klt_v=, dirty=, sha=)`` returns, written
+    through :func:`write_record`: an existing record is refused with its
+    ``ERROR:`` line and exit 1, as every driver reported it. The record is
+    minted before the verdict, as both drivers always did.
+
+    Exit 1 with ``FAIL at corner(s): ...`` on stderr for any corner failing
+    setup or hold; otherwise `pass_message` on stdout and 0.
+    """
+    results: list[CornerResult] = []
+    for corner, desc in CORNERS:
+        request = build_request(corner)
+        request_path, response_path = corner_paths(corner)
+        print(f"STA ({stage_label}): corner {corner} ...")
+        try:
+            response = run_corner(pdk, request, request_path)
+        except StaError as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
+            return 1
+        response_path.write_text(json.dumps(response, indent=2) + "\n")
+        try:
+            result = result_cls(corner, desc, response)
+        except KeyError as exc:
+            print(f"ERROR: corner {corner}: response missing field {exc}", file=sys.stderr)
+            return 1
+        except StaError as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
+            return 1
+        results.append(result)
+        hold = f"(worst {result.hold_slack_ns:+.4f} ns, " if hasattr(result, "hold_slack_ns") else "("
+        print(
+            f"  setup {'PASS' if result.setup_pass else 'FAIL'} "
+            f"(worst {result.setup_slack_ns:+.4f} ns, {result.setup_violations} violating endpoints), "
+            f"hold {'PASS' if result.hold_pass else 'FAIL'} "
+            f"{hold}{result.hold_violations} violating endpoints), "
+            f"Fmax {result.fmax_mhz:.2f} MHz"
+        )
+
+    if record_path is not None:
+        sha = git(repo_root, "rev-parse", "HEAD") or "unknown"
+        dirty = working_tree_dirty(repo_root, own_prefixes)
+        try:
+            write_record(
+                record_path, render_record(results=results, klt_v=klt_version(repo_root), dirty=dirty, sha=sha)
+            )
+        except FileExistsError as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
+            return 1
+        print(f"Evidence record written to {record_path}")
+
+    bad = [r for r in results if not (r.setup_pass and r.hold_pass)]
+    if bad:
+        print(f"FAIL at corner(s): {', '.join(r.corner for r in bad)}", file=sys.stderr)
+        return 1
+    print(pass_message)
+    return 0
