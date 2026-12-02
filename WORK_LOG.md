@@ -10,6 +10,15 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 
 ### 2026-12-02
 
+- **PR #1213**: docs(adc-offset-mc): record decision-stage resume pass 6 (3,985/22,050 raw draws) and its artifact manifest
+- **PR #1212**: refactor(layout): share the ERC/power --verify loop and pre-run bootstrap
+- **PR #1207**: refactor: share the STA drivers' klt request write and per-corner sweep in flow_env
+- **PR #1210**: refactor(layout): centralize klt bootstrap and generator check
+- **PR #1209**: refactor(drc): retire the generators' SEEDED_VIOLATIONS copies
+- **Issue #1211** (closed): Deduplicate ERC and power runner --verify and pre-loop setup in layout/klt_env.py
+- **Issue #1206** (closed): Share run_klt_request and run_sta_corner_sweep in flow_env.py across the two STA drivers
+- **Issue #1203** (closed): Share require_klt and --verify-generators in layout/klt_env.py across the layout runners
+- **Issue #1079** (closed): Remove the stale DRC expectations from the proof-cell generators
 - **PR #1205**: docs(adc-offset-mc): record decision-stage resume pass 5 (3,300/22,050 raw draws) and its artifact manifest
 - **PR #1204**: refactor: share the se-tagged deck skeleton and CLI across the extracted #13 generators
 - **PR #1200**: refactor(parasitics): share the transient staircase deck skeleton across the ex-tagged scripts
