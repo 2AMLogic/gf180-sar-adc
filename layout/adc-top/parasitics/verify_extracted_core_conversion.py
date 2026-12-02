@@ -72,10 +72,11 @@ def compose_deck(top: str, pdk: PDK.Pdk, corner: C.Corner, temp_c: float,
                   vdd: float) -> tuple[str, dict[int, float]]:
     """The complete ngspice deck plus `{transition: decode_time_ns}`."""
     tag = G.TAG
-    lines = [
-        f"* extracted-core functional smoke test -- issue #89 Scope item 0",
-        f"* corner={corner.name} temp={temp_c}C vdd={vdd}V pdk={pdk.variant}",
-    ]
+    starts_ns = [(SMOKE_WARMUP_CONV + i) * G.gtop.CONV_NS
+                 for i in range(len(SMOKE_TRANSITIONS))]
+    decode_ns: dict[int, float] = {
+        k: t0 + 950.0 for k, t0 in zip(SMOKE_TRANSITIONS, starts_ns)
+    }
     # BUGFIX (issue #89 measure_extracted_gain_err.py increment): `temp_c` was
     # accepted as a parameter and stamped into the corner-id/comment, but
     # never actually applied to the simulation -- so every "--corner ss
@@ -89,37 +90,26 @@ def compose_deck(top: str, pdk: PDK.Pdk, corner: C.Corner, temp_c: float,
     # class sim/harness/corners.py's own sabotage() negative control exists
     # to catch (see sim/harness/README.md). Issue #162 centralised this
     # preamble (including the `.temp` line) into
-    # gen_extracted_core_tb.pvt_preamble() so this exact omission cannot
+    # gen_extracted_core_tb.pvt_preamble(), which compose_transient_deck()
+    # emits for this deck (issue #1196), so this exact omission cannot
     # recur silently a third time.
-    lines += G.pvt_preamble(pdk, corner, temp_c, vdd)
-    lines.append("")
-
-    lines += G.gtop._preamble("{vdd_val/1024}")
-    lines.append("")
-    lines.append("* ---- input: three known transitions, one conversion each ----------")
-    starts_ns = [(SMOKE_WARMUP_CONV + i) * G.gtop.CONV_NS
-                 for i in range(len(SMOKE_TRANSITIONS))]
-    decode_ns: dict[int, float] = {
-        k: t0 + 950.0 for k, t0 in zip(SMOKE_TRANSITIONS, starts_ns)
-    }
-    lines += G.stair_pwl(
-        f"v{tag}vinp", f"{tag}_vinp",
-        [f"{{({k}+0.25)*lsb}}" for k in SMOKE_TRANSITIONS], starts_ns, _end_ns())
-    lines.append(f"v{tag}vinn {tag}_vinn 0 dc {{vcm}}")
-    lines.append("")
-
-    lines += G.conversion_chain_lines(top, tag=tag)
-
-    lines.append("")
-    lines.append(".control")
-    lines.append("set numdgt=8")
-    lines.append("set noaskquit")
-    lines.append(f"tran 1n {_end_ns() / 1000:.3f}u 0 2n")
-    for k, t_ns in decode_ns.items():
-        lines.append(f"meas tran cd{k} FIND v({tag}_code) AT={t_ns:.3f}n")
-    lines.append(".endc")
-    lines.append(".end")
-    return "\n".join(lines) + "\n", decode_ns
+    deck = G.compose_transient_deck(
+        top, pdk, corner, temp_c, vdd,
+        header_lines=[
+            "* extracted-core functional smoke test -- issue #89 Scope item 0",
+        ],
+        stimulus_comment=(
+            "* ---- input: three known transitions, one conversion each ----------"
+        ),
+        levels=[f"{{({k}+0.25)*lsb}}" for k in SMOKE_TRANSITIONS],
+        starts_ns=starts_ns,
+        end_ns=_end_ns(),
+        meas_lines=[
+            f"meas tran cd{k} FIND v({tag}_code) AT={t_ns:.3f}n"
+            for k, t_ns in decode_ns.items()
+        ],
+    )
+    return deck, decode_ns
 
 
 def run(deck: str, workdir: Path, decode_ns: dict[int, float]) -> tuple[dict[int, float], str]:

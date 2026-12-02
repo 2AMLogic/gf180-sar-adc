@@ -976,7 +976,13 @@ class SharedConversionChainTests(unittest.TestCase):
     decks that never reference it, and both arms fell through a silent
     `else:` to the extracted core on an unrecognised `core`. The helper owns
     both arms now; these tests keep the three scripts on it and pin what each
-    arm is made of."""
+    arm is made of.
+
+    The deck each script wraps around the chain is
+    `compose_transient_deck()`'s (#1196, `SharedTransientDeckTests`), so the
+    first test below keeps the three scripts on that skeleton too: a script
+    that emits the preamble, the staircase source or the `.control` block
+    itself has re-forked the deck, not just the chain."""
 
     EX_SCRIPTS = (
         "verify_extracted_core_conversion.py",
@@ -989,6 +995,24 @@ class SharedConversionChainTests(unittest.TestCase):
     FORK_TELLS = SharedLibraryAndCoreTests.FORK_TELLS + (
         "gtop.library()",
         "gtop._core(",
+    )
+
+    #: The deck skeleton `compose_transient_deck()` assembles around the
+    #: chain (issue #1196), each piece of which the three scripts used to
+    #: emit themselves, byte-identically: the chain call, the PVT preamble,
+    #: the supply/clock/network preamble, the staircase source and every
+    #: line of the `.control` header.
+    DECK_FORK_TELLS = (
+        "G.conversion_chain_lines(",
+        "G.pvt_preamble(",
+        "G.pvt_includes(",
+        "gtop._preamble(",
+        "G.stair_pwl(",
+        ".control",
+        "set noaskquit",
+        "set numdgt=",
+        "set num_threads=",
+        "tran 1n",
     )
 
     @staticmethod
@@ -1036,23 +1060,28 @@ class SharedConversionChainTests(unittest.TestCase):
     def test_ex_scripts_assemble_the_chain_through_the_shared_helper(self):
         """A script that fetches the pins, a library piece or the schematic
         core itself has re-forked the assembly, on either arm, whatever order
-        and separators it gives them."""
+        and separators it gives them -- and so has one that emits any piece
+        of the deck around the chain itself instead of calling
+        `compose_transient_deck()`, which makes that call on its behalf
+        (issue #1196). `--check` cannot see either while the copy still
+        agrees."""
         for script in self.EX_SCRIPTS:
             with self.subTest(script=script):
                 text = (PARASITICS_DIR / script).read_text()
                 self.assertIn(
-                    "G.conversion_chain_lines(",
+                    "G.compose_transient_deck(",
                     text,
                     f"{script} does not call "
-                    "gen_extracted_core_tb.conversion_chain_lines()",
+                    "gen_extracted_core_tb.compose_transient_deck()",
                 )
-                for fork in self.FORK_TELLS:
+                for fork in self.FORK_TELLS + self.DECK_FORK_TELLS:
                     self.assertNotIn(
                         fork,
                         text,
-                        f"{script} assembles the library, the chain or the "
-                        f"schematic core itself ({fork!r}); call "
-                        "gen_extracted_core_tb.conversion_chain_lines()",
+                        f"{script} assembles the library, the chain, the "
+                        f"schematic core or the deck around them itself "
+                        f"({fork!r}); call "
+                        "gen_extracted_core_tb.compose_transient_deck()",
                     )
 
     def test_extracted_chain_is_the_se_decks_chain_plus_the_optional_shadow(self):
@@ -1235,6 +1264,375 @@ class SharedConversionChainTests(unittest.TestCase):
                 start = lines.index(preamble[0])
                 self.assertEqual(lines[start : start + len(preamble)], preamble)
                 self.assertEqual(len(wrappers(lines)), expected)
+
+
+class SharedTransientDeckTests(unittest.TestCase):
+    """`gen_extracted_core_tb.compose_transient_deck()` is the single emitter
+    of the transient staircase deck skeleton the three `ex`-tagged scripts
+    wrap around `conversion_chain_lines()` (issue #1196) -- the transient
+    counterpart of `compose_dc_op_deck()` (#183): the header and provenance
+    line, the PVT preamble, the supply/clock/network preamble, the
+    single-ended staircase on `v{tag}vinp` against a `vcm`-tied `v{tag}vinn`,
+    the chain, and the `.control` block (`numdgt`, `noaskquit`, an optional
+    `num_threads`, `tran`, the caller's `meas` lines).
+
+    Each of the three scripts assembled all of that itself, byte-identically
+    apart from what is now a parameter, so a change to the deck plumbing
+    needed three matching edits nothing tied together -- the hand-kept
+    agreement behind `pvt_preamble()` (#162) and `conversion_chain_lines()`
+    (#1134). These tests pin the skeleton and its `.control` knobs, the
+    delegation to the chain, the refusals that come back through it, and --
+    byte for byte -- the head and tail of the seven decks the scripts
+    compose, as literals taken from the decks before the helper existed.
+
+    Stdlib-only like the rest of this file: with the chain replaced by a
+    sentinel nothing is read from disk, and the real decks are composed
+    against the committed extraction with a path-only `Pdk`; nothing is
+    simulated."""
+
+    @staticmethod
+    def _core():
+        sys.path.insert(0, str(PARASITICS_DIR))
+        import gen_extracted_core_tb  # noqa: PLC0415  (path-dependent import)
+
+        return gen_extracted_core_tb
+
+    @staticmethod
+    def _harness():
+        sys.path.insert(0, str(REPO / "sim"))
+        from harness import corners, pdk  # noqa: PLC0415  (path-dependent import)
+
+        return corners, pdk
+
+    @staticmethod
+    def _pdk():
+        corners, pdk = SharedTransientDeckTests._harness()
+        return pdk.Pdk(
+            path=Path("/nonexistent/gf180mcuD"), variant="gf180mcuD", source="test"
+        )
+
+    @staticmethod
+    def _sentinel(name):
+        def emit(*_args, **_kwargs):
+            return [f"sentinel {name}"]
+
+        return emit
+
+    def _skeleton(self, gen, pdk, corner, **overrides) -> str:
+        """`compose_transient_deck()` with every shared emitter replaced by a
+        one-line sentinel, so the text is the skeleton alone. `gen` is the
+        `gen_extracted_core_tb` module; `overrides` are the composer's own
+        keyword arguments, `core=` included."""
+        kwargs = dict(
+            header_lines=["* header one", "* header two"],
+            stimulus_comment="* stimulus",
+            levels=["{(1+0.25)*lsb}", "{(1023+0.25)*lsb}"],
+            starts_ns=[2000.0, 3000.0],
+            end_ns=4000.0,
+            meas_lines=["meas tran e1 FIND v(ex_err) AT=1.5n"],
+        )
+        kwargs.update(overrides)
+        with contextlib.ExitStack() as stack:
+            for name in ("pvt_preamble", "stair_pwl", "conversion_chain_lines"):
+                stack.enter_context(patch.object(gen, name, self._sentinel(name)))
+            stack.enter_context(
+                patch.object(gen.gtop, "_preamble", self._sentinel("_preamble"))
+            )
+            return gen.compose_transient_deck(
+                "ADC_TOP", pdk, corner, 27.0, 3.3, **kwargs
+            )
+
+    def test_transient_deck_is_the_shared_skeleton_around_the_chain(self):
+        """With every shared emitter a one-line sentinel, the deck is the
+        skeleton in order and nothing else: header, the provenance line, the
+        extra header when given, the PVT preamble, a blank, the network
+        preamble, a blank, the stimulus comment, the staircase, the
+        `vcm`-tied `v{tag}vinn`, a blank, the chain, a blank, `.control`
+        and `.end` -- closed by a single newline."""
+        core = self._core()
+        corners, _ = self._harness()
+        pdk = self._pdk()
+        tt = corners.CORNERS["tt"]
+        skeleton = [
+            "* header one",
+            "* header two",
+            "* corner=tt temp=27.0C vdd=3.3V pdk=gf180mcuD",
+            "sentinel pvt_preamble",
+            "",
+            "sentinel _preamble",
+            "",
+            "* stimulus",
+            "sentinel stair_pwl",
+            "vexvinn ex_vinn 0 dc {vcm}",
+            "",
+            "sentinel conversion_chain_lines",
+            "",
+            ".control",
+            "set numdgt=8",
+            "set noaskquit",
+            "tran 1n 4.000u 0 2n",
+            "meas tran e1 FIND v(ex_err) AT=1.5n",
+            ".endc",
+            ".end",
+        ]
+        self.assertEqual(self._skeleton(core, pdk, tt), "\n".join(skeleton) + "\n")
+        with_header = skeleton[:3] + ["* extra header"] + skeleton[3:]
+        self.assertEqual(
+            self._skeleton(core, pdk, tt, extra_header_lines=["* extra header"]),
+            "\n".join(with_header) + "\n",
+        )
+
+    def test_transient_deck_forwards_the_stimulus_and_the_core_arm(self):
+        """What is the caller's reaches the shared emitters unchanged: the
+        staircase goes to `stair_pwl()` under the caller's `tag`, and
+        `core`, `pdk` and `shadow` go to `conversion_chain_lines()` -- so the
+        two gain-error decks' `--core schematic` control arm and the
+        ideal-shadow reference are wired by the one helper that owns them,
+        not re-derived here. The corner, the PVT preamble and the `tran`
+        ceiling carry the caller's corner, temperature, supply and `end_ns`
+        rather than anything of the skeleton's own."""
+        core = self._core()
+        corners, _ = self._harness()
+        pdk = self._pdk()
+        tt = corners.CORNERS["tt"]
+        seen: dict[str, tuple] = {}
+
+        def recorder(name):
+            def record(*args, **kwargs):
+                seen[name] = (args, kwargs)
+                return [f"sentinel {name}"]
+
+            return record
+
+        with contextlib.ExitStack() as stack:
+            for name in ("pvt_preamble", "stair_pwl", "conversion_chain_lines"):
+                stack.enter_context(patch.object(core, name, recorder(name)))
+            stack.enter_context(
+                patch.object(core.gtop, "_preamble", recorder("_preamble"))
+            )
+            deck = core.compose_transient_deck(
+                "ADC_BLOCK", pdk, tt, 125.0, 2.97,
+                header_lines=["* header"],
+                stimulus_comment="* stimulus",
+                levels=["a", "b"],
+                starts_ns=[0.0, 3000.0],
+                end_ns=11000.0,
+                meas_lines=["meas"],
+                tag="se", core="schematic", shadow=True,
+            )
+        self.assertEqual(seen["pvt_preamble"], ((pdk, tt, 125.0, 2.97), {}))
+        self.assertEqual(seen["_preamble"], (("{vdd_val/1024}",), {}))
+        self.assertEqual(
+            seen["stair_pwl"],
+            (("vsevinp", "se_vinp", ["a", "b"], [0.0, 3000.0], 11000.0), {}),
+        )
+        self.assertEqual(
+            seen["conversion_chain_lines"],
+            (("ADC_BLOCK",), {"tag": "se", "core": "schematic", "pdk": pdk,
+                              "shadow": True}),
+        )
+        lines = deck.splitlines()
+        self.assertEqual(lines, [
+            "* header",
+            "* corner=tt temp=125.0C vdd=2.97V pdk=gf180mcuD",
+            "sentinel pvt_preamble",
+            "",
+            "sentinel _preamble",
+            "",
+            "* stimulus",
+            "sentinel stair_pwl",
+            "vsevinn se_vinn 0 dc {vcm}",
+            "",
+            "sentinel conversion_chain_lines",
+            "",
+            ".control",
+            "set numdgt=8",
+            "set noaskquit",
+            "tran 1n 11.000u 0 2n",
+            "meas",
+            ".endc",
+            ".end",
+        ])
+
+    def test_control_block_carries_the_callers_knobs(self):
+        """`.control` is `numdgt`, `noaskquit`, an optional `num_threads`,
+        `tran` and the caller's `meas` lines, in that order. `numdgt` is
+        whatever the caller asked for -- 8 by default, the settling probe's
+        10 on request -- and `set num_threads=` appears only for a non-zero
+        count, so the probe's `--ngspice-threads 0` deck carries no such
+        line, exactly as it did before the helper existed."""
+        core = self._core()
+        corners, _ = self._harness()
+        pdk = self._pdk()
+        tt = corners.CORNERS["tt"]
+        tran = "tran 1n 4.000u 0 2n"
+        meas = "meas tran e1 FIND v(ex_err) AT=1.5n"
+
+        def control(**overrides):
+            lines = self._skeleton(core, pdk, tt, **overrides).splitlines()
+            return lines[lines.index(".control") + 1 : lines.index(".endc")]
+
+        plain = ["set numdgt=8", "set noaskquit", tran, meas]
+        self.assertEqual(control(), plain)
+        self.assertEqual(control(num_threads=0), plain)
+        self.assertEqual(
+            control(numdgt=10), ["set numdgt=10", "set noaskquit", tran, meas]
+        )
+        for threads in (1, 4):
+            with self.subTest(num_threads=threads):
+                self.assertEqual(
+                    control(num_threads=threads),
+                    ["set numdgt=8", "set noaskquit",
+                     f"set num_threads={threads}", tran, meas],
+                )
+
+    def test_transient_deck_propagates_the_chain_refusals(self):
+        """Nothing is caught on the way through: an unrecognised `core`
+        still raises `ValueError` out of the chain, so a typo in `core`
+        cannot wire either analog core silently -- the drift #1134 closed in
+        the two gain-error decks, which the skeleton must not reopen by
+        absorbing the error. The real emitters are in place here, since the
+        refusal is the chain's to make. (`core="schematic"` without a `Pdk`
+        cannot get this far: the provenance line reads `pdk.variant` first,
+        and every caller's `Pdk` comes from `find_pdk()`; the chain's own
+        refusal is pinned by `SharedConversionChainTests`.)"""
+        core = self._core()
+        corners, _ = self._harness()
+        pdk = self._pdk()
+        tt = corners.CORNERS["tt"]
+        for bad in ("schematics", "Schematic", "", "layout"):
+            with self.subTest(core=bad), self.assertRaises(ValueError):
+                core.compose_transient_deck(
+                    "ADC_TOP", pdk, tt, 27.0, 3.3,
+                    header_lines=["* header"], stimulus_comment="* stimulus",
+                    levels=["a"], starts_ns=[0.0], end_ns=4000.0,
+                    meas_lines=["meas"], core=bad,
+                )
+
+    def test_each_ex_decks_head_and_tail_are_unchanged(self):
+        """Byte-level, pinned from the decks as the three scripts emitted
+        them BEFORE `compose_transient_deck()` existed: each deck opens with
+        exactly its header, the provenance line and the shared PVT preamble;
+        its staircase source is named on the line after its stimulus comment;
+        the chain sits between the `vcm`-tied `v{tag}vinn` source and
+        `.control`, one blank line on each side; and it closes with exactly
+        this `.control` block -- the `numdgt` each script asks for,
+        `set num_threads=` only on the settling probe and only when asked,
+        its own `meas` lines -- then `.endc`, `.end`."""
+        core = self._core()
+        corners, _ = self._harness()
+        pdk = self._pdk()
+        tt = corners.CORNERS["tt"]
+        smoke, gain, settling = SharedConversionChainTests._scripts()
+        tag = core.TAG
+        vinn = f"v{tag}vinn {tag}_vinn 0 dc {{vcm}}"
+        stair = f"v{tag}vinp {tag}_vinp 0 pwl("
+        provenance = "* corner=tt temp=27.0C vdd={}V pdk=gf180mcuD"
+
+        smoke_stimulus = (
+            "* ---- input: three known transitions, one conversion each ----------"
+        )
+        smoke_tail = [
+            "", ".control", "set numdgt=8", "set noaskquit", "tran 1n 4.000u 0 2n",
+            "meas tran cd2 FIND v(ex_code) AT=1950.000n",
+            "meas tran cd512 FIND v(ex_code) AT=2950.000n",
+            "meas tran cd1022 FIND v(ex_code) AT=3950.000n",
+            ".endc", ".end",
+        ]
+        gain_stimulus = (
+            "* ---- input: the two endpoint transitions gain_err_lsb "
+            "extrapolates from ------"
+        )
+        gain_tail = [
+            "", ".control", "set numdgt=8", "set noaskquit", "tran 1n 4.000u 0 2n",
+            "meas tran e1 FIND v(ex_err) AT=2843.700n",
+            "meas tran e1023 FIND v(ex_err) AT=3843.700n",
+            ".endc", ".end",
+        ]
+        held = [
+            "meas tran ehi0 FIND v(ex_err) AT=3843.700n",
+            "meas tran ehi1 FIND v(ex_err) AT=4843.700n",
+            "meas tran ehi2 FIND v(ex_err) AT=5843.700n",
+            "meas tran ehi3 FIND v(ex_err) AT=6843.700n",
+            "meas tran ehi4 FIND v(ex_err) AT=7843.700n",
+            "meas tran ehi5 FIND v(ex_err) AT=8843.700n",
+            "meas tran ehi6 FIND v(ex_err) AT=9843.700n",
+            "meas tran ehi7 FIND v(ex_err) AT=10843.700n",
+        ]
+        settle_extra = [
+            "* transition 1023 held for 8 conversion(s) after a 1022 LSB step",
+        ]
+        settle_stimulus = "* ---- input: transition 1, then a full-scale step to 1023 ----"
+        settle_meas = ["tran 1n 11.000u 0 2n",
+                       "meas tran elo FIND v(ex_err) AT=2843.700n", *held,
+                       ".endc", ".end"]
+
+        def settling_deck(arm, threads):
+            return settling.compose_deck(
+                "ADC_TOP", pdk, tt, 27.0, 2.97, 8, threads, arm
+            )[0]
+
+        def chain(top="ADC_TOP", **kwargs):
+            lines = core.conversion_chain_lines(top, tag=tag, **kwargs)
+            return "\n".join(SharedConversionChainTests._flat(lines))
+
+        # (label, deck, vdd, header, extra header, stimulus, chain kwargs, tail)
+        decks = (
+            ("smoke ADC_TOP", smoke.compose_deck("ADC_TOP", pdk, tt, 27.0, 3.3)[0],
+             3.3, ["* extracted-core functional smoke test -- issue #89 Scope item 0"],
+             [], smoke_stimulus, {}, smoke_tail),
+            ("smoke ADC_BLOCK", smoke.compose_deck("ADC_BLOCK", pdk, tt, 27.0, 3.3)[0],
+             3.3, ["* extracted-core functional smoke test -- issue #89 Scope item 0"],
+             [], smoke_stimulus, {"top": "ADC_BLOCK"}, smoke_tail),
+            ("gain extracted", gain.compose_deck("ADC_TOP", pdk, tt, 27.0, 3.3)[0],
+             3.3, ["* extracted-core gain-error measurement -- issue #89 Scope items 3/8"],
+             [], gain_stimulus, {"shadow": True}, gain_tail),
+            ("gain schematic",
+             gain.compose_deck("ADC_TOP", pdk, tt, 27.0, 3.3, core="schematic")[0],
+             3.3, ["* schematic-core gain-error measurement -- issue #89 Scope "
+                   "items 3/8 / #98 decisive control"],
+             [], gain_stimulus, {"core": "schematic", "pdk": pdk, "shadow": True},
+             gain_tail),
+            ("settling extracted, 0 threads", settling_deck("extracted", 0),
+             2.97, ["* extracted-core gain-error SETTLING probe -- issue #89, "
+                    "diagnostic only"],
+             settle_extra, settle_stimulus, {"shadow": True},
+             ["", ".control", "set numdgt=10", "set noaskquit", *settle_meas]),
+            ("settling extracted, 1 thread", settling_deck("extracted", 1),
+             2.97, ["* extracted-core gain-error SETTLING probe -- issue #89, "
+                    "diagnostic only"],
+             settle_extra, settle_stimulus, {"shadow": True},
+             ["", ".control", "set numdgt=10", "set noaskquit",
+              "set num_threads=1", *settle_meas]),
+            ("settling schematic, 1 thread", settling_deck("schematic", 1),
+             2.97, ["* schematic-core gain-error SETTLING probe -- issue #89, "
+                    "diagnostic only"],
+             settle_extra, settle_stimulus,
+             {"core": "schematic", "pdk": pdk, "shadow": True},
+             ["", ".control", "set numdgt=10", "set noaskquit",
+              "set num_threads=1", *settle_meas]),
+        )
+        for label, deck, vdd, header, extra, stimulus, kwargs, tail in decks:
+            with self.subTest(deck=label):
+                head = [
+                    *header, provenance.format(vdd), *extra,
+                    *core.pvt_preamble(pdk, tt, 27.0, vdd),
+                ]
+                self.assertTrue(
+                    deck.startswith("\n".join(head) + "\n"),
+                    f"{label}: header or PVT preamble changed",
+                )
+                self.assertIn(f"{stimulus}\n{stair}", deck,
+                              f"{label}: staircase source does not follow the "
+                              "stimulus comment")
+                self.assertIn(
+                    f"{vinn}\n\n{chain(**kwargs)}\n\n.control\n",
+                    deck,
+                    f"{label}: the chain is not between the vcm-tied vinn "
+                    "source and .control, one blank line on each side",
+                )
+                self.assertTrue(deck.endswith("\n".join(tail) + "\n"),
+                                f"{label}: .control tail changed")
 
 
 if __name__ == "__main__":

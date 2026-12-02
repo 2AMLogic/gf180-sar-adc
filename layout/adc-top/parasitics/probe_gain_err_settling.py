@@ -85,29 +85,6 @@ def compose_deck(top: str, pdk: PDK.Pdk, corner: C.Corner, temp_c: float,
     t_hi = (gtop.INL_WARMUP_CONV + gtop.INL_CONV_PER_POINT) * conv
     end_ns = t_hi + hold * conv
 
-    lines = [
-        f"* {core}-core gain-error SETTLING probe -- issue #89, diagnostic only",
-        f"* corner={corner.name} temp={temp_c}C vdd={vdd}V pdk={pdk.variant}",
-        f"* transition {hi} held for {hold} conversion(s) after a {hi - lo} LSB step",
-    ]
-    lines += G.pvt_preamble(pdk, corner, temp_c, vdd)
-    lines.append("")
-    lines += gtop._preamble("{vdd_val/1024}")
-    lines.append("")
-    lines.append("* ---- input: transition 1, then a full-scale step to 1023 ----")
-    lines += G.stair_pwl(
-        f"v{tag}vinp", f"{tag}_vinp",
-        [f"{{({lo}+0.25)*lsb}}", f"{{({hi}+0.25)*lsb}}"], [0.0, t_hi], end_ns)
-    lines.append(f"v{tag}vinn {tag}_vinn 0 dc {{vcm}}")
-    lines.append("")
-
-    # Both arms get the same comparator + controller libraries
-    # `gen_adc_top._deck()` appends to every one of its testbenches; only the
-    # ARRAY differs. `shadow=True` appends the ideal-shadow reference on the
-    # extracted arm only -- `_core()` already carries it -- and the helper
-    # binds the MiM alias wrapper the schematic library needs.
-    lines += G.conversion_chain_lines(top, tag=tag, core=core, pdk=pdk, shadow=True)
-
     trial_lo = gtop._inl_trial(lo)
     trial_hi = gtop._inl_trial(hi)
     t_dec_lo = t_lo + gtop.trial_decision_ns(trial_lo) - 0.05
@@ -116,15 +93,35 @@ def compose_deck(top: str, pdk: PDK.Pdk, corner: C.Corner, temp_c: float,
         for j in range(hold)
     ]
 
-    lines += ["", ".control", "set numdgt=10", "set noaskquit"]
-    if num_threads:
-        lines.append(f"set num_threads={num_threads}")
-    lines.append(f"tran 1n {end_ns / 1000:.3f}u 0 2n")
-    lines.append(f"meas tran elo FIND v({tag}_err) AT={t_dec_lo:.3f}n")
-    for j, t in enumerate(t_dec):
-        lines.append(f"meas tran ehi{j} FIND v({tag}_err) AT={t:.3f}n")
-    lines += [".endc", ".end"]
-    return "\n".join(lines) + "\n", t_dec
+    # Both arms get the same comparator + controller libraries
+    # `gen_adc_top._deck()` appends to every one of its testbenches; only the
+    # ARRAY differs. `shadow=True` appends the ideal-shadow reference on the
+    # extracted arm only -- `_core()` already carries it -- and the chain
+    # helper binds the MiM alias wrapper the schematic library needs.
+    deck = G.compose_transient_deck(
+        top, pdk, corner, temp_c, vdd,
+        header_lines=[
+            f"* {core}-core gain-error SETTLING probe -- issue #89, "
+            "diagnostic only",
+        ],
+        extra_header_lines=[
+            f"* transition {hi} held for {hold} conversion(s) "
+            f"after a {hi - lo} LSB step",
+        ],
+        stimulus_comment=(
+            "* ---- input: transition 1, then a full-scale step to 1023 ----"
+        ),
+        levels=[f"{{({lo}+0.25)*lsb}}", f"{{({hi}+0.25)*lsb}}"],
+        starts_ns=[0.0, t_hi],
+        end_ns=end_ns,
+        meas_lines=[
+            f"meas tran elo FIND v({tag}_err) AT={t_dec_lo:.3f}n",
+            *[f"meas tran ehi{j} FIND v({tag}_err) AT={t:.3f}n"
+              for j, t in enumerate(t_dec)],
+        ],
+        core=core, shadow=True, numdgt=10, num_threads=num_threads,
+    )
+    return deck, t_dec
 
 
 def main(argv: list[str] | None = None) -> int:
