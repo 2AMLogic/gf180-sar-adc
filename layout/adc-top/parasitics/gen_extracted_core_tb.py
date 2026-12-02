@@ -600,6 +600,121 @@ def compose_transient_deck(
     return "\n".join(lines) + "\n"
 
 
+def compose_se_deck(
+    top: str,
+    manifest: dict,
+    *,
+    header_lines: list[str],
+    stimulus_lines: list[str],
+    tag: str = "se",
+    shadow_gated: bool = False,
+    trailing_lines: list[str] | None = None,
+) -> str:
+    """A #13 `se`-tagged deck against the extracted core: the header, the
+    manifest-derived `.save` block, `gtop._preamble()`, the caller's
+    single-ended stimulus on `v{tag}vinp` against a `vcm`-tied `v{tag}vinn`,
+    the library banner and the chain, the strobe-gated ideal-shadow
+    reference when the deck's manifest reads it, and the caller's trailing
+    lines -- the shape `gen_extracted_inl_dnl_tb.py`,
+    `gen_extracted_enob_fft_tb.py` and `gen_extracted_power_tb.py` each
+    hand-rolled byte-for-byte identically apart from the things that are
+    all parameters here (issue #1202): the header comment lines, the
+    stimulus (which stays each generator's own -- the input ladder, the
+    coherent sine and the five-level staircase are `gen_adc_top`'s, and are
+    not this module's to re-derive), whether the shadow reference follows
+    the chain (`shadow_gated`, forwarded as `gated=True` to
+    :func:`shadow_dac_and_error` -- on for the two decks whose manifest
+    measures converter error against the ideal, off for the power deck,
+    whose manifest reads supply currents only), and what closes the deck
+    (a comment the INL/DNL deck carries, the `b{tag}ph` sample-and-hold the
+    FFT deck keeps for parity, and the `vddt` topology tie the power deck
+    needs -- none of them this module's to know about).
+
+    The `se`-tagged counterpart of :func:`compose_transient_deck` (#1196),
+    and for the same reason: the three copies agreed because someone kept
+    them in step by hand, which is the drift `saved_vectors_lines()` (the
+    `.save` block every extracted deck needs -- see its docstring for the
+    out-of-memory failure it prevents), `library_and_core()` (#1091) and
+    `emit_generated()` (#780) each already fixed once inside these same
+    three generators. A deck-level change -- the `.save` rationale, the
+    LSB scale the preamble is asked for, how the single-ended input is
+    wired, where the shadow reference sits -- is now made once.
+
+    No `.control` block: a `se` deck is a fragment run under its
+    experiment's own `tb.json` manifest, which owns the analysis, the
+    measurements and the checks (`sim/run_corners.py --netlist ...`), and
+    the manifest is byte-for-byte guarded against `gen_adc_top.py`, so this
+    skeleton must stay exactly what those committed decks were built from.
+
+    Raises whatever :func:`library_and_core` and :func:`saved_vectors_lines`
+    raise (an unrecognised top, or a manifest that reads no vector); nothing
+    is caught on the way through.
+    """
+    lines = list(header_lines)
+    lines.append("")
+    lines += saved_vectors_lines(manifest)
+    lines.append("")
+    lines += gtop._preamble("{vdd_val/1024}")
+    lines.append("")
+    lines += stimulus_lines
+    lines.append(f"v{tag}vinn {tag}_vinn 0 dc {{vcm}}")
+    lines.append("")
+    lines.append("* ---- library: comparator + SAR controller + extracted core -------")
+    lines.append(library_and_core(top, tag=tag)[0])
+    if shadow_gated:
+        lines += shadow_dac_and_error(tag=tag, gated=True)
+    lines += trailing_lines or []
+    return "\n".join(lines) + "\n"
+
+
+def se_deck_main(
+    build_fn: Callable[[str], str],
+    out_path: Path,
+    description: str,
+    argv: list[str] | None = None,
+) -> int:
+    """The `main()` of a `se`-tagged generator: parse the three flags every
+    one of them has always had, build the deck for the requested `--top`
+    through `build_fn`, and dispose of it through :func:`emit_generated`
+    against the generator's own `out_path` -- the 14 lines
+    `gen_extracted_inl_dnl_tb.py`, `gen_extracted_enob_fft_tb.py` and
+    `gen_extracted_power_tb.py` carried character-for-character identically
+    apart from which deck builder they called (issue #1202), which is what
+    `build_fn` is here.
+
+    | flag | behaviour |
+    |---|---|
+    | `--check` | `emit_generated(check=True)`: exit 1 if `out_path` is absent or stale, writing nothing |
+    | `--stdout` | `emit_generated(stdout=True)`: the deck on stdout, no file touched |
+    | `--top` | `ADC_TOP` only (`choices`), so a `--top` the `se` manifests were never written for is a usage error rather than a deck wired against it |
+
+    `description` is the generator's own `__doc__`, printed verbatim by
+    `--help` (`RawDescriptionHelpFormatter`) so each generator's help reads
+    as it did before the tail was shared. `argv` defaults to `sys.argv`
+    the way `argparse` does.
+
+    The CLI counterpart of the deck skeleton, and for the same reason: the
+    `emit_generated()` call at the end was the one line of the tail
+    :func:`emit_generated` (#780) could not own for these three, so a
+    generator that re-typed the parser could still route around the shared
+    disposition. `--check` on a current deck is silent and exits 0; that is
+    the contract `ExtractedDecksCurrentTests` gates on.
+    """
+    ap = argparse.ArgumentParser(
+        description=description, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    ap.add_argument("--check", action="store_true", help="exit 1 if the file is stale")
+    ap.add_argument(
+        "--top", default="ADC_TOP", choices=["ADC_TOP"],
+        help="ADC_TOP only -- see gen_extracted_core_tb.py's --top help",
+    )
+    ap.add_argument("--stdout", action="store_true", help="write to stdout instead")
+    args = ap.parse_args(argv)
+
+    text = build_fn(args.top)
+    return emit_generated(text, out_path, check=args.check, stdout=args.stdout)
+
+
 def _wire_pin(pin: str, tag: str = TAG) -> str:
     """The net one extracted-core `.SUBCKT` pin connects to in this deck.
 

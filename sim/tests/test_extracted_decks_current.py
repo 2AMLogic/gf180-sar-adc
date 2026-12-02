@@ -774,11 +774,18 @@ class SharedEmitHelperTests(unittest.TestCase):
         message strings -- a generator that still decides for itself whether
         to write the deck has re-forked the tail no matter how it words the
         status line, and none of the six has any other reason to write a
-        file (verified: zero `write_text` call sites across all six)."""
+        file (verified: zero `write_text` call sites across all six).
+
+        The three `se` generators reach `emit_generated()` through
+        `se_deck_main()`, which owns the whole CLI for them (#1202), so for
+        those the tail they must call is that; the other three call
+        `emit_generated()` directly."""
+        se_scripts = {GENERATORS[name][0] for name in SharedLibraryAndCoreTests.SE_DECKS}
         for script, _out in sorted(GENERATORS.values()):
             with self.subTest(script=script):
                 text = (PARASITICS_DIR / script).read_text()
-                self.assertIn("G.emit_generated(", text)
+                tail = "G.se_deck_main(" if script in se_scripts else "G.emit_generated("
+                self.assertIn(tail, text)
                 self.assertIn("import gen_extracted_core_tb as G", text)
                 self.assertNotIn(
                     "write_text", text,
@@ -895,17 +902,22 @@ class SharedLibraryAndCoreTests(unittest.TestCase):
     """`gen_extracted_core_tb.library_and_core()` is the single emitter of the
     comparator + SAR-controller library, the extracted core's `.SUBCKT` and
     the wired conversion chain for the three `se`-tagged #13 decks (issue
-    #1091).
+    #1091), and `compose_se_deck()` the single emitter of the deck skeleton
+    around it, with `se_deck_main()` the single copy of their CLI (issue
+    #1202) -- the `se`-tagged counterparts of `compose_transient_deck()`
+    (#1196) for the three generators in `GENERATORS`.
 
-    Each of the three generators assembled the four pieces itself, in the
-    helper's order and with the helper's separators. They agreed because
-    someone kept three copies in step by hand -- the failure mode behind the
-    emit tail (#780) and the shadow sources (#1043). The helper now takes the
-    caller's tag, and these tests keep the three generators on it.
+    Each of the three generators assembled the library's four pieces, then
+    the whole deck around it and the same 14-line `argparse` tail, itself.
+    They agreed because someone kept three copies in step by hand -- the
+    failure mode behind the emit tail (#780) and the shadow sources (#1043).
+    The helpers now take the caller's tag, header, stimulus and trailing
+    lines, and these tests keep the three generators on them.
 
     Scoped to those three on purpose: their manifests read `se_*` nets and
     their committed decks are byte-guarded above, which is what the second
-    test compares against."""
+    test compares against; the helpers' own skeleton and CLI are
+    `SharedSeDeckTests`'."""
 
     SE_DECKS = ("inl_dnl", "enob_fft", "power")
 
@@ -914,6 +926,19 @@ class SharedLibraryAndCoreTests(unittest.TestCase):
         "G._core_extracted(",
         "gtop.comparator_block()",
         "gtop.sar.library()",
+    )
+
+    #: The deck skeleton and CLI `compose_se_deck()` / `se_deck_main()`
+    #: assemble around the library (issue #1202), each piece of which the
+    #: three generators used to emit themselves, byte-identically: the
+    #: `.save` block, the supply/clock/network preamble, the shadow
+    #: reference, the library call and the last line of the CLI.
+    DECK_FORK_TELLS = (
+        "G.library_and_core(",
+        "G.saved_vectors_lines(",
+        "gtop._preamble(",
+        "G.shadow_dac_and_error(",
+        "G.emit_generated(",
     )
 
     @staticmethod
@@ -925,24 +950,31 @@ class SharedLibraryAndCoreTests(unittest.TestCase):
 
     def test_se_decks_assemble_the_library_through_the_shared_helper(self):
         """A generator that fetches the pins or the library pieces itself has
-        re-forked the assembly, whatever order and separators it gives them;
-        `--check` cannot see that while the copy still agrees."""
+        re-forked the assembly, whatever order and separators it gives them
+        -- and so has one that emits any piece of the deck around the
+        library, or any line of the CLI around the deck, itself instead of
+        calling `compose_se_deck()` / `se_deck_main()`, which make those
+        calls on its behalf (issue #1202). `--check` cannot see that while
+        the copy still agrees."""
         for name in self.SE_DECKS:
             script, _out = GENERATORS[name]
             with self.subTest(deck=name):
                 text = (PARASITICS_DIR / script).read_text()
-                self.assertIn(
-                    "G.library_and_core(",
-                    text,
-                    f"{script} does not call gen_extracted_core_tb.library_and_core()",
-                )
-                for fork in self.FORK_TELLS:
+                for helper in ("G.compose_se_deck(", "G.se_deck_main("):
+                    self.assertIn(
+                        helper,
+                        text,
+                        f"{script} does not call gen_extracted_core_tb."
+                        f"{helper[2:-1]}()",
+                    )
+                for fork in self.FORK_TELLS + self.DECK_FORK_TELLS:
                     self.assertNotIn(
                         fork,
                         text,
-                        f"{script} assembles the library or the chain itself "
-                        f"({fork!r}); call "
-                        "gen_extracted_core_tb.library_and_core(top, tag=TAG)",
+                        f"{script} assembles the library, the chain, the deck "
+                        f"or the CLI itself ({fork!r}); call "
+                        "gen_extracted_core_tb.compose_se_deck(top, manifest, "
+                        "..., tag=TAG) and gen_extracted_core_tb.se_deck_main()",
                     )
 
     def test_each_se_deck_carries_the_helpers_se_text_once(self):
@@ -1633,6 +1665,295 @@ class SharedTransientDeckTests(unittest.TestCase):
                 )
                 self.assertTrue(deck.endswith("\n".join(tail) + "\n"),
                                 f"{label}: .control tail changed")
+
+
+class SharedSeDeckTests(unittest.TestCase):
+    """`gen_extracted_core_tb.compose_se_deck()` is the single emitter of the
+    #13 deck skeleton the three `se`-tagged generators wrap around
+    `library_and_core()` (issue #1202) -- the `se`-tagged counterpart of
+    `compose_transient_deck()` (#1196): the header, the manifest-derived
+    `.save` block, the supply/clock/network preamble, the caller's stimulus
+    against a `vcm`-tied `v{tag}vinn`, the library banner and the chain, the
+    strobe-gated ideal-shadow reference when the deck's manifest reads it,
+    and the caller's trailing lines. No `.control` block: a `se` deck runs
+    under its experiment's own `tb.json` manifest, which owns that.
+
+    `se_deck_main()` is the single copy of the CLI all three carried
+    character-for-character, and owns the `emit_generated()` call (#780)
+    at its end the way `compose_se_deck()` owns the `library_and_core()`
+    call (#1091). These tests pin the skeleton and its delegation, the
+    flag-to-emit wiring, and -- byte for byte -- the three committed decks
+    the generators compose, so the consolidation cannot change a deck that
+    PVT records were measured against.
+
+    Stdlib-only like the rest of this file: with the shared emitters
+    replaced by sentinels nothing is read from disk, and the real decks are
+    composed against the committed extraction; nothing is simulated."""
+
+    #: (deck, generator module, public deck builder) -- `SE_DECKS` order.
+    BUILDERS = (
+        ("inl_dnl", "gen_extracted_inl_dnl_tb", "inl_netlist_extracted"),
+        ("enob_fft", "gen_extracted_enob_fft_tb", "fft_netlist_extracted"),
+        ("power", "gen_extracted_power_tb", "power_netlist_extracted"),
+    )
+
+    #: The skeleton as `compose_se_deck()` emits it around the shared
+    #: pieces, with the shadow reference and one trailing line.
+    BANNER = "* ---- library: comparator + SAR controller + extracted core -------"
+    SHADOW = "sentinel shadow_dac_and_error"
+    TRAILING = "* trailing"
+    SKELETON = [
+        "* header one",
+        "* header two",
+        "",
+        "sentinel saved_vectors_lines",
+        "",
+        "sentinel _preamble",
+        "",
+        "* stimulus",
+        "vsevinp se_vinp 0 pwl(0 0)",
+        "vsevinn se_vinn 0 dc {vcm}",
+        "",
+        BANNER,
+        "sentinel library_and_core",
+        SHADOW,
+        TRAILING,
+    ]
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+
+    @staticmethod
+    def _core():
+        sys.path.insert(0, str(PARASITICS_DIR))
+        import gen_extracted_core_tb  # noqa: PLC0415  (path-dependent import)
+
+        return gen_extracted_core_tb
+
+    @staticmethod
+    def _generators():
+        """`[(deck, module, builder)]` for the three `se` generators, in
+        `BUILDERS` order; `builder` is the generator's public deck function,
+        `probe_power_cmp_anomaly.py`'s entry point among them."""
+        sys.path.insert(0, str(PARASITICS_DIR))
+        import gen_extracted_enob_fft_tb  # noqa: PLC0415  (path-dependent)
+        import gen_extracted_inl_dnl_tb  # noqa: PLC0415  (path-dependent)
+        import gen_extracted_power_tb  # noqa: PLC0415  (path-dependent)
+
+        modules = {
+            "gen_extracted_inl_dnl_tb": gen_extracted_inl_dnl_tb,
+            "gen_extracted_enob_fft_tb": gen_extracted_enob_fft_tb,
+            "gen_extracted_power_tb": gen_extracted_power_tb,
+        }
+        return [
+            (deck, modules[name], getattr(modules[name], builder))
+            for deck, name, builder in SharedSeDeckTests.BUILDERS
+        ]
+
+    @staticmethod
+    def _sentinel(name):
+        def emit(*_args, **_kwargs):
+            return [f"sentinel {name}"]
+
+        return emit
+
+    def _skeleton(self, gen, **overrides) -> str:
+        """`compose_se_deck()` with every shared emitter replaced by a
+        one-line sentinel, so the text is the skeleton alone. `gen` is the
+        `gen_extracted_core_tb` module; `overrides` are the composer's own
+        keyword arguments, `shadow_gated=` and `trailing_lines=` included.
+        The manifest is a placeholder: `saved_vectors_lines()` is one of the
+        sentinels, so nothing is derived from it."""
+        kwargs = dict(
+            header_lines=["* header one", "* header two"],
+            stimulus_lines=["* stimulus", "vsevinp se_vinp 0 pwl(0 0)"],
+        )
+        kwargs.update(overrides)
+        with contextlib.ExitStack() as stack:
+            for name in ("saved_vectors_lines", "library_and_core",
+                         "shadow_dac_and_error"):
+                stack.enter_context(patch.object(gen, name, self._sentinel(name)))
+            stack.enter_context(
+                patch.object(gen.gtop, "_preamble", self._sentinel("_preamble"))
+            )
+            return gen.compose_se_deck(
+                "ADC_TOP", {"meas": ["v(se_code)"]}, **kwargs
+            )
+
+    def test_se_deck_is_the_shared_skeleton_around_the_library(self):
+        """With every shared emitter a one-line sentinel, the deck is the
+        skeleton in order and nothing else: header, a blank, the `.save`
+        block, a blank, the network preamble, a blank, the stimulus, the
+        `vcm`-tied `v{tag}vinn`, a blank, the library banner, the chain,
+        the shadow reference and the trailing lines -- closed by a single
+        newline. The shadow reference sits between the chain and the
+        trailing lines, only when asked; the trailing lines come last, only
+        when given; and neither knob moves anything else."""
+        core = self._core()
+        skeleton = self.SKELETON
+
+        def without(*drop):
+            return [ln for ln in skeleton if ln not in drop]
+
+        self.assertEqual(
+            self._skeleton(core, shadow_gated=True, trailing_lines=[self.TRAILING]),
+            "\n".join(skeleton) + "\n",
+        )
+        self.assertEqual(
+            self._skeleton(core, trailing_lines=[self.TRAILING]),
+            "\n".join(without(self.SHADOW)) + "\n",
+        )
+        self.assertEqual(
+            self._skeleton(core, shadow_gated=True),
+            "\n".join(without(self.TRAILING)) + "\n",
+        )
+        self.assertEqual(self._skeleton(core), "\n".join(without(self.SHADOW, self.TRAILING)) + "\n")
+
+    def test_se_deck_forwards_the_callers_top_tag_and_manifest(self):
+        """What is the caller's reaches the shared emitters unchanged: the
+        manifest goes to `saved_vectors_lines()`, the network preamble is
+        asked for the same `{vdd_val/1024}` LSB scale every `gen_adc_top`
+        deck uses, the caller's `top` and `tag` go to `library_and_core()`,
+        and the shadow reference is wired under the same `tag` with its
+        strobe gate on -- the `se_aerrh` / `se_err` nodes the #13 manifests
+        read -- only when `shadow_gated` is set, so the power deck's chain
+        is not followed by a reference nothing in its manifest reads. `tag`
+        defaults to `se`, the tag those manifests are written against."""
+        core = self._core()
+        seen: dict[str, tuple] = {}
+
+        def recorder(name):
+            def record(*args, **kwargs):
+                seen[name] = (args, kwargs)
+                return [f"sentinel {name}"]
+
+            return record
+
+        manifest = {"meas": ["v(se_code)"]}
+        with contextlib.ExitStack() as stack:
+            for name in ("saved_vectors_lines", "library_and_core",
+                         "shadow_dac_and_error"):
+                stack.enter_context(patch.object(core, name, recorder(name)))
+            stack.enter_context(
+                patch.object(core.gtop, "_preamble", recorder("_preamble"))
+            )
+            gated_deck = core.compose_se_deck(
+                "ADC_BLOCK", manifest,
+                header_lines=["* header"], stimulus_lines=["* stimulus"],
+                shadow_gated=True, trailing_lines=["* trailing"],
+            )
+            shadow_call = seen.pop("shadow_dac_and_error")
+            plain_deck = core.compose_se_deck(
+                "ADC_BLOCK", manifest,
+                header_lines=["* header"], stimulus_lines=["* stimulus"],
+            )
+        self.assertIn("sentinel shadow_dac_and_error", gated_deck)
+        self.assertNotIn("sentinel shadow_dac_and_error", plain_deck)
+        self.assertNotIn("shadow_dac_and_error", seen)
+        self.assertEqual(shadow_call, ((), {"tag": "se", "gated": True}))
+        self.assertEqual(seen["saved_vectors_lines"], ((manifest,), {}))
+        self.assertEqual(seen["_preamble"], (("{vdd_val/1024}",), {}))
+        self.assertEqual(seen["library_and_core"], (("ADC_BLOCK",), {"tag": "se"}))
+
+    def test_se_deck_main_passes_each_flag_to_emit_generated(self):
+        """The CLI is the three flags the generators always had, no more:
+        plain, `--check`, `--stdout` and both at once reach
+        `emit_generated()` with the builder's text and the generator's
+        `OUT_PATH`, and with both keywords spelled out every time -- the
+        exact call the three generators made (`check=args.check,
+        stdout=args.stdout`), so a `--check` cannot be wired to write by a
+        swapped or dropped keyword: `sim/` is append-only evidence."""
+        core = self._core()
+        out = self.tmp / "testbench" / "tb.spice"
+        seen: list = []
+
+        def record(text, out_path, **kwargs):
+            seen.append((text, out_path, kwargs))
+            return 0
+
+        with patch.object(core, "emit_generated", record):
+            for argv, check, stdout in (
+                ([], False, False),
+                (["--check"], True, False),
+                (["--stdout"], False, True),
+                (["--check", "--stdout"], True, True),
+            ):
+                with self.subTest(argv=argv):
+                    status = core.se_deck_main(
+                        lambda top: "deck\n", out, "description", argv
+                    )
+                    self.assertEqual(status, 0)
+                    self.assertEqual(
+                        seen.pop(0),
+                        ("deck\n", out, {"check": check, "stdout": stdout}),
+                    )
+
+    def test_se_deck_main_forwards_the_top_and_the_description(self):
+        """`--top` is `ADC_TOP` by default and is what the builder receives;
+        nothing else is accepted (`choices`, so `--top ADC_BLOCK` is an
+        argparse error rather than a deck wired against a top the `se`
+        manifests were never written for, and the builder is never called);
+        `argv=None` reads `sys.argv`, the way each generator's own
+        `main(argv=None)` always has; and the `description` the generator
+        passes is its `--help` text, so the shared parser prints each
+        generator's own docstring above the same three flags."""
+        core = self._core()
+        seen: list = []
+
+        def build(top):
+            seen.append(top)
+            return "deck\n"
+
+        out = self.tmp / "tb.spice"
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(core.se_deck_main(build, out, "generated description", []), 0)
+        self.assertEqual(out.read_text(), "deck\n")
+        self.assertEqual(seen, ["ADC_TOP"])
+
+        with patch.object(sys, "argv", ["gen", "--stdout", "--top", "ADC_TOP"]):
+            with contextlib.redirect_stdout(io.StringIO()) as stdout:
+                self.assertEqual(
+                    core.se_deck_main(build, out, "generated description"), 0
+                )
+        self.assertEqual(stdout.getvalue(), "deck\n")
+        self.assertEqual(seen, ["ADC_TOP", "ADC_TOP"])
+
+        for bad in (["--top", "ADC_BLOCK"], ["--top", "adc_top"], ["--unknown"]):
+            with self.subTest(argv=bad), self.assertRaises(SystemExit) as raised:
+                with contextlib.redirect_stderr(io.StringIO()):
+                    core.se_deck_main(build, out, "generated description", bad)
+            self.assertEqual(raised.exception.code, 2)
+        self.assertEqual(seen, ["ADC_TOP", "ADC_TOP"], "a refused CLI builds no deck")
+
+        with contextlib.redirect_stdout(io.StringIO()) as stdout, \
+                self.assertRaises(SystemExit) as raised:
+            core.se_deck_main(build, out, "generated description", ["--help"])
+        self.assertEqual(raised.exception.code, 0)
+        self.assertIn("generated description", stdout.getvalue())
+        for flag in ("--check", "--top {ADC_TOP}", "--stdout"):
+            self.assertIn(flag, stdout.getvalue())
+
+    def test_each_se_deck_composes_its_committed_deck_byte_for_byte(self):
+        """The consolidation's one promise: every generator's public deck
+        builder returns exactly the committed deck, byte for byte, so the
+        INL/DNL, ENOB and power records measured against those bytes stay
+        valid for the deck the generator emits today -- and its `main()`
+        says the same through the shared CLI: `--check` is clean against
+        that file and `--stdout` prints it."""
+        for deck, module, builder in self._generators():
+            with self.subTest(deck=deck):
+                out_rel = GENERATORS[deck][1]
+                committed = (REPO / out_rel).read_text()
+                self.assertEqual(builder("ADC_TOP"), committed)
+                self.assertEqual(module.OUT_PATH, REPO / out_rel)
+                with contextlib.redirect_stderr(io.StringIO()) as err:
+                    status = module.main(["--check"])
+                self.assertEqual(status, 0, err.getvalue())
+                with contextlib.redirect_stdout(io.StringIO()) as stdout:
+                    status = module.main(["--stdout"])
+                self.assertEqual(status, 0)
+                self.assertEqual(stdout.getvalue(), committed)
 
 
 if __name__ == "__main__":
