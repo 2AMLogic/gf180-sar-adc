@@ -8,8 +8,19 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 
 ## Entries
 
+### 2026-12-02
+
+- **PR #1205**: docs(adc-offset-mc): record decision-stage resume pass 5 (3,300/22,050 raw draws) and its artifact manifest
+- **PR #1204**: refactor: share the se-tagged deck skeleton and CLI across the extracted #13 generators
+- **PR #1200**: refactor(parasitics): share the transient staircase deck skeleton across the ex-tagged scripts
+- **PR #1201**: refactor(parasitics): drop last split-module reloads, share the MC chain
+- **Issue #1202** (closed): Share se-tagged deck assembly and CLI across the three extracted #13 testbench generators
+- **Issue #1196** (closed): Share transient staircase deck assembly across the three ex-tagged parasitics scripts
+- **Issue #1199** (closed): Reuse shared gen_extracted_core_tb imports and conversion_chain_lines in mc_extracted_core.py and gen_extracted_timing_budget_tb.py
+
 ### 2026-12-01
 
+- **PR #1197**: docs(adc-offset-mc): record decision-stage resume pass 4 (2,665/22,050 raw draws) and its artifact manifest
 - **PR #1195**: refactor(parasitics): dedupe regeneration decks, reuse G.gtop
 - **PR #1192**: docs(adc-offset-mc): record decision-stage resume pass 3 (2,270/22,050 raw draws) and its artifact manifest
 - **Issue #1194** (closed): Share deck assembly and G.gtop in measure_extracted_regeneration.py
