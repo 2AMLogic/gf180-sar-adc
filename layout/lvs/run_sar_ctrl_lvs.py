@@ -285,9 +285,7 @@ def gatelevel_compare(klt: str, pdk: dict, wd: str, rel: str, name: str, gds: st
 
 
 def execute(wd: str) -> dict:
-    klt = klt_env.find_klt()
-    pin = klt_env.load_manifest(os.path.join(REPO_ROOT, "layout", "toolchain.json"))
-    klt_env.check_klt_capabilities(klt, pin)
+    klt, _pin = klt_env.require_klt()
     pdk = klt_env.resolve_pdk(klt)
     pdk_spice = os.path.join(pdk["assets"]["libs_ref"], LIBRARY, "spice", f"{LIBRARY}.spice")
     if not os.path.isfile(pdk_spice):

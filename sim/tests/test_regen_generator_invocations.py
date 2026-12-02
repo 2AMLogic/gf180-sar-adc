@@ -45,7 +45,7 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 LAYOUT = REPO / "layout"
 sys.path.insert(0, str(HERE))
-# run_drc/run_lvs do `from klt_env import ...` / `import toolchain_pin`; both live in layout/.
+# run_drc/run_lvs do `from klt_env import ...`; klt_env lives in layout/.
 if str(LAYOUT) not in sys.path:
     sys.path.insert(0, str(LAYOUT))
 
@@ -212,15 +212,9 @@ class _RegenTestCase(unittest.TestCase):
             for target, name, value in (
                 (mod, "CELLS_DIR", self.cells_dir),
                 (mod, "load_manifest", lambda path: manifest),
-                (mod, "find_klt", lambda: KLT),
+                (mod, "require_klt", lambda: (KLT, {"klt_required_commands": []})),
                 (mod, "klt_version", lambda klt: "test"),
-                (mod, "check_klt_capabilities", lambda klt, pin: None),
                 (mod, "find_klayout_python", lambda: PYTHON),
-                (
-                    mod.toolchain_pin,
-                    "load_toolchain_pin",
-                    lambda: {"klt_required_commands": []},
-                ),
                 (subprocess, "run", recorder),
                 (sys, "argv", ["runner.py", "--regen", "--check"]),
                 *((mod, name, value) for name, value in stubs.items()),

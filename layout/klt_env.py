@@ -21,7 +21,10 @@ edit.
 `check_klt_capabilities` here is a thin, `ToolingError`-raising wrapper
 around `toolchain_pin.klt_capability_error` -- the probe itself already
 lived in `toolchain_pin.py`, shared by both runners; this only adds the
-`ToolingError`/exit-1 discipline both runners use around it.
+`ToolingError`/exit-1 discipline both runners use around it. `require_klt`
+(issue #1203) composes pin loading, `find_klt`, and `check_klt_capabilities`
+into the single bootstrap shared by all four `layout/toolchain.json` runners,
+translating pin-load `OSError`/`JSONDecodeError` into `ToolingError`.
 
 The provenance helpers below (`klayout_version`, `git`, `sha256`,
 `load_manifest`, `record_id`) are here for the same reason: they were
@@ -77,7 +80,9 @@ that one edit now reaches all five runners.
 manifests' "byte-reproducible" claim: every other check reads the
 *committed* GDS bytes, so a generator that drifted would leave them all
 green. They live here for the same reason as the probing above -- both
-runners' manifests make the same claim and must assert it the same way.
+runners' manifests make the same claim and must assert it the same way;
+`run_verify_generators` (issue #1203) owns the CLI handler both runners wrap
+around them.
 
 `run_generator_once` (issue #1087) is `--regen`'s generator launch. The
 `adc-top` generators write several cells per run and take no cell name, so
@@ -144,6 +149,29 @@ def check_klt_capabilities(klt: str, pin: dict) -> None:
     problem = toolchain_pin.klt_capability_error(klt, pin)
     if problem:
         raise ToolingError(problem)
+
+
+def require_klt(pin_path: str | None = None) -> tuple[str, dict]:
+    """Load `layout/toolchain.json`, locate `klt`, and verify its capabilities.
+
+    Wraps `(OSError, json.JSONDecodeError)` from `toolchain_pin.load_toolchain_pin`
+    into `ToolingError` so every caller reports a missing or malformed pin under
+    its exit-1 tooling discipline rather than leaking an unhandled traceback.
+    """
+    target = (
+        toolchain_pin.TOOLCHAIN_PIN_PATH if pin_path is None else os.fspath(pin_path)
+    )
+    try:
+        pin = (
+            toolchain_pin.load_toolchain_pin()
+            if pin_path is None
+            else toolchain_pin.load_toolchain_pin(target)
+        )
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ToolingError(f"cannot read toolchain pin {target}: {exc}") from exc
+    klt = find_klt()
+    check_klt_capabilities(klt, pin)
+    return klt, pin
 
 
 def find_klayout_python() -> str:
@@ -951,6 +979,20 @@ def verify_generators(cells, cells_dir: str, python: str) -> None:
                     "diff, or fix the generator."
                 )
         print(f"  {name}: {generator} reproduces {gds} byte-for-byte")
+
+
+def run_verify_generators(entries, cells_dir: str) -> int:
+    """Run `--verify-generators` over `entries` and return `EXIT_OK`."""
+    cells = control_cells(entries)
+    if not cells:
+        raise ToolingError("no control cells found in the manifest")
+    print("verifying control-cell generators:")
+    verify_generators(cells, cells_dir, find_klayout_python())
+    print(
+        "--verify-generators: every control cell reproduces its "
+        "committed GDS"
+    )
+    return EXIT_OK
 
 
 def run_generator_once(

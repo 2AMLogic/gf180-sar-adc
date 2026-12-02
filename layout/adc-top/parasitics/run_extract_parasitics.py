@@ -124,24 +124,21 @@ ADC_TOP_DIR = os.path.abspath(os.path.join(HERE, os.pardir))
 LAYOUT_DIR = os.path.abspath(os.path.join(ADC_TOP_DIR, os.pardir))
 REPO_ROOT = os.path.abspath(os.path.join(LAYOUT_DIR, os.pardir))
 
-# toolchain_pin.py lives in layout/ and is the single implementation of the
-# capability check both other runners import; parasitic extraction is the same
-# toolchain fact, so it imports the same module rather than re-deriving it.
+# klt_env.py lives in layout/ and owns the capability-checked `klt` bootstrap
+# (`require_klt`) and provenance helpers shared across the layout/ runners.
 sys.path.insert(0, LAYOUT_DIR)
 sys.path.insert(0, HERE)
 import remediate_extracted  # noqa: E402  (same directory; import-only)
-import toolchain_pin  # noqa: E402
 from klt_env import (  # noqa: E402  (import follows the sys.path setup above)
     EXIT_MISMATCH,
     EXIT_OK,
     EXIT_TOOLING,
     ToolingError,
-    check_klt_capabilities,
-    find_klt,
     git,
     klt_version,
     load_manifest,
     record_id,
+    require_klt,
     reserve_record_slot,
     resolve_pdk,
     sha256,
@@ -152,16 +149,6 @@ MANIFEST_PATH = os.path.join(HERE, "cells.json")
 RECORDS_DIR = os.path.join(HERE, "records")
 REPORTS_DIR = os.path.join(HERE, "reports")
 DECK = "gf180mcu"
-
-
-def _require_klt() -> str:
-    """`find_klt()` + `check_klt_capabilities()` -- the same two `klt_env`
-    calls `layout/drc/run_drc.py` and `layout/lvs/run_lvs.py` make inline,
-    wrapped here only because this runner calls them twice (`run()` and
-    `regen_manifest()`)."""
-    klt = find_klt()
-    check_klt_capabilities(klt, toolchain_pin.load_toolchain_pin())
-    return klt
 
 
 def extract_block(
@@ -492,13 +479,9 @@ def _record_lines(
 
 def run(check_only: bool) -> int:
     try:
-        klt = _require_klt()
+        klt, pin = require_klt()
         manifest = load_manifest(MANIFEST_PATH)
-        try:
-            pin = toolchain_pin.load_toolchain_pin()
-            manifest["_pin_commit"] = pin.get("klt_last_verified_commit", "unknown")
-        except (OSError, json.JSONDecodeError):
-            manifest["_pin_commit"] = "unknown"
+        manifest["_pin_commit"] = pin.get("klt_last_verified_commit", "unknown")
 
         pdk = resolve_pdk(klt)
 
@@ -554,7 +537,7 @@ def run(check_only: bool) -> int:
 def regen_manifest() -> int:
     """Rewrite cells.json's asserted counts + GDS hashes from a live run."""
     try:
-        klt = _require_klt()
+        klt, _pin = require_klt()
         manifest = load_manifest(MANIFEST_PATH)
         pdk = resolve_pdk(klt)
         with tempfile.TemporaryDirectory(prefix="para-regen-") as stage:
