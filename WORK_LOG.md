@@ -10,6 +10,8 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 
 ### 2026-12-02
 
+- **PR #1244**: fix(erc): render record observations from case results instead of template prose
+- **Issue #1239** (closed): Remove hardcoded passing verdicts from generated ERC records
 - **PR #1237**: docs: trim the gate-netlist test header to the checks table and a §8 pointer
 - **Issue #1233** (closed): Trim the duplicate toolchain guide from the SAR gate-netlist test header
 - **PR #1232**: docs: restate sequencer rung-1 rationale per DR-0052 and re-mint dependent evidence
