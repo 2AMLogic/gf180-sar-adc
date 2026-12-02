@@ -1,109 +1,29 @@
 #!/usr/bin/env python3
-"""Environment probing shared by the `layout/` evidence runners.
+"""Environment probing and record plumbing shared by the `layout/` evidence
+runners (`layout/{drc,erc,lvs,power}/run_*.py`).
 
-`layout/drc/run_drc.py` and `layout/lvs/run_lvs.py` each need to locate the
-`klt` (2AMLogic/klayout-tools) binary, verify it against this repo's
-toolchain pin, and -- only for `--regen` -- locate a Python interpreter with
-the pip `klayout` package. This module is the single implementation of that
-probing, imported by **both** runners, so a `klt`/interpreter problem is
-diagnosed and reported identically regardless of which runner hit it first.
+One implementation of what the runners would otherwise fork, so an
+environment problem is diagnosed identically whichever runner hits it
+first and a recorded number means the same thing in every record -- a copy
+in one runner is a claim about that runner only. Each helper's contract
+lives beside its implementation.
 
-Why it lives here and not in either runner: `find_klt`/`find_klayout_python`
-are environment facts, not a DRC fact or an LVS fact, and a copy in one
-runner is a claim about that runner only -- exactly the argument
-`toolchain_pin.py` (beside this file) already makes for the capability
-probe itself. Before this module existed, both runners carried
-byte-identical copies of `ToolingError`, the exit-code constants, and these
-two functions, admitted in their own docstrings as forks of each other; one
-implementation is what keeps them from silently drifting apart on the next
-edit.
+Two ways of accepting a `klt` (2AMLogic/klayout-tools) install, kept
+distinct because a record must say which one vouched for its build: the
+DRC and LVS runners identify it **by capability** (`require_klt` loads
+`layout/toolchain.json` and `check_klt_capabilities` refuses a build
+lacking any pinned `klt_required_commands`), while the ERC and power
+runners identify it **by pinned-build identity** (`klt_identity` reads
+`klt version --format json` and `resolve_klt` refuses any build that is
+not the pinned commit). `toolchain_record` and `pinned_toolchain_record`
+build the provenance dict each kind of record is stamped with.
 
-`check_klt_capabilities` here is a thin, `ToolingError`-raising wrapper
-around `toolchain_pin.klt_capability_error` -- the probe itself already
-lived in `toolchain_pin.py`, shared by both runners; this only adds the
-`ToolingError`/exit-1 discipline both runners use around it. `require_klt`
-(issue #1203) composes pin loading, `find_klt`, and `check_klt_capabilities`
-into the single bootstrap shared by all four `layout/toolchain.json` runners,
-translating pin-load `OSError`/`JSONDecodeError` into `ToolingError`.
-
-The provenance helpers below (`klayout_version`, `git`, `sha256`,
-`load_manifest`, `record_id`) are here for the same reason: they were
-byte-identical copies in both runners, and they decide what a recorded
-number *means* -- which interpreter's `klayout` package was stamped, which
-commit the record claims, which bytes were hashed, how a record is named.
-Two forks of that would let one runner's evidence drift from the other's
-under the same repo state. `git` and `record_id` take the repo root as a
-parameter rather than deriving it here: this file sits one directory nearer
-the repo root than either runner (`layout/klt_env.py` vs
-`layout/{drc,lvs}/run_*.py`), and each runner already computes `REPO_ROOT`
-correctly for its own location.
-
-`reserve_record_slot` is the same pattern one level further down: both
-runners' `write_record()` carried a byte-identical append-only guard (refuse
-to overwrite an existing `<rec_id>` report directory or record file, then
-create the fresh report directory). It takes `reports_dir`/`records_dir` as
-parameters for the same reason `git`/`record_id` take `repo_root`.
-
-`write_record_text`, `author_line` and `report_runner_parser` finish the
-same job for the record-minting plumbing that was still forked across all
-four of `layout/{drc,erc,lvs,power}/run_*.py` (issue #795): the bytes a
-record is written as, what its **Author** line claims about itself, and the
-CLI the two `klt`-report runners share. The Author line is the one that had
-already drifted -- `run_erc.py`/`run_power.py` learned to stamp the issue a
-run was minted for while `run_drc.py`/`run_lvs.py` kept hard-coding the
-issue that stood their flow up -- which is exactly the drift this module
-exists to prevent.
-
-`toolchain_record`, `pinned_toolchain_record` and `write_case_reports`
-(issue #1129) are what #795 left in the runners. The first two build the
-provenance dict a record's `toolchain.json` is written from -- eight fields
-for DRC/LVS, whose `klt` is identified by capability; nine or ten for
-ERC/power, whose `klt` is identified by pinned build -- and had been two
-inline copies there, already drifted on one key. The third is the loop
-between `reserve_record_slot` and `write_record_text` that writes each
-case's report, which all four runners open-coded. All three are for a run
-that mints a record only.
-
-`toolchain_section`, `case_failures_section` and `timestamp_line`
-(issue #1186) are what #1129 left in the runners: the Markdown that
-*displays* the records those helpers build. Four verbatim copies of the
-`## Toolchain` table, three of the `## Failures` loop, and five of the
-`- **Timestamp**` line -- each the only reason its runner imported `time`.
-Same issue closed the one thing `write_record_text` still left open: it
-wrote with `"w"` and trusted `reserve_record_slot`'s `os.path.exists`
-check, a check-then-write window it now shuts with an exclusive `"x"`
-open, the way `design/sar-logic/flow/flow_env.py` did for its records
-(#1148). The emitted bytes of every record are unchanged; what changes is
-that one edit now reaches all five runners.
-
-`control_cells`/`verify_generators` (issue #821) are the check behind the
-manifests' "byte-reproducible" claim: every other check reads the
-*committed* GDS bytes, so a generator that drifted would leave them all
-green. They live here for the same reason as the probing above -- both
-runners' manifests make the same claim and must assert it the same way;
-`run_verify_generators` (issue #1203) owns the CLI handler both runners wrap
-around them.
-
-`run_generator_once` (issue #1087) is `--regen`'s generator launch. The
-`adc-top` generators write several cells per run and take no cell name, so
-both runners' per-entry traversal was relaunching the identical command
-for every cell a script had already written. One implementation is what
-keeps the two traversals in agreement about what they skip.
-
-`verify_layout_digest`, `verify_committed_reports` and `prepare_report_run`
-(issue #1211) are what #1129/#1186/#1203 left in the ERC/power pair. Those
-two runners identify their `klt` by pinned build rather than by capability,
-so #1203's `require_klt` bootstrap is not theirs; what they did share, as
-two open-coded copies each, was everything around it: the pre-run
-layout-digest gate (a GDS `cases.json` no longer describes must not get a
-record minted against it), the `--verify` loop (banner, committed GDS
-digest, one `[ok]`/`[FAIL]` line per case, the failure count on stderr),
-and the pre-loop `main()` setup that #1007's `--check` record-probe guard
-lived in. Both take the runner-specific half as a parameter -- the pinned
-fields, pin path and remediation hint of each runner's `resolve_klt`, the
-report each `--verify` asserts -- because those genuinely differ between
-ERC and power; the stdout, stderr, exit codes and messages do not, and one
-implementation is what keeps them from drifting apart.
+The evidence-record helpers decide what a recorded number *means* -- which
+build was stamped, which commit the record claims, which bytes were
+hashed, how a record is named -- and keep `layout/` evidence append-only
+by refusing to overwrite an existing record slot. The generator and
+`--verify` helpers back the manifests' "byte-reproducible" claim and check
+a record against the committed GDS.
 
 This module is import-only -- it runs no tool at import time and has no
 side effects, so `python3 -m compileall layout` (this repo's CI) covers it
