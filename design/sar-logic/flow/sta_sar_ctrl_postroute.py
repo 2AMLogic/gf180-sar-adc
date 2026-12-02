@@ -138,6 +138,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as _dt
+import functools
 import json
 import sys
 from pathlib import Path
@@ -166,7 +167,8 @@ from flow_env import (  # noqa: E402
     git,
     klt_version,
     record_id,
-    run_klt_json,
+    run_klt_request,
+    run_sta_corner_sweep,
     sta_request,
     verdict_table,
     working_tree_dirty,
@@ -196,14 +198,14 @@ def build_sta_request(corner: str) -> dict:
 
 def run_sta(pdk: Pdk, request: dict, request_path: Path) -> dict:
     """Invoke `klt sta` for one corner, returning the parsed response.
-    `run_klt_json` sets PDK_ROOT/PDK in the subprocess environment (same
-    rationale as `sta_sar_ctrl.py`'s `run_pnr`)."""
-    request_path.write_text(json.dumps(request, indent=2) + "\n")
-    return run_klt_json(
+    `run_klt_request` -> `run_klt_json` sets PDK_ROOT/PDK in the subprocess
+    environment (same rationale as `sta_sar_ctrl.py`'s `run_pnr`)."""
+    return run_klt_request(
         REPO_ROOT,
         pdk,
-        ["sta", str(request_path)],
-        error_cls=StaError,
+        "sta",
+        request,
+        request_path,
         label=f"klt sta (corner {request['pdk']['corner']})",
     )
 
@@ -392,10 +394,9 @@ def run_multicorner_mode(*, pdk: Pdk, rid: str, when, write_record: bool) -> int
     request_path = REPORTS_DIR / f"{rid}.{LIB_TAG}.sta_{TARGET}_multicorner.sta_request.json"
     response_path = REPORTS_DIR / f"{rid}.{LIB_TAG}.sta_{TARGET}_multicorner.sta_response.json"
     request = build_multicorner_request(REPORTS_DIR)
-    request_path.write_text(json.dumps(request, indent=2) + "\n")
     try:
-        response = run_klt_json(
-            REPO_ROOT, pdk, ["sta", str(request_path)], error_cls=StaError, label="klt sta (pdk.corners)"
+        response = run_klt_request(
+            REPO_ROOT, pdk, "sta", request, request_path, label="klt sta (pdk.corners)"
         )
     except StaError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
@@ -465,60 +466,22 @@ def main() -> int:
 
         return sta_postroute_spef.run_spef_mode(pdk=pdk, rid=rid, when=when, write_record=not args.no_record)
 
-    results: list[CornerResult] = []
-    for corner, desc in CORNERS:
-        request = build_sta_request(corner)
-        request_path = REPORTS_DIR / f"{rid}.{LIB_TAG}.sta_{TARGET}_{corner}.sta_request.json"
-        response_path = REPORTS_DIR / f"{rid}.{LIB_TAG}.sta_{TARGET}_{corner}.sta_response.json"
-        print(f"STA (post-route, routed DEF): corner {corner} ...")
-        try:
-            response = run_sta(pdk, request, request_path)
-        except StaError as exc:
-            print(f"ERROR: {exc}", file=sys.stderr)
-            return 1
-        response_path.write_text(json.dumps(response, indent=2) + "\n")
-        try:
-            result = CornerResult(corner, desc, response)
-        except KeyError as exc:
-            print(f"ERROR: corner {corner}: response missing field {exc}", file=sys.stderr)
-            return 1
-        results.append(result)
-        print(
-            f"  setup {'PASS' if result.setup_pass else 'FAIL'} "
-            f"(worst {result.setup_slack_ns:+.4f} ns, {result.setup_violations} violating endpoints), "
-            f"hold {'PASS' if result.hold_pass else 'FAIL'} "
-            f"(worst {result.hold_slack_ns:+.4f} ns, {result.hold_violations} violating endpoints), "
-            f"Fmax {result.fmax_mhz:.2f} MHz"
-        )
-
-    if not args.no_record:
-        record_path = RECORDS_DIR / f"{rid}.{LIB_TAG}.sta_{TARGET}.md"
-        sha = git(REPO_ROOT, "rev-parse", "HEAD") or "unknown"
-        dirty = working_tree_dirty(REPO_ROOT, OWN_OUTPUT_PREFIXES)
-        try:
-            _write_record(
-                record_path,
-                render_record(
-                    rid=rid,
-                    when=when,
-                    pdk=pdk,
-                    klt_v=klt_version(REPO_ROOT),
-                    results=results,
-                    dirty=dirty,
-                    sha=sha,
-                ),
-            )
-        except FileExistsError as exc:
-            print(f"ERROR: {exc}", file=sys.stderr)
-            return 1
-        print(f"Evidence record written to {record_path}")
-
-    bad = [r for r in results if not (r.setup_pass and r.hold_pass)]
-    if bad:
-        print(f"FAIL at corner(s): {', '.join(r.corner for r in bad)}", file=sys.stderr)
-        return 1
-    print("All corners: setup and hold met (post-route, no extracted SPEF -- see evidence record's Known Limitations).")
-    return 0
+    return run_sta_corner_sweep(
+        repo_root=REPO_ROOT,
+        pdk=pdk,
+        own_prefixes=OWN_OUTPUT_PREFIXES,
+        stage_label="post-route, routed DEF",
+        build_request=build_sta_request,
+        run_corner=run_sta,
+        result_cls=CornerResult,
+        corner_paths=lambda corner: (
+            REPORTS_DIR / f"{rid}.{LIB_TAG}.sta_{TARGET}_{corner}.sta_request.json",
+            REPORTS_DIR / f"{rid}.{LIB_TAG}.sta_{TARGET}_{corner}.sta_response.json",
+        ),
+        render_record=functools.partial(render_record, rid=rid, when=when, pdk=pdk),
+        record_path=None if args.no_record else RECORDS_DIR / f"{rid}.{LIB_TAG}.sta_{TARGET}.md",
+        pass_message="All corners: setup and hold met (post-route, no extracted SPEF -- see evidence record's Known Limitations).",
+    )
 
 
 if __name__ == "__main__":
