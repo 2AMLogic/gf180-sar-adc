@@ -1,6 +1,6 @@
 {
-  "loom_version": "0.20.65",
-  "loom_commit": "38e2d998fb79c038707e053aeff209fd9cd66e5b",
+  "loom_version": "0.20.69",
+  "loom_commit": "c0b8082bb33c2b7b6b0ec485f4501c1d19cc4a19",
   "install_date": "2026-07-29",
   "installed_files": [
     ".claude/agents/loom-architect.md",
@@ -673,9 +673,22 @@
     ".loom/scripts/tests/test-resolve-role-model.sh",
     ".loom/scripts/tests/test-resync-conflict-union-gate.sh",
     ".loom/docs/operator-decision.md",
-    ".loom/scripts/tests/test-guide-work-plan-held-approved-reason.sh"
+    ".loom/scripts/tests/test-guide-work-plan-held-approved-reason.sh",
+    ".loom/scripts/tests/test-builder-tracker-marker-skip.sh",
+    ".loom/scripts/tests/test-ci-result-gate.sh",
+    ".agents/skills/loom-builder-complexity/SKILL.md",
+    ".agents/skills/loom-judge-docs-only-fast-path/SKILL.md",
+    ".agents/skills/loom-resync-pr-upstream-defects/SKILL.md",
+    ".claude/commands/loom/judge-docs-only-fast-path.md",
+    ".claude/commands/loom/resync-pr-upstream-defects.md",
+    ".loom/pricing.json",
+    ".loom/roles/judge-docs-only-fast-path.md",
+    ".loom/roles/resync-pr-upstream-defects.md",
+    ".loom/runtimes/agy.json",
+    ".loom/scripts/tests/test-guide-work-log-provenance.sh",
+    ".loom/scripts/tests/test-resync-pr-upstream-defects.sh"
   ],
-  "last_resync": "2026-12-01",
+  "last_resync": "2026-12-02",
   "loom_source_remote": "https://github.com/2AMLogic/loom.git",
   "requires_daemon": "0.20.62"
 }

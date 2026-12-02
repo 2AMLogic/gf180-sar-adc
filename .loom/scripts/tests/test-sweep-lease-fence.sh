@@ -53,6 +53,15 @@
 #       collision; the exit follows the lease legs (#10027). Which branches
 #       qualify (closed-unmerged tip, no open PR on it, no open linked PR on
 #       the issue) is decided and unit-tested in forge_check_branch.rs.
+#   (w2) #16198: the retained head of a MERGED PR (the daemon's exit-6 answer
+#       carrying the merged PR's number) passes the fence under a valid lease,
+#       and the next increment really pushes over it as a fast-forward.
+#       Controls: a live open PR on the branch (the daemon's exit 0) still
+#       aborts rc 5; a superseding lease from another Builder still stops the
+#       operation (rc 4). As in (w), the classification itself lives in
+#       forge_check_branch.rs (pinned end to end against real git in
+#       loom-daemon/tests/forge_check_branch_cli.rs); the stub daemon here
+#       stands in for it.
 #   (y) missing daemon binary / clap usage error (an old daemon) -> exit 6
 #       BRANCH_PROBE_UNAVAILABLE, not 5 (#10027)
 #   (z) --branch passthrough and default (#10027)
@@ -168,6 +177,17 @@ reset_state() {
 
 run_script() {
     OUT="$("$SCRIPT" "$@" 2>"$STUB_DIR/stderr.log")"
+    RC=$?
+    ERR="$(cat "$STUB_DIR/stderr.log" 2>/dev/null || true)"
+}
+
+# run_script_in <dir> <args...> -- run_script from inside <dir>: the fence's
+# own-push leg reads the CURRENT worktree's `@{u}`, so a scenario about a real
+# repository must stand in it, the way a Builder does.
+run_script_in() {
+    local dir="$1"
+    shift
+    OUT="$(cd "$dir" && "$SCRIPT" "$@" 2>"$STUB_DIR/stderr.log")"
     RC=$?
     ERR="$(cat "$STUB_DIR/stderr.log" 2>/dev/null || true)"
 }
@@ -567,6 +587,86 @@ assert_contains "$(cat "$STUB_DIR/check-branch-args.log")" "--closed-pr-head" "(
 echo "$LEASE_PEER" > "$STUB_DIR/comments.json"
 LOOM_LEASE_FENCE_NOW="$NOW_EPOCH" run_script check 6309 --host studio-host
 assert_eq "4" "$RC" "(w) closed PR's preserved head + superseding peer lease -> exit 4 (the lease verdict decides)"
+
+# --- (w2) #16198: the retained head of a MERGED PR passes the fence ----------
+# The klayout-tools#7986 shape, as a real throwaway repository: PR #7900
+# merged, `feature/issue-6309` retained on origin at the merged head, the
+# default branch advanced -- so the Builder's next increment is an ordinary
+# fast-forward over that tip. Before #16198 the daemon still answered `0` for
+# such a tip and every fence on the issue aborted rc 5. `loom-daemon forge
+# check-branch --closed-pr-head` now classifies it as a dead head (exit 6, the
+# merged PR's number on stdout); that classification is decided in
+# forge_check_branch.rs and pinned end to end against real git in
+# loom-daemon/tests/forge_check_branch_cli.rs. Here the stub daemon stands in
+# for it: the fence must let the push through under a valid lease, and must
+# still be stopped by everything that is NOT "the branch is dead".
+RETAINED="$STUB_DIR/retained-merged"
+git init -q -b main --bare "$RETAINED.git"
+git init -q -b main "$RETAINED"
+(
+    cd "$RETAINED" || exit 1
+    git config user.email t@t
+    git config user.name t
+    git config commit.gpgsign false
+    git commit --allow-empty -q -m init
+    git remote add origin "$RETAINED.git"
+    git push -q origin main
+    # PR #7900's head; the branch is retained on origin after the merge.
+    git checkout -q -b feature/issue-6309
+    echo "first increment" > first.txt
+    git add -A
+    git commit -q -m "feat: first increment"
+    git push -q origin feature/issue-6309
+    # The PR merges, and the default branch moves on.
+    git checkout -q main
+    git merge -q --no-ff -m "Merge pull request #7900 from example/feature/issue-6309" feature/issue-6309
+    echo "next increment" > next.txt
+    git add -A
+    git commit -q -m "feat: the next increment"
+    git push -q origin main
+)
+# The fixture is what it claims: the merged head is the retained tip, and it
+# is on the default branch.
+MERGED_HEAD="$(git -C "$RETAINED" rev-parse feature/issue-6309)"
+RETAINED_TIP="$(git -C "$RETAINED" ls-remote --heads origin feature/issue-6309)"
+assert_eq "$MERGED_HEAD" "${RETAINED_TIP%%[[:space:]]*}" "(w2) fixture: the merged head is retained on origin"
+assert_true "$(git -C "$RETAINED" merge-base --is-ancestor "$MERGED_HEAD" origin/main && echo true || echo false)" "(w2) fixture: the retained head is an ancestor of the default branch"
+
+reset_state
+echo "6" > "$STUB_DIR/check-branch-rc"
+echo "7900" > "$STUB_DIR/check-branch-stdout"
+echo "$LEASE_OWN" > "$STUB_DIR/comments.json"
+LOOM_LEASE_FENCE_NOW="$NOW_EPOCH" run_script_in "$RETAINED" check 6309 --host studio-host
+assert_eq "0" "$RC" "(w2) merged PR's retained head + own fresh lease -> exit 0 (the push may proceed)"
+assert_contains "$ERR" "BRANCH OK: 7900" "(w2) stderr relays the daemon's merged-head answer"
+assert_contains "$ERR" "lease fence OK" "(w2) the lease verdict that lets the push through is printed"
+assert_contains "$ERR" "branch-exit=0 (feature/issue-6309) lease-exit=0" "(w2) the summary line reports both verdicts (a merged head is not a collision)"
+
+# Control: a LIVE open PR on the branch is the daemon's exit 0 -- still rc 5,
+# with the lease verdict reported alongside (#10027).
+echo "0" > "$STUB_DIR/check-branch-rc"
+echo "2026-09-29T03:48:22+00:00" > "$STUB_DIR/check-branch-stdout"
+LOOM_LEASE_FENCE_NOW="$NOW_EPOCH" run_script_in "$RETAINED" check 6309 --host studio-host
+assert_eq "5" "$RC" "(w2) control: a live open PR on the branch -> exit 5 (ABORT BRANCH_COLLISION)"
+assert_contains "$ERR" "BRANCH_COLLISION" "(w2) control: stderr names the collision"
+assert_contains "$ERR" "lease fence OK" "(w2) control: the lease verdict is still reported"
+
+# Control: a superseding lease from another Builder still stops the operation
+# although the branch is dead -- the branch leg never suppresses the lease
+# legs (#10027).
+echo "6" > "$STUB_DIR/check-branch-rc"
+echo "7900" > "$STUB_DIR/check-branch-stdout"
+echo "$LEASE_PEER" > "$STUB_DIR/comments.json"
+LOOM_LEASE_FENCE_NOW="$NOW_EPOCH" run_script_in "$RETAINED" check 6309 --host studio-host
+assert_eq "4" "$RC" "(w2) control: merged PR's retained head + superseding peer lease -> exit 4 (the lease verdict decides)"
+assert_contains "$ERR" "ABORT: SUPERSEDED" "(w2) control: stderr names the superseding lease"
+assert_contains "$ERR" "BRANCH OK: 7900" "(w2) control: the dead-head verdict is still printed"
+
+# ...and the push the fence gates really is an ordinary fast-forward: the
+# next increment lands on the retained branch with no --force.
+NEXT_HEAD="$(git -C "$RETAINED" rev-parse main)"
+git -C "$RETAINED" push -q origin "main:refs/heads/feature/issue-6309"
+assert_eq "$NEXT_HEAD" "$(git -C "$RETAINED" ls-remote --heads origin feature/issue-6309 | cut -f1)" "(w2) the next increment lands on the retained branch without --force"
 
 # --- (y) #10027: daemon cannot answer at all -> exit 6, not 5 ----------------
 reset_state
