@@ -638,12 +638,15 @@ a_dac dgp gp sarl_dac
 *
 * Fidelity (DR-0010): everything here is transistor level. The
 * sequencer and the output register stay at rung 1 (ideal XSPICE
-* primitives) because the open gf180mcu PDK ships no 3.3 V standard-
-* cell library -- the gap DR-0010 names as an open precondition of
-* rung 3. The T-gate DRIVERS are transistor level even so: they are
-* custom cells placed with the CDAC (design/sar-logic/README.md), not
-* standard cells, so the library gap does not apply to them, and they
-* are the dominant digital load in a SAR ADC.
+* primitives) because no 3.3 V standard-cell library has been shown
+* usable for sar_ctrl -- area, power, timing, cell coverage and
+* retarget cost are unmeasured, and nothing here is re-targeted
+* (DR-0052 Decision 3; DR-0010 named the library question as an open
+* precondition of rung 3). The T-gate DRIVERS are transistor level
+* even so: they are custom cells placed with the CDAC
+* (design/sar-logic/README.md), not standard cells, so the library
+* question does not apply to them, and they are the dominant digital
+* load in a SAR ADC.
 * ==================================================================
 
 * --- ADC-TOP-NETLIST-BEGIN (verbatim-copied into every testbench) ---

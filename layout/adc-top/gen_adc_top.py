@@ -199,11 +199,12 @@ SUBSTRATE_TIE_NET = "vss"
 ANALOG_DIGITAL_GAP = 20000
 #: Reserved footprint for the SAR-logic sequencer. It is NOT drawn: DR-0010
 #: records that the sequencer and output register stay at rung 1 (ideal
-#: XSPICE primitives) because the open gf180mcu PDK ships no 3.3 V
-#: standard-cell library, so there is no transistor-level netlist to place
-#: and no cells to place it from. Reserving and ringing the area is what
-#: this layout can honestly do about DR-0008's isolation requirement; see
-#: README.md.
+#: XSPICE primitives). The reason that stands (DR-0052 Decision 3) is that
+#: no 3.3 V standard-cell library has been shown usable for `sar_ctrl`
+#: (area, power, timing, cell coverage and retarget cost are unmeasured;
+#: nothing is re-targeted), so there is no transistor-level netlist to
+#: place. Reserving and ringing the area is what this layout can honestly
+#: do about DR-0008's isolation requirement; see README.md.
 SAR_RESERVED_W = 120000
 SAR_RESERVED_H = 40000
 
