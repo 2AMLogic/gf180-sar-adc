@@ -93,6 +93,24 @@ COMPARATOR_LOAD_PINS = {
 }
 
 
+_PATH_BEFORE: list[str] = []
+core_tb = None  # `gen_extracted_core_tb`, imported once by `setUpModule`
+
+
+def setUpModule():
+    """Put the parasitics and harness directories on the search path once for
+    every in-process import below, and hand the original path back afterwards
+    so the suite leaves no trace in a shared process."""
+    global core_tb  # noqa: PLW0603
+    _PATH_BEFORE[:] = sys.path
+    unittest.addModuleCleanup(lambda: sys.path.__setitem__(slice(None), _PATH_BEFORE))
+    sys.path.insert(0, str(REPO / "sim"))
+    sys.path.insert(0, str(PARASITICS_DIR))
+    import gen_extracted_core_tb  # noqa: PLC0415  (path-dependent import)
+
+    core_tb = gen_extracted_core_tb
+
+
 class ExtractedDecksCurrentTests(unittest.TestCase):
     """Anti-drift check: each generator's `--check` must exit 0 against the
     committed deck it targets. Regenerate (no flags) and diff, not just
@@ -143,22 +161,13 @@ class ComparatorLoadPinWiringTests(unittest.TestCase):
     simulated."""
 
     @staticmethod
-    def _core():
-        sys.path.insert(0, str(PARASITICS_DIR))
-        import gen_extracted_core_tb  # noqa: PLC0415  (path-dependent import)
-
-        return gen_extracted_core_tb
-
-    @staticmethod
     def _harness():
-        sys.path.insert(0, str(REPO / "sim"))
         from harness import corners, pdk  # noqa: PLC0415  (path-dependent import)
 
         return corners, pdk
 
     @staticmethod
     def _smoke_verifier():
-        sys.path.insert(0, str(PARASITICS_DIR))
         import verify_extracted_core_conversion  # noqa: PLC0415  (path-dependent)
 
         return verify_extracted_core_conversion
@@ -201,7 +210,7 @@ class ComparatorLoadPinWiringTests(unittest.TestCase):
 
     def test_every_spelling_lands_on_its_own_dedicated_net(self):
         """The dotted spellings map to the same nets the underscored ones do."""
-        core = self._core()
+        core = core_tb
         for pin, net in COMPARATOR_LOAD_PINS.items():
             with self.subTest(pin=pin):
                 self.assertEqual(core._wire_pin(pin, "t9"), f"t9_{net}")
@@ -209,7 +218,7 @@ class ComparatorLoadPinWiringTests(unittest.TestCase):
     def test_unknown_comparator_pin_still_raises(self):
         """The branch stays an exact match: a near-miss falls through to the
         refuse-to-guess `ValueError` instead of being caught by it."""
-        core = self._core()
+        core = core_tb
         for pin in ("XCMP_pom", "XCMP.pom"):
             with self.subTest(pin=pin):
                 with self.assertRaises(ValueError):
@@ -218,7 +227,7 @@ class ComparatorLoadPinWiringTests(unittest.TestCase):
     def test_library_and_core_composes_the_committed_adc_block(self):
         """`gen_extracted_core_tb.library_and_core("ADC_BLOCK")` -- the deck
         behind that generator's own `--top ADC_BLOCK`."""
-        text, _pins = self._core().library_and_core("ADC_BLOCK")
+        text, _pins = core_tb.library_and_core("ADC_BLOCK")
         self.assert_load_pins_wired(text)
 
     def test_conversion_smoke_deck_composes_the_committed_adc_block(self):
@@ -254,21 +263,13 @@ class DerivedSaveSetTests(unittest.TestCase):
     keep the two save lists agreeing and keep the private copy gone."""
 
     @staticmethod
-    def _core():
-        sys.path.insert(0, str(PARASITICS_DIR))
-        import gen_extracted_core_tb  # noqa: PLC0415  (path-dependent import)
-
-        return gen_extracted_core_tb
-
-    @staticmethod
     def _harness():
-        sys.path.insert(0, str(REPO / "sim"))
         from harness import runner, testbench  # noqa: PLC0415  (path-dependent import)
 
         return runner, testbench
 
     def test_single_node_refs_are_derived(self):
-        core = self._core()
+        core = core_tb
         self.assertEqual(
             core.measured_vectors(
                 {
@@ -280,7 +281,7 @@ class DerivedSaveSetTests(unittest.TestCase):
         )
 
     def test_differential_and_par_refs_raise(self):
-        core = self._core()
+        core = core_tb
         for text in (
             "meas tran d MAX v(topp,topn)",
             "meas tran d MAX v(12,ref)",
@@ -297,7 +298,7 @@ class DerivedSaveSetTests(unittest.TestCase):
         recognised reference, `v(12)` dropped out of the derived `.save` set
         without a word and the deck failed at run time on "no such vector"
         (issue #1027)."""
-        core = self._core()
+        core = core_tb
         manifest = {
             "analyses": [
                 "tran 1n 1u",
@@ -317,7 +318,7 @@ class DerivedSaveSetTests(unittest.TestCase):
         `i(...)`, keeps first-seen order, and raises `UnsupportedSaveList` --
         but they must not disagree about WHICH node voltages a manifest reads,
         nor about refusing a differential one (issue #1027)."""
-        core = self._core()
+        core = core_tb
         runner, testbench = self._harness()
 
         def both(form):
@@ -350,7 +351,7 @@ class DerivedSaveSetTests(unittest.TestCase):
         `test_probes_call_the_shared_helper_and_define_no_private_copy`
         records from #954 -- so any regex this module defines that recognises
         a single-node `v(...)` fails here, whatever it is called."""
-        core = self._core()
+        core = core_tb
         runner, _ = self._harness()
         # Distinct compiled patterns compare equal when their source and flags match.
         private = sorted(
@@ -369,7 +370,7 @@ class DerivedSaveSetTests(unittest.TestCase):
 
     def test_generator_derives_saved_voltages_with_the_harness_matcher(self):
         """A cached re.compile() can give a private definition the shared identity."""
-        core = self._core()
+        core = core_tb
         runner, _ = self._harness()
         manifest = {"analyses": ["meas tran m MAX v(out)-v(ref)"]}
         with patch.object(runner, "NODE_REF_RE", re.compile(r"v\((ref)\)")):
@@ -379,7 +380,7 @@ class DerivedSaveSetTests(unittest.TestCase):
         """The committed `.save` line of each deck that carries one must name
         exactly the vectors that deck's own manifest reads -- the derivation
         actually reaching the committed artefact, not just the function."""
-        core = self._core()
+        core = core_tb
         pairs = {
             "dr0014_sampling": (
                 "sim/dr0014-sampling/testbench-extracted/tb.json",
@@ -418,15 +419,8 @@ class SharedMeasHelperTests(unittest.TestCase):
     recorded PVT campaigns' numbers meant. Stdlib-only: no ngspice, no PDK,
     so it runs on the PDK-free CI path."""
 
-    @staticmethod
-    def _core():
-        sys.path.insert(0, str(PARASITICS_DIR))
-        import gen_extracted_core_tb  # noqa: PLC0415  (path-dependent import)
-
-        return gen_extracted_core_tb
-
     def test_parses_the_forms_ngspice_actually_prints(self):
-        meas = self._core().meas
+        meas = core_tb.meas
         for text, name, want in (
             ("elo = 1.5", "elo", 1.5),
             ("elo=1.5", "elo", 1.5),  # no surrounding whitespace
@@ -443,7 +437,7 @@ class SharedMeasHelperTests(unittest.TestCase):
         propagate the `nan` through their arithmetic and report it as a
         failed point -- they do not catch an exception, so returning `nan`
         rather than raising is load-bearing."""
-        value = self._core().meas("nothing here", "elo")
+        value = core_tb.meas("nothing here", "elo")
         self.assertNotEqual(value, value)  # nan != nan
 
     def test_name_must_start_on_a_word_boundary(self):
@@ -451,7 +445,7 @@ class SharedMeasHelperTests(unittest.TestCase):
         `probe_comparator_load_short.py` scrapes single-character-suffixed
         names (`d0`..`dN`, `p0`.., `n0`..) out of a log that also carries
         node names containing them, so this is not hypothetical."""
-        value = self._core().meas("xelo = 9.0", "elo")
+        value = core_tb.meas("xelo = 9.0", "elo")
         self.assertNotEqual(value, value)  # nan != nan
 
     def test_probes_call_the_shared_helper_and_define_no_private_copy(self):
@@ -520,8 +514,6 @@ class ExtractedRegenerationDeckTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        sys.path.insert(0, str(PARASITICS_DIR))
-        sys.path.insert(0, str(REPO / "sim"))
         import measure_extracted_regeneration  # noqa: PLC0415  (path-dependent import)
         from harness import corners, pdk  # noqa: PLC0415  (path-dependent import)
 
@@ -626,7 +618,6 @@ class ExtractedTimingBudgetModuleTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        sys.path.insert(0, str(PARASITICS_DIR))
         import gen_extracted_timing_budget_tb  # noqa: PLC0415  (path-dependent import)
 
         cls.tb = gen_extracted_timing_budget_tb
@@ -689,15 +680,8 @@ class SharedEmitHelperTests(unittest.TestCase):
     Stdlib-only (`tempfile`, no ngspice, no PDK), so it runs on the PDK-free
     CI path with the rest of this file."""
 
-    @staticmethod
-    def _core():
-        sys.path.insert(0, str(PARASITICS_DIR))
-        import gen_extracted_core_tb  # noqa: PLC0415  (path-dependent import)
-
-        return gen_extracted_core_tb
-
     def setUp(self):
-        self.emit = self._core().emit_generated
+        self.emit = core_tb.emit_generated
         self.tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.tmp, True)
         # A not-yet-created parent, so the write path's mkdir is exercised.
@@ -763,7 +747,7 @@ class SharedEmitHelperTests(unittest.TestCase):
         """The generators' own messages named the deck repo-relatively; the
         absolute-path fallback exists only for a path outside the repo (the
         tmpdirs above would otherwise raise instead of printing)."""
-        core = self._core()
+        core = core_tb
         deck_rel = GENERATORS["timing_budget"][1]
         self.assertEqual(core._repo_rel(REPO / deck_rel), deck_rel)
         self.assertEqual(core._repo_rel(self.out), str(self.out))
@@ -828,13 +812,6 @@ class SharedShadowReferenceTests(unittest.TestCase):
     )
 
     @staticmethod
-    def _core():
-        sys.path.insert(0, str(PARASITICS_DIR))
-        import gen_extracted_core_tb  # noqa: PLC0415  (path-dependent import)
-
-        return gen_extracted_core_tb
-
-    @staticmethod
     def _spice(lines) -> list[str]:
         return [ln for ln in lines if ln.strip() and not ln.startswith("*")]
 
@@ -849,7 +826,7 @@ class SharedShadowReferenceTests(unittest.TestCase):
 
             return emit
 
-        core = self._core()
+        core = core_tb
         for name in self.SOURCES:
             with self.subTest(source=name), patch.object(
                 core.gtop, name, sentinel(name)
@@ -862,7 +839,7 @@ class SharedShadowReferenceTests(unittest.TestCase):
         lines are exactly the five B-sources `_core()` emits, comments aside.
         Only then are the extracted core and the schematic core measured
         against the same reference."""
-        core = self._core()
+        core = core_tb
         for tag in ("se", "ex"):
             with self.subTest(tag=tag):
                 core_text = "\n".join(core.gtop._core(tag, "{vdd_val}")) + "\n"
@@ -942,13 +919,6 @@ class SharedLibraryAndCoreTests(unittest.TestCase):
         "G.emit_generated(",
     )
 
-    @staticmethod
-    def _core():
-        sys.path.insert(0, str(PARASITICS_DIR))
-        import gen_extracted_core_tb  # noqa: PLC0415  (path-dependent import)
-
-        return gen_extracted_core_tb
-
     def test_se_decks_assemble_the_library_through_the_shared_helper(self):
         """A generator that fetches the pins or the library pieces itself has
         re-forked the assembly, whatever order and separators it gives them
@@ -983,7 +953,7 @@ class SharedLibraryAndCoreTests(unittest.TestCase):
         inserted verbatim, single terminating newline included, so its
         library and chain occur once, under the `se` names the manifests
         read."""
-        text, _pins = self._core().library_and_core("ADC_TOP", tag="se")
+        text, _pins = core_tb.library_and_core("ADC_TOP", tag="se")
         for name in self.SE_DECKS:
             with self.subTest(deck=name):
                 deck = (REPO / GENERATORS[name][1]).read_text()
@@ -1049,22 +1019,13 @@ class SharedConversionChainTests(unittest.TestCase):
     )
 
     @staticmethod
-    def _core():
-        sys.path.insert(0, str(PARASITICS_DIR))
-        import gen_extracted_core_tb  # noqa: PLC0415  (path-dependent import)
-
-        return gen_extracted_core_tb
-
-    @staticmethod
     def _harness():
-        sys.path.insert(0, str(REPO / "sim"))
         from harness import corners, pdk  # noqa: PLC0415  (path-dependent import)
 
         return corners, pdk
 
     @staticmethod
     def _scripts():
-        sys.path.insert(0, str(PARASITICS_DIR))
         import measure_extracted_gain_err  # noqa: PLC0415  (path-dependent)
         import probe_gain_err_settling  # noqa: PLC0415  (path-dependent)
         import verify_extracted_core_conversion  # noqa: PLC0415  (path-dependent)
@@ -1122,7 +1083,7 @@ class SharedConversionChainTests(unittest.TestCase):
         is exactly what `library_and_core()` hands the three `se` decks --
         the four pieces, in its order -- and appends the reference only when
         asked, so the `ex` and `se` chains cannot drift apart."""
-        core = self._core()
+        core = core_tb
         for top in ("ADC_TOP", "ADC_BLOCK"):
             text, _pins = core.library_and_core(top, tag="ex")
             chain_lines = self._spice(text.splitlines())
@@ -1141,7 +1102,7 @@ class SharedConversionChainTests(unittest.TestCase):
         whose `adc_cdac_cell` instantiates `mim_cap_2f0` -- ngspice needs the
         definition before the instance -- and the binder must receive the
         caller's `Pdk`, since the alias it binds is a variant property."""
-        core = self._core()
+        core = core_tb
         gtop = core.gtop
         pdk = self._pdk()
         seen: list = []
@@ -1182,7 +1143,7 @@ class SharedConversionChainTests(unittest.TestCase):
         the ideal-shadow sources itself (the comparison contract
         `SharedShadowReferenceTests` pins), so appending the block again
         would double-define `b{tag}dac*` / `b{tag}di` / `b{tag}e`."""
-        core = self._core()
+        core = core_tb
         pdk = self._pdk()
 
         def schematic(**kwargs):
@@ -1204,13 +1165,13 @@ class SharedConversionChainTests(unittest.TestCase):
         """Both gain-error decks used to branch `if core == "schematic"` and
         fall through an `else:` to the extracted core, so a typo in `core`
         silently measured the wrong analog core."""
-        core = self._core()
+        core = core_tb
         for bad in ("schematics", "Schematic", "", "layout"):
             with self.subTest(core=bad), self.assertRaises(ValueError):
                 core.conversion_chain_lines("ADC_TOP", core=bad, pdk=self._pdk())
 
     def test_schematic_chain_without_a_pdk_raises(self):
-        core = self._core()
+        core = core_tb
         with self.assertRaises(ValueError):
             core.conversion_chain_lines("ADC_TOP", core="schematic")
 
@@ -1219,7 +1180,7 @@ class SharedConversionChainTests(unittest.TestCase):
         output, verbatim and in order, for every arm each script composes --
         the smoke deck on both tops, the gain-error deck and the settling
         probe on both cores."""
-        core = self._core()
+        core = core_tb
         corners, _ = self._harness()
         pdk = self._pdk()
         corner = corners.CORNERS["tt"]
@@ -1277,7 +1238,7 @@ class SharedConversionChainTests(unittest.TestCase):
         instantiates (the extracted `.SUBCKT` calls the native PDK subckt).
         Its preamble is the shared unsplit one now, and the binder runs on
         the schematic arm alone."""
-        core = self._core()
+        core = core_tb
         corners, _ = self._harness()
         pdk = self._pdk()
         corner = corners.CORNERS["tt"]
@@ -1324,15 +1285,7 @@ class SharedTransientDeckTests(unittest.TestCase):
     simulated."""
 
     @staticmethod
-    def _core():
-        sys.path.insert(0, str(PARASITICS_DIR))
-        import gen_extracted_core_tb  # noqa: PLC0415  (path-dependent import)
-
-        return gen_extracted_core_tb
-
-    @staticmethod
     def _harness():
-        sys.path.insert(0, str(REPO / "sim"))
         from harness import corners, pdk  # noqa: PLC0415  (path-dependent import)
 
         return corners, pdk
@@ -1382,7 +1335,7 @@ class SharedTransientDeckTests(unittest.TestCase):
         preamble, a blank, the stimulus comment, the staircase, the
         `vcm`-tied `v{tag}vinn`, a blank, the chain, a blank, `.control`
         and `.end` -- closed by a single newline."""
-        core = self._core()
+        core = core_tb
         corners, _ = self._harness()
         pdk = self._pdk()
         tt = corners.CORNERS["tt"]
@@ -1424,7 +1377,7 @@ class SharedTransientDeckTests(unittest.TestCase):
         not re-derived here. The corner, the PVT preamble and the `tran`
         ceiling carry the caller's corner, temperature, supply and `end_ns`
         rather than anything of the skeleton's own."""
-        core = self._core()
+        core = core_tb
         corners, _ = self._harness()
         pdk = self._pdk()
         tt = corners.CORNERS["tt"]
@@ -1494,7 +1447,7 @@ class SharedTransientDeckTests(unittest.TestCase):
         10 on request -- and `set num_threads=` appears only for a non-zero
         count, so the probe's `--ngspice-threads 0` deck carries no such
         line, exactly as it did before the helper existed."""
-        core = self._core()
+        core = core_tb
         corners, _ = self._harness()
         pdk = self._pdk()
         tt = corners.CORNERS["tt"]
@@ -1529,7 +1482,7 @@ class SharedTransientDeckTests(unittest.TestCase):
         cannot get this far: the provenance line reads `pdk.variant` first,
         and every caller's `Pdk` comes from `find_pdk()`; the chain's own
         refusal is pinned by `SharedConversionChainTests`.)"""
-        core = self._core()
+        core = core_tb
         corners, _ = self._harness()
         pdk = self._pdk()
         tt = corners.CORNERS["tt"]
@@ -1552,7 +1505,7 @@ class SharedTransientDeckTests(unittest.TestCase):
         this `.control` block -- the `numdgt` each script asks for,
         `set num_threads=` only on the settling probe and only when asked,
         its own `meas` lines -- then `.endc`, `.end`."""
-        core = self._core()
+        core = core_tb
         corners, _ = self._harness()
         pdk = self._pdk()
         tt = corners.CORNERS["tt"]
@@ -1726,18 +1679,10 @@ class SharedSeDeckTests(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.tmp, True)
 
     @staticmethod
-    def _core():
-        sys.path.insert(0, str(PARASITICS_DIR))
-        import gen_extracted_core_tb  # noqa: PLC0415  (path-dependent import)
-
-        return gen_extracted_core_tb
-
-    @staticmethod
     def _generators():
         """`[(deck, module, builder)]` for the three `se` generators, in
         `BUILDERS` order; `builder` is the generator's public deck function,
         `probe_power_cmp_anomaly.py`'s entry point among them."""
-        sys.path.insert(0, str(PARASITICS_DIR))
         import gen_extracted_enob_fft_tb  # noqa: PLC0415  (path-dependent)
         import gen_extracted_inl_dnl_tb  # noqa: PLC0415  (path-dependent)
         import gen_extracted_power_tb  # noqa: PLC0415  (path-dependent)
@@ -1791,7 +1736,7 @@ class SharedSeDeckTests(unittest.TestCase):
         newline. The shadow reference sits between the chain and the
         trailing lines, only when asked; the trailing lines come last, only
         when given; and neither knob moves anything else."""
-        core = self._core()
+        core = core_tb
         skeleton = self.SKELETON
 
         def without(*drop):
@@ -1821,7 +1766,7 @@ class SharedSeDeckTests(unittest.TestCase):
         read -- only when `shadow_gated` is set, so the power deck's chain
         is not followed by a reference nothing in its manifest reads. `tag`
         defaults to `se`, the tag those manifests are written against."""
-        core = self._core()
+        core = core_tb
         seen: dict[str, tuple] = {}
 
         def recorder(name):
@@ -1865,7 +1810,7 @@ class SharedSeDeckTests(unittest.TestCase):
         exact call the three generators made (`check=args.check,
         stdout=args.stdout`), so a `--check` cannot be wired to write by a
         swapped or dropped keyword: `sim/` is append-only evidence."""
-        core = self._core()
+        core = core_tb
         out = self.tmp / "testbench" / "tb.spice"
         seen: list = []
 
@@ -1899,7 +1844,7 @@ class SharedSeDeckTests(unittest.TestCase):
         `main(argv=None)` always has; and the `description` the generator
         passes is its `--help` text, so the shared parser prints each
         generator's own docstring above the same three flags."""
-        core = self._core()
+        core = core_tb
         seen: list = []
 
         def build(top):
@@ -2057,15 +2002,7 @@ class SharedDcVerifyTests(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.tmp, True)
 
     @staticmethod
-    def _core():
-        sys.path.insert(0, str(PARASITICS_DIR))
-        import gen_extracted_core_tb  # noqa: PLC0415  (path-dependent import)
-
-        return gen_extracted_core_tb
-
-    @staticmethod
     def _verifiers():
-        sys.path.insert(0, str(PARASITICS_DIR))
         import verify_layout_pin_dc  # noqa: PLC0415  (path-dependent import)
         import verify_remediation_dc  # noqa: PLC0415  (path-dependent import)
 
@@ -2086,7 +2023,7 @@ class SharedDcVerifyTests(unittest.TestCase):
         `C.build_grid`, run in that order; `compose_fn` receives the written
         core's path, the grid point and its index; `run_op` receives the
         returned deck, that same directory and the point's `corner_id`."""
-        core = self._core()
+        core = core_tb
         grid = self._grid(core)
         self.assertEqual(len(grid), 63)
         composed, ran = [], []
@@ -2135,7 +2072,7 @@ class SharedDcVerifyTests(unittest.TestCase):
         `isupply_a: None`, whatever `converged` says, and any non-converged
         point fails `all_ok`. One failure does not stop the sweep: the record
         lists every point, so every point still runs."""
-        core = self._core()
+        core = core_tb
         grid = self._grid(core)
         nan = float("nan")
         outcomes = {0: (False, nan, ""), 4: (True, 2.5e-3, ""), 7: (True, nan, "")}
@@ -2166,7 +2103,7 @@ class SharedDcVerifyTests(unittest.TestCase):
         with that point's result and the directory `run_op` ran in -- which
         persists across the sweep, so a file one point wrote is still there
         for the next -- and is gone once the sweep returns."""
-        core = self._core()
+        core = core_tb
         grid = self._grid(core)
         calls = []
 
@@ -2197,7 +2134,7 @@ class SharedDcVerifyTests(unittest.TestCase):
         """No PDK: the `SKIP:` line on stderr and a `0` exit, so a PDK-less
         run is clean without fabricating a result -- and neither `verify_fn`
         nor `report_fn` runs, nor is the `--json` file written."""
-        core = self._core()
+        core = core_tb
         verify, report = Mock(return_value=self.RESULT), Mock(return_value=True)
         out = self.tmp / "never.json"
         with patch.object(core.PDK, "pdk_available", return_value=False), \
@@ -2222,7 +2159,7 @@ class SharedDcVerifyTests(unittest.TestCase):
         `json.dumps(result, indent=2) + "\\n"` -- on disk before `report_fn`
         runs, as both `main()`s always wrote it -- and nothing is written
         without it. `argv=None` reads `sys.argv`."""
-        core = self._core()
+        core = core_tb
         result = dict(self.RESULT)
         out = self.tmp / "result.json"
         for argv, corners, top, wants_json in (
@@ -2263,7 +2200,7 @@ class SharedDcVerifyTests(unittest.TestCase):
     def test_dc_verify_main_exit_code_is_the_reports_verdict(self):
         """`report_fn` owns the summary and returns the verdict; the shared
         main prints nothing of its own and turns that verdict into `0`/`1`."""
-        core = self._core()
+        core = core_tb
         for verdict in (True, False):
             with self.subTest(verdict=verdict), \
                     patch.object(core.PDK, "pdk_available", return_value=True), \
@@ -2280,7 +2217,7 @@ class SharedDcVerifyTests(unittest.TestCase):
         """`--top` is a choice, so a top the verifiers were never written for
         is a usage error that never reaches `verify_fn`; `--help` prints the
         verifier's own description above the same three flags."""
-        core = self._core()
+        core = core_tb
         verify = Mock(return_value=self.RESULT)
         with patch.object(core.PDK, "pdk_available", return_value=True):
             for bad in (["--top", "adc_top"], ["--top", "TOP"], ["--unknown"]):
@@ -2354,7 +2291,7 @@ class SharedDcVerifyTests(unittest.TestCase):
             def provenance(self):
                 return {"variant": self.variant}
 
-        core = self._core()
+        core = core_tb
         point = self._grid(core)[1]
         row = {"corner_id": point.corner_id, "converged": True, "isupply_a": 1e-3}
         for V, (name, core_filename, hooks) in zip(self._verifiers(), self.VERIFIERS):
