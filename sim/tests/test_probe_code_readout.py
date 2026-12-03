@@ -443,7 +443,15 @@ class TruncatedRunTests(unittest.TestCase):
     `--bits`/`--analog`/`--nodes`, or a non-timestep `doAnalyses:` abort
     after the first conversion's `drdy` window -- reported
     `RESULT  : completed` and exited 0. A run that produced output is not a
-    run that finished (issue #341's defect class, in the instrument)."""
+    run that finished (issue #341's defect class, in the instrument).
+
+    Issue #1258 closes the consolidation #973 started: the `Timestep too
+    small` branch -- the one failure test this fork DID have, kept as its own
+    `_ABORT_RE` search ahead of the shared classifier -- now goes through
+    `probe_common.classify_run` too, so the abort message has ONE definition
+    for both probes. The exit code, the `RESULT  : ABORT ...` line and the
+    readout-table check a successful classification falls into are all
+    pinned here through `main()`, not just the classifier."""
 
     CANNED = ("* canned composed deck\n"
               ".param vdd_val=3.3\n"
@@ -461,6 +469,12 @@ class TruncatedRunTests(unittest.TestCase):
     OOM = ("\nError: memory required (608134128 Bytes)\n"
            "       is more than memory available (607293440 Bytes)!\n"
            "\nERROR: fatal error in ngspice, exit(1)\n")
+    #: The one abort this probe family exists to measure, in ngspice's own
+    #: wording (the same canned line `test_probe_cmp_convergence.py` reads).
+    ABORT = ("doAnalyses: TRAN:  Timestep too small; time = 1.28656e-06, "
+             'timestep = 6.25e-21: trouble with node "vvdd_gate#branch"\n')
+    ABORT_LINE = ("RESULT  : ABORT at t = 1.28656e-06 s (timestep 6.25e-21), "
+                  "trouble node vvdd_gate#branch")
 
     def _readout(self, log: str) -> tuple[int, str]:
         buf = io.StringIO()
@@ -510,6 +524,50 @@ class TruncatedRunTests(unittest.TestCase):
         rc, out = self._readout(self.CORE + "\nn = 2.000000e+00\n")
         self.assertEqual(rc, 0)
         self.assertIn("RESULT  : completed", out)
+
+    def test_a_timestep_abort_exits_1_with_time_timestep_and_node(self):
+        """The verdict the cold-corner investigation (#844) reads off this
+        entry point: exit 1 and the abort's own three fields, even though
+        the log already carries `core` rows a `completed` reading would
+        have used."""
+        rc, out = self._readout(self.CORE + "\n" + self.ABORT)
+        self.assertEqual(rc, 1)
+        self.assertIn(self.ABORT_LINE, out)
+        self.assertNotIn("RESULT  : completed", out)
+        self.assertNotIn("RESULT  : FAILED", out)
+
+    def test_the_abort_wins_over_a_trailing_fatal_banner(self):
+        """ngspice prints its own `fatal error` banner after some aborts.
+        The fatal net is exit 3 and the abort is exit 1, so the order the
+        shared classifier checks them in IS this probe's exit code: the
+        abort is the more specific diagnosis and must win, with its fields
+        intact."""
+        rc, out = self._readout(self.CORE + "\n" + self.ABORT
+                                + "ERROR: fatal error in ngspice, exit(1)\n")
+        self.assertEqual(rc, 1)
+        self.assertIn(self.ABORT_LINE, out)
+        self.assertNotIn("RESULT  : FAILED", out)
+        self.assertNotIn("RESULT  : completed", out)
+
+    def test_a_completed_log_without_the_core_table_exits_1(self):
+        """A successful classification continues into readout-table
+        validation: the sentinel says the run finished, but a finished run
+        that printed no `core` table is the readout's own exit-1 message,
+        not the classifier's `FAILED` (3)."""
+        rc, out = self._readout("\nn = 2.000000e+00\n")
+        self.assertEqual(rc, 1)
+        self.assertIn("no readout table in the log", out)
+        self.assertNotIn("RESULT  : FAILED", out)
+
+    def test_the_abort_verdict_comes_from_the_shared_classifier(self):
+        """One abort message, one definition (the point of #1258): the
+        readout binds no `_ABORT_RE` of its own and classifies with
+        `probe_common.classify_run` -- a change to the abort wording in the
+        shared module reaches both probes with a single edit."""
+        self.assertFalse(hasattr(probe, "_ABORT_RE"),
+                         "probe_code_readout must not import _ABORT_RE; "
+                         "route the abort through probe_common.classify_run")
+        self.assertEqual(probe.classify_run.__module__, "probe_common")
 
 
 class SummaryTests(unittest.TestCase):
