@@ -8,6 +8,11 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 
 ## Entries
 
+### 2026-12-03
+
+- **PR #1254**: fix(sim): record a klt host id instead of hostname, login, PDK path
+- **Issue #1252** (closed): Emit public environment provenance in new simulation records
+
 ### 2026-12-02
 
 - **PR #1249**: refactor: remove unused runner_expr from the batch exporter
