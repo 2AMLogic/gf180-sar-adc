@@ -162,7 +162,6 @@ from harness import pdk as P  # noqa: E402
 from harness import runner as R  # noqa: E402
 from harness import testbench as T  # noqa: E402
 from probe_common import (  # noqa: E402  (issue #973: shared probe harness)
-    _ABORT_RE,
     _LOOP_BANNER_RE,
     add_pvt_args,
     add_workspace_args,
@@ -573,12 +572,6 @@ def main(argv: list[str] | None = None) -> int:
         if args.keep:
             (work / f"readout_{point.corner_id}.log").write_text(out)
 
-        abort = _ABORT_RE.search(out)
-        if abort:
-            print(f"RESULT  : ABORT at t = {abort['t']} s "
-                  f"(timestep {abort['h']}), trouble node {abort['node']}")
-            return 1
-
         # Issue #973 drift bug 2: a log that parsed is not a run that
         # finished. Before the shared classifier this script's only failure
         # tests were the abort regex and `if not rows:`, so a truncated /
@@ -588,9 +581,9 @@ def main(argv: list[str] | None = None) -> int:
         # instrument. Same doctrine as `sim/harness/runner.py`: the partial
         # tables are disqualified, not reported.
         label, code = classify_run(out)
-        if code == 3:
+        if code:
             print(f"RESULT  : {label}")
-            return 3
+            return code
 
         tables = _tables(out)
         rows = tables.get("core", [])
