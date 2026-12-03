@@ -10,6 +10,7 @@ import contextlib
 import datetime
 import io
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -163,6 +164,31 @@ class PdkTests(unittest.TestCase):
         with self.assertRaises(KeyError):
             pdk.mim_subckt("9f9")
 
+    def test_provenance_identifies_the_install_never_its_location(self):
+        """A record's PDK block is public and permanent (#1252): variant,
+        revision, pin status and installer -- no path back to the account."""
+        root = self.root / "synthetic-pdk-root-9c1d"
+        pdk = Pdk(path=fake_pdk(root / "gf180mcuD").path, variant="gf180mcuD",
+                  source=f"search_root:{root}")
+        provenance = pdk.provenance()
+        self.assertEqual(provenance["discovered_via"], "search_root")
+        for key in ("variant", "open_pdks_version", "pin_status", "installer", "mim_stack"):
+            self.assertIn(key, provenance)
+        self.assertNotIn("path", provenance)
+        self.assertNotIn(str(root), json.dumps(provenance))
+
+    def test_discovery_is_the_mechanism_without_the_root_it_was_found_under(self):
+        pdk = fake_pdk(self.root / "gf180mcuD")
+        for source, discovery in (
+            ("GF180_PDK_PATH", "GF180_PDK_PATH"),
+            ("PDK_ROOT", "PDK_ROOT"),
+            ("search_root:~/.ciel", "search_root"),
+            ("search_root:/home/someone/pdks", "search_root"),
+        ):
+            with self.subTest(source=source):
+                located = Pdk(path=pdk.path, variant=pdk.variant, source=source)
+                self.assertEqual(located.discovery, discovery)
+
 
 class PdkSearchPinTests(unittest.TestCase):
     """Search order and pin awareness (``~/.ciel`` before ``~/.volare``)."""
@@ -274,15 +300,17 @@ class PdkInstallerTests(unittest.TestCase):
         self.assertEqual(installer["via"], "artifact-broker")
         self.assertEqual(installer["bundle_sha256"], self.BUNDLE)
         self.assertEqual(installer["synced"], "2026-11-23T06:48:48Z")
-        self.assertEqual(
-            installer["marker"], str(pdk.path.resolve().parent / ".pdk-store.json")
-        )
+        self.assertEqual(installer["marker"], pdk_mod.MARKER_IN_PARENT_DIR)
+        # The block reaches public records (#1252): the marker is named by
+        # where it sits, never by a path.
+        self.assertNotIn(str(self.home), json.dumps(installer))
 
     def test_store_marker_inside_a_flat_tree_is_read_too(self):
         pdk = fake_pdk(self.home / "share" / "pdk" / "gf180mcuD")
         (pdk.path / "SOURCES").write_text(f"open_pdks {self.PIN}\n")
         (pdk.path / ".pdk-store.json").write_text(self._marker())
         self.assertEqual(pdk.installer["kind"], "pdk-store")
+        self.assertEqual(pdk.installer["marker"], pdk_mod.MARKER_IN_VARIANT_DIR)
 
     def test_marker_naming_another_family_is_not_adopted(self):
         pdk = self._store_tree()
@@ -346,6 +374,29 @@ class PdkInstallerTests(unittest.TestCase):
         installer = self._store_tree().installer
         self.assertEqual(installer["kind"], "unrecorded")
         self.assertIn("no PDK-store marker", installer["reason"])
+
+    def test_no_installer_reason_carries_the_markers_path(self):
+        """Every rejection used to quote the marker's absolute path, which the
+        record then rendered verbatim (#1252). Each still names the marker by
+        its place and says why it was not adopted."""
+        broken = {
+            "another family": self._marker(name="sky130"),
+            "another revision": self._marker(
+                version="0123456789abcdef0123456789abcdef01234567"),
+            "broken digest": self._marker(sha256="broken"),
+            "unreadable": "{not json",
+        }
+        pdk = self._store_tree()
+        marker_path = pdk.path.resolve().parent / ".pdk-store.json"
+        for label, text in broken.items():
+            with self.subTest(marker=label):
+                marker_path.write_text(text)
+                installer = pdk.installer
+                self.assertEqual(installer["kind"], "unrecorded")
+                self.assertIn(".pdk-store.json", installer["reason"])
+                self.assertIn("in the directory holding the variant directory",
+                              installer["reason"])
+                self.assertNotIn(str(self.home), installer["reason"])
 
     def test_provenance_carries_the_installer(self):
         pdk = self._store_tree()
@@ -1636,12 +1687,13 @@ class RecordRenderingTests(unittest.TestCase):
         ]
         return self._build(results=results)
 
-    def test_platform_host_and_banner_are_rendered(self):
+    def test_host_id_and_banner_are_rendered(self):
         banner = "******\n** ngspice-46 : Circuit level simulation program\n** Compiled with KLU"
-        record = self._build(ngspice_banner=banner)
+        record = self._build(ngspice_banner=banner, env_provenance=self.PUBLIC_PROVENANCE)
         text = report.render_record(record, "smoke-sar-bias")
-        self.assertIn(f"hostname: `{record['environment']['host']}`", text)
-        self.assertIn(f"platform: `{record['environment']['platform']}`", text)
+        self.assertIn(
+            "- host id: `host-5e21c9b7` (Linux x86_64, release 7.0.0-1018-aws)", text
+        )
         self.assertIn("```text", text)
         self.assertIn("** Compiled with KLU", text)
 
@@ -1713,7 +1765,12 @@ class RecordRenderingTests(unittest.TestCase):
         self.assertIn("- PDK installer: PDK store (via `artifact-broker`)", text)
         self.assertIn(f"bundle sha256 `{self.BUNDLE}`", text)
         self.assertIn("synced `2026-11-23T06:48:48Z`", text)
-        self.assertIn(str(Path(self.tmp.name) / pdk_mod.STORE_MARKER), text)
+        # The marker is named by where it sits, never by its path (#1252).
+        self.assertIn(
+            "store marker `.pdk-store.json` in the directory holding the variant directory",
+            text,
+        )
+        self.assertNotIn(str(Path(self.tmp.name) / pdk_mod.STORE_MARKER), text)
         self.assertIn("no installer-tool version applies", text)
 
     def test_an_unmarked_pdk_is_rendered_unrecorded(self):
@@ -1840,9 +1897,175 @@ class RecordRenderingTests(unittest.TestCase):
         execution = {"backend": "batch", "requested_backend": "batch", "klt_version": "1",
                      "engine": "ngspice", "engine_version": "46", "klt_status": "ok",
                      "pdk": {}, "models_lib_sha256": "x"}
-        text = report.render_record(self._build(execution=execution), "smoke-sar-bias")
-        self.assertIn("launcher platform", text)
+        text = report.render_record(
+            self._build(execution=execution, env_provenance=self.PUBLIC_PROVENANCE),
+            "smoke-sar-bias",
+        )
+        self.assertIn("- launcher host id: `host-5e21c9b7`", text)
         self.assertIn("not the batch worker", text)
+
+    # --- public environment provenance (issue #1252) -------------------------
+
+    #: Synthetic local identifiers. None is this machine's; each must stay out
+    #: of every record, in both execution modes.
+    SYN_HOST = "synth-dispatch-4f2a"
+    SYN_LOGIN = "synth_login_7b3e"
+    SYN_PDK_ROOT = "synthetic-pdk-root-9c1d"
+    HOST_ID = "host-5e21c9b7"
+    MODELS_SHA = "cd" * 32
+
+    #: What `klt env-provenance emit` returns for a PDK outside the repo, in
+    #: the documented shape: the install path is `{path: null, scope: external}`.
+    PUBLIC_PROVENANCE = {
+        "schema_version": 1,
+        "host_id": HOST_ID,
+        "os": {"system": "Linux", "release": "7.0.0-1018-aws", "machine": "x86_64"},
+        "python_version": "3.12.3",
+        "klt_version": "0.10.1",
+        "klayout_version": "0.30.13",
+        "paths": {"pdk": {"path": None, "scope": "external"}},
+    }
+
+    def _leak_fixture(self, marker: str | None = None) -> Pdk:
+        """A PDK tree outside the repo, found under a path-bearing search
+        root, with an optional store marker in the directory holding it:
+        every route by which an install path used to reach a record."""
+        root = Path(self.tmp.name) / self.SYN_PDK_ROOT
+        pdk = fake_pdk(root / "gf180mcuD")
+        if marker is not None:
+            (root / pdk_mod.STORE_MARKER).write_text(marker)
+        return Pdk(path=pdk.path, variant="gf180mcuD", source=f"search_root:{root}")
+
+    def _store_marker(self) -> str:
+        return json.dumps({
+            "name": "gf180mcu", "version": "deadbeef", "sha256": self.BUNDLE,
+            "via": "artifact-broker", "synced": "2026-11-23T06:48:48Z",
+        })
+
+    def _assert_no_local_identifiers(self, text: str, pdk: Pdk):
+        self.assertNotIn(self.SYN_HOST, text)
+        self.assertNotIn(self.SYN_LOGIN, text)
+        self.assertNotIn(str(pdk.path.parent), text)
+
+    def test_a_local_record_carries_no_hostname_login_or_install_path(self):
+        """PR #413's F5: the writer put the hostname, the OS login and the
+        absolute PDK path into public Markdown. Synthetic stand-ins for all
+        three, through every route they took, must not reach the record."""
+        cases = {
+            "unrecorded": None,
+            "store-placed": self._store_marker(),
+            "unreadable marker": "{not json",
+        }
+        with mock.patch("socket.gethostname", return_value=self.SYN_HOST), \
+             mock.patch("getpass.getuser", return_value=self.SYN_LOGIN):
+            for label, marker in cases.items():
+                with self.subTest(installer=label):
+                    pdk = self._leak_fixture(marker=marker)
+                    record = self._build(pdk=pdk, env_provenance=self.PUBLIC_PROVENANCE)
+                    self._assert_no_local_identifiers(json.dumps(record), pdk)
+                    self._assert_no_local_identifiers(
+                        report.render_record(record, "smoke-sar-bias"), pdk)
+            # ...and what a reader needs to compare environments survives.
+            pdk = self._leak_fixture(marker=self._store_marker())
+            record = self._build(pdk=pdk, env_provenance=self.PUBLIC_PROVENANCE)
+            text = report.render_record(record, "smoke-sar-bias")
+        self.assertIn(
+            f"- **Timestamp / author**: {record['started_utc']}, sim/run_corners.py", text
+        )
+        self.assertIn(
+            "- host id: `host-5e21c9b7` (Linux x86_64, release 7.0.0-1018-aws)", text
+        )
+        self.assertIn(f"@ open_pdks `{pdk.version}`", text)
+        self.assertIn(f"bundle sha256 `{self.BUNDLE}`", text)
+        self.assertIn("(found via search_root; install location `<outside repo>`)", text)
+
+    def test_a_batch_record_attributes_the_public_fields_to_the_launcher(self):
+        """The klt block describes the host that ran the harness -- the
+        launcher -- and the record says so. klt reported no worker identity,
+        so nothing may be attributed to the worker."""
+        execution = {"backend": "batch", "requested_backend": "batch", "klt_version": "1",
+                     "engine": "ngspice", "engine_version": "46", "klt_status": "ok",
+                     "pdk": {}, "models_lib_sha256": self.MODELS_SHA}
+        pdk = self._leak_fixture(marker=self._store_marker())
+        with mock.patch("socket.gethostname", return_value=self.SYN_HOST), \
+             mock.patch("getpass.getuser", return_value=self.SYN_LOGIN):
+            record = self._build(pdk=pdk, execution=execution,
+                                 env_provenance=self.PUBLIC_PROVENANCE)
+            text = report.render_record(record, "smoke-sar-bias")
+        self._assert_no_local_identifiers(text, pdk)
+        self.assertIn(
+            "- launcher host id: `host-5e21c9b7` (Linux x86_64, release 7.0.0-1018-aws)",
+            text,
+        )
+        self.assertIn("describes the launching host, not the batch worker", text)
+        self.assertIn(
+            "the worker's host id is unavailable unless listed under 'Executed via'", text
+        )
+        # Revision and model digest stand in for the install path.
+        self.assertIn(f"@ open_pdks `{pdk.version}`", text)
+        self.assertIn(f"models library sha256 `{self.MODELS_SHA}`", text)
+
+    def test_without_the_klt_block_the_record_says_so_and_names_no_identifier(self):
+        """No `klt env-provenance` (none on PATH, an old klt, a refusal): the
+        record states it and loses the host id. It never falls back to the
+        hostname, the login or the install path."""
+        pdk = self._leak_fixture(marker=self._store_marker())
+        with mock.patch("socket.gethostname", return_value=self.SYN_HOST), \
+             mock.patch("getpass.getuser", return_value=self.SYN_LOGIN):
+            record = self._build(pdk=pdk, env_provenance=None,
+                                 env_provenance_error="`klt env-provenance emit` exited 2")
+            text = report.render_record(record, "smoke-sar-bias")
+        self._assert_no_local_identifiers(text, pdk)
+        self.assertIn(
+            "- host id: not collected (`klt env-provenance emit` exited 2)", text
+        )
+        self.assertIn("install location not collected", text)
+        self.assertNotIn("Environment provenance:", text)
+        self.assertIn(f"@ open_pdks `{pdk.version}`", text)
+        self.assertIn(f"bundle sha256 `{self.BUNDLE}`", text)
+
+    def test_the_environment_block_collects_no_local_identifier(self):
+        env = self._build()["environment"]
+        for key in ("host", "user", "platform"):
+            self.assertNotIn(key, env)
+        self.assertNotIn("path", env["pdk"])
+        self.assertNotIn(str(self.pdk.path), json.dumps(env))
+
+    def test_an_older_record_dict_renders_without_its_host_login_or_path(self):
+        """A record dict built before #1252 carries `host`, `user`,
+        `platform`, `pdk.path` and the marker's path; rendering it prints
+        none of them."""
+        record = self._build()
+        env = record["environment"]
+        del env["env_provenance"], env["env_provenance_error"]
+        env.update(host=self.SYN_HOST, user=self.SYN_LOGIN, platform="Linux-x86_64")
+        env["pdk"]["path"] = "/home/someone/gf180mcuD"
+        env["pdk"]["installer"] = {
+            "kind": "pdk-store", "via": "artifact-broker", "bundle_sha256": "ab" * 32,
+            "synced": "s", "marker": "/home/someone/.ciel/.pdk-store.json",
+        }
+        text = report.render_record(record, "smoke-sar-bias")
+        self.assertIn(
+            "- **Timestamp / author**: 2026-07-29T15:30:00+00:00, sim/run_corners.py", text
+        )
+        self.assertIn("- host id: not recorded (record predates this field)", text)
+        self.assertIn("install location not recorded", text)
+        self.assertIn("store marker `.pdk-store.json`\n", text)
+        for identifier in (self.SYN_HOST, self.SYN_LOGIN, "/home/someone"):
+            self.assertNotIn(identifier, text)
+
+    def test_a_pdk_inside_the_repo_is_named_relative_to_it(self):
+        for entry, shown in (
+            ({"path": "pdk/gf180mcuD", "scope": "repo"}, "`pdk/gf180mcuD`"),
+            ({"path": None, "scope": "external"}, "`<outside repo>`"),
+            ({"path": None, "scope": "absent"}, "`<unresolved>`"),
+        ):
+            with self.subTest(entry=entry):
+                provenance = dict(self.PUBLIC_PROVENANCE, paths={"pdk": entry})
+                text = report.render_record(
+                    self._build(env_provenance=provenance), "smoke-sar-bias"
+                )
+                self.assertIn(f"install location {shown})", text)
 
     def test_compat_note_parsing(self):
         self.assertEqual(runner.parse_compat_note("x\nNo compatibility mode selected!\ny"),
@@ -2102,6 +2325,8 @@ class SupersedesWithheldCliTests(unittest.TestCase):
              mock.patch.object(runner, "ngspice_version", return_value="ngspice-46"), \
              mock.patch.object(runner, "ngspice_banner", return_value=""), \
              mock.patch.object(cli, "installer_tools", return_value={}), \
+             mock.patch.object(cli.report, "klt_env_provenance",
+                               return_value=(None, "unit test")), \
              mock.patch.object(runner, "run_grid", side_effect=fake_run_grid), \
              mock.patch.object(cli.toolchain_mod, "check", return_value=[]), \
              mock.patch.object(cli.batch_mod, "resolve_backend", return_value="local"), \
@@ -2166,6 +2391,8 @@ class InstallerProvenanceCliTests(unittest.TestCase):
              probe as collect, \
              mock.patch.object(runner, "ngspice_version", return_value="ngspice-46"), \
              mock.patch.object(runner, "ngspice_banner", return_value=""), \
+             mock.patch.object(cli.report, "klt_env_provenance",
+                               return_value=(None, "unit test")), \
              mock.patch.object(runner, "run_grid", side_effect=self.fake_run_grid), \
              mock.patch.object(cli.toolchain_mod, "check", return_value=[]), \
              mock.patch.object(cli.batch_mod, "resolve_backend", return_value="local"), \
@@ -2184,6 +2411,174 @@ class InstallerProvenanceCliTests(unittest.TestCase):
         text = report.render_record(record, "an-experiment")
         self.assertIn("- `ciel` on the host PATH: `9.9.9`", text)
         self.assertIn("- PDK installer: **unrecorded**", text)
+
+
+class KltEnvProvenanceTests(unittest.TestCase):
+    """The one source of a record's host identity: `klt env-provenance emit`
+    (issue #1252). Exercised through the injected runner; the real verb gets
+    one live check below when `klt` is installed."""
+
+    PAYLOAD = {
+        "schema_version": 1,
+        "host_id": "host-1f4c8a21",
+        "os": {"system": "Darwin", "release": "25.6.0", "machine": "arm64"},
+        "python_version": "3.12.11",
+        "klt_version": "0.10.1",
+        "klayout_version": "0.30.13",
+        "paths": {"pdk": {"path": None, "scope": "external"}},
+    }
+    PDK = Path("/home/someone/.ciel/gf180mcuD")
+
+    def _run(self, returncode=0, stdout=None):
+        proc = mock.Mock(returncode=returncode,
+                         stdout=json.dumps(self.PAYLOAD) if stdout is None else stdout)
+        return mock.Mock(return_value=proc)
+
+    def test_it_runs_the_verb_from_the_repo_root_with_the_pdk_path(self):
+        run = self._run()
+        payload, error = report.klt_env_provenance(
+            "uvx --from klayout-tools==0.10.1 klt", SIM_DIR.parent, {"pdk": self.PDK},
+            run=run, which=lambda name: f"/bin/{name}",
+        )
+        self.assertEqual((payload, error), (self.PAYLOAD, ""))
+        call = run.call_args
+        self.assertEqual(call.args[0], [
+            "uvx", "--from", "klayout-tools==0.10.1", "klt",
+            "env-provenance", "emit", "--format", "json", "--path", f"pdk={self.PDK}",
+        ])
+        # The repo root decides `scope`, so it is the record's own root, not cwd.
+        self.assertEqual(call.kwargs["cwd"], str(SIM_DIR.parent))
+
+    def test_no_klt_on_path_collects_nothing_and_runs_nothing(self):
+        run = mock.Mock()
+        self.assertEqual(
+            report.klt_env_provenance("klt", SIM_DIR, run=run, which=lambda name: None),
+            (None, "`klt` is not on PATH"),
+        )
+        run.assert_not_called()
+
+    def test_a_refusal_or_an_old_klt_is_an_error_not_a_partial_block(self):
+        for returncode in (1, 2):
+            with self.subTest(returncode=returncode):
+                run = self._run(returncode=returncode, stdout="")
+                self.assertEqual(
+                    report.klt_env_provenance("klt", SIM_DIR, run=run,
+                                              which=lambda name: "/bin/klt"),
+                    (None, f"`klt env-provenance emit` exited {returncode}"),
+                )
+
+    def test_output_that_is_not_the_block_is_not_adopted(self):
+        for stdout in ("", "not json", '{"host_id": "host-0f0f0f0f"}',
+                       json.dumps([self.PAYLOAD])):
+            with self.subTest(stdout=stdout):
+                run = self._run(stdout=stdout)
+                self.assertEqual(
+                    report.klt_env_provenance("klt", SIM_DIR, run=run,
+                                              which=lambda name: "/bin/klt"),
+                    (None, "`klt env-provenance emit` printed no environment-provenance "
+                          "object"),
+                )
+
+    def test_a_klt_that_cannot_run_is_reported_by_exception_class_only(self):
+        for exc in (OSError("exec format error"), subprocess.TimeoutExpired("klt", 60)):
+            with self.subTest(exc=type(exc).__name__):
+                run = mock.Mock(side_effect=exc)
+                payload, error = report.klt_env_provenance(
+                    "klt", SIM_DIR, run=run, which=lambda name: "/bin/klt")
+                self.assertIsNone(payload)
+                self.assertEqual(
+                    error,
+                    f"`klt env-provenance emit` did not run ({type(exc).__name__})",
+                )
+
+    @unittest.skipUnless(shutil.which("klt"), "klt not on PATH")
+    def test_the_real_verb_reports_an_external_pdk_as_outside_the_repo(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            payload, error = report.klt_env_provenance(
+                "klt", SIM_DIR.parent, {"pdk": Path(tmp) / "gf180mcuD"}
+            )
+            self.assertEqual(error, "")
+            self.assertRegex(payload["host_id"], r"^host-[0-9a-f]{8}$")
+            self.assertEqual(payload["paths"]["pdk"], {"path": None, "scope": "external"})
+            self.assertNotIn(tmp, json.dumps(payload))
+
+
+class EnvProvenanceCliTests(unittest.TestCase):
+    """`cli.run` hands the record the public block collected on the host that
+    built it, and says on stderr when there is none (issue #1252)."""
+
+    PAYLOAD = KltEnvProvenanceTests.PAYLOAD
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        root = Path(self.tmp.name)
+        self.experiment = root / "an-experiment"
+        write_testbench(
+            self.experiment / "testbench",
+            {"name": "an-experiment", "checks": VOUT_CHECKS},
+        )
+        self.pdk = fake_pdk(root / "gf180mcuD")
+        self.work = root / "work"
+        self.built, self.err = [], io.StringIO()
+        real_build = report.build_record
+
+        def spy(**kwargs):
+            record = real_build(**kwargs)
+            self.built.append(record)
+            return record
+
+        self.spy = spy
+
+    def _run(self, collected):
+        args = cli.build_parser().parse_args(
+            [str(self.experiment), "--no-write", "--quiet",
+             "--corners", "tt", "--temps", "27", "--supply-tol", "0"]
+        )
+        with mock.patch.object(cli, "find_pdk", return_value=self.pdk), \
+             mock.patch.object(cli, "WORK_DIR", self.work), \
+             mock.patch.object(cli, "STAGE_DIR", self.work / ".stage"), \
+             mock.patch.object(cli, "installer_tools", return_value={}), \
+             mock.patch.object(cli.report, "klt_env_provenance",
+                               return_value=collected) as collect, \
+             mock.patch.object(runner, "ngspice_version", return_value="ngspice-46"), \
+             mock.patch.object(runner, "ngspice_banner", return_value=""), \
+             mock.patch.object(runner, "run_grid",
+                               side_effect=lambda tb, pdk, points, workdir, **kw: [
+                 runner.PointResult(point=pt, status="ok", measurements={"vout": 1.0})
+                 for pt in points
+             ]), \
+             mock.patch.object(cli.toolchain_mod, "check", return_value=[]), \
+             mock.patch.object(cli.batch_mod, "resolve_backend", return_value="local"), \
+             mock.patch.object(cli.report, "build_record", side_effect=self.spy), \
+             contextlib.redirect_stderr(self.err), \
+             contextlib.redirect_stdout(io.StringIO()):
+            code = cli.run(args)
+        self.assertEqual(code, cli.EXIT_OK)
+        collect.assert_called_once_with("klt", cli.REPO_ROOT, {"pdk": self.pdk.path})
+        return self.built
+
+    def test_the_record_carries_the_block_collected_on_the_launcher(self):
+        (record,) = self._run((self.PAYLOAD, ""))
+        env = record["environment"]
+        self.assertEqual(env["env_provenance"], self.PAYLOAD)
+        self.assertEqual(env["env_provenance_error"], "")
+        self.assertEqual(self.err.getvalue(), "")
+        text = report.render_record(record, "an-experiment")
+        self.assertIn("- host id: `host-1f4c8a21` (Darwin arm64, release 25.6.0)", text)
+        self.assertIn("install location `<outside repo>`", text)
+
+    def test_an_uncollected_block_is_announced_and_recorded_as_absent(self):
+        (record,) = self._run((None, "`klt env-provenance emit` exited 2"))
+        env = record["environment"]
+        self.assertIsNone(env["env_provenance"])
+        self.assertEqual(env["env_provenance_error"], "`klt env-provenance emit` exited 2")
+        self.assertIn(
+            "note: environment provenance not collected (`klt env-provenance emit` exited 2)",
+            self.err.getvalue(),
+        )
+        text = report.render_record(record, "an-experiment")
+        self.assertIn("- host id: not collected (`klt env-provenance emit` exited 2)", text)
 
 
 if __name__ == "__main__":

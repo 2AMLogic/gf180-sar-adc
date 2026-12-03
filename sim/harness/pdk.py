@@ -44,6 +44,10 @@ SIM_DIR = REPO_ROOT / "sim"
 DEFAULT_VARIANT = "gf180mcuD"
 
 STORE_MARKER = ".pdk-store.json"
+#: Where a PDK-store marker was found, relative to the variant directory.
+#: All a record says about the marker's location, never its path (#1252).
+MARKER_IN_VARIANT_DIR = "variant_dir"
+MARKER_IN_PARENT_DIR = "parent_dir"
 _SHA256_HEX = re.compile(r"[0-9a-f]{64}")
 INSTALLER_TOOLS = ("ciel",)
 TOOL_VERSION_TIMEOUT_S = 10
@@ -134,7 +138,10 @@ class Pdk:
 
     path: Path          # .../gf180mcuD
     variant: str        # gf180mcuD
-    source: str         # how we found it (for provenance in results)
+    #: How the tree was located: ``GF180_PDK_PATH``, ``PDK_ROOT`` or
+    #: ``search_root:<root>``. For the terminal only -- a record carries
+    #: :attr:`discovery`, because the root is machine-local configuration.
+    source: str
     #: Installer captured by :meth:`capture_installer`; when set, it is what
     #: :attr:`installer` reports, so a record names the install the run
     #: actually used even if the variant symlink is repointed mid-run.
@@ -202,6 +209,16 @@ class Pdk:
         return "unknown"
 
     @property
+    def discovery(self) -> str:
+        """The mechanism that located this tree, without what it was found under.
+
+        :attr:`source` spells a search-root hit ``search_root:<root>`` and the
+        root is machine-local configuration (``sim/pdk.local.json`` may name a
+        home directory), so a record carries the mechanism alone.
+        """
+        return self.source.partition(":")[0]
+
+    @property
     def pin_status(self) -> str:
         """``"match"``, ``"unpinned"``, ``"unknown"`` or ``"mismatch"`` vs the pin.
 
@@ -235,8 +252,13 @@ class Pdk:
         return replace(tree, captured_installer=tree._read_installer())
 
     def _read_installer(self) -> dict:
-        """Read the marker from this resolved variant directory."""
-        marker, path, reason = _store_marker(self.path, self.variant, self.version)
+        """Read the marker from this resolved variant directory.
+
+        Nothing in the result carries a path: ``marker`` is where the marker
+        sits relative to the variant directory, and ``reason`` names it the
+        same way. The block enters public records (#1252).
+        """
+        marker, place, reason = _store_marker(self.path, self.variant, self.version)
         if marker is None:
             return {"kind": "unrecorded", "reason": reason}
         return {
@@ -244,16 +266,25 @@ class Pdk:
             "via": str(marker.get("via") or marker.get("bucket") or "unknown"),
             "bundle_sha256": marker["sha256"],
             "synced": str(marker.get("synced") or "unknown"),
-            "marker": str(path),
+            "marker": place,
         }
 
     def provenance(self) -> dict:
+        """What a record says about this install: its identity, never its location.
+
+        The absolute install path used to be here and rendered into public
+        records (#1252). The variant, the open_pdks revision, the pin status
+        and the installer's bundle sha256 identify the install; where it sits
+        on one machine reproduces nothing, and a home-directory path names
+        the account that ran the harness. A record's Environment section
+        states that the install is outside the repo through
+        ``klt env-provenance`` instead.
+        """
         record = {
-            "path": str(self.path),
             "variant": self.variant,
             "open_pdks_version": self.version,
             "pin_status": self.pin_status,
-            "discovered_via": self.source,
+            "discovered_via": self.discovery,
             "installer": self.installer,
         }
         try:
@@ -308,49 +339,68 @@ def installer_tools(
     return tools
 
 
+def marker_place(place: str) -> str:
+    """``place`` (:const:`MARKER_IN_VARIANT_DIR` / :const:`MARKER_IN_PARENT_DIR`)
+    as prose: where the marker sits relative to the variant directory."""
+    if place == MARKER_IN_VARIANT_DIR:
+        return "in the variant directory"
+    if place == MARKER_IN_PARENT_DIR:
+        return "in the directory holding the variant directory"
+    return ""
+
+
 def _store_marker(
     resolved: Path, variant: str, version: str
-) -> tuple[dict | None, Path | None, str]:
-    """``(marker, marker path, reason)`` for the store marker that names a tree.
+) -> tuple[dict | None, str, str]:
+    """``(marker, place, reason)`` for the store marker that names a tree.
 
     ``resolved`` is the variant directory with every symlink followed. Only
     two places are looked at, the tree itself and the directory holding it,
     because a marker anywhere higher up describes another tree. A marker
     counts only if it names this tree's family and the revision the tree's
     own ``SOURCES`` records; anything else comes back as ``None`` with the
-    reason it was not adopted.
+    reason it was not adopted. ``place`` is ``""`` when no marker file exists
+    in either.
+
+    Nothing returned carries the marker's path. The result reaches public
+    records (#1252), so a marker is named by where it sits relative to the
+    variant directory and by what it says.
     """
-    for path in (resolved / STORE_MARKER, resolved.parent / STORE_MARKER):
+    for path, place in (
+        (resolved / STORE_MARKER, MARKER_IN_VARIANT_DIR),
+        (resolved.parent / STORE_MARKER, MARKER_IN_PARENT_DIR),
+    ):
         if not path.is_file():
             continue
+        where = f"the PDK-store marker `{STORE_MARKER}` {marker_place(place)}"
         try:
             marker = json.loads(path.read_text())
         except (OSError, ValueError):
-            return None, path, f"the PDK-store marker `{path}` is not readable JSON"
+            return None, place, f"{where} is not readable JSON"
         if not isinstance(marker, dict):
-            return None, path, f"the PDK-store marker `{path}` is not a JSON object"
+            return None, place, f"{where} is not a JSON object"
         name = str(marker.get("name") or "")
         # The family is the variant minus its trailing letter (gf180mcuD ->
         # gf180mcu); anything but that exact string is another family.
         family = variant[:-1] if variant in MIM_STACK_BY_VARIANT else variant
         if name != family:
-            return None, path, (
-                f"the PDK-store marker `{path}` names family {name or 'none'!r}, "
+            return None, place, (
+                f"{where} names family {name or 'none'!r}, "
                 f"not the `{family}` family of the `{variant}` tree"
             )
         if version == "unknown" or marker.get("version") != version:
-            return None, path, (
-                f"the PDK-store marker `{path}` names revision {marker.get('version')!r}; "
+            return None, place, (
+                f"{where} names revision {marker.get('version')!r}; "
                 f"this tree's SOURCES says `{version}`"
             )
         digest = marker.get("sha256")
         if not isinstance(digest, str) or not _SHA256_HEX.fullmatch(digest):
-            return None, path, (
-                f"the PDK-store marker `{path}` carries bundle sha256 {digest!r}, "
+            return None, place, (
+                f"{where} carries bundle sha256 {digest!r}, "
                 "which is not a 64-character lowercase hex digest"
             )
-        return marker, path, ""
-    return None, None, "no PDK-store marker in this tree or in the directory holding it"
+        return marker, place, ""
+    return None, "", "no PDK-store marker in this tree or in the directory holding it"
 
 
 def pinned_open_pdks() -> str | None:

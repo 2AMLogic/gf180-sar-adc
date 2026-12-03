@@ -2089,6 +2089,7 @@ class _MockedCliTestCase(unittest.TestCase):
             mock.patch.object(cli, "find_pdk", return_value=self.pdk),
             mock.patch.object(cli.runner, "ngspice_version", return_value="ngspice-46"),
             mock.patch.object(cli, "installer_tools", return_value={}),
+            mock.patch.object(cli.report, "klt_env_provenance", return_value=(None, "unit test")),
             mock.patch.object(cli.toolchain_mod, "load_pins", return_value=PINS),
             mock.patch.object(cli.batch_mod, "klt_available", return_value=["klt"]),
             mock.patch.object(cli.runner, "run_grid", side_effect=AssertionError("ran locally")),
@@ -2385,7 +2386,10 @@ class CliDeckTests(_MockedCliTestCase):
             record = build_record(**kwargs)
             pdk = record["environment"]["pdk"]
             self.assertEqual(link.resolve(), (store / "b" / "gf180mcuD").resolve())
-            self.assertEqual(Path(pdk["path"]), (store / "a" / "gf180mcuD").resolve())
+            # The install is bound by its bundle, never by its path (#1252):
+            # `a` was selected, `b` is what the link points at now.
+            self.assertNotIn("path", pdk)
+            self.assertNotIn(str(store), json.dumps(pdk))
             self.assertEqual(pdk["installer"]["bundle_sha256"], "a" * 64)
             self.assertEqual(pdk["open_pdks_version"], PINNED_PDK)
             self.assertEqual(pdk["pin_status"], "match")

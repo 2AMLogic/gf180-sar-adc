@@ -22,14 +22,20 @@ only asserts that a measurement moved *somewhere* across the grid -- it
 passes happily when the temperature axis moves and the process axis is stuck
 on typical, which is precisely the silent failure this repo cannot afford.
 Per-axis sensitivity pins each of process / temperature / supply separately.
+
+A record is public and permanent, so it identifies the environment and never
+the author or the machine (#1252, ``sim/README.md`` "Environment
+provenance"): the host is a pseudonymous id from ``klt env-provenance``, the
+author slot names the entry point, and a PDK is known by variant, revision
+and installer bundle -- never by where it is installed.
 """
 
 from __future__ import annotations
 
 import datetime as _dt
-import getpass
-import platform
-import socket
+import json
+import shlex
+import shutil
 import subprocess
 import sys
 from collections import defaultdict
@@ -43,7 +49,7 @@ from .corners import (
     PvtPoint,
 )
 from .evidence import Extensions
-from .pdk import Pdk
+from .pdk import STORE_MARKER, Pdk, marker_place
 from .runner import PointResult
 from .testbench import AXES, Testbench
 
@@ -52,6 +58,21 @@ TESTBENCH_DIR = "testbench"
 SNAPSHOT_DIR = "netlist-snapshots"
 CORNERS_DIR = "corners"
 RECORDS_DIR = "records"
+
+#: What the **Timestamp / author** field names as the record's author: the
+#: entry point that wrote it. Never the OS login of the account that ran it
+#: (#1252) -- the commit that adds the record carries authorship once.
+RECORD_AUTHOR = "sim/run_corners.py"
+
+#: The ``klt`` verb a record's public environment provenance comes from
+#: (klayout-tools ``docs/cli/env-provenance.md``): a pseudonymous host id,
+#: the OS, the tool versions, and every path normalised to ``{path, scope}``
+#: so an external one is ``null``. It refuses to emit a payload carrying a
+#: local identifier, which is what makes the hygiene rule a mechanism.
+ENV_PROVENANCE_VERB = ("env-provenance", "emit", "--format", "json")
+
+#: Bounds a hung ``klt env-provenance emit``; the verb takes well under a second.
+ENV_PROVENANCE_TIMEOUT_S = 60
 
 #: Minimum number of distinct process corners for the matrix to count as
 #: "full" without a written justification.
@@ -90,6 +111,68 @@ def git_provenance(repo_root: Path) -> dict:
         "branch": _git("rev-parse", "--abbrev-ref", "HEAD", cwd=repo_root) or "unknown",
         "dirty": dirty,
     }
+
+
+def _is_env_provenance(payload) -> bool:
+    return (
+        isinstance(payload, dict)
+        and isinstance(payload.get("host_id"), str)
+        and isinstance(payload.get("os"), dict)
+        and isinstance(payload.get("paths"), dict)
+    )
+
+
+def klt_env_provenance(
+    klt_cmd: str = batch_mod.KLT,
+    repo_root: Path | None = None,
+    paths: dict[str, Path] | None = None,
+    run=subprocess.run,
+    which=shutil.which,
+) -> tuple[dict | None, str]:
+    """The public environment block for a record, from ``klt env-provenance emit``.
+
+    This is the one source of a record's host identity (#1252). The harness
+    reads no hostname, login or home directory itself; it asks ``klt`` for
+    the block it is documented to emit -- a pseudonymous ``host-<8hex>``, the
+    OS, the ``klt`` / klayout / python versions and, per ``paths`` entry, a
+    ``{path, scope}`` with an external path as ``null``. ``paths`` maps a
+    label to a path the record should locate (``{"pdk": pdk.path}``); the
+    repo root is ``repo_root``, the one the record's git provenance uses.
+
+    ``klt_cmd`` is ``--klt-cmd`` and may be several words. Returns
+    ``(payload, "")``, or ``(None, reason)`` when the block could not be
+    collected: no ``klt`` on PATH, a ``klt`` without the verb, a refusal, a
+    hang, or output that is not the block. The caller records the reason; it
+    never falls back to the local identifiers -- the failure mode is losing
+    the host id, never leaking the host.
+    """
+    verb = "`klt env-provenance emit`"
+    argv = shlex.split(klt_cmd)
+    if not argv or not which(argv[0]):
+        return None, "`klt` is not on PATH"
+    cmd = [*argv, *ENV_PROVENANCE_VERB]
+    for label, path in (paths or {}).items():
+        cmd += ["--path", f"{label}={path}"]
+    try:
+        proc = run(
+            cmd,
+            cwd=None if repo_root is None else str(repo_root),
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=ENV_PROVENANCE_TIMEOUT_S,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        return None, f"{verb} did not run ({type(exc).__name__})"
+    if proc.returncode != 0:
+        return None, f"{verb} exited {proc.returncode}"
+    try:
+        payload = json.loads(proc.stdout)
+    except ValueError:
+        payload = None
+    if not _is_env_provenance(payload):
+        return None, f"{verb} printed no environment-provenance object"
+    return payload, ""
 
 
 def format_record_id(short_sha: str, when: _dt.datetime) -> str:
@@ -347,6 +430,8 @@ def environment(
     toolchain: dict | None = None,
     ngspice_banner: str = "",
     installer_tools: dict | None = None,
+    env_provenance: dict | None = None,
+    env_provenance_error: str = "",
 ) -> dict:
     """Reproducibility provenance for the record.
 
@@ -362,11 +447,13 @@ def environment(
     ``installer_tools`` is :func:`harness.pdk.installer_tools`, collected by
     the caller on the host that composed the decks; ``None`` when it was not
     collected, which is not the same as "nothing is on PATH".
+
+    ``env_provenance`` is :func:`klt_env_provenance`'s payload, likewise
+    collected by the caller on that host, with ``env_provenance_error`` the
+    reason when it is ``None``. It is the only host identity a record
+    carries (#1252): nothing here reads the hostname, the login or the
+    platform string, and :meth:`Pdk.provenance` carries no path.
     """
-    try:
-        user = getpass.getuser()
-    except Exception:  # pragma: no cover - unusual environments
-        user = "unknown"
     return {
         "harness_version": HARNESS_VERSION,
         "harness_upstream": UPSTREAM_PATTERN,
@@ -375,11 +462,10 @@ def environment(
         # "" when not collected (batch route, or a failed version command).
         "ngspice_banner": ngspice_banner,
         "python": sys.version.split()[0],
-        "platform": platform.platform(),
-        "host": socket.gethostname(),
-        "user": user,
         "pdk": pdk.provenance(),
         "installer_tools": installer_tools,
+        "env_provenance": env_provenance,
+        "env_provenance_error": env_provenance_error,
         "git": git if git is not None else git_provenance(repo_root),
         "toolchain": toolchain or {},
     }
@@ -434,26 +520,84 @@ def _front_end_mode_lines(env: dict) -> list[str]:
     return lines
 
 
+def _path_text(entry) -> str:
+    """One ``{path, scope}`` entry of ``klt env-provenance`` as a record spells it.
+
+    The same three outcomes as klt's own text rendering: the repo-relative
+    path; ``<outside repo>`` (an external path is ``null`` in the payload, so
+    the absolute path does not exist to be printed); ``<unresolved>``.
+    """
+    if not isinstance(entry, dict):
+        return "<unresolved>"
+    if entry.get("scope") == "repo" and entry.get("path") is not None:
+        return str(entry["path"])
+    if entry.get("scope") == "external":
+        return "<outside repo>"
+    return "<unresolved>"
+
+
+def _os_text(prov: dict) -> str:
+    os_block = prov.get("os") or {}
+    parts = [str(os_block[key]) for key in ("system", "machine") if os_block.get(key) is not None]
+    text = " ".join(parts) or "unknown OS"
+    if os_block.get("release") is not None:
+        text += f", release {os_block['release']}"
+    return text
+
+
+def _host_id_text(env: dict) -> str:
+    """The ``host id`` value: the klt block's, or why there is none."""
+    if "env_provenance" not in env:
+        return "not recorded (record predates this field)"
+    prov = env.get("env_provenance")
+    if prov:
+        return f"`{prov['host_id']}` ({_os_text(prov)})"
+    reason = env.get("env_provenance_error") or ""
+    return f"not collected ({reason})" if reason else "not collected"
+
+
+def _pdk_location_text(env: dict) -> str:
+    """Where the PDK install sits, per the klt block -- never its path."""
+    prov = env.get("env_provenance")
+    if not prov:
+        return "not collected" if "env_provenance" in env else "not recorded"
+    return f"`{_path_text((prov.get('paths') or {}).get('pdk'))}`"
+
+
 def _launcher_lines(env: dict) -> list[str]:
+    """Who ran the harness: a pseudonymous host id, never a hostname (#1252).
+
+    The id and the OS come from ``klt env-provenance emit`` on the host that
+    ran the harness, which for a batch run is the *launcher* -- the line
+    under it says so, because the points ran on a worker whose identity klt
+    does not report here. Nothing is collected locally.
+    """
     execution = env.get("execution")
-    who = "launcher" if execution else "host"
-    lines = [
-        f"- {who} platform: `{env.get('platform', 'unknown')}`; "
-        f"hostname: `{env.get('host', 'unknown')}`"
-    ]
-    banner = env.get("ngspice_banner") or ""
+    label = "launcher host id" if execution else "host id"
+    lines = [f"- {label}: {_host_id_text(env)}"]
     if execution:
         lines.append(
-            "  - the above describe the launching host, not the batch worker; worker "
-            "platform/hostname are unavailable unless listed under 'Executed via'"
+            "  - the above describes the launching host, not the batch worker; "
+            "the worker's host id is unavailable unless listed under 'Executed via'"
         )
-    elif banner:
-        safe = banner.replace("```", "` ` `")
-        lines += ["- ngspice `--version` output (verbatim):", "", "  ```text"]
-        lines += [f"  {ln}" if ln else "" for ln in safe.splitlines()]
-        lines += ["  ```", ""]
-    else:
-        lines.append("- ngspice `--version` full output: unavailable")
+    prov = env.get("env_provenance")
+    if prov:
+        lines.append(
+            f"- Environment provenance: `klt env-provenance` schema "
+            f"{prov.get('schema_version', 'unknown')} — python "
+            f"{prov.get('python_version', 'unknown')}, klt "
+            f"`{prov.get('klt_version', 'unknown')}` "
+            f"(klayout {prov.get('klayout_version') or 'unknown'})"
+        )
+    banner = env.get("ngspice_banner") or ""
+    if not execution:
+        if banner:
+            safe = banner.replace("```", "` ` `")
+            lines += ["- ngspice `--version` output (verbatim):", "", "  ```text"]
+            lines += [f"  {ln}" if ln else "" for ln in safe.splitlines()]
+            lines += ["  ```", ""]
+        else:
+            lines.append("- ngspice `--version` full output: unavailable")
     return lines
 
 
@@ -463,13 +607,18 @@ def _installer_lines(pdk: dict, env: dict) -> list[str]:
         return ["- PDK installer: not recorded (record predates this field)"]
     lines: list[str] = []
     if installer.get("kind") == "pdk-store":
+        # A record built before #1252 carries the marker's absolute path in
+        # `marker`; it is left out, never printed. Today the value is the
+        # marker's place relative to the variant directory.
+        place = marker_place(str(installer.get("marker")))
+        marker = f"store marker `{STORE_MARKER}`" + (f" {place}" if place else "")
         lines.append(
             "- PDK installer: PDK store "
             f"(via `{installer.get('via')}`), bundle sha256 `{installer.get('bundle_sha256')}`, "
-            f"synced `{installer.get('synced')}`; store marker `{installer.get('marker')}`"
+            f"synced `{installer.get('synced')}`; {marker}"
         )
         lines.append(
-            "  - the tree at the path above was placed by the store's sync, "
+            "  - the tree was placed by the store's sync, "
             "so no installer-tool version applies to it"
         )
     else:
@@ -556,6 +705,8 @@ def build_record(
     execution: dict | None = None,
     ngspice_banner: str = "",
     installer_tools: dict | None = None,
+    env_provenance: dict | None = None,
+    env_provenance_error: str = "",
 ) -> dict:
     measure_names = list(tb.measure)
     summary = summarize(results, measure_names)
@@ -596,7 +747,15 @@ def build_record(
             )
 
     environ = environment(
-        pdk, ngspice, repo_root, git, toolchain, ngspice_banner, installer_tools
+        pdk,
+        ngspice,
+        repo_root,
+        git,
+        toolchain,
+        ngspice_banner,
+        installer_tools,
+        env_provenance,
+        env_provenance_error,
     )
     environ["front_end_mode"] = front_end_mode(results)
     if execution:
@@ -1011,6 +1170,14 @@ def render_record(record: dict, experiment: str, manifest_rel: str | None = None
     ``manifest_rel`` is set for a record whose snapshot and raw logs were
     stored in the artifact store (issue #636): the Links then say so and name
     the manifest instead of pointing at committed bytes.
+
+    What the Environment section may say about the machine is fixed by
+    ``sim/README.md`` ("Environment provenance", #1252): a pseudonymous host
+    id and the OS from ``klt env-provenance``, and the PDK by identity, its
+    location reduced to inside/outside the repo. No hostname, no login and no
+    absolute path is rendered; a record built before the rule renders without
+    the keys it lacks and never from the ``host`` / ``user`` / ``pdk.path``
+    it may still carry.
     """
     record_id = record["record_id"]
     env = record["environment"]
@@ -1062,7 +1229,7 @@ def render_record(record: dict, experiment: str, manifest_rel: str | None = None
         f"  - Netlist snapshot: `sim/{experiment}/{SNAPSHOT_DIR}/{record_id}.spice`"
         + stored_note,
         f"  - Raw logs: `sim/{experiment}/{CORNERS_DIR}/{record_id}/`" + stored_note,
-        f"- **Timestamp / author**: {record['started_utc']}, {env['user']}",
+        f"- **Timestamp / author**: {record['started_utc']}, {RECORD_AUTHOR}",
         f"- **Supersedes**: {_supersedes_value(record)}",
         "",
         "## Environment",
@@ -1070,7 +1237,8 @@ def render_record(record: dict, experiment: str, manifest_rel: str | None = None
         "Everything needed to re-run this record:",
         "",
         f"- PDK: {pdk.get('variant')} @ open_pdks `{pdk.get('open_pdks_version')}`"
-        f" ({pdk.get('path')}, found via {pdk.get('discovered_via')})",
+        f" (found via {pdk.get('discovered_via')}; install location "
+        f"{_pdk_location_text(env)})",
         *_installer_lines(pdk, env),
         f"- MIM metal stack for this variant: `{pdk.get('mim_stack')}` "
         "(binds the `mim_cap_*` CDAC unit-cap aliases)",
