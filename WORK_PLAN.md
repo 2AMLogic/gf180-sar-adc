@@ -3,13 +3,12 @@
 Current queue from GitHub labels. Updated through Guide document maintenance.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-02T14:38:00Z (snapshot; compare against live labels)_
+_Generated: 2026-12-03T02:15:31Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
 - **#413**: spec(DR-0033): ratify DR-0033 and supersede DR-0029 (#363 Part B gate) *(held: champion ratification hold)*
-- **#1215**: Bump Repo Skills 0.26.1 -> 0.27.3 *(held: champion merge-risk hold)*
 
 ## Very Important
 
@@ -43,7 +42,7 @@ _None._
 
 Issues currently being built (`loom:building`).
 
-- **#1243**: Trim the refactor history from the klt_env module docstring
+_None._
 
 ## PRs Awaiting Review
 
@@ -56,8 +55,6 @@ _None._
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
 - **#413**: spec(DR-0033): ratify DR-0033 and supersede DR-0029 (#363 Part B gate) *(held: champion ratification hold)*
-- **#1215**: Bump Repo Skills 0.26.1 -> 0.27.3 *(held: champion merge-risk hold)*
-- **#1246**: docs: shorten klt_env module docstring to a shared-helpers overview — closes #1243
 
 ## Proposed
 
@@ -87,8 +84,6 @@ Issues carrying `loom:curated`.
 ## Proposed (Architect / Hermit)
 
 - **#817**: Dedup: synth_sar_ctrl.py reimplements flow_env.working_tree_dirty *(hermit)* *(held)*
-- **#1050**: Remove the unused report.write_record helper and move its overwrite test to the artifact store *(hermit)* *(held)*
-- **#1089**: Remove the unused runner_expr helper from the batch exporter *(hermit)* *(held)*
 
 ## Epics
 
@@ -98,15 +93,15 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 2 |
+| Operator merge-risk holds | 1 |
 | Very important | 1 |
 | Important | 5 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 1 |
+| In Progress (`loom:building`) | 0 |
 | Held, no other bucket | 9 |
 | PRs awaiting review | 0 |
-| Approved PRs awaiting merge | 3 |
+| Approved PRs awaiting merge | 1 |
 | Curated | 20 |
-| Architect / Hermit proposals | 3 |
+| Architect / Hermit proposals | 1 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
