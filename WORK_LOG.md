@@ -10,6 +10,17 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 
 ### 2026-12-02
 
+- **PR #1249**: refactor: remove unused runner_expr from the batch exporter
+- **PR #1250**: refactor(sim): retire the standalone Markdown record writer
+- **PR #1246**: docs: shorten klt_env module docstring to a shared-helpers overview
+- **PR #1215**: Bump Repo Skills 0.26.1 -> 0.27.3
+- **PR #1245**: chore: drop dead worktree:return script from package.json
+- **PR #1240**: test(sim): fold dropped-prose render tests into the functional-gate record tests
+- **Issue #1089** (closed): Remove the unused runner_expr helper from the batch exporter
+- **Issue #1050** (closed): Remove the unused report.write_record helper and move its overwrite test to the artifact store
+- **Issue #1243** (closed): Trim the refactor history from the klt_env module docstring
+- **Issue #1242** (closed): Remove the retired worktree:return npm script
+- **Issue #1235** (closed): Fold test_run_functional_gate_dropped_prose.py into test_run_functional_gate_record.py
 - **PR #1244**: fix(erc): render record observations from case results instead of template prose
 - **Issue #1239** (closed): Remove hardcoded passing verdicts from generated ERC records
 - **PR #1237**: docs: trim the gate-netlist test header to the checks table and a §8 pointer
