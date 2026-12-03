@@ -18,7 +18,8 @@ roadmap when one exists, and the one recorded opt-out is the
 updated). The full
 convention, including the README-layout refresh on first creation, lives in
 Guide's Document Maintenance section
-"WORK_PLAN.md vs a hand-written ROADMAP.md" in `defaults/.claude/commands/loom/guide.md`.
+"WORK_PLAN.md vs a hand-written ROADMAP.md" in
+`defaults/.claude/commands/loom/guide-documents.md`.
 
 ## Layout
 
@@ -80,7 +81,7 @@ Guide invokes the hook from the candidate docs worktree after staging.
 The wrapper preserves the validator’s exit status and sends its output to
 stderr. Empty stdout tells Guide to stage no extra files. A nonzero exit
 stops the tick before it commits, pushes or opens a PR. See the “Post-stage
-hook” section of the [Guide role](https://github.com/2AMLogic/loom/blob/main/defaults/.claude/commands/loom/guide.md#post-stage-hook-optional-repo-provided--13892).
+hook” section of the [Guide role](https://github.com/2AMLogic/loom/blob/main/defaults/.claude/commands/loom/guide-documents.md#post-stage-hook-optional-repo-provided--13892).
 
 ## Eligibility floor
 

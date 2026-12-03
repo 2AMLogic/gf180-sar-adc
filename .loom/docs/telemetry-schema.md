@@ -3667,6 +3667,21 @@ are fixed rather than per-host overrides.
 | Volume fill rate | `loom.host.disk_fill_rate_bytes_per_sec` | `..._ewma_300s` |
 | Volume time to full | `loom.host.disk_time_to_full_seconds` | `..._ewma_300s` (from the filtered free and rate) |
 
+**Daemon RSS (Issue #16592).** Beside the table, each record carries the
+optional `daemon_rss_bytes`: the resident set size of the exporting
+`loom-daemon` process itself, in bytes, read on the same tick (`VmRSS` from
+`/proc/self/status` on Linux, `PROC_PIDTASKINFO` on macOS; absent on any other
+platform). It is exported raw as the instantaneous gauge
+`loom.daemon.rss_bytes` (unit `By`) with no `_ewma_` twin, which is why it is
+not a `SIGNALS` entry. It measures the daemon process — not the host
+(`system.memory.usage`), a cgroup, or a child's lifetime peak. There is one
+series per host, selected by `host.id` on the Resource like every other host
+gauge, so a daemon restart (a new PID) continues the same series; no PID is
+exported. A tick whose read failed omits the field and has no point rather
+than a `0`; the next successful read is exported as it is, lower or higher.
+Additive optional field: no `schema_version` bump, and a record written
+without it decodes with the field absent.
+
 **Absent is never zero.** A reading that failed, a counter that went backwards
 (reboot or reset) and the first tick of any rate have no data point, and the
 filter keeps its state instead of taking a fake zero. A volume that is not

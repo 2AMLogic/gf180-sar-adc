@@ -419,7 +419,9 @@ reset_state() {
     unset LOOM_TEST_SEARCH_STORE LOOM_TEST_FAIL_PAGE
 }
 
-page_requests() { paste -sd' ' < "$PAGE_LOG"; }
+# BSD paste (macOS) takes stdin only through an explicit `-` operand, never
+# through a bare redirect.
+page_requests() { paste -sd' ' - < "$PAGE_LOG"; }
 push_count() { wc -l < "$PUSH_LOG" | tr -d '[:space:]'; }
 lock_release_count() { wc -l < "$LOCK_LOG" | tr -d '[:space:]'; }
 

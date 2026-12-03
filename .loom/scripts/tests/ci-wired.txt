@@ -226,6 +226,7 @@ test-resync-installed-gitignore-stub.sh
 test-resync-installed-guard-check.sh
 test-resync-installed-host-optout.sh
 test-resync-installed-labels-block.sh
+test-resync-installed-linked-dirs.sh
 test-resync-installed-local-fix-guard.sh
 test-resync-installed-manifest-prune.sh
 test-resync-installed-retired-dry-run.sh
@@ -275,6 +276,7 @@ test-sync-labels-repo-flag.sh
 test-sync-labels-write-failures.sh
 test-verdict-staleness-guard.sh
 test-verify-install-scope.sh
+test-verify-install-scope-tmpfail.sh
 test-version-bump-workflow-identity.sh
 test-version-check-gate-callsites.sh
 test-version-check-gate.sh
@@ -299,6 +301,7 @@ tests/hooks/test-guard-destructive-decision-log.sh
 tests/hooks/test-guard-destructive-force-scope.sh
 tests/hooks/test-guard-destructive-heredoc-subst.sh
 tests/hooks/test-guard-destructive-masking.sh
+tests/hooks/test-guard-destructive-masker-failed.sh
 tests/hooks/test-guard-destructive-matching-precision.sh
 tests/hooks/test-guard-destructive-mkdir-confinement.sh
 tests/hooks/test-guard-destructive-mktemp-canon.sh
@@ -361,6 +364,7 @@ tests/install/test-setup-branch-protection-required-checks.sh
 tests/install/test-setup-repository-settings-merge-method.sh
 tests/install/test-uninstall-clean-preserves-unmanaged-hooks.sh
 tests/install/test-uninstall-labels-block.sh
+tests/install/test-uninstall-linked-mode.sh
 tests/install/test-uninstall-preserve-siblings.sh
 tests/install/test-uninstall-settings-permissions.sh
 tests/install/test-uninstall-shim-cleanup.sh
