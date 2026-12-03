@@ -602,8 +602,17 @@ An issue whose body has `<!-- loom:tracker -->` alone on a line (outside a code 
 ### The premise gate runs BEFORE enrichment (#8396)
 
 ```bash
-./.loom/scripts/premise-check.sh --issue <number>   # 0 ⇒ enrich as usual
+./.loom/scripts/premise-check.sh --issue <number>
 ```
+
+On exit `0`, enrich as usual with one exception. If `RESOLUTION=approved`
+and the current body still contains the fenced `decision` block, post **all
+substantive enrichment in a Curator comment**, including missing sections.
+The approval binds the title and proposal. Preserve both, the premise record
+and the answered block. Body edits are limited to standalone estimate and
+points markers and the comment reference under "Revising a Champion send-back".
+Run normal curation completion. A material change to the approved scope requires
+re-publishing the decision with `loom-daemon operator-decision apply` for a new ruling.
 
 Non-zero means **do not enrich yet** — enrichment is what made #7855 expensive.
 Fail closed: `1` (the gate could not run) is handled as `10`, never as `0`.
@@ -997,7 +1006,7 @@ Estimates never change approval, consolidation, dependencies or readiness.
 
 ## Where to Add Enhancements
 
-Read the full body and comments before editing. A buildable issue can go straight to the completion recipe. Add a comment for supplementary evidence. Amend a vague or misleading description when the Builder needs a corrected spec. Preserve the filer's original text and distinguish your additions. Never replace a body after a failed read. For a body over ~250 KB, add a comment instead.
+Read the full body and comments before editing. A buildable issue can go straight to the completion recipe. Add a comment for supplementary evidence. If the premise gate requires a comment, put even missing sections there. Otherwise, amend a vague or misleading description when the Builder needs a corrected spec. Preserve the filer's original text and distinguish your additions. Never replace a body after a failed read. For a body over ~250 KB, add a comment instead.
 
 Before posting an amended body, run `check-verified-corrections-preserved.sh` on the old and proposed text as described under “Verified Corrections Are Append-Only.” Keep existing verified corrections verbatim and append newly verified evidence with a date. Submit a body file with REST PATCH `-F body=@file`, or a comment file with `./.loom/scripts/post-comment.sh <N> --body-file <file>`.
 
@@ -1413,9 +1422,20 @@ H=$(printf '%s\n%s' "$(jq -r '.title // ""' <<<"$J")" "$(jq -r '.body // ""' <<<
 loom-daemon forge trusted-comments --fetch <N> --gh-shape | jq -r '.[].body' | grep -qE "champion:(revise|proposal-verdict):body-$H" && echo UNANSWERED
 ```
 
-Unanswered: skip the premise gate. Claim it (`loom:curating`), read that trusted comment (first bullet list = findings), then:
+Claim an unanswered send-back (`loom:curating`) and read the findings in the trusted comment's first bullet list.
+If the body contains a fenced `decision` block, run `./.loom/scripts/premise-check.sh --issue <N>`
+before revising and follow the premise gate's non-zero exits above. Other send-backs skip that gate.
 
-- **Revise** (the normal case). Edit the body, never only comment (an unchanged body is a failed round). Fix each finding
+- **Revise within a verified approval.** On exit `0` with `RESOLUTION=approved` and the block still present,
+  first check the requested change against the approved scope. A material change takes the ranked decision
+  path below for a new ruling. For a clarification in a round that permits revision, answer each finding
+  by name with evidence from `origin/main` in a dated `## Revision` comment. Put the posted reply's
+  permalink on one standalone body line, `<!-- loom:revision-comment=<permalink> -->`, replacing
+  any previous revision reference. Reuse the same reply when retrying this send-back.
+  Champion hashes the reference with the body and reads the reply on its next evaluation.
+  The approval's scope digest ignores the standalone line. Before normal curation completion, run
+  `./.loom/scripts/premise-check.sh --issue <N> --no-cache` and confirm exit `0` with `RESOLUTION=approved`.
+- **Revise an ordinary send-back.** Edit the body, never only comment (an unchanged body is a failed round). Fix each finding
   (verify against `origin/main`) or refute it with evidence, then append a
   dated `## Revision` section answering each by name. If the issue is a split
   parent (it has children, all closed) and the revision adds work the

@@ -29,6 +29,10 @@
 
 set -uo pipefail
 
+# Clear any inherited LOOM_PROJECT_ROOT so every fixture controls its own root
+# instead of letting hook-wiring.sh resolve the caller's workspace (#16681).
+unset LOOM_PROJECT_ROOT
+
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
 

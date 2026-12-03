@@ -521,8 +521,8 @@ echo "Case 7: linked installs -- installed_links generate/verify (#16391)"
 # descends into nothing without it). Prints the repo path.
 seed_linked_repo() {
     local tmp host
-    tmp=$(mktemp -d "${TMPDIR:-/tmp}/loom-vlinked.XXXXXX")
-    host=$(mktemp -d "${TMPDIR:-/tmp}/loom-vlinked-host.XXXXXX")
+    tmp=$(allocate_fixture loom-vlinked) || return 1
+    host=$(allocate_fixture loom-vlinked-host) || { rmdir "$tmp"; return 1; }
     (
         cd "$tmp" || exit 1
         git init -q .
@@ -545,7 +545,7 @@ seed_linked_repo() {
   ]
 }
 EOF
-    )
+    ) || return 1
     echo "$tmp"
 }
 
@@ -553,7 +553,7 @@ EOF
 # both links with their literal readlink targets; verify is clean in both
 # modes; check-links resolves the symlinked directory target.
 echo "Case 7a: intact linked fixture"
-REPO=$(seed_linked_repo)
+REPO=$(seed_linked_repo) || exit 1
 HOST_DOCS=$(readlink "$REPO/.loom/docs")
 GEN_OUT=$( cd "$REPO" && bash "$VERIFY_SCRIPT" generate 2>&1 )
 assert_eq "0" "$?" "Case 7a: generate succeeds on an EMPTY installed_files when links are recorded"
@@ -582,7 +582,7 @@ rm -rf "$REPO"
 
 # 7b: a dangling link (the host version was retired) is drift.
 echo "Case 7b: dangling managed link"
-REPO=$(seed_linked_repo)
+REPO=$(seed_linked_repo) || exit 1
 ( cd "$REPO" && bash "$VERIFY_SCRIPT" generate --quiet )
 HOST_SCRIPTS=$(readlink "$REPO/.loom/scripts")
 rm -rf "$HOST_SCRIPTS"
@@ -600,8 +600,8 @@ rm -rf "$REPO"
 
 # 7c: a repointed link (now points somewhere else than recorded) is drift.
 echo "Case 7c: repointed managed link"
-REPO=$(seed_linked_repo)
-OTHER=$(mktemp -d "${TMPDIR:-/tmp}/loom-vlinked-other.XXXXXX")
+REPO=$(seed_linked_repo) || exit 1
+OTHER=$(allocate_fixture loom-vlinked-other) || exit 1
 mkdir -p "$OTHER/docs"; echo "other" > "$OTHER/docs/x.md"
 rm "$REPO/.loom/docs"; ln -s "$OTHER/docs" "$REPO/.loom/docs"
 ( cd "$REPO" && bash "$VERIFY_SCRIPT" generate --quiet )
@@ -616,7 +616,7 @@ rm -rf "$REPO" "$OTHER"
 # 7d: a deleted link is drift -- and still drift when only install-metadata.json
 # remembers it (manifest not yet regenerated).
 echo "Case 7d: missing managed link"
-REPO=$(seed_linked_repo)
+REPO=$(seed_linked_repo) || exit 1
 ( cd "$REPO" && bash "$VERIFY_SCRIPT" generate --quiet )
 rm "$REPO/.loom/docs"
 ( cd "$REPO" && bash "$VERIFY_SCRIPT" verify --quiet )
@@ -628,7 +628,7 @@ rm -rf "$REPO"
 # 7e: a link replaced by a REAL directory is drift (the consumer silently fell
 # back to copy mode under a linked manifest).
 echo "Case 7e: managed link replaced by a real directory"
-REPO=$(seed_linked_repo)
+REPO=$(seed_linked_repo) || exit 1
 ( cd "$REPO" && bash "$VERIFY_SCRIPT" generate --quiet )
 rm "$REPO/.loom/docs"; mkdir -p "$REPO/.loom/docs"; echo "local" > "$REPO/.loom/docs/x.md"
 ( cd "$REPO" && bash "$VERIFY_SCRIPT" verify --quiet )
@@ -641,7 +641,7 @@ rm -rf "$REPO"
 # now-symlinked directory is never hashed into this repo's manifest (that
 # would read the host install's copy), and verify does not flag it.
 echo "Case 7f: installed_files entry behind a managed link"
-REPO=$(seed_linked_repo)
+REPO=$(seed_linked_repo) || exit 1
 HOST_DOCS=$(readlink "$REPO/.loom/docs")
 cat > "$REPO/.loom/install-metadata.json" <<EOF
 {
@@ -664,7 +664,7 @@ rm -rf "$REPO"
 # 7g: copy mode is unchanged -- no "links" key appears in a copy-mode manifest,
 # and verify --json reports an empty links array.
 echo "Case 7g: copy-mode manifest has no links key"
-REPO=$(seed_repo)
+REPO=$(seed_repo) || exit 1
 ( cd "$REPO" && bash "$VERIFY_SCRIPT" generate --quiet )
 assert_not_contains "$(cat "$REPO/.loom/manifest.json")" '"links"' "Case 7g: copy-mode .loom/manifest.json carries no links key"
 JSON_OUT=$( cd "$REPO" && bash "$VERIFY_SCRIPT" verify --json 2>&1 )
@@ -678,7 +678,7 @@ rm -rf "$REPO"
 # directory target is still reported. The "1 file(s) checked" count guards
 # against the check passing vacuously on an empty tracked set.
 echo "Case 7h: check-links through a managed symlink"
-REPO=$(seed_linked_repo)
+REPO=$(seed_linked_repo) || exit 1
 HOST_DOCS=$(readlink "$REPO/.loom/docs")
 HOST_SCRIPTS=$(readlink "$REPO/.loom/scripts")
 cat > "$REPO/.loom/install-metadata.json" <<EOF

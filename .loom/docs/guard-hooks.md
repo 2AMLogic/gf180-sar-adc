@@ -13,6 +13,7 @@ see "Config tiers" below); the operating-core guides (`CLAUDE.md` and
 - [The Ungated Denial Floor](#the-ungated-denial-floor)
 - [Ask-Tier Composition (#7795)](#ask-tier-composition-7795)
 - [Credential content scan on commit and push (#9133)](#credential-content-scan-on-commit-and-push-9133)
+- [Failed command masker deny (`loom:masker-failed`, #16267)](#failed-command-masker-deny-loommasker-failed-16267)
 - [Per-role tool restriction (#8256)](#per-role-tool-restriction-8256)
 - [`loom-daemon guards status` and toggle messages (#10434)](#loom-daemon-guards-status-and-toggle-messages-10434)
 - [Custom Guard Hooks](#custom-guard-hooks)
@@ -195,6 +196,16 @@ outside that array for parsing reasons:
 | Container mass destruction | `docker system prune` | `ALWAYS_BLOCK_PATTERNS` |
 | System lifecycle | `halt` / `reboot` / `poweroff` / `shutdown` / `init 0` / `init 6` as a segment's **command word** | segment-parsed `lifecycle_or_cloud_reason()` — command-word anchored so it does not fire inside prose (#3584) |
 | Literal-`@path` comment data loss | `gh pr/issue comment --body @path` or `--body @-` (stdin spelling, #9258; only `gh api -F body=@-` reads stdin), the correlated shell-variable form, and `gh api … -f body=@path`/`=@-` (#4523, #4601) | raw-`$COMMAND` checks below the array |
+| Failed command masker | any non-blank command whose masked copy comes back empty, because the hook's own `awk` failed (tag `loom:masker-failed`) | `guard-loom-workflow.sh`, the other Bash guard — not an `ALWAYS_BLOCK_PATTERNS` entry; see "Failed command masker deny" below |
+
+**The last row is a different kind of member.** It is not a command shape, and
+it is not in `guard-destructive-generic.sh`. `guard-loom-workflow.sh` masks
+every command with `awk` before its checks read it, and when the masking passes
+return nothing for a non-blank command it denies instead of letting those
+checks read an empty command and allow. It is listed here for the one property
+it shares with the rest of the floor — no config value and no env var turns it
+off. The full entry is [Failed command masker deny (`loom:masker-failed`)](#failed-command-masker-deny-loommasker-failed-16267),
+below.
 
 **What is deliberately NOT in the floor** — and why that is the right line:
 
@@ -517,6 +528,94 @@ guard allow, like every other unavailable check.
 A synthetic fixture that trips it goes in `.loom/secret-scan-allow`, one
 fingerprint per line with a reason. Never list a real credential there: remove
 it, and rotate it, since anything pushed to a public remote is disclosed.
+
+## Failed command masker deny (`loom:masker-failed`, #16267)
+
+Before it checks a command, `guard-loom-workflow.sh` builds a masked copy of
+it: five `awk` passes that blank out the parts that cannot execute (heredoc
+bodies, the values of text-carrying flags such as `--body` and `-m`, the
+quoted arguments of non-executing commands such as `grep`, `for`-loop item
+lists). The merge-redirect fallback, the secret scan and the cargo target-dir
+scan all read that copy. A pass only ever blanks data spans in a copy of the
+command, so none of them can turn non-blank text into an empty string. An
+empty copy therefore means a pass has exited without its output: the `awk`
+rejected a construct in the hook, was killed, or ran out of memory. Every
+check that reads an empty copy would allow, so the hook **denies instead** and
+names the cause:
+
+```text
+BLOCKED [masker-failed]: the command-masking passes of this hook produced no output for a non-blank command, so the masked copy every later check reads is empty and nothing here can be proven safe. Most likely the awk on this host rejected a construct in the hook (exit without output); the command is denied rather than allowed unchecked (#16267).
+```
+
+The command itself is not the problem. This is the first deny or ask the hook
+can emit, so while the `awk` is broken **every** Bash command in a Loom repo is
+denied with this one message — not only `gh`-shaped ones. A blank command is
+never denied. Before #16310 the same failure ended the hook with exit 0 and no
+decision, which reads as allow.
+
+**No toggle, on purpose.** No `guards.*` key and no `LOOM_*` environment
+variable governs this deny. An off switch would be the unchecked allow it
+exists to prevent, so the only way past it is a working `awk`. With the
+decision log on (§ "Decision Telemetry Log"), each fire is one row with
+`"pattern":"loom:masker-failed"` and `"tier":"catastrophic"`.
+
+**Identify the `awk`.** The hook calls bare `awk`, so the binary that matters
+is the first `awk` on the `PATH` of the session it guards:
+
+```bash
+command -v awk                    # the path the hook resolves
+readlink -f "$(command -v awk)"   # the binary behind an `alternatives` symlink
+awk --version 2>&1 | head -n 1    # version line, where the binary has one
+```
+
+The first two lines ask nothing of `awk`, so they work on a host whose `awk`
+rejects `--version` (busybox's does), and the resolved path already tells
+`gawk`, `mawk` and `busybox` apart. To reproduce the deny, run the following
+from the affected workspace's **main checkout root**, using the session's
+`PATH` and Loom environment. A wired project copy takes precedence. With
+user-scope wiring, the daemon's hooks directory takes precedence over the
+machine checkout when it contains the executable.
+
+```bash
+name=guard-loom-workflow.sh
+if [ -r ".loom/hooks/$name" ] && grep -Fq ".loom/hooks/$name" .claude/settings.json 2>/dev/null; then
+    hook="$PWD/.loom/hooks/$name"
+elif [ -n "${LOOM_HOOKS_HOME:-}" ] && [ -x "$LOOM_HOOKS_HOME/defaults/hooks/$name" ]; then
+    hook="$LOOM_HOOKS_HOME/defaults/hooks/$name"
+else
+    hook="${LOOM_HOME:-$HOME/.local/share/loom}/defaults/hooks/$name"
+fi
+
+printf 'Testing %s\n' "$hook"
+if grep -Fq '"loom:masker-failed"' "$hook"; then
+    printf '%s\n' '{"tool_input":{"command":"echo hi"}}' | LOOM_PROJECT_ROOT="$PWD" bash "$hook"
+else
+    printf 'Cannot verify the masker deny in %s. Check the hook path and installed version.\n' "$hook" >&2
+fi
+```
+
+A copy from before #16310 lacks the deny and cannot diagnose this failure.
+On a copy with the check, `BLOCKED [masker-failed]` confirms the failure.
+If `awk` prints an error on stderr, include it in the report. Silence after
+the path means this input did not reproduce the deny in that environment.
+
+**Repair.** Make an `awk` that parses the hook the first `awk` on that `PATH`
+— GNU awk (`gawk`) is the baseline the hook is written against — by
+installing it and reordering `PATH`, or by repointing the system's `awk`
+(`update-alternatives` on Debian/Ubuntu). A `PATH` change reaches the hook
+only through a new session: the hook is a separate process that inherits
+`PATH` from the session that launched it, so a profile change made later does
+not reach a running one. No Loom file needs editing. If the resolved binary is
+already a current `gawk` and the deny still fires, that is a Loom defect, not
+a host one: file it with the output of the three commands above and the `awk:`
+error text.
+
+**Not the same as `masker-failed`.** `guard-destructive-generic.sh` has its
+own fail-closed deny with the bracket label `[masker-failed]`, tagged
+`masker-failed` without the `loom:` prefix (#16331). Its reason starts "an awk
+pass of this hook"; this one starts "the command-masking passes". That one is
+listed in [`guard-scan-contracts.md`](guard-scan-contracts.md) ("`deny`
+tier").
 
 ## Per-role tool restriction (#8256)
 

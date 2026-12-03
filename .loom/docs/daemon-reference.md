@@ -10164,7 +10164,8 @@ preserves (fail closed):
    or file-backed mapping under the root. Linux checks procfs, including each
    userspace process’s memory maps even after it closes the file descriptor.
    Incomplete process visibility preserves the root. macOS checks the full
-   `lsof` listing against the process table.
+   `lsof` listing against the process table. On a shared Linux worker, a denied
+   `cwd` read can leave this check inconclusive (see below).
 4. the idle walk finds no writes in the last 24 h. An unreadable subtree
    preserves the root. The walk stops descending after 50,000 directories,
    so a recent write in an unexamined subtree can be missed.
@@ -10181,6 +10182,17 @@ preserves (fail closed):
    must have no stash.
 6. the root itself is at least `scratchReclaim.maxAgeHours` old.
 
+**Gate 3 on a shared Linux worker.** An unprivileged daemon can get `EACCES`
+when it reads `/proc/<pid>/cwd` for another user's process. If that error ends
+the scan for a root, the reaper preserves it with the reason
+`process activity under the root could not be verified`. If the scan finds a
+process using the root first, it records that activity as the reason. A root
+preserved before the scan keeps its own reason, such as `linked ticket is open`.
+When the scan clears no candidate, the preview reports zero planned roots and
+zero planned bytes. Those totals alone give no evidence that an otherwise
+eligible root passed gate 3. Read the path and reason for each preserved root
+after the counts in the info log.
+
 During live removal the reaper opens each directory without following symlinks,
 rechecks its mount and grants owner write access to read-only directories.
 It unlinks entries relative to the open directory and runs `git worktree prune`
@@ -10190,8 +10202,8 @@ For each eligible root it publishes `daemon.scratch_root.reaped` with
 `path`, `bytes`, `ticket`, `repo` and `dry_run: true`. `bytes` is the
 apparent size, the sum of file lengths; sparse files and hard links make it
 differ from the space removal frees. The summary
-includes the planned count and apparent bytes, and the reason for each preserved
-root. A preview that frees no space still counts as an empty eager pass
+includes the planned count, apparent bytes and preserved count.
+A preview that frees no space still counts as an empty eager pass
 when the other reclaim tiers also finish empty.
 
 Live removal requires an explicit `dryRun: false` or
@@ -11619,7 +11631,15 @@ configured; when its limit resets, the next spawn returns to it:
   selection-time fallback. The issue-sweep path's insta-crash quarantine
   tally already exempts these banners (`account-exhaustion` re-attribution,
   #4122/#4501); a kill is still counted by the PR-less retry bound, unlike a step's uncharged
-  `provider_exhausted` end.
+  `provider_exhausted` end. A native (OpenCode) launch that **ended** on a
+  provider rate limit — the captured Z.ai `1302`, #16599 — is the same
+  uncharged refusal under its own token, `rate_limited`: the ledger records
+  `refused`/`rate_limited`, the captain release `rate_limited` ends the row
+  with no hold, the lease reap writes no no-verdict record, and the role
+  attempt and the `loom.sweep` close say `step-rate-limited` / `rate-limited`.
+  It counts whether the limit came before any model step or after useful
+  work; a 429 the harness retried **past** is not the run's outcome and never
+  takes one. No step-down applies to it.
 
 `roles` restricts the dispatched subset (an explicit empty array runs none;
 unknown names are ignored with a warning). **It is an allowlist, not an

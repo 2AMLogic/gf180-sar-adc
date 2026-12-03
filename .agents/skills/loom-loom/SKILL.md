@@ -37,7 +37,7 @@ A local daemon and a fleet daemon both support this operator surface. An operato
 
 ## Daemon Detection
 
-When a daemon operation is requested, use `mcp__loom__list_sweeps` if available, or use `loom-daemon status` over the Unix socket. If MCP is missing, fails or hangs, try the bounded CLI before concluding the daemon is unreachable. A successful empty list means the daemon is reachable and idle.
+When a daemon operation is requested, use `mcp__loom__list_sweeps` with the requested managed workspace’s `workspace_root` if available, or use `loom-daemon status` over the Unix socket. If MCP is missing, fails or hangs, try the bounded CLI before concluding the daemon is unreachable. A successful empty list means the daemon is reachable and that workspace has no tracked sweeps.
 
 If neither surface reaches the daemon, report the result and stop the daemon operation. If the CLI is installed, `loom-daemon host status` can identify an intentional host opt-out. A `disabled by operator` host stays disabled. The operator changes host participation with `loom-daemon host disable` and `loom-daemon host enable`. Starting or restarting a service is also an operator action. Offer the in-session route when it meets the request. An unanswered dispatch is different from an unsuccessful status read. After a dispatch timeout, check the registry before considering a retry.
 
@@ -53,11 +53,11 @@ If neither surface reaches the daemon, report the result and stop the daemon ope
 
 | Operation | Supported surface |
 |-----------|-------------------|
-| Registry and health | `mcp__loom__list_sweeps` or `loom-daemon status [--json]`. CLI status includes dynamic capacity and the main health gate. `--pipeline` adds the forge snapshot. |
+| Registry and health | `mcp__loom__list_sweeps` with `workspace_root=<root>` or `loom-daemon status [--json]`. CLI status includes dynamic capacity and the main health gate. `--pipeline` adds the forge snapshot. |
 | Individual sweep and log | `mcp__loom__get_sweep_status` and `mcp__loom__tail_sweep_log`. In a shell, read the corresponding `.loom/logs/sweep-issue-<N>.log`. |
 | Events | `mcp__loom__subscribe_to_events` or `mcp__loom__tail_event_bus`. Without MCP, poll status and the relevant pipeline. Event topics and payloads are in `.loom/docs/daemon-reference.md`. |
 | Dispatch | `mcp__loom__dispatch_sweep` or `loom-daemon dispatch <N> --workspace <root>`. Reconcile uncertain acknowledgments against current state. |
-| Cancel | `mcp__loom__cancel_sweep` or `loom-daemon cancel <sweep-id> --workspace <root>`. Use `--issue <N>` in place of the sweep ID when unambiguous. |
+| Cancel | `mcp__loom__cancel_sweep` with the listed `sweep_id` and the same `workspace_root=<root>` or `loom-daemon cancel <sweep-id> --workspace <root>`. Use `--issue <N>` in place of the sweep ID when unambiguous. |
 
 ## Cancelling sweeps and stopping the daemon
 

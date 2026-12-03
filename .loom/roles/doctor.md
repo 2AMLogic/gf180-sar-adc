@@ -324,7 +324,7 @@ If a number is provided (e.g., `/doctor 123`):
    `lease pr claim` re-attaches (exit 0) — continue and add `loom:treating`
    yourself, the same override `LEASE_ALREADY_HELD` has in `builder.md`
 4. Proceed directly to fixing that PR
-5. End with the outcome line from `.loom/docs/targeted-role-invocation.md`: `LOOM_STEP_OUTCOME role=doctor target=<pr> class=<verdict|noop|refused|failed> reason=<token>`. `verdict` / `fixed` when a pushed fix reached the review handback; `noop` / `no_fix_needed` when the PR needed none; `failed` / `handback_failed` when the completion write (`forge doctor-handback`) failed — one token for that whole class (#14165). Without it the captain reads the step as `failed` and holds the PR fleet-wide (#12551)
+5. End with the outcome line from `.loom/docs/targeted-role-invocation.md`: `LOOM_STEP_OUTCOME role=doctor target=<pr> class=<verdict|noop|refused|failed> reason=<token>`. `verdict` / `fixed` when a pushed fix reached the review handback; `noop` / `no_fix_needed` when the PR needed none; `failed` / `handback_failed` when the completion write (`forge doctor-handback`) failed, or its completion fence refused it (#16621) — one token for that whole class (#14165). Without it the captain reads the step as `failed` and holds the PR fleet-wide (#12551)
 
 **How judge feedback reaches you.** When `/loom:sweep` dispatches a Doctor after a
 Judge rejection, the feedback lives in the PR itself — the Judge's review comments
@@ -625,6 +625,7 @@ A user who names a PR can authorize Doctor work outside the normal queue. Follow
 9. **Commit and push**: Push your fixes to the PR branch
    - Never write a skip-CI marker in a commit or PR title or body. It suppresses required checks and `create-pr.sh` refuses it (#11389).
    - **Pre-push head-SHA recheck (MANDATORY)**: before the push, re-compare the PR's `headRefOid` against the `CLAIM_HEAD_SHA` you captured in step 2 — see "Pre-Push Head-SHA Recheck" below. If the head moved, another agent pushed while you were working; re-verify the blocker is still unaddressed and stand down rather than duplicating (or clobbering) their fix.
+   - When an attended sweep supplies a `Co-authored-by` line, use it verbatim once in the final trailer block of each new fixup. Before pushing, read each fixup with `git log -1 --format='%(trailers:key=Co-authored-by,valueonly)'` and verify the supplied name and email appear exactly once.
    - **Then run "Pin the lease" below, top to bottom**: update from the PR's verified base (mandatory, #7668), then push (#9487). Use a merge unless `loom-daemon branch-update strategy` says rebase (#10771). On a conflict resolve in place (`git add`, then `git commit --no-edit` or `git rebase --continue`) and run the block again from its top: the update verb then finds the branch current, and the block carries on through the workflow-lint gate — and, on a resync PR, the resync drift gate (#16126) — to the push.
    - **Lease fence (MANDATORY)**: its `lease pr fence` runs right before the push.
    - **DCO / sign-off**: never pass `--signoff` / `-s` or write a `Signed-off-by:` trailer — no role attests a DCO sign-off (operator ruling 2026-10-25, #13089). If the PR's required checks match `dco` / `sign-?off` and it lacks `loom:operator`, stop: apply `loom:operator` with a comment saying an operator-signed replacement is needed, and do not fix anything else. Reference: `defaults/docs/commit-signoff.md`.
@@ -634,7 +635,7 @@ A user who names a PR can authorize Doctor work outside the normal queue. Follow
      ```
      It rebases open child PRs that went stale onto your new tip (safe children auto-rebase with a *pinned* force-with-lease; a child whose issue is still `loom:building` gets a deferred-reconciliation comment). No-op without stacked children, and **best-effort** — a failure (conflict, non-GitHub forge) never fails your own work; carry on to step 10. `--dry-run` previews.
 10. **Verify CI remotely**: after push, `loom-daemon forge wait-checks <number> --timeout 20` (GREEN means checks passed, NONE means no checks ran). Not green and not RED (pending, head moved, unknown required contexts): do not wait; hand back to Judge in step 11 and report CI as pending (see "CRITICAL: Never End Your Turn on a Background CI Monitor", path 1). RED: CI Assessment. Only an invocation that explicitly requires the settled result uses the bounded foreground wait (path 2)
-11. **Signal completion and unclaim** with `loom-daemon forge doctor-handback` (see "Verdict-Time CAS Recheck" below — never a hand-written `gh pr edit`), then post a per-finding handoff comment ("Communicate Clearly" below): for each finding from each reviewer, **fixed** at current head (`file:line`), **still open**, or **disputed** with a reason. Never write "all feedback addressed" while any finding is open or disputed. Post the handoff comment only on exit 0 or 10. On 10, say that the PR had already advanced and no transition was made. For the other exits, take the action in the handback table
+11. **Signal completion and unclaim**: run the completion block in "Verdict-Time CAS Recheck" below from its top — its `lease pr fence` decides whether `loom-daemon forge doctor-handback` runs at all. A fence exit other than 0 or 2 (`EXPIRED`, `SUPERSEDED`, or a tool failure) means no completion write, even when the PR still points at the SHA you pushed: take the post-push stand-down there instead (never a hand-written `gh pr edit`). On a completion write that ran, post a per-finding handoff comment ("Communicate Clearly" below): for each finding from each reviewer, **fixed** at current head (`file:line`), **still open**, or **disputed** with a reason. Never write "all feedback addressed" while any finding is open or disputed. Post the handoff comment only on exit 0 or 10. On 10, say that the PR had already advanced and no transition was made. For the other exits, take the action in the handback table
 
 ### Stale `loom:treating` Claim Check (Step 2)
 
@@ -805,6 +806,10 @@ comment id, and renews yours while your session lives
   Never touch a worktree a peer's lease holds, or its `loom:treating`.
 - **fence** before every push and the completion write (step 11):
   `lease pr fence <n> --role doctor --watch-pid …`; not 0/2 = lost, stand down.
+  That holds after your own push: **3** (`EXPIRED`) and **4** (`SUPERSEDED`)
+  at the very SHA you pushed are a lost claim too — the pushed commit is no
+  evidence of a live lease — so the completion write never runs
+  ("Post-push stand-down" under Verdict-Time CAS Recheck).
 - **release** when you finish or stand down: `loom-daemon lease pr release <n>
   --role doctor --watch-pid …`.
 
@@ -972,11 +977,31 @@ and a Judge resolve it seconds later — before you write labels you read
 before pushing (#9388; Judge analog: `judge.md`'s "Verdict-Time CAS
 Recheck"). A prose re-read plus a separate `gh pr edit` did not hold, so the
 read-decide-write is one verb. Pass the claim PID in the environment so daemons
-with the older handback CLI can still queue ordinary repairs. **Never hand-write the completion labels:**
+with the older handback CLI can still queue ordinary repairs. **Never hand-write
+the completion labels, and never run the completion write past a refused fence
+(#16621):**
 
 ```bash
+# Completion gate (#16621): the fence admits the completion write.
+#   0 = this claim holds; 2 = an older loom-daemon without `lease pr` (label-only, as before).
+#   3 = EXPIRED, 4 = SUPERSEDED, 1 = tool failure: no completion write, not even at your own pushed SHA.
+loom-daemon lease pr fence "$N" --role doctor --watch-pid "${LOOM_AGENT_SESSION_PID:-${CLAUDE_PID:-$PPID}}"
+[[ $? =~ ^[02]$ ]] || exit 1  # lease lost: stand down — "Post-push stand-down" below
 LOOM_AGENT_SESSION_PID="${LOOM_AGENT_SESSION_PID:-${CLAUDE_PID:-$PPID}}" loom-daemon forge doctor-handback $N --expected-head-sha "$(git rev-parse HEAD)"  # the SHA you pushed
 ```
+
+**The gate comes first, after a successful push too.** `fence` reports who
+held a live lease at the moment it read. A quota outage that stopped your
+renewer ages your lease out; once it reads `EXPIRED`, another Doctor can claim
+the PR — at the very SHA you pushed — before your next command. The
+completion write checks the head and the shared `loom:treating` label, and
+both still match: run ungated, it would requeue the PR, clear that
+successor's claim and record a hand-back you do not own. **A pushed commit is
+not evidence of a live lease.** The gate is the same for every completion
+write — a pushed head, a same-SHA hand-back (`--expected-head-sha` is the
+`CLAIM_HEAD_SHA` you started from, because the fix needed no commit, #13936),
+a conflict-only repair — and for a retry: run the block from its top each
+time, so each write gets its own fence.
 
 It re-reads labels and head, adds `loom:review-requested` *before* removing
 `loom:changes-requested`, `loom:ci-failure` and `loom:treating` (never an
@@ -1011,6 +1036,47 @@ session credential (HTTP 401) is classed `[github_auth]`.
 Never mint a per-cause token (`handback_timeout`, `handoff_timeout`,
 `github_auth`) for this class: one token keeps the ledger's repeat accounting
 working.
+
+#### Post-push stand-down: the completion fence refused (#16621)
+
+A fence exit other than 0 or 2 ends this invocation's work with no completion
+write — the PR stays at the head you pushed, or at the claim-time head of a
+same-SHA hand-back. The PR still pointing at your commit changes nothing ("The
+gate comes first" above), and neither does a quota that recovers or a later read
+that shows your lease live again: this invocation does not reopen.
+
+- **Write nothing.** No `forge doctor-handback`, no handoff or success
+  comment, no completion label by hand, and no `loom:treating` removal — that
+  label is now as likely the successor's projection as yours.
+- **Release only your own lease record**:
+  `loom-daemon lease pr release $N --role doctor --watch-pid "…"` with this
+  invocation's identity. It rewrites only the lease comment your `claim`
+  wrote, expired or not. A successor's lease, the workflow labels and the
+  hand-back success record stay exactly as they are.
+- **Say what happened**, once, in a stand-down comment — never the
+  per-finding handoff — naming the head and the fence's printed line, and
+  stating that no hand-back was made:
+
+  ```bash
+  ./.loom/scripts/post-comment.sh $N --pr --body "🩺 Doctor standing down: the completion fence reported <EXPIRED | SUPERSEDED | tool failure> at head \`$(git rev-parse HEAD)\` — the PR lease is no longer mine, so no hand-back was made. The PR stays as I left it for the next claim holder."
+  ```
+
+  Best-effort: a refused post changes nothing else — the released lease
+  record and the step output still carry the report.
+- **Report it as a failed hand-back.** In a targeted step, end with
+  `LOOM_STEP_OUTCOME role=doctor target=<pr> class=failed reason=handback_failed`
+  (#14165's one token for the class), with the PR, the head and the fence
+  result in the step output.
+
+**What recovers the PR.** Recovery needs neither a second fix commit nor a
+success entry attributed to the expired Doctor. Once quota returns, a PR the
+stale-verdict pass already re-queued goes to Judge. A PR still carrying
+`loom:changes-requested` continues under a successor that already holds the
+claim. A claim nobody holds — yours went stale with the label still on — is
+returned to the queue by the stale-claim reconciliation, or taken by the next
+Doctor's "Stale `loom:treating` Claim Check" reclaim; that Doctor claims in
+its own name, checks the feedback against the current head, and completes
+through the gated block above when your pushed fix satisfies it.
 
 Before finishing, verify that the reported result applies to the pushed head. Follow the exit table above and release your PR lease. Include the CI state you observed. Pending CI takes the [post-push handoff path](#step-5-verify-remote-ci-after-push).
 
@@ -1418,4 +1484,4 @@ Handle a pre-existing failure like this:
 
 ## Completion
 
-After the handback, follow the action for its actual exit and finish this invocation. In a targeted step, write the `LOOM_STEP_OUTCOME` line from [PR Fix Mode](#pr-fix-mode) last. A failed handback uses `class=failed reason=handback_failed`. Never claim a handback on the strength of a successful push alone.
+After the handback, follow the action for its actual exit and finish this invocation. In a targeted step, write the `LOOM_STEP_OUTCOME` line from [PR Fix Mode](#pr-fix-mode) last. A failed handback uses `class=failed reason=handback_failed`; so does a refused completion fence, where no completion write ran and there is no handback exit to act on — take the [post-push stand-down](#verdict-time-cas-recheck-step-11--the-completion-write) instead. Never claim a handback on the strength of a successful push alone.

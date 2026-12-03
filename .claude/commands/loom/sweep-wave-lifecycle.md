@@ -341,7 +341,10 @@ if [[ "$CURATOR_ROUTE" = release ]]; then
   # that flip writes `unlabeled loom:issue` beside `labeled loom:building` in one call.
   flip=$(gh api "repos/{owner}/{repo}/issues/$N/events" --paginate --jq '.[]
     | select((.event == "labeled" or .event == "unlabeled") and (.label.name == "loom:issue" or .label.name == "loom:building"))
-    | [.event, .label.name, .created_at] | @tsv') || flip=
+    | [.event, .label.name, .created_at] | @tsv') || {
+    flip=
+    echo "#$N label history unreadable, skipped restoring loom:issue" >&2
+  }
   restore=$(printf '%s\n' "$flip" | jq -Rrs '
     [split("\n")[] | select(length > 0) | split("\t") | {event: .[0], label: .[1], at: (.[2] | fromdateiso8601)}] as $e |
     ([$e[] | select(.label == "loom:issue")] | last) as $approval |
@@ -359,12 +362,14 @@ fi
 printf '%s\n' "$CURATOR_ROUTE"
 ```
 
+If the block reports unreadable label history on stderr, include that issue’s diagnostic in the run summary alongside its final route.
+
 - **closed** — delete the live checkpoint and end lease renewal. A Curator that just closed the issue contributes `closed (curator: <reason>)`; a closure discovered on resume is external. Skip steps 3–7.
 - **blocked** — record `blocked (curator parked: <reason>)` for a hold applied by this pass, end renewal and skip steps 3–7.
 - **building** — another Builder already holds the issue and has no completed build checkpoint yet. Leave its claim and checkpoint in place and skip promotion and dispatch for this candidate.
 - **owned** — step 1a's daemon claim for this session replaced `loom:issue` with `loom:building`. The dispatch already approved it, so skip step 3 and dispatch its Builder in step 4.
-- **deferred** or **unreadable** — retain the issue labels, end renewal and skip steps 3–7. Verified deferral clears a stale `curator-done` so a future sweep can retry. A failed read or write preserves the checkpoint; report it.
-- **release** — the Curator deferred an issue step 1a's claim holds. The block already handed the claim back: it removed `loom:building`, restored `loom:issue` only when the dispatch's own flip had removed it (an unreadable history restores nothing), cleared a stale `curator-done` and ran `loom-daemon lease release N` (#12103), which also ends renewal. The issue is back in Curator's queue (`loom:triage`; the Builder's `check-claim` refuses it). Record `deferred (curator: <reason>)` and skip steps 3–7.
+- **deferred** or **unreadable** — end renewal and skip steps 3–7. Deferral clears a stale `curator-done`. Report a failed operation and any preceding changes: on hand-back, a successful checkpoint deletion still stands if the label edit or lease release fails.
+- **release** — the Curator deferred an issue step 1a's claim holds. The block cleared any stale `curator-done` before removing `loom:building`, restored `loom:issue` only when history confirmed the dispatch had removed it, then ran `loom-daemon lease release N` (#12103), which also ends renewal. The issue is back in Curator's queue (`loom:triage`; the Builder's `check-claim` refuses it). Record `deferred (curator: <reason>)` and skip steps 3–7.
 - **resume** — skip approval and use step 4’s checkpoint to locate the existing PR. The Builder may already have replaced `loom:issue` with `loom:building`.
 - **ready** — continue to step 3.
 
@@ -400,6 +405,8 @@ For issues without `builder-done`-or-later checkpoints, proceed with the normal 
 Dispatch up to `min(resolved-wave-size, surviving-candidates-in-wave-needing-builder)` `loom-builder` subagents **in a single tool-call block** from this orchestrator session, where `resolved-wave-size` is the explicit `--builders-per-wave` value or, when the flag was omitted, the Stage -1 auto wave size ("Resolve auto wave size"). Note this Wave Lifecycle is the **subagent** path, so the auto size here is core-scaled within `[3, 6]` (#3289-safe floor 3, ceiling 6, #3693) — the daemon path never runs this section (it dispatches detached processes and exits at Stage -1). **Do NOT invoke `/loom:sweep` as a subagent here** — see the "One level deep" rule in Execution Model above.
 
 **Tell each Builder the claim is the sweep's (#11863).** Every brief starts `/loom:builder N` and includes, verbatim: `This /loom:sweep pre-flighted #N and holds its claim and lease.` Otherwise its gate reads this sweep's Step 1b lease as `LEASE_ALREADY_HELD` and refuses (a Task cannot get `LOOM_SWEEP_CLAIM_OWNED`, #3719; `worker run --role builder` sets it).
+
+For each attended Builder Task, include the literal co-author line from “Commit attribution for attended Builder and Doctor Tasks” in the Execution Model.
 
 Each builder is responsible for:
 
@@ -698,6 +705,7 @@ If Judge requests changes on PR `#X` mid-wave, **or `CHECKPOINT_PHASE == "judge-
 - **In-session sweep (#13222):** before the first Doctor dispatch for `#X`, release the closing issue's lease (`loom-daemon lease release N`) — the Builder has opened the PR, and a live `loom:lease` on the closing issue otherwise makes the Doctor stand down with `PEER_ACTIVE`. Dispatch the Doctor with `LOOM_DOCTOR_PUSH_WINDOW_MINUTES=0`: every role pushes as the operator's one GitHub login, so the Builder's own recent push would otherwise count as another actor (15-minute wait).
 - **If a previous Doctor attempt for `#X` died mid-flight without writing a fresh `doctor-done` checkpoint** (rate limit, crash), re-verify forge state (pushed commit? already re-labeled `loom:review-requested`?) and complete only the missing steps rather than dispatching a fresh Doctor that would duplicate the pushed fix — see "Mid-phase-death recovery" above.
 - **Model escalation (#3481)**: this Doctor is dispatched because of a Judge rejection, so resolve its model per "Model escalation on Judge rejection" in the Execution Model — pass `ladder[min(attempt - 1, len - 1)]` from `sweep.escalation` (cycle 1 → `ladder[1]`) via the Task tool's `model` parameter, **unless** a tier-1/tier-2 pin applies (pins win) or escalation is disabled (`[]`/`false`). Run a pinned ID through `resolve-model.sh --task-alias` (#4282). **A Doctor dispatched from a resumed `judge-rejected` checkpoint resolves this identically** — read `attempt` from the checkpoint (`sweep-checkpoint.sh attempt N`); an absent `attempt` field means this is the first cycle, equivalent to attempt 2 (same convention as every other checkpoint reader in this doc).
+- Include this attended Doctor Task's literal co-author line from “Commit attribution for attended Builder and Doctor Tasks” in the Execution Model.
 - **GLM Doctor rejections (#11359)**: when a GLM tap can serve Doctor, run the record/route steps of `sweep-doctor-glm-escalation.md` (`sweep-checkpoint.sh doctor-*`) around each Doctor; `route=claude` replaces the role preference for that dispatch only, and K never extends the cap.
 - Doctor addresses the judge's feedback, commits the fixes, and pushes.
 - **On successful Doctor completion**, write the `doctor-done` checkpoint for the issue (carrying the PR number, the attempt counter, and the model the Doctor actually ran on — escalated or pinned, #3482) **before** re-invoking Judge:

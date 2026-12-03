@@ -823,10 +823,10 @@ check_and_unblock() {
 
 ### Unblocking Pull Requests (#8925)
 
-Load the full PR sweep, including its reason-only evidence helper, from
+Load the full PR sweep from
 `.loom/docs/park-record.md#the-unblock-sweeps-pr-side-functions`. Run
-`check_and_unblock_prs` to restore the review lane or hand a cleared conflict
-to Doctor. Verify any reported reason-only candidate through that section.
+`check_and_unblock_prs` to restore the review lane or hand cleared and
+reason-only conflicting parks to Doctor.
 
 ### Stack Roots: a chain whose root cannot progress (#15970)
 

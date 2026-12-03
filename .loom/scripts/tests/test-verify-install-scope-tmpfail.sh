@@ -36,7 +36,7 @@ snapshot > "$scratch/before"
 export scratch
 mktemp() {
     case "${*: -1}" in
-        */loom-vscope.XXXXXX|*/loom-vscope-fb.XXXXXX) ;;
+        */loom-vscope.XXXXXX|*/loom-vscope-fb.XXXXXX|*/loom-vlinked.XXXXXX|*/loom-vlinked-host.XXXXXX|*/loom-vlinked-other.XXXXXX) ;;
         *) command mktemp "$@"; return ;;
     esac
     printf '%s\n' "${*: -1}" >> "$scratch/calls"
@@ -75,13 +75,17 @@ check_failure() {
 touch "$scratch/plain-file"
 check_failure 1 file 1
 
-# Discover all ordinary, fallback, and nested fixture calls on the happy path.
+# Discover every fixture call on the happy path: ordinary, fallback, nested,
+# and the linked-install templates.
 export fail_at=0 mode=pass
 : > "$scratch/calls"
 bash "$suite" > "$scratch/output" 2>&1 || { cat "$scratch/output" >&2; exit 1; }
 count=$(wc -l < "$scratch/calls")
 fallback=$(awk '/\/loom-vscope-fb\.XXXXXX$/ { print NR; exit }' "$scratch/calls")
 [[ $count -gt 1 && -n "$fallback" ]] || fail 'missing ordinary or fallback fixture'
+for linked in loom-vlinked loom-vlinked-host loom-vlinked-other; do
+    grep -Fxq "$TMPDIR/$linked.XXXXXX" "$scratch/calls" || fail "missing $linked fixture"
+done
 for ((i=1; i<=count; i++)); do
     check_failure "$i" error "$i"
 done
