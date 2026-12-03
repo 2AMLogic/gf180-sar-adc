@@ -1,77 +1,29 @@
 #!/usr/bin/env python3
-"""Environment probing shared by the `layout/` evidence runners.
+"""Environment probing and record plumbing shared by the `layout/` evidence
+runners (`layout/{drc,erc,lvs,power}/run_*.py`).
 
-`layout/drc/run_drc.py` and `layout/lvs/run_lvs.py` each need to locate the
-`klt` (2AMLogic/klayout-tools) binary, verify it against this repo's
-toolchain pin, and -- only for `--regen` -- locate a Python interpreter with
-the pip `klayout` package. This module is the single implementation of that
-probing, imported by **both** runners, so a `klt`/interpreter problem is
-diagnosed and reported identically regardless of which runner hit it first.
+One implementation of what the runners would otherwise fork, so an
+environment problem is diagnosed identically whichever runner hits it
+first and a recorded number means the same thing in every record -- a copy
+in one runner is a claim about that runner only. Each helper's contract
+lives beside its implementation.
 
-Why it lives here and not in either runner: `find_klt`/`find_klayout_python`
-are environment facts, not a DRC fact or an LVS fact, and a copy in one
-runner is a claim about that runner only -- exactly the argument
-`toolchain_pin.py` (beside this file) already makes for the capability
-probe itself. Before this module existed, both runners carried
-byte-identical copies of `ToolingError`, the exit-code constants, and these
-two functions, admitted in their own docstrings as forks of each other; one
-implementation is what keeps them from silently drifting apart on the next
-edit.
+Two ways of accepting a `klt` (2AMLogic/klayout-tools) install, kept
+distinct because a record must say which one vouched for its build: the
+DRC and LVS runners identify it **by capability** (`require_klt` loads
+`layout/toolchain.json` and `check_klt_capabilities` refuses a build
+lacking any pinned `klt_required_commands`), while the ERC and power
+runners identify it **by pinned-build identity** (`klt_identity` reads
+`klt version --format json` and `resolve_klt` refuses any build that is
+not the pinned commit). `toolchain_record` and `pinned_toolchain_record`
+build the provenance dict each kind of record is stamped with.
 
-`check_klt_capabilities` here is a thin, `ToolingError`-raising wrapper
-around `toolchain_pin.klt_capability_error` -- the probe itself already
-lived in `toolchain_pin.py`, shared by both runners; this only adds the
-`ToolingError`/exit-1 discipline both runners use around it.
-
-The provenance helpers below (`klayout_version`, `git`, `sha256`,
-`load_manifest`, `record_id`) are here for the same reason: they were
-byte-identical copies in both runners, and they decide what a recorded
-number *means* -- which interpreter's `klayout` package was stamped, which
-commit the record claims, which bytes were hashed, how a record is named.
-Two forks of that would let one runner's evidence drift from the other's
-under the same repo state. `git` and `record_id` take the repo root as a
-parameter rather than deriving it here: this file sits one directory nearer
-the repo root than either runner (`layout/klt_env.py` vs
-`layout/{drc,lvs}/run_*.py`), and each runner already computes `REPO_ROOT`
-correctly for its own location.
-
-`reserve_record_slot` is the same pattern one level further down: both
-runners' `write_record()` carried a byte-identical append-only guard (refuse
-to overwrite an existing `<rec_id>` report directory or record file, then
-create the fresh report directory). It takes `reports_dir`/`records_dir` as
-parameters for the same reason `git`/`record_id` take `repo_root`.
-
-`write_record_text`, `author_line` and `report_runner_parser` finish the
-same job for the record-minting plumbing that was still forked across all
-four of `layout/{drc,erc,lvs,power}/run_*.py` (issue #795): the bytes a
-record is written as, what its **Author** line claims about itself, and the
-CLI the two `klt`-report runners share. The Author line is the one that had
-already drifted -- `run_erc.py`/`run_power.py` learned to stamp the issue a
-run was minted for while `run_drc.py`/`run_lvs.py` kept hard-coding the
-issue that stood their flow up -- which is exactly the drift this module
-exists to prevent.
-
-`toolchain_record`, `pinned_toolchain_record` and `write_case_reports`
-(issue #1129) are what #795 left in the runners. The first two build the
-provenance dict a record's `toolchain.json` is written from -- eight fields
-for DRC/LVS, whose `klt` is identified by capability; nine or ten for
-ERC/power, whose `klt` is identified by pinned build -- and had been two
-inline copies there, already drifted on one key. The third is the loop
-between `reserve_record_slot` and `write_record_text` that writes each
-case's report, which all four runners open-coded. All three are for a run
-that mints a record only.
-
-`control_cells`/`verify_generators` (issue #821) are the check behind the
-manifests' "byte-reproducible" claim: every other check reads the
-*committed* GDS bytes, so a generator that drifted would leave them all
-green. They live here for the same reason as the probing above -- both
-runners' manifests make the same claim and must assert it the same way.
-
-`run_generator_once` (issue #1087) is `--regen`'s generator launch. The
-`adc-top` generators write several cells per run and take no cell name, so
-both runners' per-entry traversal was relaunching the identical command
-for every cell a script had already written. One implementation is what
-keeps the two traversals in agreement about what they skip.
+The evidence-record helpers decide what a recorded number *means* -- which
+build was stamped, which commit the record claims, which bytes were
+hashed, how a record is named -- and keep `layout/` evidence append-only
+by refusing to overwrite an existing record slot. The generator and
+`--verify` helpers back the manifests' "byte-reproducible" claim and check
+a record against the committed GDS.
 
 This module is import-only -- it runs no tool at import time and has no
 side effects, so `python3 -m compileall layout` (this repo's CI) covers it
@@ -91,7 +43,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 
 import toolchain_pin
 
@@ -132,6 +84,29 @@ def check_klt_capabilities(klt: str, pin: dict) -> None:
     problem = toolchain_pin.klt_capability_error(klt, pin)
     if problem:
         raise ToolingError(problem)
+
+
+def require_klt(pin_path: str | None = None) -> tuple[str, dict]:
+    """Load `layout/toolchain.json`, locate `klt`, and verify its capabilities.
+
+    Wraps `(OSError, json.JSONDecodeError)` from `toolchain_pin.load_toolchain_pin`
+    into `ToolingError` so every caller reports a missing or malformed pin under
+    its exit-1 tooling discipline rather than leaking an unhandled traceback.
+    """
+    target = (
+        toolchain_pin.TOOLCHAIN_PIN_PATH if pin_path is None else os.fspath(pin_path)
+    )
+    try:
+        pin = (
+            toolchain_pin.load_toolchain_pin()
+            if pin_path is None
+            else toolchain_pin.load_toolchain_pin(target)
+        )
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ToolingError(f"cannot read toolchain pin {target}: {exc}") from exc
+    klt = find_klt()
+    check_klt_capabilities(klt, pin)
+    return klt, pin
 
 
 def find_klayout_python() -> str:
@@ -488,6 +463,15 @@ def reserve_record_slot(rec_id: str, reports_dir: str, records_dir: str) -> str:
     directory (and the records directory, if it does not exist yet) for the
     caller to write into. Returns the report directory path.
 
+    The record-file half of that refusal is an `os.path.exists` check, so
+    it is a courtesy that names the record ID early -- not the thing that
+    makes the record append-only. That is `write_record_text` below, whose
+    `"x"` open has the OS refuse an existing path in the same call that
+    would have created it (issue #1186). This check stays because the
+    report directory has no equivalent: it is created here, before any
+    `klt` run, and a second run must be told it is occupied before it
+    spends that run.
+
     `reports_dir`/`records_dir` are parameters, not module constants, for the
     same reason `git`/`record_id` take `repo_root` above: this file sits one
     directory nearer the repo root than either caller, and each runner
@@ -567,18 +551,129 @@ def write_record_text(record_path: str, lines: list[str]) -> str:
     and that encoding are the record's definition of what a line break is,
     not a detail of any one flow.
 
-    `reserve_record_slot` above already created the containing directory and
-    refused an existing `record_path`, so this does the write and nothing
-    else. It lives here because it was a byte-identical three-line tail in
-    all four of `layout/{drc,erc,lvs,power}/run_*.py`'s `write_record()`,
-    and because "how a record's bytes reach disk" (the encoding, the line
-    join) is a property of a `layout/` evidence record rather than of DRC,
-    ERC, LVS or IR/EM specifically: four forks of it could disagree about
-    the bytes a record is made of under the same repo state.
+    This is also the append-only rule's last line, and it is enforced here
+    rather than trusted to `reserve_record_slot` above (issue #1186).
+    `reserve_record_slot` refuses an existing `record_path` with an
+    `os.path.exists` check and then this writes -- a check-then-write
+    window in which a second run minting the same record ID could create
+    the file and be overwritten silently. So the file is opened with
+    `"x"`: exclusive creation, and the OS refuses an existing path in the
+    same call that would have created it. `FileExistsError` becomes the
+    `ToolingError` every other append-only refusal raises, so a runner's
+    `except ToolingError` reports it as the tooling problem it is. This is
+    the same fix `design/sar-logic/flow/flow_env.py`'s `write_record` made
+    for its own records (#1148), and it is what let `run_power.py` drop the
+    `os.makedirs` + `os.path.exists` block it carried in front of this call.
+
+    The parent directory is created here for the same reason: every one of
+    the six callers reaches this through `reserve_record_slot`, which has
+    already made it, but `run_sar_ctrl_lvs.py` relies on that happening in
+    `main()` rather than in `write_record()`, and a helper whose exclusive
+    open is the append-only guarantee should not fail for want of a
+    directory it can create. It lives here because it was a byte-identical
+    three-line tail in all four of `layout/{drc,erc,lvs,power}/run_*.py`'s
+    `write_record()`, and because "how a record's bytes reach disk" (the
+    encoding, the line join) is a property of a `layout/` evidence record
+    rather than of DRC, ERC, LVS or IR/EM specifically: four forks of it
+    could disagree about the bytes a record is made of under the same repo
+    state.
     """
-    with open(record_path, "w", encoding="utf-8") as fh:
-        fh.write("\n".join(lines))
+    parent = os.path.dirname(record_path)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+    try:
+        with open(record_path, "x", encoding="utf-8") as fh:
+            fh.write("\n".join(lines))
+    except FileExistsError as exc:
+        raise ToolingError(
+            f"record {record_path} already exists -- refusing to overwrite "
+            "(layout/ evidence is append-only). Wait a second and re-run."
+        ) from exc
     return record_path
+
+
+def toolchain_section(toolchain: dict) -> list[str]:
+    """The `## Toolchain` Markdown table of an evidence record.
+
+    One row per `toolchain` item, in dict order, with both cells
+    backticked. Was a byte-identical copy in all four of
+    `layout/{drc,erc,lvs,power}/run_*.py`'s `write_record()` (issue #1186)
+    -- the rendering of the dict `toolchain_record` /
+    `pinned_toolchain_record` above already build, which #1129 had
+    consolidated without taking the table that displayed it. Four copies
+    of one table is four chances for the provenance a reader sees to drift
+    from the provenance `toolchain.json` records under the same repo state.
+
+    Dict order is deliberately preserved: it is the pinned schema #999 and
+    #1129 assert on, and a table that re-sorted its rows would make two
+    records of the same run differ for no reason. Backticks on both cells
+    are not cosmetic either -- a `klt_path` with a pipe in it would
+    otherwise split the row. The leading empty string is the blank line
+    that separates the section from the one above it, so a caller writes
+    `lines += toolchain_section(toolchain)` and the heading is never
+    glued to the previous section's last line.
+    """
+    lines = [
+        "",
+        "## Toolchain",
+        "",
+        "| Component | Value |",
+        "|---|---|",
+    ]
+    for key, value in toolchain.items():
+        lines.append(f"| `{key}` | `{value}` |")
+    return lines
+
+
+def case_failures_section(results: Sequence[dict]) -> list[str]:
+    """The `## Failures` block of a record whose `results` carry
+    `name` + `failures`, or `[]` when nothing failed.
+
+    Was a byte-identical copy in `run_drc.py`, `run_erc.py` and
+    `run_power.py` (issue #1186) -- the three runners whose `results` is
+    the `write_case_reports` dict schema above, so the same two keys drive
+    both the per-case report and this roll-up. Each failure becomes a
+    bullet naming its case in backticks, cases in `results` order and
+    failures in their own order, and a case with no failures contributes
+    nothing.
+
+    Returning `[]` rather than `None` is what lets a runner write an
+    unguarded `lines += case_failures_section(results)` where it used to
+    carry `if failed:` around the block: a passing record still carries no
+    empty heading. `run_lvs.py` is deliberately not a client -- its block
+    merges `extract_failures`, `block_results` and `lvs_results` and
+    writes plain bullets with no backticks, so forcing it through this
+    helper would reformat committed-record shape.
+    """
+    lines: list[str] = []
+    failed = [r for r in results if r["failures"]]
+    if failed:
+        lines += ["", "## Failures", ""]
+        for result in failed:
+            for failure in result["failures"]:
+                lines.append(f"- `{result['name']}`: {failure}")
+    return lines
+
+
+def timestamp_line() -> str:
+    """The `- **Timestamp** —` line that closes an evidence record.
+
+    Was five verbatim `time.strftime('%Y-%m-%dT%H:%M:%S%z')` copies across
+    all of `layout/{drc,erc,lvs,power}/run_*.py` and
+    `run_sar_ctrl_lvs.py` (issue #1186), each the sole reason its runner
+    imported `time`. The format -- ISO-8601 date and time with a numeric
+    zone and no colon in it -- is the one every committed record carries,
+    so it is pinned here rather than left to five callers to keep agreeing
+    on. This module already imported `time` for `record_id`.
+
+    Kept separate from `author_line` below on purpose: the two lines are
+    always adjacent, but each runner's `write_record()` must go on calling
+    `author_line(issue)` directly (that call is what
+    `sim/tests/test_record_self_description.py`'s wiring check reads to
+    prove the `--issue` value is what got stamped), and folding one into
+    the other would hide it.
+    """
+    return f"- **Timestamp** — {time.strftime('%Y-%m-%dT%H:%M:%S%z')}"
 
 
 def author_line(issue: str | None) -> str:
@@ -821,6 +916,20 @@ def verify_generators(cells, cells_dir: str, python: str) -> None:
         print(f"  {name}: {generator} reproduces {gds} byte-for-byte")
 
 
+def run_verify_generators(entries, cells_dir: str) -> int:
+    """Run `--verify-generators` over `entries` and return `EXIT_OK`."""
+    cells = control_cells(entries)
+    if not cells:
+        raise ToolingError("no control cells found in the manifest")
+    print("verifying control-cell generators:")
+    verify_generators(cells, cells_dir, find_klayout_python())
+    print(
+        "--verify-generators: every control cell reproduces its "
+        "committed GDS"
+    )
+    return EXIT_OK
+
+
 def run_generator_once(
     entry: dict, cells_dir: str, python: str, launched: "set[str]"
 ) -> None:
@@ -913,3 +1022,164 @@ def resolve_klt(
             + hint
         )
     return found, identity
+
+
+def verify_layout_digest(
+    manifest: dict, repo_root: "str | os.PathLike", *, verdict_noun: str = "report"
+) -> str:
+    """Refuse, as `ToolingError`, a layout whose bytes `cases.json` no longer
+    describes; return its digest otherwise.
+
+    This is the pre-run gate of `layout/erc/run_erc.py` and
+    `layout/power/run_power.py`'s `main()`: every report a run mints
+    asserts itself against `manifest["layout_sha256"]`, so a GDS that moved
+    under a stale `cases.json` would mint a record describing geometry this
+    repo no longer holds -- evidence of nothing, that looks green. Was two
+    inline copies differing in exactly one phrase, what the record would
+    misdescribe: a `report` (ERC) or a `droop verdict` (power), which is
+    what `verdict_noun` names.
+
+    `repo_root` is a parameter for the same reason `git`/`record_id` take
+    it: each runner already computes its own `REPO_ROOT`.
+
+    `--verify` deliberately does not come through here. It has no run to
+    refuse, so the same mismatch is one failure among the rest, in its own
+    `-- re-run` wording, in `verify_committed_reports` below.
+    """
+    layout_rel = manifest["layout"]
+    actual_sha = sha256(os.path.join(repo_root, layout_rel))
+    expected_sha = manifest["layout_sha256"]
+    if actual_sha != expected_sha:
+        raise ToolingError(
+            f"{layout_rel} sha256 {actual_sha} != cases.json "
+            f"{expected_sha}. The geometry moved; update "
+            "cases.json deliberately and mint a new record -- do not "
+            f"leave a {verdict_noun} describing a GDS this repo no longer "
+            "holds."
+        )
+    return actual_sha
+
+
+def verify_committed_reports(
+    manifest: dict,
+    rec_id: str | None,
+    *,
+    reports_dir: str,
+    repo_root: "str | os.PathLike",
+    runner_rel: str,
+    check_committed_case: Callable[[dict, str], list[str] | str],
+    ok_message: str,
+    pre_checks: Callable[[list[str]], None] | None = None,
+) -> int:
+    """The `--verify` loop `layout/erc/run_erc.py` and
+    `layout/power/run_power.py`'s `verify()` delegate to: re-derive the
+    COMMITTED reports, stdlib only, and return `EXIT_OK` / `EXIT_MISMATCH`.
+
+    In order: resolve `rec_id` (`None` means `latest_record(reports_dir)`),
+    print the banner, check the committed GDS digest against
+    `manifest["layout_sha256"]`, run `pre_checks(failures)` if given, then
+    one `check_committed_case(case, report_dir)` call per
+    `manifest["cases"]` -- `  [ok] <name>`, or `  [FAIL] <name>` with each
+    failure as a `      - ` bullet -- and finally the failure count on
+    stderr, or `ok_message` when there is none. `runner_rel` is the re-run
+    the digest failure names.
+
+    What stays with each runner is the half that genuinely differs, passed
+    in as callbacks: which report to read and how to assert it
+    (`check_committed_case`), and anything that is not a case (power's
+    budget record, `pre_checks`; ERC has none). `check_committed_case`
+    returns the case's failures, or -- when the committed report is absent
+    -- a single string saying so, which is counted without a `[FAIL]`
+    banner: there was nothing to assert against, and the banner would claim
+    a case was checked and failed.
+
+    Was two inline copies of the same six steps (54 lines in `run_erc.py`,
+    80 in `run_power.py`) that differed only in those callbacks and in
+    `ok_message`. `reports_dir`/`repo_root` are parameters for the reason
+    `reserve_record_slot` takes its directories.
+    """
+    rec_id = rec_id or latest_record(reports_dir)
+    report_dir = os.path.join(reports_dir, rec_id)
+    print(f"verifying committed reports in reports/{rec_id} (no klt needed)")
+    failures: list[str] = []
+
+    actual_sha = sha256(os.path.join(repo_root, manifest["layout"]))
+    expected_sha = manifest["layout_sha256"]
+    if actual_sha != expected_sha:
+        failures.append(
+            f"{manifest['layout']}: sha256 {actual_sha} != cases.json "
+            f"{expected_sha} -- re-run {runner_rel}"
+        )
+    else:
+        print(f"  [ok] {manifest['layout']} sha256 matches cases.json")
+
+    if pre_checks is not None:
+        pre_checks(failures)
+
+    for case in manifest["cases"]:
+        name = case["name"]
+        case_failures = check_committed_case(case, report_dir)
+        if isinstance(case_failures, str):
+            failures.append(case_failures)
+            continue
+        case_failures = list(case_failures)
+        if case_failures:
+            failures.extend(f"{name}: {f}" for f in case_failures)
+            print(f"  [FAIL] {name}")
+            for failure in case_failures:
+                print(f"      - {failure}")
+        else:
+            print(f"  [ok] {name}")
+
+    if failures:
+        print(f"\n{len(failures)} failure(s)", file=sys.stderr)
+        return EXIT_MISMATCH
+    print(ok_message)
+    return EXIT_OK
+
+
+def prepare_report_run(
+    manifest: dict,
+    toolchain_path: str,
+    resolve_klt_fn: Callable[[dict, str | None], tuple[str, dict]],
+    args: argparse.Namespace,
+    repo_root: "str | os.PathLike",
+    *,
+    include_git_tag: bool = False,
+    verdict_noun: str = "report",
+) -> tuple[str, dict, str, dict | None]:
+    """The pre-loop bootstrap of `layout/erc/run_erc.py` and
+    `layout/power/run_power.py`'s `main()`; returns
+    `(klt, identity, layout_sha, toolchain)`.
+
+    In the order both runners always ran it: load `toolchain_path`, invoke
+    the runner's own `resolve_klt_fn(pin, args.klt)`, refuse a moved layout
+    (`verify_layout_digest` above, with `verdict_noun`), build the
+    pinned-build provenance record -- only when minting, because
+    `pinned_toolchain_record` launches the two `git` processes a `--check`
+    run that writes no record has no use for (#1007) -- and print the
+    `layout: ... klt: ...` header. `toolchain` is `None` under `--check`.
+
+    `resolve_klt_fn` is a parameter rather than a call to `resolve_klt`
+    above because the pinned identity fields, the pin path named in the
+    error and the remediation hint genuinely differ between ERC and power
+    (`klt power` also asserts the pip `klayout` version): each runner's
+    `resolve_klt` wrapper stays, and is what its tests patch. Same reason
+    for `include_git_tag`: the committed power records carry `klt_git_tag`
+    and the ERC ones do not.
+
+    Was two inline copies (19 lines in `run_erc.py`, 25 in `run_power.py`)
+    of the pin load, the digest gate, the `--check` guard and the header.
+    """
+    pin = load_manifest(toolchain_path)
+    klt, identity = resolve_klt_fn(pin, args.klt)
+    layout_sha = verify_layout_digest(manifest, repo_root, verdict_noun=verdict_noun)
+    toolchain = (
+        None
+        if args.check
+        else pinned_toolchain_record(
+            klt, pin, identity, repo_root, include_git_tag=include_git_tag
+        )
+    )
+    print(f"layout: {manifest['layout']}   klt: {identity.get('version', 'unknown')}")
+    return klt, identity, layout_sha, toolchain

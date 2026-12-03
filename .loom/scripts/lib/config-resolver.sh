@@ -8,6 +8,11 @@
 #       Echoes the merged effective config JSON (compact, one line) for
 #       repo_root, deep-merging the tier chain lowest to highest precedence.
 #
+#   loom_resolve_config_checked <repo_root> [prefix]
+#       The same, for callers that cannot carry on without the config: on a
+#       resolver failure, one diagnostic line (status + root) on stderr and
+#       the resolver's status returned (#15873). See its own header.
+#
 #   loom_config_get <repo_root> <dotted.path> [default]
 #       Echoes the value at a dotted key path (e.g.
 #       "autonomous.workFinder.enabled") within the resolved effective
@@ -151,6 +156,35 @@ loom_resolve_config() {
     # list too long" (#15313). `printf` is a builtin, so no exec limit applies.
     printf '%s\n' "$tier_defaults" "$tier_legacy" "$tier_project" "$tier_fleet" "$tier_local" \
         | jq -c -s 'reduce .[] as $t ({}; . * $t)'
+}
+
+# loom_resolve_config_checked <repo_root> [prefix]
+#
+# loom_resolve_config for callers that cannot carry on without the config
+# (#15793, #15873). On success it is the resolver itself: the same JSON on
+# stdout, nothing on stderr. When the resolver fails (nonzero -- only jq
+# itself makes it fail; a missing jq or a bad tier soft-fails), it prints
+# exactly one diagnostic line to stderr,
+#
+#   <prefix>: config resolution failed (rc=<status>) for <root>; resync .loom/scripts or check jq
+#
+# leaves the resolver's own stderr (jq's) alone, and returns that status with
+# nothing on stdout. A bare `$(loom_resolve_config ...)` gave the same failure
+# three context-dependent shapes -- an exit with nothing naming the step, an
+# empty config carried on with, or an App read as "not configured" -- so the
+# caller states what the status means at the call site: `exit`/`return` for a
+# hard site, `|| true` for a documented best-effort read. Never fall back to
+# `{}` or a default here. <prefix> names the calling script in the diagnostic
+# and defaults to this file's own name; an empty <repo_root> is the resolver's
+# to interpret (`{}`) and is reported as `<empty>`.
+loom_resolve_config_checked() {
+    local repo_root="${1:-}" prefix="${2:-config-resolver}" cfg rc=0
+    cfg=$(loom_resolve_config "$repo_root") || rc=$?
+    if [[ "$rc" -ne 0 ]]; then
+        echo "$prefix: config resolution failed (rc=$rc) for ${repo_root:-<empty>}; resync .loom/scripts or check jq" >&2
+        return "$rc"
+    fi
+    printf '%s\n' "$cfg"
 }
 
 # loom_config_get <repo_root> <dotted.path> [default]

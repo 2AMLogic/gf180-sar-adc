@@ -49,6 +49,19 @@ class _StubPdk:
     source = "stub (no install searched)"
 
 
+def _stub_klt_request(response: dict):
+    """A `run_klt_request` stand-in for `run_multicorner_mode`, which reaches
+    `klt` through it (issue #1206): writes the request JSON the way the helper
+    does, then answers with `response` -- no `klt` runs, and the request the
+    mode handed it still lands on disk."""
+
+    def fake(repo_root, pdk, subcommand, request, request_path, *, error_cls=RuntimeError, label=None) -> dict:
+        request_path.write_text(json.dumps(request, indent=2) + "\n")
+        return copy.deepcopy(response)
+
+    return fake
+
+
 def _cited_fv_envelope() -> Path:
     manifest = json.loads((REPO / "signoff" / "gf180-sar-adc.manifest.json").read_text())
     (fv,) = [p["file"] for p in manifest["evidence"]["5.digital"] if "fv_response" in p["file"]]
@@ -261,7 +274,7 @@ class MulticornerModeExitsOneOnUnreportedSlack(unittest.TestCase):
             with (
                 mock.patch.object(mod, "REPORTS_DIR", reports),
                 mock.patch.object(mod, "RECORDS_DIR", records),
-                mock.patch.object(mod, "run_klt_json", return_value=copy.deepcopy(response)),
+                mock.patch.object(mod, "run_klt_request", _stub_klt_request(response)),
                 mock.patch.object(mod, "klt_version", return_value=KLT_V),
                 mock.patch.object(mod, "git", return_value=SHA),
                 mock.patch.object(mod, "working_tree_dirty", return_value=False),
@@ -324,7 +337,7 @@ class MulticornerModeRecordIsAppendOnly(unittest.TestCase):
             with (
                 mock.patch.object(mod, "REPORTS_DIR", reports),
                 mock.patch.object(mod, "RECORDS_DIR", records),
-                mock.patch.object(mod, "run_klt_json", return_value=copy.deepcopy(response)),
+                mock.patch.object(mod, "run_klt_request", _stub_klt_request(response)),
                 mock.patch.object(mod, "klt_version", return_value=KLT_V),
                 mock.patch.object(mod, "git", return_value=SHA),
                 mock.patch.object(mod, "working_tree_dirty", return_value=False),

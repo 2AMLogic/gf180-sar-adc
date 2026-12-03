@@ -18,8 +18,6 @@
         "  expect_status  redundant with `expect` but stated so a reader does not",
         "             have to infer it.",
         "",
-        "Keep `expect` in sync with each generator's SEEDED_VIOLATIONS dict.",
-        "",
         "Cells whose `gds`/`generator` paths reach outside this directory are the block-level layout of issue #57 (layout/adc-top/). They are listed here, rather than in a second runner, so every DRC result this repo has lands in one append-only record trail with one set of assertions. Each expects `clean` -- and as of the issue #70 pin bump that `clean` finally covers the MiM capacitor stack too: the deck now carries MIMTM.1/.2/.3 and Metal2/3/5/MetalTop rules (klayout-tools#188/#189, closed upstream), so `adc_cdac_cell`/`adc_top`/`adc_block` reporting clean is a checked result over their 1224-per-block unit-capacitor footprints and not an unchecked one. What a clean report here still does NOT cover is stated in layout/adc-top/README.md."
     ],
     "schema_version": 1,

@@ -65,10 +65,9 @@ def _is_record_probe(argv) -> bool:
 
 
 def _stub_klt_pin(mod, monkeypatch):
-    monkeypatch.setattr(mod.toolchain_pin, "load_toolchain_pin",
-                        lambda *a, **k: {"klt_required_commands": []})
-    monkeypatch.setattr(mod, "find_klt", lambda: "/nonexistent/klt")
-    monkeypatch.setattr(mod, "check_klt_capabilities", lambda *a, **k: None)
+    monkeypatch.setattr(
+        mod, "require_klt", lambda: ("/nonexistent/klt", {"klt_required_commands": []})
+    )
     monkeypatch.setattr(mod, "find_klayout_python", lambda: "/nonexistent/python")
 
 

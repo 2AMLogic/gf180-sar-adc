@@ -10,9 +10,9 @@ underlying command is deliberately unremarkable --
 -- and you can always run that by hand. What this script adds is the part
 that makes a run *evidence* rather than a screenful of output:
 
-  * it runs every proof cell in `cells/cells.json`, both the positive
-    control (seeded violations) and the negative control (illegal geometry
-    on layers the deck does not cover);
+  * it runs every proof cell in `cells/cells.json`, control cells and
+    block-level cells alike -- see that manifest for each cell's `role` and
+    its active `expect`/`expect_status`, the sole source of what is asserted;
   * it **asserts** each cell's reported `rule_counts` against the expected
     mapping in that manifest, so a run that silently stops catching the
     seeded violations fails instead of looking green;
@@ -70,7 +70,6 @@ import argparse
 import json
 import os
 import sys
-import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CELLS_DIR = os.path.join(HERE, "cells")
@@ -86,7 +85,6 @@ LAYOUT_DIR = os.path.abspath(os.path.join(HERE, os.pardir))
 if LAYOUT_DIR not in sys.path:
     sys.path.insert(0, LAYOUT_DIR)
 
-import toolchain_pin  # noqa: E402  (import follows the sys.path setup above)
 from klt_env import (  # noqa: E402  (import follows the sys.path setup above)
     EXIT_MISMATCH,
     EXIT_OK,
@@ -94,19 +92,20 @@ from klt_env import (  # noqa: E402  (import follows the sys.path setup above)
     ToolingError,
     add_issue_argument,
     author_line,
-    check_klt_capabilities,
-    control_cells,
+    case_failures_section,
     find_klayout_python,
-    find_klt,
     klt_version,
     load_manifest,
     record_id,
+    require_klt,
     reserve_record_slot,
     run_generator_once,
     run_klt_report,
+    run_verify_generators,
     sha256,
+    timestamp_line,
     toolchain_record,
-    verify_generators,
+    toolchain_section,
     write_case_reports,
     write_record_text,
 )
@@ -214,14 +213,8 @@ def write_record(
             if overall_ok
             else "FAIL (at least one cell's report did not match its expectation)"
         ),
-        "",
-        "## Toolchain",
-        "",
-        "| Component | Value |",
-        "|---|---|",
     ]
-    for key, value in toolchain.items():
-        lines.append(f"| `{key}` | `{value}` |")
+    lines += toolchain_section(toolchain)
 
     lines += [
         "",
@@ -267,12 +260,7 @@ def write_record(
             )
         )
 
-    failed = [r for r in results if r["failures"]]
-    if failed:
-        lines += ["", "## Failures", ""]
-        for result in failed:
-            for failure in result["failures"]:
-                lines.append(f"- `{result['name']}`: {failure}")
+    lines += case_failures_section(results)
 
     lines += [
         "",
@@ -286,7 +274,7 @@ def write_record(
         "JSON report is the stable contract; the `.txt` capture beside it is "
         "a courtesy view, not the source of truth.",
         "",
-        f"- **Timestamp** — {time.strftime('%Y-%m-%dT%H:%M:%S%z')}",
+        timestamp_line(),
         author_line(issue),
         "",
     ]
@@ -324,20 +312,9 @@ def main() -> int:
         manifest = load_manifest(MANIFEST)
 
         if args.verify_generators:
-            cells = control_cells(manifest["cells"])
-            if not cells:
-                raise ToolingError("no control cells found in the manifest")
-            print("verifying control-cell generators:")
-            verify_generators(cells, CELLS_DIR, find_klayout_python())
-            print(
-                "--verify-generators: every control cell reproduces its "
-                "committed GDS"
-            )
-            return EXIT_OK
+            return run_verify_generators(manifest["cells"], CELLS_DIR)
 
-        pin = toolchain_pin.load_toolchain_pin()
-        klt = find_klt()
-        check_klt_capabilities(klt, pin)
+        klt, pin = require_klt()
         version = klt_version(klt)
 
         if args.regen:

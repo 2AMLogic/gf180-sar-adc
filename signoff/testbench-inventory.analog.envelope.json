@@ -3,14 +3,14 @@
   "kind": "generic",
   "status": "pass",
   "t1_item": 9,
-  "summary": "T1 item 9 (Testbenches shipped): 157/157 attestation checks passed (klt signoff --attest)",
+  "summary": "T1 item 9 (Testbenches shipped): 159/159 attestation checks passed (klt signoff --attest)",
   "source": "signoff/testbench-inventory.analog.json",
   "attestation": {
     "producer": "klt signoff --attest",
     "inventory_schema_version": 1,
     "hash_algorithm": "sha256-raw-bytes",
-    "check_count": 157,
-    "passed_count": 157,
+    "check_count": 159,
+    "passed_count": 159,
     "checks": [
       {
         "check": "present",
@@ -80,7 +80,7 @@
         "role": "testbench",
         "path": "sim/adc-enob-fft/testbench/tb_adc_enob_fft.spice",
         "passed": true,
-        "content_hash": "sha256:39a1dbb44fbf6a22c75471cb0f070bf2938b145da727cd7dc539cd9eaf454173"
+        "content_hash": "sha256:16a53f2696f1c538d2bd6b3b0f557213cd8fd4054f436a6b6a9ac03acba30b1d"
       },
       {
         "check": "present",
@@ -101,7 +101,7 @@
         "role": "testbench",
         "path": "sim/adc-inl-dnl/testbench/tb_adc_inl_dnl.spice",
         "passed": true,
-        "content_hash": "sha256:ff997eef7902b3a1bed66bfc8f34f9e1bb14e51b9957d59c3a6fb5aed34e7d0c"
+        "content_hash": "sha256:93735f7f04788222e19c7c0f513c744d0b7d890ea865cbb4fa0b49ae86c400cd"
       },
       {
         "check": "present",
@@ -109,6 +109,13 @@
         "path": "sim/adc-inl-dnl/testbench/tb_adc_inl_dnl_extracted.spice",
         "passed": true,
         "content_hash": "sha256:f7c162d7d67b8e07c81d99dd6bd6e0dc37e0185e27ec4d3b225e19c90abd0cbb"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/adc-offset-mc/testbench/analyze_campaign.py",
+        "passed": true,
+        "content_hash": "sha256:bf8a69ae423638b5a627eb62f61c8fa3a333f478d768a6510b3c532204d6a1ca"
       },
       {
         "check": "present",
@@ -122,14 +129,14 @@
         "role": "testbench",
         "path": "sim/adc-offset-mc/testbench/gen_pilot.py",
         "passed": true,
-        "content_hash": "sha256:8593b9280b2af5c60e14068aad7e98a18eb2e3215fdf46c260554263012bd4b5"
+        "content_hash": "sha256:ac3677f505e6023de31e85118173be6bc8d49bdd937684ef30057042262461ee"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/adc-offset-mc/testbench/record_writer.py",
         "passed": true,
-        "content_hash": "sha256:26c8ee1a3f816c190d9bd041855452283674ae731016eb1b5c0cee0b46da19a1"
+        "content_hash": "sha256:444d840fad6468ebbfe54225409e749cbaa1cf75c885307c61779c691361cadc"
       },
       {
         "check": "present",
@@ -171,343 +178,343 @@
         "role": "testbench",
         "path": "sim/adc-offset-mc/testbench/request_screen_ff_v2.97_tm40.json",
         "passed": true,
-        "content_hash": "sha256:e46ed509c7fcd6e7f818e75cf3abc3c4da8c22ed1eb5ce102d3ff254cc331677"
+        "content_hash": "sha256:f6d535c57d0014bffddc42f02129200cc9fb1134f569e2a1d72153e1d687b075"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/adc-offset-mc/testbench/request_screen_ff_v2.97_tp125.json",
         "passed": true,
-        "content_hash": "sha256:6bf62ee2745ed87337ba8935018449a2133234a4d5b7eb91d58a25b243d5f7fa"
+        "content_hash": "sha256:4ae9dc84be36518885cc998119cb7e712493cff11c097c1d7b8c82ca078137fc"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/adc-offset-mc/testbench/request_screen_ff_v2.97_tp27.json",
         "passed": true,
-        "content_hash": "sha256:3ceed3ca3421712f1fb3087b30db91604122ea76f5b4cc5ba432de9be3371de2"
+        "content_hash": "sha256:90f839b8745e7048a4a7537ff431b4a20cb22b0e7dd592931f2c3dd4a3c41660"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/adc-offset-mc/testbench/request_screen_ff_v3.30_tm40.json",
         "passed": true,
-        "content_hash": "sha256:dc23b02165de7afee293d7699d565027275740c0893b21bb2e20b79963ad519f"
+        "content_hash": "sha256:4b906e3b9976b0dd3f735060fb2dbf03c1b8a18ea5f06523383b1be886941942"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/adc-offset-mc/testbench/request_screen_ff_v3.30_tp125.json",
         "passed": true,
-        "content_hash": "sha256:d57903bbbe5e25672776c774cf85f02f60462aa080bc1409b356bb4366b215b2"
+        "content_hash": "sha256:fa98139c5599e09a9e2dd29e2d03a39acb380fd76a69095aa3726aa7f399254d"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/adc-offset-mc/testbench/request_screen_ff_v3.30_tp27.json",
         "passed": true,
-        "content_hash": "sha256:c63e92309fffb1928392b95d306db13bbe2ed8768b0364ee18cea850b09cded9"
+        "content_hash": "sha256:d2bb2ab26e063c3a9552bbd722255856f09548a9be98e0ae4429c788cfc38099"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/adc-offset-mc/testbench/request_screen_ff_v3.63_tm40.json",
         "passed": true,
-        "content_hash": "sha256:5e613ec07c1baf63b7f5f3d978a7d1fc555d487ae249be6efe833a21eb2dcd9d"
+        "content_hash": "sha256:e27348572c7c8d4311eac7571bae3a831f792bba7ac43bd165bd914ea5995f2d"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/adc-offset-mc/testbench/request_screen_ff_v3.63_tp125.json",
         "passed": true,
-        "content_hash": "sha256:9b1000a5625f8d702cf61abe52d2f351170a9ee4f26be1cf4c6905fdeaa5a454"
+        "content_hash": "sha256:a074e8259ba3a7cb35e858e632e615d8a97c1670b42585d9db7d1b9d776d8609"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/adc-offset-mc/testbench/request_screen_ff_v3.63_tp27.json",
         "passed": true,
-        "content_hash": "sha256:33a768301883d66368e38287c733be54d405afccd712b8d8a5f26dced21751f3"
+        "content_hash": "sha256:9067acdcec7925783e6c59b739a78a7d68277f27d35eb767e8c5626eeeb46169"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/adc-offset-mc/testbench/request_screen_fs_v2.97_tm40.json",
         "passed": true,
-        "content_hash": "sha256:76d4ec56edb6523601546604acf6092f969c2e2994ca7514021705824802b07c"
+        "content_hash": "sha256:41c6d0937c9f0afaae98520762cdfd2bb0acdbb0e42e4127916cb716e5446bca"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/adc-offset-mc/testbench/request_screen_fs_v2.97_tp125.json",
         "passed": true,
-        "content_hash": "sha256:123c3a0645b9b2f815710d45a02938e364dd47db401830381909b6a2c217b039"
+        "content_hash": "sha256:2f06dc40fa9f0eea623deace2c1fd2a9baec43fdee497074e05d6e798257444a"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/adc-offset-mc/testbench/request_screen_fs_v2.97_tp27.json",
         "passed": true,
-        "content_hash": "sha256:91f8c6c1eccdd7b9bac4deef0d2f829f93f27b6c8282d9b27258364e6960671e"
+        "content_hash": "sha256:351a918555b2f886093dd76823a5bdcc99044c01a265b685dbf3b9e004d9c6d8"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/adc-offset-mc/testbench/request_screen_fs_v3.30_tm40.json",
         "passed": true,
-        "content_hash": "sha256:808322c0ff27831856236eb363eb017ff9707d569aa8ce9a7dbbac7449b8267e"
+        "content_hash": "sha256:cce28303a0c14d656dee87ccfeb8f2475cc12b6a4bcd83c91781cfcc3372eb04"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/adc-offset-mc/testbench/request_screen_fs_v3.30_tp125.json",
         "passed": true,
-        "content_hash": "sha256:7a8d5cba4cd7268c4457d8e94556211850c3a5035434b28781f5a433e6b87eff"
+        "content_hash": "sha256:068d0f47f3ed6f9f0d98ae2c856f50dcc00cf58767239c77be6a6eecfdcdf8cd"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/adc-offset-mc/testbench/request_screen_fs_v3.30_tp27.json",
         "passed": true,
-        "content_hash": "sha256:3dd4fa17c05910b26bd6ce35bfea4534968fdb28eed50030545384750a3bbc1c"
+        "content_hash": "sha256:d6dac868184c7d80c0420d8f6989b1ae98e937e3ce561ac1f31fb4db5974c6e4"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/adc-offset-mc/testbench/request_screen_fs_v3.63_tm40.json",
         "passed": true,
-        "content_hash": "sha256:d364e7b3c1eb05dd964a79ab8bac60d891cc53b05df92e106be3b8f1743ed47c"
+        "content_hash": "sha256:bd1c16966add3c755a961245f7f4645bbc995f07494889f1651312dafc00a2ea"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/adc-offset-mc/testbench/request_screen_fs_v3.63_tp125.json",
         "passed": true,
-        "content_hash": "sha256:5ce8d2117c0dc4f74a7482ad845aae07a8ecb250282513b602a680503b4c75c0"
+        "content_hash": "sha256:c36dfbda407b83db929028400c824658ca49f918512d7fd9245656b8a0e36e11"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/adc-offset-mc/testbench/request_screen_fs_v3.63_tp27.json",
         "passed": true,
-        "content_hash": "sha256:edc699fff0d900e00a33ee759b047cbf12db7441c70b0c94bf49807ef96ee065"
+        "content_hash": "sha256:00b1a8a2b0088920357f27963d78aff3ed28f8f3a9c26f60e747b06d69e0b835"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/adc-offset-mc/testbench/request_screen_probe.json",
         "passed": true,
-        "content_hash": "sha256:b1afc240c0821eab683d221e3c36615b72c6ccb6561ca4a2ffb728da3a012534"
+        "content_hash": "sha256:e5e87ef0534289eda5f6bbf26d6ef04956aacd0442434785a709ce0819c19fed"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/adc-offset-mc/testbench/request_screen_qual_enabled.json",
         "passed": true,
-        "content_hash": "sha256:432b08bbd74252d8ee8b56740c38ca1e50474dd31a93ba1dd7378fdc6f0b06fb"
+        "content_hash": "sha256:668ee27e03ce7d51bdd1f5d19b6e4f291cddd9f80c2ce1388beae3c6ff15888d"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/adc-offset-mc/testbench/request_screen_qual_null.json",
         "passed": true,
-        "content_hash": "sha256:e5202fdd43eef2f1e8bb56891d371c095438fd87cfb91fff2a82af23d6a4376f"
+        "content_hash": "sha256:1ddafb7254790cf74c012b163eeacd4b0b5aacba242cd847530effa9d3d8e830"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/adc-offset-mc/testbench/request_screen_sf_v2.97_tm40.json",
         "passed": true,
-        "content_hash": "sha256:7fee424f95eb78eb2efb3b9df6442e3f38791d16d6d10d7a573a4bdfb50805b7"
+        "content_hash": "sha256:00e0e365a8a4df9febdfcd921260572c251e779de8e744717df93b59ee1e79ff"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/adc-offset-mc/testbench/request_screen_sf_v2.97_tp125.json",
         "passed": true,
-        "content_hash": "sha256:599df536d5c9be06dd887633a537299a33dec6a591035378942a9d3851cf276d"
+        "content_hash": "sha256:73d40eab52173fa23becdf8c847a66104b2fdc8d5d7f71e60e85831acb6652ec"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/adc-offset-mc/testbench/request_screen_sf_v2.97_tp27.json",
         "passed": true,
-        "content_hash": "sha256:9319c252e87a894c4ae0d8bba19cc7d108e1e166b8f48ad92f664ec647f43655"
+        "content_hash": "sha256:6545b55ca0b02b542a8bed6886f4625151cc614cdbf6ad2be33b4bfe728766bd"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/adc-offset-mc/testbench/request_screen_sf_v3.30_tm40.json",
         "passed": true,
-        "content_hash": "sha256:360f524b9137eb10f49218eac90d364bdff60e0bb8ae93a821e7a433929b9716"
+        "content_hash": "sha256:2571871dbfe32f0954faf6f8f4edcfb7b5502599e6d71473392a6c8ff8f56a32"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/adc-offset-mc/testbench/request_screen_sf_v3.30_tp125.json",
         "passed": true,
-        "content_hash": "sha256:5af4fdfb530e5e49a6cba1bcf63879660ea34019f4975a4ff52eaa765173ea4d"
+        "content_hash": "sha256:a71fb6aad76f1c72cc6c8db275384c3e9557850e32f557427780afffac1c5d28"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/adc-offset-mc/testbench/request_screen_sf_v3.30_tp27.json",
         "passed": true,
-        "content_hash": "sha256:179557ec915d7bd7693acd50c5e19969eba81f6aa9e746f2f740ff0e8bf332dd"
+        "content_hash": "sha256:b08a14bbee2a26a85212d117dcc80b36df7bc9129d83d1952af6f90e30f8bcdb"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/adc-offset-mc/testbench/request_screen_sf_v3.63_tm40.json",
         "passed": true,
-        "content_hash": "sha256:081bc1f0bfe71c8f689892ec8ed9d1eee12593c313cab57aa070839ed55beeae"
+        "content_hash": "sha256:40bace937696971d7d3e308090ceca97def5e0a75d95ef8113cc15c84b43d528"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/adc-offset-mc/testbench/request_screen_sf_v3.63_tp125.json",
         "passed": true,
-        "content_hash": "sha256:94e3373f47552e9720e713a3559e626d3e9b8b5236b6c61e8d944c18f6b334d9"
+        "content_hash": "sha256:659e7dee5b7b43e17ea15ef629e8e66805a8ef3b82a026de8ed90fb563943091"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/adc-offset-mc/testbench/request_screen_sf_v3.63_tp27.json",
         "passed": true,
-        "content_hash": "sha256:7cf93db722dafb8a4217c2a460a08c94fb38b13b12f3d7da86b56b85be0563db"
+        "content_hash": "sha256:5f9aad0761e2e64c5874776691a0bb5a0bf0ffeed6a3279f9e2a1d90370cf1a0"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/adc-offset-mc/testbench/request_screen_ss_v2.97_tm40.json",
         "passed": true,
-        "content_hash": "sha256:50bbd50c25403df4e0615e889b7f738bd92cf7d8326add09814ce7fba07fe22b"
+        "content_hash": "sha256:7d1c0b766b4f9fce2f1eee46b78abf962eb1232d58336508697845a948536364"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/adc-offset-mc/testbench/request_screen_ss_v2.97_tp125.json",
         "passed": true,
-        "content_hash": "sha256:df4e32bd386e46bc0f9a1791071ef5e11d13c92ff08971f901f0ac20c6cced84"
+        "content_hash": "sha256:f04af8caf983d07825a2695696aabe58b6a08d072ffd67efa06d8fa0b04b5d80"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/adc-offset-mc/testbench/request_screen_ss_v2.97_tp27.json",
         "passed": true,
-        "content_hash": "sha256:26e1d0ba36ab27925f1789b7bbee65f73aa2712e3b9b733810731470ca691ca8"
+        "content_hash": "sha256:06330a8405f31a80b9f5e6c96aeb46d5a259e14dd1526cd7d26a995019962423"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/adc-offset-mc/testbench/request_screen_ss_v3.30_tm40.json",
         "passed": true,
-        "content_hash": "sha256:156ef5e0769c5e0f09e146bd84633c094c7abf39d57866be00da18daf75673e1"
+        "content_hash": "sha256:740fc052109115cde22b23354d1ee7afafe9ffc83cb6017dbfb846bd7992efdb"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/adc-offset-mc/testbench/request_screen_ss_v3.30_tp125.json",
         "passed": true,
-        "content_hash": "sha256:27428d38662426b9a8352b740c9352720117669cd7fbbdb22ee238e502744f8e"
+        "content_hash": "sha256:3e15168ec3ae0487dac95dfe38add65e9af7eabcdb868ebb632918436d28e4c6"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/adc-offset-mc/testbench/request_screen_ss_v3.30_tp27.json",
         "passed": true,
-        "content_hash": "sha256:6d26d5eefa4f7f0ef9b086236d3e5cb5f59dab2ebf7dafb4c4779bcf10284c8a"
+        "content_hash": "sha256:02c0f3f6a55c99b82309caf197bb4c837925850b3c896bfca75fc29a8799885c"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/adc-offset-mc/testbench/request_screen_ss_v3.63_tm40.json",
         "passed": true,
-        "content_hash": "sha256:172efd389a71578cece231356f8e3a504315f88a45fe8ce26198fe957ab59612"
+        "content_hash": "sha256:613caadaed43fa96fcd613c18e6cdb519569f13bee53c8cad4fb4c354d6fb96c"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/adc-offset-mc/testbench/request_screen_ss_v3.63_tp125.json",
         "passed": true,
-        "content_hash": "sha256:b83dd0b6db7d43aab76d4a9d4bf98041225e3f57441582d5284c4cb7e9309139"
+        "content_hash": "sha256:6fe4297e8f1288b8075b36808895c397cf2a682d439d5f3c2c12cd7d0a221d9f"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/adc-offset-mc/testbench/request_screen_ss_v3.63_tp27.json",
         "passed": true,
-        "content_hash": "sha256:74e25b2ac10a976a48c5fe4aba357884ebdf62dbb5fe3001e0ae1f952f7b6248"
+        "content_hash": "sha256:124fbcbdf296d71b2cfb705dff425f22511919024db84b6da8cc1c01c01cd7df"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/adc-offset-mc/testbench/request_screen_tt_v2.97_tm40.json",
         "passed": true,
-        "content_hash": "sha256:8370978939d3c2b11aa85f2fa5495b8879a8cb5e0186b398b1262cd5eefcb04c"
+        "content_hash": "sha256:deefaf6bb0f17622ac925bd7938dae05da2e9b7dbb2ffa52a36df076791b73ad"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/adc-offset-mc/testbench/request_screen_tt_v2.97_tp125.json",
         "passed": true,
-        "content_hash": "sha256:82554d7902faa0324e364d53e5c8fd70e8ccb45a15f9e5bb4183e884423ae8b1"
+        "content_hash": "sha256:12b394c10598a586d8b381b5d287921a9dd06f9427caf67a459e898ce02e18c9"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/adc-offset-mc/testbench/request_screen_tt_v2.97_tp27.json",
         "passed": true,
-        "content_hash": "sha256:b660a346a62f53d4b89c430d83eeb38b47db98fad54be4ef167f14b619c000d4"
+        "content_hash": "sha256:272520ef68eaae24c04d0e3221d10aea3b70d0b42d5f98e16db323c6f69d8498"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/adc-offset-mc/testbench/request_screen_tt_v3.30_tm40.json",
         "passed": true,
-        "content_hash": "sha256:a1a46ade6f44324221ed578fc48334c68ece2c129c6768a9bb7ffb0f38132835"
+        "content_hash": "sha256:59a60c08b39c5e2e8f70ea5a66d9e813a8ef8733f2efceab3c6c358ee0e07282"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/adc-offset-mc/testbench/request_screen_tt_v3.30_tp125.json",
         "passed": true,
-        "content_hash": "sha256:b8562b37476807b97af71631eb8cd98cead201984b84635570959df456f1f6df"
+        "content_hash": "sha256:d15a3ece6f4fb21e58133a9bc4f62cad38d1fb3117dc5fcbf02a73bd4a4da22a"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/adc-offset-mc/testbench/request_screen_tt_v3.30_tp27.json",
         "passed": true,
-        "content_hash": "sha256:5628fc4545a1bdb313450187d4332edc7b0066881a15112133c8a977ec476410"
+        "content_hash": "sha256:fbca52db35803c2bb281abbd0895470a7703f23b0750ab1a524df97ac938d383"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/adc-offset-mc/testbench/request_screen_tt_v3.63_tm40.json",
         "passed": true,
-        "content_hash": "sha256:4b3fe9784b7d3b4f105e06e7608802324917c03e6668d6cff6ad55985f287883"
+        "content_hash": "sha256:1300ddb35a381257df32e1be032b913755447200b4bf20be29a787a9dcfe2fec"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/adc-offset-mc/testbench/request_screen_tt_v3.63_tp125.json",
         "passed": true,
-        "content_hash": "sha256:496ca35a64aa18126d58dacbdb1ce646d569c4d602283348d683db6fd6ee1bfe"
+        "content_hash": "sha256:5e749c1b86b0f400ce5f6664bb26b147e975d32c90fa304d751584c96bbcf7ba"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/adc-offset-mc/testbench/request_screen_tt_v3.63_tp27.json",
         "passed": true,
-        "content_hash": "sha256:6f261060df23e481346b220e9d51369a60ca6edb13e446d58366554335a3dcb4"
+        "content_hash": "sha256:20250b7e4cf7b9b22ca780c554cfe0bcbbf51c6a8222a82bf06cf1d336fede62"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/adc-offset-mc/testbench/sample_size.py",
         "passed": true,
-        "content_hash": "sha256:4ace529133b1cb2b75d72204bfc3cd3a4ece77460040fe95c5eaab62238aa0b8"
+        "content_hash": "sha256:356de39b456d313bcc219626c350d782be0521ee93f7fa310da38ed878907915"
       },
       {
         "check": "present",
@@ -540,6 +547,13 @@
       {
         "check": "present",
         "role": "testbench",
+        "path": "sim/adc-offset-mc/yield-evidence/build_yield_evidence.py",
+        "passed": true,
+        "content_hash": "sha256:e871185a8ca1d9ff9b84a3746b886a3a9e1e9a74d88144f347ad855dfe117cc4"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
         "path": "sim/adc-power/testbench/tb.json",
         "passed": true,
         "content_hash": "sha256:ebd5850b1774c5955d6d4acd7ad5b75ed679a9ca230d729af24c6db3f15e5b0b"
@@ -549,7 +563,7 @@
         "role": "testbench",
         "path": "sim/adc-power/testbench/tb_adc_power.spice",
         "passed": true,
-        "content_hash": "sha256:84cef64c2c1375c3ea3ec4bc0fc613b7ea9b0c83821ba710e3c8db593931d635"
+        "content_hash": "sha256:0456d5e1153c58f7d14134ab35fe784c4d8693c85aa5e36145d8d4f5b83ef880"
       },
       {
         "check": "present",
@@ -822,7 +836,7 @@
         "role": "testbench",
         "path": "sim/dr0014-sampling/testbench/tb_dr0014_sampling.spice",
         "passed": true,
-        "content_hash": "sha256:09ea2907ce6b29d6119b4b0a9c40b506d00fbd68c472051980301dfff63479f7"
+        "content_hash": "sha256:6894745751dca0d398790025af6850e3155f635770119ee56b4636fbd8587dff"
       },
       {
         "check": "present",
@@ -948,7 +962,7 @@
         "role": "testbench",
         "path": "sim/top-plate-cpar/testbench/tb_top_plate_cpar.spice",
         "passed": true,
-        "content_hash": "sha256:8dfc5757fcf725c91eddf12f3861c26370b7400b82a63b8de3d8470029b582f4"
+        "content_hash": "sha256:8a34e14f5cafd61db8e04c67339ed70502c2ded2a8c502e7d1589fb3114ff6c5"
       },
       {
         "check": "present",
@@ -1046,7 +1060,7 @@
         "role": "testbench",
         "path": "sim/vdd-switching-event/testbench/make_record.py",
         "passed": true,
-        "content_hash": "sha256:49de333a2162479e02a61b9decf9866243e0d950cbdb68ed7b6cf1f9ed944623"
+        "content_hash": "sha256:49b729e8b19ff29fea42fe6925e19c0411bf9f06f430eafe79bd05fad2ee14f0"
       },
       {
         "check": "present",
@@ -1139,7 +1153,7 @@
         "path": "signoff/testbench-inventory.analog.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:5b32c33704861618a68273a27f818e00fcb909b1eb9edba40a83faadbd0686d8"
+      "content_hash": "sha256:988d79101f2b8aa3db244e835b6a35bd1498e41e5c436c519d76127e944a5750"
     }
   }
 }

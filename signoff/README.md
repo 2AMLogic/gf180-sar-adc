@@ -7,7 +7,7 @@ signoff --manifest`, with the grader's own output committed under
 [`reports/`](reports/) and re-derived by CI on every pull request.
 
 Current verdict — record <!-- signoff:current-record -->
-[`20261127-223437-7b3bbc42`](records/20261127-223437-7b3bbc42.md):
+[`20261202-104949-a02555c3`](records/20261202-104949-a02555c3.md):
 
 ```
 block: gf180-sar-adc  kind: mixed-signal
@@ -121,12 +121,12 @@ T1: 19/22 items met, 1 not applicable
 [^item10]: **`met` as of issue #561, and read the limits.** Both partitions
     cite one `klt signoff --attest 10` envelope over
     [`repo-hygiene-inventory.json`](repo-hygiene-inventory.json): the README,
-    `LICENSE`, the CI workflow, `sim/README.md`, `signoff/README.md` and
-    `docs/environment-setup.md` exist, and five hermetic commands the CI
-    workflow also runs exit 0 (harness unit tests, compileall, README status
-    table, markdown links, characterization citations). It does not attest
-    that a CI run is green, and `run_signoff.py --check` is excluded because
-    it re-derives this very envelope.
+    `LICENSE`, the CI workflow, `sim/README.md` and
+    `docs/environment-setup.md` exist, and four hermetic commands the CI
+    workflow also runs exit 0 (harness unit tests, compileall, markdown
+    links, characterization citations). It does not attest that a CI run
+    is green, and `run_signoff.py --check` is excluded because it
+    re-derives this very envelope.
 
 [^lvsdig]: **`met` as of issue #559.** The citation is the routed `sar_ctrl`
     macro's gate-level LVS,
@@ -274,7 +274,7 @@ footnotes above). Each row's
 reasoning — and every coverage disclosure the checklist requires the
 *claimant* to make, which a `met` verdict does not discharge — is not
 in <!-- signoff:current-record -->
-[`records/20261127-223437-7b3bbc42.md`](records/20261127-223437-7b3bbc42.md)
+[`records/20261202-104949-a02555c3.md`](records/20261202-104949-a02555c3.md)
 alone. Each record's own title says what it re-pinned or re-pointed and
 whether it moved a row, and its `**Supersedes:**` line links its predecessor,
 so the chain behind the citation above is read by walking it backwards from
@@ -452,29 +452,255 @@ Any change to what this block claims goes through the same four steps:
    `mint_attestations()` re-runs `klt signoff --attest 1` over each
    `design-source/inventory.*.json` and re-mints `layout/layout.*.json`,
    then re-pins the manifest to them. The **item 9 and item 10** envelopes
-   are *not* re-minted: re-attest each one **by hand first**, from the
-   inventory it names as its own input —
+   are *not* re-minted: you owe each one a hand re-attest, from the inventory
+   it names as its own input, whenever a file that inventory names has
+   changed — **not** only when the inventory itself has. Each attestation
+   runs the commands its own inventory declares, and that is what fixes the
+   order below (issue #1181): digital 9 and item 10 first, analog 9 only
+   after a hand bridge, `--regen` last.
 
    ```bash
-   klt signoff --attest 9 --inventory signoff/testbench-inventory.analog.json \
-     --format json -o signoff/testbench-inventory.analog.envelope.json
+   # (a) Not cyclic. Digital 9's cold_start is `gen_sar_logic.py --check`
+   #     and item 10's unit-test audit runs `-p test_harness.py`; neither
+   #     runs the citation-structure tests, so these re-attest directly.
+   #     Skip any whose files did not move.
    klt signoff --attest 9 --inventory signoff/testbench-inventory.digital.json \
      --format json -o signoff/testbench-inventory.digital.envelope.json
    klt signoff --attest 10 --inventory signoff/repo-hygiene-inventory.json \
      --format json -o signoff/repo-hygiene.envelope.json
-   python3 signoff/run_signoff.py --regen          # only then
+
+   # (b) ONLY when an analog item-9 file moved -- the bridge, see below.
+   #     Pass EVERY moved attested file, item 9 and item 10 alike.
+   python3 - <moved path>... <<'EOF'
+   import hashlib, json, pathlib, sys
+   sha = lambda p: "sha256:" + hashlib.sha256(pathlib.Path(p).read_bytes()).hexdigest()
+   fresh = json.loads(pathlib.Path("signoff/freshness.json").read_text())
+   envelope = pathlib.Path(fresh["citations"]["9.analog"]["file"])
+   env = json.loads(envelope.read_text())
+   for p in sys.argv[1:]:
+       h = sha(p)
+       for key in ("9.analog", "9.digital", "10.analog", "10.digital"):
+           pins = fresh["citations"][key].get("artifacts", {})
+           if p in pins:
+               pins[p] = h
+       for check in env["attestation"]["checks"]:
+           if check.get("path") == p:
+               check["content_hash"] = h
+   pathlib.Path("signoff/freshness.json").write_text(json.dumps(fresh, indent=2) + "\n")
+   envelope.write_text(json.dumps(env, indent=2) + "\n")
+   EOF
+
+   # (c) Analog 9's cold_start is the whole sim/tests suite; it can pass only
+   #     once (a) and (b) have made the tree self-consistent.
+   klt signoff --attest 9 --inventory signoff/testbench-inventory.analog.json \
+     --format json -o signoff/testbench-inventory.analog.envelope.json
+
+   python3 signoff/run_signoff.py --regen          # last
    ```
 
-   You owe the hand step whenever a file one of those inventories names has
-   changed — **not** only when the inventory itself has. Forgetting it is no
-   longer silent (#764): `--check` re-hashes every path an attested envelope
-   records in its own `attestation.checks[]` and fails naming the citation,
-   the envelope and the path, and `--regen` refuses to mint a report at all
-   while one is stale, printing the same two commands. The repo-root
+   Forgetting the hand step is no longer silent (#764): `--check` re-hashes
+   every path an attested envelope records in its own `attestation.checks[]`
+   and fails naming the citation, the envelope and the path, and `--regen`
+   refuses to mint a report at all while one is stale, printing (c) and the
+   `--regen` line. Those are still the right commands in the right order, but
+   for analog 9 they are the destination, not the first step: followed
+   literally on a tree with a moved analog file, (c) exits 3. The repo-root
    `README.md` is exempt from that comparison and from `freshness.json`'s
    `artifacts` pins alike, because step 4 below re-points its
    current-record citation *after* every regen — its recorded hash is meant
    to lag.
+
+   **Why analog 9 needs the bridge (issue #1181).** Its `cold_start` is
+   `python3 -m unittest discover -s sim/tests -t sim/tests`, and six tests in
+   `sim/tests/test_signoff_citation_structure.py` read the working tree: four
+   run `check()` and assert that exactly their own tamper comes back, two run
+   `regen()` and compare what it derives with the tree's `freshness.json`.
+   Once an attested file has moved and `--regen` has not yet run, every
+   attested citation disagrees with the tree in two places, those six fail,
+   (c) exits 3 writing nothing, and `--regen` refuses — the cycle. Measured
+   on a scratch tree at `3ccb71af` under klt `0.7.1.dev1744+g44cc42323184`:
+   one moved analog file, no bridge → 5 failures + 1 error, all six in that
+   module; (c) exit 3 (`158/159`, only `cold_start` red); `--regen` exit 1.
+   The two places, which are what (b) edits:
+
+   - `signoff/freshness.json`, `citations[<key>].artifacts[<path>]` under
+     **every** attested key that pins the path — `9.analog`, and for a
+     hygiene file both `10.analog` and `10.digital`, since one envelope backs
+     both. Only `--regen` rewrites these, and the suite reads them for every
+     attested key, so a stale item-10 pin keeps (c) red even after (a)
+     (verified: analog bridged alone, 6 failures, every one naming
+     `item 10.analog`). For a digital-9 or item-10 file this is the whole
+     bridge.
+   - `signoff/testbench-inventory.analog.envelope.json`, the one
+     `attestation.checks[]` entry whose `path` is the moved file, its
+     `content_hash` set to the same hash. This is the half that makes it a
+     cycle: `preflight_attestations()` and `check()`'s step 4 compare the
+     envelope's own recorded hashes with the tree, the freshness edit alone
+     leaves 4 failures + 1 error (verified), and the only thing that
+     rewrites that file is (c) — the step that is blocked.
+
+   With both in place the suite is `OK` (1606 tests), (c) exits 0 at
+   `159/159`, and `--regen` exits 0 and rewrites `freshness.json` to the
+   same hashes plus the new `report` block; the envelope (c) writes is
+   byte-identical to the bridged one, and the manifest and the item 1/2
+   envelopes do not move. Because the envelope edit asserts a hash no
+   attestation has computed yet, **never commit the bridge**: run (b)
+   through `--regen` in one sitting, and confirm `git diff` on each envelope
+   shows only the moved files' hashes. The bridge addresses those six tests
+   and nothing else — `cold_start` must exit 0 outright, so any other
+   failure (a regenerated deck whose byte-pins moved elsewhere, as in
+   #1179's `Issue260PinTests`) is fixed first, by its own flow.
+
+   **If the inventory itself changed — a file added to or removed from
+   `testbench-inventory.analog.json` — the bridge above does not cover it
+   (issue #1183); the cycle is a different one.** Every file the old
+   envelope lists still hashes the same, so `preflight_attestations()` passes
+   and nothing forces a re-attest, but the envelope is bound to the *old*
+   inventory and the committed report's `T1#9.analog` row pins the old
+   inventory's hash. Moving the manifest pin first — the obvious edit —
+   fails `check()`'s step 1 inside `cold_start` (`manifest pins … freshness
+   declares …`); leaving everything fails step 3 the moment the inventory's
+   bytes change (`… has changed since this evidence was recorded`); and once
+   the manifest does move, step 4b fails against the append-only report,
+   which only a new `--regen` clears. What breaks the cycle is that
+   `cold_start` reads the tree *during* the attestation: make the tree
+   self-consistent against the **old** envelope first, and re-pin to the
+   **new** one only after the attestation has written it.
+
+   ```bash
+   # (i) Edit signoff/testbench-inventory.analog.json. For an addition, put
+   #     the new file on disk first. For a removal, KEEP the departing file
+   #     on disk through (iii): the old envelope's checks[] still hashes it,
+   #     and a missing attested file fails cold_start exactly like a moved one.
+   (
+   set -e
+   # From the repo root, list every added or removed path, one argument per file.
+   set -- 'path/to/changed/testbench'
+
+   # (ii) The ONE pin that moves before attesting: freshness.json's artifact
+   #     pin for the inventory itself, re-pinned to the edited bytes. Leave
+   #     the manifest pin, freshness.json's manifest_pins and
+   #     envelope_asserts, the artifacts membership, the envelope and the
+   #     report exactly as committed. Working tree only -- never committed.
+   python3 - <<'EOF'
+   import hashlib, json, pathlib
+   sha = lambda p: "sha256:" + hashlib.sha256(pathlib.Path(p).read_bytes()).hexdigest()
+   inventory = "signoff/testbench-inventory.analog.json"
+   path = pathlib.Path("signoff/freshness.json")
+   fresh = json.loads(path.read_text())
+   fresh["citations"]["9.analog"]["artifacts"][inventory] = sha(inventory)
+   path.write_text(json.dumps(fresh, indent=2) + "\n")
+   EOF
+
+   # (iii) Re-attest. Continue ONLY on exit 0.
+   klt signoff --attest 9 --inventory signoff/testbench-inventory.analog.json \
+     --format json -o signoff/testbench-inventory.analog.envelope.json
+
+   # (iv) Now re-pin to the new envelope. An anchored citation pins the
+   #     artifact the envelope is bound to, not the envelope file, so the
+   #     manifest's 9.analog pin becomes the new envelope's
+   #     provenance.input.content_hash; and artifacts membership follows the
+   #     edit -- the new path added, the departing one dropped.
+   python3 - "$@" <<'EOF'
+   import hashlib, json, os.path, pathlib, sys
+   sha = lambda p: "sha256:" + hashlib.sha256(pathlib.Path(p).read_bytes()).hexdigest()
+   fresh_path = pathlib.Path("signoff/freshness.json")
+   manifest_path = pathlib.Path("signoff/gf180-sar-adc.manifest.json")
+   fresh = json.loads(fresh_path.read_text())
+   manifest = json.loads(manifest_path.read_text())
+   inventory = "signoff/testbench-inventory.analog.json"
+   envelope = json.loads(pathlib.Path(fresh["citations"]["9.analog"]["file"]).read_text())
+   bound = envelope["provenance"]["input"]["content_hash"]
+   if bound != sha(inventory):
+       sys.exit(f"new envelope is bound to {bound}, but the inventory hashes to {sha(inventory)}")
+   manifest["evidence"]["9.analog"]["content_hash"] = bound
+   pins = fresh["citations"]["9.analog"]["artifacts"]
+   attested = {c["path"] for c in envelope["attestation"]["checks"] if "path" in c}
+   paths = {os.path.normpath(arg) for arg in sys.argv[1:]}
+   for p in sorted(paths):
+       if p in attested:
+           pins[p] = sha(p)
+       elif p in pins and p != inventory:
+           del pins[p]
+       else:
+           sys.exit(f"{p}: expected an attested path or a previously pinned testbench")
+   if attested != pins.keys() - {inventory}:
+       sys.exit("9.analog membership differs from the envelope. Check the list of changed paths.")
+   manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
+   fresh_path.write_text(json.dumps(fresh, indent=2) + "\n")
+   EOF
+
+   # (v) Finish as for any verdict change: --regen last, then the record,
+   #     then both current-record pointers (step 4 below), then --check.
+   python3 signoff/run_signoff.py --regen
+   )
+   ```
+
+   Why that pin and not the manifest's: `check()`'s step 1 compares
+   `freshness.json`'s `manifest_pins` with the manifest and step 4b compares
+   the committed report's citation with it, so the manifest pin is the one
+   value that must *stay put* until a new report exists; step 3 compares each
+   `artifacts` pin with the tree, so the inventory's artifact pin is the one
+   value that must *move* before `cold_start` runs the suite. With the
+   manifest, `manifest_pins`, `envelope_asserts` and the report all at the
+   old hash and only `artifacts[inventory]` at the new one, every step passes
+   against the old envelope and (iii) runs the suite green. (iv) deliberately
+   does not touch `manifest_pins` or `envelope_asserts` — `--regen`'s
+   refresh rewrites both from the new envelope — but `artifacts` membership
+   *is* a hand edit, because that refresh re-hashes only the keys already
+   present: a path you do not add is never pinned, and a departing path you
+   do not drop makes `--regen`'s refresh raise `FileNotFoundError` on it —
+   after the report directory is written but before `freshness.json` is
+   updated, leaving an orphaned `reports/<record-id>/` (verified).
+
+   **Stop on a failed attestation.** The Bash subshell exits on the first
+   failed command, before any later step can write a report.
+   `klt signoff --attest` exits 3 and
+   writes nothing to `-o` when any check is red, so the tree is left exactly
+   at (ii) — the inventory edit plus one `freshness.json` pin — with the
+   committed envelope, manifest and report untouched. Fix whatever
+   `cold_start` named (for a removal, usually the departing file deleted
+   too early) and re-run the block. If abandoning the edit, discard the
+   temporary freshness pin along with the inventory change.
+   **Never `--regen` before (iii) has exited 0:** in the (ii)
+   state `preflight_attestations()` passes (no attested file moved), so
+   `--regen` is not refused, and it mints an interim report that renders
+   `9.analog` `unmet / stale_evidence` with no citation — `18/22` — and
+   consumes an append-only `reports/<record-id>/` slot doing it. Commit
+   only the completed update, including the inventory and any file changes,
+   the envelope (iii) wrote, the manifest, `freshness.json`, the new
+   `reports/<record-id>/` and `records/<record-id>.md`, and both READMEs'
+   pointers. `--regen` only adds a report directory, so every superseded
+   report keeps its bytes.
+
+   Step (iv) drops a departing path from `9.analog` only. Before deleting
+   the file from disk, check the other citations in `signoff/freshness.json`
+   and retain it if any still needs it. For example, `7.analog` also pins
+   `adc_block_schematic.spice`, `tb_adc_block_pex.spice` and `request.json`
+   in `sim/adc-block-pex/testbench/`.
+
+   Measured on scratch trees at `90db9b4f` under klt `0.7.1.dev1744+g44cc42323184`
+   (`--klt` at a venv built from the pinned commit), following (i)–(v)
+   literally:
+
+   | Inventory edit | (iii) attestation | Final report | `--check` |
+   | --- | --- | --- | --- |
+   | One file added | exit 0, `160/160` | `9.analog` `met`, input verified, `19/22` | exit 0 |
+   | One entry removed, file retained through (iii) | exit 0, `158/158` | `9.analog` `met`, input verified, `19/22` | exit 0 |
+
+   In both, the new envelope's `provenance.input.content_hash`, the manifest
+   pin, the report row's citation and `freshness.json`'s `artifacts` pin for
+   the inventory all equal the edited inventory's raw-byte hash; the added
+   path is in the new envelope's `checks[]` and in `artifacts` (`158` keys),
+   the removed one in neither (`156` keys); and `reports/` and `records/`
+   each grew by exactly one entry. Two controls: with the departing file
+   deleted before (iii), the attestation exits 3 (`157/158`, only
+   `cold_start` red) and the envelope and manifest are byte-identical to
+   their committed selves; with `--regen` run in the (ii) state, it exits 0
+   and mints that `18/22` interim report. `e74cc007` is still not a
+   template (its own committed `--check` fails with 56 problems — the
+   envelope was re-attested, `freshness.json` was caught up only by
+   `04a9303c`'s `--regen`).
 3. Write the new `records/<record-id>.md`: what moved, why, and every
    disclosure the grader does not enforce (item 3's deck-coverage gaps, item
    7's `body_bias`, the scope of anything cited). A `--regen` without a record

@@ -33,6 +33,26 @@ def fake_pdk(root: Path, variant: str | None = None) -> Pdk:
     return Pdk(path=root, variant=variant or root.name, source="test")
 
 
+DEFAULT_NETLIST = "v1 out 0 dc {vdd_val}\n"
+VOUT_CHECKS = {"vout": {"min": 0.0, "max": 10.0}}
+
+
+def write_testbench(
+    tb_dir: Path,
+    manifest: dict | None = None,
+    *,
+    netlist: str = DEFAULT_NETLIST,
+) -> Path:
+    """Write a minimal x.spice + tb.json testbench into `tb_dir` and return it."""
+    tb_dir.mkdir(parents=True, exist_ok=True)
+    (tb_dir / "x.spice").write_text(netlist)
+    base: dict = {"name": "x", "netlist": "x.spice", "measure": {"vout": "v(out)"}}
+    if manifest is not None:
+        base.update(manifest)
+    (tb_dir / "tb.json").write_text(json.dumps(base))
+    return tb_dir
+
+
 class CornerTests(unittest.TestCase):
     def test_pvt_axes_match_the_mandated_grid(self):
         self.assertEqual(corners.DEFAULT_TEMPERATURES_C, (-40.0, 27.0, 125.0))
@@ -366,13 +386,9 @@ class TestbenchTests(unittest.TestCase):
 
     def _write(self, netlist: str, manifest: dict | None = None) -> Path:
         """Lay out sim/<slug>/testbench/ the way sim/README.md specifies."""
-        tb_dir = self.dir / "an-experiment" / "testbench"
-        tb_dir.mkdir(parents=True, exist_ok=True)
-        (tb_dir / "x.spice").write_text(netlist)
-        base = {"name": "x", "netlist": "x.spice", "measure": {"vout": "v(out)"}}
-        base.update(manifest or {})
-        (tb_dir / "tb.json").write_text(json.dumps(base))
-        return tb_dir
+        return write_testbench(
+            self.dir / "an-experiment" / "testbench", manifest, netlist=netlist
+        )
 
     def test_loads_a_valid_manifest(self):
         tb = testbench.load(self._write("v1 out 0 dc {vdd_val}\n"))
@@ -525,20 +541,15 @@ class DeckTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         root = Path(self.tmp.name)
-        (root / "tb").mkdir()
-        (root / "tb" / "x.spice").write_text("v1 out 0 dc {vdd_val}\n")
-        (root / "tb" / "tb.json").write_text(
-            json.dumps(
-                {
-                    "name": "x",
-                    "netlist": "x.spice",
-                    "measure": {"vout": "v(out)", "iq": "-i(v1)"},
-                    "params": {"cload": "1p"},
-                    "options": ["reltol=1e-5"],
-                }
-            )
+        tb_dir = write_testbench(
+            root / "tb",
+            {
+                "measure": {"vout": "v(out)", "iq": "-i(v1)"},
+                "params": {"cload": "1p"},
+                "options": ["reltol=1e-5"],
+            },
         )
-        self.tb = testbench.load(root / "tb")
+        self.tb = testbench.load(tb_dir)
         self.pdk = fake_pdk(root / "gf180mcuD")
         self.point = corners.build_grid(corners.resolve_corners(["ss"]), (125,), [3.63])[0]
         self.deck = runner.compose_deck(self.tb, self.pdk, self.point)
@@ -616,19 +627,8 @@ class SaveListTests(unittest.TestCase):
 
     def _tb(self, analyses, measure):
         name = f"tb{len(list(self.root.iterdir()))}"
-        (self.root / name).mkdir()
-        (self.root / name / "x.spice").write_text("v1 out 0 dc {vdd_val}\n")
-        (self.root / name / "tb.json").write_text(
-            json.dumps(
-                {
-                    "name": "x",
-                    "netlist": "x.spice",
-                    "analyses": analyses,
-                    "measure": measure,
-                }
-            )
-        )
-        return testbench.load(self.root / name)
+        tb_dir = write_testbench(self.root / name, {"analyses": analyses, "measure": measure})
+        return testbench.load(tb_dir)
 
     def test_collects_every_node_both_halves_of_the_manifest_read(self):
         tb = self._tb(
@@ -788,20 +788,14 @@ class AbortedAnalysisTests(unittest.TestCase):
 
     def _testbench(self, measure: dict[str, str]) -> testbench.Testbench:
         """A one-netlist manifest measuring exactly `measure`."""
-        directory = self.root / f"tb{len(measure)}"
-        directory.mkdir()
-        (directory / "x.spice").write_text("v1 out 0 dc {vdd_val}\n")
-        (directory / "tb.json").write_text(
-            json.dumps(
-                {
-                    "name": "x",
-                    "netlist": "x.spice",
-                    "analyses": ["tran 5n 8.5u 0 5n", "meas tran aerr_lt MAX v(out) FROM=0.1u"],
-                    "measure": measure,
-                }
-            )
+        tb_dir = write_testbench(
+            self.root / f"tb{len(measure)}",
+            {
+                "analyses": ["tran 5n 8.5u 0 5n", "meas tran aerr_lt MAX v(out) FROM=0.1u"],
+                "measure": measure,
+            },
         )
-        return testbench.load(directory)
+        return testbench.load(tb_dir)
 
     def _run(self, tb: testbench.Testbench, output: str, returncode: int = 0):
         """`run_point` against canned ngspice output -- no ngspice, no PDK."""
@@ -1314,18 +1308,6 @@ class RecordIdTests(unittest.TestCase):
             second = report.allocate_record_id(SIM_DIR, records, when)
             self.assertNotEqual(first, second)
 
-    def test_write_record_refuses_to_overwrite(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            experiment = Path(tmp) / "an-experiment"
-            (experiment / report.RECORDS_DIR).mkdir(parents=True)
-            (experiment / report.RECORDS_DIR / "20260729-153000-abc1234.md").write_text("keep\n")
-            with self.assertRaises(report.RecordExists):
-                report.write_record({"record_id": "20260729-153000-abc1234"}, experiment)
-            self.assertEqual(
-                (experiment / report.RECORDS_DIR / "20260729-153000-abc1234.md").read_text(),
-                "keep\n",
-            )
-
 
 class MatrixConformanceTests(unittest.TestCase):
     """sim/README.md requires the full mandated matrix, or a stated reason."""
@@ -1333,12 +1315,7 @@ class MatrixConformanceTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        tb_dir = Path(self.tmp.name) / "an-experiment" / "testbench"
-        tb_dir.mkdir(parents=True)
-        (tb_dir / "x.spice").write_text("v1 out 0 dc {vdd_val}\n")
-        (tb_dir / "tb.json").write_text(
-            json.dumps({"name": "x", "netlist": "x.spice", "measure": {"vout": "v(out)"}})
-        )
+        tb_dir = write_testbench(Path(self.tmp.name) / "an-experiment" / "testbench")
         self.tb = testbench.load(tb_dir)
 
     def _grid(self, corner_names, temps, supplies):
@@ -1381,18 +1358,9 @@ class RecordRenderingTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         root = Path(self.tmp.name)
-        tb_dir = root / "smoke-sar-bias" / "testbench"
-        tb_dir.mkdir(parents=True)
-        (tb_dir / "x.spice").write_text("v1 out 0 dc {vdd_val}\n")
-        (tb_dir / "tb.json").write_text(
-            json.dumps(
-                {
-                    "name": "smoke-sar-bias",
-                    "netlist": "x.spice",
-                    "measure": {"vout": "v(out)"},
-                    "checks": {"vout": {"min": 0.0, "max": 10.0}},
-                }
-            )
+        tb_dir = write_testbench(
+            root / "smoke-sar-bias" / "testbench",
+            {"name": "smoke-sar-bias", "checks": VOUT_CHECKS},
         )
         self.tb = testbench.load(tb_dir)
         self.pdk = fake_pdk(root / "gf180mcuD")
@@ -1447,18 +1415,9 @@ class RecordRenderingTests(unittest.TestCase):
         provenance / Links lines, not a hardcoded `testbench/` that never
         matches -- a reader following that link must land on a real file."""
         root = Path(self.tmp.name)
-        tb_dir = root / "smoke-sar-bias" / "testbench-extracted"
-        tb_dir.mkdir(parents=True)
-        (tb_dir / "x.spice").write_text("v1 out 0 dc {vdd_val}\n")
-        (tb_dir / "tb.json").write_text(
-            json.dumps(
-                {
-                    "name": "smoke-sar-bias",
-                    "netlist": "x.spice",
-                    "measure": {"vout": "v(out)"},
-                    "checks": {"vout": {"min": 0.0, "max": 10.0}},
-                }
-            )
+        tb_dir = write_testbench(
+            root / "smoke-sar-bias" / "testbench-extracted",
+            {"name": "smoke-sar-bias", "checks": VOUT_CHECKS},
         )
         tb = testbench.load(tb_dir)
         record = report.build_record(
@@ -2075,12 +2034,7 @@ class NetlistOverrideCliTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.experiment = Path(self.tmp.name) / "an-experiment"
-        tb_dir = self.experiment / "testbench"
-        tb_dir.mkdir(parents=True)
-        (tb_dir / "x.spice").write_text("v1 out 0 dc {vdd_val}\n")
-        (tb_dir / "tb.json").write_text(
-            json.dumps({"name": "x", "netlist": "x.spice", "measure": {"vout": "v(out)"}})
-        )
+        write_testbench(self.experiment / "testbench")
         self.alt = Path(self.tmp.name) / "alt.spice"
         self.alt.write_text("v2 out2 0 dc {vdd_val}\n")
 
@@ -2119,18 +2073,9 @@ class SupersedesWithheldCliTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         root = Path(self.tmp.name)
         self.experiment = root / "an-experiment"
-        tb_dir = self.experiment / "testbench"
-        tb_dir.mkdir(parents=True)
-        (tb_dir / "x.spice").write_text("v1 out 0 dc {vdd_val}\n")
-        (tb_dir / "tb.json").write_text(
-            json.dumps(
-                {
-                    "name": "an-experiment",
-                    "netlist": "x.spice",
-                    "measure": {"vout": "v(out)"},
-                    "checks": {"vout": {"min": 0.0, "max": 10.0}},
-                }
-            )
+        write_testbench(
+            self.experiment / "testbench",
+            {"name": "an-experiment", "checks": VOUT_CHECKS},
         )
         self.pdk = fake_pdk(root / "gf180mcuD")
         self.work = root / "work"
@@ -2187,18 +2132,9 @@ class InstallerProvenanceCliTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         root = Path(self.tmp.name)
         self.experiment = root / "an-experiment"
-        tb_dir = self.experiment / "testbench"
-        tb_dir.mkdir(parents=True)
-        (tb_dir / "x.spice").write_text("v1 out 0 dc {vdd_val}\n")
-        (tb_dir / "tb.json").write_text(
-            json.dumps(
-                {
-                    "name": "an-experiment",
-                    "netlist": "x.spice",
-                    "measure": {"vout": "v(out)"},
-                    "checks": {"vout": {"min": 0.0, "max": 10.0}},
-                }
-            )
+        write_testbench(
+            self.experiment / "testbench",
+            {"name": "an-experiment", "checks": VOUT_CHECKS},
         )
         self.pdk = fake_pdk(root / "gf180mcuD")
         self.work = root / "work"

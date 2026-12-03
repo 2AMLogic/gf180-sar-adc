@@ -14,6 +14,10 @@ from _loadmod import load_module
 POWER = Path(__file__).resolve().parents[2] / "layout" / "power"
 power = load_module("power_check_overlap", POWER / "run_power.py")
 
+# run_power.py takes `latest_record` from klt_env rather than importing it
+# (issue #1211), and it has just put layout/ on sys.path for its own import.
+from klt_env import latest_record  # noqa: E402
+
 
 class PowerCheckOverlapTest(unittest.TestCase):
     def test_inner_check_cleans_up_only_its_own_specs(self):
@@ -21,7 +25,7 @@ class PowerCheckOverlapTest(unittest.TestCase):
         manifest = power.load_manifest(power.CASES)
         base_spec = parent / manifest["base_spec"]
         shutil.copy(POWER / manifest["base_spec"], base_spec)
-        reports = Path(power.REPORTS_DIR) / power.latest_record(power.REPORTS_DIR)
+        reports = Path(power.REPORTS_DIR) / latest_record(power.REPORTS_DIR)
         checked = {}
 
         def replay_report(_klt, _layout, spec_path):

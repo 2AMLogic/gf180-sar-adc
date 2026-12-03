@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# test-champion-pr-merge-unblock-gates.sh - #15942 / #15950: Champion Step 5's
-# `ALL_RESOLVED=true` branch must not promote an unblocked issue to
+# test-champion-pr-merge-unblock-gates.sh - #15942 / #15950 / #16115: Champion
+# Step 5's `ALL_RESOLVED=true` branch must not promote an unblocked issue to
 # `loom:issue` unless guide.md's `check_and_unblock` would - and must not
 # lift `loom:blocked` at all when Guide would keep it on.
 #
@@ -9,31 +9,42 @@
 # so (a) an issue parked `by=curator` BEFORE approval was pushed straight
 # into the Builder queue with no points estimate and no Champion evaluation,
 # (b) a split tracker whose last child had just merged was re-promoted
-# (#13635, the failure Guide's split-state gate exists for), and (c) an issue
+# (#13635, the failure Guide's split-state gate exists for), (c) an issue
 # whose own implementing PR was still open but blocked / operator-held /
 # CONFLICTING had its hold cleared the moment a body-declared prerequisite
 # merged (#15950, the failure Guide's superseding-block gate (#4634/#7267)
-# exists for). Step 5 now runs the same three gates, in the same order, as
-# guide.md -> check_and_unblock:
-#   1. `has_superseding_block "$blocked"` - true leaves `loom:blocked` in
-#      place: no label edit, no comment, and gates 2-3 never run;
-#   2. `loom-daemon forge parent split-state --parent "$blocked"` - any exit
+# exists for), and (d) an issue a role had re-parked with a reason-only
+# record (naming no blocker) over its `Blocked by` records had that hold
+# lifted when a later blocker's PR merged (#16115: the merge-triggered twin
+# of Guide's #16111 gate; 2am#8896). Step 5 now runs the same four gates, in
+# the same order, as guide.md -> check_and_unblock:
+#   1. `loom-daemon park-record parse --json <<<"$BLOCKED_BODY" | jq -r '<verdict>'`
+#      - `hold` (a non-transient record naming no blocker, with a later `at=`
+#      than every blocker record) leaves `loom:blocked` in place: no label
+#      edit, no comment, and gates 2-4 never run;
+#   2. `has_superseding_block "$blocked"` - true leaves `loom:blocked` in
+#      place: no label edit, no comment, and gates 3-4 never run;
+#   3. `loom-daemon forge parent split-state --parent "$blocked"` - any exit
 #      but 1 removes ONLY `loom:blocked` (fail closed);
-#   3. `was_previously_approved "$blocked"` - true restores `loom:issue`,
+#   4. `was_previously_approved "$blocked"` - true restores `loom:issue`,
 #      false removes only `loom:blocked` (back to curation/approval).
 #
-# Extract-and-execute (#7979), not a mirror: the `ALL_RESOLVED=true` branch
-# and both functions are lifted VERBATIM out of champion-pr-merge.md and run
-# against stubbed `gh`, `loom-daemon` and post-comment.sh. The approval read
-# is the REAL extracted function over canned label-event history, so "never
-# approved" is driven by events, not by a canned `echo false`. The superseding
-# read is the REAL extracted function over canned linked-PR fixtures
-# (`closedByPullRequestsReferences` + `gh pr view` state/labels/merge state)
-# answered by explicit `gh` stub arms - never by an unhandled `gh` subcommand
-# failing behind the function's `2>/dev/null`, which would read as "no linked
-# PR" and silently pass every hold case. Both function texts are also asserted
-# byte-identical to guide.md's, so the two prompts cannot drift into divergent
-# definitions.
+# Extract-and-execute (#7979), not a mirror: the `ALL_RESOLVED=true` branch,
+# both functions and the reason-only gate's jq verdict are lifted VERBATIM
+# out of champion-pr-merge.md and run against stubbed `gh`, `loom-daemon` and
+# post-comment.sh. The approval read is the REAL extracted function over
+# canned label-event history, so "never approved" is driven by events, not by
+# a canned `echo false`. The superseding read is the REAL extracted function
+# over canned linked-PR fixtures (`closedByPullRequestsReferences` + `gh pr
+# view` state/labels/merge state) answered by explicit `gh` stub arms - never
+# by an unhandled `gh` subcommand failing behind the function's `2>/dev/null`,
+# which would read as "no linked PR" and silently pass every hold case. The
+# park read is answered by an explicit `park-record parse --json` stub arm per
+# body fixture - never by an unhandled `loom-daemon` subcommand failing behind
+# the gate's `2>/dev/null`, which would read as "no hold signal" and silently
+# pass every clearing case. Both function texts and the jq verdict are also
+# asserted byte-identical to guide.md's, so the two prompts cannot drift into
+# divergent definitions.
 #
 # Hermetic: no network, no forge, no tokens.
 #
@@ -91,6 +102,18 @@ WPA_GUIDE="$(extract_fn was_previously_approved "$GUIDE_MD")"
 HSB_CHAMPION="$(extract_fn has_superseding_block "$CHAMPION_MD")"
 HSB_GUIDE="$(extract_fn has_superseding_block "$GUIDE_MD")"
 
+# The reason-only gate's jq verdict (#16115): everything between the `jq -r '`
+# of the `reason_park=$(loom-daemon park-record parse --json ...)` read and
+# the `'` closing it. Indentation counts - it is part of the program's bytes.
+extract_reason_park_jq() {
+    awk -v q="\047" '
+        !f && index($0, "reason_park=$(loom-daemon park-record parse --json") { $0 = substr($0, index($0, "jq -r " q) + 7); f = 1 }
+        f { if ((n = index($0, q))) { print substr($0, 1, n - 1); exit } print }
+    ' "$1"
+}
+RP_CHAMPION="$(extract_reason_park_jq "$CHAMPION_MD")"
+RP_GUIDE="$(extract_reason_park_jq "$GUIDE_MD")"
+
 # ---- sandbox + forge stubs --------------------------------------------------
 WORK="$(mktemp -d)" && trap 'rm -rf "$WORK"' EXIT
 mkdir -p "$WORK/.loom/scripts" "$WORK/events" "$WORK/closers" "$WORK/prs"
@@ -147,6 +170,52 @@ for n in 5001 5002 5003 5004 5005 5006 5007 5008 5009; do
     cp "$WORK/events/events-42.json" "$WORK/events/events-$n.json"
 done
 
+# Park-record fixtures for the reason-only gate (#16111 / #16115).
+# `parks/park-<key>.json` is what `loom-daemon park-record parse --json`
+# answers for a body: the daemon's envelope, each record in its `record_json`
+# shape (blocker, blocker_repo, by, at, reason, transient; `blockers` is not
+# read by the verdict). The stub cannot parse a body, so the body Step 5 hands
+# it names the fixture on a `<!-- park-fixture:<key> -->` line. `at` is in the
+# daemon's own `2026-11-30T14:08:39Z` shape - the only one fromdateiso8601
+# reads.
+#
+#   resolved            - one `Blocked by #1957` record: the ordinary Step 5 body
+#   newer-reason        - 2am#8896: blockers parked 10:09, then a role's
+#                         reason-only park at 14:08 -> the hold stands
+#   reason-only         - no blocker record at all, a reason-only park over
+#                         prose `Depends on #1957` -> the hold stands
+#   older-reason        - the reason-only record (2026-10-06) predates the
+#                         blockers -> the newer `Blocked by` record wins
+#   undated-reason      - reason-only record with at=null
+#   unparseable-reason  - reason-only record whose at= is not a timestamp
+#   transient           - a `--transient` reason-only record newer than the
+#                         blockers (its own release path)
+#   no-records          - the daemon's no-record envelope (exit 1)
+#   daemon-failure      - no file: the daemon exits 2 and prints nothing (an
+#                         old binary without the subcommand)
+#   non-json            - no file: a human error line where the envelope
+#                         should be
+mkdir -p "$WORK/parks"
+R_1957='{"blocker":1957,"blocker_repo":null,"by":"curator","at":"2026-11-30T10:09:21Z","reason":"needs the schema migration","transient":null}'
+R_1958='{"blocker":1958,"blocker_repo":null,"by":"curator","at":"2026-11-30T10:09:21Z","reason":"needs the backfill","transient":null}'
+R_ATTENDED='{"blocker":null,"blocker_repo":null,"by":"curator","at":"2026-11-30T14:08:37Z","reason":"attended: telemetry store","transient":null}'
+R_OLD='{"blocker":null,"blocker_repo":null,"by":"daemon","at":"2026-10-06T12:00:00Z","reason":"pr-less hold","transient":null}'
+R_UNDATED='{"blocker":null,"blocker_repo":null,"by":"daemon","at":null,"reason":"insta-crash quarantine","transient":null}'
+R_UNPARSEABLE='{"blocker":null,"blocker_repo":null,"by":"daemon","at":"x","reason":"legacy record","transient":null}'
+R_TRANSIENT='{"blocker":null,"blocker_repo":null,"by":"builder","at":"2026-11-30T14:08:37Z","reason":null,"transient":{"cause":"capacity:batch","attempt":1,"until":"2026-11-30T14:38:37Z","due":false,"escalate":false}}'
+envelope() { # <records-json> -> the daemon's envelope; declared iff any record
+    local declared=false; [[ -n "$1" ]] && declared=true
+    printf '{"records":[%s],"blockers":[],"withdrawn":[],"declared":%s}\n' "$1" "$declared"
+}
+envelope "$R_1957" >"$WORK/parks/park-resolved.json"
+envelope "$R_1957, $R_1958, $R_ATTENDED" >"$WORK/parks/park-newer-reason.json"
+envelope "$R_ATTENDED" >"$WORK/parks/park-reason-only.json"
+envelope "$R_1957, $R_1958, $R_OLD" >"$WORK/parks/park-older-reason.json"
+envelope "$R_1957, $R_1958, $R_UNDATED" >"$WORK/parks/park-undated-reason.json"
+envelope "$R_1957, $R_1958, $R_UNPARSEABLE" >"$WORK/parks/park-unparseable-reason.json"
+envelope "$R_1957, $R_1958, $R_TRANSIENT" >"$WORK/parks/park-transient.json"
+envelope "" >"$WORK/parks/park-no-records.json"
+
 gh() {
     case "${1:-} ${2:-}" in
         "issue edit") echo "EDIT $*" >>"$STUB_LOG" ;;
@@ -187,21 +256,46 @@ loom-daemon() {
             echo "SPLIT $5" >>"$STUB_LOG"
             echo "$SPLIT_OUT"
             return "$SPLIT_RC" ;;
+        "park-record parse --json")
+            # The reason-only gate's park-record read. The body on stdin names
+            # the fixture to serve (`<!-- park-fixture:<key> -->`); a file
+            # fixture is answered with the daemon's own exit contract (1 = no
+            # record), which the verdict never reads - jq's status is the
+            # pipeline's. `daemon-failure` prints nothing and exits 2 (an old
+            # binary without the subcommand); `non-json` prints a human error
+            # line where the envelope should be.
+            cat >"$WORK/park_body"
+            local key
+            key=$(sed -n 's/^<!-- park-fixture:\(.*\) -->$/\1/p' "$WORK/park_body")
+            case "$key" in
+                daemon-failure) echo "PARKPARSE $key" >>"$STUB_LOG"; return 2 ;;
+                non-json) echo "PARKPARSE $key" >>"$STUB_LOG"; echo "error: park-record: no such subcommand"; return 0 ;;
+                *)
+                    [[ -n "$key" && -f "$WORK/parks/park-$key.json" ]] || { echo "UNEXPECTED park-record key: ${key:-<none>}" >>"$STUB_LOG"; echo "unexpected park-record key: ${key:-<none>}" >&2; return 99; }
+                    echo "PARKPARSE $key" >>"$STUB_LOG"
+                    cat "$WORK/parks/park-$key.json"
+                    jq -e '.records | length > 0' "$WORK/parks/park-$key.json" >/dev/null ;;
+            esac ;;
         *) echo "UNEXPECTED loom-daemon: $*" >>"$STUB_LOG"; echo "unexpected loom-daemon: $*" >&2; return 99 ;;
     esac
 }
 export -f gh loom-daemon
 
 # Run both extracted functions + the branch once for issue $1 with
-# `split-state` answering rc $2 / stdout $3. Prints the branch's own output
-# and the stub log.
+# `split-state` answering rc $2 / stdout $3 and `park-record parse --json`
+# answering the park fixture named by $4 (default `resolved`: the body's one
+# `Blocked by` record, nothing newer). Prints the branch's own output and the
+# stub log.
 run_unblock() {
     (
         cd "$WORK" || exit 1
         export STUB_LOG="$WORK/log"; : >"$STUB_LOG"
         export POST_BODY="$WORK/last_post"; : >"$POST_BODY"
         SPLIT_RC="$2" SPLIT_OUT="$3"
+        # BLOCKED_BODY is what Step 5's loop read before the branch; here it
+        # only names the park fixture the stub answers.
         blocked="$1" PR_NUMBER=2000 CLOSED_ISSUE=1957 ALL_RESOLVED=true
+        BLOCKED_BODY="<!-- park-fixture:${4:-resolved} -->"
         eval "$HSB_CHAMPION"
         eval "$WPA_CHAMPION"
         eval "$UNBLOCK_BRANCH"
@@ -232,9 +326,14 @@ if [[ -n "$HSB_CHAMPION" ]]; then
 else
     fail "has_superseding_block() is not defined in champion-pr-merge.md"
 fi
+if [[ "$RP_CHAMPION" == *'def ts:'* && "$RP_CHAMPION" == *'then "hold" else "clear" end'* ]]; then
+    pass "the reason-only park jq verdict is inlined in champion-pr-merge.md"
+else
+    fail "the reason-only park jq verdict is not extractable from champion-pr-merge.md"
+fi
 echo
 
-echo "Test 1: both functions are guide.md's definitions, not divergent variants"
+echo "Test 1: both functions and the reason-only park verdict are guide.md's, not divergent variants"
 assert_eq "$WPA_GUIDE" "$WPA_CHAMPION" "champion-pr-merge.md's was_previously_approved() is byte-identical to guide.md's"
 if [[ -n "$HSB_GUIDE" ]]; then
     pass "has_superseding_block() is extractable from guide.md"
@@ -242,26 +341,34 @@ else
     fail "has_superseding_block() is not extractable from guide.md"
 fi
 assert_eq "$HSB_GUIDE" "$HSB_CHAMPION" "champion-pr-merge.md's has_superseding_block() is byte-identical to guide.md's"
+if [[ "$RP_GUIDE" == *'def ts:'* && "$RP_GUIDE" == *'then "hold" else "clear" end'* ]]; then
+    pass "the reason-only park jq verdict is extractable from guide.md"
+else
+    fail "the reason-only park jq verdict is not extractable from guide.md"
+fi
+assert_eq "$RP_GUIDE" "$RP_CHAMPION" "champion-pr-merge.md's reason-only park jq verdict is byte-identical to guide.md's"
 echo
 
-echo "Test 2: the branch runs all three gates in guide.md's order - superseding block, split-state, then approval"
+echo "Test 2: the branch runs all four gates in guide.md's order - reason-only park, superseding block, split-state, then approval"
+assert_contains "$UNBLOCK_BRANCH" 'loom-daemon park-record parse --json <<<"$BLOCKED_BODY"' "branch reads the park records through park-record parse --json"
 assert_contains "$UNBLOCK_BRANCH" 'has_superseding_block "$blocked"' "branch consults has_superseding_block"
 assert_contains "$UNBLOCK_BRANCH" 'loom-daemon forge parent split-state --parent "$blocked"' "branch consults forge parent split-state"
 assert_contains "$UNBLOCK_BRANCH" 'was_previously_approved "$blocked"' "branch consults was_previously_approved"
+PRE_HSB="${UNBLOCK_BRANCH%%has_superseding_block \"\$blocked\"*}"
+if [[ "$PRE_HSB" == *'loom-daemon park-record parse --json'* && "$PRE_HSB" != *split-state* ]]; then
+    pass "the park read is the first gate in the branch: it precedes has_superseding_block"
+else
+    fail "gate order is not park-record parse -> has_superseding_block (split-state ran first, or the park read is missing or late)"
+fi
 PRE_SPLIT="${UNBLOCK_BRANCH%%loom-daemon forge parent split-state*}"
 if [[ "$PRE_SPLIT" == *'has_superseding_block "$blocked"'* && "$PRE_SPLIT" != *was_previously_approved* ]]; then
     pass "has_superseding_block precedes split-state, which precedes the approval read"
 else
     fail "gate order is not has_superseding_block -> split-state -> was_previously_approved"
 fi
-if [[ "${UNBLOCK_BRANCH%%has_superseding_block \"\$blocked\"*}" != *split-state* ]]; then
-    pass "has_superseding_block is the first gate in the branch"
-else
-    fail "split-state runs before has_superseding_block"
-fi
 echo
 
-echo "Test 3: no linked PR + previously approved + not split -> gate 1 passes, loom:issue restored"
+echo "Test 3: no newer park + no linked PR + previously approved + not split -> gates 1-2 pass, loom:issue restored"
 OUT=$(run_unblock 42 1 "NOT_SPLIT")
 assert_eq "issue edit 42 --remove-label loom:blocked --add-label loom:issue" "$(edits)" "loom:blocked removed and loom:issue restored"
 assert_contains "$OUT" "POST issue=42" "unblock comment posted"
@@ -311,9 +418,9 @@ echo
 
 echo "Test 7: THE #15950 REGRESSION - previously approved + not split, but the linked PR is still open and blocked -> loom:blocked KEPT, nothing else touched"
 # Each shape has_superseding_block treats as a superseding block. Step 5 must
-# stop at gate 1 even though gates 2 and 3 would both pass (NOT_SPLIT, and
-# `loom:issue` is in /events): no label edit, no comment, no split-state call,
-# no /events read.
+# stop at gate 2 even though gates 1, 3 and 4 would all pass (the park fixture
+# is `resolved`, split-state is NOT_SPLIT, and `loom:issue` is in /events): no
+# label edit, no comment, no split-state call, no /events read.
 for case in \
     "5001 5101 linked PR OPEN + loom:changes-requested" \
     "5002 5102 linked PR OPEN + loom:blocked" \
@@ -324,15 +431,16 @@ for case in \
     read -r n pr desc <<<"$case"
     echo "  -> #$n: $desc"
     OUT=$(run_unblock "$n" 1 "NOT_SPLIT")
-    assert_eq "CLOSERS $n
-PRVIEW $pr" "$(calls)" "superseding read only: no split-state, no /events, no label edit, no comment"
+    assert_eq "PARKPARSE resolved
+CLOSERS $n
+PRVIEW $pr" "$(calls)" "park read, then the superseding read only: no split-state, no /events, no label edit, no comment"
     assert_contains "$OUT" "Skipped #$n (body dependency resolved, but a linked PR is still open and blocked" "a skip is logged"
     assert_not_contains "$OUT" "POST " "no Unblocked comment"
     assert_not_contains "$OUT" "UNEXPECTED" "no gh call reached a stub unhandled"
 done
 echo
 
-echo "Test 8: linked PR that is merged, closed, or open and clean -> NOT superseding; gates 2-3 run exactly as before"
+echo "Test 8: linked PR that is merged, closed, or open and clean -> NOT superseding; gates 3-4 run exactly as before"
 # The conservative complement of Test 7: a merged/closed closing PR, or an
 # open one with no blocking label and a clean merge state, does not hold the
 # issue - the previously-approved issue is promoted through the full chain.
@@ -343,14 +451,69 @@ for case in \
     read -r n pr desc <<<"$case"
     echo "  -> #$n: linked PR $desc"
     OUT=$(run_unblock "$n" 1 "NOT_SPLIT")
-    assert_eq "CLOSERS $n
+    assert_eq "PARKPARSE resolved
+CLOSERS $n
 PRVIEW $pr
 SPLIT $n
 API
 EDIT issue edit $n --remove-label loom:blocked --add-label loom:issue
-POST issue=$n" "$(calls)" "$desc: superseding read, then split-state, approval read, restore, comment - in order"
+POST issue=$n" "$(calls)" "$desc: park read, superseding read, then split-state, approval read, restore, comment - in order"
     assert_contains "$(last_post)" 'Restored `loom:issue`' "comment says loom:issue was restored"
     assert_not_contains "$OUT" "UNEXPECTED" "no gh call reached a stub unhandled"
+done
+echo
+
+echo "Test 9: THE #16115 REGRESSION - a newer reason-only park record over resolved blockers -> loom:blocked KEPT, nothing else touched"
+# 2am#8896 through the merge-triggered path: the blockers were parked at 10:09
+# and have closed, then a role parked the issue again at 14:08 naming no
+# blocker. Gates 2-4 would all pass (no linked PR, NOT_SPLIT, `loom:issue` in
+# /events), so without gate 1 Step 5 lifted the hold AND restored `loom:issue`.
+for case in \
+    "newer-reason two resolved blockers (10:09) under a reason-only park written later (14:08)" \
+    "reason-only no blocker record at all: a reason-only park over prose Depends on #1957"; do
+    read -r key desc <<<"$case"
+    echo "  -> $key: $desc"
+    OUT=$(run_unblock 42 1 "NOT_SPLIT" "$key")
+    assert_eq "PARKPARSE $key" "$(calls)" "park read only: no superseding read, no split-state, no /events, no label edit, no comment"
+    assert_contains "$OUT" "Skipped #42 (body dependency resolved, but a newer reason-only park record remains — leaving loom:blocked)" "a skip is logged"
+    assert_not_contains "$OUT" "POST " "no Unblocked comment"
+    assert_not_contains "$OUT" "UNEXPECTED" "no stub reached unhandled"
+done
+echo
+
+echo "Test 10: gate order - an issue with a blocked linked PR AND a newer reason-only park stops at gate 1, the park read"
+OUT=$(run_unblock 5001 1 "NOT_SPLIT" newer-reason)
+assert_eq "PARKPARSE newer-reason" "$(calls)" "the reason-only gate holds first; the superseding read never runs"
+assert_contains "$OUT" "newer reason-only park record remains" "the skip names the reason-only park, not the linked PR"
+assert_not_contains "$OUT" "POST " "no Unblocked comment"
+echo
+
+echo "Test 11: older, undated, unparseable or transient reason-only record, and an unreadable --json answer -> no hold; gates 2-4 run exactly as before"
+# The controls: only a NEWER dated non-transient reason-only record holds.
+# Everything else is no hold signal, and the previously-approved issue is
+# promoted through the full chain.
+for case in \
+    "older-reason reason-only record written BEFORE the blockers: the newer Blocked by record wins" \
+    "undated-reason reason-only record with at=null" \
+    "unparseable-reason reason-only record whose at= is not a timestamp" \
+    "transient --transient reason-only record newer than the blockers (its own release path)" \
+    "no-records no park record at all (the daemon's exit-1 envelope)" \
+    "non-json --json answered with a non-JSON line" \
+    "daemon-failure --json unreadable: the daemon fails and prints nothing"; do
+    read -r key desc <<<"$case"
+    echo "  -> $key: $desc"
+    # stderr dropped on purpose: the non-JSON answer makes the branch's own jq
+    # complain there - the expected shape of that case, not a test defect.
+    OUT=$(run_unblock 42 1 "NOT_SPLIT" "$key" 2>/dev/null)
+    assert_eq "PARKPARSE $key
+CLOSERS 42
+SPLIT 42
+API
+EDIT issue edit 42 --remove-label loom:blocked --add-label loom:issue
+POST issue=42" "$(calls)" "$key: park read, superseding read, split-state, approval read, restore, comment - in order"
+    assert_not_contains "$OUT" "reason-only park record remains" "$key: no skip line"
+    assert_contains "$(last_post)" 'Restored `loom:issue`' "$key: comment says loom:issue was restored"
+    assert_not_contains "$OUT" "UNEXPECTED" "$key: no stub reached unhandled"
 done
 echo
 

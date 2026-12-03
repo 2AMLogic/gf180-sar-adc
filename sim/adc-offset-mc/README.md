@@ -292,6 +292,35 @@ and measured per-draw runtime are all still **unmeasured**; the pilot's +3.25 mV
 still the older deck's; the runtime plan in 6.7 item 3 is still an extrapolation. This
 is a refusal record only and makes no claim; the Offset row stays Unmeasured.
 
+### 5c. Screening stage (#655): 45/45 screens, decision size fixed
+
+Record [`records/20261201-041316-8fc7dc36.md`](records/20261201-041316-8fc7dc36.md); campaign note
+[`campaigns/20261130-232530-screen-655-sharded.md`](campaigns/20261130-232530-screen-655-sharded.md). The 45 screening requests ran on the
+batch fleet as 5-unit shards (`--max-units-per-job 5 --max-concurrent-jobs 1`, `timeout_s` 600 s)
+after two submissions were withdrawn for OOM kills (6.7 item 3). All 1,350 draws are valid; no
+`engine_killed`. Per-corner sd over the 30 draws ranges 1.003 .. 1.966 mV and the
+per-corner mean 1.317 .. 7.633 mV; hysteresis is at most one 0.5 mV estimator step (1,345 of 1,350 draws read 0.000 mV, 5 read ±0.500 mV across 5 corners, and no draw exceeds one step).
+
+The largest screening ratio is `r_max = 1.3009` at `sf_v2.97_tp27` (7.546 mV against
+B = 5.801 mV), so the one decision size fixed before any decision draw is
+**N = 490 per corner** (6.5: every `r_max > 0.90` takes the largest size in the table, here at a TRUE ratio above 0.90 with less than 95 % assurance; the reducer's own rule string reads `r_max 1.300874 > 0.80: N = 490`). The 45 decision requests are
+`testbench/request_decision_<point>.json` (`gen_pilot.DEC_N`), with the 6.3 reference (3.30 V at
+V_DD = 3.63 V) and a fresh seed schedule (base 20261457, no draw seed shared with the screening stage).
+The decision samples, the 6.6 normality gate (DR-0051, still `proposed`) and the block verdict are
+**not** done: the Offset row stays Unmeasured. The decision stage was submitted to the batch fleet on
+2026-12-01 after a passing compatibility gate
+([`campaigns/20261201-070200-gate-655.md`](campaigns/20261201-070200-gate-655.md)) and is in progress across
+sessions ([`campaigns/20261201-070934-decision-655.md`](campaigns/20261201-070934-decision-655.md)); its raw draws are recorded as they come back, without a verdict.
+
+Two shards lost all five units to the 600 s kill on single instances (`ss_v3.63_tm40` shard 0 on
+`i-0f59de265f06c8378`, `sf_v3.63_tp27` shard 5 on `i-0e0e6199139d7608f`, 613 s each). A two-draw probe of
+the first corner at a 1,700 s budget ran in 313 s and 297 s, so the corner is not slow; both members were
+re-run whole under the same seeds (6.6) and the ten units passed in 291-318 s, so both were transient; the
+campaign note has the detail. Lag-1 autocorrelation of
+the ordered offsets is outside the +/- 2/sqrt(30) = 0.365 sanity band at 1 of 45 corners
+(`ss_v2.97_tp125`): with 45 corners a 95 % band is expected to exclude about
+two by chance; the per-draw seeds are all distinct and the schedule is unchanged.
+
 ## 6. Full-campaign protocol (follow-on, not run here)
 
 The pilot qualifies a path; it does not support a verdict. Eight draws give a
@@ -456,7 +485,15 @@ needed N. Fix the stopping rule in advance.
   before using its bound in the block verdict. Use Anderson-Darling at 5 %, plus
   skewness and excess kurtosis within the sampling error of a normal of that
   N, plus the ratio of the empirical 99.5th percentile of `|x - mean|` to
-  `3*s`. Failing the gate makes the option 1 spread verdict for that corner
+  `3*s`. *(2026-11-30, #655: calibrated before any decision draw, the
+  Anderson-Darling on these 0.5 mV bin midpoints rejects a **normal**
+  population outright at the pilot's sigma -- a ten-atom discrete distribution
+  is not a continuous normal -- and 45 separately gated 5 % corners pass as a
+  block about 1 % of the time. [DR-0051](../../spec/decision-records/DR-0051-normality-gate-grouped-chi-square-on-bins.md)
+  (proposed) replaces it with a grouped chi-square on the estimator's bins at
+  a Bonferroni level; `testbench/analyze_campaign.py` computes both and every
+  check's p-value on every corner, and grades on the protocol as written
+  until the record is ratified.)* Failing the gate makes the option 1 spread verdict for that corner
   inconclusive; raw-`|offset|` empirical quantiles (Claim B) and the
   normal-model sigma are still reported, but neither is used for the verdict. A mixture-like or heavy-tailed result (for example a population
   with a bimodal threshold from a latch metastability branch) is reported
@@ -505,6 +542,17 @@ needed N. Fix the stopping rule in advance.
    | Screening | 30 | 1,350 | 7.05 | 317 | 42 |
    | Decision (`r_max <= 0.80`) | 150 | 6,750 | 35.3 | 1,587 | 212 |
    | Decision (`r_max > 0.80`) | 490 | 22,050 | 115.2 | 5,184 | 691 |
+
+   *(2026-11-30, #655, measured: the rebaked runner draws about 250-390 s
+   each single-threaded with a 4.84 GB peak, and its default pool on a
+   c7i.4xlarge (32 GiB) is 8 workers, 39 GB at peak -- two screening
+   submissions ran 30 draws in 4 waves and the OOM killer took 2-6 per job.
+   The client drops `options.max_workers` on the `batch` backend
+   (klayout-tools#8348), so the pool is bounded by submitting **5-unit
+   shards**: `--max-units-per-job 5 --max-concurrent-jobs 1` for both
+   stages, with `options.timeout_s` 600 s so a shard's serial bound
+   (5 x 600 + 120 = 3120 s) fits the 3600 s whole-job ceiling. A 30-draw
+   screen is then 6 shards of about 8 min each.)*
 
    These estimates use `runtime_plan(n=...)` in `testbench/sample_size.py`.
    The fleet pilot took 2,725 s for eight serial draws of 33 conversions each
@@ -600,9 +648,13 @@ needed N. Fix the stopping rule in advance.
 | `corners/20261009-123828-refusal-478/` | #478 refusal evidence |
 | `testbench/request_screen_<point>.json` (45), `request_screen_probe.json` | per-corner screening requests (not run); n=1 local probe request |
 | `testbench/record_writer.py`, `testbench/fixtures/` | append-only record writer and its dry-run fixture (qualification, not a claim) |
-| `testbench/sample_size.py` | the section 6 sample-size tables |
+| `testbench/sample_size.py` | the section 6 sample-size tables and the Claim B yield plan `claim_b_plan(N)` |
+| `testbench/analyze_campaign.py` | #655 campaign grader: `screen` (ranking, `r_max`, decision N, run order), `decide` (6.6 checks, both normality gates, DR-0038 grading, block verdict), `record` (append-only screening-stage record) |
+| `testbench/request_decision_<point>.json` (45) | decision-stage requests at the 6.3 reference with the screening-fixed N and fresh seeds (not run by the generator) |
+| `yield-evidence/` | Claim B (raw absolute-offset yield) sample set, spec limits and `klt yield` report, separate from the option 1 verdict |
 | `corners/20261009-042900-2a4b3fac/` | klt reports (`*-report.json`), per-draw decks (`*/*/corner.cir`), refusal evidence, `pilot-summary.json`, `submit-attempts.log` |
 | `../tests/test_adc_offset_mc.py`, `../tests/test_adc_offset_mc_record.py` | generator-currency test and negative controls for every check; screening schedule, descending estimator and record-writer negative controls |
+| `../tests/test_adc_offset_mc_campaign.py` | decision-request generation, cross-stage seed schedule, screening reducer, both normality gates, rerun / censoring / failure-rate rules, block verdict, record writer and Claim B bundle, each with a negative control |
 
 Upstream issues (generic tool gaps, filed under the friction protocol):
 klayout-tools#2928 (mismatch family report ignores the `.include` closure),

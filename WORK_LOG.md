@@ -8,6 +8,101 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 
 ## Entries
 
+### 2026-12-02
+
+- **PR #1249**: refactor: remove unused runner_expr from the batch exporter
+- **PR #1250**: refactor(sim): retire the standalone Markdown record writer
+- **PR #1246**: docs: shorten klt_env module docstring to a shared-helpers overview
+- **PR #1215**: Bump Repo Skills 0.26.1 -> 0.27.3
+- **PR #1245**: chore: drop dead worktree:return script from package.json
+- **PR #1240**: test(sim): fold dropped-prose render tests into the functional-gate record tests
+- **Issue #1089** (closed): Remove the unused runner_expr helper from the batch exporter
+- **Issue #1050** (closed): Remove the unused report.write_record helper and move its overwrite test to the artifact store
+- **Issue #1243** (closed): Trim the refactor history from the klt_env module docstring
+- **Issue #1242** (closed): Remove the retired worktree:return npm script
+- **Issue #1235** (closed): Fold test_run_functional_gate_dropped_prose.py into test_run_functional_gate_record.py
+- **PR #1244**: fix(erc): render record observations from case results instead of template prose
+- **Issue #1239** (closed): Remove hardcoded passing verdicts from generated ERC records
+- **PR #1237**: docs: trim the gate-netlist test header to the checks table and a §8 pointer
+- **Issue #1233** (closed): Trim the duplicate toolchain guide from the SAR gate-netlist test header
+- **PR #1232**: docs: restate sequencer rung-1 rationale per DR-0052 and re-mint dependent evidence
+- **PR #1231**: refactor(sim): share artifact helper and CLI test base in test_batch
+- **PR #1229**: refactor(sim): share write_testbench helper across PVT harness tests
+- **PR #1228**: test: set up extracted-deck imports once and restore sys.path
+- **Issue #1179** (closed): gen_adc_top.py: header rationale cites DR-0023's withdrawn "ships no 3.3 V library" premise — correct on next regeneration (DR-0052 follow-up)
+- **Issue #1230** (closed): Share the corner-artifact fixture and mocked CLI harness across the batch tests
+- **Issue #1227** (closed): Share the on-disk testbench fixture across the PVT harness tests
+- **Issue #1223** (closed): Set up extracted-deck test imports once and restore the module search path
+- **PR #1224**: docs(adc-offset-mc): record decision-stage resume pass 7 (4,560/22,050 raw draws) and its artifact manifest
+- **PR #1222**: fix: resolve T-gate terminal legs in the layout pin connectivity check
+- **PR #1219**: refactor: share the DC verifiers' PVT sweep and CLI tail
+- **Issue #1218** (closed): verify_layout_pin_dc.py finds no pinp/pinn bottom plates on any extraction since 20260806-193910 -- reaches_fourth_leg_t_gate_source fails on the current netlist
+- **Issue #1214** (closed): Share DC-op PVT sweep and CLI scaffolding in gen_extracted_core_tb.py across the two DC verification scripts
+- **PR #1220**: refactor(sim): share the KLayout import fallback across the layout tests via _loadmod.stub_klayout
+- **Issue #1217** (closed): Share the KLayout import fallback across five layout tests
+- **PR #1213**: docs(adc-offset-mc): record decision-stage resume pass 6 (3,985/22,050 raw draws) and its artifact manifest
+- **PR #1212**: refactor(layout): share the ERC/power --verify loop and pre-run bootstrap
+- **PR #1207**: refactor: share the STA drivers' klt request write and per-corner sweep in flow_env
+- **PR #1210**: refactor(layout): centralize klt bootstrap and generator check
+- **PR #1209**: refactor(drc): retire the generators' SEEDED_VIOLATIONS copies
+- **Issue #1211** (closed): Deduplicate ERC and power runner --verify and pre-loop setup in layout/klt_env.py
+- **Issue #1206** (closed): Share run_klt_request and run_sta_corner_sweep in flow_env.py across the two STA drivers
+- **Issue #1203** (closed): Share require_klt and --verify-generators in layout/klt_env.py across the layout runners
+- **Issue #1079** (closed): Remove the stale DRC expectations from the proof-cell generators
+- **PR #1205**: docs(adc-offset-mc): record decision-stage resume pass 5 (3,300/22,050 raw draws) and its artifact manifest
+- **PR #1204**: refactor: share the se-tagged deck skeleton and CLI across the extracted #13 generators
+- **PR #1200**: refactor(parasitics): share the transient staircase deck skeleton across the ex-tagged scripts
+- **PR #1201**: refactor(parasitics): drop last split-module reloads, share the MC chain
+- **Issue #1202** (closed): Share se-tagged deck assembly and CLI across the three extracted #13 testbench generators
+- **Issue #1196** (closed): Share transient staircase deck assembly across the three ex-tagged parasitics scripts
+- **Issue #1199** (closed): Reuse shared gen_extracted_core_tb imports and conversion_chain_lines in mc_extracted_core.py and gen_extracted_timing_budget_tb.py
+
+### 2026-12-01
+
+- **PR #1197**: docs(adc-offset-mc): record decision-stage resume pass 4 (2,665/22,050 raw draws) and its artifact manifest
+- **PR #1195**: refactor(parasitics): dedupe regeneration decks, reuse G.gtop
+- **PR #1192**: docs(adc-offset-mc): record decision-stage resume pass 3 (2,270/22,050 raw draws) and its artifact manifest
+- **Issue #1194** (closed): Share deck assembly and G.gtop in measure_extracted_regeneration.py
+- **Issue #1193** (closed): Friction protocol: file the klayout-tools issue for `klt sim --attach`'s exact-`batch-shards.json` basename requirement
+- **PR #1190**: docs(adc-offset-mc): record #655 decision resume pass, raw draws only
+- **PR #1189**: refactor(layout): share the Toolchain/Failures/Timestamp record sections in klt_env; open records with "x"
+- **PR #1187**: docs(signoff): document the analog item-9 re-attest for an inventory membership edit
+- **PR #1175**: chore: resync installed Loom surfaces
+- **Issue #1186** (closed): Share layout record Markdown sections and exclusive append-only write in klt_env
+- **Issue #1183** (closed): Document how to re-attest analog item 9 after adding or removing a testbench inventory entry
+- **Issue #1181** (closed): signoff: `--attest 9`'s cold_start check and `--regen`'s item-9 preflight are circular once an item-9-attested file moves
+- **Issue #1180** (closed): Share the klt_env file hasher in sim/ tools instead of three local sha256 copies
+- **Issue #1177** (closed): adc-offset-mc campaign grader: three unguarded edge cases abort the decision / Claim-B path on an incomplete corner set
+- **Issue #1174** (closed): Installed Loom surfaces are missing judge-docs-only-fast-path.md, so the docs-only fast path fails closed on every Guide tick
+- **Issue #1162** (closed): ci.yml INVENTORY: document the check:bash32 gate and re-attest T1 item 10
+- **Issue #781** (closed): docs(environment-setup §3): cites DR-0045's OSU listings as a committed record before DR-0045 exists on main
+- **Issue #765** (closed): DR-0023's 'no 3.3 V-device standard-cell library' premise does not reproduce at open_pdks f6eeac7 (OSU gp9t3v3 / gp12t3v3 ship)
+- **PR #1185**: fix(adc-offset-mc): harden the decision grader and Claim B builder; record the decision-stage gate and fleet submission (raw draws, no verdict)
+- **PR #1184**: docs(signoff): order the item-9/10 hand re-attest and document the analog-9 bridge
+- **PR #1182**: refactor(sim): bind the three record-stamping modules' file hasher to klt_env; re-pin T1 item 9
+- **PR #1178**: feat(adc-offset-mc): record the 45/45 #655 screening stage and fix the decision size at N = 490
+- **PR #1176**: feat(adc-offset-mc): add the offset-MC campaign grader, decision-request generator and sharded screening evidence
+- **PR #1167**: docs(ci): list check:bash32 in the INVENTORY, re-attest T1 item 10
+- **PR #771**: spec(DR-0052): correct DR-0023’s 3.3 V library premise and reaffirm the device rating
+- **PR #1172**: docs(signoff): correct the item-10 footnote to match the committed envelope
+- **PR #1170**: docs: correct the no-false-positive claim in the bash-3.2 checker
+- **PR #1169**: evidence(signoff): widen T1 item 10's python-syntax attestation to scripts/ and re-grade
+- **Issue #1171** (closed): signoff/README.md's [^item10] footnote overstates what the item-10 envelope attests (five commands vs four; lists signoff/README.md as a present-file check)
+- **Issue #1168** (closed): check_bash32_case_modifiers.py overstates its no-false-positive rationale (nested array subscript with the arithmetic comma operator)
+- **Issue #1166** (closed): T1 item 10 inventory: python-syntax attestation does not byte-compile scripts/, though check:syntax does
+
+### 2026-11-30
+
+- **PR #1165**: fix: widen check:bash32 matcher to catch pattern-selecting and indirect case modifiers
+- **PR #1163**: fix(loom): replace bash-4 ${var,,} with tr in two installed scripts
+- **PR #961**: ci(nightly-pdk): add a klt-parasitics job for run_extract_parasitics.py --check
+- **Issue #1164** (closed): check:bash32 misses the pattern-selecting and indirect bash-4 case modifiers (${v^^[aeiou]}, ${!v,,})
+- **Issue #1116** (closed): Vendored Loom payload reintroduces a Bash 4-only ${var,,} in verdict-staleness-guard.sh
+- **Issue #958** (closed): No CI job exercises layout/adc-top/parasitics/run_extract_parasitics.py against real klt
+- **PR #1104**: test: verify guard-ring geometry and contact errors in nightly CI
+- **Issue #1110** (closed): Committed .loom/ role files are older than the dispatched ones; guide.md cannot render the committed WORK_PLAN.md region
+- **Issue #1102** (closed): Test rectangular guard-ring geometry and both zero-contact errors in nightly layout CI
+
 ### 2026-11-29
 
 - **PR #1030**: fix: derive SPEF timing record exit status; reconcile aliased nets

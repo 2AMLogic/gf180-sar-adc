@@ -334,12 +334,15 @@ class Issue260PinTests(unittest.TestCase):
     #: record named alongside. C_dec = 40 nF for both. Re-pinned at the
     #: DR-0050 decode-bank fold adoption (issue #940): the deck's inlined
     #: library gained `adc_tgate_f`, so every variant's bytes moved and the
-    #: sweep was re-run (all three points re-minted, 2026-11-21).
+    #: sweep was re-run (all three points re-minted, 2026-11-21). Re-pinned
+    #: again at issue #1179 (DR-0052 header-rationale regeneration, comment-
+    #: only deck bytes): all three points re-minted on the batch fleet,
+    #: 2026-12-02.
     PINS = (
-        # sim/vcm-drive-impedance/records/20261121-135705-c352cac.md
-        (220.0, "039a350caf007151418c7482f300158f9774c921c0dd9c53a33a0e00e6ca20d8"),
-        # sim/vcm-drive-impedance/records/20261121-140129-c352cac.md
-        (1100.0, "502f1a901f1610894638f8858e6b19421703d255af2b2e96d2f0dc67c8886c03"),
+        # sim/vcm-drive-impedance/records/20261202-103731-fccb5f2.md
+        (220.0, "248cd9f606b60d76c76008b11b3cb323bb52f33315e1129fa98dfe5f0a897cd4"),
+        # sim/vcm-drive-impedance/records/20261202-103939-fccb5f2.md
+        (1100.0, "4b14dc6c1898399609f7f6d1683d9a67b927bea328572bebe41970d04fe64d5b"),
     )
 
     def test_issue_260_netlist_sha256_pins_still_reproduce(self):
@@ -360,8 +363,8 @@ class Issue260PinTests(unittest.TestCase):
         """Guards the test above against drifting into a self-referential
         check if someone updates the constants without touching the records."""
         records = {
-            220.0: "20261121-135705-c352cac",
-            1100.0: "20261121-140129-c352cac",
+            220.0: "20261202-103731-fccb5f2",
+            1100.0: "20261202-103939-fccb5f2",
         }
         for z_ohm, want in self.PINS:
             with self.subTest(z_ohm=z_ohm):
@@ -371,12 +374,12 @@ class Issue260PinTests(unittest.TestCase):
     def test_the_ideal_arm_is_the_unmodified_committed_deck(self):
         """Issue #260's Z_vcm = 0 record pins the baseline deck itself, not a
         generated variant, so that pin is checked directly against the file.
-        Re-pinned at the DR-0050 fold adoption (issue #940), record
-        20261121-135419-c352cac."""
-        pin = "ff997eef7902b3a1bed66bfc8f34f9e1bb14e51b9957d59c3a6fb5aed34e7d0c"
+        Re-pinned at the DR-0052 header-rationale regeneration (issue
+        #1179), record 20261202-103524-fccb5f2."""
+        pin = "93735f7f04788222e19c7c0f513c744d0b7d890ea865cbb4fa0b49ae86c400cd"
         got = hashlib.sha256(variant.BASELINE_DECK.read_bytes()).hexdigest()
         self.assertEqual(got, pin)
-        body = (SWEEP / "records" / "20261121-135419-c352cac.md").read_text()
+        body = (SWEEP / "records" / "20261202-103524-fccb5f2.md").read_text()
         self.assertIn(f"Testbench netlist sha256: `{pin}`", body)
 
 

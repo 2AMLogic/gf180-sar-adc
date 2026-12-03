@@ -25,6 +25,21 @@
 #   5. a failing sweep neither fails nor changes the launch (`find` shadowed)
 #   6. N launches leave no abandoned HOME past the cutoff
 #   7. the two adapter-doc claims the issue found stale
+#   8. a TMPDIR containing a space reaches the CLI as ONE intact `--settings`
+#      argv element, and operator extra args follow the guarded argv as whole
+#      tokens (#16049)
+#   9. the policy profile follows the role (#16158): a role whose manifest
+#      declares runtimeRequirements (Builder, Doctor, Judge) gets the WORKER
+#      policy — native writes and commands still denied, exactly this
+#      launch's guarded MCP server allowed, no `mcp(*)` deny — with that
+#      server registered under the per-launch HOME; every other launch keeps
+#      the read-only policy; and a worker-role launch whose worktree path is
+#      unset, relative, missing, or unusable in the read rule refuses at 78
+#      before anything is created or run
+#  10. the output stream is guarded (#16152): every launch carries
+#      `--output-format stream-json`, whose `result` event the launch log is
+#      read for usage — and an override naming its own `--output-format`, any
+#      value, refuses at 78 before anything is created or run
 #
 # Usage:
 #   bash defaults/scripts/tests/test-spawn-agy.sh
@@ -51,6 +66,15 @@ trap 'set +e; bg_proc_reap; rm -rf "$TMPROOT"; exit 1' INT TERM
 # as test-spawn-generic-launch.sh (see lib/require-daemon-bin.sh).
 source "$SCRIPT_DIR/lib/require-daemon-bin.sh"
 loom_test_require_daemon_bin --self-only "$SCRIPTS_DIR" runtime-launch-env
+
+# The profile assertions (#16158) compare the written policy and server
+# registration as JSON, and the adapter itself reads the role manifest with
+# jq. A missing jq is a failure, never a skip: the worker policy is the only
+# containment a write-capable agy launch has.
+if ! command -v jq >/dev/null 2>&1; then
+    echo "FATAL: jq is required by test-spawn-agy.sh (the adapter reads the role manifest with it) and is not on PATH" >&2
+    exit 1
+fi
 
 # backdate <path> <seconds-ago> — portable mtime backdating: `touch -d @ts` on
 # GNU (Linux), `touch -t` on BSD/macOS.
@@ -195,6 +219,20 @@ elif [[ -f "$SCRIPTS_DIR/../../loom-daemon/Cargo.toml" ]]; then
     echo "  The fixture would silently fall back to the daemon's compiled-in manifest (#15493)." >&2
     exit 1
 fi
+# The shipped role manifests, installed where the adapter reads them
+# (`<scripts>/../roles`, as guard-worktree-paths.sh and spawn-claude.sh do):
+# the policy profile follows the role's own `runtimeRequirements` (#16158),
+# so the fixture has to carry the real declarations, not a copy of the list.
+AGY_ROLES="$SCRIPTS_DIR/../roles"
+mkdir -p "$FAKE_ROOT/.loom/roles"
+for _role in architect auditor builder champion curator doctor driver guide hermit judge loom; do
+    if [[ -f "$AGY_ROLES/$_role.json" ]]; then
+        cp "$AGY_ROLES/$_role.json" "$FAKE_ROOT/.loom/roles/$_role.json"
+    elif [[ -f "$SCRIPTS_DIR/../../loom-daemon/Cargo.toml" ]]; then
+        echo "FATAL: a source tree ships defaults/roles/$_role.json, but it is not at $AGY_ROLES/$_role.json" >&2
+        exit 1
+    fi
+done
 # Everything below drives the INSTALLED copy; the syntax/permission checks
 # above deliberately kept asserting against the tracked source file.
 SPAWN_AGY="$FAKE_ROOT/.loom/scripts/spawn-agy.sh"
@@ -223,30 +261,67 @@ if [[ -n "$settings" && -r "$settings" ]] && \
 else
     echo "stub-agy: settings=MISSING"
 fi
+# The ONE argv element that followed --settings, verbatim (#16049).
+echo "stub-agy: settings-path=$settings"
 marker="$HOME/.loom-pid"
 if [[ -r "$marker" ]] && kill -0 "$(cat "$marker" 2>/dev/null)" 2>/dev/null; then
     echo "stub-agy: marker=live"
 else
     echo "stub-agy: marker=absent"
 fi
+# The server registration a worker-role launch writes (#16158): flattened,
+# or `absent` for the read-only launch, which writes none.
+if [[ -f "$HOME/.gemini/config/mcp_config.json" ]]; then
+    echo "stub-agy: mcp-config=$(tr -d '\n\r' <"$HOME/.gemini/config/mcp_config.json")"
+else
+    echo "stub-agy: mcp-config=absent"
+fi
 MOCK
 chmod +x "$MOCK_BIN/agy"
 
 # launch <tmpdir> [path-prepend] — run the INSTALLED spawn-agy.sh against the
 # stub agy with every per-launch HOME under <tmpdir>. Prints the launch's
-# combined output and exits with the launch's status. LOOM_SWEEP_NICE defaults
-# to 0 here, keeping the chain free of the `nice` re-exec as in
+# combined output and exits with the launch's status. Supplies
+# LOOM_SPAWN_WORKER_DAEMON_BIN from the pinned checkout daemon (matching the
+# spawn-worker handoff required by #15532) so this suite tests the HOME
+# lifecycle directly without needing a real API-key pool. LOOM_SWEEP_NICE
+# defaults to 0 here, keeping the chain free of the `nice` re-exec as in
 # test-spawn-generic-launch.sh; set AGY_TEST_SWEEP_NICE=1 to take that re-exec
-# the way a production launch does.
+# the way a production launch does. AGY_TEST_EXTRA_ARGS, when non-empty,
+# becomes LOOM_GENERIC_EXTRA_ARGS and AGY_TEST_MODEL the LOOM_MODEL of the
+# launch (both empty otherwise).
+#
+# The policy profile (#16158) follows LOOM_ROLE, and the worker profile reads
+# LOOM_WORKTREE_PATH, LOOM_WORKSPACE and LOOM_NATIVE_GUARD_DIR — all four of
+# which a dispatched test run inherits from its own sweep. Each is removed
+# from the launch and supplied only through its AGY_TEST_* knob
+# (AGY_TEST_ROLE, AGY_TEST_WORKTREE, AGY_TEST_WORKSPACE, AGY_TEST_GUARD_DIR),
+# so a suite run from inside a Builder session launches the read-only policy
+# exactly like CI does.
 launch() {
     local path="$MOCK_BIN:$PATH"
     if [[ -n "${2:-}" ]]; then
         path="$2:$path"
     fi
-    (cd "$FAKE_ROOT" && env -u LOOM_GENERIC_EXTRA_ARGS -u LOOM_GENERIC_CLI_BIN \
-        -u LOOM_GENERIC_PROMPT_FLAG PATH="$path" TMPDIR="$1" \
+    (cd "$FAKE_ROOT" && env -u LOOM_GENERIC_CLI_BIN \
+        -u LOOM_GENERIC_PROMPT_FLAG -u LOOM_ROLE -u LOOM_WORKTREE_PATH \
+        -u LOOM_WORKSPACE -u LOOM_NATIVE_GUARD_DIR \
+        PATH="$path" TMPDIR="$1" \
+        LOOM_GENERIC_EXTRA_ARGS="${AGY_TEST_EXTRA_ARGS:-}" \
+        LOOM_MODEL="${AGY_TEST_MODEL:-}" \
+        LOOM_ROLE="${AGY_TEST_ROLE:-}" \
+        LOOM_WORKTREE_PATH="${AGY_TEST_WORKTREE:-}" \
+        LOOM_WORKSPACE="${AGY_TEST_WORKSPACE:-}" \
+        LOOM_NATIVE_GUARD_DIR="${AGY_TEST_GUARD_DIR:-}" \
+        LOOM_SPAWN_WORKER_DAEMON_BIN="$LOOM_DAEMON_SELF_BIN" \
         LOOM_SWEEP_NICE="${AGY_TEST_SWEEP_NICE:-0}" bash "$SPAWN_AGY" -p "hi" 2>&1)
 }
+
+# stub_argv <output> — the stub CLI's argv as the one flattened line it
+# printed ("" when the launch never reached the stub). No token in the
+# argv-order cases below contains a space, so the line is a faithful
+# rendering of the element sequence.
+stub_argv() { printf '%s\n' "$1" | sed -n 's/^stub-agy: argv=//p'; }
 
 echo ""
 echo "Testing a launch creates one isolated HOME whose pid marker lives and dies with the launch..."
@@ -260,6 +335,8 @@ assert_eq "0" "$rc" "the launch reaches the stub agy and exits with its status"
 assert_contains "$out" "stub-agy: settings=ok" \
     "the stub agy is handed a readable gemini settings file out of its HOME"
 assert_contains "$out" "--sandbox" "--sandbox is on the stub agy's argv"
+assert_contains "$out" "--output-format stream-json" \
+    "the stream whose result event the launch log is read for usage is on the stub agy's argv (#16152)"
 assert_contains "$out" "stub-agy: home=$HOMES/loom-agy-" \
     "the CLI's HOME is a loom-agy-* directory under TMPDIR"
 assert_contains "$out" "stub-agy: marker=live" \
@@ -498,6 +575,304 @@ assert_eq "1" "$(count_homes "$ACC")" \
     "only the newest launch's HOME remains: all three backdated dead-pid HOMEs were reclaimed"
 
 echo ""
+echo "Testing a TMPDIR containing a space reaches the CLI as one intact --settings path..."
+# #16049. The per-launch HOME lives under TMPDIR, which the operator controls.
+# Its settings path used to travel through the space-delimited
+# LOOM_GENERIC_EXTRA_ARGS channel, which spawn-generic-launch.sh word-splits,
+# so a HOME under a path with a space handed the CLI a `--settings` value
+# naming a nonexistent file. The stub records the ONE element that follows
+# `--settings`; it must be exactly the policy file under the one HOME created.
+SPACED="$TMPROOT/homes with space"
+mkdir -p "$SPACED"
+set +e
+out="$(launch "$SPACED")"
+rc=$?
+set -e
+assert_eq "0" "$rc" "the launch under a TMPDIR containing a space succeeds"
+assert_contains "$out" "stub-agy: settings=ok" "the CLI can open the settings file its --settings argument names"
+assert_eq "1" "$(count_homes "$SPACED")" "exactly one loom-agy-* HOME is created under the spaced TMPDIR"
+SPACED_HOME="$(echo "$SPACED"/loom-agy-*)"
+assert_eq "$SPACED_HOME/settings.json" "$(printf '%s\n' "$out" | sed -n 's/^stub-agy: settings-path=//p')" \
+    "--settings is followed by ONE argv element: the intact settings path, space included"
+assert_eq "600" "$(mode_of "$SPACED_HOME/settings.json")" "…and that path names the policy file the adapter wrote"
+case "$(stub_argv "$out")" in
+  "--settings $SPACED_HOME/settings.json --sandbox"*" -p hi") order="yes" ;;
+  *) order="no: $(stub_argv "$out")" ;;
+esac
+assert_eq "yes" "$order" \
+    "the guarded policy still leads the argv (settings, then containment), ahead of the model and the prompt"
+
+echo ""
+echo "Testing operator extra args follow the guarded argv as whole tokens..."
+# The tokens that survive screening used to be re-joined into the same
+# space-delimited string as the guarded argv. They now travel as their own
+# argv elements after it — the exact order the daemon's own integration
+# suite pins (worker_spawn_api_keys.rs): settings, containment, the stream
+# (#16152), every surviving token (a bare --sandbox override is dropped as a
+# duplicate), then the model, then the prompt.
+KEPT="$TMPROOT/homes-kept"
+mkdir -p "$KEPT"
+set +e
+out="$(AGY_TEST_EXTRA_ARGS="--print-timeout=5m" AGY_TEST_MODEL=gemini-4-neon launch "$KEPT")"
+rc=$?
+set -e
+assert_eq "0" "$rc" "a launch with compatible operator extra args succeeds"
+assert_contains "$out" "stub-agy: settings=ok" "the guarded settings file is still handed over"
+KEPT_HOME="$(echo "$KEPT"/loom-agy-*)"
+assert_eq "--settings $KEPT_HOME/settings.json --sandbox --output-format stream-json --print-timeout=5m --model gemini-4-neon -p hi" \
+    "$(stub_argv "$out")" "settings, containment, the stream, then every surviving token as one argv element each, then the model, then the prompt"
+DUP="$TMPROOT/homes-dup"
+mkdir -p "$DUP"
+set +e
+out="$(AGY_TEST_EXTRA_ARGS="--sandbox" AGY_TEST_MODEL=gemini-4-neon launch "$DUP")"
+rc=$?
+set -e
+assert_eq "0" "$rc" "a launch with a bare --sandbox override succeeds"
+DUP_HOME="$(echo "$DUP"/loom-agy-*)"
+assert_eq "--settings $DUP_HOME/settings.json --sandbox --output-format stream-json --model gemini-4-neon -p hi" \
+    "$(stub_argv "$out")" "a bare --sandbox override is dropped as a duplicate of the guarded one, exactly once on the argv"
+
+echo ""
+echo "Testing an --output-format of the operator's own refuses before anything is created (#16152)..."
+# The launch log is read for the run's usage off the `result` event of
+# `--output-format stream-json`, which the adapter passes itself because the
+# CLI's default is `text`. An override naming its own format — any value, the
+# same one included — would replace it, so it refuses the way --settings does.
+OFMT="$TMPROOT/homes-output-format"
+mkdir -p "$OFMT"
+set +e
+out="$(AGY_TEST_EXTRA_ARGS="--output-format json" AGY_TEST_MODEL=gemini-4-neon launch "$OFMT")"
+rc=$?
+set -e
+assert_eq "78" "$rc" "an extra arg setting its own output format refuses at 78"
+assert_contains "$out" "spawn-agy: refusing to launch (exit 78): [LOOM_GENERIC_EXTRA_ARGS] '--output-format'" \
+    "the refusal names the source and the token"
+assert_contains "$out" "REMEDIATION" "the refusal says what to do instead"
+assert_not_contains "$out" "stub-agy:" "the CLI is never run"
+assert_eq "0" "$(count_homes "$OFMT")" "no per-launch HOME is created for a refused launch"
+set +e
+out="$(AGY_TEST_EXTRA_ARGS="--output-format=stream-json" AGY_TEST_MODEL=gemini-4-neon launch "$OFMT")"
+rc=$?
+set -e
+assert_eq "78" "$rc" "the guarded value under the operator's own flag refuses too: the argv already carries it"
+assert_contains "$out" "[LOOM_GENERIC_EXTRA_ARGS] '--output-format=stream-json'" \
+    "the refusal names the token as written"
+assert_eq "0" "$(count_homes "$OFMT")" "still no per-launch HOME"
+
+echo ""
+echo "Testing the policy profile follows the role's own runtimeRequirements (#16158)..."
+# The profile is read from the role manifest, the fact admission reads, so
+# Builder, Doctor and Judge (and the aliases admission resolves to them) get
+# the worker policy and every other launch keeps the read-only one.
+PHYS_ROOT="$(cd "$FAKE_ROOT" && pwd -P)"
+WORKTREE="$FAKE_ROOT/wt issue-42"
+mkdir -p "$WORKTREE"
+PHYS_WT="$(cd "$WORKTREE" && pwd -P)"
+
+# home_of <output> — the per-launch HOME the stub reported ("" when the
+# launch never reached the stub).
+home_of() { printf '%s\n' "$1" | sed -n 's/^stub-agy: home=//p'; }
+
+# expect_profile <role> <worker|read-only> <label> — launch as <role> from
+# the worktree and assert the policy profile the launch wrote.
+expect_profile() {
+    local out home rc
+    set +e
+    out="$(AGY_TEST_ROLE="$1" AGY_TEST_WORKTREE="$WORKTREE" launch "$MATRIX")"
+    rc=$?
+    set -e
+    assert_eq "0" "$rc" "$3: the launch reaches the stub agy"
+    home="$(home_of "$out")"
+    if [[ -f "$home/.gemini/config/mcp_config.json" ]]; then
+        if [[ "$2" == worker ]]; then pass "$3: the guarded MCP server is registered"; else fail "$3: no MCP server is registered"; fi
+    else
+        if [[ "$2" == read-only ]]; then pass "$3: no MCP server is registered"; else fail "$3: the guarded MCP server is registered"; fi
+    fi
+    if [[ "$2" == worker ]]; then
+        assert_eq '["write_file(*)","command(*)"]' "$(jq -Sc '.permissions.deny' "$home/settings.json")" \
+            "$3: native writes and commands stay denied and no mcp(*) deny is written"
+    else
+        assert_eq '["write_file(*)","command(*)","mcp(*)"]' "$(jq -Sc '.permissions.deny' "$home/settings.json")" \
+            "$3: the read-only denials are unchanged"
+    fi
+}
+MATRIX="$TMPROOT/homes-matrix"
+mkdir -p "$MATRIX"
+expect_profile doctor worker "Doctor (worktreeIsolation + loomControl)"
+expect_profile judge worker "Judge (loomControl)"
+expect_profile development-worker worker "the development-worker alias, admitted against Builder's manifest"
+expect_profile pr-fixer worker "the pr-fixer alias, admitted against Doctor's manifest"
+expect_profile sweep-lifecycle worker "a sweep-lifecycle launch, admitted against Builder's manifest"
+expect_profile Builder worker "a role name matched case-insensitively"
+expect_profile curator read-only "Curator (no runtimeRequirements)"
+expect_profile guide read-only "Guide (no runtimeRequirements)"
+expect_profile architect read-only "Architect (no runtimeRequirements)"
+expect_profile champion read-only "Champion (no runtimeRequirements)"
+expect_profile sweep-lease-renew read-only "a name that is not a role"
+expect_profile "" read-only "a launch with no role at all (the pilot's read-only prompt)"
+
+echo ""
+echo "Testing a worker-role launch writes the worker policy and this launch's guarded MCP server..."
+# The worktree path carries a space, the edge the issue lists: it has to
+# reach the read rule, the server's arguments and its cwd as one intact
+# string. The server is named after the per-launch HOME, so it is unique per
+# launch; --workspace is the checkout the launch belongs to (git's common
+# directory, with LOOM_WORKSPACE unset) and --cwd the worktree, the shape
+# the Kimi binding passes.
+WK="$TMPROOT/homes-worker"
+mkdir -p "$WK"
+set +e
+out="$(AGY_TEST_ROLE=builder AGY_TEST_WORKTREE="$WORKTREE" launch "$WK")"
+rc=$?
+set -e
+assert_eq "0" "$rc" "a Builder launch that names its worktree reaches the stub agy and exits with its status"
+assert_contains "$out" "stub-agy: settings=ok" "the worker launch still hands over the gemini settings file"
+assert_contains "$out" "--sandbox" "--sandbox stays on a worker launch's argv"
+assert_contains "$out" "--output-format stream-json" "the stream stays on a worker launch's argv (#16152)"
+WK_HOME="$(home_of "$out")"
+SERVER="$(basename "$WK_HOME")"
+case "$SERVER" in
+  loom-agy-??????) pass "the server is named after the per-launch HOME, unique per launch" ;;
+  *) fail "the server is named after the per-launch HOME, unique per launch (got: '$SERVER')" ;;
+esac
+assert_eq "$(jq -Scn --arg wt "$PHYS_WT" --arg srv "$SERVER" \
+    '{modelProvider: "gemini", agentMode: "", toolPermission: "request-review",
+      permissions: {allow: ["read_file(\($wt))", "mcp(\($srv)/*)"], deny: ["write_file(*)", "command(*)"]}}')" \
+    "$(jq -Sc . "$WK_HOME/settings.json")" \
+    "the worker policy: the worktree readable, ONLY this launch's server allowed, native writes and commands denied, no mcp(*) deny"
+assert_eq "$(cat "$WK_HOME/settings.json")" "$(cat "$WK_HOME/.gemini/antigravity-cli/settings.json")" \
+    "the same worker policy sits at the CLI's default settings location"
+MCP_JSON="$WK_HOME/.gemini/config/mcp_config.json"
+assert_eq "1" "$(jq '.mcpServers | length' "$MCP_JSON")" "exactly one MCP server is registered"
+assert_eq "$SERVER" "$(jq -r '.mcpServers | keys[0]' "$MCP_JSON")" "it is the server the allow rule names"
+assert_eq "$LOOM_DAEMON_SELF_BIN" "$(jq -r ".mcpServers[\"$SERVER\"].command" "$MCP_JSON")" \
+    "its command is the daemon binary whose floor this launch verified"
+assert_eq "$(jq -Scn --arg root "$PHYS_ROOT" --arg wt "$PHYS_WT" '["native-mcp", "--workspace", $root, "--cwd", $wt]')" \
+    "$(jq -Sc ".mcpServers[\"$SERVER\"].args" "$MCP_JSON")" \
+    "the worktree path reaches the server as it expects: --workspace is the checkout, --cwd the worktree"
+assert_eq "$PHYS_WT" "$(jq -r ".mcpServers[\"$SERVER\"].cwd" "$MCP_JSON")" "the server's own cwd is the worktree"
+assert_eq "$(jq -Scn --arg root "$PHYS_ROOT" --arg bin "$LOOM_DAEMON_SELF_BIN" --arg guard "$PHYS_ROOT/defaults/hooks" \
+    '{LOOM_WORKSPACE: $root, LOOM_NATIVE_TOOL_BIN: $bin, LOOM_NATIVE_GUARD_DIR: $guard, LOOM_DAEMON_SELF_BIN: $bin}')" \
+    "$(jq -Sc ".mcpServers[\"$SERVER\"].env" "$MCP_JSON")" \
+    "the server's environment names the root, the tool binary, the daemon its guard hooks call and the guard directory (the installed hooks are absent here, so defaults/hooks)"
+assert_eq "false" "$(jq -r ".mcpServers[\"$SERVER\"].disabled" "$MCP_JSON")" "the server is enabled"
+assert_not_contains "$(cat "$MCP_JSON")" "GEMINI" "no credential variable is named in the registration"
+assert_eq "600" "$(mode_of "$MCP_JSON")" "the registration is owner-only"
+assert_eq "700" "$(mode_of "$WK_HOME/.gemini/config")" "its directory is owner-only"
+assert_eq "600" "$(mode_of "$WK_HOME/settings.json")" "the policy file is owner-only"
+
+# A read-only launch writes no registration at all.
+RO="$TMPROOT/homes-readonly"
+mkdir -p "$RO"
+set +e
+out="$(launch "$RO")"
+rc=$?
+set -e
+assert_eq "0" "$rc" "a launch with no role reaches the stub agy"
+RO_HOME="$(home_of "$out")"
+assert_eq "absent" "$(printf '%s\n' "$out" | sed -n 's/^stub-agy: mcp-config=//p')" "a read-only launch registers no MCP server"
+assert_eq "$(jq -Scn --arg ws "$PHYS_ROOT" \
+    '{modelProvider: "gemini", agentMode: "", toolPermission: "request-review",
+      permissions: {allow: ["read_file(\($ws))"], deny: ["write_file(*)", "command(*)", "mcp(*)"]}}')" \
+    "$(jq -Sc . "$RO_HOME/settings.json")" \
+    "the read-only policy is unchanged: the launch directory readable, writes, commands and every MCP tool denied"
+
+echo ""
+echo "Testing the workspace root and guard directory of the server registration..."
+# LOOM_WORKSPACE names the root when the dispatcher set it; the guard
+# directory is an inherited LOOM_NATIVE_GUARD_DIR, else the installed hooks,
+# else defaults/hooks — the daemon's own `guard::directory` rule.
+ELSEWHERE="$TMPROOT/elsewhere"
+mkdir -p "$ELSEWHERE" "$FAKE_ROOT/.loom/hooks" "$MATRIX"
+set +e
+out="$(AGY_TEST_ROLE=builder AGY_TEST_WORKTREE="$WORKTREE" AGY_TEST_WORKSPACE="$ELSEWHERE" launch "$MATRIX")"
+rc=$?
+set -e
+assert_eq "0" "$rc" "a Builder launch with LOOM_WORKSPACE set reaches the stub agy"
+srv="$(basename "$(home_of "$out")")"
+jq -r ".mcpServers[\"$srv\"].args[2], .mcpServers[\"$srv\"].env.LOOM_WORKSPACE, .mcpServers[\"$srv\"].env.LOOM_NATIVE_GUARD_DIR" \
+    "$(home_of "$out")/.gemini/config/mcp_config.json" >"$MATRIX/roots.txt"
+assert_eq "$(printf '%s\n' "$ELSEWHERE" "$ELSEWHERE" "$ELSEWHERE/defaults/hooks")" "$(cat "$MATRIX/roots.txt")" \
+    "LOOM_WORKSPACE is the server's --workspace and LOOM_WORKSPACE, and the guard directory follows it"
+set +e
+out="$(AGY_TEST_ROLE=builder AGY_TEST_WORKTREE="$WORKTREE" launch "$MATRIX")"
+rc=$?
+set -e
+assert_eq "0" "$rc" "a Builder launch with LOOM_WORKSPACE unset reaches the stub agy"
+srv="$(basename "$(home_of "$out")")"
+assert_eq "$PHYS_ROOT/.loom/hooks" \
+    "$(jq -r ".mcpServers[\"$srv\"].env.LOOM_NATIVE_GUARD_DIR" "$(home_of "$out")/.gemini/config/mcp_config.json")" \
+    "with no LOOM_NATIVE_GUARD_DIR and an installed .loom/hooks, that is the guard directory"
+set +e
+out="$(AGY_TEST_ROLE=builder AGY_TEST_WORKTREE="$WORKTREE" AGY_TEST_GUARD_DIR="$TMPROOT/pinned-hooks" launch "$MATRIX")"
+rc=$?
+set -e
+assert_eq "0" "$rc" "a Builder launch with LOOM_NATIVE_GUARD_DIR set reaches the stub agy"
+srv="$(basename "$(home_of "$out")")"
+assert_eq "$TMPROOT/pinned-hooks" \
+    "$(jq -r ".mcpServers[\"$srv\"].env.LOOM_NATIVE_GUARD_DIR" "$(home_of "$out")/.gemini/config/mcp_config.json")" \
+    "an inherited LOOM_NATIVE_GUARD_DIR is passed through to the server"
+
+echo ""
+echo "Testing a worker-role launch with an unusable worktree path refuses at 78 before anything is created..."
+# The guarded tools run in LOOM_WORKTREE_PATH and the read rule names it, so
+# a worker-role launch that cannot state it refuses before the per-launch
+# HOME exists: unset, relative, missing, a control character, or a character
+# the read_file(<path>) rule cannot quote. This is also what keeps a
+# roleDraw or preference entry naming agy for a worker role from launching
+# anything: no dispatched child is pinned to a worktree path (recorded
+# decision, #16159), so this refusal is the only gate until the live Builder
+# and Judge runs lift the restriction.
+mkdir -p "$FAKE_ROOT/star[*]" "$FAKE_ROOT/bracket[1]" "$FAKE_ROOT/brace{1}" "$FAKE_ROOT/paren(1)" \
+    "$FAKE_ROOT/wt"$'\n'"line"
+REFUSE_SEQ=0
+# expect_refused <label> <needle> <role> <worktree> [workspace]
+expect_refused() {
+    local label="$1" needle="$2" dir out rc
+    REFUSE_SEQ=$((REFUSE_SEQ + 1))
+    dir="$TMPROOT/refuse-$REFUSE_SEQ"
+    mkdir -p "$dir"
+    set +e
+    out="$(AGY_TEST_ROLE="$3" AGY_TEST_WORKTREE="$4" AGY_TEST_WORKSPACE="${5:-}" launch "$dir")"
+    rc=$?
+    set -e
+    assert_eq "78" "$rc" "$label: exits 78"
+    assert_contains "$out" "spawn-agy: refusing to launch (exit 78)" "$label: the adapter's refusal names itself"
+    assert_contains "$out" "$needle" "$label: the refusal names the cause"
+    assert_contains "$out" "REMEDIATION" "$label: includes a remediation"
+    assert_not_contains "$out" "stub-agy:" "$label: the CLI never ran"
+    assert_eq "0" "$(count_homes "$dir")" "$label: no per-launch HOME was created"
+}
+expect_refused "a Builder launch with no worktree path" "LOOM_WORKTREE_PATH is unset" builder ""
+expect_refused "a Judge launch with no worktree path" "LOOM_WORKTREE_PATH is unset" judge ""
+expect_refused "a relative worktree path" "is relative" builder "wt issue-42"
+expect_refused "a worktree path that is not a directory" "is not an existing directory" builder "$FAKE_ROOT/does-not-exist"
+expect_refused "a worktree path with a newline" "control character" builder "$FAKE_ROOT/wt"$'\n'"line"
+expect_refused "a worktree path with a glob star" "cannot quote" builder "$FAKE_ROOT/star[*]"
+expect_refused "a worktree path with a glob bracket" "cannot quote" builder "$FAKE_ROOT/bracket[1]"
+expect_refused "a worktree path with a brace" "cannot quote" builder "$FAKE_ROOT/brace{1}"
+expect_refused "a worktree path with a parenthesis" "cannot quote" builder "$FAKE_ROOT/paren(1)"
+expect_refused "a relative workspace root" "is relative" builder "$WORKTREE" "relative/ws"
+expect_refused "a workspace root that is not a directory" "is not an existing directory" builder "$WORKTREE" "$FAKE_ROOT/no-such-root"
+# A named role whose manifest cannot be read: the policy cannot be determined
+# and a guess could hand a worker a read-only run that still exits 0.
+mv "$FAKE_ROOT/.loom/roles/builder.json" "$FAKE_ROOT/.loom/roles/builder.json.away"
+expect_refused "a Builder launch whose role manifest is missing" "could not be read as JSON" builder "$WORKTREE"
+mv "$FAKE_ROOT/.loom/roles/builder.json.away" "$FAKE_ROOT/.loom/roles/builder.json"
+printf '{"runtimeRequirements": "worktreeIsolation"}\n' >"$FAKE_ROOT/.loom/roles/doctor.json"
+expect_refused "a Doctor launch whose runtimeRequirements is not an array" "cannot be determined" doctor "$WORKTREE"
+cp "$AGY_ROLES/doctor.json" "$FAKE_ROOT/.loom/roles/doctor.json"
+# The refusals are the worker profile's alone: the same inputs under a
+# read-only launch never reach them, because no path enters that policy
+# beyond the launch directory.
+set +e
+out="$(AGY_TEST_ROLE=curator AGY_TEST_WORKTREE="$FAKE_ROOT/does-not-exist" launch "$MATRIX")"
+rc=$?
+set -e
+assert_eq "0" "$rc" "a Curator launch ignores LOOM_WORKTREE_PATH: the read-only policy names no worktree"
+expect_profile builder worker "the Builder manifest restored after the refusal cases"
+
+echo ""
 echo "Testing the adapter docs no longer call agy poolless..."
 DOC="$SCRIPTS_DIR/../docs/runtime-adapters.md"
 assert_doc_contains "$DOC" 'composes the binary gate with the' \
@@ -509,6 +884,26 @@ assert_doc_lacks "$DOC" 'operator-defined) has no credential pool, so' \
 ADAPTER_TABLE="$(sed -n '/^### Adapter status/,/^### Tier 3/p' "$DOC")"
 assert_contains "$ADAPTER_TABLE" 'defaults/scripts/spawn-agy.sh' \
     "the Adapter status table has an agy row"
+
+echo ""
+echo "Testing the docs and the manifest say a bare agy launch journals no usage span (#16206)..."
+assert_doc_contains "$DOC" 'journals no `loom.runtime.usage` or `usage_missing` span' \
+    "runtime-adapters.md says a bare pooled agy launch journals no usage or usage_missing span"
+assert_doc_contains "$DOC" '`LOOM_RUNTIME_<ROLE>=agy`' \
+    "runtime-adapters.md names the pinned role tick as the agy launch that journals a span"
+assert_doc_contains "$AGY_MANIFEST" 'journals no `loom.runtime.usage` or `usage_missing` span' \
+    "the agy manifest note says a bare -p launch journals no usage or usage_missing span"
+assert_doc_contains "$AGY_MANIFEST" '`LOOM_RUNTIME_<ROLE>=agy`' \
+    "the agy manifest note names the pinned role tick as the launch that journals a span"
+
+echo ""
+echo "Testing the docs and the manifest say the stream is on every launch's argv (#16152)..."
+assert_doc_contains "$DOC" 'passes `--output-format stream-json` itself' \
+    "runtime-adapters.md says the agy adapter passes the stream-json itself"
+assert_doc_contains "$DOC" 'stream-json-1.5.18-6386224290725888.jsonl' \
+    "runtime-adapters.md names the recorded stream fixture the usage reader is tested against"
+assert_doc_contains "$AGY_MANIFEST" '+ `--output-format stream-json` argv come from spawn-agy.sh' \
+    "the agy manifest note names the stream as part of the guarded argv"
 
 echo ""
 echo "==================================="

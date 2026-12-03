@@ -24,7 +24,6 @@
 - [4. The backend: deploy your own Cloudflare Worker](#4-the-backend-deploy-your-own-cloudflare-worker)
 - [5. Authenticated vs. public: two views, one redaction policy](#5-authenticated-vs-public-two-views-one-redaction-policy)
 - [5b. Doc-maintenance throughput (Guide, local-only, issue #6136)](#5b-doc-maintenance-throughput-guide-local-only-issue-6136)
-- [5c. Merge-admission-recheck outcomes (merge-pr.sh, local-only, issue #6978)](#5c-merge-admission-recheck-outcomes-merge-prsh-local-only-issue-6978)
 - [5d. Non-daemon emitters onto the same backend (2am elastic compute, Issue #8304)](#5d-non-daemon-emitters-onto-the-same-backend-2am-elastic-compute-issue-8304)
 - [6. The operator reference instance](#6-the-operator-reference-instance)
 - [Map of every detail doc](#map-of-every-detail-doc)
@@ -813,7 +812,9 @@ A `workspace_halted` row names its cause on `loom.queue.halt_cause` (#9673):
 the closed-vocabulary `work_finder::halt_cause` token (#9017) — `main_red`,
 `gate_pending`, `token_pool`, `preflight_advisory`, `drain`,
 `write_scope` (#9548), `ci_billing`, `install_incompatible`, `daemon_too_old`,
-`maintain_only`, `weight_zero` (`breaker` and `disk_reservation` were removed
+`maintain_only`, `weight_zero`, `link_root_missing` (#16408: the checkout is
+a linked install whose link root is missing on this host) (`breaker` and
+`disk_reservation` were removed
 by #12406) — so
 "which hold is this repo under" is filterable straight from the span, no
 join needed. The attribute is absent on a cause-less legacy row (a
@@ -973,8 +974,10 @@ cadence. Two more per-account gauges ride the same pass:
 `reason` ∈ `operator_stop`, `other`), `hook_trust` (`state` ∈ `recorded`,
 `sealed`, `missing`), and the latest rate limits (`quota_used` as a 0-1
 fraction and `quota_resets_at` by `kind` ∈ `5h`, `7d`, `quota_observed_at`,
-`reset_credits`). Login and live limits come from one bounded in-container
-`codex app-server` round trip per running seat; hold, hook trust and the local
+`reset_credits`, and `reset_credit_expires_at`: when the earliest `available`
+reset credit lapses, #16308). Login, live limits and the reset-credit reading
+come from one bounded in-container `codex app-server` round trip per running
+seat; hold, hook trust and the local
 rollout snapshot are files and still export while docker is down. A source that
 cannot be read emits nothing for its field, never a false value, so a held or
 signed-out seat with weekly quota left is a join of `record{kind=hold}` or
@@ -1022,8 +1025,12 @@ override for a stopped daemon or an opted-out reconciler.
 **Uncovered `gh` callers (#10343, tracked in #10618).** Spend from `safehouse.rs`,
 `auto_update`/`release_resolve`, `credential_preflight`, `sweep-lease-renew.sh`,
 and `main_health_gate` bypasses the `invoke github` span, so it
-reads as shadow spend. The span-vs-`/rate_limit` hourly reconciliation is an
-operational check on a fleet host (shadow recipe above), not a CI check.
+reads as shadow spend. Since #16167 clean successful reads are also
+exported for only ~1 in 10 executions by design, so the span-vs-`/rate_limit`
+hourly reconciliation must scale span-derived read counts by 10 (or use the
+unsampled ledger, `forge calls --by caller|bucket`) before reading a gap as
+shadow spend. It is an operational check on a fleet host (shadow recipe
+above), not a CI check.
 
 **Long-running task liveness and self-update decisions (#10414).** Each
 long-running daemon loop beats a process-global liveness registry
@@ -1076,6 +1083,20 @@ coalescing ratio; a ratio well above 1 means callers are retrying or polling
 faster than the build completes. A non-zero `panic` count means status
 callers received error frames; the cause is one ERROR line per build in
 `daemon.log`.
+
+**OpenCode start path (#16377).** Every OpenCode start logs `bootstrapping`
+and `init`; the daemon pairs them by `run` id in every `opencode.log` it can
+see and exports `loom.native.opencode_bootstrap_bucket{le}` (cumulative over
+`1|5|20|60|+inf` s), `loom.native.opencode_bootstrap_seconds` and
+`loom.native.opencode_bootstrap_seconds_max` every 60 s. Before the fix a warm
+guarded start waited on a per-launch `npm install` through registry.npmjs.org
+(median ~5 s, p99 in the tens of seconds, no `init` at all with a stalled
+registry); after it ~0.2 s. `bucket{le="1"} / bucket{le="+inf"}` is the share
+of starts that no longer touch the registry; a rising `_seconds_max` means the
+registry is back on the start path. A bootstrap over 20 s is also logged at
+WARN. See [`telemetry-schema.md`](telemetry-schema.md) and
+[`guardrail-parity-native.md`](guardrail-parity-native.md) § "OpenCode start
+path".
 
 To add a signal, add a `MetricName` or `SpanName` variant. If it needs a new
 label or attribute key, extend `OPS_METRIC_LABEL_KEYS` or
@@ -1470,6 +1491,7 @@ Guards: `kind_producer.rs` fails when a kind loses its last producer; `kind_expo
 | `token_ranking.refresh` | token_ranking_refresh/telemetry.rs | daemon | logs |  |
 | `host.export` | observability/collector.rs | daemon | logs |  |
 | `checkout.external_change` | fleet_sync/checkout_ff/external_change.rs | daemon | logs |  |
+| `checkout.fast_forward` | fleet_sync/checkout_ff.rs, fleet_sync/checkout_ff/external_change.rs | daemon | logs |  |
 | `roster.change` | fleet_sync/roster_clone.rs | daemon | logs |  |
 | `issue.estimate` | telemetry/kinds/issue_estimate/observe.rs | daemon | logs | Observed from curated issues by the intake pass (#12118). |
 | `stage.work_started` | observability/work_started.rs | daemon | logs |  |
@@ -1568,59 +1590,6 @@ visibility-only scope:
   host is running Guide. A fleet-wide, dashboard-integrated version of this
   (real per-account token attribution, multi-host aggregation) is a natural
   follow-up, not required by #6136's acceptance criteria.
-
-## 5c. Merge-admission-recheck outcomes (merge-pr.sh, local-only, issue #6978)
-
-`merge-pr.sh`'s synchronous-merge path calls `_recheck_mergeable_before_refusal()`
-(#6104/#6118) whenever the forge's cached `.mergeable` reads `false` — it
-re-queries (uncached) after a short backoff and, if still unresolved,
-corroborates with a local `git merge-tree` check before deciding whether to
-proceed with the merge anyway, refuse a confirmed conflict, or refuse an
-unresolved/stale state. Like Guide's Document Maintenance phase (§5b above),
-`merge-pr.sh` is a bash script invoked directly (by Champion's `--auto`, and
-interactively) — never a tracked `loom-daemon` `SweepRegistry` sweep — so it
-has no attachment point to the `sweep.*`/`tokens.snapshot` pipeline above
-without a much larger change. #6156's efficacy review of that recheck found
-this was the one actionable gap: the decision was only ever `echo`ed to
-stdout/stderr, with nothing durable anywhere to answer (in retrospect) how
-often the forge's cache lied, how often local corroboration confirmed a real
-conflict vs. came back unresolved, or what the backoff cost in aggregate.
-
-This closes that gap with the same small, decoupled local-telemetry pattern
-as §5b, mirroring `guide-docs-telemetry.sh`:
-
-- **Emission**: the mergeability gate calls
-  `./.loom/scripts/merge-admission-telemetry.sh record --repo <owner/repo>
-  --pr <N> --action <merge|refuse-conflict|refuse-stale> --reason <text>
-  --retries-used <N> --backoff-delay-sec <N>` right after
-  `_recheck_mergeable_before_refusal()` returns its decision and BEFORE
-  branching on it with `info`/`error` (the `error` branch exits the script,
-  so telemetry must be emitted first or it would never fire on a refusal).
-  The call is wrapped so a failure here (unwritable log dir, missing `jq`,
-  etc.) can never abort the merge path — this is observability-only, and the
-  recheck's actual decision logic is unchanged. One JSON line —
-  `{schema_version, emitted_at, emitted_at_epoch, host_id, record: {kind:
-  "merge.admission_recheck", repo, pr_number, action, reason, retries_used,
-  backoff_delay_sec}}` — is appended to
-  `.loom/logs/merge-admission-telemetry.jsonl` (gitignored, host-local, same
-  directory `sweep-outcome-telemetry.jsonl` and `guide-docs-telemetry.jsonl`
-  already live in). `retries_used`/`backoff_delay_sec` are `null` when not
-  supplied or non-numeric, never coerced to 0.
-- **Query**: `./.loom/scripts/merge-admission-telemetry.sh report --since 7d`
-  (accepts `7d`/`24h`/`30m`/`90s`/a bare integer of seconds; `--json` for a
-  machine-readable summary) prints the invocation count broken down by
-  `merge`/`refuse-conflict`/`refuse-stale` over the window, from one command
-  — a zero-activity window renders "No merge-admission-recheck invocations in
-  this window." rather than erroring.
-- **What this does NOT do**: it does not add a `merge.*` kind to the wire
-  schema in `.loom/docs/telemetry-schema.md`, does not export anywhere, and
-  does not appear in the Cloudflare-backed dashboard — it is a purely local,
-  single-host-at-a-time journal an operator queries directly on whichever
-  host ran the merge. A fleet-wide, dashboard-integrated version of this
-  (multi-host aggregation) is a natural follow-up, not required by #6978's
-  observability-only scope. It also does not change
-  `_recheck_mergeable_before_refusal()`'s actual decision logic in any way
-  (#6156 recommended keeping that behavior as-is).
 
 ## 5d. Non-daemon emitters onto the same backend (2am elastic compute, Issue #8304)
 
@@ -1729,7 +1698,6 @@ capture, and why) so you can produce the equivalent for your own instance.
 | `defaults/observability/cycle-time-questions.md` | Cycle-time analytics on the OTLP sinks: the canonical question set (CT1–CT8), the rollup-vs-raw-TTL retention decision, and what it deliberately cannot answer |
 | `loom-ui:docs/token-analytics.md` | Burn curves, forecasting, per-repo attribution |
 | `defaults/scripts/guide-docs-telemetry.sh` | Local doc-maintenance throughput telemetry (§5b) — record + report, no daemon/Cloudflare involvement |
-| `defaults/scripts/merge-admission-telemetry.sh` | Local merge-admission-recheck outcome telemetry (§5c) — record + report, no daemon/Cloudflare involvement |
 | `loom-ui:migrations/0003_ephemeral_compute.sql` | `ephemeral_compute` schema decision + hostless-ingest provisioning rationale (§5d) |
 | `loom-ui:docs/reference-deployment.md` | Generic guidance/template for recording your own instance's deployment identity in your own infrastructure repo — carries no operator identity here |
 | `loom-daemon/src/observability/mod.rs` | Config resolution, collector/queue/exporter/sender source of truth |

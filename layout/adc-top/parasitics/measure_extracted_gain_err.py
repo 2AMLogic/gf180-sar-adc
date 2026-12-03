@@ -125,20 +125,6 @@ def compose_deck(top: str, pdk: PDK.Pdk, corner: C.Corner, temp_c: float,
     Any other value raises `ValueError` rather than wiring either core.
     """
     tag = G.TAG
-    lines = [
-        f"* {core}-core gain-error measurement -- issue #89 Scope items 3/8"
-        f"{' / #98 decisive control' if core == 'schematic' else ''}",
-        f"* corner={corner.name} temp={temp_c}C vdd={vdd}V pdk={pdk.variant}",
-    ]
-    lines += G.pvt_preamble(pdk, corner, temp_c, vdd)
-    lines.append("")
-
-    lines += G.gtop._preamble("{vdd_val/1024}")
-    lines.append("")
-    lines.append(
-        "* ---- input: the two endpoint transitions gain_err_lsb "
-        "extrapolates from ------"
-    )
     transitions = [GAIN_LO, GAIN_HI]
     starts_ns = [
         (G.gtop.INL_WARMUP_CONV + G.gtop.INL_CONV_PER_POINT * i) * G.gtop.CONV_NS
@@ -148,29 +134,32 @@ def compose_deck(top: str, pdk: PDK.Pdk, corner: C.Corner, temp_c: float,
         k: t0 + G.gtop.trial_decision_ns(G.gtop._inl_trial(k)) - 0.05
         for k, t0 in zip(transitions, starts_ns)
     }
-    lines += G.stair_pwl(
-        f"v{tag}vinp", f"{tag}_vinp",
-        [f"{{({k}+0.25)*lsb}}" for k in transitions], starts_ns, _end_ns())
-    lines.append(f"v{tag}vinn {tag}_vinn 0 dc {{vcm}}")
-    lines.append("")
 
     # issue #98's decisive control: `--core schematic` swaps in
     # `gen_adc_top._core()` under the SAME 2-endpoint stimulus above.
     # `shadow=True` appends the ideal-shadow reference on the extracted arm
-    # only -- `_core()` already carries it -- and the helper binds the MiM
-    # alias wrapper the schematic library needs (see its docstring).
-    lines += G.conversion_chain_lines(top, tag=tag, core=core, pdk=pdk, shadow=True)
-
-    lines.append("")
-    lines.append(".control")
-    lines.append("set numdgt=8")
-    lines.append("set noaskquit")
-    lines.append(f"tran 1n {_end_ns() / 1000:.3f}u 0 2n")
-    for k, t_ns in tdec_ns.items():
-        lines.append(f"meas tran e{k} FIND v({tag}_err) AT={t_ns:.3f}n")
-    lines.append(".endc")
-    lines.append(".end")
-    return "\n".join(lines) + "\n", tdec_ns
+    # only -- `_core()` already carries it -- and the chain helper binds the
+    # MiM alias wrapper the schematic library needs (see its docstring).
+    deck = G.compose_transient_deck(
+        top, pdk, corner, temp_c, vdd,
+        header_lines=[
+            f"* {core}-core gain-error measurement -- issue #89 Scope items 3/8"
+            f"{' / #98 decisive control' if core == 'schematic' else ''}",
+        ],
+        stimulus_comment=(
+            "* ---- input: the two endpoint transitions gain_err_lsb "
+            "extrapolates from ------"
+        ),
+        levels=[f"{{({k}+0.25)*lsb}}" for k in transitions],
+        starts_ns=starts_ns,
+        end_ns=_end_ns(),
+        meas_lines=[
+            f"meas tran e{k} FIND v({tag}_err) AT={t_ns:.3f}n"
+            for k, t_ns in tdec_ns.items()
+        ],
+        core=core, shadow=True,
+    )
+    return deck, tdec_ns
 
 
 def run(deck: str, workdir: Path) -> tuple[dict[int, float], str]:

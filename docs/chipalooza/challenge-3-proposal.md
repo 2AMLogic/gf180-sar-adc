@@ -22,6 +22,18 @@ proposal. It contains no personal or institutional identifiers; designer CVs
 and the test-equipment list are separate email attachments the submitting
 operator supplies outside this repository.
 
+**Dated snapshot (2026-12-01 note).** This proposal is the August 2026
+submission text and is kept as that snapshot. Its statements in §§3, 4, 5 and 7
+that the digital sequencer / output register has no transistor-level netlist or
+layout describe the repository **as of the August 2026 proposal**. They are not
+re-dated line by line. At the 2026-12-01 head the standalone `sar_ctrl`
+partition does have a synthesized netlist on `gf180mcu_fd_sc_mcu7t5v0`
+(`design/sar-logic/flow/sar_ctrl/netlist/sar_ctrl.mcu7t5v0.synth.v`), a
+golden LVS SPICE subcircuit
+(`layout/lvs/sar_ctrl/reports/20261015-222058-0a0ab20b/sar_ctrl.golden.spice`),
+and a committed layout (`layout/adc-top/sar_ctrl/sar_ctrl.gds`). Integration
+into the top level is a separate matter and is not asserted here.
+
 ---
 
 ## 1. Type of IP block
@@ -139,8 +151,14 @@ model (`design/sar-logic/sar_ctrl.spice`, DR-0010's "rung 1"), used to verify
 sequencing and decode logic cheaply across every long PVT/Monte-Carlo
 campaign. **No transistor-level netlist or layout for this digital partition
 exists yet** — `layout/adc-top/`'s floorplan reserves and rings the area for
-it but does not draw it, because the open gf180mcu PDK ships no 3.3 V-device
-standard-cell library to build it from. The path to close this is already
+it but does not draw it. At the time of this proposal (August 2026) the
+sequencer's cell library had not yet been selected between the two thick-oxide
+libraries DR-0023 legalized (`gf180mcu_fd_sc_mcu7t5v0` and `gf180mcu_fd_sc_mcu9t5v0`),
+and no netlist had been drawn from either; the later 7-track selection is a
+synthesis-comparison result recorded in `design/sar-logic/rtl/README.md`, not
+DR-0023's. ([DR-0052](../../spec/decision-records/DR-0052-osu-3v3-libraries-and-dr-0023-premise.md) corrects DR-0023's "no 3.3 V library" premise and
+re-affirms DR-0023's thick-oxide device choice on the device-rating argument alone; see the dated-snapshot note at the top of this
+document for the December status.) The path to close this is already
 drafted and is the single largest open item before the Challenge's schematic
 review — see §7.
 

@@ -48,6 +48,18 @@ def make_tb(root: Path, manifest: dict, netlist: str = "v1 out 0 dc {vdd_val}\n"
     return testbench.load(tb_dir)
 
 
+def make_artifacts(root: Path, tag: str, log_text: str | None = "fine\n") -> dict:
+    d = root / "art" / tag
+    d.mkdir(parents=True, exist_ok=True)
+    deck = d / "corner.cir"
+    deck.write_text(f"* deck {tag}\n")
+    log = d / "ngspice.log"
+    if log_text is not None:
+        log.write_text(log_text)
+    return {"log": str(log) if log_text is not None else None, "deck": str(deck),
+            "raw": None, "waveform": None}
+
+
 TRAN_MANIFEST = {
     "analyses": [
         "tran 5n 1u",
@@ -842,18 +854,11 @@ class ThreeSupplyMatchingTests(unittest.TestCase):
         self.supplies = corners.supply_points(3.3, 0.1)
         self.points = corners.build_grid(corners.resolve_corners(["tt", "ss"]), [27.0], self.supplies)
 
-    def _art(self, tag):
-        d = self.root / "art" / tag
-        d.mkdir(parents=True, exist_ok=True)
-        (d / "ngspice.log").write_text("ok\n")
-        (d / "corner.cir").write_text(f"* {tag}\n")
-        return {"log": str(d / "ngspice.log"), "deck": str(d / "corner.cir"), "raw": None,
-                "waveform": None}
-
     def _supply_outcome(self, vdd, status="pass"):
         # Value = the supply, so a mis-mapping is visible in the result.
         return batch.SupplyOutcome(vdd, f"vdd-{vdd}.json", report={"status": status, "corners": [
-            klt_corner(p, 27, vdd, measurements={"a": vdd}, artifacts=self._art(f"{p}{vdd}"))
+            klt_corner(p, 27, vdd, measurements={"a": vdd},
+                       artifacts=make_artifacts(self.root, f"{p}{vdd}"))
             for p in ("ss", "tt")
         ]})
 
@@ -1543,16 +1548,6 @@ class ConversionTests(unittest.TestCase):
         self.work = self.root / "work"
         self.logs = self.root / "logs"
 
-    def _artifacts(self, name, log_text):
-        d = self.root / "art" / name
-        d.mkdir(parents=True, exist_ok=True)
-        (d / "corner.cir").write_text(f"* deck {name}\n")
-        log = d / "ngspice.log"
-        if log_text is not None:
-            log.write_text(log_text)
-        return {"log": str(log) if log_text is not None else None, "raw": None,
-                "waveform": None, "deck": str(d / "corner.cir")}
-
     def _convert(self, corner_list, timeout=300):
         return batch.to_point_results(
             self.tb, self.plan, self.points, outcomes(corner_list),
@@ -1562,9 +1557,9 @@ class ConversionTests(unittest.TestCase):
     def test_clean_corner_is_ok_with_values_log_and_deck(self):
         res = self._convert([
             klt_corner("tt", 27, 3.3, measurements={"a": 1.5, "b": 2.5},
-                       artifacts=self._artifacts("tt", "ngspice-46\nall fine\n")),
+                       artifacts=make_artifacts(self.root, "tt", "ngspice-46\nall fine\n")),
             klt_corner("ss", 27, 3.3, measurements={"a": 1.4, "b": 2.4},
-                       artifacts=self._artifacts("ss", "ok\n")),
+                       artifacts=make_artifacts(self.root, "ss", "ok\n")),
         ])
         self.assertEqual([r.status for r in res], ["ok", "ok"])
         self.assertEqual(res[0].measurements, {"amax": 1.5, "bmax": 2.5})
@@ -1575,8 +1570,10 @@ class ConversionTests(unittest.TestCase):
 
     def test_results_come_back_in_grid_order_whatever_klt_returned(self):
         res = self._convert([
-            klt_corner("ss", 27, 3.3, measurements={"a": 1, "b": 2}, artifacts=self._artifacts("ss", "x")),
-            klt_corner("tt", 27, 3.3, measurements={"a": 3, "b": 4}, artifacts=self._artifacts("tt", "x")),
+            klt_corner("ss", 27, 3.3, measurements={"a": 1, "b": 2},
+                       artifacts=make_artifacts(self.root, "ss", "x")),
+            klt_corner("tt", 27, 3.3, measurements={"a": 3, "b": 4},
+                       artifacts=make_artifacts(self.root, "tt", "x")),
         ])
         self.assertEqual([r.point.corner.name for r in res], ["tt", "ss"])
         self.assertEqual(res[0].measurements["amax"], 3)
@@ -1588,7 +1585,8 @@ class ConversionTests(unittest.TestCase):
         timeout = {"severity": "error", "code": "timeout", "message": "exceeded 300s"}
         res = self._convert([
             klt_corner("tt", 27, 3.3, status="error", diagnostics=[timeout], runtime=300.0),
-            klt_corner("ss", 27, 3.3, measurements={"a": 1, "b": 2}, artifacts=self._artifacts("ss", "x")),
+            klt_corner("ss", 27, 3.3, measurements={"a": 1, "b": 2},
+                       artifacts=make_artifacts(self.root, "ss", "x")),
         ], timeout=300)
         self.assertEqual(res[0].status, "error")
         self.assertEqual(
@@ -1616,8 +1614,9 @@ class ConversionTests(unittest.TestCase):
         )
         res = self._convert([
             klt_corner("tt", 27, 3.3, status="error", diagnostics=[timeout], runtime=300.0,
-                       artifacts=self._artifacts("tt", partial)),
-            klt_corner("ss", 27, 3.3, measurements={"a": 1, "b": 2}, artifacts=self._artifacts("ss", "x")),
+                       artifacts=make_artifacts(self.root, "tt", partial)),
+            klt_corner("ss", 27, 3.3, measurements={"a": 1, "b": 2},
+                       artifacts=make_artifacts(self.root, "ss", "x")),
         ], timeout=300)
         self.assertEqual(res[0].status, "error", "a timed-out point is never reclassified")
         self.assertEqual(res[0].message, "ngspice timed out after 300s")
@@ -1638,7 +1637,7 @@ class ConversionTests(unittest.TestCase):
         remote = batch.to_point_results(
             self.tb, self.plan, self.points[:1],
             outcomes([klt_corner("tt", 27, 3.3, status="error", diagnostics=[timeout],
-                                 artifacts=self._artifacts("tt", "partial\n"))]),
+                                 artifacts=make_artifacts(self.root, "tt", "partial\n"))]),
             self.work, self.logs, 7,
         )[0]
         self.assertEqual((remote.status, remote.message), (local.status, local.message))
@@ -1647,8 +1646,10 @@ class ConversionTests(unittest.TestCase):
         """Issue #341, on the batch path: a truncated transient is never ok."""
         log = "doAnalyses: TRAN:  Timestep too small; time = 1.4e-06\ntran simulation(s) aborted\n"
         res = self._convert([
-            klt_corner("tt", 27, 3.3, measurements={"a": 1, "b": 2}, artifacts=self._artifacts("tt", log)),
-            klt_corner("ss", 27, 3.3, measurements={"a": 1, "b": 2}, artifacts=self._artifacts("ss", "ok")),
+            klt_corner("tt", 27, 3.3, measurements={"a": 1, "b": 2},
+                       artifacts=make_artifacts(self.root, "tt", log)),
+            klt_corner("ss", 27, 3.3, measurements={"a": 1, "b": 2},
+                       artifacts=make_artifacts(self.root, "ss", "ok")),
         ])
         self.assertEqual(res[0].status, "failed")
         self.assertIn("truncated data", res[0].message)
@@ -1661,9 +1662,9 @@ class ConversionTests(unittest.TestCase):
         diag = {"severity": "error", "code": "no_measurements", "message": "klt generic"}
         res = self._convert([
             klt_corner("tt", 27, 3.3, status="error", diagnostics=[diag],
-                       artifacts=self._artifacts("tt", log)),
+                       artifacts=make_artifacts(self.root, "tt", log)),
             klt_corner("ss", 27, 3.3, status="error", diagnostics=[diag],
-                       artifacts=self._artifacts("ss", "plain log")),
+                       artifacts=make_artifacts(self.root, "ss", "plain log")),
         ])
         self.assertEqual(res[0].status, "error")
         self.assertIn("vvdd_gate#branch", res[0].message)
@@ -1673,8 +1674,10 @@ class ConversionTests(unittest.TestCase):
 
     def test_error_corner_without_log_does_not_crash_the_abort_scan(self):
         res = self._convert([
-            klt_corner("tt", 27, 3.3, status="error", artifacts=self._artifacts("tt", None)),
-            klt_corner("ss", 27, 3.3, measurements={"a": 1, "b": 2}, artifacts=self._artifacts("ss", "ok")),
+            klt_corner("tt", 27, 3.3, status="error",
+                       artifacts=make_artifacts(self.root, "tt", None)),
+            klt_corner("ss", 27, 3.3, measurements={"a": 1, "b": 2},
+                       artifacts=make_artifacts(self.root, "ss", "ok")),
         ])
         self.assertEqual(res[0].status, "error")
         self.assertTrue((self.logs / res[0].log).is_file())
@@ -1683,8 +1686,9 @@ class ConversionTests(unittest.TestCase):
         timeout = {"severity": "error", "code": "timeout", "message": "x"}
         res = self._convert([
             klt_corner("tt", 27, 3.3, status="error", diagnostics=[timeout],
-                       artifacts=self._artifacts("tt", None)),
-            klt_corner("ss", 27, 3.3, measurements={"a": 1, "b": 2}, artifacts=self._artifacts("ss", "ok")),
+                       artifacts=make_artifacts(self.root, "tt", None)),
+            klt_corner("ss", 27, 3.3, measurements={"a": 1, "b": 2},
+                       artifacts=make_artifacts(self.root, "ss", "ok")),
         ])
         self.assertEqual(res[0].status, "error")
         self.assertTrue((self.logs / res[0].deck).is_file())
@@ -1701,9 +1705,9 @@ class ConversionTests(unittest.TestCase):
             self.tb, self.plan, self.points,
             outcomes([
                 klt_corner("tt", 27, 3.3, status="error", diagnostics=[timeout],
-                           artifacts=self._artifacts("tt", None)),
+                           artifacts=make_artifacts(self.root, "tt", None)),
                 klt_corner("ss", 27, 3.3, measurements={"a": 1, "b": 2},
-                           artifacts=self._artifacts("ss", "ok")),
+                           artifacts=make_artifacts(self.root, "ss", "ok")),
             ]),
             self.work, self.work, 300,
         )
@@ -1713,23 +1717,28 @@ class ConversionTests(unittest.TestCase):
 
     def test_missing_log_is_failed_not_trusted(self):
         res = self._convert([
-            klt_corner("tt", 27, 3.3, measurements={"a": 1, "b": 2}, artifacts=self._artifacts("tt", None)),
-            klt_corner("ss", 27, 3.3, measurements={"a": 1, "b": 2}, artifacts=self._artifacts("ss", "ok")),
+            klt_corner("tt", 27, 3.3, measurements={"a": 1, "b": 2},
+                       artifacts=make_artifacts(self.root, "tt", None)),
+            klt_corner("ss", 27, 3.3, measurements={"a": 1, "b": 2},
+                       artifacts=make_artifacts(self.root, "ss", "ok")),
         ])
         self.assertEqual(res[0].status, "failed")
         self.assertIn("no ngspice log", res[0].message)
 
     def test_missing_measurement_is_failed_and_named(self):
         res = self._convert([
-            klt_corner("tt", 27, 3.3, measurements={"a": 1}, artifacts=self._artifacts("tt", "ok")),
-            klt_corner("ss", 27, 3.3, measurements={"a": 1, "b": None}, artifacts=self._artifacts("ss", "ok")),
+            klt_corner("tt", 27, 3.3, measurements={"a": 1},
+                       artifacts=make_artifacts(self.root, "tt", "ok")),
+            klt_corner("ss", 27, 3.3, measurements={"a": 1, "b": None},
+                       artifacts=make_artifacts(self.root, "ss", "ok")),
         ])
         self.assertEqual([r.status for r in res], ["failed", "failed"])
         self.assertEqual(res[0].missing, ["bmax"])
 
     def test_a_point_klt_did_not_report_is_an_error_not_dropped(self):
         res = self._convert([
-            klt_corner("tt", 27, 3.3, measurements={"a": 1, "b": 2}, artifacts=self._artifacts("tt", "ok")),
+            klt_corner("tt", 27, 3.3, measurements={"a": 1, "b": 2},
+                       artifacts=make_artifacts(self.root, "tt", "ok")),
         ])
         self.assertEqual(len(res), 2)
         self.assertEqual(res[1].status, "error")
@@ -1746,8 +1755,10 @@ class ConversionTests(unittest.TestCase):
 
     def test_converted_results_build_the_same_record_as_a_local_run(self):
         res = self._convert([
-            klt_corner("tt", 27, 3.3, measurements={"a": 1.5, "b": 2.5}, artifacts=self._artifacts("tt", "ok")),
-            klt_corner("ss", 27, 3.3, measurements={"a": 1.4, "b": 2.4}, artifacts=self._artifacts("ss", "ok")),
+            klt_corner("tt", 27, 3.3, measurements={"a": 1.5, "b": 2.5},
+                       artifacts=make_artifacts(self.root, "tt", "ok")),
+            klt_corner("ss", 27, 3.3, measurements={"a": 1.4, "b": 2.4},
+                       artifacts=make_artifacts(self.root, "ss", "ok")),
         ])
         klt_report = {
             "status": "not_checked",
@@ -2054,39 +2065,52 @@ class SubmitTests(unittest.TestCase):
                 batch.klt_available("klt")
 
 
-class CliBatchTests(unittest.TestCase):
-    """End-to-end through cli.run with the PDK, klt and the local runner mocked."""
+class _MockedCliTestCase(unittest.TestCase):
+    """Shared temp-dir, PDK, testbench, parser-args, and CLI patch setup."""
+
+    MANIFEST: dict = {}
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
         self.pdk = make_pdk(self.root / "gf180mcuD")
-        make_tb(self.root, {"analyses": ["op"], "measure": {"vout": "v(out)"},
-                            "temperatures_c": [27], "supply_tolerance": 0.0, "corners": ["tt", "ss"]})
+        make_tb(self.root, self.MANIFEST)
         self.experiment = self.root / "exp"
 
-    def _args(self, extra, quiet=True):
+    def _args(self, extra, *, quiet=True):
         return cli.build_parser().parse_args(
             [str(self.experiment), "--no-write", "--subset-reason", "test"]
-            + (["--quiet"] if quiet else []) + extra
+            + (["--quiet"] if quiet else []) + list(extra)
         )
 
-    def _run(self, extra, env, submit_effect, quiet=True):
+    def _start_cli_patches(self, extra_patches=()):
         patches = [
             mock.patch.object(cli, "find_pdk", return_value=self.pdk),
             mock.patch.object(cli.runner, "ngspice_version", return_value="ngspice-46"),
             mock.patch.object(cli, "installer_tools", return_value={}),
             mock.patch.object(cli.toolchain_mod, "load_pins", return_value=PINS),
             mock.patch.object(cli.batch_mod, "klt_available", return_value=["klt"]),
-            mock.patch.object(cli.batch_mod, "submit_set", side_effect=submit_effect),
             mock.patch.object(cli.runner, "run_grid", side_effect=AssertionError("ran locally")),
             mock.patch.object(cli, "WORK_DIR", self.root / "work"),
-            mock.patch.dict(cli.os.environ, env, clear=False),
+            *extra_patches,
         ]
-        for p in patches:
-            p.start()
-            self.addCleanup(p.stop)
+        for patch in patches:
+            patch.start()
+            self.addCleanup(patch.stop)
+
+
+class CliBatchTests(_MockedCliTestCase):
+    """End-to-end through cli.run with the PDK, klt and the local runner mocked."""
+
+    MANIFEST = {"analyses": ["op"], "measure": {"vout": "v(out)"},
+                "temperatures_c": [27], "supply_tolerance": 0.0, "corners": ["tt", "ss"]}
+
+    def _run(self, extra, env, submit_effect, quiet=True):
+        self._start_cli_patches([
+            mock.patch.object(cli.batch_mod, "submit_set", side_effect=submit_effect),
+            mock.patch.dict(cli.os.environ, env, clear=False),
+        ])
         return cli.run(self._args(extra, quiet=quiet))
 
     def test_dispatch_host_never_falls_back_to_local_when_submit_fails(self):
@@ -2106,7 +2130,7 @@ class CliBatchTests(unittest.TestCase):
             return [batch.SupplyOutcome(3.3, members[0].request_name, report={
                 "status": "not_checked",
                 "corners": [klt_corner(p, 27, 3.3, measurements={"vout": 1.0},
-                                       artifacts=self._art(p)) for p in ("tt", "ss")],
+                                       artifacts=make_artifacts(self.root, p)) for p in ("tt", "ss")],
                 "environment": {"engine_version": "46", "remote": {
                     "provider": "aws-batch-fleet", "job_id": "j", "runner_compatibility": "match"}},
                 "provenance": {"klt_version": "0.6.0",
@@ -2117,20 +2141,12 @@ class CliBatchTests(unittest.TestCase):
         self.assertEqual(code, cli.EXIT_OK)
         cli.runner.ngspice_version.assert_not_called()
 
-    def _art(self, name):
-        d = self.root / "art" / name
-        d.mkdir(parents=True, exist_ok=True)
-        (d / "corner.cir").write_text("*\n")
-        (d / "ngspice.log").write_text("fine\n")
-        return {"log": str(d / "ngspice.log"), "deck": str(d / "corner.cir"),
-                "raw": None, "waveform": None}
-
     def test_fleet_toolchain_drift_blocks_the_record(self):
         def old_fleet(members, request_dir, outdir, requested, klt_cmd="klt", max_in_flight=None, capacity_retries=0):
             return [batch.SupplyOutcome(3.3, members[0].request_name, report={
                 "status": "not_checked",
                 "corners": [klt_corner(p, 27, 3.3, measurements={"vout": 1.0},
-                                       artifacts=self._art(p)) for p in ("tt", "ss")],
+                                       artifacts=make_artifacts(self.root, p)) for p in ("tt", "ss")],
                 "environment": {"engine_version": "42"},
                 "provenance": {"pdk": {"version": f"open_pdks {PINNED_PDK}"}}})], None
 
@@ -2154,9 +2170,9 @@ class CliBatchTests(unittest.TestCase):
                 "status": "not_checked",
                 "corners": [
                     klt_corner("tt", 27, 3.3, status="error", diagnostics=[timeout],
-                               artifacts=self._art("tt")),
+                               artifacts=make_artifacts(self.root, "tt")),
                     klt_corner("ss", 27, 3.3, measurements={"vout": 1.0},
-                               artifacts=self._art("ss")),
+                               artifacts=make_artifacts(self.root, "ss")),
                 ],
                 "environment": {"engine_version": "46", "remote": {
                     "provider": "aws-batch-fleet", "job_id": "klt-sim-04a1623057ab",
@@ -2199,27 +2215,17 @@ class CliBatchTests(unittest.TestCase):
         self.assertEqual(cli.build_parser().parse_args(["x"]).runner_version_check, "enforce")
 
 
-class CliDeckTests(unittest.TestCase):
+class CliDeckTests(_MockedCliTestCase):
     """``klt_decks`` end to end through ``cli.run`` with the PDK, klt and the
     local runner mocked."""
 
-    def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
-        self.root = Path(self.tmp.name)
-        self.pdk = make_pdk(self.root / "gf180mcuD")
-        make_tb(self.root, {**DECK_MANIFEST, "temperatures_c": [27], "supply_tolerance": 0.0,
-                            "corners": ["tt", "ss"]})
-        self.experiment = self.root / "exp"
+    MANIFEST = {**DECK_MANIFEST, "temperatures_c": [27], "supply_tolerance": 0.0,
+                "corners": ["tt", "ss"]}
 
     def _run(self, extra, submit_effect, export="never"):
         """``export="never"`` makes the corner export fail the test if it is
         consulted (a ``klt_decks`` manifest must not need it); ``"real"``
         leaves it in place."""
-        args = cli.build_parser().parse_args(
-            [str(self.experiment), "--no-write", "--subset-reason", "test", "--backend", "batch",
-             "--quiet"] + extra
-        )
         export_patch = (
             mock.patch.object(cli.batch_mod, "check_exportable",
                               side_effect=AssertionError("the corner export was consulted"))
@@ -2227,22 +2233,12 @@ class CliDeckTests(unittest.TestCase):
             mock.patch.object(cli.batch_mod, "check_exportable",
                               wraps=batch.check_exportable)
         )
-        patches = [
-            mock.patch.object(cli, "find_pdk", return_value=self.pdk),
-            mock.patch.object(cli.runner, "ngspice_version", return_value="ngspice-46"),
-            mock.patch.object(cli, "installer_tools", return_value={}),
-            mock.patch.object(cli.toolchain_mod, "load_pins", return_value=PINS),
-            mock.patch.object(cli.batch_mod, "klt_available", return_value=["klt"]),
+        self._start_cli_patches([
             mock.patch.object(cli.batch_mod, "submit_decks", side_effect=submit_effect),
             mock.patch.object(cli.batch_mod, "submit_set", side_effect=AssertionError("corner path")),
             export_patch,
-            mock.patch.object(cli.runner, "run_grid", side_effect=AssertionError("ran locally")),
-            mock.patch.object(cli, "WORK_DIR", self.root / "work"),
-        ]
-        for patch in patches:
-            patch.start()
-            self.addCleanup(patch.stop)
-        return cli.run(args)
+        ])
+        return cli.run(self._args(["--backend", "batch"] + list(extra)))
 
     def _fleet(self, versions=("46", "46")):
         """A submit_decks stand-in: collect each deck the way klt does."""
@@ -2411,7 +2407,7 @@ class CliDeckTests(unittest.TestCase):
         self.assertEqual(seen["batch"], {"max_units_per_job": 5, "max_concurrent_jobs": 2})
 
 
-class SpotInterruptedMemberCliTests(unittest.TestCase):
+class SpotInterruptedMemberCliTests(_MockedCliTestCase):
     """Issue #760: one unreportable member must not discard the whole set.
 
     A three-member set through ``cli.run`` with klt and the PDK mocked. The
@@ -2419,30 +2415,17 @@ class SpotInterruptedMemberCliTests(unittest.TestCase):
     tests must never touch the append-only evidence tree under ``sim/``.
     """
 
+    MANIFEST = {"analyses": ["op"], "measure": {"vout": "v(out)"},
+                "temperatures_c": [27], "supply_tolerance": 0.1, "corners": ["tt", "ss"]}
     PINNED_ENV = {"engine_version": "46", "remote": {
         "provider": "aws-batch-fleet", "job_id": "j-ok", "runner_compatibility": "match"}}
     PINNED_PROV = {"klt_version": "0.6.0",
                    "pdk": {"name": "gf180mcuD", "version": f"open_pdks {PINNED_PDK}"}}
 
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
-        self.root = Path(self.tmp.name)
-        self.pdk = make_pdk(self.root / "gf180mcuD")
-        make_tb(self.root, {"analyses": ["op"], "measure": {"vout": "v(out)"},
-                            "temperatures_c": [27], "supply_tolerance": 0.1,
-                            "corners": ["tt", "ss"]})
-        self.experiment = self.root / "exp"
+        super().setUp()
         self.supplies = corners.supply_points(3.3, 0.1)
         self.records = []
-
-    def _art(self, tag):
-        d = self.root / "art" / tag
-        d.mkdir(parents=True, exist_ok=True)
-        (d / "corner.cir").write_text("*\n")
-        (d / "ngspice.log").write_text("fine\n")
-        return {"log": str(d / "ngspice.log"), "deck": str(d / "corner.cir"),
-                "raw": None, "waveform": None}
 
     def _ok_member(self, vdd, engine="46"):
         env = dict(self.PINNED_ENV)
@@ -2450,7 +2433,7 @@ class SpotInterruptedMemberCliTests(unittest.TestCase):
         return {
             "status": "pass",
             "corners": [klt_corner(p, 27, vdd, measurements={"vout": 1.0},
-                                   artifacts=self._art(f"{p}-{vdd}")) for p in ("tt", "ss")],
+                                   artifacts=make_artifacts(self.root, f"{p}-{vdd}")) for p in ("tt", "ss")],
             "environment": env,
             "provenance": self.PINNED_PROV,
         }
@@ -2491,26 +2474,12 @@ class SpotInterruptedMemberCliTests(unittest.TestCase):
             self.records.append(record)
             return record
 
-        patches = [
-            mock.patch.object(cli, "find_pdk", return_value=self.pdk),
-            mock.patch.object(cli.runner, "ngspice_version", return_value="ngspice-46"),
-            mock.patch.object(cli, "installer_tools", return_value={}),
-            mock.patch.object(cli.toolchain_mod, "load_pins", return_value=PINS),
-            mock.patch.object(cli.batch_mod, "klt_available", return_value=["klt"]),
+        self._start_cli_patches([
             mock.patch.object(cli.batch_mod, "submit_set", side_effect=fake_submit),
-            mock.patch.object(cli.runner, "run_grid", side_effect=AssertionError("ran locally")),
             mock.patch.object(cli.report, "build_record", side_effect=spy),
-            mock.patch.object(cli, "WORK_DIR", self.root / "work"),
             mock.patch.dict(cli.os.environ, {"KLT_SIM_BACKEND": "batch"}, clear=False),
-        ]
-        for patch in patches:
-            patch.start()
-            self.addCleanup(patch.stop)
-        args = cli.build_parser().parse_args(
-            [str(self.experiment), "--no-write", "--subset-reason", "test", "--quiet"]
-            + list(extra)
-        )
-        return cli.run(args)
+        ])
+        return cli.run(self._args(extra))
 
     def _mixed_set(self, interrupted=0, engines=("46", "46", "46")):
         """The three reports, with ``interrupted`` as the reclaimed member."""

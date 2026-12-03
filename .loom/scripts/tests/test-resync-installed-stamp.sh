@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # test-resync-installed-stamp.sh - install-metadata.json re-stamping in
-# resync-installed.sh's restamp_metadata() (#9174, #9613, #10717, #14222)
+# resync-installed.sh's restamp_metadata() (#9174, #9613, #10717, #14222, #16127)
 #
 # Split out of test-resync-installed.sh rather than grown in place.
 #
@@ -585,6 +585,171 @@ if [[ "$(grep -cF "tr '[:upper:]' '[:lower:]'" "$SCRIPT")" -ge 2 ]]; then
     pass "(#14222) bash-3.2 guard: canonicalize_source_remote lower-cases both sides via tr"
 else
     fail "(#14222) bash-3.2 guard: expected >=2 tr '[:upper:]' '[:lower:]' lower-casings in resync-installed.sh, found $(grep -cF "tr '[:upper:]' '[:lower:]'" "$SCRIPT")"
+fi
+
+# --- bash 3.2 sweep over EVERY defaults/scripts shell file (#16146) ------------
+# The #14222 guard above scans resync-installed.sh only; the three live `${var,,}`
+# #16146 fixed sat in two OTHER scripts. case_modifier_hits <file> prints the live
+# `${var,,}` / `${var^^}` lines with their original line numbers: comment lines
+# (first non-blank char `#`) are dropped and an escaped `\$` is literal text, so
+# prose and PASS messages that only NAME the hazard are not hits. The controls
+# are built with printf so this file never carries a live modifier itself.
+echo ""
+echo "Test group: no bash-4+ case-modifier expansion in any defaults/scripts/**/*.sh (#16146)"
+case_modifier_hits() {
+    grep -nE '(^|[^\\])\$\{[A-Za-z_][A-Za-z0-9_]*(\[[^]]*\])?(,,|\^\^)\}' "$1" | grep -vE '^[0-9]+:[[:space:]]*#'
+}
+CTL_DIR="$WORKDIR/case-modifier-controls"
+mkdir -p "$CTL_DIR"
+printf 'x="${OUT%s}"\n' ',,' > "$CTL_DIR/live.sh"
+printf 'y="${MAP[k]%s}"\n' '^^' >> "$CTL_DIR/live.sh"
+printf '# prose: ${var%s} is bash 4+\necho "escaped: \\${var%s}"\n' ',,' ',,' > "$CTL_DIR/literal.sh"
+CTL_LIVE_HITS="$(case_modifier_hits "$CTL_DIR/live.sh" | wc -l | tr -d ' ')"
+CTL_LITERAL_HITS="$(case_modifier_hits "$CTL_DIR/literal.sh" | tr '\n' ';')"
+if [[ "$CTL_LIVE_HITS" == 2 && -z "$CTL_LITERAL_HITS" ]]; then
+    pass "(#16146) sweep self-check: a live \${var,,}/\${var^^} is a hit; a comment line and an escaped \$ are not"
+else
+    fail "(#16146) sweep self-check: live hits=$CTL_LIVE_HITS (want 2), comment/escaped hits='$CTL_LITERAL_HITS' (want none)"
+fi
+SWEEP_ROOT="$(cd "$HELPERS_DIR" && pwd -P)"
+SWEEP_SCANNED=0
+SWEEP_NAMES=" "
+SWEEP_HITS=""
+while IFS= read -r -d '' f; do
+    SWEEP_SCANNED=$((SWEEP_SCANNED + 1))
+    SWEEP_NAMES+="$(basename "$f") "
+    hits="$(case_modifier_hits "$f" | head -5 | tr '\n' ';')"
+    [[ -n "$hits" ]] && SWEEP_HITS+="${f#"$SWEEP_ROOT"/}: $hits "
+done < <(find "$SWEEP_ROOT" -type f -name '*.sh' -print0)
+if [[ "$SWEEP_SCANNED" -gt 0 && "$SWEEP_NAMES" == *" test-resync-installed-stamp.sh "* ]]; then
+    pass "(#16146) sweep enumerated $SWEEP_SCANNED shell files under defaults/scripts (tests/ included)"
+else
+    fail "(#16146) sweep enumerated $SWEEP_SCANNED shell files under defaults/scripts; expected this test file among them"
+fi
+if [[ -z "$SWEEP_HITS" ]]; then
+    pass "(#16146) bash-3.2 sweep: no live \${var,,}/\${var^^} case modifier in any defaults/scripts/**/*.sh"
+else
+    fail "(#16146) bash-3.2 sweep: bash-4+ case-modifier expansions remain: $SWEEP_HITS"
+fi
+
+echo ""
+echo "Test group 15: no-answer forge lookup preserves tracked loom_source_remote on owner-only diff (#16127)"
+# run_tracked_remote_case <name> <tracked|__ABSENT__> <origin> <gh-stdout> <gh-exit>:
+# sets OUT15, REMOTE15, RC15, META15.
+run_tracked_remote_case() {
+    local name="$1" tracked="$2" origin="$3" ghout="$4" ghrc="$5"
+    local c src bin="$WORKDIR/gh15-$1"
+    rm -rf "$bin"
+    make_gh_stub "$bin" "$ghout" "$ghrc"
+    c="$(make_consumer_fixture "$name" yes yes)"
+    src="$WORKDIR/$name-src"
+    META15="$c/.loom/install-metadata.json"
+    if [[ "$tracked" != "__ABSENT__" ]]; then
+        printf '{\n  "loom_version": "0.19.100",\n  "loom_commit": "aaaaaaaabbbbbbbbccccccccddddddddeeeeeeee",\n  "install_date": "2020-01-01",\n  "loom_source_remote": "%s",\n  "installed_files": []\n}\n' \
+            "$tracked" > "$META15"
+        commit_all "$c" "chore: record tracked loom_source_remote"
+    fi
+    git -C "$src" remote add origin "$origin"
+    OUT15="$(cd "$c" && PATH="$bin:$PATH" bash "$SCRIPT" 2>&1)"
+    RC15=$?
+    REMOTE15="$(read_field "$META15" loom_source_remote)"
+}
+
+run_tracked_remote_case noans-owner-only "https://github.com/new/r.git" "https://github.com/old/r.git" "" 1
+if [[ "$RC15" -eq 0 && "$REMOTE15" == "https://github.com/new/r.git" ]] \
+    && ! grep -q 'origin remote is stale' <<<"$OUT15"; then
+    pass "(#16127) gh failing preserves tracked loom_source_remote on owner-only diff"
+else
+    fail "(#16127) gh failing owner-only diff: rc=$RC15 remote='$REMOTE15' out=$OUT15"
+fi
+
+run_tracked_remote_case noans-junk "https://github.com/new/r.git" "https://github.com/old/r.git" "not a slug" 0
+if [[ "$RC15" -eq 0 && "$REMOTE15" == "https://github.com/new/r.git" ]] \
+    && ! grep -q 'origin remote is stale' <<<"$OUT15"; then
+    pass "(#16127) unparseable gh answer preserves tracked loom_source_remote on owner-only diff"
+else
+    fail "(#16127) unparseable gh answer owner-only diff: rc=$RC15 remote='$REMOTE15' out=$OUT15"
+fi
+
+C15N="$(make_consumer_fixture noans-no-gh yes yes)"
+printf '{\n  "loom_version": "0.19.100",\n  "loom_commit": "aaaaaaaabbbbbbbbccccccccddddddddeeeeeeee",\n  "install_date": "2020-01-01",\n  "loom_source_remote": "https://github.com/new/r.git",\n  "installed_files": []\n}\n' \
+    > "$C15N/.loom/install-metadata.json"
+commit_all "$C15N" "chore: record tracked loom_source_remote"
+git -C "$WORKDIR/noans-no-gh-src" remote add origin "https://github.com/old/r.git"
+OUT15N="$(cd "$C15N" && PATH="$NOGH_BIN" "$NOGH_BIN/bash" "$SCRIPT" 2>&1)"
+RC15N=$?
+REMOTE15N="$(read_field "$C15N/.loom/install-metadata.json" loom_source_remote)"
+if [[ "$RC15N" -eq 0 && "$REMOTE15N" == "https://github.com/new/r.git" ]] \
+    && ! grep -q 'origin remote is stale' <<<"$OUT15N"; then
+    pass "(#16127) gh absent from PATH preserves tracked loom_source_remote on owner-only diff"
+else
+    fail "(#16127) gh absent owner-only diff: rc=$RC15N remote='$REMOTE15N' out=$OUT15N"
+fi
+
+run_tracked_remote_case confirmed-redirect "https://github.com/old/r.git" "https://github.com/old/r.git" "new/r" 0
+if [[ "$RC15" -eq 0 && "$REMOTE15" == "https://github.com/new/r.git" ]] \
+    && grep -q 'origin remote is stale' <<<"$OUT15"; then
+    pass "(#16127) confirmed canonical answer still rewrites loom_source_remote and warns"
+else
+    fail "(#16127) confirmed canonical redirect: rc=$RC15 remote='$REMOTE15' out=$OUT15"
+fi
+
+run_tracked_remote_case confirmed-same "https://github.com/new/r.git" "https://github.com/old/r.git" "old/r" 0
+if [[ "$RC15" -eq 0 && "$REMOTE15" == "https://github.com/old/r.git" ]] \
+    && ! grep -q 'origin remote is stale' <<<"$OUT15"; then
+    pass "(#16127) confirmed origin answer (fork repoint) overwrites tracked owner without warning"
+else
+    fail "(#16127) confirmed origin answer: rc=$RC15 remote='$REMOTE15' out=$OUT15"
+fi
+
+run_tracked_remote_case noans-diff-repo "https://github.com/new/other-repo.git" "https://github.com/old/r.git" "" 1
+if [[ "$RC15" -eq 0 && "$REMOTE15" == "https://github.com/old/r.git" ]]; then
+    pass "(#16127) no-answer with different tracked repo name takes clone origin"
+else
+    fail "(#16127) no-answer diff repo: rc=$RC15 remote='$REMOTE15' out=$OUT15"
+fi
+
+run_tracked_remote_case noans-diff-host "https://gitea.example/new/r.git" "https://github.com/old/r.git" "" 1
+if [[ "$RC15" -eq 0 && "$REMOTE15" == "https://github.com/old/r.git" ]]; then
+    pass "(#16127) no-answer with different tracked host takes clone origin"
+else
+    fail "(#16127) no-answer diff host: rc=$RC15 remote='$REMOTE15' out=$OUT15"
+fi
+
+run_tracked_remote_case noans-empty "" "https://github.com/old/r.git" "" 1
+if [[ "$RC15" -eq 0 && "$REMOTE15" == "https://github.com/old/r.git" ]]; then
+    pass "(#16127) no-answer with empty tracked value takes clone origin"
+else
+    fail "(#16127) no-answer empty tracked: rc=$RC15 remote='$REMOTE15' out=$OUT15"
+fi
+
+run_tracked_remote_case noans-absent "__ABSENT__" "https://github.com/old/r.git" "" 1
+if [[ "$RC15" -eq 0 && "$REMOTE15" == "https://github.com/old/r.git" ]]; then
+    pass "(#16127) no-answer with absent tracked value takes clone origin"
+else
+    fail "(#16127) no-answer absent tracked: rc=$RC15 remote='$REMOTE15' out=$OUT15"
+fi
+
+run_tracked_remote_case noans-ssh-case "https://github.com/NewOrg/R.git" "git@github.com:old/r.git" "" 1
+if [[ "$RC15" -eq 0 && "$REMOTE15" == "https://github.com/NewOrg/R.git" ]]; then
+    pass "(#16127) ssh origin normalized first; uppercase tracked owner and case-insensitive repo preserved"
+else
+    fail "(#16127) ssh + uppercase tracked: rc=$RC15 remote='$REMOTE15' out=$OUT15"
+fi
+
+run_tracked_remote_case non-github-host "https://gitea.example/new/r.git" "git@gitea.example:old/r.git" "" 1
+if [[ "$RC15" -eq 0 && "$REMOTE15" == "https://gitea.example/old/r.git" ]]; then
+    pass "(#16127) non-github origin stays on rc 0 path and stamps clone origin"
+else
+    fail "(#16127) non-github host: rc=$RC15 remote='$REMOTE15' out=$OUT15"
+fi
+
+run_tracked_remote_case noans-userinfo "https://x-access-token:SECRET@github.com/new/r.git" "https://github.com/old/r.git" "" 1
+if [[ "$RC15" -eq 0 && "$REMOTE15" == "https://github.com/new/r.git" ]] \
+    && ! grep -q 'SECRET' "$META15"; then
+    pass "(#16127) tracked value with embedded userinfo has userinfo dropped before stamping"
+else
+    fail "(#16127) tracked userinfo: rc=$RC15 remote='$REMOTE15' meta=$(cat "$META15")"
 fi
 
 # --- #14434: a blocked run records held_back + exits 3; a clean run clears it -

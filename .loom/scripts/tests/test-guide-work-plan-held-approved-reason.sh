@@ -46,13 +46,13 @@ set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
-# guide.md is shipped (installed at .claude/commands/loom/guide.md), so
+# guide.md is shipped (installed at .claude/commands/loom/guide-documents.md), so
 # resolve the installed path first, falling back to the defaults/ source tree
 # (issue #6194 / #6241).
-if [[ -f "$REPO_ROOT/.claude/commands/loom/guide.md" ]]; then
-    GUIDE_MD="$REPO_ROOT/.claude/commands/loom/guide.md"
+if [[ -f "$REPO_ROOT/.claude/commands/loom/guide-documents.md" ]]; then
+    GUIDE_MD="$REPO_ROOT/.claude/commands/loom/guide-documents.md"
 else
-    GUIDE_MD="$REPO_ROOT/defaults/.claude/commands/loom/guide.md"
+    GUIDE_MD="$REPO_ROOT/defaults/.claude/commands/loom/guide-documents.md"
 fi
 
 source "$SCRIPT_DIR/lib/assert.sh"
@@ -179,7 +179,8 @@ exit 1
 STUB
 chmod +x "$TMPROOT/bin/loom-daemon"
 
-# Inventory (the unlabelled `pr list --state open`).
+# Inventory (the unlabelled `pr list --state open`) — the one fetch
+# `approved`/`held` (#14785) and `review` (#16147) all filter.
 #   9001 ordinary approved PR closing #7001            -> unchanged row
 #   9002 held (blocked) approval + release prerequisite, closes #7002
 #   9003 held (operator), no park record
@@ -207,7 +208,6 @@ cat > "$FIX/pr-.json" <<'JSON'
 ]
 JSON
 jq -c '[.[] | select(any(.labels[]?.name; . == "loom:pr"))]' "$FIX/pr-.json" > "$FIX/pr-loom_pr.json"
-jq -c '[.[] | select(any(.labels[]?.name; . == "loom:review-requested"))]' "$FIX/pr-.json" > "$FIX/pr-loom_review-requested.json"
 # Ready: #7001/#7002 are closed by open PRs (excluded), #7100 is plain.
 cat > "$FIX/issue-loom_issue.json" <<'JSON'
 [

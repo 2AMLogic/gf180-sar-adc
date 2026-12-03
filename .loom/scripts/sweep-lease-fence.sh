@@ -176,19 +176,26 @@
 # unverifiable LEASE comment is common (predates the lease feature, a
 # transient `gh` hiccup) and blocking on it would strand legitimate sweeps.
 #
-# A closed PR's preserved head is NOT a collision (#10027). The harm is a
-# second, *competing* PR, which a branch whose only PR was closed without
-# merging cannot produce -- yet such a branch is often deliberately kept on
-# `origin` (it holds the only copy of something), which used to make every
-# fence on its issue exit 5 forever. So on an existing branch the check asks
-# is asked with `--closed-pr-head`: the daemon exits `6` instead of `0` only
-# on POSITIVE evidence -- the tip is exactly the head of a PR closed without
-# merging, no open PR heads the branch, AND the issue has no open linked PR on
-# any branch (`forge check-open-pr`'s own union, asked in-process). Everything
-# short of that stays a collision: a racing claimant's fresh push (no PR at
-# all yet), an open PR, an unreachable forge. Builders should pass `--branch`
-# with the branch they will actually push, so the question is about that
-# branch.
+# A dead PR's preserved head is NOT a collision (#10027, #16198). The harm is
+# a second, *competing* PR, which a branch whose only PRs are dead cannot
+# produce -- yet such a branch is often deliberately kept on `origin` (a
+# closed-unmerged one holds the only copy of something; a merged one is left
+# behind when auto-delete-head-branches is off), which used to make every
+# fence on its issue exit 5 forever. So on an existing branch the check is
+# asked with `--closed-pr-head`: the daemon exits `6` instead of `0` only on
+# POSITIVE evidence -- the tip is exactly the head of a PR closed without
+# merging (#10027), or of a PR MERGED whose head it has proven an ancestor of
+# the default branch with `git merge-base --is-ancestor` (#16198: a squash or
+# rebase merge leaves the head OFF the default branch, and a push over that
+# tip would still need a force) -- no open PR heads the branch, AND the issue
+# has no open linked PR on any branch (`forge check-open-pr`'s own union,
+# asked in-process). Everything short of that stays a collision: a racing
+# claimant's fresh push (no PR at all yet), an open PR, a tip moved past the
+# PR head, an ancestry check that could not be answered, an unreachable forge.
+# The two shapes share exit `6` on purpose: this fence only needs "not a
+# competing PR"; the daemon's stderr (`CLOSED_PR_HEAD:` / `MERGED_PR_HEAD:`)
+# tells them apart for the caller. Builders should pass `--branch` with the
+# branch they will actually push, so the question is about that branch.
 #
 # A `loom-daemon` that cannot answer at all -- missing binary (126/127), or a
 # usage error (2: clap's "unrecognized subcommand"/"unexpected argument" from
@@ -245,8 +252,9 @@
 #          this host; no lease comment found; a lease comment that failed to
 #          parse; a `gh` fetch failure; or an EXPIRED lease owned by a
 #          DIFFERENT host (all fail-open, see above and Issue #6783) -- AND
-#          the branch is absent, this worktree's own push, or a closed PR's
-#          preserved head (#10027).
+#          the branch is absent, this worktree's own push, or a dead PR's
+#          preserved head -- closed without merging (#10027), or merged with
+#          its head on the default branch (#16198).
 #       1  Usage error (bad issue number, unknown flag, non-numeric
 #          --ttl-minutes).
 #       3  ABORT: EXPIRED -- the freshest lease comment is older than
@@ -258,8 +266,8 @@
 #          its host= differs from this sweep's own host (with --sweep-id, a
 #          fresh lease of a same-host peer dispatch too, Issue #15043).
 #       5  ABORT: BRANCH_COLLISION -- the branch already exists on `origin`,
-#          this worktree never pushed it, and it is not a closed PR's
-#          preserved head with no open PR (Issue #9453 Phase 4, #10027; see
+#          this worktree never pushed it, and it is not a dead PR's preserved
+#          head with no open PR (Issue #9453 Phase 4, #10027, #16198; see
 #          "Branch-collision hard stop" above). Also the fail-closed answer
 #          when the branch probe itself failed. Takes precedence over 0/3/4/6.
 #          NEVER retry with a suffix branch -- adopt the existing branch (if
@@ -468,7 +476,10 @@ parse_lease_yield_marker_line() {
 # too old, or it refused the --branch name). The caller runs the lease legs
 # regardless (#10027). Every decision beyond "which exit code" lives in
 # `loom-daemon forge check-branch --closed-pr-head` -- see the header doc's
-# "Branch-collision hard stop".
+# "Branch-collision hard stop" -- including which retained heads count as
+# dead: a PR closed without merging (#10027) or merged with its head on the
+# default branch (#16198). Both answer `6`, so this arm needs no change; the
+# daemon's own `CLOSED_PR_HEAD:` / `MERGED_PR_HEAD:` diagnostic is relayed.
 check_branch_collision() {
     local issue="$1" branch="$2" out rc
     # This worktree already has push-tracking configured for <branch> -- a
@@ -478,7 +489,7 @@ check_branch_collision() {
     [[ "$(git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2> /dev/null || true)" == "origin/${branch}" ]] && return 0
     out="$("${LOOM_DAEMON_BIN:-loom-daemon}" forge check-branch "$issue" --branch "$branch" --closed-pr-head 2>&1)" && rc=0 || rc=$?
     # A loom-daemon predating --branch/--closed-pr-head refuses them (clap exit 2). For the default
-    # branch that is the only possible cause, so re-ask the pre-#10027 question (no closed-head
+    # branch that is the only possible cause, so re-ask the pre-#10027 question (no dead-head
     # exemption, same fail-closed mapping) instead of stalling every push until the daemon rolls.
     [[ "$rc" == 2 && "$branch" == "feature/issue-${issue}" ]] && { out="$("${LOOM_DAEMON_BIN:-loom-daemon}" forge check-branch "$issue" 2>&1)" && rc=0 || rc=$?; }
     case "$rc" in

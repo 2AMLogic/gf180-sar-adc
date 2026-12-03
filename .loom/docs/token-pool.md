@@ -446,7 +446,7 @@ data is a valid numeric `0` (no pressure), but a read that produces no
 number at all — a denied or failed call, empty or non-numeric output —
 reports `unavailable` and is treated as pressure-UNKNOWN: deferred, bounded
 by the same ceiling, never a silent proceed (#14162). Full mechanism:
-`defaults/.claude/commands/loom/guide.md` → "Step 4b: Check Token-Pool
+`defaults/.claude/commands/loom/guide-documents.md` → "Step 4b: Check Token-Pool
 Pressure".
 
 #### It goes through `loom-daemon tokens pressure`, not a file read (#13839)
@@ -1362,8 +1362,9 @@ earlier one) and validating provider/account/exit-code before trusting it:
   spawnable no matter how many times it had already died.
 
 Both share the same log-parsing primitives
-(`sweep_registry::parse_terminal_result_after` /
-`sweep_registry::parse_token_name_after`) rather than each reimplementing
+(`sweep_registry::parse_terminal_result_in` over each surface's own bounded
+log region, and `sweep_registry::parse_token_name_after` /
+`parse_token_name_in`) rather than each reimplementing
 terminal-line parsing. If a third dispatch surface starts running the codex
 runtime, it needs its own producer wired the same way — the gate above never
 writes a hold, it only ever reads one.
@@ -2080,12 +2081,30 @@ Terminal policy is intentionally conservative:
   design (#5687).
 - `RECOVERABLE` and `SESSION_LIMIT` apply short temporary backoffs.
 - Success records freshness and clears transient counters.
-- Timeouts, fatal/configuration failures, refusals, deleted-cwd outcomes and
-  `SANDBOX_UNAVAILABLE` (#10003: the session exited 0 but its sandbox refused
-  every tool call), `SESSION_DOWN` (#10455: the session container was not
-  running) and `SESSION_MOUNT_STALE` (#10364: it was running but did not mount
-  the tick's working directory) do not poison account health. Those three also
-  record no freshness, because nothing ran.
+- Timeouts, fatal/configuration failures, refusals, deleted-cwd outcomes,
+  `SESSION_DOWN` (#10455: the session container was not running) and
+  `SESSION_MOUNT_STALE` (#10364: it was running but did not mount the tick's
+  working directory) do not poison account health. Those two also record no
+  freshness, because nothing ran.
+- `SANDBOX_UNAVAILABLE` (#10003: the session exited 0 but its sandbox refused
+  every tool call) writes nothing to `account-health.json` either, and records
+  no freshness — but on a **sweep step** (#14455) or a **role-runner tick**
+  (#14500) it is no longer invisible to selection. It writes `.sandbox-seat-hold.json` into the Codex
+  profile it ran on for `LOOM_RUNTIME_SANDBOX_HOLD_SECS` (default 1800; `0`
+  disables), and every read of the pool overlays that deadline onto the
+  **effective** health snapshot as `cooldown_until` with reason
+  `TransientFailure`, provenance `sandbox-unavailable:v1`. So it **is** a
+  possible cause of a cooling-down Codex seat: `tokens check` shows the seat
+  `rate_limited` / `transient_backoff` (or `sandbox_hold_unreadable`, status
+  `blocked`, when the hold file cannot be read), the selector rejects it with
+  `cooldown_until=<deadline>`, and a sticky `reauth_required` reason is
+  preserved while the deadline still applies. The hold is shared by every
+  workspace using that profile and clears when a later dispatch on that same
+  profile — a sweep step or a role-runner tick — records a `SUCCESS` with at
+  least one exec result that ran a command. A **role-runner tick** also arms
+  the host-wide runtime hold; a sweep step arms only the seat hold. The full
+  split is in
+  [`runtime-adapters.md` § 3. Error classification](runtime-adapters.md#3-error-classification).
 
 Capacity reporting makes no use of utilization: Status/capacity
 reports raw, enabled, healthy, cooldown, and reauth-required counts;

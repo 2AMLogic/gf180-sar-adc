@@ -67,7 +67,11 @@ them. Selection also honors `champion.ratificationPaths` / `ratificationPhrases`
    backed off ([Attempt bound](#attempt-bound-15315)), are dispatched (#14797),
    `ratification-ee` and `ratification-market`, in that order when both are
    missing. Each prompt is, in order: the pinned instructions, the PR
-   reference, for a market review of a public repo the public-sources-only
+   reference, **Loom's note on where the session runs** (#16371: it starts
+   in the workspace's primary checkout; read the PR's tree through
+   `./.loom/scripts/pr-worktree.sh <PR>` or `git show` / `git diff` at the
+   named head, never `git checkout` / `git switch` / `gh pr checkout` there),
+   for a market review of a public repo the public-sources-only
    line, and last **Loom's lane output contract** (#15315) — one line saying
    that Loom posts the final message (so no comment and no
    `scripts/ratify-key.sh`), that the review starts at the key's review
@@ -196,7 +200,8 @@ every host. Selection does not change; the bound sits between selection and
 dispatch, and posts nothing to the PR.
 
 - **Counted attempts.** A session that ran and left no usable review —
-  `output_missing`, `verdict_invalid` or `verdict_placeholder`, or an
+  `output_missing`, `verdict_invalid`, `verdict_placeholder` or
+  `verdict_too_long`, or an
   `invocation_failed` session that launched and failed with a class the PR
   may have caused (`timeout-ceiling`, an `exit-<n>`, `runtime-fatal`,
   `model-refusal`, `killed-by-signal`, unclassified) — is one counted attempt
@@ -267,7 +272,7 @@ selects both keys as missing.
 
 The existing `ratification_lane.tick` span reports one final outcome per
 attempted key. Each entry below is a count at
-`loom.ratification.<ee|market>.<outcome>`. All fourteen fields are present,
+`loom.ratification.<ee|market>.<outcome>`. All sixteen fields are present,
 including zeroes. Review content and diagnostic details stay off the span.
 
 | Outcome | When it is counted |
@@ -278,10 +283,11 @@ including zeroes. Review content and diagnostic details stay off the span.
 | `output_missing` | The invocation succeeded without captured output. |
 | `verdict_invalid` | The captured output did not parse as a review for that key. |
 | `verdict_placeholder` | The review's heading or verdict line is still the instruction template's placeholder (`<…>` or a `a \| b` list): the template was copied, not filled. |
-| `post_failed` | The review parsed and the forge did not accept the marker post. |
+| `post_failed` | The review parsed and the forge did not accept one of its comments (a continuation or the marker). |
+| `verdict_too_long` | The review needs more than 10 parts of 4000 characters ([below](#marker-format)): it is withheld whole, logged in full, and nothing is posted. |
 
 The two `posted` fields sum to `loom.ratification.posted`. The other
-twelve sum to `loom.ratification.withheld`. A trusted marker for the current
+fourteen sum to `loom.ratification.withheld`. A trusted marker for the current
 head skips that key, and a PR whose file list, candidate file or comment
 history is unreadable counts once in `loom.ratification.unreadable`. Neither
 case adds a key outcome.
@@ -319,7 +325,8 @@ collector route if any are missing.
 WITH
   ['ee', 'market'] AS review_keys,
   ['posted', 'pre_launch_failed', 'invocation_failed', 'output_missing',
-   'verdict_invalid', 'verdict_placeholder', 'post_failed'] AS outcomes,
+   'verdict_invalid', 'verdict_placeholder', 'post_failed',
+   'verdict_too_long'] AS outcomes,
   arrayConcat(
     ['loom.ratification.posted', 'loom.ratification.withheld'],
     arrayFlatten(arrayMap(k -> arrayMap(o -> concat('loom.ratification.', k, '.', o),
@@ -428,10 +435,25 @@ in the reasoning is not one — a first clause naming two allowed tokens
 (`approve or request-changes`), a `?` or any other unknown word, unbalanced
 emphasis, and two lines that normalize to different tokens. Anything else — the
 reviewer declined, authored the PR or reported a disclosure problem (all no
-verdict), or no heading — also posts no marker and is logged as withheld. The text is at most 4000 characters — the head is
-kept on truncation, so the heading and verdict line survive — with an
-explicit notice when cut; its `<!--` and `-->` are escaped, so it cannot
-form or alter a marker.
+verdict), or no heading — also posts no marker and is logged as withheld.
+
+**A long review is posted in parts** (#16143), never cut. Each comment
+carries at most 4000 characters of the review. The marker comment is part 1
+and, when there is more, says so on a `Review part 1/n` line under
+`Reviewed head:`; parts 2..n go out first as continuation comments, each
+opening `Review part i/n: continuation of the <reviewer> review.` and
+repeating the `reviewer=` and `Reviewed head:` lines, with no marker line —
+a key is in exactly when its marker comment says so, and
+`ratification-lane status` and the central check read it as before. A part
+ends at the last line break in its second half when there is one, so lines
+stay whole. The review's `<!--` and `-->` are escaped before it is split, so
+no part can form or alter a marker, and the parts concatenated are the
+escaped review exactly. A continuation the forge refuses leaves no marker:
+the key is `post_failed` and the next pass posts the whole review again. One
+that needs more than 10 parts is withheld whole as `verdict_too_long`. Every
+review is logged once in full (info level, `ratification_lane: PR #<n> key
+<key> review text`) before anything is posted, so recovering one is a re-read
+and not a re-review.
 
 ## Reading the markers: `ratification-lane status`
 

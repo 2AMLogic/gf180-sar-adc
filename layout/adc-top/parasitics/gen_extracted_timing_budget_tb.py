@@ -140,7 +140,6 @@ that a reader can trust it literally.
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import json
 import sys
 from pathlib import Path
@@ -151,11 +150,7 @@ sys.path.insert(0, str(HERE))
 
 import gen_extracted_core_tb as G  # noqa: E402  (same directory)
 
-_GEN_SAR = REPO / "design" / "sar-logic" / "gen_sar_logic.py"
-_spec = importlib.util.spec_from_file_location("gen_sar_logic", _GEN_SAR)
-gsar = importlib.util.module_from_spec(_spec)
-sys.modules["gen_sar_logic"] = gsar
-_spec.loader.exec_module(gsar)  # type: ignore[union-attr]
+gsar = G.gtop.sar
 
 OUT = REPO / "sim" / "timing-budget-closure" / "testbench" / \
     "tb_timing_budget_closure_extracted.spice"

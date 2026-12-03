@@ -60,10 +60,7 @@ message rather than fabricating a result.
 
 from __future__ import annotations
 
-import argparse
-import json
 import sys
-import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -76,8 +73,6 @@ from harness import pdk as PDK  # noqa: E402
 import remediate_extracted as R  # noqa: E402
 
 import gen_extracted_core_tb as G  # noqa: E402 (same directory)
-
-MIM_SECTION = "mimcap_typical"
 
 
 def _bias(pin: str) -> float:
@@ -189,24 +184,13 @@ def verify(corner_set: str, top: str = "ADC_TOP") -> dict:
     body_tie_ok = body_tie["holds"]
     pins = nl.pins
 
-    with tempfile.TemporaryDirectory() as td:
-        work = Path(td)
-        core_path = work / f"{top.lower()}.remediated.spice"
-        core_path.write_text(core_text)
+    def _deck(core_path: Path, pt: C.PvtPoint, _index: int) -> str:
+        return compose_dc_deck(core_path, pins, pdk, pt.corner, pt.temp_c,
+                               pt.vdd, top=top)
 
-        corners = C.resolve_corners([corner_set])
-        temps = C.DEFAULT_TEMPERATURES_C
-        supplies = C.supply_points()
-        grid = C.build_grid(corners, temps, supplies)
-
-        points = []
-        all_ok = True
-        for pt in grid:
-            deck = compose_dc_deck(core_path, pins, pdk, pt.corner, pt.temp_c, pt.vdd, top=top)
-            ok, isup, _log = G.run_op(deck, work, pt.corner_id)
-            all_ok = all_ok and ok
-            points.append({"corner_id": pt.corner_id, "converged": ok,
-                           "isupply_a": None if isup != isup else isup})
+    points, all_ok = G.run_dc_op_sweep(
+        core_text, f"{top.lower()}.remediated.spice", corner_set, _deck
+    )
 
     return {
         "top": top,
@@ -238,25 +222,10 @@ def verify(corner_set: str, top: str = "ADC_TOP") -> dict:
     }
 
 
-def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__,
-                                 formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--corners", default="cdac",
-                    help="corner set from sim/harness/corners.py (default: cdac)")
-    ap.add_argument("--top", default="ADC_TOP", choices=["ADC_TOP", "ADC_BLOCK"],
-                    help="extracted top cell to verify (default: ADC_TOP)")
-    ap.add_argument("--json", help="write the full result JSON here")
-    args = ap.parse_args(argv)
-
-    if not PDK.pdk_available():
-        print("SKIP: no gf180mcu PDK found (see sim/harness/pdk.py). "
-              "This verification needs the PDK to run ngspice.", file=sys.stderr)
-        return 0
-
-    result = verify(args.corners, top=args.top)
-    if args.json:
-        Path(args.json).write_text(json.dumps(result, indent=2) + "\n")
-
+def _report(result: dict) -> bool:
+    """Print this script's summary, `RESULT` line included; return the
+    verdict `gen_extracted_core_tb.dc_verify_main()` turns into the exit
+    code."""
     ok = result["all_converged"] and result["body_tie_invariant_holds"]
     print(f"top               : {result['top']}")
     print(f"corner set        : {result['corner_set']}")
@@ -272,7 +241,11 @@ def main(argv: list[str] | None = None) -> int:
     print(f"MiM PDK subckts    : {result['remediation']['mim_caps_native_pdk_subckt']} "
           f"x {result['remediation']['mim_subckt']}")
     print("RESULT            :", "PASS" if ok else "FAIL")
-    return 0 if ok else 1
+    return ok
+
+
+def main(argv: list[str] | None = None) -> int:
+    return G.dc_verify_main(__doc__, verify, _report, argv)
 
 
 if __name__ == "__main__":

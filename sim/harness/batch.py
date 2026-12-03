@@ -160,18 +160,6 @@ def _replace_scalar_names(expr: str, names: dict[str, str]) -> str:
     return _EXPR_NAME_RE.sub(lambda m: names.get(m[0].lower(), m[0]), expr)
 
 
-def runner_expr(expr: str, aliased_names, value_names: dict[str, str] | None = None) -> str:
-    """Rewrite scalar ``m_<sibling>`` references to their emitted klt names.
-
-    The local runner exposes a manifest measurement as ``m_<name>``.
-    A direct alias reads the existing result in ``value_names``. Other known
-    siblings use their own names. Unknown references retain their spelling.
-    """
-    value_names = value_names or {}
-    aliases = {f"m_{n.lower()}": value_names.get(n, n) for n in aliased_names}
-    return _replace_scalar_names(expr, aliases)
-
-
 def param_expressible(expr: str, meas_names: set[str]) -> bool:
     """Can ``expr`` be a ``.meas <type> NAME param='expr'`` card?
 

@@ -668,8 +668,11 @@ if [[ -z "$FRESH_REASON" && -n "$MARKER_SHA" && "$VERDICT_TOKEN" == changes-requ
     IFS=$'\t' read -r LABEL_ACTOR LABEL_AT LABEL_MOVED <<<"$LABEL_EVT"
     # Both logins must be known and different (case-insensitive); a missing marker
     # author is insufficient evidence and falls through to the exact-head result.
+    # Logins are lower-cased with tr, not `${x,,}`: that is bash 4.0+ only and a
+    # `bad substitution` under stock macOS /bin/bash 3.2 (#7749).
     if [[ -n "$LABEL_ACTOR" && -n "$LABEL_AT" && "$LABEL_MOVED" == 0 && -n "$MARKER_AT" && "$LABEL_AT" > "$MARKER_AT" \
-          && -n "$MARKER_AUTHOR" && "${LABEL_ACTOR,,}" != "${MARKER_AUTHOR,,}" ]]; then
+          && -n "$MARKER_AUTHOR" \
+          && "$(printf '%s' "$LABEL_ACTOR" | tr '[:upper:]' '[:lower:]')" != "$(printf '%s' "$MARKER_AUTHOR" | tr '[:upper:]' '[:lower:]')" ]]; then
       # Trust is the daemon's predicate (#9548), fed a one-item listing. A
       # timeline event carries no author_association, so a repo insider is
       # proved by write+ permission on the repo.

@@ -79,7 +79,6 @@ import re
 import subprocess
 import sys
 import tempfile
-import time
 from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -89,7 +88,7 @@ sys.path.insert(0, os.path.join(REPO_ROOT, "design", "sar-logic", "flow"))
 
 import gate_netlist_to_spice as g  # noqa: E402
 import klt_env  # noqa: E402
-from klt_env import author_line, write_record_text  # noqa: E402
+from klt_env import author_line, timestamp_line, write_record_text  # noqa: E402
 
 MACRO_DIR = "layout/adc-top/sar_ctrl"
 GDS = f"{MACRO_DIR}/sar_ctrl.gds"
@@ -286,9 +285,7 @@ def gatelevel_compare(klt: str, pdk: dict, wd: str, rel: str, name: str, gds: st
 
 
 def execute(wd: str) -> dict:
-    klt = klt_env.find_klt()
-    pin = klt_env.load_manifest(os.path.join(REPO_ROOT, "layout", "toolchain.json"))
-    klt_env.check_klt_capabilities(klt, pin)
+    klt, _pin = klt_env.require_klt()
     pdk = klt_env.resolve_pdk(klt)
     pdk_spice = os.path.join(pdk["assets"]["libs_ref"], LIBRARY, "spice", f"{LIBRARY}.spice")
     if not os.path.isfile(pdk_spice):
@@ -491,7 +488,7 @@ def write_record(
              f"`cd layout/lvs/sar_ctrl/reports/{rec_id} && klt lvs --check committed.lvs.json` (relative paths "
              "resolve against the current directory).")
     L.append("")
-    L.append(f"- **Timestamp** — {time.strftime('%Y-%m-%dT%H:%M:%S%z')}")
+    L.append(timestamp_line())
     L.append(author_line(issue))
     L.append("")
     path = os.path.join(RECORDS_DIR, f"{rec_id}.md")

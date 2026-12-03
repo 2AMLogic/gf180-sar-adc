@@ -61,12 +61,9 @@ message rather than fabricating a result.
 
 from __future__ import annotations
 
-import argparse
-import json
 import re
 import struct
 import sys
-import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -133,8 +130,8 @@ def _rail_to_plates(nl: R.Netlist, bottom_plates: set[str]) -> dict[str, set[str
     for card in nl.cards:
         if not R._is_mos(card):
             continue
-        d, g, s, _b = R._mos_terminals(card)
-        chan = [d, s]
+        d, _g, s, _b = R._mos_terminals(card)
+        chan = [R._hub(d), R._hub(s)]
         touched = [n for n in chan if n in bottom_plates]
         if len(touched) != 1:
             continue
@@ -221,51 +218,43 @@ def verify(corner_set: str, top: str = "ADC_TOP") -> dict:
     plates_p = sorted(rail_plates.get("pinp", set()))
     plates_n = sorted(rail_plates.get("pinn", set()))
 
-    with tempfile.TemporaryDirectory() as td:
-        work = Path(td)
-        core_path = work / f"{top.lower()}.raw_core.spice"
-        core_path.write_text(src.read_text())
+    # Nominal-corner probe: every weighted cell's bottom plate must
+    # track its side's driven pin -- checked once (not per PVT point;
+    # this is a connectivity claim, not a corner-dependent one, and the
+    # binary-rawfile round trip per point would multiply runtime for no
+    # new information).
+    probe_result: dict = {}
 
-        corners = C.resolve_corners([corner_set])
-        temps = C.DEFAULT_TEMPERATURES_C
-        supplies = C.supply_points()
-        grid = C.build_grid(corners, temps, supplies)
+    def _probe_first_point(index: int, pt: C.PvtPoint, ok: bool, work: Path) -> None:
+        if index == 0 and ok:
+            values = _read_raw_node_values(work / "probe.raw")
+            probe_p = {net: _match_by_dollar_id(values, net) for net in plates_p}
+            probe_n = {net: _match_by_dollar_id(values, net) for net in plates_n}
+            probe_result.update({
+                "corner_id": pt.corner_id,
+                "pinp_driven_v": PINP_BIAS,
+                "pinn_driven_v": PINN_BIAS,
+                "bottom_plates_p": probe_p,
+                "bottom_plates_n": probe_n,
+                "p_side_all_within_tolerance": all(
+                    v is not None and abs(v - PINP_BIAS) <= TRACK_TOL_V
+                    for v in probe_p.values()
+                ) and len(probe_p) == len(plates_p) > 0,
+                "n_side_all_within_tolerance": all(
+                    v is not None and abs(v - PINN_BIAS) <= TRACK_TOL_V
+                    for v in probe_n.values()
+                ) and len(probe_n) == len(plates_n) > 0,
+            })
 
-        points = []
-        all_ok = True
-        # Nominal-corner probe: every weighted cell's bottom plate must
-        # track its side's driven pin -- checked once (not per PVT point;
-        # this is a connectivity claim, not a corner-dependent one, and the
-        # binary-rawfile round trip per point would multiply runtime for no
-        # new information).
-        probe_result: dict = {}
-        for index, pt in enumerate(grid):
-            raw_name = "probe.raw" if index == 0 else None
-            deck = compose_dc_deck(core_path, nl.pins, pdk, pt.corner,
-                                   pt.temp_c, pt.vdd, top, raw_name)
-            ok, isup, _log = G.run_op(deck, work, pt.corner_id)
-            all_ok = all_ok and ok
-            points.append({"corner_id": pt.corner_id, "converged": ok,
-                           "isupply_a": None if isup != isup else isup})
-            if index == 0 and ok:
-                values = _read_raw_node_values(work / "probe.raw")
-                probe_p = {net: _match_by_dollar_id(values, net) for net in plates_p}
-                probe_n = {net: _match_by_dollar_id(values, net) for net in plates_n}
-                probe_result = {
-                    "corner_id": pt.corner_id,
-                    "pinp_driven_v": PINP_BIAS,
-                    "pinn_driven_v": PINN_BIAS,
-                    "bottom_plates_p": probe_p,
-                    "bottom_plates_n": probe_n,
-                    "p_side_all_within_tolerance": all(
-                        v is not None and abs(v - PINP_BIAS) <= TRACK_TOL_V
-                        for v in probe_p.values()
-                    ) and len(probe_p) == len(plates_p) > 0,
-                    "n_side_all_within_tolerance": all(
-                        v is not None and abs(v - PINN_BIAS) <= TRACK_TOL_V
-                        for v in probe_n.values()
-                    ) and len(probe_n) == len(plates_n) > 0,
-                }
+    def _deck(core_path: Path, pt: C.PvtPoint, index: int) -> str:
+        raw_name = "probe.raw" if index == 0 else None
+        return compose_dc_deck(core_path, nl.pins, pdk, pt.corner,
+                               pt.temp_c, pt.vdd, top, raw_name)
+
+    points, all_ok = G.run_dc_op_sweep(
+        src.read_text(), f"{top.lower()}.raw_core.spice", corner_set, _deck,
+        on_point=_probe_first_point,
+    )
 
     reaches_tgate_source = bool(
         probe_result.get("p_side_all_within_tolerance")
@@ -297,25 +286,10 @@ def verify(corner_set: str, top: str = "ADC_TOP") -> dict:
     }
 
 
-def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__,
-                                 formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--corners", default="cdac",
-                    help="corner set from sim/harness/corners.py (default: cdac)")
-    ap.add_argument("--top", default="ADC_TOP", choices=["ADC_TOP", "ADC_BLOCK"],
-                    help="extracted top cell to verify (default: ADC_TOP)")
-    ap.add_argument("--json", help="write the full result JSON here")
-    args = ap.parse_args(argv)
-
-    if not PDK.pdk_available():
-        print("SKIP: no gf180mcu PDK found (see sim/harness/pdk.py). "
-              "This verification needs the PDK to run ngspice.", file=sys.stderr)
-        return 0
-
-    result = verify(args.corners, top=args.top)
-    if args.json:
-        Path(args.json).write_text(json.dumps(result, indent=2) + "\n")
-
+def _report(result: dict) -> bool:
+    """Print this script's summary, `RESULT` line included; return the
+    verdict `gen_extracted_core_tb.dc_verify_main()` turns into the exit
+    code."""
     ok = (result["pin_declared_in_raw_extraction"] and result["all_converged"]
           and result["reaches_fourth_leg_t_gate_source"])
     print(f"top                        : {result['top']}")
@@ -335,7 +309,11 @@ def main(argv: list[str] | None = None) -> int:
               f"{sorted(set(round(v, 6) for v in probe['bottom_plates_n'].values() if v is not None))}")
     print(f"reaches T-gate source      : {result['reaches_fourth_leg_t_gate_source']}")
     print("RESULT                     :", "PASS" if ok else "FAIL")
-    return 0 if ok else 1
+    return ok
+
+
+def main(argv: list[str] | None = None) -> int:
+    return G.dc_verify_main(__doc__, verify, _report, argv)
 
 
 if __name__ == "__main__":

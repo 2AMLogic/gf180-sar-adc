@@ -91,15 +91,12 @@ LAYER_NAMES = {
 #      (the kind a routing channel or an abutted second device would bring)
 #      sits 0.20 um from the gate's contact head instead of >= 0.24 um.
 #
-# `run_drc.py` asserts this exact rule->count mapping against the JSON
-# report and fails the run if it does not match, so a deck change upstream
-# that silently stops catching these cannot pass as a green bring-up.
-# Keep in sync with cells.json.
+# `run_drc.py` asserts the report's rule->count mapping against `cells.json`
+# (beside this script) -- the sole source of the expected counts, never
+# restated here -- and fails the run if it does not match, so a deck change
+# upstream that silently stops catching these cannot pass as a green
+# bring-up.
 # ---------------------------------------------------------------------------
-SEEDED_VIOLATIONS = {
-    "contact.space.1": 1,
-    "poly2.space.1": 1,
-}
 
 
 def build() -> kdb.Layout:

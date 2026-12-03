@@ -30,6 +30,19 @@ The detector tests pin the detector itself against both measured shapes --
 the inline expression that slipped through, and the delegating wrapper that
 must keep passing -- so the scan above cannot pass vacuously.
 
+The `sim/` side (issue #1180): the same net over the three `sim/` modules
+that stamp `*_sha256` fields into evidence records and had re-grown a local
+`hashlib.sha256(<bytes>).hexdigest()` copy each -- `sim/tools/
+yield_evidence.py`, `sim/adc-offset-mc/testbench/record_writer.py` and
+`sim/vdd-switching-event/testbench/make_record.py`. Deliberately a named
+module list, not a tree scan: `sim/harness/evidence_store.py` returns
+`(digest, size)`, `sim/harness/batch.py` hashes text rather than a file,
+and the tests and the dated `investigations/` scripts are legitimately
+their own `hashlib` users. Each listed module is also held to the positive
+half -- it must take `sha256` from `klt_env` -- so a module that dropped
+`hashlib` for some other digest library would not pass by process of
+elimination.
+
 No PDK, no `klt`, no ngspice needed:
 
     python3 -m unittest discover -s sim/tests -t sim/tests -v
@@ -37,6 +50,7 @@ No PDK, no `klt`, no ngspice needed:
 
 from __future__ import annotations
 
+import argparse
 import ast
 import hashlib
 import io
@@ -62,6 +76,16 @@ LAYOUT_DIR = REPO / "layout"
 KLT_ENV = LAYOUT_DIR / "klt_env.py"
 RUN_EXTRACT_PARASITICS = (
     LAYOUT_DIR / "adc-top" / "parasitics" / "run_extract_parasitics.py"
+)
+
+#: The `sim/` modules that stamp `*_sha256` fields into evidence records and
+#: so must take the file hasher from `layout/klt_env.py` (issue #1180). A
+#: named list on purpose -- see the module docstring for why this is not a
+#: tree scan the way the `layout/` net above is.
+SIM_EVIDENCE_MODULES = (
+    REPO / "sim" / "tools" / "yield_evidence.py",
+    REPO / "sim" / "adc-offset-mc" / "testbench" / "record_writer.py",
+    REPO / "sim" / "vdd-switching-event" / "testbench" / "make_record.py",
 )
 
 
@@ -92,6 +116,24 @@ def _hashlib_uses(tree: ast.AST) -> list[tuple[int, str]]:
         ):
             uses.append((node.lineno, f"hashlib.{node.attr}"))
     return uses
+
+
+def _takes_sha256_from_klt_env(tree: ast.AST) -> bool:
+    """Whether a module binds its file hasher to `klt_env`'s: either
+    `from klt_env import sha256` (under any alias) or `klt_env.sha256(...)`
+    off an `import klt_env`. The positive half of the `sim/` net."""
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.module == "klt_env":
+            if any(alias.name == "sha256" for alias in node.names):
+                return True
+        elif (
+            isinstance(node, ast.Attribute)
+            and isinstance(node.value, ast.Name)
+            and node.value.id == "klt_env"
+            and node.attr == "sha256"
+        ):
+            return True
+    return False
 
 
 class NoLayoutModuleUsesHashlibDirectlyTests(unittest.TestCase):
@@ -125,6 +167,61 @@ class NoLayoutModuleUsesHashlibDirectlyTests(unittest.TestCase):
         """The exemption is load-bearing: the exempted module is a real
         `hashlib` user, so this scan can never pass by matching nothing."""
         self.assertTrue(_hashlib_uses(ast.parse(KLT_ENV.read_text())))
+
+
+class SimEvidenceModulesDelegateTheirFileHasherTests(unittest.TestCase):
+    r"""The `sim/` half of the same invariant (issue #1180): a `sim/` module
+    that stamps `*_sha256` into a record takes the hasher from `klt_env`.
+
+    Two-sided on purpose. No `hashlib` under any spelling (the mechanism
+    net, so a copy cannot hide behind a new name), AND a binding to
+    `klt_env.sha256` (so the module cannot pass merely by hashing with
+    something else). `sim/harness/evidence_store.py`'s `(digest, size)`
+    helper and `sim/harness/batch.py`'s text hasher are different contracts
+    and are not listed.
+    """
+
+    def test_every_listed_module_exists(self):
+        """A renamed or moved module must fail here, not quietly drop out of
+        the scan below -- an empty scan is a green scan."""
+        missing = [
+            str(p.relative_to(REPO)) for p in SIM_EVIDENCE_MODULES if not p.is_file()
+        ]
+        self.assertEqual(
+            missing, [], f"listed sim/ evidence modules are missing: {missing}"
+        )
+
+    def test_no_listed_module_uses_hashlib_directly(self):
+        offenders: dict[str, list[str]] = {}
+        for path in SIM_EVIDENCE_MODULES:
+            tree = ast.parse(path.read_text(), filename=str(path))
+            uses = [f"line {line}: {what}" for line, what in _hashlib_uses(tree)]
+            if uses:
+                offenders[str(path.relative_to(REPO))] = uses
+        self.assertEqual(
+            offenders,
+            {},
+            "these sim/ modules import or reference hashlib directly: "
+            f"{offenders} -- layout/klt_env.py owns the file hasher; import "
+            "`sha256` from it instead (issue #1180: the digest an evidence "
+            "record stamps must come from the audited shared implementation).",
+        )
+
+    def test_every_listed_module_takes_sha256_from_klt_env(self):
+        not_delegating = [
+            str(path.relative_to(REPO))
+            for path in SIM_EVIDENCE_MODULES
+            if not _takes_sha256_from_klt_env(
+                ast.parse(path.read_text(), filename=str(path))
+            )
+        ]
+        self.assertEqual(
+            not_delegating,
+            [],
+            "these sim/ modules stamp digests without binding to klt_env.sha256: "
+            f"{not_delegating} -- import `sha256` from layout/klt_env.py "
+            "(issue #1180: one file hasher, one implementation).",
+        )
 
 
 class HashlibNetDetectorTests(unittest.TestCase):
@@ -185,6 +282,26 @@ class HashlibNetDetectorTests(unittest.TestCase):
             "    ).stdout.strip()\n"
         )
         self.assertEqual(_hashlib_uses(ast.parse(git_sha)), [])
+
+    def test_delegation_detector_accepts_both_spellings(self):
+        # `sim/tools/yield_evidence.py` and `make_record.py` bind the name
+        # directly; a module that keeps its own wrapper (`signoff/
+        # run_signoff.py`'s prefixing `sha256`) reaches it off the module.
+        from_import = "from klt_env import sha256\nprint(sha256('x'))\n"
+        aliased = "from klt_env import sha256 as digest\nprint(digest('x'))\n"
+        via_module = "import klt_env\nprint(klt_env.sha256('x'))\n"
+        for spelling in (from_import, aliased, via_module):
+            with self.subTest(spelling=spelling.splitlines()[0]):
+                self.assertTrue(_takes_sha256_from_klt_env(ast.parse(spelling)))
+
+    def test_delegation_detector_rejects_other_klt_env_imports_and_hashlib(self):
+        # Binding `git` from klt_env is not binding the hasher; a bare
+        # `hashlib` copy -- the exact shape #1180 removed -- must not pass.
+        other_helper = "from klt_env import git, record_id\nprint(git('.'))\n"
+        local_copy = "import hashlib\nprint(hashlib.sha256(b'').hexdigest())\n"
+        for spelling in (other_helper, local_copy):
+            with self.subTest(spelling=spelling.splitlines()[0]):
+                self.assertFalse(_takes_sha256_from_klt_env(ast.parse(spelling)))
 
 
 class RunExtractParasiticsDelegationTests(unittest.TestCase):
@@ -283,6 +400,8 @@ class RunExtractParasiticsDelegationTests(unittest.TestCase):
         ke = self.klt_env
         self.assertFalse(hasattr(mod, "_git_sha"))
         self.assertFalse(hasattr(mod, "_load_manifest"))
+        self.assertFalse(hasattr(mod, "_require_klt"))
+        self.assertFalse(hasattr(mod, "toolchain_pin"))
         for attr in (
             "EXIT_OK",
             "EXIT_TOOLING",
@@ -290,6 +409,7 @@ class RunExtractParasiticsDelegationTests(unittest.TestCase):
             "git",
             "load_manifest",
             "record_id",
+            "require_klt",
             "reserve_record_slot",
             "write_record_text",
         ):
@@ -334,7 +454,14 @@ class RunExtractParasiticsDelegationTests(unittest.TestCase):
                         REPORTS_DIR=str(fx["reports_dir"]),
                         RECORDS_DIR=str(fx["records_dir"]),
                     ),
-                    mock.patch.object(mod, "_require_klt", return_value="/bin/klt"),
+                    mock.patch.object(
+                        mod,
+                        "require_klt",
+                        return_value=(
+                            "/bin/klt",
+                            {"klt_last_verified_commit": "abc1234"},
+                        ),
+                    ),
                     mock.patch.object(mod, "resolve_pdk", return_value=fx["pdk"]),
                     mock.patch.object(mod, "record_id", return_value=rec_id),
                     mock.patch.object(
@@ -367,7 +494,11 @@ class RunExtractParasiticsDelegationTests(unittest.TestCase):
             bad_manifest.write_text("{not valid json", encoding="utf-8")
             with (
                 mock.patch.object(mod, "MANIFEST_PATH", str(bad_manifest)),
-                mock.patch.object(mod, "_require_klt", return_value="/bin/klt"),
+                mock.patch.object(
+                    mod,
+                    "require_klt",
+                    return_value=("/bin/klt", {"klt_last_verified_commit": "abc1234"}),
+                ),
                 redirect_stderr(io.StringIO()),
             ):
                 self.assertEqual(mod.run(check_only=True), self.klt_env.EXIT_TOOLING)
@@ -389,7 +520,11 @@ class RunExtractParasiticsDelegationTests(unittest.TestCase):
                     REPORTS_DIR=str(fx["reports_dir"]),
                     RECORDS_DIR=str(fx["records_dir"]),
                 ),
-                mock.patch.object(mod, "_require_klt", return_value="/bin/klt"),
+                mock.patch.object(
+                    mod,
+                    "require_klt",
+                    return_value=("/bin/klt", {"klt_last_verified_commit": "abc1234"}),
+                ),
                 mock.patch.object(mod, "resolve_pdk", return_value=fx["pdk"]),
                 mock.patch.object(mod, "record_id", return_value=rec_id),
                 mock.patch.object(mod, "git", return_value=full_sha),
@@ -407,6 +542,7 @@ class RunExtractParasiticsDelegationTests(unittest.TestCase):
             self.assertTrue((report_dir / "toolchain.json").is_file())
             rec_text = (fx["records_dir"] / f"{rec_id}.md").read_text(encoding="utf-8")
             self.assertTrue(rec_text.endswith("\n"))
+            self.assertIn("pin `abc1234`;", rec_text)
             self.assertIn(f"- **Repo git sha**: `{full_sha}`", rec_text)
             self.assertIn("--pdk gf180mcuD --pdk-root /pdk", rec_text)
             self.assertIn("| `adc_tgate` | `vdd` x1 | `vsubs` x1 | 0 | 0 |", rec_text)
@@ -495,13 +631,13 @@ class SignoffRunnerTests(unittest.TestCase):
                 )
 
     def test_version_from_stderr_reaches_drc_and_lvs_records(self):
+        pin = {"klt_required_commands": ["drc"]}
         for name in ("drc", "lvs"):
             runner = self.runners[name]
             with (
                 self.subTest(runner=name),
                 mock.patch.object(sys, "argv", [name]),
-                mock.patch.object(runner, "find_klt", return_value="klt"),
-                mock.patch.object(runner, "check_klt_capabilities"),
+                mock.patch.object(runner, "require_klt", return_value=("klt", pin)),
                 mock.patch(
                     "subprocess.run",
                     return_value=subprocess.CompletedProcess(
@@ -517,13 +653,18 @@ class SignoffRunnerTests(unittest.TestCase):
                 launch.assert_called_once_with(
                     ["klt", "--version"], capture_output=True, text=True
                 )
-                self.assertEqual(record.call_args.args[-1], "klt 1.2.3")
+                self.assertEqual(
+                    record.call_args.args, ("klt", pin, runner.REPO_ROOT, "klt 1.2.3")
+                )
 
     def test_erc_and_power_build_their_toolchain_only_when_minting(self):
         """The pinned-build provenance dict (#1129) is built from exactly the
         runner's resolved inputs, and not at all under `--check`: it launches
-        two `git` processes a run that writes no record has no use for."""
+        two `git` processes a run that writes no record has no use for. The
+        `--check` guard lives in `klt_env.prepare_report_run` (issue #1211),
+        so it is that module's name the runners resolve at runtime."""
         identity = {"git_commit": "abc1234", "version": "1.2.3"}
+        klt_env = sys.modules["klt_env"]
         for name in ("erc", "power"):
             runner = self.runners[name]
             for argv in ([], ["--check"]):
@@ -535,7 +676,7 @@ class SignoffRunnerTests(unittest.TestCase):
                         return_value=("/nonexistent/klt", identity),
                     ),
                     mock.patch.object(
-                        runner, "pinned_toolchain_record", side_effect=StopIteration
+                        klt_env, "pinned_toolchain_record", side_effect=StopIteration
                     ) as record,
                     mock.patch.object(
                         runner, "run_case", side_effect=RuntimeError("case loop")
@@ -560,8 +701,37 @@ class SignoffRunnerTests(unittest.TestCase):
                         )
                         self.assertEqual(
                             record.call_args.kwargs,
-                            {"include_git_tag": True} if name == "power" else {},
+                            {"include_git_tag": name == "power"},
                         )
+
+    def test_erc_and_power_verify_still_walk_every_committed_case(self):
+        """`verify()` keeps its `[ok]`/`[FAIL]` bytes after delegating the loop
+        (issue #1211): the layout line, power's budget-record line, and one
+        line per manifest case, all `[ok]` against the committed reports --
+        the stdlib-only check CI runs as `--verify`."""
+        for name, extra_ok in (("erc", 0), ("power", 1)):
+            runner = self.runners[name]
+            manifest = runner.load_manifest(runner.CASES)
+            out, err = io.StringIO(), io.StringIO()
+            with self.subTest(runner=name):
+                with redirect_stdout(out), redirect_stderr(err):
+                    self.assertEqual(runner.verify(manifest, None), runner.EXIT_OK)
+                self.assertEqual(err.getvalue(), "")
+                lines = out.getvalue().splitlines()
+                self.assertRegex(
+                    lines[0],
+                    r"^verifying committed reports in reports/\S+ \(no klt needed\)$",
+                )
+                self.assertEqual(
+                    lines[1], f"  [ok] {manifest['layout']} sha256 matches cases.json"
+                )
+                self.assertEqual(
+                    sum(line.startswith("  [ok] ") for line in lines),
+                    1 + extra_ok + len(manifest["cases"]),
+                )
+                for case in manifest["cases"]:
+                    self.assertIn(f"  [ok] {case['name']}", lines)
+                self.assertNotIn("[FAIL]", out.getvalue())
 
 
 class ToolchainRecordTests(unittest.TestCase):
@@ -827,6 +997,526 @@ class WriteCaseReportsTests(unittest.TestCase):
                             self.assertEqual(
                                 path.read_bytes(), (committed / path.name).read_bytes()
                             )
+
+
+class RequireKltTests(unittest.TestCase):
+    """`klt_env.require_klt` is the one capability-checked `klt` bootstrap
+    shared by the four `layout/toolchain.json` runners (issue #1203)."""
+
+    @classmethod
+    def setUpClass(cls):
+        if str(LAYOUT_DIR) not in sys.path:
+            sys.path.insert(0, str(LAYOUT_DIR))
+        cls.mod = load_module("klt_env_require_klt", KLT_ENV)
+
+    def test_happy_path_loads_pin_checks_capabilities_and_returns_both(self):
+        pin_doc = {
+            "klt_last_verified_commit": "deadbeef",
+            "klt_required_commands": ["drc", "extract"],
+            "klt_install": "klayout-tools==0.6.0",
+        }
+        with tempfile.TemporaryDirectory() as td:
+            pin_path = Path(td) / "toolchain.json"
+            pin_path.write_text(json.dumps(pin_doc), encoding="utf-8")
+            help_text = "positional arguments:\n  drc         run drc\n  extract     run extract\n"
+            with (
+                mock.patch.object(self.mod.shutil, "which", return_value="/bin/klt"),
+                mock.patch(
+                    "subprocess.run",
+                    return_value=subprocess.CompletedProcess(
+                        ["/bin/klt", "--help"], 0, help_text, ""
+                    ),
+                ) as probe,
+            ):
+                klt, loaded = self.mod.require_klt(str(pin_path))
+            self.assertEqual(klt, "/bin/klt")
+            self.assertEqual(loaded, pin_doc)
+            probe.assert_called_once_with(
+                ["/bin/klt", "--help"], capture_output=True, text=True
+            )
+
+    def test_default_pin_path_uses_toolchain_pin_loader(self):
+        pin_doc = {"klt_required_commands": []}
+        with (
+            mock.patch.object(
+                self.mod.toolchain_pin, "load_toolchain_pin", return_value=pin_doc
+            ) as loader,
+            mock.patch.object(self.mod, "find_klt", return_value="/bin/klt"),
+            mock.patch.object(self.mod, "check_klt_capabilities") as check,
+        ):
+            klt, loaded = self.mod.require_klt()
+        loader.assert_called_once_with()
+        check.assert_called_once_with("/bin/klt", pin_doc)
+        self.assertEqual((klt, loaded), ("/bin/klt", pin_doc))
+
+    def test_missing_or_corrupt_toolchain_json_raises_tooling_error(self):
+        with tempfile.TemporaryDirectory() as td:
+            missing = Path(td) / "absent.json"
+            corrupt = Path(td) / "corrupt.json"
+            corrupt.write_text("{not valid json", encoding="utf-8")
+            for label, bad_path in (("missing", missing), ("corrupt", corrupt)):
+                with self.subTest(case=label):
+                    with self.assertRaises(self.mod.ToolingError) as ctx:
+                        self.mod.require_klt(str(bad_path))
+                    self.assertIn(str(bad_path), str(ctx.exception))
+
+    def test_missing_klt_and_missing_capability_raise_tooling_error(self):
+        pin_doc = {
+            "klt_required_commands": ["drc", "lvs"],
+            "klt_install": "klayout-tools==0.6.0",
+        }
+        with tempfile.TemporaryDirectory() as td:
+            pin_path = Path(td) / "toolchain.json"
+            pin_path.write_text(json.dumps(pin_doc), encoding="utf-8")
+
+            with mock.patch.object(self.mod.shutil, "which", return_value=None):
+                with self.assertRaises(self.mod.ToolingError) as ctx:
+                    self.mod.require_klt(str(pin_path))
+                self.assertIn("not found on PATH", str(ctx.exception))
+
+            with (
+                mock.patch.object(self.mod.shutil, "which", return_value="/bin/klt"),
+                mock.patch(
+                    "subprocess.run",
+                    return_value=subprocess.CompletedProcess(
+                        ["/bin/klt", "--help"],
+                        0,
+                        "positional arguments:\n  drc         run drc\n",
+                        "",
+                    ),
+                ),
+            ):
+                with self.assertRaises(self.mod.ToolingError) as ctx:
+                    self.mod.require_klt(str(pin_path))
+                self.assertIn("lvs", str(ctx.exception))
+
+    def test_all_four_runners_turn_pin_load_failures_into_exit_tooling(self):
+        drc = load_module("drc_pin_err", LAYOUT_DIR / "drc" / "run_drc.py")
+        lvs = load_module("lvs_pin_err", LAYOUT_DIR / "lvs" / "run_lvs.py")
+        para = load_module("para_pin_err", RUN_EXTRACT_PARASITICS)
+        sar = load_module("sar_pin_err", LAYOUT_DIR / "lvs" / "run_sar_ctrl_lvs.py")
+        klt_env_mod = sys.modules["klt_env"]
+
+        for exc in (
+            FileNotFoundError("missing layout/toolchain.json"),
+            json.JSONDecodeError("bad json", "{", 1),
+        ):
+            with (
+                self.subTest(exc=type(exc).__name__),
+                mock.patch.object(
+                    klt_env_mod.toolchain_pin, "load_toolchain_pin", side_effect=exc
+                ),
+            ):
+                for label, argv, call in (
+                    ("drc", ["run_drc.py", "--check"], drc.main),
+                    ("lvs", ["run_lvs.py", "--check"], lvs.main),
+                    ("lvs-regen-manifest", ["run_lvs.py", "--regen-manifest"], lvs.main),
+                    ("para-check", ["run_extract_parasitics.py", "--check"], para.main),
+                    (
+                        "para-regen-manifest",
+                        ["run_extract_parasitics.py", "--regen-manifest"],
+                        para.main,
+                    ),
+                    ("sar-ctrl", ["run_sar_ctrl_lvs.py", "--check"], sar.main),
+                ):
+                    err = io.StringIO()
+                    with (
+                        self.subTest(runner=label),
+                        mock.patch.object(sys, "argv", argv),
+                        redirect_stderr(err),
+                    ):
+                        self.assertEqual(call(), klt_env_mod.EXIT_TOOLING)
+                    self.assertTrue(err.getvalue().strip())
+
+
+class LayoutRunnerKltBootstrapTests(unittest.TestCase):
+    """AST guard (issue #1203): the four `layout/toolchain.json` runners
+    delegate capability-checked `klt` bootstrap to `klt_env.require_klt` and
+    `--verify-generators` to `klt_env.run_verify_generators`."""
+
+    TOOLCHAIN_RUNNERS = (
+        (LAYOUT_DIR / "drc" / "run_drc.py", 1, True),
+        (LAYOUT_DIR / "lvs" / "run_lvs.py", 2, True),
+        (RUN_EXTRACT_PARASITICS, 2, False),
+        (LAYOUT_DIR / "lvs" / "run_sar_ctrl_lvs.py", 1, False),
+    )
+
+    @staticmethod
+    def _called_names(tree: ast.AST) -> list[str]:
+        names: list[str] = []
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call):
+                if isinstance(node.func, ast.Name):
+                    names.append(node.func.id)
+                elif isinstance(node.func, ast.Attribute):
+                    names.append(node.func.attr)
+        return names
+
+    @staticmethod
+    def _imported_names(tree: ast.AST) -> set[str]:
+        imported: set[str] = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    imported.add(alias.name)
+            elif isinstance(node, ast.ImportFrom):
+                if node.module:
+                    imported.add(node.module)
+                for alias in node.names:
+                    imported.add(alias.name)
+        return imported
+
+    def test_four_runners_delegate_bootstrap_and_verify_generators(self):
+        for path, expected_require_calls, has_verify_generators in self.TOOLCHAIN_RUNNERS:
+            rel = str(path.relative_to(REPO))
+            tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+            calls = self._called_names(tree)
+            imports = self._imported_names(tree)
+            defs = {
+                node.name
+                for node in ast.walk(tree)
+                if isinstance(node, ast.FunctionDef)
+            }
+            with self.subTest(runner=rel):
+                self.assertEqual(
+                    calls.count("require_klt"),
+                    expected_require_calls,
+                    f"{rel}: expected {expected_require_calls} require_klt() call(s)",
+                )
+                self.assertNotIn("_require_klt", defs, rel)
+                for forbidden in (
+                    "toolchain_pin",
+                    "load_toolchain_pin",
+                    "find_klt",
+                    "check_klt_capabilities",
+                    "control_cells",
+                    "verify_generators",
+                ):
+                    self.assertNotIn(forbidden, imports, f"{rel} still imports {forbidden}")
+                    self.assertNotIn(forbidden, calls, f"{rel} still calls {forbidden}")
+                if has_verify_generators:
+                    self.assertIn("run_verify_generators", imports, rel)
+                    self.assertEqual(calls.count("run_verify_generators"), 1, rel)
+
+
+class VerifyLayoutDigestTests(unittest.TestCase):
+    """`klt_env.verify_layout_digest` is the one pre-run layout-digest gate
+    of the two `cases.json` report runners (issue #1211): `main()` refuses to
+    mint a record against geometry `cases.json` no longer describes."""
+
+    @classmethod
+    def setUpClass(cls):
+        if str(LAYOUT_DIR) not in sys.path:
+            sys.path.insert(0, str(LAYOUT_DIR))
+        cls.mod = load_module("klt_env_verify_layout_digest", KLT_ENV)
+
+    def test_matching_digest_is_returned(self):
+        with tempfile.TemporaryDirectory() as td:
+            gds = Path(td) / "layout" / "top.gds"
+            gds.parent.mkdir()
+            gds.write_bytes(b"gds bytes")
+            digest = hashlib.sha256(b"gds bytes").hexdigest()
+            manifest = {"layout": "layout/top.gds", "layout_sha256": digest}
+            self.assertEqual(self.mod.verify_layout_digest(manifest, td), digest)
+
+    def test_moved_geometry_is_a_tooling_error_naming_what_is_at_stake(self):
+        digest = hashlib.sha256(b"moved").hexdigest()
+        zeros = "0" * 64
+        manifest = {"layout": "layout/top.gds", "layout_sha256": zeros}
+        for noun in ("report", "droop verdict"):
+            with self.subTest(verdict_noun=noun), tempfile.TemporaryDirectory() as td:
+                gds = Path(td) / "layout" / "top.gds"
+                gds.parent.mkdir()
+                gds.write_bytes(b"moved")
+                kwargs = {} if noun == "report" else {"verdict_noun": noun}
+                with self.assertRaises(self.mod.ToolingError) as ctx:
+                    self.mod.verify_layout_digest(manifest, td, **kwargs)
+                self.assertEqual(
+                    str(ctx.exception),
+                    f"layout/top.gds sha256 {digest} != cases.json {zeros}. "
+                    "The geometry moved; update cases.json deliberately and mint "
+                    "a new record -- do not leave a "
+                    f"{noun} describing a GDS this repo no longer holds.",
+                )
+
+
+class VerifyCommittedReportsTests(unittest.TestCase):
+    """`klt_env.verify_committed_reports` is the one `--verify` loop of the
+    two `cases.json` report runners (issue #1211): banner, layout digest,
+    optional pre-checks, one `[ok]`/`[FAIL]` line per case, then the count on
+    stderr and the exit code. The runner-specific half -- asserting one
+    committed report -- is the callback; these tests drive it with a fake."""
+
+    LAYOUT_OK = "  [ok] layout/top.gds sha256 matches cases.json\n"
+
+    @classmethod
+    def setUpClass(cls):
+        if str(LAYOUT_DIR) not in sys.path:
+            sys.path.insert(0, str(LAYOUT_DIR))
+        cls.mod = load_module("klt_env_verify_committed_reports", KLT_ENV)
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        (self.root / "layout").mkdir()
+        (self.root / "layout" / "top.gds").write_bytes(b"gds bytes")
+        self.digest = hashlib.sha256(b"gds bytes").hexdigest()
+        self.manifest = {
+            "layout": "layout/top.gds",
+            "layout_sha256": self.digest,
+            "cases": [{"name": "a"}, {"name": "b"}],
+        }
+        self.out, self.err = io.StringIO(), io.StringIO()
+
+    def _banner(self, rec_id):
+        return f"verifying committed reports in reports/{rec_id} (no klt needed)\n"
+
+    def _verify(self, check, rec_id="rec-1", **overrides):
+        kwargs = {
+            "reports_dir": str(self.root / "reports"),
+            "repo_root": str(self.root),
+            "runner_rel": "layout/x/run_x.py",
+            "check_committed_case": check,
+            "ok_message": "\nx reports still hold",
+        }
+        kwargs.update(overrides)
+        with redirect_stdout(self.out), redirect_stderr(self.err):
+            return self.mod.verify_committed_reports(self.manifest, rec_id, **kwargs)
+
+    def test_happy_path_prints_banner_digest_and_one_ok_line_per_case(self):
+        seen = []
+
+        def check(case, report_dir):
+            seen.append((case["name"], report_dir))
+            return []
+
+        self.assertEqual(self._verify(check), self.mod.EXIT_OK)
+        report_dir = str(self.root / "reports" / "rec-1")
+        self.assertEqual(seen, [("a", report_dir), ("b", report_dir)])
+        self.assertEqual(
+            self.out.getvalue(),
+            self._banner("rec-1") + self.LAYOUT_OK + "  [ok] a\n  [ok] b\n"
+            "\nx reports still hold\n",
+        )
+        self.assertEqual(self.err.getvalue(), "")
+
+    def test_moved_geometry_is_a_failure_naming_the_runner_to_re_run(self):
+        self.manifest["layout_sha256"] = "0" * 64
+        snapshots, checked = [], []
+        expected = (
+            f"layout/top.gds: sha256 {self.digest} != cases.json {'0' * 64} "
+            "-- re-run layout/x/run_x.py"
+        )
+
+        def check(case, report_dir):
+            checked.append(case["name"])
+            return []
+
+        def pre_checks(failures):
+            snapshots.append(list(failures))
+
+        self.assertEqual(self._verify(check, pre_checks=pre_checks), self.mod.EXIT_MISMATCH)
+        self.assertEqual(snapshots, [[expected]])
+        self.assertEqual(checked, ["a", "b"])
+        self.assertEqual(self.out.getvalue(), self._banner("rec-1") + "  [ok] a\n  [ok] b\n")
+        self.assertEqual(self.err.getvalue(), "\n1 failure(s)\n")
+
+    def test_pre_check_failures_count_toward_the_exit_code(self):
+        checked = []
+
+        def pre_checks(failures):
+            failures.append("budget record spec/x.md does not exist")
+
+        def check(case, report_dir):
+            checked.append(case["name"])
+            return []
+
+        self.assertEqual(self._verify(check, pre_checks=pre_checks), self.mod.EXIT_MISMATCH)
+        self.assertEqual(checked, ["a", "b"])
+        self.assertEqual(
+            self.out.getvalue(),
+            self._banner("rec-1") + self.LAYOUT_OK + "  [ok] a\n  [ok] b\n",
+        )
+        self.assertEqual(self.err.getvalue(), "\n1 failure(s)\n")
+
+    def test_a_missing_committed_report_is_counted_but_gets_no_banner(self):
+        def check(case, report_dir):
+            if case["name"] == "a":
+                return f"a: no committed report at {report_dir}/a.x.json"
+            return []
+
+        self.assertEqual(self._verify(check), self.mod.EXIT_MISMATCH)
+        self.assertEqual(
+            self.out.getvalue(), self._banner("rec-1") + self.LAYOUT_OK + "  [ok] b\n"
+        )
+        self.assertEqual(self.err.getvalue(), "\n1 failure(s)\n")
+
+    def test_case_failures_are_bulleted_under_a_fail_banner_and_counted(self):
+        def check(case, report_dir):
+            return ["first", "second"] if case["name"] == "a" else []
+
+        self.assertEqual(self._verify(check), self.mod.EXIT_MISMATCH)
+        self.assertEqual(
+            self.out.getvalue(),
+            self._banner("rec-1") + self.LAYOUT_OK
+            + "  [FAIL] a\n      - first\n      - second\n  [ok] b\n",
+        )
+        self.assertEqual(self.err.getvalue(), "\n2 failure(s)\n")
+
+    def test_record_defaults_to_the_latest_slot(self):
+        with mock.patch.object(self.mod, "latest_record", return_value="rec-latest") as latest:
+            self.assertEqual(self._verify(lambda case, report_dir: [], rec_id=None), self.mod.EXIT_OK)
+        latest.assert_called_once_with(str(self.root / "reports"))
+        self.assertTrue(self.out.getvalue().startswith(self._banner("rec-latest")))
+
+    def test_an_explicit_record_skips_the_latest_slot_lookup(self):
+        with mock.patch.object(
+            self.mod, "latest_record", side_effect=AssertionError("looked up the latest slot")
+        ) as latest:
+            self.assertEqual(
+                self._verify(lambda case, report_dir: [], rec_id="rec-explicit"),
+                self.mod.EXIT_OK,
+            )
+        latest.assert_not_called()
+        self.assertTrue(self.out.getvalue().startswith(self._banner("rec-explicit")))
+
+
+class PrepareReportRunTests(unittest.TestCase):
+    """`klt_env.prepare_report_run` is the one pre-loop bootstrap of the two
+    `cases.json` report runners (issue #1211): pin load, the runner's own
+    `resolve_klt`, the layout-digest gate, the `--check`-guarded provenance
+    record (#1007) and the `layout: ... klt: ...` header."""
+
+    @classmethod
+    def setUpClass(cls):
+        if str(LAYOUT_DIR) not in sys.path:
+            sys.path.insert(0, str(LAYOUT_DIR))
+        cls.mod = load_module("klt_env_prepare_report_run", KLT_ENV)
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        (self.root / "layout").mkdir()
+        (self.root / "layout" / "top.gds").write_bytes(b"gds bytes")
+        self.digest = hashlib.sha256(b"gds bytes").hexdigest()
+        self.pin = {"klt_install": "klayout-tools==0.6.0"}
+        self.pin_path = self.root / "toolchain.json"
+        self.pin_path.write_text(json.dumps(self.pin), encoding="utf-8")
+        self.manifest = {"layout": "layout/top.gds", "layout_sha256": self.digest}
+        self.identity = {"git_commit": "abc1234", "version": "1.2.3"}
+        self.resolved: list = []
+        self.out = io.StringIO()
+
+    def _resolve(self, pin, override):
+        self.resolved.append((pin, override))
+        return "/bin/klt", self.identity
+
+    def _prepare(self, check=False, klt=None, **kwargs):
+        with redirect_stdout(self.out):
+            return self.mod.prepare_report_run(
+                self.manifest,
+                str(self.pin_path),
+                self._resolve,
+                argparse.Namespace(check=check, klt=klt),
+                str(self.root),
+                **kwargs,
+            )
+
+    def test_minting_resolves_the_pinned_build_and_stamps_the_record(self):
+        with mock.patch.object(
+            self.mod, "pinned_toolchain_record", return_value={"stamped": True}
+        ) as record:
+            got = self._prepare(klt="/override/klt", include_git_tag=True)
+        self.assertEqual(self.resolved, [(self.pin, "/override/klt")])
+        record.assert_called_once_with(
+            "/bin/klt", self.pin, self.identity, str(self.root), include_git_tag=True
+        )
+        self.assertEqual(got, ("/bin/klt", self.identity, self.digest, {"stamped": True}))
+        self.assertEqual(self.out.getvalue(), "layout: layout/top.gds   klt: 1.2.3\n")
+
+    def test_the_default_omits_the_git_tag(self):
+        with mock.patch.object(self.mod, "pinned_toolchain_record", return_value={}) as record:
+            self._prepare()
+        self.assertEqual(record.call_args.kwargs, {"include_git_tag": False})
+
+    def test_an_identity_without_a_version_reads_unknown_in_the_header(self):
+        self.identity = {"git_commit": "abc1234"}
+        with mock.patch.object(self.mod, "pinned_toolchain_record", return_value={}):
+            self._prepare()
+        self.assertEqual(self.out.getvalue(), "layout: layout/top.gds   klt: unknown\n")
+
+    def test_check_skips_the_record_but_still_prints_the_header(self):
+        with mock.patch.object(
+            self.mod,
+            "pinned_toolchain_record",
+            side_effect=AssertionError("--check built a record"),
+        ) as record:
+            klt, identity, layout_sha, toolchain = self._prepare(check=True)
+        record.assert_not_called()
+        self.assertEqual((klt, identity, layout_sha), ("/bin/klt", self.identity, self.digest))
+        self.assertIsNone(toolchain)
+        self.assertEqual(self.out.getvalue(), "layout: layout/top.gds   klt: 1.2.3\n")
+
+    def test_moved_geometry_is_a_tooling_error_before_the_record_or_header(self):
+        self.manifest["layout_sha256"] = "0" * 64
+        with (
+            mock.patch.object(self.mod, "pinned_toolchain_record") as record,
+            self.assertRaises(self.mod.ToolingError) as ctx,
+        ):
+            self._prepare(verdict_noun="droop verdict")
+        self.assertEqual(self.resolved, [(self.pin, None)])
+        record.assert_not_called()
+        self.assertEqual(self.out.getvalue(), "")
+        message = str(ctx.exception)
+        self.assertIn(f"layout/top.gds sha256 {self.digest} != cases.json {'0' * 64}", message)
+        self.assertIn("do not leave a droop verdict describing a GDS", message)
+
+
+class ReportRunnerBootstrapTests(unittest.TestCase):
+    """AST guard (issue #1211): the two `cases.json` report runners delegate
+    the `--verify` loop to `klt_env.verify_committed_reports` and the pre-loop
+    bootstrap to `klt_env.prepare_report_run`, and carry no copy of the text
+    those two own."""
+
+    REPORT_RUNNERS = (
+        LAYOUT_DIR / "erc" / "run_erc.py",
+        LAYOUT_DIR / "power" / "run_power.py",
+    )
+
+    def test_both_runners_delegate_verify_and_bootstrap_to_klt_env(self):
+        for path in self.REPORT_RUNNERS:
+            rel = str(path.relative_to(REPO))
+            source = path.read_text(encoding="utf-8")
+            tree = ast.parse(source, filename=str(path))
+            calls = LayoutRunnerKltBootstrapTests._called_names(tree)
+            imports = LayoutRunnerKltBootstrapTests._imported_names(tree)
+            defs = {
+                node.name
+                for node in ast.walk(tree)
+                if isinstance(node, ast.FunctionDef)
+            }
+            with self.subTest(runner=rel):
+                for helper in ("verify_committed_reports", "prepare_report_run"):
+                    self.assertIn(helper, imports, f"{rel} does not import {helper}")
+                    self.assertEqual(
+                        calls.count(helper), 1, f"{rel}: expected exactly one {helper}() call"
+                    )
+                for retired in ("latest_record", "pinned_toolchain_record"):
+                    self.assertNotIn(retired, imports, f"{rel} still imports {retired}")
+                    self.assertNotIn(retired, calls, f"{rel} still calls {retired}")
+                for literal in (
+                    "verifying committed reports in",
+                    "sha256 matches cases.json",
+                    "failure(s)",
+                    "   klt: ",
+                ):
+                    self.assertNotIn(
+                        literal, source, f"{rel} open-codes {literal!r}; that is klt_env's text"
+                    )
+                for kept in ("verify", "resolve_klt", "main", "write_record"):
+                    self.assertIn(kept, defs, f"{rel} lost its public {kept}()")
 
 
 if __name__ == "__main__":

@@ -17,7 +17,7 @@
         "role": "hygiene",
         "path": ".github/workflows/ci.yml",
         "passed": true,
-        "content_hash": "sha256:086a222eee36564d681c678cfe1d1b5cc2156d9d17a7fbff3a659416a86a24ea"
+        "content_hash": "sha256:89354f8586915cde501bc446be78937b370f6f758c7b24ca9201f2d76561d83e"
       },
       {
         "check": "present",
@@ -31,14 +31,14 @@
         "role": "hygiene",
         "path": "README.md",
         "passed": true,
-        "content_hash": "sha256:753fa2f89ebb1ec17dc2931e004887d8dfcba7cf6221f809ae7800fa01a66f7f"
+        "content_hash": "sha256:4ac9122bac19e0857c6d7204fec630b11c1608db38d5c255b0e2ad91e6f8d0fe"
       },
       {
         "check": "present",
         "role": "hygiene",
         "path": "docs/environment-setup.md",
         "passed": true,
-        "content_hash": "sha256:516c19f0a225c50d81dc544f0c2cec56940b9fa2bff47de7e0ec03567c147130"
+        "content_hash": "sha256:f368ea13fb827008806cb645f6cc8678c2b266655440c25cfc50dcba599baf67"
       },
       {
         "check": "present",
@@ -79,7 +79,8 @@
           "sim",
           "layout",
           "design",
-          "signoff"
+          "signoff",
+          "scripts"
         ],
         "cwd": ".",
         "exit_status": 0,
@@ -121,7 +122,7 @@
         "path": "signoff/repo-hygiene-inventory.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:a1ae31716db48fe1e08bb58d13b28d0f81034e2083ba5b69f5e70bc85209deba"
+      "content_hash": "sha256:f9f9c49e450d934c94b9ae8a6e3b9abbffb3d4fd2e3a8a864513b6d9675b9b0d"
     }
   }
 }

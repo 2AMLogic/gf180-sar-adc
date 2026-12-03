@@ -145,7 +145,7 @@
     },
     "9.analog": {
       "file": "signoff/testbench-inventory.analog.envelope.json",
-      "content_hash": "sha256:5b32c33704861618a68273a27f818e00fcb909b1eb9edba40a83faadbd0686d8"
+      "content_hash": "sha256:988d79101f2b8aa3db244e835b6a35bd1498e41e5c436c519d76127e944a5750"
     },
     "9.digital": {
       "file": "signoff/testbench-inventory.digital.envelope.json",
@@ -153,11 +153,11 @@
     },
     "10.analog": {
       "file": "signoff/repo-hygiene.envelope.json",
-      "content_hash": "sha256:a1ae31716db48fe1e08bb58d13b28d0f81034e2083ba5b69f5e70bc85209deba"
+      "content_hash": "sha256:f9f9c49e450d934c94b9ae8a6e3b9abbffb3d4fd2e3a8a864513b6d9675b9b0d"
     },
     "10.digital": {
       "file": "signoff/repo-hygiene.envelope.json",
-      "content_hash": "sha256:a1ae31716db48fe1e08bb58d13b28d0f81034e2083ba5b69f5e70bc85209deba"
+      "content_hash": "sha256:f9f9c49e450d934c94b9ae8a6e3b9abbffb3d4fd2e3a8a864513b6d9675b9b0d"
     },
     "1.analog": {
       "file": "signoff/design-source/design-source.analog.json",
