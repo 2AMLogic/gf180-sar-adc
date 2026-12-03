@@ -31,7 +31,8 @@
 # .loom/locks/docs-guide-lock/ — the same primitive worktree.sh's
 # worktree-add lock and lib/build-slot.sh use (`flock` is not available on
 # stock macOS, so `mkdir` is the only portable atomic filesystem op we can
-# rely on).
+# rely on), issued through lib/atomic-mkdir.sh so uutils coreutils on Ubuntu
+# 26.04 (GitHub-hosted runners) cannot double-grant (#14292).
 #
 # Staleness is AGE-based only, deliberately NOT PID-liveness (unlike
 # worktree.sh's lock). worktree.sh's lock is held by one continuously running
@@ -177,16 +178,28 @@ _lock_is_stale() {
     (( $(_lock_age_secs "$LOCK_PATH") > LOOM_DOCS_GUIDE_LOCK_STALE_SECS ))
 }
 
+# Atomic mkdir for the lock (#14292): a bare `mkdir` is not mutual exclusion on
+# uutils coreutils (Ubuntu 26.04's /usr/bin/mkdir swallows EEXIST under a
+# race, so two concurrent acquires can both win). Defensive like worktree.sh's
+# source: a partially-resynced .loom/ with no lib/atomic-mkdir.sh degrades to
+# plain mkdir (the pre-#14292 behaviour, atomic on GNU coreutils), never
+# breaks acquire or the always-exit-0 release.
+# shellcheck source=lib/atomic-mkdir.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/atomic-mkdir.sh" 2>/dev/null || true
+if ! declare -F loom_atomic_mkdir >/dev/null; then
+    loom_atomic_mkdir() { mkdir "$1" 2>/dev/null; }
+fi
+
 case "$CMD" in
     acquire)
         mkdir -p "$LOCKS_DIR" 2>/dev/null || true
 
-        if mkdir "$LOCK_PATH" 2>/dev/null; then
+        if loom_atomic_mkdir "$LOCK_PATH"; then
             : # acquired on the first try
         elif _lock_is_stale; then
             print_info "Reaping stale docs-guide lock (age > ${LOOM_DOCS_GUIDE_LOCK_STALE_SECS}s) — a prior tick likely crashed mid-phase"
             rm -rf "$LOCK_PATH" 2>/dev/null || true
-            if ! mkdir "$LOCK_PATH" 2>/dev/null; then
+            if ! loom_atomic_mkdir "$LOCK_PATH"; then
                 print_info "Lost the race to re-acquire after reaping — another tick got there first"
                 exit 1
             fi

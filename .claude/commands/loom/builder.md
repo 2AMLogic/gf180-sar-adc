@@ -639,6 +639,8 @@ Read the staged diff before naming the commit or PR. Describe the change with it
 
 Commit without `--signoff`, `-s` or a `Signed-off-by:` trailer. If the repository requires a DCO check, follow the [operator handoff](builder-pr.md#dco-sign-off) before Judge or Doctor review.
 
+When an attended sweep supplies a `Co-authored-by` line, use that exact worker credit once in the final trailer block of each commit you author. Before pushing, verify that `git log -1 --format='%(trailers:key=Co-authored-by,valueonly)'` on each such commit returns the supplied name and email exactly once.
+
 ### Closing vs Non-Closing References (multi-PR landings)
 
 Decide whether this PR **fully** resolves the issue (`Closes #N`) or is one of

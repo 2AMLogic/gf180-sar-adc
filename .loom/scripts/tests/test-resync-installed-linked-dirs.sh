@@ -156,11 +156,46 @@ commit_fixture() {
     git -C "$1" commit -qm "chore: install Loom v0.0.0" >/dev/null 2>&1
 }
 
+# mode_of <path>: permission bits as an octet — GNU `stat -c` first (an illegal
+# option on BSD/macOS, so it fails cleanly there), then BSD `stat -f '%Lp'`. The
+# reverse order MISFIRES on GNU, where `stat -f` means --file-system.
+mode_of() {
+    stat -c '%a' "$1" 2>/dev/null || stat -f '%Lp' "$1" 2>/dev/null
+}
+
+# digest_of <path>: sha256 of the file's bytes through whichever tool is
+# installed — `sha256sum` (GNU coreutils) or `shasum` (stock macOS). Fails
+# when neither is on PATH, so a missing tool can never read as a digest.
+digest_of() {
+    local h
+    if command -v sha256sum >/dev/null 2>&1; then
+        h="$(sha256sum "$1" 2>/dev/null)" || return 1
+    elif command -v shasum >/dev/null 2>&1; then
+        h="$(shasum -a 256 "$1" 2>/dev/null)" || return 1
+    else
+        return 127
+    fi
+    printf '%s\n' "${h%% *}"
+}
+
 # snapshot <dir>: mode, path and digest of every file under <dir>, symlinks
 # never followed — two equal snapshots prove the tree is byte-identical.
+# POSIX tools only (#16664): `find -printf` is GNU-only — BSD find rejects it,
+# which emptied this on macOS and left the byte-identical checks comparing two
+# empty strings — and `sort -z` / `sha256sum` are not guaranteed there either.
+# Prints nothing unless EVERY file yielded all three fields, so a broken
+# helper fails the non-empty guard instead of passing vacuously.
 snapshot() {
-    ( cd "$1" && find . -type f -printf '%m %p\n' | sort \
-                 && find . -type f -print0 | sort -z | xargs -0 sha256sum | sort )
+    local f m d out=""
+    (
+        cd "$1" || exit 1
+        while IFS= read -r f; do
+            m="$(mode_of "$f")" || exit 1
+            d="$(digest_of "$f")" || exit 1
+            out+="$m $f $d"$'\n'
+        done < <(find . -type f | sort)
+        printf '%s' "$out"
+    )
 }
 
 # run <repo> [resync args...]: sets OUT and RC.

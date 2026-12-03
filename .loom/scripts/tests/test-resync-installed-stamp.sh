@@ -587,29 +587,42 @@ else
     fail "(#14222) bash-3.2 guard: expected >=2 tr '[:upper:]' '[:lower:]' lower-casings in resync-installed.sh, found $(grep -cF "tr '[:upper:]' '[:lower:]'" "$SCRIPT")"
 fi
 
-# --- bash 3.2 sweep over EVERY defaults/scripts shell file (#16146) ------------
+# --- bash 3.2 sweep over EVERY defaults/scripts shell file (#16146, #16287) ----
 # The #14222 guard above scans resync-installed.sh only; the three live `${var,,}`
-# #16146 fixed sat in two OTHER scripts. case_modifier_hits <file> prints the live
-# `${var,,}` / `${var^^}` lines with their original line numbers: comment lines
-# (first non-blank char `#`) are dropped and an escaped `\$` is literal text, so
-# prose and PASS messages that only NAME the hazard are not hits. The controls
-# are built with printf so this file never carries a live modifier itself.
+# #16146 fixed sat in two OTHER scripts. case_modifier_hits <file> prints live
+# bash-4+ case-modifier lines (`${var,,}`, `${var^^}`, `${var,,pat}`, `${var^^pat}`,
+# `${var,}`, `${var^}`, including array-subscript forms) with their original line
+# numbers: comment lines (first non-blank char `#`) are dropped and an escaped `\$`
+# is literal text, so prose and PASS messages that only NAME the hazard are not
+# hits. The controls are built with printf so this file never carries a live
+# modifier itself.
 echo ""
-echo "Test group: no bash-4+ case-modifier expansion in any defaults/scripts/**/*.sh (#16146)"
+echo "Test group: no bash-4+ case-modifier expansion in any defaults/scripts/**/*.sh (#16146, #16287)"
 case_modifier_hits() {
-    grep -nE '(^|[^\\])\$\{[A-Za-z_][A-Za-z0-9_]*(\[[^]]*\])?(,,|\^\^)\}' "$1" | grep -vE '^[0-9]+:[[:space:]]*#'
+    grep -nE '(^|[^\\])\$\{[A-Za-z_][A-Za-z0-9_]*(\[[^]]*\])?(,,|\^\^|,|\^)[^}]*\}' "$1" | grep -vE '^[0-9]+:[[:space:]]*#'
 }
 CTL_DIR="$WORKDIR/case-modifier-controls"
 mkdir -p "$CTL_DIR"
-printf 'x="${OUT%s}"\n' ',,' > "$CTL_DIR/live.sh"
-printf 'y="${MAP[k]%s}"\n' '^^' >> "$CTL_DIR/live.sh"
-printf '# prose: ${var%s} is bash 4+\necho "escaped: \\${var%s}"\n' ',,' ',,' > "$CTL_DIR/literal.sh"
+{
+    printf 'x="${OUT%s}"\n' ',,'
+    printf 'y="${MAP[k]%s}"\n' '^^'
+    printf 'a="${OUT%s[AEIOU]}"\n' ',,'
+    printf 'b="${MAP[k]%s[aeiou]}"\n' '^^'
+    printf 'c="${role%s}"\n' ','
+    printf 'd="${role%s}"\n' '^'
+} > "$CTL_DIR/live.sh"
+{
+    printf '# prose: ${var%s} is bash 4+\n' ',,'
+    printf 'echo "escaped: \\${var%s}"\n' ',,'
+    printf 'echo "escaped: \\${var%s}"\n' '^'
+    printf '%s\n' 'echo "${x:-a,b}"' 'echo "${x%,}"' 'echo "${x#a,}"' 'echo "${x/,/ }"'
+} > "$CTL_DIR/literal.sh"
 CTL_LIVE_HITS="$(case_modifier_hits "$CTL_DIR/live.sh" | wc -l | tr -d ' ')"
 CTL_LITERAL_HITS="$(case_modifier_hits "$CTL_DIR/literal.sh" | tr '\n' ';')"
-if [[ "$CTL_LIVE_HITS" == 2 && -z "$CTL_LITERAL_HITS" ]]; then
-    pass "(#16146) sweep self-check: a live \${var,,}/\${var^^} is a hit; a comment line and an escaped \$ are not"
+if [[ "$CTL_LIVE_HITS" == 6 && -z "$CTL_LITERAL_HITS" ]]; then
+    pass "(#16146, #16287) sweep self-check: live \${var,,}/\${var^^}/\${var,,pat}/\${var^^pat}/\${var,}/\${var^} are hits; comments, escaped \$, and look-alikes are not"
 else
-    fail "(#16146) sweep self-check: live hits=$CTL_LIVE_HITS (want 2), comment/escaped hits='$CTL_LITERAL_HITS' (want none)"
+    fail "(#16146, #16287) sweep self-check: live hits=$CTL_LIVE_HITS (want 6), non-modifier/literal hits='$CTL_LITERAL_HITS' (want none)"
 fi
 SWEEP_ROOT="$(cd "$HELPERS_DIR" && pwd -P)"
 SWEEP_SCANNED=0
@@ -627,9 +640,9 @@ else
     fail "(#16146) sweep enumerated $SWEEP_SCANNED shell files under defaults/scripts; expected this test file among them"
 fi
 if [[ -z "$SWEEP_HITS" ]]; then
-    pass "(#16146) bash-3.2 sweep: no live \${var,,}/\${var^^} case modifier in any defaults/scripts/**/*.sh"
+    pass "(#16146, #16287) bash-3.2 sweep: no live bash-4+ case modifier in any defaults/scripts/**/*.sh"
 else
-    fail "(#16146) bash-3.2 sweep: bash-4+ case-modifier expansions remain: $SWEEP_HITS"
+    fail "(#16146, #16287) bash-3.2 sweep: bash-4+ case-modifier expansions remain: $SWEEP_HITS"
 fi
 
 echo ""

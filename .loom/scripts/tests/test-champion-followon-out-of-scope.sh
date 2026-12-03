@@ -21,7 +21,7 @@ awk '/^### Step 5\.5:/ { step=1; next } step && /^```bash$/ { block=1; next }
 [[ -s "$workspace/file.sh" ]] || { echo "Missing Step 5.5 filing block"; exit 1; }
 step=$(awk '/^### Step 5\.5:/ { step=1 } step && /^## PR Rejection/ { exit } step { print }' \
     "$PROMPT_DIR/champion-pr-merge.md")
-assert_contains "$step" 'pulls/<number>/comments' "Step 5.5 names the inline review-note read"
+assert_contains "$step" 'pulls/<number>/comments" --paginate' "Step 5.5 reads every page of inline review notes"
 
 cat > "$workspace/.loom/scripts/create-issue.sh" <<'SH'
 #!/usr/bin/env bash

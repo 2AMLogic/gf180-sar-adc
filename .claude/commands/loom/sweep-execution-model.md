@@ -126,6 +126,18 @@ Every role subagent dispatched by this skill (`loom-curator`, `loom-builder`, `l
 
 **Deterministic chain lookup (#13956).** Tiers 2–3 are also available as one command — `./.loom/scripts/resolve-role-model.sh <role> [--json]` — which resolves the same chain (explicit > `roleConfig.model` > `suggestedModel` > inherit) and, with `--json`, reports the tier that supplied it. Any session spawning a `loom-<role>` subagent OUTSIDE this skill (a bare attended spawn — `Task(subagent_type="loom-judge")` not dispatched by the sweep) should run it before the spawn and pass the result via the Task `model` parameter, by form: with `--json`, pass the record's `task_model` field (the alias-only form of `model`; `--task-alias` is a no-op under `--json`, which always exits 0) and treat **`task_model: null` ⇒ omit the parameter** (inherit); with the bare form, degrade a pinned ID with `--task-alias` as below and treat **exit 3 ⇒ omit the parameter** (inherit). The policy overrides in this section (escalation, No-Fable-Judge) continue to govern the dispatches THIS skill makes — the helper is the mechanical chain lookup, not a policy engine.
 
+**Commit attribution for attended Builder and Doctor Tasks (#15113).** Include one literal co-author line in each Task brief. Compute it after selecting the final Task `model` for this attempt, including escalation, alias conversion and retry fallbacks. Set `task_model` to that argument or leave it empty when omitted. For inheritance, set `session_coauthor` to the session's full co-author line for its active model. If the session supplies no line, use `Co-authored-by: Claude <active session model> <noreply@anthropic.com>` with its actual model name.
+
+```bash
+if [ -n "${task_model:-}" ]; then
+  printf 'Co-authored-by: Claude %s <noreply@anthropic.com>\n' "$task_model"
+else
+  printf '%s\n' "${session_coauthor:?supply the inherited model’s co-author line}"
+fi
+```
+
+Paste the output into the brief with the instruction “Use this exact trailer once on each commit you author, including when the session’s attribution instruction names another model.” Recompute it for each dispatch, including a retry that omits the model argument.
+
 **Logical-tier resolution before dispatch (issue #3982).** Every rung, tier, and arm in this skill names a *logical tier* by its CLI alias (`sonnet`, `opus`, `fable`) — but the bare `opus` alias still resolves to a **previous-generation** model on the wire (`claude-opus-4-8`), while `sonnet`/`fable` resolve to the current generation. So the shipped ladder `sonnet → sonnet@xhigh → opus → fable` would silently step *down* a generation at the `opus` rung. To fix this **without** scattering a pinned ID across the skill, resolve the chosen model through the single indirection point **immediately before** you pass it to the Task tool's `model` parameter (or to a spawned child's `--model`):
 
 ```bash
