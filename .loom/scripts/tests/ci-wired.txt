@@ -215,7 +215,6 @@ test-random-file.sh
 test-rebase-stacked-children.sh
 test-record-noop-release.sh
 test-recover-orphaned-shepherds-diagnostics.sh
-test-repo-mismatch-fallback.sh
 test-require-daemon-bin.sh
 test-require-daemon-bin-provenance.sh
 test-resolve-config-checked.sh

@@ -30,6 +30,10 @@ This document covers PR creation, test output handling, and quality requirements
 - [Creating Pull Requests: Label and Auto-Close Requirements](#creating-pull-requests-label-and-auto-close-requirements)
 - [Handling Pre-existing Lint/Build Failures](#handling-pre-existing-lintbuild-failures)
 - [Raising Concerns](#raising-concerns)
+- [Dependency installs and lockfiles](#dependency-installs-and-lockfiles)
+- [Build-time performance](#build-time-performance)
+- [Testing guard hooks in a dispatched session](#testing-guard-hooks-in-a-dispatched-session)
+- [Live verification](#live-verification)
 <!-- toc:end -->
 
 ## Pre-Implementation Review: Check Recent Main Changes
@@ -285,35 +289,17 @@ Local verification:
 - [ ] Formatter + linter run on changed files (see "Format and Lint Changed Files" below) — a format-only CI failure is a guaranteed Judge rejection
 - [ ] No `Signed-off-by:` trailer on any commit; if a `dco`/`sign-off` check is required, PR is labelled `loom:operator` with the replacement-needed comment (see "DCO sign-off" above)
 - [ ] Relevant tests pass
-- [ ] Diff adds/moves a direct forge caller? Rebase onto the landing base; no `defaults/forge/manifest.toml` there = no inventory command. Else declare it under its `[[operation.callers]]` (`defaults/forge/README.md`; a move must drop the old path, which no command flags), then run `loom-daemon forge-inventory validate --manifest-dir defaults/forge` and `gate --manifest-dir defaults/forge --baseline defaults/forge/call-bypass-baseline.toml` (bare forms read the binary's embedded copy). Nonzero blocks review, even if pre-existing: fix, rerun; never add baseline debt or weaken the gate.
+- [ ] In the Loom source repository, does the diff add or move a direct forge caller? Rebase onto the landing base; no `defaults/forge/manifest.toml` there = no inventory command. Else declare it under its `[[operation.callers]]` (`defaults/forge/README.md`; a move must drop the old path, which no command flags), then run `loom-daemon forge-inventory validate --manifest-dir defaults/forge` and `gate --manifest-dir defaults/forge --baseline defaults/forge/call-bypass-baseline.toml` (bare forms read the binary's embedded copy). Nonzero blocks review, even if pre-existing: fix, rerun; never add baseline debt or weaken the gate.
 - [ ] Each criterion has explicit verification
-- [ ] Ran the "defaults/ Version-Bearing-Files Gate" block below (not just read it) — exited 0 (version-bearing files bump at merge, #7743).
+- [ ] In the Loom source repository, the defaults version check below exits 0. In consumer repositories, apply the project’s own version policy.
 ```
 
-**Run the defaults/ Version-Bearing-Files Gate locally — an actual command, not a bullet to read (#6675; #6598, #6599, #6610, #6611, #6630, #6668 hit this in CI). `.github/workflows/version-bump-on-merge.yml` (#7743) owns bumping `VERSION` and the other version-bearing files after any merge touching `defaults/`; a feature PR must not edit them. `create-pr.sh` also runs `version-check-gate.sh` (#6730); this is defense-in-depth before CI:**
+**Loom source repository only.** After the final commit, run the same version check as CI. Loom bumps version-bearing files on merge (#7743). If the check fails, revert the unintended version edit and rerun it.
 
 ```bash
-# Run from your worktree, AFTER your last commit, BEFORE
-# ./.loom/scripts/create-pr.sh. Mirrors the CI job "PRs Must Not Hand-Edit
-# Version-Bearing Files" (.github/workflows/ci.yml) — no PR exists yet at
-# Builder time, so use the merge-base with origin/main as --base instead of
-# a PR base sha (kept for older installed copies of the script; #7823).
-MERGE_BASE="$(git merge-base origin/main HEAD)"
-
-# Exit 0 = no version-bearing file's VALUE changed anywhere in your diff;
-# exit 1 = your PR hand-edits one of package.json/mcp-loom/package.json/
-# Cargo.toml/VERSION. Never "fix" it with ./scripts/version.sh bump (the
-# post-merge workflow's job only); revert the flagged edit(s) instead.
-if ! bash defaults/scripts/check-defaults-version-bump.sh --forbid-bump --base "$MERGE_BASE" --head HEAD; then
-  echo "BLOCKER: this PR hand-edits a version-bearing file's value (see the diff above)." >&2
-  echo "Fix: revert the change(s) to that file -- version bumps happen automatically at merge (#7743), never in a feature PR." >&2
-  exit 1
-fi
-
-echo "OK: no version-bearing file's value was hand-edited."
+MERGE_BASE="$(git merge-base origin/main HEAD)" || exit 1
+bash defaults/scripts/check-defaults-version-bump.sh --forbid-bump --base "$MERGE_BASE" --head HEAD
 ```
-
-**Treat a non-zero exit above as a hard local blocker** — revert your edit to the flagged file(s) and re-run the block until it prints the final `OK:` line before calling `create-pr.sh`.
 
 ### Step 4: Document Verification in PR Description
 
@@ -412,25 +398,7 @@ echo "$out"
 
 **Rust Code Changes**
 
-If you modified any `.rs` files, run these checks **before committing**:
-
-```bash
-# Compile check
-cargo check
-
-# Lint
-cargo clippy
-
-# Format (applies)
-cargo fmt
-
-# Verify formatting (check only)
-cargo fmt --all -- --check
-```
-
-**Why check before commit?** Pre-commit hooks can fail silently in worktrees, and a Doctor cycle costs far more than a local check.
-
-**When modifying Rust**, tick off before the PR: pre-flight, `cargo check`, `cargo clippy`, and `cargo fmt --all -- --check` all return 0.
+For a Rust change, use the [Builder build verification](../loom-builder/SKILL.md#build-verification-during-implementation) instructions. Run `cargo check`, the project’s CI clippy commands and `cargo fmt --all -- --check`. Record lint results separately from tests.
 
 ### Red Flags: Don't Create PR Yet
 
@@ -1158,7 +1126,7 @@ Is the failure in YOUR changed files?
          +-- Issue only if it clears the Scope Management bar (reproduced defect / blocking prerequisite)
 ```
 
-### Creating Follow-up Issues (Optional)
+### When a follow-up issue is warranted
 
 The PR description above is the default home for pre-existing tech debt. Create an issue instead **only** when the finding clears the bar in `builder-complexity.md` → "Scope Management" — a reproduced defect with user-visible harm, or a concrete prerequisite your issue cannot ship without. A deprecated-schema warning or an a11y nit in an untouched file is exactly the "note, don't file" case: each filed issue costs a Curator → Builder → CI → Judge lap, and on a small repository those laps are what made a sweep end with more open issues than it started with (#16379). When a finding does clear the bar:
 
@@ -1238,3 +1206,43 @@ After completing your assigned work, you can suggest improvements — but a sugg
 ```
 
 **Note:** For out-of-scope work discovered during implementation, use the **Scope Management** section in `builder-complexity.md` — pause immediately, do not implement it, and apply its filing bar before continuing: an issue only for a reproduced defect or a concrete blocking prerequisite, otherwise a note in the PR description.
+
+## Dependency installs and lockfiles
+
+Before a package install, inspect `ls -ld node_modules`. If the symlink leads outside the worktree, run the already available test binary instead. A pnpm install in CI mode can purge the shared dependency tree (#8944). In a worktree with isolated dependencies, use `CI=true pnpm install` to avoid persisting interactive build approvals in `pnpm-workspace.yaml` or `package.json`.
+
+After any npm, pnpm or Yarn install, inspect the workspace config and lockfile diff. Stage only intentional dependency changes.
+
+## Build-time performance
+
+For work on the build path, measure the real input count and elapsed time, including downstream deployment timeouts. Repeated subprocesses per input can exhaust the deployment budget even when a local build passes. Profile, batch or cache the expensive operation and leave headroom for growth. If the deployment limit is unknown, say so in the PR.
+
+## Testing guard hooks in a dispatched session
+
+**A dispatched sweep/daemon child inherits `LOOM_FORCE_SCOPE=protected` and `LOOM_GUARD_DECISION_LOG=1`** from the dispatcher's own process environment (set in `loom-daemon-start.sh` to let a headless agent force-push/reset-hard its own branch without stalling on an unanswerable guard ASK). These are agent-wide — inherited by *every* subprocess you run, not just your own git operations.
+
+**Consequence**: a repo's own guard-hook suite asserting the guard's *factory-default* behavior (force-push/reset-hard `ask` tier, decision-log off — e.g. `test-guard-destructive*.sh`) can fail by the dozen where a clean shell on the same commit does **not**. A Builder once misread that as "main is broken" and closed a valid issue as a false duplicate (#5388).
+
+**Before drawing any conclusion from a failing test suite** (especially one where the failures don't match what the issue/PR under investigation would plausibly cause), check your own environment first:
+
+```bash
+env | grep -E '^LOOM_(FORCE_SCOPE|GUARD_DECISION_LOG|SWEEP_ID|WORKTREE_PATH|WORKSPACE|ROLE)='
+```
+
+If any is set and the suite exercises guard-hook / force-push / reset-hard behavior, re-run the suite with them all stripped before trusting the result:
+
+```bash
+env -u LOOM_FORCE_SCOPE -u LOOM_GUARD_DECISION_LOG -u LOOM_SWEEP_ID -u LOOM_WORKTREE_PATH -u LOOM_WORKSPACE -u LOOM_ROLE <test-suite-command>
+```
+
+The last four are read by the shipped guards, not as behaviour overrides. `LOOM_SWEEP_ID` and `LOOM_WORKTREE_PATH` mark an agent step and `LOOM_WORKSPACE` names the workspace (#15483): with a marker ambient the primary-checkout mutation guard denies `git commit` in a primary checkout — which is what a guard suite's fixture repository typically is — so a suite's `git commit -m <prose>` allow-assertions there are denied instead (#15496). `LOOM_ROLE` names the acting role, which the guards read too — under a Write/Edit-free role such as `judge` the write-confinement check allows a `cp` into the main checkout's `dist/` scratch directory (#6021), flipping a suite that asserts that write is denied.
+
+Full background: `.loom/docs/guard-hooks.md` → "Known consequence".
+
+## Live verification
+
+When a criterion calls for a real browser, external payload, credentialed endpoint, hardware or an observation over time, record what you actually ran and observed. A fixture built from the same saved payload on both sides of a comparison cannot expose a mismatch at that boundary. Prefer a captured real response passed through the production parser. A hand-synthesized payload also cannot establish why a real event went missing (#6883).
+
+If the live resource is unavailable, leave that criterion unchecked. In the Test Plan or Acceptance Criteria Verification, describe the missing resource, the scope of offline coverage, and the exact live check still due. Link the tracking issue for the live run, filing one if necessary.
+
+A named live criterion remains open until a trusted author posts the observations and the `<!-- loom:ac-verified sha=<head> -->` marker. Stamp only a check you performed. See the Out-of-Band Acceptance-Criteria Gate in `champion-pr-merge.md`.

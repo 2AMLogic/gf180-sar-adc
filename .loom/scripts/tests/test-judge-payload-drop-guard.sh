@@ -267,8 +267,8 @@ check_case1() {
         "[$mode] falls back through the EXISTING post-verdict.sh changes-requested path (not a new one)"
     assert_contains "$gh_calls" "loom:merge-conflict" \
         "[$mode] reuses the existing loom:merge-conflict label"
-    assert_contains "$gh_calls" "loom:changes-requested" \
-        "[$mode] reuses the existing loom:changes-requested label"
+    assert_not_contains "$gh_calls" "loom:changes-requested" \
+        "[$mode] leaves the workflow transition to the verdict writer"
 }
 
 # =====================================================================

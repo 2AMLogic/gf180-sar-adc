@@ -2821,82 +2821,33 @@ and authoritative arm stamping in outcome records remain tracked on #8055.
 
 ## Token pool provisioning for managed repos (#3938)
 
-The multi-workspace work finder measures the token pool **once per tick from the
-daemon's primary workspace** (`fallback_root`) and uses it as the single global
-concurrency budget — token accounts are a *machine-level* resource, so the cap is
-never replicated per repo. But each dispatched sweep runs `spawn-claude.sh` with
-its `current_dir` set to **its own** repo root, and `spawn-claude.sh` resolves the
-token pool from that repo. A freshly-installed **consumer repo has no
-`.loom/tokens/` of its own** — only the primary workspace was bootstrapped — so
-every cross-repo dispatch used to hard-fail instantly with `EX_CONFIG`
-("Run `loom-daemon tokens bootstrap` …"), burning a dispatch slot per tick on children
-that died in ~2s.
+The work finder reads `autonomous.workFinder.maxConcurrent` each tick and applies
+that sweep limit across all managed repositories.
 
-**Fix — a shared machine-level pool with a per-repo fallback.** Token selection
-and *all* pool-state bookkeeping resolve the effective pool directory as:
+The daemon and Claude workers resolve the same machine-level pool directory
+(`~/.loom/tokens/` by default, or `LOOM_SHARED_TOKENS_DIR`). Claude workers
+across repositories share account quotas and selection state, including the
+ranking, allowlist, and accounts marked bad. The daemon's `token_pool_size`
+counts `*.token` files in that directory, including files for accounts that
+selection skips.
 
-1. the **per-repo** pool `<repo>/.loom/tokens/` when it holds `*.token` files
-   **and that workspace is not inside a git worktree** — inside one it is
-   refused outright (issue #9135: OAuth credentials must never live in a
-   repository checkout; the refusal is reported with a migration path, and the
-   pool is never read or deleted);
-2. else the **shared** machine-level pool `~/.loom/tokens/` (override
-   `LOOM_SHARED_TOKENS_DIR`; set it empty to disable the fallback) — the only
-   *supported* location, and the only destination `tokens bootstrap` /
-   `import-from-monitor` will write to;
-3. else the per-repo path (so a truly-unbootstrapped repo still surfaces a clear
-   "run bootstrap" error) — except when step 1 was refused, where resolution
-   fails closed on a path that can hold no credentials rather than readmitting
-   the in-worktree pool.
-
-Crucially, the **state files** (`.bad_tokens`, `.failure_counts`, `.ranking`,
-`.allowlist`) are read/written in *whichever pool directory was selected* — so a
-consumer repo dispatching against the shared pool shares one `.bad_tokens` /
-`.ranking` truth with every other repo. Pool state is **never forked per repo**,
-which is what keeps the token-capacity backpressure accounting (#3907/#3930)
-consistent. The Rust `token_pool_size` applies the same per-repo→shared
-resolution, so the daemon's reported pool matches what the spawn path can
-actually pick.
-
-**Provisioning a managed-repo pool.** Bootstrap the shared pool once per machine:
-
-```bash
-# Preferred on a host running llm-monitor — reads the live credential store
-# (~/.llm-monitor/usage.db, or ~/.claude-monitor on 1.x -> oauth_credentials, mode=ro), so no
-# accounts.env is needed on this machine at all:
-loom-daemon tokens import-from-monitor --shared   # writes ~/.loom/tokens (override LOOM_SHARED_TOKENS_DIR)
-loom-daemon tokens check --ranking                # ranks the effective pool (shared when no per-repo pool)
-
-# Without llm-monitor — materialize from the accounts.env snapshot instead:
-loom-daemon tokens bootstrap --shared      # writes ~/.loom/tokens (override LOOM_SHARED_TOKENS_DIR)
-loom-daemon tokens check --ranking         # ranks the effective pool (shared when no per-repo pool)
-```
-
-Every consumer repo the daemon dispatches into then falls back to that one pool —
-no per-repo `loom-daemon tokens bootstrap` required. A repo that *wants* its own isolated
-pool can still `loom-daemon tokens bootstrap` locally; the per-repo pool always wins.
-Selection sources (`~/.llm-monitor/accounts.env` — `~/.claude-monitor` on 1.x; see
-token-pool.md "Monitor directory resolution" — and repo-local `.env`) are
-unchanged for `bootstrap` — `--shared` only redirects the *destination* of the
-materialized pool. `import-from-monitor` bypasses `accounts.env` entirely and
-takes claude-monitor as authoritative for pool membership (use `loom-daemon tokens pin`
-to restrict which accounts the selector may pick). If accounts later go
-`blocked` on revoked tokens, `bootstrap --force` cannot recover — the
-`accounts.env` snapshot is itself what went stale — run
-`loom-daemon tokens import-from-monitor --force && loom-daemon tokens check --ranking`
-instead; without `--force` a rolled token is reported as drift and left alone,
-and the command exits `2`. See "Importing live tokens from claude-monitor" in
-the root `CLAUDE.md` for the full behavior.
+Provision that pool **once per machine** with the
+[bootstrap recipe](token-pool.md#bootstrapping-the-pool) (`loom-daemon tokens
+bootstrap`, or `tokens import-from-monitor` on a host running llm-monitor — see
+[Importing live tokens from claude-monitor](token-pool.md#importing-live-tokens-from-claude-monitor-4006)).
+Both commands write **only** to the shared pool: omitting `--shared` does not
+create an isolated per-repo pool. Storage rules and the migration path for a legacy
+`<repo>/.loom/tokens/` pool are in [The shared machine-level pool is the only
+supported location](token-pool.md#the-shared-machine-level-pool-is-the-only-supported-location-4642-9135).
 
 ### `status` reports the resolved pool directory, not a cwd-derived guess (#4292)
 
 Every surface that reads or writes the token pool — `loom-daemon status`, `tokens
 select` / `check` / `pin` / `unpin` / `unblock` / `mark-bad`, and the daemon's own
 token-ranking self-refresh loop (`autonomous.tokenRankingRefresh`, above) —
-resolves through the **same** precedence (env override `LOOM_SHARED_TOKENS_DIR`
-disables/redirects the shared fallback; otherwise per-repo
-`<workspace>/.loom/tokens/` wins when it holds `*.token` files, else the shared
-`~/.loom/tokens/`). Before #4292, `loom-daemon status` computed its per-token usage
+resolves through the **same** precedence, documented once in token-pool.md →
+[Full anchoring precedence, and machine-level daemon startup (#4292)](token-pool.md#full-anchoring-precedence-and-machine-level-daemon-startup-4292).
+Before #4292, `loom-daemon status` computed its per-token usage
 table **client-side** from the invoking process's own `cwd`
 (`resolve_tokens_workspace(".")`), independently of the pool directory the
 *daemon* itself resolved for `token_pool_size`.

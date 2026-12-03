@@ -57,12 +57,18 @@
 #      the child gets AGY_CLI_DISABLE_AUTO_UPDATE=true unless the environment
 #      already carries a non-empty value (env > adapter).
 #
-# The guarded argv — the settings argument, then containment — is no longer
-# a replaceable default. The operator's LOOM_GENERIC_EXTRA_ARGS and the
-# worker's own arguments are screened for a token that would replace or
-# contradict the policy, and such a launch REFUSES at 78 before anything is
-# created or run. Every other token is left alone, and the manifest's launch
-# object stays free of per-launch paths.
+# The guarded argv — the settings argument, then containment, then the
+# output stream — is no longer a replaceable default. The operator's
+# LOOM_GENERIC_EXTRA_ARGS and the worker's own arguments are screened for a
+# token that would replace or contradict the policy or the stream, and such a
+# launch REFUSES at 78 before anything is created or run. Every other token
+# is left alone, and the manifest's launch object stays free of per-launch
+# paths.
+#
+#   4. The output stream (issue #16152). The CLI's default `--output-format`
+#      is `text`, which carries no usage counters, so every launch runs with
+#      `--output-format stream-json`: the launch's own log then holds the
+#      `result` event loom-daemon's `agy_usage` reader counts the run from.
 #
 # The GEMINI_API_KEY itself is NOT handled here: `loom-daemon spawn-worker`
 # (>= 0.20.41, `0918138e9`) selects the gemini pool account and injects the key
@@ -185,6 +191,13 @@ _agy_screen() {
                 _agy_refuse "$label" "'$arg'" \
                     'overrides the execution mode the per-launch settings pin' \
                     'take it out; the default mode is part of the pinned policy (issue #15474)'
+                ;;
+            --output-format)
+                # The guarded argv already carries the stream the launch log
+                # is read from; a second one would replace it (#16152).
+                _agy_refuse "$label" "'$arg'" \
+                    'sets its own output format, while the guarded launch keeps the stream-json its usage is read from' \
+                    'take it out; spawn-agy.sh already passes --output-format stream-json'
                 ;;
             --sandbox)
                 # The guarded argv already carries the bare flag.
@@ -547,7 +560,8 @@ if [[ "$_AGY_PROFILE" == worker ]]; then
 fi
 
 # Guarded argv: the policy file, then containment (never agy's auto-approve
-# flag), then whatever survived screening, then the worker's own arguments.
+# flag), then the stream, then whatever survived screening, then the worker's
+# own arguments.
 # All of it travels as real argv elements: spawn-generic-launch.sh forwards
 # `"$@"` verbatim ahead of the model and the prompt, whereas
 # LOOM_GENERIC_EXTRA_ARGS is a space-delimited string it word-splits, so a
@@ -559,4 +573,4 @@ export LOOM_GENERIC_EXTRA_ARGS=""
 export HOME="$AGY_HOME"
 
 exec "${_SCRIPT_DIR}/spawn-generic-launch.sh" agy \
-    --settings "$AGY_SETTINGS" --sandbox ${_agy_kept[@]+"${_agy_kept[@]}"} "$@"
+    --settings "$AGY_SETTINGS" --sandbox --output-format stream-json ${_agy_kept[@]+"${_agy_kept[@]}"} "$@"

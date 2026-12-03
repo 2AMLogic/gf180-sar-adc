@@ -410,7 +410,7 @@ RS_MAIN_MANIFEST="$(git -C "$CONS" show HEAD:.loom/install-metadata.json)"
 git -C "$CONS" checkout -q chore/loom-resync-v0.20.59
 git -C "$CONS" merge -q --no-edit -m "Merge origin/main into chore/loom-resync-v0.20.59" main >/dev/null 2>&1
 RS_MERGED_MANIFEST="$(git -C "$CONS" show HEAD:.loom/install-metadata.json)"
-assert_eq 2 "$(git -C "$CONS" show -s --format=%P HEAD | wc -w)" "the base merged into the resync branch: merge=ours resolved the manifest, no conflict"
+assert_eq 2 "$(git -C "$CONS" show -s --format=%P HEAD | awk '{print NF}')" "the base merged into the resync branch: merge=ours resolved the manifest, no conflict"
 assert_eq "$RS_BRANCH_MANIFEST" "$RS_MERGED_MANIFEST" "and the merged manifest is the resync branch's, byte for byte"
 assert_contains "$RS_MERGED_MANIFEST" ".loom/docs/retired.md" "so the entry the base pruned is back"
 assert_not_contains "$RS_MAIN_MANIFEST" ".loom/docs/retired.md" "while the base's own manifest dropped it"
@@ -688,7 +688,7 @@ assert_eq yes "$( [[ "$(trim "$(grep -F -- 'git push origin "HEAD:$BRANCH"' <<<"
 FALLBACK="$(line_of "$DF" 'post-verdict.sh $PR_NUMBER changes-requested')"
 assert_eq yes "$( [[ -n "$FALLBACK" && "$PUSH" -lt "$FALLBACK" ]] && echo yes || echo no )" \
     "the block keeps its fallback (changes-requested via post-verdict.sh) after the push"
-assert_contains "$DF" '--add-label "loom:changes-requested" --add-label "loom:merge-conflict"' \
+assert_contains "$DF" 'gh pr edit $PR_NUMBER --add-label "loom:merge-conflict"' \
     "which routes the PR to Doctor with loom:merge-conflict"
 
 echo "the generated skill twin"
@@ -796,8 +796,8 @@ assert_not_updated() {
     assert_eq "$PR_HEAD" "$(git -C "$DCONS" rev-parse HEAD)" "  the branch was not merged"
     assert_eq "$PR_HEAD" "$(git -C "$DORIGIN" rev-parse refs/heads/pr-branch)" "  nothing was pushed"
     assert_contains "$(cat "$STUB_PV_LOG")" "9 changes-requested $PR_HEAD" "  the fallback posted changes-requested through post-verdict.sh"
-    assert_contains "$(cat "$STUB_GH_LOG")" 'pr edit 9 --remove-label loom:review-requested --remove-label loom:reviewing --add-label loom:changes-requested --add-label loom:merge-conflict' \
-        "  with the labels that route the PR to Doctor"
+    assert_contains "$(cat "$STUB_GH_LOG")" 'pr edit 9 --add-label loom:merge-conflict' \
+        "  with only the conflict companion label applied by the caller"
     assert_not_contains "$(cat "$STUB_GH_LOG")" 'pr comment' "  and no 'automatically updated' comment"
 }
 
@@ -831,7 +831,7 @@ assert_eq "" "$(grep -F 'pr edit' "$STUB_GH_LOG")" "and no verdict labels were w
 assert_eq "$HEAD_BEFORE" "$(git -C "$PR" rev-parse HEAD)" "no gate run committed anything"
 assert_eq "" "$(git -C "$CONS" status --short)" "the primary checkout is untouched"
 assert_eq "" "$(git -C "$PR" status --short)" "and so is the PR head's working tree"
-assert_eq 2 "$(git -C "$CONS" worktree list | wc -l)" "no staging worktree was left behind"
+assert_eq 2 "$(git -C "$CONS" worktree list | awk 'END {print NR}')" "no staging worktree was left behind"
 for run_tmp in "$WORKDIR"/tmp-*; do
     assert_eq "" "$(ls -A "$run_tmp")" "${run_tmp##*/}: no scratch directory left in \$TMPDIR"
 done

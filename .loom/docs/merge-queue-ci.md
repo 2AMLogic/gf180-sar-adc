@@ -414,19 +414,7 @@ between the two clauses is therefore not detected, so keep them joined by `&&`.
 The group-check scan also runs only for workflows with a `merge_group` trigger,
 so a `workflow_run`-only host of the `group-check` job is not audited.
 
-One residual limit is known and accepted for the pilot:
-
-- The binary is checked for integrity, not for its signature. The published
-  `.sig`/`.pem` are not verified, so the recorded digest is the protection.
-  `.github/workflows/merge-group-check.yml` pins `LOOM_VERSION` and `LOOM_SHA256`
-  together in the workflow on protected `main`; the checksum is recorded there,
-  not read from the release it verifies. The optional template
-  (`defaults/optional/github-workflows/merge-group-check.yml`) defaults
-  `LOOM_VERSION` to `latest` and checks the release's own `.sha256`, an
-  integrity check only, until the consumer pins the version and the checksum at
-  install time.
-
-A second limit is closed. `.loom/config.json` used to come from the group-head
+`.loom/config.json` used to come from the group-head
 checkout, so it included queued PRs' edits, and a queued diff could change the
 `statusCommand` the writer ran. Reading `.loom/` from `merge_group.base_sha`
 would have closed it; the installed workflow reads it from protected `main`
@@ -445,6 +433,33 @@ passed only as `GROUP_SHA`, bound in the step's `env:`, to
 non-cancelling per-head concurrency group. `workflow_run.workflows` names this
 repo's CI workflow (`CI`), which re-evaluates the `pending` status when CI
 completes.
+
+### Updating the binary pin
+
+Both the installed workflow and the optional template verify the Linux x86-64
+binary against a committed SHA-256 before making it executable. Release
+signature verification is outside this install step.
+
+1. Choose a reviewed `2AMLogic/loom` release tag that supports
+   `forge merge-queue group-check`. In an empty directory, download the exact
+   asset and check its bytes against the SHA-256 in the tag's release metadata.
+
+   ```bash
+   set -euo pipefail
+   tag=v0.20.65  # replace with the candidate tag
+   asset=loom-daemon-x86_64-unknown-linux-gnu
+   gh release download "$tag" --repo 2AMLogic/loom --pattern "$asset"
+   digest=$(gh api "repos/2AMLogic/loom/releases/tags/$tag" |
+     jq -er --arg asset "$asset" '.assets[] | select(.name == $asset) | .digest | capture("^sha256:(?<hex>[0-9a-f]{64})$").hex')
+   printf '%s  %s\n' "$digest" "$asset" | sha256sum --check -
+   printf 'LOOM_VERSION: %s\nLOOM_SHA256: %s\n' "$tag" "$digest"
+   ```
+
+2. After the check passes, set `LOOM_VERSION` to that tag and `LOOM_SHA256`
+   to the verified 64 hex digits in `.github/workflows/merge-group-check.yml`.
+   Submit both values in one reviewed PR to the protected default branch.
+   In `2AMLogic/loom`, update `defaults/optional/github-workflows/merge-group-check.yml`
+   in the same PR so new consumers receive the same pin.
 
 ## Enablement prerequisites (all required, in order)
 

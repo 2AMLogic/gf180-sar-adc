@@ -321,7 +321,9 @@ refuses because it cannot establish which worker selected a pool account.
   one-shot read-only prompt or a fixture check. Never a
   `runtimes.preference`, `runtimes.rolePreference` or `runtimes.roleDraw`
   entry naming `agy`. This launch journals no usage span (#16206); "Usage
-  records" below says why and names the launch that does.
+  records" below says why and names the launch that does. Its output is the
+  CLI's `--output-format stream-json` event stream (#16152), not prose: the
+  reply is the `result` event's `response`.
 - **Version pin**: a pin is a **recorded build** — the archive URL and the
   release manifest's `sha512` for one build — because the vendor channel is
   latest-only: the installer takes only `--dir` and installs whatever the
@@ -380,7 +382,8 @@ refuses because it cannot establish which worker selected a pool account.
   commands run without approval, and an approval that headless mode cannot
   give is a soft denial that still exits 0. The adapter therefore pins the
   policy in the per-launch settings file and launches with
-  `--settings <that file> --sandbox`:
+  `--settings <that file> --sandbox` (then `--output-format stream-json`,
+  see "Usage records"):
 
   ```json
   {
@@ -564,15 +567,21 @@ refuses because it cannot establish which worker selected a pool account.
   `loom-daemon/src/agy_usage.rs`), never read through Claude's transcripts.
   The reader opens only a Loom launch log (`.loom/logs/sweep-issue-<N>.log`,
   `role-<role>.log` or `step-<role>-<item>.log`), never the per-launch `HOME`.
-  **No counter is decoded yet.** The recorded pooled run (#15474, build
-  `1.5.18-6386224290725888`) shows a `result` event carrying a per-launch
-  total (12,349 / 15,473 / 12,541 / 12,407 across its four launches) but did
-  not record that event's field names, and the reader does not guess them.
-  Until a capture records the shape, a close returns no row and the run gets
-  `loom.runtime.usage_missing` with `loom.usage.missing_reason` =
-  `store_unreadable` (log missing, refused or unreadable) or
-  `no_attributable_usage` (log read, no counter decoded) — never silence,
-  never a `0`.
+  **Counted off the `result` event.** Recorded on build
+  `1.5.18-6386224290725888` (linux-x64, 2026-12-02): the stream is NDJSON
+  discriminated by `"event"`, and its closing `{"event":"result",…}` carries
+  the launch's total in `result.usage` — `input_tokens` (the uncached
+  prompt), `cache_read_tokens`, `output_tokens` (thinking included;
+  `thinking_tokens` is a subset and is never added) and `total_tokens`,
+  which equals input + output. One launch becomes one row — `loom.runtime`,
+  `loom.model`, input / cached / output tokens, and a cost off the same
+  Gemini price rows the OpenCode route reads. A log whose `result` is
+  missing, unmeasured (an all-zero `usage`, or a total that does not add up)
+  or names no model gets `loom.runtime.usage_missing` with
+  `loom.usage.missing_reason` = `store_unreadable` (log missing, refused or
+  unreadable) or `no_attributable_usage` (log read, nothing countable) —
+  never silence, never a `0`, and never half a log: a log is counted whole
+  or not at all.
   - **Where the span is written (#16206)** — a bare pooled launch
     journals no `loom.runtime.usage` or `usage_missing` span, ever.
     `.loom/scripts/spawn-worker.sh` is an `exec` of `loom-daemon
@@ -591,29 +600,46 @@ refuses because it cannot establish which worker selected a pool account.
     the manifest's capabilities, and the tick's end journals the span from
     `role-<role>.log`; a step under the same pin journals from its own step
     log. Admitted and journaled, never completed: the role's finishing
-    command is denied, so the span is the launch's only product and is a
-    `usage_missing` span until a counter is decoded. The pin disables
+    command is denied, so the span is the launch's only product — a counted
+    one, the stream being on every launch's argv. A tick reads only the
+    log's last invocation, so the Nth tick carries its own usage and not
+    every earlier tick's too. The pin disables
     fall-through, so the role's every interval launches the same tick until
     the pin is removed, and a tick is the daemon's, not a one-shot command:
     `loom-daemon worker run` takes only builder and doctor, onto which no
     `agy` dispatch is wired until #16159. Read at `e371c6342` (2026-12-01), not run — the building
     host has no `agy` binary.
-  - **Capture status (2026-12-01): not performed.** The building host has no
-    `agy` binary. The capture is #16152's live step: one pooled launch with
-    `--output-format stream-json`, which the adapter does **not** pass by
-    default (#15474's run carried it as an extra argument, e.g.
-    `LOOM_GENERIC_EXTRA_ARGS="--output-format stream-json"`), the launch log
-    committed as a fixture, and the decode written against it. A bare
-    launch's log is a fixture for the decoder only; the span in #16152's
-    live criterion comes from the pinned tick above.
-  - **Effort variant**: a row's model is the id the CLI resolved — its own log
-    line `model alias "gemini-4-neon" resolved to "gemini-4-neon-medium"`,
-    which `spawn-generic.sh`'s combined `2>&1` replay puts in the launch log —
-    else the `init` event's `model` (the requested alias). The variant is
-    carried as the CLI wrote it, never stripped.
+  - **The stream is on every launch's argv (#16152).** `agy --help` on build
+    `1.5.18` gives `--output-format` the default `text`, which carries no
+    counters, so `spawn-agy.sh` passes `--output-format stream-json` itself,
+    after `--sandbox`, and refuses at 78 an override that names its own
+    `--output-format` (any value, the same one included), the way it refuses
+    one that names its own `--settings`. #15474's run carried the flag as an
+    extra argument; that is no longer needed and now refuses. The capture
+    that recorded the shape was one pooled launch through the pilot
+    invocation on 2026-12-02, on a host that ran the recorded pin out of a
+    scratch directory (nothing installed host-wide), with
+    `LOOM_GENERIC_EXTRA_ARGS="--output-format stream-json"` — before the
+    adapter passed it. Its output is committed byte for byte as
+    `loom-daemon/tests/fixtures/agy/stream-json-1.5.18-6386224290725888.jsonl`
+    and read by `agy_usage`'s tests. The adapter default itself is verified
+    against a stub, not live: the live run passed the flag by hand.
+  - **Effort variant**: a row's model is the id the CLI resolved — its own
+    log line `model alias "gemini-4-neon" resolved to "gemini-4-neon-medium"`
+    when the launch log carries it — else the `init` event's `model` (the
+    requested alias). The variant is carried as the CLI wrote it, never
+    stripped. **On build `1.5.18` the line does not reach the launch log**:
+    the CLI writes its log to `log/cli-<timestamp>.log` under the per-launch
+    `HOME`, not to stdout or stderr, and `agy --help` offers `--log-file` for
+    that path and no stderr sink. A bare `gemini-4-neon` is therefore
+    published as requested, and the variant it selected (`-medium` on this
+    build) is not observable from anything the reader may open. Whether an
+    explicitly requested variant (`--model gemini-4-neon-high`) is reported
+    as requested in `init.model` was not run.
   - **Pricing gap for the live step**: the rate card aliases `gemini-4-neon`
-    exactly, so a resolved `gemini-4-neon-medium` is unpriced (and warned
-    about) until the effort ids are aliased onto that row. Whether effort
+    exactly, so a row published under a resolved `gemini-4-neon-medium` is
+    unpriced (and warned about) until the effort ids are aliased onto that
+    row (#16165); a row under the bare alias matches. Whether effort
     variants share the `gemini-4-neon` rate is a vendor-page check, not made
     here.
 - **Live verification status** (#15059, 2026-11-26; #15474, 2026-11-27): the
@@ -2258,13 +2284,62 @@ resolution prints `outcome=delegate-to-claude` and exits 0 without launching.
 Exit codes: 0 artifact, 1 no artifact, 2 usage (Judge/Curator refused),
 75 no eligible runtime/seat, 78 config, 124 timeout. The `/loom:sweep`
 orchestrator calls it before Builder/Doctor Task dispatch only when it is a daemon-dispatched child
-(`LOOM_SWEEP_CLAIM_OWNED` / `--claim-owned`); an attended in-session sweep skips it (#15299); see
-`native-sweep.md` and `sweep-execution-model.md`.
+(`LOOM_SWEEP_CLAIM_OWNED` / `--claim-owned`); an attended in-session sweep skips it (#15299); see the installed sweep execution model in `.claude/commands/loom/sweep-execution-model.md`. A fully native sequential sweep executes all phases in the same worker session and never launches a second worker.
 
-Because a phase can outlast the Bash tool cap (120s default / 600s max), the
-orchestrator runs it as a background Bash process writing `exit` and
-`report.json` files and polls in-turn with bounded waits until the exit file
-exists; the recipe is in `native-sweep.md` "Waiting for `worker run`".
+Pass an explicit base at Builder worktree creation for a stacked child. Conflict stacking may choose a base at PR time when none was supplied. A helper refusal or unreadable pre-launch PR snapshot exits 78 before launching. An available Claude delegation and an artifact both return 0. Read the outcome to distinguish them.
+
+#### Waiting for `worker run` (long phases, #11285)
+
+A phase can outlast the Bash tool's 120s default / 600s maximum, so a direct
+foreground `worker run … --json` call cannot reliably return its report. Run it
+in the background and poll **in the same turn** until it exits. This is a Bash
+*process* the orchestrator awaits, not a background role subagent (still
+prohibited); never end the turn while it is pending (`sweep-execution-model.md`).
+
+Allocate a private result directory once with `mktemp -d`. Carry its printed absolute path as the literal `P` in every later shell call. Replace `N` below with the selected issue, or use the Doctor command with the selected PR. Launch with `run_in_background:true`. The
+wrapper records the pid of `worker run` itself (not a process group): `worker run`
+puts the worker in its **own** process group, so signalling the wrapper's group
+would miss it. Instead `worker run` owns the stop: on SIGTERM/SIGINT it forwards
+the signal to the worker's group, awaits it (SIGKILL after 15s), and exits 1 with
+outcome `interrupted`; a second signal kills the group at once.
+
+```bash
+P='/absolute/path/returned/by/mktemp'
+date +%s >"$P/start"
+# Start an isolated session and wait for the wrapper. macOS lacks GNU setsid.
+if command -v setsid >/dev/null 2>&1; then
+    launcher=(setsid -w)
+else
+    launcher=(python3 -c 'import subprocess, sys; sys.exit(subprocess.run(sys.argv[1:], start_new_session=True).returncode)')
+fi
+"${launcher[@]}" bash -c 'echo $$ >"$1/wrapper"; loom-daemon worker run --role builder --issue N --json >"$1/report.json" 2>"$1/stderr.log" & echo $! >"$1/pid"; wait $!; echo $? >"$1/exit"' _ "$P"
+```
+
+Then repeat this foreground poll (~90s, under the tool cap) until it prints a
+code. Empty output means still running — poll again; never read it as success.
+Only the wrapper writes `exit`; the poll never does. If the wrapper dies or the
+deadline passes it signals `worker run` (TERM, then a second TERM after 20s) and
+prints only once that process — and with it the worker group — has exited. The
+deadline is `--timeout` (default 3600) + 600s for setup; raise `4200` for a
+custom `--timeout`:
+
+```bash
+P='/absolute/path/returned/by/mktemp'
+W=$(cat "$P/pid" 2>/dev/null); B=$(cat "$P/wrapper" 2>/dev/null)
+up() { [ -n "$1" ] && kill -0 "$1" 2>/dev/null && [ "$(ps -o stat= -p "$1" | cut -c1)" != Z ]; }
+stop() { kill -TERM "$W" 2>/dev/null; for j in $(seq 20); do up "$W" || return 0; sleep 1; done; kill -TERM "$W" 2>/dev/null; for j in $(seq 10); do up "$W" || return 0; sleep 1; done; }
+for i in $(seq 9); do
+  [ -s "$P/exit" ] || [ -s "$P/stopped" ] && break
+  if [ $(( $(date +%s) - $(cat "$P/start") )) -gt 4200 ] || { [ -n "$B" ] && ! up "$B"; }; then
+    sleep 1; [ -s "$P/exit" ] && break
+    stop; up "$W" && continue; echo 1 >"$P/stopped"; break
+  fi
+  sleep 10
+done; cat "$P/exit" "$P/stopped" 2>/dev/null | head -n1
+```
+
+Read `$P/report.json` once a code prints: 0 artifact, 1 no artifact (also a
+stopped phase), 75 fall back to Claude, 78 config, 124 timeout.
 
 #### Usage attribution for `worker run` phases (issue #11360)
 

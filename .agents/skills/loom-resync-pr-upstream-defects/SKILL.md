@@ -69,17 +69,66 @@ _resync_hit() {
   return 1
 }
 
-# resync_pr_scope <release-tree> [<pr-head-checkout>] -- stdin: the PR's
-# changed files as "<status>\t<path>" lines. Prints "<class>\t<path>" per file
-# and a final RESYNC_PR_SCOPE=clean|dirty. Fails closed: anything it cannot
-# classify as resync output is dirty.
+# _resync_settings_wiring <release-tree> <pr-head-checkout> <diff-base-commit>
+# -- succeed only when .claude/settings.json in the checkout is exactly what the
+# RELEASE's installer writes into the diff base's copy (#16491). The file is
+# repo-owned and is no byte-copy of any defaults/ file, so the proof replays
+# the installer: in a scratch directory, the base's settings plus the hook
+# scripts the head carries byte-identical to the release's defaults/hooks/ go
+# through the release's own ensure_project_hook_wiring, and the whole result
+# must equal the head's file as JSON (keys sorted, array order kept). A script
+# the head wires but does not carry verbatim is not in the replay, so the
+# comparison fails; so does any extra permission, hook, command or timeout.
+# Nothing from the checkout is executed -- its settings are only parsed -- and
+# every write lands under the scratch directory. Any read, parse or provenance
+# failure fails: the caller reads that as dirty.
+_resync_settings_wiring() {
+  local rel root base lib head hooks scratch name rc=1
+  rel="$(cd "${1:-}" 2>/dev/null && pwd)" && root="$(cd "${2:-}" 2>/dev/null && pwd)" || return 1
+  base="${3:-}"
+  [[ "$base" =~ ^[0-9a-f]{40,64}$ ]] || return 1             # a full commit id, never an option or a ref
+  lib="$rel/scripts/install/provision-hooks.sh"; head="$root/.claude/settings.json"; hooks="$root/.loom/hooks"
+  [[ -f "$lib" && -f "$head" && ! -L "$head" && ! -L "$root/.claude" ]] || return 1
+  command -v jq >/dev/null 2>&1 || return 1
+  scratch="$(mktemp -d)" || return 1
+  if (
+    cd "$scratch" && mkdir -p .claude .loom/hooks || exit 1
+    git -C "$root" show "$base:.claude/settings.json" >.claude/settings.json 2>/dev/null || exit 1
+    jq -e 'type == "object"' .claude/settings.json >/dev/null 2>&1 || exit 1
+    jq -e 'type == "object"' "$head" >/dev/null 2>&1 || exit 1
+    # The launcher every entry routes through: absent, or the release's own.
+    if [[ -e "$hooks/hook-wiring.sh" || -L "$hooks/hook-wiring.sh" ]]; then
+      [[ -f "$hooks/hook-wiring.sh" && ! -L "$hooks/hook-wiring.sh" && -f "$rel/defaults/hooks/hook-wiring.sh" ]] || exit 1
+      cmp -s "$hooks/hook-wiring.sh" "$rel/defaults/hooks/hook-wiring.sh" || exit 1
+    fi
+    export HOME="$scratch" TMPDIR="$scratch"
+    # shellcheck source=/dev/null
+    source "$lib" >/dev/null 2>&1 || exit 1
+    for name in "${_PHOOK_NAMES[@]}"; do
+      [[ -f "$hooks/$name" && ! -L "$hooks/$name" && -f "$rel/defaults/hooks/$name" ]] || continue
+      cmp -s "$hooks/$name" "$rel/defaults/hooks/$name" || continue
+      cp "$hooks/$name" ".loom/hooks/$name" || exit 1
+    done
+    ensure_project_hook_wiring "$scratch" >/dev/null 2>&1 || exit 1
+    [[ "$(jq -cS . .claude/settings.json)" == "$(jq -cS . "$head")" ]]
+  ); then rc=0; fi
+  rm -rf "$scratch"
+  return "$rc"
+}
+
+# resync_pr_scope <release-tree> [<pr-head-checkout> [<diff-base-commit>]] --
+# stdin: the PR's changed files as "<status>\t<path>" lines. Prints
+# "<class>\t<path>" per file and a final RESYNC_PR_SCOPE=clean|dirty. Fails
+# closed: anything it cannot classify as resync output is dirty.
 #   PAYLOAD      a byte-copy of a defaults/ file at <release-tree>, or a
 #                removal its defaults/.loom-retired.list names
-#   MANAGED      installer-written housekeeping with no single upstream file
+#   MANAGED      installer-written housekeeping with no single upstream file,
+#                or a modified .claude/settings.json that _resync_settings_wiring
+#                proves is the installer's hook wiring against <diff-base-commit>
 #   REPO_OWNED   pinned in .loom/resync-ignore, or the repo's Loom config
 #   OFF_SURFACE  anything else: the resync never writes it
 resync_pr_scope() {
-  local rel="${1:?release tree}" root="${2:-.}" st p cls up m o pins retired dirty=0 n=0
+  local rel="${1:?release tree}" root="${2:-.}" base="${3:-}" st p cls up m o pins retired dirty=0 n=0
   local managed='.loom/install-metadata.json .gitignore .gitattributes package.json .github/labels.yml .loom/CLAUDE.md .loom/AGENTS.md'
   local owned='.loom/resync-ignore .loom/resync-pin-base .loom/config.json .loom/credentials.md .loom-local/*'
   # installed path -> defaults/ counterpart. Mirrors land-resync-commit.sh's
@@ -102,7 +151,13 @@ resync_pr_scope() {
       case "$st" in
         added|modified)
           if [[ -n "$up" && -f "$rel/$up" ]]; then cls=PAYLOAD
-          else for o in "${managed_a[@]}"; do [[ "$p" == "$o" ]] && cls=MANAGED; done; fi ;;
+          else
+            for o in "${managed_a[@]}"; do [[ "$p" == "$o" ]] && cls=MANAGED; done
+            # Only a MODIFIED settings file can be the installer's wiring of an
+            # existing one; an added, removed or renamed one is not (#16491).
+            [[ "$st" == modified && "$p" == .claude/settings.json ]] \
+              && _resync_settings_wiring "$rel" "$root" "$base" && cls=MANAGED
+          fi ;;
         removed)
           [[ -z "$up" || ! -f "$rel/$up" ]] && _resync_hit "$retired" "$p" && cls=PAYLOAD ;;
       esac
@@ -125,7 +180,12 @@ LOOM_COMMIT=$(jq -r .loom_commit .loom/install-metadata.json)
 gh api "repos/2AMLogic/loom/compare/main...$LOOM_COMMIT" --jq .status
 SCRATCH=$(mktemp -d) && gh api "repos/2AMLogic/loom/tarball/$LOOM_COMMIT" | tar -xz -C "$SCRATCH" && REL=$(printf '%s\n' "$SCRATCH"/*/)
 # 1. Scope -- every changed file is resync output, none of it the repo's own.
-gh api "repos/{owner}/{repo}/pulls/$PR_NUMBER/files" --paginate --jq '.[] | [.status, .filename] | @tsv' | resync_pr_scope "$REL"
+#    DIFF_BASE is the merge base the PR's file list is measured from, as a full
+#    commit id present in this checkout: only a modified .claude/settings.json
+#    reads it, and an empty or unreadable one leaves that file OFF_SURFACE.
+BASE_REF=$(gh api "repos/{owner}/{repo}/pulls/$PR_NUMBER" --jq .base.ref)
+DIFF_BASE=$(gh api "repos/{owner}/{repo}/compare/$BASE_REF...$(git rev-parse HEAD)" --jq .merge_base_commit.sha)
+gh api "repos/{owner}/{repo}/pulls/$PR_NUMBER/files" --paginate --jq '.[] | [.status, .filename] | @tsv' | resync_pr_scope "$REL" . "$DIFF_BASE"
 # 2. Bytes -- exit 0: every copied file matches the release. Exit 2: read the
 #    final `DRY RUN:` summary line (a counted update/remove/blocked: blocking;
 #    only counted prunes: not). Any other exit: not proven. The rm comes after the
@@ -171,6 +231,22 @@ the `.gitignore`/`.gitattributes`/`.github/labels.yml` Loom-managed blocks, the
 `.loom/AGENTS.md` as the release's `defaults/.loom/` template with
 `{{INSTALL_DATE}}` and the `.loom/docs/` link prefixes substituted. Any other
 hunk is a repo-owned change and blocks.
+
+**`.claude/settings.json` is the one `MANAGED` file the proof settles for you,
+and only when the PR *modifies* it** (#16491). The file is repo-owned and no
+byte-copy of `defaults/.claude/settings.json` (upstream carries no `hooks`
+block; the installer renders one), so the classifier replays the release's own
+`ensure_project_hook_wiring` in a scratch directory on the settings the PR's
+diff base carries, wiring only the `.loom/hooks/` scripts the head holds
+byte-identical to the release's `defaults/hooks/`, and requires the result to
+equal the head's file as JSON (key order ignored, array order kept). A match
+reads `MANAGED` and needs no hand-read. Anything else reads `OFF_SURFACE` and
+blocks, as before: an extra permission, hook, edited command or changed
+timeout; a wired script or launcher (`hook-wiring.sh`) that is not the
+release's; invalid or unreadable JSON; a missing `DIFF_BASE`; a pin on the file.
+An added, removed or renamed settings file never qualifies. A `dirty` line for
+this file therefore means the PR changed more than the installer's wiring, not
+that the proof is missing a case.
 
 ### File it upstream (Judge and Doctor)
 

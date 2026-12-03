@@ -101,7 +101,19 @@ Concretely, when this skill says "dispatch builders for the wave", that means: i
 
 If a future maintainer is tempted to "simplify" by replacing the wave-loop with parallel `/loom:sweep` calls: don't. Read #3289, then read this section again.
 
-**Per-phase runtime (#11285).** Only a daemon-dispatched child (`LOOM_SWEEP_CLAIM_OWNED` set or `--claim-owned N` passed, `sweep-backend-detection.md` Stage -1 rule 3) runs this step; an attended in-session sweep (neither) never calls `worker run` and dispatches Builder/Doctor as Claude Tasks directly (#15299). For a marker-bearing sweep, before a Builder/Doctor (not Judge/Curator) Task run `loom-daemon worker run --role builder --issue N --json` (Doctor: `--role doctor --pr N`). `delegate-to-claude` ⇒ dispatch the Task; else its exit replaces it. Background Bash + in-turn poll; flags, wait loop: `native-sweep.md`.
+**Per-phase runtime (#11285).** Only a daemon-dispatched child (`LOOM_SWEEP_CLAIM_OWNED` set or `--claim-owned N` passed, `sweep-backend-detection.md` Stage -1 rule 3) runs this step; an attended in-session sweep (neither) never calls `worker run` and dispatches Builder/Doctor as Claude Tasks directly (#15299). For a marker-bearing sweep, before a Builder/Doctor (not Judge/Curator) Task run `loom-daemon worker run --role builder --issue N --json` (Doctor: `--role doctor --pr N`). `delegate-to-claude` ⇒ dispatch the Task; else its exit replaces it. Only this Claude orchestration path launches a phase worker. For the applicable flags, background Bash call and in-turn poll, read only the bounded excerpt below. Leave the rest of the runtime guide unloaded.
+
+```bash
+doc=.loom/docs/runtime-adapters.md
+[ -r "$doc" ] || doc=defaults/docs/runtime-adapters.md
+awk '
+  /^### Per-phase runtime:/ { reading=1 }
+  reading && /^#### Usage attribution/ { complete=1; printf "%s", section; exit }
+  reading { section=section $0 ORS }
+  END { exit !complete }
+' "$doc"
+```
+If the extract is unavailable, report the missing procedure and stop that phase. The native sequential sweep executes its phases directly.
 
 ### Model selection for subagent dispatch (issue #3477, Phase 1)
 

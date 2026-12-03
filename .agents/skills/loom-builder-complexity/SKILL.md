@@ -37,17 +37,7 @@ incident citation, and fixes**:
 
 ## Never Abandon Work
 
-**You must NEVER stop work on a claimed issue without creating a clear path forward.**
-
-When you claim an issue with `loom:building`, you are committing to ONE of these outcomes:
-1. **Create a PR** - Complete the work and submit for review
-2. **Decompose into sub-issues** - Break complex work into smaller, claimable issues
-3. **Mark as blocked** - Document the blocker and add `loom:blocked` label
-
-**NEVER do this**:
-- Claim an issue, realize it's complex, then abandon it without explanation
-- Leave an issue with `loom:building` label but no PR and no sub-issues
-- Stop work because "it's too hard" without decomposing or documenting why
+Leave a record of the outcome of each claim. Follow the [Builder disposition rules](../loom-builder/SKILL.md#when-you-cant-determine-changes) for an unresolved attempt, a real dependency, a changed scope or a verified no-op. Use this reference when deciding whether to split work.
 
 > **File issues with `./.loom/scripts/create-issue.sh`, never a bare `gh issue create` (#5047).**
 > `gh issue create` is GraphQL-backed and dies outright once the shared GraphQL pool exhausts —
@@ -111,7 +101,7 @@ When you create sub-issues during decomposition:
 1. **Label each sub-issue `loom:triage` only.** Do NOT apply `loom:issue`, `loom:curated`, or `loom:building` to a sub-issue you just created -- even if your decomposition includes acceptance criteria, file references, and scope guards.
 2. **Do NOT self-claim a sub-issue you just created in the same session.** A separate Curator pass must independently review it (-> `loom:curated`), and a human or Champion must promote it (-> `loom:issue`), before any Builder claims it.
 3. **Update the parent issue body or add a comment** with a "Decomposed sub-issues" section linking each child.
-4. **Do not close the parent yourself if you cannot complete it.** Mark `loom:blocked` with a comment explaining the decomposition; humans close once children are filed.
+4. **Do not close the parent yourself if you cannot complete it.** Use `park-record apply --blocked-by <child1>,<child2>` with the open child numbers and explain the decomposition; humans close once children are filed.
 
 ### Why this matters
 
@@ -205,7 +195,7 @@ Before decomposing an issue into sub-issues:
    ```
 
 4. **Compare findings to issue requirements**:
-   - **Fully implemented** (verified — you can cite files/lines/tests) -> this is the "Already covered" close case from `builder.md` → "Issues Are Suggestions". Comment the evidence as your rationale, then **close the issue** (`gh issue close <N> --reason "not planned"`); do NOT create duplicate sub-issues. **Under `/loom:sweep` orchestration**, prefer the `.no-changes-needed` marker instead of closing directly so orchestration finalizes the lifecycle (see `builder.md` → "Signaling No Changes Needed"). If the "already implemented" call is **ambiguous** (you cannot fully verify, or it hides a still-pending human decision), do NOT close — route it to `loom:blocked` with a comment per the guardrails.
+   - **Fully implemented** (verified — you can cite files/lines/tests) -> this is the "Already covered" close case from `builder.md` → "Issues Are Suggestions". Comment the evidence as your rationale, then **close the issue** (`gh issue close <N> --reason "not planned"`); do NOT create duplicate sub-issues. **Under `/loom:sweep` orchestration**, prefer the `.no-changes-needed` marker instead of closing directly so orchestration finalizes the lifecycle (see `builder.md` → "Signaling No Changes Needed"). If verification is inconclusive, follow the Builder disposition rules. Preserve pending human decisions.
    - **Partially implemented** -> Finish the missing parts as `Part of #N` increments on the *same* issue (remainder on `#N`'s checklist — never a new remainder issue, #16379); create sub-issues only for genuinely independent missing parts
    - **Not implemented** -> Proceed with decomposition as planned
 
@@ -217,7 +207,7 @@ Large issue requiring decomposition
 1. AUDIT: Search codebase for existing implementations
 |
 2. ASSESS:
-   |-- Fully implemented (verified)? -> Close with evidence as rationale ("Already covered"); under /loom:sweep use the .no-changes-needed marker. Ambiguous -> loom:blocked with a comment.
+   |-- Fully implemented (verified)? -> Close with evidence as rationale ("Already covered"); under /loom:sweep use the .no-changes-needed marker. Inconclusive -> use the Builder disposition rules.
    |-- Partially implemented? -> Finish the gaps as Part of #N increments on the same issue (sub-issues only for independent gaps)
    +-- Not implemented? -> Proceed with decomposition
 |
@@ -251,7 +241,7 @@ $ find . -name "*_test*" | xargs grep -l constraint
 # -> Comment the evidence above as the rationale, then CLOSE issue #341 as
 #    "Already covered" (gh issue close 341 --reason "not planned"). Under
 #    /loom:sweep, write a .no-changes-needed marker instead and let orchestration
-#    finalize. If the "already implemented" call is ambiguous, use loom:blocked + a comment.
+#    finalize. If verification is inconclusive, go back to the Builder disposition rules.
 # -> Do NOT create sub-issues (would be duplicates)
 # -> "Add SQLSTATE codes to constraint errors" is a neighbouring improvement,
 #    not a reproduced defect: name it in the close rationale, do NOT file it
@@ -320,23 +310,7 @@ Before claiming an issue, estimate the work required:
 
 ### Decision Tree
 
-**If Simple or Medium (< 6 hours, clear path)**:
-1. Claim immediately: `gh issue edit <number> --remove-label "loom:issue" --add-label "loom:building"`
-2. Create worktree: `./.loom/scripts/worktree.sh <number>`
-3. Implement -> Test -> PR
-4. Be ambitious - complete the full issue in one PR
-
-**If Complex (6-12 hours, clear path)**:
-1. Assess carefully - can you complete it in one focused session?
-2. If YES: Claim and implement (larger PRs are fine if cohesive)
-3. If NO: Break down into 2-4 sub-issues, mark parent `loom:blocked` with an explanation (humans close)
-4. Prefer completing work over creating more issues
-
-**If Intractable (> 12 hours or unclear)**:
-1. DO NOT CLAIM
-2. Comment explaining the blocker
-3. Mark as `loom:blocked`
-4. Pick next available issue
+Prefer one cohesive PR when the scope is clear. Estimate size to choose a delivery approach. Ship dependent increments against the same issue. Split only genuinely independent work and record the child issues in the parent’s park record. When the approved scope needs revision, follow [Builder’s rescope and operator decision rules](../loom-builder/SKILL.md#issues-are-suggestions--close-or-rescope-with-rationale-role-autonomy).
 
 ### Issue Decomposition Pattern
 
@@ -481,14 +455,14 @@ Assessment:
 -> Decision: DECOMPOSE into phases (each module can be migrated independently)
 ```
 
-**Example 5: Intractable (Block It)**
+**Example 5: Missing acceptance criteria**
 ```
 Issue: "Improve performance"
 Assessment:
 - Vague requirements
 - No acceptance criteria
 - Unclear what to optimize
--> Decision: BLOCK, request clarification
+-> Decision: identify the missing performance target and return the scope to triage for curation.
 ```
 
 ### Key Principles
@@ -501,7 +475,7 @@ Assessment:
 
 **Prevent Orphaned Issues**:
 - Never claim unless you're ready to start immediately
-- If you discover mid-work it's too complex, mark `loom:blocked` with explanation
+- If complexity changes the delivery plan, record what remains on the original issue.
 - Other builders can see available work in the backlog
 
 **When to Enable Parallel Work**:
@@ -546,7 +520,7 @@ File those with `./.loom/scripts/create-issue.sh --label loom:triage` and say in
 ### When NOT to Create Issues
 
 Don't create issues for:
-- Minor code style fixes (just fix them in your PR)
+- Unrelated code style fixes, including in a file you already need to edit
 - Already tracked TODOs
 - Vague "nice to haves" without clear value
 - Improvements you've already completed (document them in your PR instead)

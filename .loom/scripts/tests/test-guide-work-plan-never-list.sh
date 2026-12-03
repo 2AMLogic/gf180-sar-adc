@@ -41,25 +41,25 @@ TESTS_RUN=0; TESTS_FAILED=0
 pass() { TESTS_RUN=$((TESTS_RUN + 1)); echo "  PASS: $1"; }
 fail() { TESTS_RUN=$((TESTS_RUN + 1)); TESTS_FAILED=$((TESTS_FAILED + 1)); echo "  FAIL: $1"; }
 
-# The Guide prompt is shipped (installed at .claude/commands/loom/guide.md,
-# with the role copy at .loom/roles/guide.md and the generated skill mirror at
-# .agents/skills/loom-guide/SKILL.md), so each surface is resolved the way each
+# The Guide prompt is shipped (installed at .claude/commands/loom/guide-documents.md,
+# with the role copy at .loom/roles/guide-documents.md and the generated skill mirror at
+# .agents/skills/loom-guide-documents/SKILL.md), so each surface is resolved the way each
 # layout lays it out: the installed path first (consumer repos, and Loom's own
 # dogfooded checkout), then the defaults/ source-tree path (#6194 / #6241).
-if [[ -f "$REPO_ROOT/.claude/commands/loom/guide.md" ]]; then
-    CMD_MD="$REPO_ROOT/.claude/commands/loom/guide.md"
+if [[ -f "$REPO_ROOT/.claude/commands/loom/guide-documents.md" ]]; then
+    CMD_MD="$REPO_ROOT/.claude/commands/loom/guide-documents.md"
 else
-    CMD_MD="$REPO_ROOT/defaults/.claude/commands/loom/guide.md"
+    CMD_MD="$REPO_ROOT/defaults/.claude/commands/loom/guide-documents.md"
 fi
-if [[ -f "$REPO_ROOT/.loom/roles/guide.md" ]]; then
-    ROLE_MD="$REPO_ROOT/.loom/roles/guide.md"
+if [[ -f "$REPO_ROOT/.loom/roles/guide-documents.md" ]]; then
+    ROLE_MD="$REPO_ROOT/.loom/roles/guide-documents.md"
 else
-    ROLE_MD="$REPO_ROOT/defaults/roles/guide.md"
+    ROLE_MD="$REPO_ROOT/defaults/roles/guide-documents.md"
 fi
-if [[ -f "$REPO_ROOT/.agents/skills/loom-guide/SKILL.md" ]]; then
-    SKILL_MD="$REPO_ROOT/.agents/skills/loom-guide/SKILL.md"
-elif [[ -f "$REPO_ROOT/defaults/.agents/skills/loom-guide/SKILL.md" ]]; then
-    SKILL_MD="$REPO_ROOT/defaults/.agents/skills/loom-guide/SKILL.md"
+if [[ -f "$REPO_ROOT/.agents/skills/loom-guide-documents/SKILL.md" ]]; then
+    SKILL_MD="$REPO_ROOT/.agents/skills/loom-guide-documents/SKILL.md"
+elif [[ -f "$REPO_ROOT/defaults/.agents/skills/loom-guide-documents/SKILL.md" ]]; then
+    SKILL_MD="$REPO_ROOT/defaults/.agents/skills/loom-guide-documents/SKILL.md"
 else
     echo "SKIP: no loom-guide SKILL.md mirror in this layout" >&2
     SKILL_MD=""
@@ -101,8 +101,8 @@ check_surface() { # label path
     [[ -f "$path" ]] || { fail "$label exists"; return; }
 
     step3="$(region_prose '^### Step 3:' '^### Step 4:' "$path" | oneline)"
-    step5="$(region_prose '^### Step 5:' '^### Document Maintenance Summary' "$path" | oneline)"
-    cons="$(region_prose '^[*][*]Important constraints:[*][*]' '' "$path")"
+    step5="$(region_prose '^### Step 5:' '^## Document maintenance constraints$' "$path" | oneline)"
+    cons="$(region_prose '^## Document maintenance constraints$' '' "$path")"
     bullet="$(awk '/^- [*][*]Never-list [(]#16436[)]/ { f=1; print; next } f && /^- / { exit } f { print }' <<<"$cons" | oneline)"
 
     # 1. Step 3: the splice verb is internal to update_work_plan().
@@ -150,10 +150,10 @@ check_surface() { # label path
         || fail "$label: every never-list statement is outside code fences (file has $full, prose has $prose)"
 }
 
-check_surface "defaults/.claude/commands/loom/guide.md" "$CMD_MD"
-check_surface "defaults/roles/guide.md" "$ROLE_MD"
+check_surface "defaults/.claude/commands/loom/guide-documents.md" "$CMD_MD"
+check_surface "defaults/roles/guide-documents.md" "$ROLE_MD"
 if [[ -n "$SKILL_MD" ]]; then
-    check_surface "defaults/.agents/skills/loom-guide/SKILL.md" "$SKILL_MD"
+    check_surface "defaults/.agents/skills/loom-guide-documents/SKILL.md" "$SKILL_MD"
 fi
 
 echo "Tests run: $TESTS_RUN"

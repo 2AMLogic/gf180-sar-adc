@@ -1,6 +1,6 @@
 {
-  "loom_version": "0.20.70",
-  "loom_commit": "fd9504487c7baa37505705ea63ae1e56a5542514",
+  "loom_version": "0.20.77",
+  "loom_commit": "062327fc764b751e80eae828e5e76cc44cb0a164",
   "install_date": "2026-07-29",
   "installed_files": [
     ".claude/agents/loom-architect.md",
@@ -610,7 +610,6 @@
     ".loom/scripts/tests/test-check-shell-syntax.sh",
     ".loom/scripts/tests/test-forge-transient-classification.sh",
     ".loom/scripts/tests/test-merge-pr-app-permission-fallback.sh",
-    ".loom/scripts/tests/test-repo-mismatch-fallback.sh",
     ".loom/scripts/tests/test-resync-installed-dogfood-symlink.sh",
     ".loom/scripts/tests/test-resync-installed-gh-config-guard.sh",
     ".loom/scripts/tests/test-resync-installed-guard-check.sh",
@@ -688,9 +687,24 @@
     ".loom/scripts/tests/test-guide-work-log-provenance.sh",
     ".loom/scripts/tests/test-resync-pr-upstream-defects.sh",
     ".loom/scripts/tests/test-guide-work-plan-never-list.sh",
-    ".loom/docs/guardrail-parity-native.md"
+    ".loom/docs/guardrail-parity-native.md",
+    ".agents/skills/loom-guide-documents/SKILL.md",
+    ".claude/commands/loom/guide-documents.md",
+    ".loom/roles/guide-documents.md",
+    ".agents/skills/loom-architect/SKILL.md",
+    ".agents/skills/loom-hermit-patterns/SKILL.md",
+    ".loom/docs/llm-gateway.md",
+    ".loom/scripts/docs-guide-lock.sh",
+    ".loom/scripts/tests/test-guide-skip-docs.sh",
+    ".loom/scripts/tests/test-guide-work-plan-held-unbucketed-count.sh",
+    ".loom/scripts/tests/test-guide-work-plan-inventory-read-guard.sh",
+    ".loom/scripts/tests/test-guide-work-plan-provenance.sh",
+    ".loom/scripts/tests/test-guide-work-plan-receipt.sh",
+    ".loom/scripts/tests/test-guide-work-plan-roadmap-convention.sh",
+    ".loom/scripts/tests/test-guide-work-plan-stamp.sh",
+    ".loom/scripts/tests/test-merge-pr-no-daemon-reconcile.sh"
   ],
-  "last_resync": "2026-12-02",
+  "last_resync": "2026-12-03",
   "loom_source_remote": "https://github.com/2AMLogic/loom.git",
   "requires_daemon": "0.20.62"
 }

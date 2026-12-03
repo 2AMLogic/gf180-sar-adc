@@ -36,6 +36,10 @@
 #      the read-only policy; and a worker-role launch whose worktree path is
 #      unset, relative, missing, or unusable in the read rule refuses at 78
 #      before anything is created or run
+#  10. the output stream is guarded (#16152): every launch carries
+#      `--output-format stream-json`, whose `result` event the launch log is
+#      read for usage — and an override naming its own `--output-format`, any
+#      value, refuses at 78 before anything is created or run
 #
 # Usage:
 #   bash defaults/scripts/tests/test-spawn-agy.sh
@@ -331,6 +335,8 @@ assert_eq "0" "$rc" "the launch reaches the stub agy and exits with its status"
 assert_contains "$out" "stub-agy: settings=ok" \
     "the stub agy is handed a readable gemini settings file out of its HOME"
 assert_contains "$out" "--sandbox" "--sandbox is on the stub agy's argv"
+assert_contains "$out" "--output-format stream-json" \
+    "the stream whose result event the launch log is read for usage is on the stub agy's argv (#16152)"
 assert_contains "$out" "stub-agy: home=$HOMES/loom-agy-" \
     "the CLI's HOME is a loom-agy-* directory under TMPDIR"
 assert_contains "$out" "stub-agy: marker=live" \
@@ -601,20 +607,20 @@ echo "Testing operator extra args follow the guarded argv as whole tokens..."
 # The tokens that survive screening used to be re-joined into the same
 # space-delimited string as the guarded argv. They now travel as their own
 # argv elements after it — the exact order the daemon's own integration
-# suite pins (worker_spawn_api_keys.rs): settings, containment, every
-# surviving token (a bare --sandbox override is dropped as a duplicate),
-# then the model, then the prompt.
+# suite pins (worker_spawn_api_keys.rs): settings, containment, the stream
+# (#16152), every surviving token (a bare --sandbox override is dropped as a
+# duplicate), then the model, then the prompt.
 KEPT="$TMPROOT/homes-kept"
 mkdir -p "$KEPT"
 set +e
-out="$(AGY_TEST_EXTRA_ARGS="--output-format json --print-timeout=5m" AGY_TEST_MODEL=gemini-4-neon launch "$KEPT")"
+out="$(AGY_TEST_EXTRA_ARGS="--print-timeout=5m" AGY_TEST_MODEL=gemini-4-neon launch "$KEPT")"
 rc=$?
 set -e
 assert_eq "0" "$rc" "a launch with compatible operator extra args succeeds"
 assert_contains "$out" "stub-agy: settings=ok" "the guarded settings file is still handed over"
 KEPT_HOME="$(echo "$KEPT"/loom-agy-*)"
-assert_eq "--settings $KEPT_HOME/settings.json --sandbox --output-format json --print-timeout=5m --model gemini-4-neon -p hi" \
-    "$(stub_argv "$out")" "settings, containment, then every surviving token as one argv element each, then the model, then the prompt"
+assert_eq "--settings $KEPT_HOME/settings.json --sandbox --output-format stream-json --print-timeout=5m --model gemini-4-neon -p hi" \
+    "$(stub_argv "$out")" "settings, containment, the stream, then every surviving token as one argv element each, then the model, then the prompt"
 DUP="$TMPROOT/homes-dup"
 mkdir -p "$DUP"
 set +e
@@ -623,8 +629,35 @@ rc=$?
 set -e
 assert_eq "0" "$rc" "a launch with a bare --sandbox override succeeds"
 DUP_HOME="$(echo "$DUP"/loom-agy-*)"
-assert_eq "--settings $DUP_HOME/settings.json --sandbox --model gemini-4-neon -p hi" \
+assert_eq "--settings $DUP_HOME/settings.json --sandbox --output-format stream-json --model gemini-4-neon -p hi" \
     "$(stub_argv "$out")" "a bare --sandbox override is dropped as a duplicate of the guarded one, exactly once on the argv"
+
+echo ""
+echo "Testing an --output-format of the operator's own refuses before anything is created (#16152)..."
+# The launch log is read for the run's usage off the `result` event of
+# `--output-format stream-json`, which the adapter passes itself because the
+# CLI's default is `text`. An override naming its own format — any value, the
+# same one included — would replace it, so it refuses the way --settings does.
+OFMT="$TMPROOT/homes-output-format"
+mkdir -p "$OFMT"
+set +e
+out="$(AGY_TEST_EXTRA_ARGS="--output-format json" AGY_TEST_MODEL=gemini-4-neon launch "$OFMT")"
+rc=$?
+set -e
+assert_eq "78" "$rc" "an extra arg setting its own output format refuses at 78"
+assert_contains "$out" "spawn-agy: refusing to launch (exit 78): [LOOM_GENERIC_EXTRA_ARGS] '--output-format'" \
+    "the refusal names the source and the token"
+assert_contains "$out" "REMEDIATION" "the refusal says what to do instead"
+assert_not_contains "$out" "stub-agy:" "the CLI is never run"
+assert_eq "0" "$(count_homes "$OFMT")" "no per-launch HOME is created for a refused launch"
+set +e
+out="$(AGY_TEST_EXTRA_ARGS="--output-format=stream-json" AGY_TEST_MODEL=gemini-4-neon launch "$OFMT")"
+rc=$?
+set -e
+assert_eq "78" "$rc" "the guarded value under the operator's own flag refuses too: the argv already carries it"
+assert_contains "$out" "[LOOM_GENERIC_EXTRA_ARGS] '--output-format=stream-json'" \
+    "the refusal names the token as written"
+assert_eq "0" "$(count_homes "$OFMT")" "still no per-launch HOME"
 
 echo ""
 echo "Testing the policy profile follows the role's own runtimeRequirements (#16158)..."
@@ -695,6 +728,7 @@ set -e
 assert_eq "0" "$rc" "a Builder launch that names its worktree reaches the stub agy and exits with its status"
 assert_contains "$out" "stub-agy: settings=ok" "the worker launch still hands over the gemini settings file"
 assert_contains "$out" "--sandbox" "--sandbox stays on a worker launch's argv"
+assert_contains "$out" "--output-format stream-json" "the stream stays on a worker launch's argv (#16152)"
 WK_HOME="$(home_of "$out")"
 SERVER="$(basename "$WK_HOME")"
 case "$SERVER" in
@@ -861,6 +895,15 @@ assert_doc_contains "$AGY_MANIFEST" 'journals no `loom.runtime.usage` or `usage_
     "the agy manifest note says a bare -p launch journals no usage or usage_missing span"
 assert_doc_contains "$AGY_MANIFEST" '`LOOM_RUNTIME_<ROLE>=agy`' \
     "the agy manifest note names the pinned role tick as the launch that journals a span"
+
+echo ""
+echo "Testing the docs and the manifest say the stream is on every launch's argv (#16152)..."
+assert_doc_contains "$DOC" 'passes `--output-format stream-json` itself' \
+    "runtime-adapters.md says the agy adapter passes the stream-json itself"
+assert_doc_contains "$DOC" 'stream-json-1.5.18-6386224290725888.jsonl' \
+    "runtime-adapters.md names the recorded stream fixture the usage reader is tested against"
+assert_doc_contains "$AGY_MANIFEST" '+ `--output-format stream-json` argv come from spawn-agy.sh' \
+    "the agy manifest note names the stream as part of the guarded argv"
 
 echo ""
 echo "==================================="

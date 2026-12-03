@@ -30,7 +30,11 @@ else
     ROLE_DIR="$REPO_ROOT/defaults/.claude/commands/loom"
 fi
 BUILDER="$ROLE_DIR/builder.md"
-DOCS="$REPO_ROOT/defaults/docs"
+if [[ -d "$REPO_ROOT/.loom/docs" ]]; then
+    DOCS="$REPO_ROOT/.loom/docs"
+else
+    DOCS="$REPO_ROOT/defaults/docs"
+fi
 
 PASS=0; FAIL=0
 pass() { PASS=$((PASS + 1)); echo "  PASS: $1"; }
@@ -72,11 +76,10 @@ printf '%s\n' '(any(.labels[].name; . == "loom:frozen") | not) and (any(.labels[
 EOF
 chmod +x "$TMP/.loom/scripts/skip-labels.sh"
 
-# The finding-work section's bash blocks, one file each: 1-3 are the listings,
-# 4 is the claim probe (not run here).
+# Extract the three listing commands from the finding-work section.
 awk -v d="$TMP" '
     /^### How to Find Work/ { in_sec = 1 }
-    /^### Priority Guidelines/ { in_sec = 0 }
+    in_sec && /^## / { exit }
     in_sec && /^```bash/ { in_blk = 1; n++; f = sprintf("%s/step-%d.sh", d, n); next }
     in_sec && in_blk && /^```$/ { in_blk = 0; close(f); next }
     in_sec && in_blk { print > f }
