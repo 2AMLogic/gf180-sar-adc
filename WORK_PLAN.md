@@ -3,12 +3,12 @@
 Current queue from GitHub labels. Updated through Guide document maintenance.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-03T19:24:03Z (snapshot; compare against live labels)_
+_Generated: 2026-12-03T21:55:22Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-_None._
+- **#413**: spec(DR-0033): ratify DR-0033 and supersede DR-0029 (#363 Part B gate) *(held: champion ratification hold)*
 
 ## Very Important
 
@@ -25,12 +25,14 @@ _None._
 - **#652**: Bump klayout-tools pin 0.6.0, 0.7.0, 4 dev commits → 0.8.0 *(held)*
 - **#838**: layout: clear SB.10 on the comparator load resistors with the fixed extraction deck *(held)*
 - **#867**: Re-take the block PEX and the five extracted campaigns after the 0.8.0 layout family (T1 item 7 reports input: CHANGED) *(held)*
+- **#1255**: Record writers outside sim/harness still publish platform.platform() and absolute PDK roots
 
 ## Ready
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-_None._
+- **#1255**: Record writers outside sim/harness still publish platform.platform() and absolute PDK roots
+- **#1256**: Retire .loom/resync-ignore pins for sync-labels.sh and verdict-staleness-guard.sh (upstream fixed in v0.20.82)
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -42,19 +44,19 @@ _None._
 
 Issues currently being built (`loom:building`).
 
-- **#1252**: Emit public environment provenance in new simulation records
+_None._
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-- **#413**: spec(DR-0033): ratify DR-0033 and supersede DR-0029 (#363 Part B gate)
+_None._
 
 ## Approved (Awaiting Merge)
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
-_None._
+- **#413**: spec(DR-0033): ratify DR-0033 and supersede DR-0029 (#363 Part B gate) *(held: champion ratification hold)*
 
 ## Proposed
 
@@ -80,7 +82,7 @@ Issues carrying `loom:curated`.
 - **#863**: tb_kickback.spice header still calls the fixed-V_cm excitation the converter's 'actual operating condition' *(curated)* *(held)*
 - **#937**: T1 item 5 (analog), first increment of #643: cite the klt sim envelopes that already exist for campaigns re-qualified under open_pdks f6eeac7, declare every other ratified row a gap *(curated)* *(held)*
 - **#1067**: check_artifact_manifests.py verify stops at the artifact broker's per-caller rate limit after about 69 objects *(curated)* *(held)*
-- **#1252**: Emit public environment provenance in new simulation records *(curated)*
+- **#1255**: Record writers outside sim/harness still publish platform.platform() and absolute PDK roots *(curated)*
 
 ## Proposed (Architect / Hermit)
 
@@ -94,14 +96,14 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 0 |
+| Operator merge-risk holds | 1 |
 | Very important | 1 |
-| Important | 5 |
-| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 1 |
+| Important | 6 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 2 |
+| In Progress (`loom:building`) | 0 |
 | Held, no other bucket | 9 |
-| PRs awaiting review | 1 |
-| Approved PRs awaiting merge | 0 |
+| PRs awaiting review | 0 |
+| Approved PRs awaiting merge | 1 |
 | Curated | 21 |
 | Architect / Hermit proposals | 1 |
 | Active epics | 0 |
