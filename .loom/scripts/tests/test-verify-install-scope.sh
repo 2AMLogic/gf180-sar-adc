@@ -709,6 +709,135 @@ rm -rf "$REPO"
 echo ""
 
 # ---------------------------------------------------------------------------
+# Case 8: a repository-owned directory link is not a managed link (issue
+# #16726). A copy-mode consumer may keep its commands under .agents/commands
+# and point .claude/commands there with a relative symlink. Loom linked
+# nothing in that install -- install-metadata.json lists the files and
+# records no installed_links -- so those files must stay checksum- and
+# presence-checked like any other. Both checks instead asked the filesystem
+# whether SOME ancestor was a symlink, which exempted them: generate wrote a
+# manifest without the command, and verify said ok after it was edited or
+# deleted.
+#
+# 8d removes the command BEFORE generate: with no stored checksum only the
+# installed-but-absent check (#15714) can report it, so that check is
+# exercised on its own instead of being masked by the manifest's file list.
+# ---------------------------------------------------------------------------
+echo "Case 8: repository-owned directory link keeps checksum and missing-file detection (#16726)"
+
+# seed_repo_owned_link -- a copy-mode consumer whose .claude/commands is a
+# relative symlink to its own .agents/commands. installed_files lists a
+# command beneath it; no installed_links is recorded. Prints the repo path.
+seed_repo_owned_link() {
+    local tmp
+    tmp=$(seed_repo) || return 1
+    (
+        cd "$tmp" || exit 1
+        mkdir -p .agents/commands/loom
+        echo "shipped command" > .agents/commands/loom/example.md
+        ln -s ../.agents/commands .claude/commands
+        cat > .loom/install-metadata.json <<'EOF'
+{
+  "loom_version": "0.10.9",
+  "loom_commit": "deadbee",
+  "installed_files": [".claude/commands/loom/example.md",".claude/settings.json","CLAUDE.md"]
+}
+EOF
+    ) || return 1
+    echo "$tmp"
+}
+
+# 8a: a fresh manifest includes the command, and the untampered install
+# verifies clean -- hashing through the repository-owned link is stable, not
+# a false positive.
+echo "Case 8a: fresh manifest tracks the command under the repository-owned link"
+REPO=$(seed_repo_owned_link) || exit 1
+assert_eq "../.agents/commands" "$(readlink "$REPO/.claude/commands" 2>/dev/null || echo '?')" "Case 8a: fixture premise -- .claude/commands is the relative symlink ../.agents/commands"
+( cd "$REPO" && bash "$VERIFY_SCRIPT" generate --quiet )
+assert_eq "0" "$?" "Case 8a: generate succeeds"
+MANIFEST=$(cat "$REPO/.loom/manifest.json")
+assert_contains "$MANIFEST" '".claude/commands/loom/example.md"' "Case 8a: the command under the repository-owned link is in the manifest"
+TESTS_RUN=$((TESTS_RUN + 1))
+if echo "$MANIFEST" | jq -e '.file_count == 3 and (.files | has(".claude/commands/loom/example.md")) and (has("links") | not)' >/dev/null 2>&1; then
+    TESTS_PASSED=$((TESTS_PASSED + 1))
+    echo -e "  ${GREEN}PASS${NC}: Case 8a: manifest tracks exactly the three listed files and no links"
+else
+    TESTS_FAILED=$((TESTS_FAILED + 1))
+    echo -e "  ${RED}FAIL${NC}: Case 8a: manifest must track exactly the three listed files and no links"
+fi
+JSON_OUT=$( cd "$REPO" && bash "$VERIFY_SCRIPT" verify --json 2>&1 )
+assert_contains "$JSON_OUT" '"status": "ok"' "Case 8a: untampered install verifies clean (no false positive)"
+rm -rf "$REPO"
+echo ""
+
+# 8b: an edited command is drift, reported as modified.
+echo "Case 8b: edited command under the repository-owned link"
+REPO=$(seed_repo_owned_link) || exit 1
+( cd "$REPO" && bash "$VERIFY_SCRIPT" generate --quiet )
+echo "shipped command, EDITED after install" > "$REPO/.claude/commands/loom/example.md"
+( cd "$REPO" && bash "$VERIFY_SCRIPT" verify --quiet )
+assert_eq "1" "$?" "Case 8b: edited command -> verify exit 1 (was silently ok pre-#16726)"
+HUMAN_OUT=$( cd "$REPO" && bash "$VERIFY_SCRIPT" verify 2>&1 )
+assert_contains "$HUMAN_OUT" "DRIFT DETECTED" "Case 8b: reported as drift"
+assert_contains "$HUMAN_OUT" ".claude/commands/loom/example.md" "Case 8b: human output names the command"
+JSON_OUT=$( cd "$REPO" && bash "$VERIFY_SCRIPT" verify --json 2>&1 )
+assert_contains "$JSON_OUT" '"status": "drift"' "Case 8b: json status is drift"
+assert_eq ".claude/commands/loom/example.md" "$(echo "$JSON_OUT" | jq -r '.modified[0].path' 2>/dev/null || echo '?')" "Case 8b: json modified entry names the command"
+assert_eq "[[],[],[]]" "$(echo "$JSON_OUT" | jq -c '[.missing, .uninstalled, .links]' 2>/dev/null || echo '?')" "Case 8b: no other category reports drift"
+rm -rf "$REPO"
+echo ""
+
+# 8c: a deleted command is drift, reported as missing.
+echo "Case 8c: deleted command under the repository-owned link"
+REPO=$(seed_repo_owned_link) || exit 1
+( cd "$REPO" && bash "$VERIFY_SCRIPT" generate --quiet )
+rm "$REPO/.claude/commands/loom/example.md"
+( cd "$REPO" && bash "$VERIFY_SCRIPT" verify --quiet )
+assert_eq "1" "$?" "Case 8c: deleted command -> verify exit 1 (was silently ok pre-#16726)"
+HUMAN_OUT=$( cd "$REPO" && bash "$VERIFY_SCRIPT" verify 2>&1 )
+assert_contains "$HUMAN_OUT" "DRIFT DETECTED" "Case 8c: reported as drift"
+assert_contains "$HUMAN_OUT" ".claude/commands/loom/example.md" "Case 8c: human output names the command"
+JSON_OUT=$( cd "$REPO" && bash "$VERIFY_SCRIPT" verify --json 2>&1 )
+assert_contains "$JSON_OUT" '"status": "drift"' "Case 8c: json status is drift"
+assert_eq ".claude/commands/loom/example.md" "$(echo "$JSON_OUT" | jq -r '.missing[0].path' 2>/dev/null || echo '?')" "Case 8c: json missing entry names the command"
+# The manifest-independent #15714 check names an absent shipped path too.
+assert_eq '[".claude/commands/loom/example.md"]' "$(echo "$JSON_OUT" | jq -c '[.uninstalled[].path]' 2>/dev/null || echo '?')" "Case 8c: the installed-but-absent check names the same command"
+assert_eq "[[],[]]" "$(echo "$JSON_OUT" | jq -c '[.modified, .links]' 2>/dev/null || echo '?')" "Case 8c: nothing is modified and no managed link is reported"
+rm -rf "$REPO"
+echo ""
+
+# 8d: the command is already gone when the manifest is generated, so no
+# checksum exists to catch it -- only the installed-but-absent check can.
+echo "Case 8d: command absent at generate time"
+REPO=$(seed_repo_owned_link) || exit 1
+rm "$REPO/.claude/commands/loom/example.md"
+( cd "$REPO" && bash "$VERIFY_SCRIPT" generate --quiet )
+assert_eq "0" "$?" "Case 8d: generate succeeds with the command already absent"
+assert_not_contains "$(cat "$REPO/.loom/manifest.json")" '".claude/commands/loom/example.md"' "Case 8d: no checksum is stored for the absent command (nothing masks the ownership check)"
+( cd "$REPO" && bash "$VERIFY_SCRIPT" verify --quiet )
+assert_eq "1" "$?" "Case 8d: absent Loom-shipped command -> verify exit 1 (was silently ok pre-#16726)"
+HUMAN_OUT=$( cd "$REPO" && bash "$VERIFY_SCRIPT" verify 2>&1 )
+assert_contains "$HUMAN_OUT" "DRIFT DETECTED" "Case 8d: reported as drift"
+assert_contains "$HUMAN_OUT" ".claude/commands/loom/example.md" "Case 8d: human output names the command"
+assert_contains "$HUMAN_OUT" "resync-installed.sh" "Case 8d: names the remedy"
+JSON_OUT=$( cd "$REPO" && bash "$VERIFY_SCRIPT" verify --json 2>&1 )
+assert_contains "$JSON_OUT" '"status": "drift"' "Case 8d: json status is drift"
+assert_eq ".claude/commands/loom/example.md" "$(echo "$JSON_OUT" | jq -r '.uninstalled[0].path' 2>/dev/null || echo '?')" "Case 8d: json uninstalled entry names the command"
+assert_eq "[[],[],[]]" "$(echo "$JSON_OUT" | jq -c '[.modified, .missing, .links]' 2>/dev/null || echo '?')" "Case 8d: no other category reports drift"
+rm -rf "$REPO"
+echo ""
+
+# 8e: the exemption predicate itself, judged on the metadata alone. The first
+# assertion is the positive control, so a missing predicate cannot pass.
+eval "$(awk '/^has_managed_link_ancestor\(\) \{/ { grab=1 } grab { print } grab && /^}/ { exit }' "$VERIFY_SCRIPT")"
+assert_eq "0" "$(has_managed_link_ancestor $'.loom/docs\t/host/docs' .loom/docs/build-gate.md && echo 0 || echo 1)" "Case 8e: a file beneath a recorded link is exempt"
+assert_eq "1" "$(has_managed_link_ancestor $'.loom/docs\t/host/docs' .loom/docs && echo 0 || echo 1)" "Case 8e: the recorded link path itself is not a descendant"
+assert_eq "1" "$(has_managed_link_ancestor $'.loom/docs\t/host/docs' .loom/docs-extra/x.md && echo 0 || echo 1)" "Case 8e: a sibling sharing the prefix (.loom/docs-extra) is not exempt"
+assert_eq "1" "$(has_managed_link_ancestor "" .claude/commands/loom/example.md && echo 0 || echo 1)" "Case 8e: no recorded links (copy mode) exempts nothing"
+assert_eq "0" "$(has_managed_link_ancestor $'./.loom/docs/\t/host/docs' ./.loom/docs/build-gate.md && echo 0 || echo 1)" "Case 8e: ./ and trailing / are normalised on both sides"
+echo ""
+
+# ---------------------------------------------------------------------------
 # Summary
 # ---------------------------------------------------------------------------
 echo "==============================="

@@ -1404,7 +1404,9 @@ It is eligible only when **all** hold, each read live in this pass:
   renders (a `{{PLACEHOLDER}}` substituted on copy) never byte-matches and holds.
   `.claude/settings.json` has no upstream counterpart, so a bump that changes it holds, which
   keeps the rjwalters/repo#733 guard-wiring PRs held;
-- every changed file is under `.loom/`, `.claude/` or `.agents/skills/`. A merge-gate path (the
+- every changed file is under `.loom/`, `.claude/` or `.agents/skills/`, or is one of the two
+  co-owned files a resync rewrites through a managed block, `.github/labels.yml` and `.gitignore`,
+  which the next bullet proves on their diff instead (#16325). A merge-gate path (the
   daemon's `GATE` list: `champion*`, `judge*`, `merge-pr.sh`, `merge_pr*`, `verdict*`,
   comment-trust files, `config.json`) is no longer refused outright: it is byte-checked like any
   kept-set file, and when any gate path is among the changed files the tag must additionally be a
@@ -1417,6 +1419,20 @@ It is eligible only when **all** hold, each read live in this pass:
   gate). Both proofs — the daemon's strict landing and Champion's non-strict waiver — apply this
   same gate rule; they differ only in scope (strict byte-checks every changed file, not just the
   kept set);
+- `.github/labels.yml` and `.gitignore` (#16325) have no `defaults/` counterpart to byte-compare — a
+  consumer keeps its own labels and ignore rules in both — so each is proved instead to be exactly
+  the resync's own rewrite of the base, in both proofs: **`.github/labels.yml`** must carry one
+  well-formed `# BEGIN LOOM LABELS` / `# END LOOM LABELS` pair at the base, every byte outside it
+  unchanged at the head, and the head's block byte-identical to the block of
+  `defaults/.github/labels.yml` at the tag (`refresh_labels_block()`'s rule); **`.gitignore`** at the
+  head must be the base plus added lines only, each one a pattern of the running daemon's
+  `EPHEMERAL_PATTERNS` (`update-gitignore`'s rule), so a daemon older than the tag holds, unable to
+  vouch for a pattern it does not know. A change outside the labels block, a malformed or absent
+  marker pair at the base, a block that differs from the tag's, a dropped, moved or changed
+  `.gitignore` line, an added line that is not a Loom runtime pattern, a removal or rename of either
+  file, or an unreadable base, head or tag file holds, and the reason names the file. A first-time
+  block — the file added, or the block appended because the base had no markers — is not waived. The
+  Repo Skills variant is unchanged;
 - `.loom/install-metadata.json` at the PR head has `loom_version` equal to `<X.Y.Z>`, and
   `refs/tags/v<X.Y.Z>` exists in `2AMLogic/loom`;
 - the files read is complete (count equals `changed_files`) and at least one changed file is a
@@ -2547,7 +2563,7 @@ A FAIL skips Steps 2-3 for this PR this pass in **every** one of those states, i
 ### `ratification`: Ratification Hold (#12992)
 - [ ] No spec/decision file in the PR declares that merging it ratifies it
 
-Run [`champion-ratification-hold.md`](champion-ratification-hold.md)'s tick on every PR that reaches this point, whatever `merge-risk` and `critical-files` returned. It asks `loom-daemon champion-hold ratification --pr <N>` (a mechanical detector over the PR's head contents, never merge-risk judgment) and owns a **hard hold**: `loom:blocked` + a reason-only park record + its own markers, notice "merging ratifies; the operator approves". It is **never waived**: `standing_auth_eval` is not consulted for it, no `champion.standingAuthorizations` class clears it, `loom:auto-merge-ok` and `merge-risk`'s release phrases do not release it, and a hand-removed `loom:blocked` is put back. Only a trusted non-bot comment opening `clear the hold —` releases it. When the tick sets `SKIP_REMAINING=true` (`hold`, `stands`, `defer`) skip Steps 2-3 for this PR this pass.
+Run [`champion-ratification-hold.md`](champion-ratification-hold.md)'s tick on every PR that reaches this point, whatever `merge-risk` and `critical-files` returned. It asks `loom-daemon champion-hold ratification --pr <N>` (a mechanical detector over the PR's head contents, never merge-risk judgment) and owns a **hard hold**: `loom:blocked` + a reason-only park record + its own markers, notice "merging ratifies; the reviewer keys approve". It is **never waived**: `standing_auth_eval` is not consulted for it, no `champion.standingAuthorizations` class clears it, `loom:auto-merge-ok` and `merge-risk`'s release phrases do not release it, and a hand-removed `loom:blocked` is put back. Only both trusted reviewer keys approving the current head (`action=keys`, #16711; no operator sign-off, 24 h post-merge veto) or a trusted non-bot comment opening `clear the hold —` releases it. When the tick sets `SKIP_REMAINING=true` (`hold`, `stands`, `defer`) skip Steps 2-3 for this PR this pass.
 
 ### `mergeable`: Merge Conflict Check
 - [ ] PR is mergeable (no conflicts with base branch)

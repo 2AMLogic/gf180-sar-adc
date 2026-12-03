@@ -216,8 +216,8 @@ sessions (#16243).
 today. Only what the installer writes belongs there — the metadata re-stamp,
 the `.gitignore`/`.gitattributes`/`.github/labels.yml` Loom-managed blocks, the
 `package.json` stub's `version` removal, and `.loom/CLAUDE.md` /
-`.loom/AGENTS.md` as the release's `defaults/.loom/` template with
-`{{INSTALL_DATE}}` and the `.loom/docs/` link prefixes substituted. Any other
+`.loom/AGENTS.md`, which the release's `defaults/.loom/` template is installed
+as byte for byte (#16398: no install date, no link rewrite). Any other
 hunk is a repo-owned change and blocks.
 
 **`.claude/settings.json` is the one `MANAGED` file the proof settles for you,

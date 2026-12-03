@@ -388,7 +388,15 @@ fi
 
 echo ""
 echo "Test group 13: normalize_source_remote canonical forms (#11680)"
-eval "$(sed -n '/^normalize_source_remote() {/,/^}/p' "$SCRIPT")"
+# The normalizers live in lib/source-remote.sh, shared with the install-time
+# stamp (#16118); the resync sources that same file.
+# shellcheck source=lib/source-remote.sh
+source "$HELPERS_DIR/lib/source-remote.sh"
+if declare -F normalize_source_remote >/dev/null 2>&1 && declare -F canonicalize_source_remote >/dev/null 2>&1; then
+    pass "(#16118) lib/source-remote.sh defines both remote normalizers"
+else
+    fail "(#16118) lib/source-remote.sh is missing a normalizer"
+fi
 while IFS='|' read -r IN WANT; do
     GOT="$(normalize_source_remote "$IN")"
     if [[ "$GOT" == "$WANT" ]]; then
@@ -423,7 +431,7 @@ make_gh_stub() {
     chmod +x "$1/gh"
 }
 # run_remote_case <name> <origin> <gh-stdout> <gh-exit> [force-portable]:
-# sets OUT14, REMOTE14, CALLS14.
+# sets OUT14, REMOTE14, CALLS14, SRC14 (the source clone the hint must name).
 run_remote_case() {
     local name="$1" origin="$2" ghout="$3" ghrc="$4" portable="${5:-0}"
     local c src bin="$WORKDIR/gh-$1"
@@ -436,6 +444,7 @@ run_remote_case() {
     fi
     c="$(make_consumer_fixture "$name" yes yes)"
     src="$WORKDIR/$name-src"
+    SRC14="$src"
     git -C "$src" remote add origin "$origin"
     OUT14="$(cd "$c" && PATH="$bin:$PATH" LOOM_FORCE_PORTABLE_TIMEOUT="$portable" bash "$SCRIPT" 2>&1)"
     REMOTE14="$(read_field "$c/.loom/install-metadata.json" loom_source_remote)"
@@ -457,6 +466,14 @@ if [[ "$(grep -c 'origin remote is stale' <<<"$OUT14")" == 1 ]]; then
     pass "(#14222) exactly one stale-remote warning is printed"
 else
     fail "(#14222) expected one stale-remote warning; out=$OUT14"
+fi
+# The hint must be a command that works when pasted: `git -C <clone> remote
+# set-url ...`, with the clone the resync actually resolved (#16118 moved the
+# function into lib/source-remote.sh and made the clone path a parameter).
+if grep -qF "update the clone with: git -C \"$SRC14\" remote set-url origin https://github.com/NewOrg/loom.git" <<<"$OUT14"; then
+    pass "(#14222) the stale-remote warning's fix-it hint names the resolved clone"
+else
+    fail "(#14222) stale-remote hint does not name \"$SRC14\"; out=$OUT14"
 fi
 
 # Keep the synchronized surface and valid stamp from the real-write control,
@@ -575,16 +592,20 @@ fi
 # this asserts the structural properties statically: no bash-4+ case modifier
 # anywhere in the script, and the canonical-vs-slug comparison really does go
 # through tr (so it cannot pass vacuously). Comment lines are stripped so the
-# scan matches executed code, not prose that names the hazard.
-if grep -v '^[[:space:]]*#' "$SCRIPT" | grep -qE '\$\{[A-Za-z_][A-Za-z0-9_]*(,,|\^\^)\}'; then
-    fail "(#14222) bash-3.2 guard: resync-installed.sh uses a bash-4+ case-modifier expansion: $(grep -v '^[[:space:]]*#' "$SCRIPT" | grep -nE '\$\{[A-Za-z_][A-Za-z0-9_]*(,,|\^\^)\}' | head -1)"
+# scan matches executed code, not prose that names the hazard. The scans cover
+# the script AND lib/source-remote.sh, where canonicalize_source_remote has
+# lived since #16118 -- a guard that only looked at the script would silently
+# stop protecting the function it was written for.
+SOURCE_REMOTE_LIB="$HELPERS_DIR/lib/source-remote.sh"
+if grep -v '^[[:space:]]*#' "$SCRIPT" "$SOURCE_REMOTE_LIB" | grep -qE '\$\{[A-Za-z_][A-Za-z0-9_]*(,,|\^\^)\}'; then
+    fail "(#14222) bash-3.2 guard: resync-installed.sh or lib/source-remote.sh uses a bash-4+ case-modifier expansion: $(grep -v '^[[:space:]]*#' "$SCRIPT" "$SOURCE_REMOTE_LIB" | grep -nE '\$\{[A-Za-z_][A-Za-z0-9_]*(,,|\^\^)\}' | head -1)"
 else
-    pass "(#14222) bash-3.2 guard: no \${var,,}/\${var^^} case modifier anywhere in resync-installed.sh"
+    pass "(#14222) bash-3.2 guard: no \${var,,}/\${var^^} case modifier anywhere in resync-installed.sh or lib/source-remote.sh"
 fi
-if [[ "$(grep -cF "tr '[:upper:]' '[:lower:]'" "$SCRIPT")" -ge 2 ]]; then
+if [[ "$(grep -cF "tr '[:upper:]' '[:lower:]'" "$SOURCE_REMOTE_LIB")" -ge 2 ]]; then
     pass "(#14222) bash-3.2 guard: canonicalize_source_remote lower-cases both sides via tr"
 else
-    fail "(#14222) bash-3.2 guard: expected >=2 tr '[:upper:]' '[:lower:]' lower-casings in resync-installed.sh, found $(grep -cF "tr '[:upper:]' '[:lower:]'" "$SCRIPT")"
+    fail "(#14222) bash-3.2 guard: expected >=2 tr '[:upper:]' '[:lower:]' lower-casings in lib/source-remote.sh, found $(grep -cF "tr '[:upper:]' '[:lower:]'" "$SOURCE_REMOTE_LIB")"
 fi
 
 # --- bash 3.2 sweep over EVERY defaults/scripts shell file (#16146, #16287) ----
