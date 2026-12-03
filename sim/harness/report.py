@@ -49,7 +49,7 @@ from .corners import (
     PvtPoint,
 )
 from .evidence import Extensions
-from .pdk import STORE_MARKER, Pdk, marker_place
+from .pdk import STORE_MARKER, Pdk, discovery_method, marker_place
 from .runner import PointResult
 from .testbench import AXES, Testbench
 
@@ -622,7 +622,9 @@ def _installer_lines(pdk: dict, env: dict) -> list[str]:
             "so no installer-tool version applies to it"
         )
     else:
-        lines.append(f"- PDK installer: **unrecorded** — {installer.get('reason')}")
+        # Before #1252, even an unreadable marker's absolute path was in the reason.
+        reason = installer.get("reason") if "env_provenance" in env else None
+        lines.append("- PDK installer: **unrecorded**" + (f" — {reason}" if reason else ""))
     who = "launcher" if env.get("execution") else "host"
     tools = env.get("installer_tools")
     if tools is None:
@@ -1064,7 +1066,7 @@ def _execution_lines(execution: dict | None) -> list[str]:
         lines += _fleet_job_lines(remote, "  - ")
     lines.append(
         f"  - runner PDK as reported by klt: {pdk.get('name')} {pdk.get('version')} "
-        f"(source {pdk.get('source')}); models library sha256 "
+        f"(source {discovery_method(pdk.get('source'))}); models library sha256 "
         f"`{execution.get('models_lib_sha256')}`"
     )
     if not requests:
@@ -1114,7 +1116,8 @@ def _deck_execution_lines(execution: dict) -> list[str]:
     if remote:
         lines += _fleet_job_lines(remote, "  - ")
     lines += [
-        f"  - PDK: {pdk.get('name')} `{pdk.get('version')}` (source {pdk.get('source')}) — "
+        f"  - PDK: {pdk.get('name')} `{pdk.get('version')}` "
+        f"(source {discovery_method(pdk.get('source'))}) — "
         "the launcher's pinned install, staged with the decks: the fleet image's own "
         "PDK is not read. Staged files (sha256):",
     ]
@@ -1237,7 +1240,7 @@ def render_record(record: dict, experiment: str, manifest_rel: str | None = None
         "Everything needed to re-run this record:",
         "",
         f"- PDK: {pdk.get('variant')} @ open_pdks `{pdk.get('open_pdks_version')}`"
-        f" (found via {pdk.get('discovered_via')}; install location "
+        f" (found via {discovery_method(pdk.get('discovered_via'))}; install location "
         f"{_pdk_location_text(env)})",
         *_installer_lines(pdk, env),
         f"- MIM metal stack for this variant: `{pdk.get('mim_stack')}` "

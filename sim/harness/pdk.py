@@ -132,6 +132,17 @@ class UnknownVariant(RuntimeError):
     """Raised when a located variant has no known MIM metal stack."""
 
 
+def discovery_method(source: str | None) -> str:
+    """Public discovery label from a harness or klt PDK source."""
+    # Both "search_root:<root>" (harness) and "search root: <root>" (klt)
+    # describe a method followed by machine-local configuration.
+    if not isinstance(source, str):
+        return "unknown"
+    if source.startswith(("search_root:", "search root:")):
+        return source.partition(":")[0]
+    return source if re.fullmatch(r"[\w -]+", source, re.ASCII) else "unknown"
+
+
 @dataclass(frozen=True)
 class Pdk:
     """A located gf180mcu install."""
@@ -216,7 +227,7 @@ class Pdk:
         root is machine-local configuration (``sim/pdk.local.json`` may name a
         home directory), so a record carries the mechanism alone.
         """
-        return self.source.partition(":")[0]
+        return discovery_method(self.source)
 
     @property
     def pin_status(self) -> str:

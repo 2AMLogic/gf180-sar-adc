@@ -21,7 +21,7 @@ from unittest import mock
 SIM_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SIM_DIR))
 
-from harness import cli, corners, evidence, report, runner, testbench, toolchain  # noqa: E402
+from harness import batch, cli, corners, evidence, report, runner, testbench, toolchain  # noqa: E402
 from harness import pdk as pdk_mod  # noqa: E402
 from harness.pdk import MIM_STACK_BY_VARIANT, Pdk, UnknownVariant  # noqa: E402
 
@@ -184,6 +184,9 @@ class PdkTests(unittest.TestCase):
             ("PDK_ROOT", "PDK_ROOT"),
             ("search_root:~/.ciel", "search_root"),
             ("search_root:/home/someone/pdks", "search_root"),
+            ("search root: /opt/pdk", "search root"),
+            ("PDK_ROOT environment variable", "PDK_ROOT environment variable"),
+            ("/home/someone/pdks", "unknown"),
         ):
             with self.subTest(source=source):
                 located = Pdk(path=pdk.path, variant=pdk.variant, source=source)
@@ -1983,16 +1986,35 @@ class RecordRenderingTests(unittest.TestCase):
         """The klt block describes the host that ran the harness -- the
         launcher -- and the record says so. klt reported no worker identity,
         so nothing may be attributed to the worker."""
-        execution = {"backend": "batch", "requested_backend": "batch", "klt_version": "1",
-                     "engine": "ngspice", "engine_version": "46", "klt_status": "ok",
-                     "pdk": {}, "models_lib_sha256": self.MODELS_SHA}
         pdk = self._leak_fixture(marker=self._store_marker())
+        runner_root = f"/home/{self.SYN_LOGIN}/runner-pdks"
+        runner_pdk = {
+            "name": "gf180mcuD", "version": "open_pdks cafebabe",
+            "source": f"search root: {runner_root}",
+            "ambiguous_sources": [f"search root: {runner_root}-other", "--pdk-root flag"],
+        }
+        klt_report = {
+            "status": "pass", "provenance": {"klt_version": "1", "pdk": runner_pdk},
+            "environment": {"engine": "ngspice", "engine_version": "46",
+                            "models_lib_sha256": self.MODELS_SHA},
+        }
+        member = batch.SupplyRequest(3.3, "nominal", "* nominal", {})
+        outcome = batch.SupplyOutcome(3.3, member.request_name, report=klt_report)
+        execution = batch.execution_summary([outcome], [member], "batch")
         with mock.patch("socket.gethostname", return_value=self.SYN_HOST), \
              mock.patch("getpass.getuser", return_value=self.SYN_LOGIN):
             record = self._build(pdk=pdk, execution=execution,
                                  env_provenance=self.PUBLIC_PROVENANCE)
             text = report.render_record(record, "smoke-sar-bias")
+        self._assert_no_local_identifiers(json.dumps(record), pdk)
         self._assert_no_local_identifiers(text, pdk)
+        public_pdk = record["environment"]["execution"]["pdk"]
+        self.assertEqual(public_pdk["ambiguous_sources"], ["search root", "--pdk-root flag"])
+        self.assertEqual(public_pdk["source"], "search root")
+        self.assertEqual(runner_pdk["source"], f"search root: {runner_root}")
+        self.assertIn(
+            "runner PDK as reported by klt: gf180mcuD open_pdks cafebabe (source search root)", text
+        )
         self.assertIn(
             "- launcher host id: `host-5e21c9b7` (Linux x86_64, release 7.0.0-1018-aws)",
             text,
@@ -2040,6 +2062,7 @@ class RecordRenderingTests(unittest.TestCase):
         del env["env_provenance"], env["env_provenance_error"]
         env.update(host=self.SYN_HOST, user=self.SYN_LOGIN, platform="Linux-x86_64")
         env["pdk"]["path"] = "/home/someone/gf180mcuD"
+        env["pdk"]["discovered_via"] = "search_root:/home/someone"
         env["pdk"]["installer"] = {
             "kind": "pdk-store", "via": "artifact-broker", "bundle_sha256": "ab" * 32,
             "synced": "s", "marker": "/home/someone/.ciel/.pdk-store.json",
@@ -2051,6 +2074,17 @@ class RecordRenderingTests(unittest.TestCase):
         self.assertIn("- host id: not recorded (record predates this field)", text)
         self.assertIn("install location not recorded", text)
         self.assertIn("store marker `.pdk-store.json`\n", text)
+        self.assertIn("found via search_root;", text)
+        env["pdk"]["installer"] = {
+            "kind": "unrecorded",
+            "reason": "the PDK-store marker `/home/someone/.pdk-store.json` is not readable JSON",
+        }
+        for transport, source in (("corners", "search root: "), ("decks", "search_root:")):
+            with self.subTest(transport=transport):
+                env["execution"] = {"transport": transport, "pdk": {"source": source + "/home/someone"}}
+                unreadable = report.render_record(record, "smoke-sar-bias")
+                self.assertIn("PDK installer: **unrecorded**", unreadable)
+                self.assertNotIn("/home/someone", unreadable)
         for identifier in (self.SYN_HOST, self.SYN_LOGIN, "/home/someone"):
             self.assertNotIn(identifier, text)
 

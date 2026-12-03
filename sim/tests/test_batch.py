@@ -30,12 +30,12 @@ PINNED_PDK = json.loads((SIM_DIR / "toolchain.json").read_text())["open_pdks"]
 PINS = {"open_pdks": PINNED_PDK, "ngspice_min_major": 46}
 
 
-def make_pdk(root: Path) -> Pdk:
+def make_pdk(root: Path, source: str = "test") -> Pdk:
     (root / "libs.tech" / "ngspice").mkdir(parents=True, exist_ok=True)
     (root / "libs.tech" / "ngspice" / "sm141064.ngspice").write_text("* fake\n")
     (root / "libs.tech" / "ngspice" / "design.ngspice").write_text("* fake\n")
     (root / "SOURCES").write_text(f"open_pdks {PINNED_PDK}\n")
-    return Pdk(path=root, variant="gf180mcuD", source="test")
+    return Pdk(path=root, variant="gf180mcuD", source=source)
 
 
 def make_tb(root: Path, manifest: dict, netlist: str = "v1 out 0 dc {vdd_val}\n"):
@@ -1089,7 +1089,8 @@ class DeckTransportTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
-        self.pdk = make_pdk(self.root / "pdk")
+        search_root = self.root / "synthetic-launcher-pdks"
+        self.pdk = make_pdk(search_root / "gf180mcuD", source=f"search_root:{search_root}")
         # The reference structure of the real gf180mcu deck: the corner
         # library pulls device sections out of a second file by a relative,
         # quoted name, and the capacitor sections out of a third.
@@ -1417,6 +1418,11 @@ class DeckTransportTests(unittest.TestCase):
         record = report_mod_record(self.tb, self.pdk, self.points, results, execution,
                                    ngspice=batch.ngspice_label(klt_report))
         md = report.render_record(record, "exp")
+        self.assertNotIn(str(self.pdk.path.parent), json.dumps(record))
+        self.assertNotIn(str(self.pdk.path.parent), md)
+        self.assertIn("(source search_root)", md)
+        self.assertIn("launcher host id: `host-5e21c9b7`", md)
+        self.assertIn("install location `<outside repo>`", md)
         self.assertIn("deck transport", md)
         self.assertIn("klt-sim-deckjob01", md)
         self.assertIn(f"`open_pdks {PINNED_PDK}`", md)
@@ -1531,6 +1537,8 @@ def report_mod_record(tb, pdk, points, results, execution, ngspice="ngspice-46")
         started_utc="2026-01-01T00:00:00+00:00", wall_seconds=1.0,
         subset_reason="unit test", git={"commit": "c" * 40, "short": "ccccccc", "branch": "b", "dirty": False},
         allow_unswept_axes=True, execution=execution,
+        env_provenance={"host_id": "host-5e21c9b7",
+                        "paths": {"pdk": {"path": None, "scope": "external"}}},
     )
 
 
