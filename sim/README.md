@@ -43,6 +43,14 @@ here:
    extracted-vs-schematic / `Supersedes` semantics) is unchanged from
    upstream, so that #2 (this repo's corner runner, bootstrapped from the
    same upstream repo) does not have to reconcile gratuitous drift.
+4. **Environment provenance is public (issue #1252).** Upstream's writer
+   still records the launcher's hostname, OS login and absolute PDK install
+   path (its default branch at `0649379`, 2026-12-03). This repo's record
+   identifies the environment and never the author
+   or the machine, through `klt env-provenance` — see "Environment
+   provenance" below. The base field list is unchanged; only what the
+   **Timestamp / author** slot and the Environment section may carry is
+   narrower.
 
 ## Directory / naming convention
 
@@ -117,7 +125,10 @@ matching ADC-specific extension fields.
 - **Links** — paths to the testbench file(s), the frozen netlist snapshot,
   and the raw per-corner logs used to produce this record.
 - **Timestamp / author** — when the record was created and who (human or
-  agent) created it.
+  agent) created it. The corner runner fills the author slot with its entry
+  point, `sim/run_corners.py`, and nothing else — no OS login, no hostname.
+  Authorship is in the commit that adds the record, once. See "Environment
+  provenance" below.
 - **Supersedes** (optional) — the prior `<record-id>` this record
   supersedes, for corrections or for a post-layout extracted re-run that
   reports a schematic-vs-extracted delta against the schematic-level
@@ -237,6 +248,38 @@ modifications:
   - Free text after the tag should identify the specific source (model
     card revision, document title/section, or literature citation) and any
     derating factor applied.
+
+### Environment provenance
+
+Every record ends in an `## Environment` section, and that section is
+published with the record: it is permanent, it is public, and its record id
+embeds a commit sha, so it cannot be corrected later. A record therefore
+**identifies the environment and never the author or the machine** (issue
+#1252, adopting klayout-tools' rule for evidence records —
+[`klt env-provenance`](https://github.com/2AMLogic/klayout-tools/blob/5b4b2659/docs/cli/env-provenance.md)):
+
+- **Host** — a pseudonymous `host-<8hex>` id and the OS (`system`,
+  `machine`, `release`), from `klt env-provenance emit` on the host that ran
+  the harness, with the `klt`, klayout and python versions of the block that
+  carries them. Two runs on one machine correlate; the machine is not named.
+  On a `--backend batch` record these describe the *launcher* and the record
+  says so; the worker's id is unavailable unless klt reported it under
+  *Executed via*.
+- **PDK** — identified by variant, open_pdks revision and pin status, and,
+  when the PDK store placed it, by the installer's bundle sha256; a batch
+  record also carries the models-library sha256 the runner reported. The
+  install location is reduced to a repo-relative path or `<outside repo>`.
+  **No absolute install path is written**, and `found via` names the
+  mechanism (`GF180_PDK_PATH`, `PDK_ROOT`, `search_root`) without the root it
+  was found under. The PDK-store marker is named by where it sits relative to
+  the variant directory, never by its path.
+- **Never written** — a hostname, an OS login, an absolute path outside the
+  repo, or a path-bearing store-marker location. If `klt env-provenance`
+  cannot run, the record says `not collected` with the reason and loses the
+  host id; nothing falls back to the raw values.
+
+Records written before this change keep what they say (append-only); the
+rule binds new records only.
 
 ## Extracted vs schematic semantics
 
@@ -363,7 +406,9 @@ python3 sim/run_corners.py <experiment> --backend local      # on THIS host (sin
   toolchain pins and their check. A batch record adds an *Executed via*
   line in the Environment section: backend, runner PDK, the models-library
   hash, and per supply request its fleet job id, instance, the runner's klt
-  version and compatibility, and the generated-body / request hashes.
+  version and compatibility, and the generated-body / request hashes. Its
+  host line is the **launcher's** (see "Environment provenance"): the worker
+  is named only by what *Executed via* reports.
 - **Pins are checked on the fleet's values.** The open_pdks hash and ngspice
   major are compared against `sim/toolchain.json` using what `klt` reports
   the *runner* used (not this host's tools); a drift is refused unless
@@ -568,7 +613,7 @@ values exist yet, see #1):
   - Testbench: `sim/inl-dnl/testbench/tb_inl_dnl_ramp.spice`
   - Netlist snapshot: `sim/inl-dnl/netlist-snapshots/20260730-143000-9f2a1cd.spice`
   - Raw logs: `sim/inl-dnl/corners/20260730-143000-9f2a1cd/`
-- **Timestamp / author**: 2026-07-30T14:30:00Z, agent-builder
+- **Timestamp / author**: 2026-07-30T14:30:00Z, `sim/run_corners.py`
 - **Supersedes**: (none — first record for this claim)
 ```
 
@@ -603,7 +648,7 @@ above, not a correction of it, so it does not use Supersedes):
   - Testbench: `sim/inl-dnl/testbench/tb_inl_dnl_mc.spice`
   - Netlist snapshot: `sim/inl-dnl/netlist-snapshots/20260731-101500-2b6e0f1.spice`
   - Raw logs: `sim/inl-dnl/corners/20260731-101500-2b6e0f1/`
-- **Timestamp / author**: 2026-07-31T10:15:00Z, agent-builder
+- **Timestamp / author**: 2026-07-31T10:15:00Z, `sim/run_corners.py`
 - **Supersedes**: (none — distinct claim from 20260730-143000-9f2a1cd, not a
   correction of it)
 ```
