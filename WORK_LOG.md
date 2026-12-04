@@ -10,6 +10,9 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 
 ### 2026-12-04
 
+- **PR #1276**: Bump Repo Skills 0.27.3 -> 0.27.4
+- **PR #1273**: refactor(layout): share extract-report path conversion in klt_env
+- **Issue #1272** (closed): Share the portable path conversion for LVS and parasitics extraction reports
 - **PR #1268**: refactor(adc-offset-mc): build decision requests on screen_request
 - **Issue #1264** (closed): Reuse the screening request builder for ADC offset decision runs
 - **PR #1266**: fix(records): store portable paths in parasitics extraction summaries
