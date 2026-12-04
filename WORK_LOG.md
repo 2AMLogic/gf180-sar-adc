@@ -10,6 +10,7 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 
 ### 2026-12-04
 
+- **PR #1274**: feat(sim): prepare the four-profile GF180 exact-tie batch comparison
 - **PR #1276**: Bump Repo Skills 0.27.3 -> 0.27.4
 - **PR #1273**: refactor(layout): share extract-report path conversion in klt_env
 - **Issue #1272** (closed): Share the portable path conversion for LVS and parasitics extraction reports
