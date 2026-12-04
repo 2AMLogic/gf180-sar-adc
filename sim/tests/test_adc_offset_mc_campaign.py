@@ -112,6 +112,20 @@ class DecisionRequests(unittest.TestCase):
             self.assertEqual(len(req["measurements"]), 82)
             self.assertNotIn("batch", req)
 
+    def test_decision_request_is_the_screening_request_minus_its_stage_specific_fields(self):
+        """Both stages share one netlist, measurement list, analysis and runner options: `decision_request`
+        builds on `screen_request`, so a change there lands in both. Only the comments, the supply map and
+        the seed schedule are the decision stage's own."""
+        for p, v, t in G.screen_points():
+            scr, dec = G.screen_request(p, v, t), G.decision_request(p, v, t)
+            for req in (scr, dec):
+                del req["_comment"]
+                del req["corners"]["supply_v"]
+                del req["monte_carlo"]["seed"]
+                del req["monte_carlo"]["n"]
+            self.assertEqual(dec, scr, (p, v, t))
+        self.assertEqual(G.decision_request("tt", 3.3, 27, n=7)["monte_carlo"]["n"], 7)
+
     @staticmethod
     def _with_n(n):
         old, G.DEC_N = G.DEC_N, n
