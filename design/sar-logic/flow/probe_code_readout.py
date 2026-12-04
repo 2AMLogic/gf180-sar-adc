@@ -369,10 +369,9 @@ def _extra_report(tables: dict[str, list[tuple[float, ...]]],
             lines.append(f"  {expr}: {len(rows)} timepoints")
             continue
         unresolved.append(raw)
-        inner = (raw[3:-1] if raw.startswith("v(") and raw.endswith(")")
-                 else raw)
-        why = (f'ngspice: "vector {inner.lower()} is not available or has '
-               f'zero length"' if inner.lower() in warned
+        inner = expr[2:-1].lower()
+        why = (f'ngspice: "vector {inner} is not available or has '
+               f'zero length"' if inner in warned
                else "ngspice printed no table for this name")
         lines.append(f"  {expr}: NO TABLE -- {why}")
     if unresolved:
