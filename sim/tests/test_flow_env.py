@@ -1329,7 +1329,7 @@ class StaDriversDelegateTheCornerSweepTests(unittest.TestCase):
     SHA = "c0ffee0000000000000000000000000000000000"
     FRICTION = "2AMLogic/klayout-tools#0000"
     PDK = type(
-        "P", (), {"variant": "gf180mcuD", "version": "open_pdks-unit-test", "source": "stub", "path": Path("/pdks/gf180mcuD")}
+        "P", (), {"variant": "gf180mcuD", "version": "open_pdks-unit-test", "discovery": "search_root", "path": Path("/pdks/gf180mcuD")}
     )()
     #: (`worst_slack_ns`, `fmax_mhz`) per corner, distinct, so a line printed
     #: for the wrong corner cannot match the oracle.
