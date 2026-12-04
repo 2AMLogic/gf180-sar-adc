@@ -67,8 +67,12 @@ screenful of output:
   * it probes `klt`'s capabilities against `../../toolchain.json`'s
     `klt_required_commands` before running anything -- see that file for why
     this is a capability probe and not a version-string comparison;
-  * it stamps the toolchain (`klt` version and path, interpreter, platform)
-    and the repo git sha into the record;
+  * it stamps the toolchain (`klt` version and pin, interpreter) and the repo
+    git sha into the record, and identifies the host and the PDK install the
+    way `sim/README.md` "Environment provenance" requires (#1255): a
+    pseudonymous host id from `klt env-provenance`, and the PDK by variant,
+    open_pdks revision and discovery mechanism -- never the `klt` path, the
+    platform string or the install path;
   * it writes into a fresh `<record-id>` directory and refuses to overwrite an
     existing one, per this repo's append-only evidence rule.
 
@@ -114,10 +118,12 @@ import argparse
 import json
 import os
 import platform
+import shlex
 import shutil
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ADC_TOP_DIR = os.path.abspath(os.path.join(HERE, os.pardir))
@@ -128,7 +134,15 @@ REPO_ROOT = os.path.abspath(os.path.join(LAYOUT_DIR, os.pardir))
 # (`require_klt`) and provenance helpers shared across the layout/ runners.
 sys.path.insert(0, LAYOUT_DIR)
 sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(REPO_ROOT, "sim"))
 import remediate_extracted  # noqa: E402  (same directory; import-only)
+from harness.pdk import discovery_method  # noqa: E402
+from harness.report import (  # noqa: E402
+    host_id_text,
+    klt_env_provenance,
+    pdk_location_text,
+    provenance_line,
+)
 from klt_env import (  # noqa: E402  (import follows the sys.path setup above)
     EXIT_MISMATCH,
     EXIT_OK,
@@ -346,8 +360,25 @@ def body_terminal_disposition(netlist_path: str, top: str) -> dict:
 
 
 def _record_lines(
-    rec_id: str, klt: str, manifest: dict, summaries: dict, pdk: dict
+    rec_id: str,
+    klt: str,
+    manifest: dict,
+    summaries: dict,
+    pdk: dict,
+    *,
+    env_provenance: dict | None = None,
+    env_provenance_error: str = "",
 ) -> list[str]:
+    """The lines of one evidence record.
+
+    The record identifies the environment and never the machine
+    (`sim/README.md` "Environment provenance", #1255). `env_provenance` is
+    what `klt_env_provenance()` collected on the host that mints the record
+    and `env_provenance_error` the reason it is ``None``; without the block
+    the record says so, and nothing falls back to the platform string, the
+    `klt` path or the PDK install path. The reproduction commands name
+    `--pdk-root` by placeholder for the same reason.
+    """
     lines: list[str] = []
     a = lines.append
     a(f"# Record {rec_id}")
@@ -367,13 +398,21 @@ def _record_lines(
     a(f"- **Extraction deck**: `{DECK}`")
     a(
         "- **Toolchain**: "
-        f"klt `{klt_version(klt)}` at `{klt}`; "
+        f"klt `{klt_version(klt)}`; "
         f"pin `{manifest.get('_pin_commit', 'see ../../toolchain.json')}`; "
-        f"python {platform.python_version()}; {platform.platform()}"
+        f"python {platform.python_version()}"
     )
+    a(f"  - host id: {host_id_text(env_provenance, env_provenance_error)}")
+    if env_provenance:
+        a(f"  {provenance_line(env_provenance)}")
+    bundle = (pdk.get("install") or {}).get("sha256")
     a(
         f"- **PDK binding**: `--pdk {pdk['variant']}` resolved via "
-        f"`klt pdk find` ({pdk['version']}, root `{pdk['root']}`) -- every "
+        f"`klt pdk find` ({pdk['version']}; found via "
+        f"`{discovery_method(pdk.get('resolved_via'))}`; install location "
+        f"{pdk_location_text(env_provenance, env_provenance_error)}"
+        + (f"; install bundle sha256 `{bundle}`" if bundle else "")
+        + ") -- every "
         "extracted MOS device is written as `X ... nfet_03v3`/`pfet_03v3` "
         "(the real PDK subcircuit), not a bare `M ... nfet` class card. "
         "The body/Nwell terminal is reported per block in "
@@ -390,14 +429,16 @@ def _record_lines(
         a(
             f"klt extract {spec['gds']} --deck {DECK} --parasitics "
             f"--top {spec['top']} -o {name}.para.spice --format json "
-            f"--pdk {pdk['variant']} --pdk-root {pdk['root']}"
+            f"--pdk {pdk['variant']} --pdk-root <resolved via `klt pdk find`>"
         )
     a("```")
     a("")
     a(
         "Run through `run_extract_parasitics.py`, which additionally asserts "
         "every field below against `cells.json` and refuses to overwrite an "
-        "existing record directory."
+        "existing record directory. `--pdk-root` is whatever "
+        f"`klt pdk find --pdk {pdk['variant']}` reports as `root` on the "
+        "re-running host; the record does not carry the root this run used."
     )
     a("")
     a("## Extracted summary (asserted against `cells.json`)")
@@ -506,6 +547,16 @@ def run(check_only: bool) -> int:
                 )
                 return EXIT_OK
 
+            env_provenance, env_provenance_error = klt_env_provenance(
+                shlex.join([klt]), REPO_ROOT, {"pdk": Path(pdk["root"])}
+            )
+            if env_provenance_error:
+                print(
+                    f"note: environment provenance not collected ({env_provenance_error}); "
+                    "the record carries no host id and no PDK location",
+                    file=sys.stderr,
+                )
+
             rec_id = record_id(REPO_ROOT)
             out_dir = reserve_record_slot(rec_id, REPORTS_DIR, RECORDS_DIR)
             for name, summary in summaries.items():
@@ -522,7 +573,15 @@ def run(check_only: bool) -> int:
             )
             record_path = write_record_text(
                 os.path.join(RECORDS_DIR, f"{rec_id}.md"),
-                _record_lines(rec_id, klt, manifest, summaries, pdk),
+                _record_lines(
+                    rec_id,
+                    klt,
+                    manifest,
+                    summaries,
+                    pdk,
+                    env_provenance=env_provenance,
+                    env_provenance_error=env_provenance_error,
+                ),
             )
     except (ToolingError, OSError, json.JSONDecodeError) as exc:
         print(f"ERROR (tooling): {exc}", file=sys.stderr)

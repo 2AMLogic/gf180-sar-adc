@@ -80,6 +80,18 @@ without anyone noticing. Install `gf180mcuD` (volare or ciel) or set
 `PDK_ROOT`/`GF180_PDK_PATH` to a `gf180mcuD` install to unblock a failing
 run; there is no more silent bare-device-card fallback.
 
+A minted record identifies the environment and never the machine
+([#1255](https://github.com/2AMLogic/gf180-sar-adc/issues/1255), the rule
+`sim/README.md` states under "Environment provenance"). Its host is the
+pseudonymous id `klt env-provenance` reports. Its PDK line names the variant,
+the open_pdks revision and how the install was found (`search root`,
+`PDK_ROOT`, ...), with the install located only relative to the repo. No `klt`
+path, no platform string and no absolute PDK root is written, neither in the
+PDK-binding line nor in the reproduction commands: those name `--pdk-root` by
+the placeholder ``<resolved via `klt pdk find`>``, which is whatever `klt pdk
+find --pdk gf180mcuD` reports as `root` on the re-running host. Records
+minted before #1255 keep what they say (append-only).
+
 `klt extract --parasitics` landed upstream in `2AMLogic/klayout-tools#216`/
 `#217` and is available because `../../toolchain.json` is pinned past it
 (commit `af5791b`, `klt 0.2.0`; the earlier `e08f24f` pin this issue's body

@@ -363,7 +363,7 @@ def render_record(
   - `klt`: `{klt_v}`
   - `openroad` (resolved on `$PATH`): `{openroad_v}`
   - OpenROAD (via `klt place-and-route`'s own `engine_version`): `{response.get("engine_version")}`
-  - gf180mcu PDK: variant `{pdk.variant}`, open_pdks `{pdk.version}` (via {pdk.source})
+  - gf180mcu PDK: variant `{pdk.variant}`, open_pdks `{pdk.version}` (via {pdk.discovery})
 - **Standard-cell library**: `{CELL_LIBRARY}`, `{CORNER}` corner (device); interconnect corner
   `{response.get("interconnect_corner")}`
 - **Reserved footprint** (derived from `layout/adc-top/area.json`'s `areas_um2.sar_logic_reserved`
