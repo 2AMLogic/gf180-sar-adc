@@ -12,18 +12,16 @@ append-only evidence discipline -- with the `--parasitics` flag turned on, so
 the written netlist additionally carries the first-order lumped RC the
 schematic-equivalent LVS extraction deliberately omits.
 
-The underlying commands are deliberately unremarkable -- run them by hand and
-you get the same netlist:
+From layout/adc-top/parasitics/, the following commands reproduce the netlists:
 
+    pdk_root=$(klt pdk find --pdk gf180mcuD --format json | python3 -c 'import json, sys; print(json.load(sys.stdin)["root"])')
     klt extract ../adc_top.gds   --deck gf180mcu --parasitics --top ADC_TOP   \
-        --pdk gf180mcuD --pdk-root <resolved via `klt pdk find`>             \
-        -o <report>/adc_top.para.spice   --format json
+        --pdk gf180mcuD --pdk-root "${pdk_root:?}" -o adc_top.para.spice --format json
     klt extract ../adc_block.gds --deck gf180mcu --parasitics --top ADC_BLOCK \
-        --pdk gf180mcuD --pdk-root <resolved via `klt pdk find`>             \
-        -o <report>/adc_block.para.spice --format json
+        --pdk gf180mcuD --pdk-root "${pdk_root:?}" -o adc_block.para.spice --format json
     klt extract ../cells/adc_tgate.gds --deck gf180mcu --parasitics          \
-        --top ADC_TGATE --pdk gf180mcuD --pdk-root <as above>                \
-        -o <report>/adc_tgate.para.spice --format json
+        --top ADC_TGATE --pdk gf180mcuD --pdk-root "${pdk_root:?}"          \
+        -o adc_tgate.para.spice --format json
 
 The block list is `cells.json`'s `blocks` map, not a constant here, so a new
 target is a manifest entry plus its asserted counts. It carries whole blocks
@@ -376,8 +374,8 @@ def _record_lines(
     what `klt_env_provenance()` collected on the host that mints the record
     and `env_provenance_error` the reason it is ``None``; without the block
     the record says so, and nothing falls back to the platform string, the
-    `klt` path or the PDK install path. The reproduction commands name
-    `--pdk-root` by placeholder for the same reason.
+    `klt` path or the PDK install path. The reproduction commands resolve
+    the PDK root on the host running them.
     """
     lines: list[str] = []
     a = lines.append
@@ -424,21 +422,26 @@ def _record_lines(
     a("")
     a("## Extraction commands (reproducible)")
     a("")
-    a("```")
+    a("Run from `layout/adc-top/parasitics/`.")
+    a("")
+    a("```sh")
+    variant = shlex.quote(pdk["variant"])
+    a(
+        f"pdk_root=$(klt pdk find --pdk {variant} --format json | "
+        """python3 -c 'import json, sys; print(json.load(sys.stdin)["root"])')"""
+    )
     for name, spec in manifest["blocks"].items():
         a(
-            f"klt extract {spec['gds']} --deck {DECK} --parasitics "
-            f"--top {spec['top']} -o {name}.para.spice --format json "
-            f"--pdk {pdk['variant']} --pdk-root <resolved via `klt pdk find`>"
+            f"klt extract {shlex.quote(spec['gds'])} --deck {DECK} --parasitics "
+            f"--top {shlex.quote(spec['top'])} -o {shlex.quote(name + '.para.spice')} --format json "
+            f'--pdk {variant} --pdk-root "${{pdk_root:?}}"'
         )
     a("```")
     a("")
     a(
         "Run through `run_extract_parasitics.py`, which additionally asserts "
         "every field below against `cells.json` and refuses to overwrite an "
-        "existing record directory. `--pdk-root` is whatever "
-        f"`klt pdk find --pdk {pdk['variant']}` reports as `root` on the "
-        "re-running host; the record does not carry the root this run used."
+        "existing record directory."
     )
     a("")
     a("## Extracted summary (asserted against `cells.json`)")
@@ -482,8 +485,9 @@ def _record_lines(
             disp = body_terminal_disposition(
                 summary["_netlist_path"], manifest["blocks"][name]["top"]
             )
-        except (OSError, ValueError) as exc:  # pragma: no cover - diagnostic only
-            a(f"| `{name}` | (unreadable: {exc}) | | | |")
+        except (OSError, ValueError) as exc:
+            print(f"{name}: cannot read body-terminal disposition: {exc}", file=sys.stderr)
+            a(f"| `{name}` | (unreadable) | | | |")
             continue
         fmt = lambda d: ", ".join(  # noqa: E731
             f"`{net}` x{n}" for net, n in sorted(d.items())

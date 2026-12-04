@@ -569,7 +569,7 @@ class RunExtractParasiticsDelegationTests(unittest.TestCase):
             self.assertTrue(rec_text.endswith("\n"))
             self.assertIn("pin `abc1234`;", rec_text)
             self.assertIn(f"- **Repo git sha**: `{full_sha}`", rec_text)
-            self.assertIn("--pdk gf180mcuD --pdk-root <resolved via `klt pdk find`>", rec_text)
+            self.assertIn("klt pdk find --pdk gf180mcuD --format json", rec_text)
             self.assertIn("found via `search root`; install location `<outside repo>`", rec_text)
             self.assertIn(
                 "  - host id: `host-5e21c9b7` (Linux x86_64, release 7.0.0-1018-aws)", rec_text

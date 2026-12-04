@@ -27,6 +27,7 @@ import contextlib
 import io
 import os
 import shlex
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -52,7 +53,6 @@ OPEN_PDKS = "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
 BUNDLE = "307fa030469edc6d1f7b3b8fa42d10dc41d19525bad49cb26a8572bf45fa4918"
 HOST_ID = "host-5e21c9b7"
 NOT_COLLECTED = "`klt env-provenance emit` exited 2"
-ROOT_PLACEHOLDER = "--pdk-root <resolved via `klt pdk find`>"
 IDENTIFIERS = (SYN_ROOT, SYN_LOGIN, SYN_PLATFORM, SYN_KLT)
 
 PUBLIC = {
@@ -103,10 +103,6 @@ def _text(pdk=None, **kwargs) -> str:
     return "\n".join(lines)
 
 
-def _commands(text: str) -> list[str]:
-    return [line for line in text.splitlines() if line.startswith("klt extract ")]
-
-
 class RecordIdentifiesTheEnvironmentNeverTheMachine(unittest.TestCase):
     def setUp(self):
         self.text = _text(env_provenance=PUBLIC)
@@ -136,18 +132,29 @@ class RecordIdentifiesTheEnvironmentNeverTheMachine(unittest.TestCase):
             self.text,
         )
 
-    def test_reproduction_commands_name_no_root(self):
-        commands = _commands(self.text)
-        self.assertEqual(len(commands), len(MANIFEST["blocks"]))
-        for command, (name, spec) in zip(commands, MANIFEST["blocks"].items()):
-            with self.subTest(block=name):
-                self.assertIn(f"klt extract {spec['gds']} --deck gf180mcu --parasitics ", command)
-                self.assertTrue(command.endswith(f"--pdk gf180mcuD {ROOT_PLACEHOLDER}"), command)
-        self.assertIn(
-            "`--pdk-root` is whatever `klt pdk find --pdk gf180mcuD` reports as `root` on the "
-            "re-running host",
-            self.text,
+    def test_reproduction_commands_resolve_the_rerunning_hosts_root_once(self):
+        block = self.text.split("```", 2)[1].split("\n", 1)[1]
+        self.assertNotIn(SYN_ROOT, block)
+        subprocess.run(["bash", "-n"], input=block, text=True, check=True)
+
+        # Log each argument on its own line so an unquoted root fails the comparison.
+        fake_klt = """
+klt() {
+    printf '%s\\n' "$@" >&2
+    if [ "$1" = pdk ]; then printf '%s\\n' '{"root": "/rerun host/pdks"}'; fi
+}
+"""
+        replay = subprocess.run(
+            ["bash", "-eu"], input=fake_klt + block, text=True, capture_output=True, check=True
         )
+        expected = ["pdk", "find", "--pdk", "gf180mcuD", "--format", "json"]
+        for name, spec in MANIFEST["blocks"].items():
+            expected.extend([
+                "extract", spec["gds"], "--deck", "gf180mcu", "--parasitics",
+                "--top", spec["top"], "-o", f"{name}.para.spice", "--format", "json",
+                "--pdk", "gf180mcuD", "--pdk-root", "/rerun host/pdks",
+            ])
+        self.assertEqual(replay.stderr.splitlines(), expected)
 
 
 class WithoutTheKltBlock(unittest.TestCase):
@@ -176,7 +183,6 @@ class WithoutTheKltBlock(unittest.TestCase):
         self.assertIn(f"klt `{KLT_V}`; pin `{PIN}`", text)
         self.assertIn(f"({OPEN_PDKS}; found via `search root`; ", text)
         self.assertIn(f"install bundle sha256 `{BUNDLE}`", text)
-        self.assertIn(ROOT_PLACEHOLDER, text)
 
 
 class PdkWordingTests(unittest.TestCase):
@@ -222,7 +228,7 @@ class RunCollectsTheBlockOnce(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td, \
              mock.patch.multiple(
                  mod,
-                 REPORTS_DIR=os.path.join(td, "reports"),
+                 REPORTS_DIR=os.path.join(td, SYN_LOGIN, "reports"),
                  RECORDS_DIR=os.path.join(td, "records"),
              ), \
              mock.patch.object(
@@ -246,6 +252,20 @@ class RunCollectsTheBlockOnce(unittest.TestCase):
         self.assertEqual(rc, mod.EXIT_OK)
         collect.assert_called_once()
         return text, call, err.getvalue()
+
+    def test_unreadable_netlist_path_goes_only_to_stderr(self):
+        read_disposition = mod.body_terminal_disposition
+
+        def remove_then_read(path, top):
+            Path(path).unlink()
+            return read_disposition(path, top)
+
+        with mock.patch.object(mod, "body_terminal_disposition", side_effect=remove_then_read):
+            text, _, stderr = self._run((PUBLIC, ""))
+        self.assertIn("| `adc_top` | (unreadable) | | | |", text)
+        self.assertNotIn(SYN_LOGIN, text)
+        self.assertNotIn("[Errno", text)
+        self.assertIn(f"/{SYN_LOGIN}/reports/{REC_ID}/adc_top.para.spice", stderr)
 
     def test_the_block_is_collected_from_the_repo_root_with_the_resolved_root(self):
         text, call, stderr = self._run((PUBLIC, ""))
