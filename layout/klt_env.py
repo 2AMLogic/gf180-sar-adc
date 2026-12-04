@@ -543,6 +543,50 @@ def write_case_reports(
         fh.write("\n")
 
 
+def published_extract_summary(
+    summary: dict,
+    repo_root: "str | os.PathLike",
+    gds: "str | os.PathLike",
+    netlist_out: "str | os.PathLike",
+) -> dict:
+    """A copy of a `klt extract` report whose path fields outlive the run.
+
+    `klt extract` reports `netlist_path` as the absolute path it wrote
+    this run -- a netlist inside a scratch or staging directory the runner
+    deletes before any record is written -- and `file` as this run's
+    location of the GDS: the raw path given on the pinned klt, a
+    `{path, scope}` object on newer ones (issue #1262). Copied verbatim,
+    either one publishes a checkout-specific path to a file no reader can
+    open (issue #1265). The published copy stores both as plain strings,
+    computed from the runner's own paths rather than from what `klt` said,
+    so they resolve whatever build minted the report:
+
+      * `file` is `gds`, the input the runner handed `klt extract`, made
+        relative to `repo_root` -- the runner's own `REPO_ROOT`;
+      * `netlist_path` is the basename of `netlist_out`, the netlist as the
+        runner publishes it *beside* this copy, so a reader resolves it
+        against the report's own directory.
+
+    Every other field is `klt`'s, unchanged. `summary` itself is left
+    alone, because the parasitics runner keeps the run's absolute paths on
+    it for its hash checks and record tables. The netlist's name and the
+    JSON formatting stay each writer's decision: `layout/lvs/run_lvs.py`
+    writes a sibling `<name>.extract.spice` for its proof cell and every
+    block, `layout/adc-top/parasitics/run_extract_parasitics.py` a sibling
+    `<name>.para.spice`.
+
+    Was two independently written copies that differed in nothing but
+    their docstrings (#1265 in the LVS runner, #1262 in the parasitics
+    one), so a change to the extractor's report format had two places to
+    review.
+    """
+    return {
+        **summary,
+        "file": os.path.relpath(gds, repo_root),
+        "netlist_path": os.path.basename(netlist_out),
+    }
+
+
 def write_record_text(record_path: str, lines: list[str]) -> str:
     """Write an evidence record's text to `record_path`; return that path.
 
