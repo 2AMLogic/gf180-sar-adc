@@ -31,7 +31,7 @@
         "role": "testbench",
         "path": "sim/sar-logic-functional-gates/testbench/tb_sar_logic_functional_gates.spice",
         "passed": true,
-        "content_hash": "sha256:f73d12206c2a5816ac1fb8f11b5182bb97ee14e798fbfc7b89b2309ccda9a47a"
+        "content_hash": "sha256:be50b73211257d1763b68147ee88ae84c6ef6eb894e9cec0cae11e3cc2d588e6"
       },
       {
         "check": "present",
@@ -45,7 +45,7 @@
         "role": "testbench",
         "path": "sim/sar-logic-functional/testbench/tb_sar_logic_functional.spice",
         "passed": true,
-        "content_hash": "sha256:1f498a75bd920e622683f8bab76f395bb03c13133d334ba4136fb155539b6018"
+        "content_hash": "sha256:b9e1ba2c99bf002ab0db45f905744aeaa3df06ca5fa8d694f8217bcb71f60c37"
       },
       {
         "check": "present",

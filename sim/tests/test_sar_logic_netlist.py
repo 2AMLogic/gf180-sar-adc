@@ -20,6 +20,7 @@ from __future__ import annotations
 import sys
 import unittest
 from pathlib import Path
+from typing import ClassVar
 from _loadmod import load_module
 
 REPO = Path(__file__).resolve().parents[2]
@@ -454,6 +455,102 @@ class CrossLoopSkewCheckTests(unittest.TestCase):
                 check = self._manifest(slug)["checks"]["iso_skew_ns"]
                 self.assertGreater(check["max"], self.WORST_OBSERVED_SKEW_NS)
                 self.assertLess(check["min"], -self.WORST_OBSERVED_SKEW_NS)
+
+
+class FunctionalHeaderConversionCountTests(unittest.TestCase):
+    """Issue #1281: `_functional_body`'s header is shared by the rung-1 ideal
+    deck (1024 conversions) and the gate-level replay (64,
+    `gen_sar_ctrl_gates_tb.FUNCTIONAL_NCONV`), so every number it states has
+    to be derived from the `nconv` it is handed.
+
+    It used to carry one fixed text for both callers -- "ramps by exactly
+    one LSB per conversion ... exercises every one of the 1024 output codes
+    ... All 1024 conversions are checked" -- so the 64-conversion gate-level
+    deck told a reader investigating a wrong code that it had held all 1,024
+    codes one LSB apart, when its samples are 16 codes apart. Which codes a
+    bench is meant to hold is that bench's own tb.json's statement (all 1024
+    for sim/sar-logic-functional/, a disclosed subset for
+    sim/sar-logic-functional-gates/), so the header describes the ramp and
+    stops there. No PDK needed: the generator is pure Python and the
+    committed decks are text."""
+
+    #: The conversion count each committed functional deck is generated with.
+    NCONV_BY_SLUG: ClassVar[dict[str, int]] = {
+        "sar-logic-functional": 1024, "sar-logic-functional-gates": 64,
+    }
+    #: Phrases that are true only of the 1024-conversion sweep. None of them
+    #: may appear at ANY count: the header states the count it was given, not
+    #: a clause that switches on when that count happens to be 1024.
+    FIXED_SWEEP_CLAIMS = (
+        "exhaustive",
+        "exactly one",
+        "every one of the 1024",
+        "All 1024 conversions",
+        "1024 assertions",
+    )
+
+    @staticmethod
+    def _leading_comment_block(lines: list[str]) -> str:
+        """A deck's header: the run of comment lines it opens with."""
+        head = []
+        for line in lines:
+            if not line.startswith("*"):
+                break
+            head.append(line)
+        return "\n".join(head)
+
+    @classmethod
+    def _generated_header(cls, nconv: int) -> str:
+        return cls._leading_comment_block(gen._functional_body(nconv))
+
+    @classmethod
+    def _committed_header(cls, slug: str) -> str:
+        rel = REPO / "sim" / slug / "testbench" / f"tb_{slug.replace('-', '_')}.spice"
+        return cls._leading_comment_block(rel.read_text().splitlines())
+
+    def test_the_stated_count_and_step_follow_the_supplied_nconv(self):
+        """1024 codes of full scale spread over `nconv` conversions is a
+        1024/nconv-LSB step, stated as that quotient -- 100 is in the list
+        to pin that it is the quotient and not `1024 // nconv`."""
+        for nconv in (64, 100, 128, 1024):
+            with self.subTest(nconv=nconv):
+                header = self._generated_header(nconv)
+                self.assertIn(f"* Each loop converts {nconv} times.", header)
+                self.assertIn(f"{1024 / nconv:g} LSB", header)
+
+    def test_no_fixed_sweep_claim_survives_at_any_count(self):
+        for nconv in self.NCONV_BY_SLUG.values():
+            with self.subTest(nconv=nconv):
+                header = self._generated_header(nconv)
+                for phrase in self.FIXED_SWEEP_CLAIMS:
+                    self.assertNotIn(phrase, header)
+
+    def test_the_headers_differ_only_in_the_derived_numbers(self):
+        """Re-expressed with the 1024-conversion numbers, the 64-conversion
+        header must BE the 1024-conversion header: nothing else in the text
+        may depend on the conversion count."""
+        coarse = self._generated_header(64).replace(
+            "Each loop converts 64 times.", "Each loop converts 1024 times."
+        ).replace("16 LSB", "1 LSB")
+        self.assertEqual(self._generated_header(1024), coarse)
+
+    def test_the_settled_window_explanation_is_retained(self):
+        """The half of the paragraph that is not about the count: the
+        code-error instrument, and why one scalar pair can stand in for
+        per-conversion assertions."""
+        header = self._generated_header(64)
+        self.assertIn("SETTLED drdy window", header)
+        self.assertIn("DR-0031 part 2b, issue #327", header)
+
+    def test_each_committed_deck_header_states_its_own_sweep(self):
+        """End to end on the committed decks, not only on the generator."""
+        for slug, nconv in self.NCONV_BY_SLUG.items():
+            with self.subTest(slug=slug):
+                header = self._committed_header(slug)
+                self.assertIn(f"* Each loop converts {nconv} times.", header)
+                self.assertIn(f"{1024 / nconv:g} LSB", header)
+                for phrase in self.FIXED_SWEEP_CLAIMS:
+                    self.assertNotIn(phrase, header)
 
 
 if __name__ == "__main__":
