@@ -1,27 +1,2 @@
 # .loom/resync-ignore — installed Loom files this repo pins against resync.
 # One .loom/-relative path per line; blank lines and '#' lines are ignored.
-#
-# Why (issue #1116): Loom's defaults/scripts/ target bash 3.2 (stock macOS
-# /bin/bash; see the `_lower` helper in scripts/sync-labels.sh), but three
-# live `${var,,}` expansions — bash 4.0+ only, a `bad substitution` that
-# aborts the script on 3.2 — shipped in Loom v0.20.59:
-#
-#   scripts/sync-labels.sh              gh_label_write rate-limit regexes (x2)
-#   scripts/verdict-staleness-guard.sh  send-back actor-vs-marker-author login compare
-#
-# This repo lower-cases those sites with tr instead. The pins stop the next
-# `resync-installed.sh` from overwriting the rewrite with the still-bash-4
-# upstream copy (all three uses still live on 2AMLogic/loom main as of
-# 2026-11-30). scripts/check_bash32_case_modifiers.py (wired into
-# `npm run check:ci` as check:bash32) re-asserts that no *.sh under
-# .loom/scripts/ uses a bash-4+ case modifier.
-#
-# Cost of a pin: upstream changes to a pinned file do NOT reach this repo
-# until the pin is lifted. RETIRE each pin as soon as upstream
-# 2AMLogic/loom defaults/scripts/<file> carries the same tr-based
-# lower-casing (tracked upstream as 2AMLogic/loom#16146):
-# `loom-daemon resync-pin status` (or diff the file against the Loom version
-# in .loom/install-metadata.json), delete its line here, and resync.
-
-scripts/sync-labels.sh
-scripts/verdict-staleness-guard.sh
