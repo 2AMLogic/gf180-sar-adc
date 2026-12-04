@@ -516,7 +516,10 @@ class FunctionalHeaderConversionCountTests(unittest.TestCase):
             with self.subTest(nconv=nconv):
                 header = self._generated_header(nconv)
                 self.assertIn(f"* Each loop converts {nconv} times.", header)
-                self.assertIn(f"{1024 / nconv:g} LSB", header)
+                self.assertIn("At time zero the ramp starts", header)
+                self.assertIn("half an LSB above", header)
+                self.assertIn(f"{1024 / nconv:g} LSB per nominal conversion period", header)
+                self.assertNotIn("mid-code", header)
 
     def test_no_fixed_sweep_claim_survives_at_any_count(self):
         for nconv in self.NCONV_BY_SLUG.values():
@@ -541,6 +544,10 @@ class FunctionalHeaderConversionCountTests(unittest.TestCase):
         header = self._generated_header(64)
         self.assertIn("SETTLED drdy window", header)
         self.assertIn("DR-0031 part 2b, issue #327", header)
+        self.assertIn("MAX and MIN", header)
+        self.assertIn("measurement interval specified in tb.json", header)
+        self.assertNotIn("whole run", header)
+        self.assertNotIn("wrong conversion anywhere", header)
 
     def test_each_committed_deck_header_states_its_own_sweep(self):
         """End to end on the committed decks, not only on the generator."""

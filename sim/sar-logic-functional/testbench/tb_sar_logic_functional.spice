@@ -9,22 +9,20 @@
 * input modes, which switch a DIFFERENT NUMBER OF SIDES per trial and
 * therefore need separate coverage, not one run with a flag flipped).
 *
-* Each loop converts 1024 times. The input ramps by 1 LSB of
-* its own mode per conversion, offset half an LSB so every sample
-* lands mid-code, from half an LSB above the bottom of code 0 to half
-* an LSB above the top of code 1023. How much of the 1024-code range
-* a run thereby holds is each bench's own sweep decision, stated in
-* that bench's tb.json rather than in this shared body, which serves
-* decks that convert a different number of times.
+* Each loop converts 1024 times. At time zero the ramp starts
+* half an LSB above the lower limit of its input mode. It rises by
+* 1 LSB per nominal conversion period. The held value depends
+* on when the sample switch opens. Each bench's tb.json describes
+* its intended code coverage.
 *
-* The code check is two scalars per mode, not one assertion per
-* conversion: an error signal (converted code minus the
-* closed-form ideal code of the held sample) is evaluated during every
-* SETTLED drdy window -- drdy high AND at least one settling guard past
-* its own rise, so the comparison never reads the output register
-* mid-update (DR-0031 part 2b, issue #327) -- and its MAX and MIN over
-* the whole run are measured. A single wrong conversion anywhere moves
-* one of them by >= 1 LSB.
+* The error signal is the converted code minus the closed-form ideal
+* code of the held sample. It is enabled during each SETTLED drdy window,
+* once drdy has been high for the settling guard and the output register
+* has had time to settle (DR-0031 part 2b, issue #327). Each bench
+* measures the MAX and MIN error per mode over the
+* measurement interval specified in tb.json.
+* A wrong code observed in a settled window within that interval makes
+* the MAX at least 1 LSB or the MIN at most -1 LSB.
 *
 * DR-0014 (bottom-plate sampling) changes three things in this deck
 * and they are stated here rather than left to be inferred from the

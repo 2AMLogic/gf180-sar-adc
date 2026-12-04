@@ -7,7 +7,7 @@ signoff --manifest`, with the grader's own output committed under
 [`reports/`](reports/) and re-derived by CI on every pull request.
 
 Current verdict — record <!-- signoff:current-record -->
-[`20261204-151732-cc259f6c`](records/20261204-151732-cc259f6c.md):
+[`20261204-154055-35919b68`](records/20261204-154055-35919b68.md):
 
 ```
 block: gf180-sar-adc  kind: mixed-signal
@@ -274,7 +274,7 @@ footnotes above). Each row's
 reasoning — and every coverage disclosure the checklist requires the
 *claimant* to make, which a `met` verdict does not discharge — is not
 in <!-- signoff:current-record -->
-[`records/20261204-151732-cc259f6c.md`](records/20261204-151732-cc259f6c.md)
+[`records/20261204-154055-35919b68.md`](records/20261204-154055-35919b68.md)
 alone. Each record's own title says what it re-pinned or re-pointed and
 whether it moved a row, and its `**Supersedes:**` line links its predecessor,
 so the chain behind the citation above is read by walking it backwards from
