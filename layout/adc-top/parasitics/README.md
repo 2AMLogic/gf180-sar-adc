@@ -55,17 +55,20 @@ python3 layout/adc-top/parasitics/run_extract_parasitics.py            # run + m
 python3 layout/adc-top/parasitics/run_extract_parasitics.py --check    # run + assert, write nothing
 ```
 
-The runner probes `klt`'s capabilities against the pin, resolves the
+The runner probes `klt`'s capabilities against the pin and resolves the
 fleet-ratified `gf180mcuD` PDK install via `klt pdk find --pdk gf180mcuD`
 (the same resolver `sim/harness/pdk.py` uses for its own `PDK_ROOT`/`PDK`,
-now pinned to the same `DEFAULT_VARIANT` — see DR-0022), and runs
+now pinned to the same `DEFAULT_VARIANT` — see DR-0022). To reproduce the
+extraction, run these commands from `layout/adc-top/parasitics/`.
 
-```
-klt extract ../adc_top.gds   --deck gf180mcu --parasitics --top ADC_TOP   --pdk gf180mcuD --pdk-root <resolved> -o adc_top.para.spice   --format json
-klt extract ../adc_block.gds --deck gf180mcu --parasitics --top ADC_BLOCK --pdk gf180mcuD --pdk-root <resolved> -o adc_block.para.spice --format json
+```sh
+pdk_root=$(klt pdk find --pdk gf180mcuD --format json | python3 -c 'import json, sys; print(json.load(sys.stdin)["root"])')
+klt extract ../adc_top.gds   --deck gf180mcu --parasitics --top ADC_TOP   --pdk gf180mcuD --pdk-root "${pdk_root:?}" -o adc_top.para.spice   --format json
+klt extract ../adc_block.gds --deck gf180mcu --parasitics --top ADC_BLOCK --pdk gf180mcuD --pdk-root "${pdk_root:?}" -o adc_block.para.spice --format json
+klt extract ../cells/adc_tgate.gds --deck gf180mcu --parasitics --top ADC_TGATE --pdk gf180mcuD --pdk-root "${pdk_root:?}" -o adc_tgate.para.spice --format json
 ```
 
-live on every invocation, asserts each block's structured summary against
+On every invocation the runner checks each block's structured summary against
 `cells.json` (device/net/pin counts, the per-class device tally, and that the
 `parasitics` block populated with the expected R/C counts), verifies each
 source GDS's sha256 belongs to the committed geometry, and writes an
@@ -79,6 +82,17 @@ hosts without a `gf180mcuD` install silently resolved `gf180mcuA` instead
 without anyone noticing. Install `gf180mcuD` (volare or ciel) or set
 `PDK_ROOT`/`GF180_PDK_PATH` to a `gf180mcuD` install to unblock a failing
 run; there is no more silent bare-device-card fallback.
+
+A minted record identifies the environment and never the machine
+([#1255](https://github.com/2AMLogic/gf180-sar-adc/issues/1255), the rule
+`sim/README.md` states under "Environment provenance"). Its host is the
+pseudonymous id `klt env-provenance` reports. Its PDK line names the variant,
+the open_pdks revision and how the install was found (`search root`,
+`PDK_ROOT`, ...), with the install located only relative to the repo. The
+record omits the `klt` executable path, platform string and absolute PDK root.
+The reproduction commands read `root` from the local `klt pdk find` JSON once
+and pass it as a quoted argument to each extraction. Records minted before
+#1255 keep what they say (append-only).
 
 `klt extract --parasitics` landed upstream in `2AMLogic/klayout-tools#216`/
 `#217` and is available because `../../toolchain.json` is pinned past it

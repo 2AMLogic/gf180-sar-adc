@@ -392,7 +392,12 @@ class RunExtractParasiticsDelegationTests(unittest.TestCase):
             "reports_dir": here / "reports",
             "records_dir": here / "records",
             "fake_run": fake_subprocess_run,
-            "pdk": {"variant": "gf180mcuD", "version": "open_pdks pin", "root": "/pdk"},
+            "pdk": {
+                "variant": "gf180mcuD",
+                "version": "open_pdks pin",
+                "root": "/pdk",
+                "resolved_via": "search root: /pdk",
+            },
         }
 
     def test_delegates_provenance_and_slot_helpers_to_klt_env(self):
@@ -418,7 +423,7 @@ class RunExtractParasiticsDelegationTests(unittest.TestCase):
 
         source = RUN_EXTRACT_PARASITICS.read_text(encoding="utf-8")
         self.assertNotIn("PDK binding**: none", source)
-        self.assertNotIn("dict | None", source)
+        self.assertNotIn("pdk: dict | None", source)
 
     def test_occupied_slot_is_refused_without_touching_existing_files(self):
         mod = self.mod
@@ -529,6 +534,26 @@ class RunExtractParasiticsDelegationTests(unittest.TestCase):
                 mock.patch.object(mod, "record_id", return_value=rec_id),
                 mock.patch.object(mod, "git", return_value=full_sha),
                 mock.patch.object(mod, "klt_version", return_value="klt 0.8.0"),
+                mock.patch.object(
+                    mod,
+                    "klt_env_provenance",
+                    return_value=(
+                        {
+                            "schema_version": 1,
+                            "host_id": "host-5e21c9b7",
+                            "os": {
+                                "system": "Linux",
+                                "release": "7.0.0-1018-aws",
+                                "machine": "x86_64",
+                            },
+                            "python_version": "3.13.17",
+                            "klt_version": "0.8.0",
+                            "klayout_version": "0.30.13",
+                            "paths": {"pdk": {"path": None, "scope": "external"}},
+                        },
+                        "",
+                    ),
+                ),
                 mock.patch.object(mod.subprocess, "run", side_effect=fx["fake_run"]),
                 redirect_stdout(io.StringIO()),
                 redirect_stderr(io.StringIO()),
@@ -544,7 +569,14 @@ class RunExtractParasiticsDelegationTests(unittest.TestCase):
             self.assertTrue(rec_text.endswith("\n"))
             self.assertIn("pin `abc1234`;", rec_text)
             self.assertIn(f"- **Repo git sha**: `{full_sha}`", rec_text)
-            self.assertIn("--pdk gf180mcuD --pdk-root /pdk", rec_text)
+            self.assertIn("klt pdk find --pdk gf180mcuD --format json", rec_text)
+            self.assertIn("found via `search root`; install location `<outside repo>`", rec_text)
+            self.assertIn(
+                "  - host id: `host-5e21c9b7` (Linux x86_64, release 7.0.0-1018-aws)", rec_text
+            )
+            self.assertNotIn("--pdk-root /pdk", rec_text)
+            self.assertNotIn("root `/pdk`", rec_text)
+            self.assertNotIn("/bin/klt", rec_text)
             self.assertIn("| `adc_tgate` | `vdd` x1 | `vsubs` x1 | 0 | 0 |", rec_text)
 
 

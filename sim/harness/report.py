@@ -27,7 +27,10 @@ A record is public and permanent, so it identifies the environment and never
 the author or the machine (#1252, ``sim/README.md`` "Environment
 provenance"): the host is a pseudonymous id from ``klt env-provenance``, the
 author slot names the entry point, and a PDK is known by variant, revision
-and installer bundle -- never by where it is installed.
+and installer bundle -- never by where it is installed. The writers outside
+the harness render from the same block through :func:`klt_env_provenance`,
+:func:`host_id_text`, :func:`pdk_location_text` and :func:`provenance_line`
+(#1255).
 """
 
 from __future__ import annotations
@@ -520,7 +523,7 @@ def _front_end_mode_lines(env: dict) -> list[str]:
     return lines
 
 
-def _path_text(entry) -> str:
+def path_text(entry) -> str:
     """One ``{path, scope}`` entry of ``klt env-provenance`` as a record spells it.
 
     The same three outcomes as klt's own text rendering: the repo-relative
@@ -536,7 +539,8 @@ def _path_text(entry) -> str:
     return "<unresolved>"
 
 
-def _os_text(prov: dict) -> str:
+def os_text(prov: dict) -> str:
+    """The block's ``os`` as a record spells it: ``Linux x86_64, release …``."""
     os_block = prov.get("os") or {}
     parts = [str(os_block[key]) for key in ("system", "machine") if os_block.get(key) is not None]
     text = " ".join(parts) or "unknown OS"
@@ -545,23 +549,49 @@ def _os_text(prov: dict) -> str:
     return text
 
 
+def host_id_text(prov: dict | None, error: str = "") -> str:
+    """The ``host id`` value: the klt block's, or why there is none.
+
+    ``prov`` is :func:`klt_env_provenance`'s payload and ``error`` the reason
+    it is ``None``. The record writers outside the harness render their host
+    from these same two arguments (#1255), so one wording serves every record.
+    """
+    if prov:
+        return f"`{prov['host_id']}` ({os_text(prov)})"
+    return f"not collected ({error})" if error else "not collected"
+
+
+def pdk_location_text(prov: dict | None, error: str = "") -> str:
+    """Where the PDK install sits, per the klt block -- never its path."""
+    if not prov:
+        return f"not collected ({error})" if error else "not collected"
+    return f"`{path_text((prov.get('paths') or {}).get('pdk'))}`"
+
+
+def provenance_line(prov: dict) -> str:
+    """The ``Environment provenance`` line: the block's schema and the tool
+    versions it carries."""
+    return (
+        "- Environment provenance: `klt env-provenance` schema "
+        f"{prov.get('schema_version', 'unknown')} — python "
+        f"{prov.get('python_version', 'unknown')}, klt "
+        f"`{prov.get('klt_version', 'unknown')}` "
+        f"(klayout {prov.get('klayout_version') or 'unknown'})"
+    )
+
+
 def _host_id_text(env: dict) -> str:
-    """The ``host id`` value: the klt block's, or why there is none."""
+    """The ``host id`` value of a harness record's Environment section."""
     if "env_provenance" not in env:
         return "not recorded (record predates this field)"
-    prov = env.get("env_provenance")
-    if prov:
-        return f"`{prov['host_id']}` ({_os_text(prov)})"
-    reason = env.get("env_provenance_error") or ""
-    return f"not collected ({reason})" if reason else "not collected"
+    return host_id_text(env.get("env_provenance"), env.get("env_provenance_error") or "")
 
 
 def _pdk_location_text(env: dict) -> str:
-    """Where the PDK install sits, per the klt block -- never its path."""
     prov = env.get("env_provenance")
     if not prov:
         return "not collected" if "env_provenance" in env else "not recorded"
-    return f"`{_path_text((prov.get('paths') or {}).get('pdk'))}`"
+    return pdk_location_text(prov)
 
 
 def _launcher_lines(env: dict) -> list[str]:
@@ -582,13 +612,7 @@ def _launcher_lines(env: dict) -> list[str]:
         )
     prov = env.get("env_provenance")
     if prov:
-        lines.append(
-            f"- Environment provenance: `klt env-provenance` schema "
-            f"{prov.get('schema_version', 'unknown')} — python "
-            f"{prov.get('python_version', 'unknown')}, klt "
-            f"`{prov.get('klt_version', 'unknown')}` "
-            f"(klayout {prov.get('klayout_version') or 'unknown'})"
-        )
+        lines.append(provenance_line(prov))
     banner = env.get("ngspice_banner") or ""
     if not execution:
         if banner:

@@ -228,7 +228,7 @@ def render_record(
   `{sha256(bench)}`; SDFs as pinned per corner above and in `signoff/freshness.json`.
 - **Tool versions**: `klt` `{klt_v}`; icarus `{(corners[0][1].get('environment') or {}).get('engine_version')}`;
   cocotb `{(corners[0][1].get('environment') or {}).get('cocotb_version')}`; PDK variant `{pdk.variant}`
-  (open_pdks `{pdk.version}`, resolved via `{pdk.source}`; `--pdk-root` pinned because the install
+  (open_pdks `{pdk.version}`, resolved via `{pdk.discovery}`; `--pdk-root` pinned because the install
   search is ambiguous on multi-install hosts). This klt is newer than the flow's `toolchain.json`
   pin (`0.8.0`): the `pdk` request block (klayout-tools #5782) postdates it.
 - **Reproducibility**: working tree {"DIRTY at run time -- re-run against a clean checkout before trusting this record" if dirty else "clean"} at commit `{sha}`.

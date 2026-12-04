@@ -46,7 +46,7 @@ BAD_CORNER = "ss_125C_3v00"
 class _StubPdk:
     variant = "gf180mcuD"
     version = "open_pdks-unit-test"
-    source = "stub (no install searched)"
+    discovery = "search_root"
 
 
 def _stub_klt_request(response: dict):

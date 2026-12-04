@@ -38,13 +38,13 @@ KLT_V = "9.9.9.dev1+gfeedface"
 SHA = "c0ffee0000000000000000000000000000000000"
 PDK_VARIANT = "gf180mcuD"
 PDK_VERSION = "open_pdks-unit-test"
-PDK_SOURCE = "stub (no install searched)"
+PDK_DISCOVERY = "search_root"
 
 
 class _StubPdk:
     variant = PDK_VARIANT
     version = PDK_VERSION
-    source = PDK_SOURCE
+    discovery = PDK_DISCOVERY
 
 
 def _load() -> dict:
@@ -154,7 +154,7 @@ class RenderTracksData(unittest.TestCase):
         self.assertIn(f"`klt` `{KLT_V}`", self.text)
         self.assertIn(f"PDK variant `{PDK_VARIANT}`", self.text)
         self.assertIn(f"open_pdks `{PDK_VERSION}`", self.text)
-        self.assertIn(f"(via {PDK_SOURCE})", self.text)
+        self.assertIn(f"(via {PDK_DISCOVERY})", self.text)
         self.assertIn(f"engine `{self.response['engine']}` `{self.response['engine_version']}`", self.text)
 
     def test_toolchain_pin_quotes_flow_toolchain_json(self):
