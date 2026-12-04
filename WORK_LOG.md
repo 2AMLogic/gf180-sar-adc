@@ -10,6 +10,8 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 
 ### 2026-12-03
 
+- **PR #1259**: refactor: route readout probe timestep aborts through classify_run
+- **Issue #1258** (closed): Use the shared ngspice verdict for timestep aborts in the code-readout probe
 - **PR #1254**: fix(sim): record a klt host id instead of hostname, login, PDK path
 - **Issue #1252** (closed): Emit public environment provenance in new simulation records
 

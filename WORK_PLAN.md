@@ -3,7 +3,7 @@
 Current queue from GitHub labels. Updated through Guide document maintenance.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-03T21:55:22Z (snapshot; compare against live labels)_
+_Generated: 2026-12-04T00:46:32Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -31,8 +31,7 @@ Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human 
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-- **#1255**: Record writers outside sim/harness still publish platform.platform() and absolute PDK roots
-- **#1256**: Retire .loom/resync-ignore pins for sync-labels.sh and verdict-staleness-guard.sh (upstream fixed in v0.20.82)
+_None._
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -44,7 +43,8 @@ _None._
 
 Issues currently being built (`loom:building`).
 
-_None._
+- **#1255**: Record writers outside sim/harness still publish platform.platform() and absolute PDK roots
+- **#1256**: Retire .loom/resync-ignore pins for sync-labels.sh and verdict-staleness-guard.sh (upstream fixed in v0.20.82)
 
 ## PRs Awaiting Review
 
@@ -99,8 +99,8 @@ _None._
 | Operator merge-risk holds | 1 |
 | Very important | 1 |
 | Important | 6 |
-| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 2 |
-| In Progress (`loom:building`) | 0 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
+| In Progress (`loom:building`) | 2 |
 | Held, no other bucket | 9 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 1 |
