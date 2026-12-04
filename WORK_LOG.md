@@ -10,6 +10,8 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 
 ### 2026-12-04
 
+- **PR #1282**: fix(sar-logic): derive functional deck header from conversion count
+- **Issue #1281** (closed): Remove the hard-coded exhaustive coverage claim from the shared SAR functional deck header
 - **PR #1274**: feat(sim): prepare the four-profile GF180 exact-tie batch comparison
 - **PR #1276**: Bump Repo Skills 0.27.3 -> 0.27.4
 - **PR #1273**: refactor(layout): share extract-report path conversion in klt_env
