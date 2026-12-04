@@ -156,7 +156,8 @@ def extract_block(
 ) -> dict:
     """Run `klt extract --parasitics` for one block; return its JSON summary.
 
-    Writes `<out_dir>/<name>.para.spice` and `<out_dir>/<name>.extract.json`.
+    Writes `<out_dir>/<name>.para.spice` and `<out_dir>/<name>.extract.json`,
+    the latter with the path fields `published_summary()` stores.
 
     Passes `--pdk`/`--pdk-root` from `resolve_pdk()`, which makes `klt` bind
     every extracted MOS device to the real PDK subcircuit
@@ -208,12 +209,34 @@ def extract_block(
 
     # persist the summary next to the netlist
     with open(os.path.join(out_dir, f"{name}.extract.json"), "w", encoding="utf-8") as fh:
-        json.dump(summary, fh, indent=2, sort_keys=True)
+        json.dump(
+            published_summary(summary, gds, netlist_out), fh, indent=2, sort_keys=True
+        )
         fh.write("\n")
 
     summary["_netlist_path"] = netlist_out
     summary["_gds_path"] = gds
     return summary
+
+
+def published_summary(summary: dict, gds: str, netlist_out: str) -> dict:
+    """A copy of the extractor's summary whose path fields outlive the run.
+
+    `klt` reports `netlist_path` as the absolute path it wrote this run, a
+    netlist inside a staging directory that is deleted once the record is
+    written, and `file` as this run's location of the GDS: an absolute
+    checkout path on the pinned klt, a `{path, scope}` object on newer ones
+    (issue #1262). The published copy stores both as plain strings -- `file`
+    relative to the repository root, `netlist_path` relative to the summary's
+    own directory -- so a reader of the archived `*.extract.json` can open
+    both whatever `klt` version minted it. The summary itself keeps the run's
+    absolute paths for the hash checks and the record's tables.
+    """
+    return {
+        **summary,
+        "file": os.path.relpath(gds, REPO_ROOT),
+        "netlist_path": os.path.basename(netlist_out),
+    }
 
 
 def check_block(name: str, spec: dict, summary: dict, pdk: dict) -> list[str]:

@@ -316,7 +316,13 @@ class RunExtractParasiticsDelegationTests(unittest.TestCase):
         )
         cls.klt_env = sys.modules["klt_env"]
 
-    def _setup_fixture(self, root: Path, *, bad_device_count: bool = False) -> dict:
+    def _setup_fixture(
+        self,
+        root: Path,
+        *,
+        bad_device_count: bool = False,
+        klt_file_shape: str = "absolute-string",
+    ) -> dict:
         here = root / "layout" / "adc-top" / "parasitics"
         (here / "cells").mkdir(parents=True)
         gds = here / "cells" / "adc_tgate.gds"
@@ -367,7 +373,12 @@ class RunExtractParasiticsDelegationTests(unittest.TestCase):
                 return real_run(cmd, *args, **kwargs)
             out_idx = cmd.index("-o") + 1
             Path(cmd[out_idx]).write_text(netlist_text, encoding="utf-8")
+            reported_file = cmd[2]
+            if klt_file_shape == "path-scope-object":
+                reported_file = {"path": os.path.relpath(cmd[2], root), "scope": "repo"}
             summary = {
+                "file": reported_file,
+                "netlist_path": cmd[out_idx],
                 "top": "ADC_TGATE",
                 "pdk": "gf180mcuD",
                 "netlist_sha256": netlist_sha,
@@ -503,6 +514,61 @@ class RunExtractParasiticsDelegationTests(unittest.TestCase):
             ):
                 self.assertEqual(mod.run(check_only=True), self.klt_env.EXIT_TOOLING)
                 self.assertEqual(mod.regen_manifest(), self.klt_env.EXIT_TOOLING)
+
+    def test_published_summary_names_paths_that_outlive_staging(self):
+        for klt_file_shape in ("absolute-string", "path-scope-object"):
+            with self.subTest(klt_file_shape=klt_file_shape):
+                self._assert_published_paths_resolve(klt_file_shape)
+
+    def _assert_published_paths_resolve(self, klt_file_shape: str) -> None:
+        mod = self.mod
+        rec_id = "20261122-120002-feedface"
+        with tempfile.TemporaryDirectory() as td:
+            fx = self._setup_fixture(Path(td), klt_file_shape=klt_file_shape)
+            with (
+                mock.patch.multiple(
+                    mod,
+                    HERE=str(fx["here"]),
+                    LAYOUT_DIR=str(fx["layout_dir"]),
+                    REPO_ROOT=str(fx["repo_root"]),
+                    MANIFEST_PATH=str(fx["manifest_path"]),
+                    REPORTS_DIR=str(fx["reports_dir"]),
+                    RECORDS_DIR=str(fx["records_dir"]),
+                ),
+                mock.patch.object(
+                    mod,
+                    "require_klt",
+                    return_value=("/bin/klt", {"klt_last_verified_commit": "abc1234"}),
+                ),
+                mock.patch.object(mod, "resolve_pdk", return_value=fx["pdk"]),
+                mock.patch.object(mod, "record_id", return_value=rec_id),
+                mock.patch.object(mod, "git", return_value="feedface" * 5),
+                mock.patch.object(mod, "klt_version", return_value="klt 0.8.0"),
+                mock.patch.object(mod.subprocess, "run", side_effect=fx["fake_run"]),
+                redirect_stdout(io.StringIO()),
+                redirect_stderr(io.StringIO()),
+            ):
+                rc = mod.run(check_only=False)
+
+            self.assertEqual(rc, self.klt_env.EXIT_OK)
+            report_dir = fx["reports_dir"] / rec_id
+            published = json.loads(
+                (report_dir / "adc_tgate.extract.json").read_text(encoding="utf-8")
+            )
+            manifest = json.loads(fx["manifest_path"].read_text(encoding="utf-8"))
+            for field in ("file", "netlist_path"):
+                with self.subTest(field=field):
+                    self.assertIsInstance(published[field], str)
+                    self.assertFalse(os.path.isabs(published[field]))
+            gds = fx["repo_root"] / published["file"]
+            self.assertEqual(gds, fx["here"] / manifest["blocks"]["adc_tgate"]["gds"])
+            self.assertTrue(gds.is_file())
+            netlist = report_dir / published["netlist_path"]
+            self.assertEqual(netlist, report_dir / "adc_tgate.para.spice")
+            self.assertEqual(
+                hashlib.sha256(netlist.read_bytes()).hexdigest(),
+                published["netlist_sha256"],
+            )
 
     def test_happy_path_mints_record_via_klt_env(self):
         mod = self.mod
