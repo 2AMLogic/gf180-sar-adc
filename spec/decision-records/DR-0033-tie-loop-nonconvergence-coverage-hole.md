@@ -47,8 +47,11 @@
 
 Ratified together with the supersession of DR-0029 by two-key ratification
 PR #413, routed by the 2026-10-08 agent decision (option (a)) on issue #363.
-DR-0029 was `proposed` and is ratified-and-superseded in this same change;
-this record is the one in force. Prior to ratification (while still
+DR-0029 entered this review as `proposed`. Ratifying and superseding it
+preserves its role as the source of the
+stimulus, comparator and output-network decisions. Readers following an
+older citation can use its supersession link to find the corrected chatter
+measurements and coverage in DR-0033. Prior to ratification (while still
 `proposed`, per `spec/decision-records/README.md`), this record was updated
 in PR #413 in response to the engineering-key review: every #332, #337 and
 `20260920-020802-2043286` measurement was pinned to its testbench netlist
@@ -58,9 +61,10 @@ and Consequences were updated against the current `f6eeac7` deck
 (`2a6bfef4…`), its 45-point grid (`20261117-094722-0185db3`, 39/45 PASS) and
 the full 8.5 µs `sf_27c_2.97v` re-measure (`20261125-193834-c361768`, PASS).
 DR-0029's `Superseded by` back-pointer is now in force. The citation edits
-this record gated (`tb.json`'s note, the `design/sar-logic/rtl/README.md`
-entry, the probe re-check) are issue #363 Part B and land after this
-ratification, in their own change.
+this record gated are issue #363 Part B. After ratification, its `tb.json`
+note and RTL README entry must qualify citations of DR-0008's Consequences
+sentence about `drdy` arriving every 16 clocks. Part B also rechecks the
+convergence probe.
 
 ## Context
 
@@ -97,7 +101,10 @@ conversions — more than any other loop in the family) but not in the failure.
 The subsequent `f6eeac7` grid (`20261117-094722-0185db3`, deck `2a6bfef4…`,
 carrying #327's settled-`drdy` gate and `FROM=1.5u`) confirms zero `512`
 failures across all 39 scored points (`tie_code_deviation` 0–1 everywhere).
-**`tie_code_deviation` has never failed on a settled code.**
+Across the 29/45 scored points on `cd57d203…` and the 39/45 on
+`2a6bfef4…`, all six recorded code-deviation failures arose from sampling
+during register loads on the historical deck (#337). The 16 historical and six
+November unscored points contributed no settled-code result to their grids.
 
 **#332 fires the trigger on deck `cd57d203…`, on a reading that must be
 stated plainly rather than assumed.** On deck `cd57d203…`
@@ -140,8 +147,10 @@ cannot identify which Newton iteration or update caused a given reversal.
   supply row. During PR #413's engineering-key review, `sf_27c_2.97v` ran to
   410 ns without aborting (7337 accepted timepoints, 1483 reversals, 12.636 ns
   mid-rail dwell) while the differential still hit the same ulp floor in
-  393–399.66 ns (median 2.7e-13 V, minimum 1 ulp). A non-electrical edit
-  changed the outcome in the reviewer's paired runs on one host. The
+  393–399.66 ns (median 2.7e-13 V, minimum 1 ulp). The added source and
+  capacitor change the transient equations that ngspice solves even though
+  the readout draws no current from the DUT. The paired runs on one host
+  establish that the outcome changed across these decks. The
   [October 8 probe comparison](../../sim/sar-logic-timing-gates-tie/investigations/20261008-issue-413-two-deck-comparison.md)
   gives the deck revisions, command and limits of that comparison.
 - **Current deck `2a6bfef48cd5ae0cb9677219dd39c977a34e7b634986558248d565118e454fc1`**
@@ -212,17 +221,23 @@ point by the event its run actually recorded.**
    - **Spot interruption.** One reclaimed job left three November 17 points
      without results. Resume or resubmit the lost work. There is no solver
      diagnostic to attribute at those points.
-6. **New — the `tie` claims are scoped to the points that scored in the cited
-   grid record.** Any signoff text, spec row or record citing
-   `tie_conv_period_ns` or `tie_code_deviation` must carry that grid record's
-   scored coverage and record id (or deck hash) in the same breath as the
-   number:
+6. **Cite each `tie` result with its scored coverage and measurement scope.**
+   Any signoff text, spec row or record quoting `tie_conv_period_ns` or
+   `tie_code_deviation` must give the number of scored points out of the
+   full grid, the record ID (or deck hash), and the simulator version and
+   solver settings, including use of defaults. Cite `tie_conv_period_ns` as
+   the **mean of five intervals** between `drdy` rising edges 2 and 7.
+   To claim that each conversion met DR-0008's 16-clock requirement, report
+   the interval between each consecutive pair of edges in that claim.
    - For historical record `20260920-020802-2043286` (deck `cd57d203…`,
-     open_pdks `c6d73a3`): **29 of 45** points scored (`tie_conv_period_ns`
+     open_pdks `c6d73a3`, ngspice-46, default integration method and
+     tolerances): **29 of 45** points scored (`tie_conv_period_ns`
      29/29 PASS; `tie_code_deviation` 23 PASS and 6 decode-transient FAILs).
    - For current governing grid `20261117-094722-0185db3` (deck `2a6bfef4…`,
-     open_pdks `f6eeac7`): **39 of 45** points scored (**39/39 PASS**, 0 FAIL,
-     6 ERROR). Subset record `20261125-193834-c361768` additionally confirms
+     open_pdks `f6eeac7`, ngspice-47, default integration method and
+     tolerances): **39 of 45** points scored (**39/39 PASS**, 0 FAIL,
+     6 ERROR). On the same deck and solver settings, the one-point
+     record `20261125-193834-c361768` additionally confirms
      that `sf_27c_2.97v` completes 8.5 µs and PASSes on `2a6bfef4…`
      (`tie_code_deviation = 0`, five-interval mean `tie_conv_period_ns = 1000.0 ns`).
      The November grid remains 39/45. A new grid carries its own count.
@@ -250,19 +265,15 @@ probes from the root of the indicated revision with its PDK and simulator.
 | **39 of 45** points score and **all 39 PASS** (`tie_code_deviation` 0–1, `tie_conv_period_ns` 999.999–1000 ns). Three points timed out at 900 s, including `sf_27c_2.97v`. One Spot interruption left three more unscored. | `2a6bfef4…` (`a699814d`, `f6eeac7`) | [20261117-094722-0185db3](../../sim/sar-logic-timing-gates-tie/records/20261117-094722-0185db3.md) | [Full grid](#full-grid) |
 | At zero offset, `sf_27c_2.97v` completes the full 8.5 µs (790.0 s total wall time) and **PASSES** (`tie_code_deviation = 0`, `tie_conv_period_ns = 1000.0 ns`) | `2a6bfef4…` (`a699814d`, `f6eeac7`) | [20261125-193834-c361768](../../sim/sar-logic-timing-gates-tie/records/20261125-193834-c361768.md) (job `klt-sim-441a9130bdc0`) | [Single corner](#single-corner) |
 
-The bottom rows are the ones that decide this record, and the conclusion is
-stronger on the current deck than on the old one: **the chatter has never
-falsified the claim the loop exists to test.** DR-0008's consequence is that a
-near-metastable decision "corrupts at most one bit and cannot stall the
-conversion". Measured: the **mean `drdy` period**, from rising edge 2 to rising edge 7
-divided by 5 (`tie_conv_period_ns`), is within the ratified 999.9 … 1000.1 ns
-bound at every point where the measurement was reached (29/29 on `cd57d203…`;
-39/39 on `2a6bfef4…`; 1000 ns at `sf_27c_2.97v` in
-`20261125-193834-c361768`). This is a mean over five intervals, not a
-per-interval measurement: it does not show that each interval was 16 clocks,
-which would need per-edge timing evidence. And the settled code is within 1 LSB of mid-scale
-everywhere it has been measured (and every scored point on `2a6bfef4…` passes
-directly). External comparisons should identify this as pre-layout gate-level
+DR-0008 says a near-metastable decision "corrupts at most one bit and cannot
+stall the conversion". The **five-interval mean `drdy` period** met the
+999.9 … 1000.1 ns bound at all 29 scored points of the 45-point historical
+grid and all 39 scored points of the 45-point November grid. The separate
+one-point record at `sf_27c_2.97v` reported a 1000 ns mean. Item 6 identifies
+the records, decks and solver settings for each result. Testing the
+per-conversion requirement would take individual edge times. The November
+grid also measured a settled code within 1 LSB of mid-scale at all 39 scored
+points. External comparisons should identify this as pre-layout gate-level
 simulation. A datasheet DNL or missing-code limit measures a different
 property from code deviation under an exact comparator tie.
 
@@ -427,20 +438,21 @@ timepoints and reported **205.451 ns of mid-rail dwell**. The 24.4× ratio
 compares the reported dwell durations over those two runs. The looser tolerance
 changed the diagnostic as well as the convergence outcome on that corner
 and deck. The existing manifest regression test preserves the settings
-under which the grid was recorded. A controlled GF180 comparison of
-default, tighter-tolerance and Gear runs could support a separate solver
-policy. These probes did not test that comparison.
+under which the grid was recorded. The follow-on compares full 8.5 µs
+GF180 runs at `sf_27c_2.97v`, varying `reltol` and Gear independently
+against the default run. [Issue #1270](https://github.com/2AMLogic/gf180-sar-adc/issues/1270)
 
-The sky130 SAR ADC provides two relevant precedents. DR-018 keeps the
-midscale stimulus and limits what a code at the metastable MSB can establish
-about supply sensitivity. DR-0033 likewise keeps the exact-tie stimulus and
+Both cited sky130 SAR ADC decision records are **proposed** at revision
+`faac3832`. DR-018 keeps the midscale stimulus and limits what a code at
+the metastable MSB can establish about supply sensitivity. DR-0033 likewise
+keeps the exact-tie stimulus and
 limits the claim to what the measurements resolve.
 [sky130 DR-018](https://github.com/2AMLogic/sky130-sar-adc/blob/faac3832539b29b2de1b2b6c09ab3557a207d5c2/spec/decision-records/DR-018-midscale-code-metastable-msb.md#decision)
 
 In the sky130 full-conversion transient, default settings produced a
 438 LSB error with unscheduled register transitions. Either tightening
 `reltol` to `1e-4` or using Gear alone removed that event in a controlled
-comparison. DR-023 selects both for that experiment. The GF180 evidence
+comparison. DR-023 proposes both for that experiment. The GF180 evidence
 here is a truncated transient on `cd57d203…`. The six historical code
 errors have a separately measured readout cause. Neither observation tests
 Gear on GF180 or establishes that default integration is converged.
@@ -484,7 +496,8 @@ bound would hide an ERROR rather than change anything about convergence.
   still lack a measurement after the 900 s timeouts. Three `sf` points
   still lack a measurement after the Spot interruption. The separate PASS
   for `sf_27c_2.97v` supplies single-corner evidence. All six entries
-  retain their original ERROR status in the November 17 grid.
+  retain their original ERROR status in the November 17 grid. #363 assigns
+  recovery of the five outstanding points to #303.
 - **Bad consequence, stated plainly**: this record establishes **no predictive
   rule** for which corners or deck hashes abort. #332 explicitly declined to
   claim one on `cd57d203…` (one of its ten rows had a longer hazard window and
@@ -541,10 +554,13 @@ bound would hide an ERROR rather than change anything about convergence.
   at 29 of 45 points on `cd57d203…` (`20260920-020802-2043286`) and at 39 of
   45 points on current deck `2a6bfef4…` (`20261117-094722-0185db3`); the
   separate zero-offset run at `sf_27c_2.97v` (`20261125-193834-c361768`)
-  reported a 1000 ns mean. None contradicts it. A claim about each interval's
-  duration would need per-edge timing evidence. An ngspice
-  non-convergence is not the conversion stalling: it is the matrix failing to
-  produce a transient. Item 5 ties that attribution to the recorded run.
+  reported a 1000 ns mean. The earlier `sim/sar-logic-timing/testbench/tb.json`
+  named in DR-0008 also divides the time from rise 2 to rise 7 by five.
+  Under item 6, citations of DR-0008's “drdy keeps arriving every 16 clocks”
+  sentence in #363 Part B must identify this evidence as a five-interval
+  mean. When ngspice fails to converge, the solver cannot produce the
+  transient needed to assess cadence. Item 5 ties that attribution to the
+  recorded run.
 - [`DR-0031`](DR-0031-power-up-first-conversion-validity.md) — mechanism B and
   part 2 — **clarified (no value change)**; #337 extended its reach to the
   `tie` deck's own corners, and its part 2 was executed in #327 (commit
@@ -557,9 +573,9 @@ bound would hide an ERROR rather than change anything about convergence.
   floor" characterisation. The November 25 record inherited that note from
   the manifest. Its run measured code and cadence only. The high-precision
   comparator differential comes from the historical #332 probe (Context
-  above). The #363 Part B citation update should identify that scope and
-  distinguish the measured five-interval mean from the per-conversion
-  requirement when updating the note.
+  above). The #363 Part B note must attribute the differential to that probe
+  and distinguish the five-interval mean from DR-0008's per-conversion
+  requirement before the manifest is used for another evidence record.
 - `design/sar-logic/rtl/README.md` (the `#322` and `#303 (continued)` entries
   of *Verification performed*) — **unchanged**, same gating (#363 Part B;
   Part A merged in PR #374).
