@@ -8,6 +8,11 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 
 ## Entries
 
+### 2026-12-04
+
+- **PR #1261**: fix(records): keep machine identifiers out of parasitics and SAR-logic records
+- **Issue #1255** (closed): Record writers outside sim/harness still publish platform.platform() and absolute PDK roots
+
 ### 2026-12-03
 
 - **PR #1259**: refactor: route readout probe timestep aborts through classify_run
