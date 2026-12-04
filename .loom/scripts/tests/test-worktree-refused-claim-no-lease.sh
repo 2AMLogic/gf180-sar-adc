@@ -296,9 +296,23 @@ git worktree add -q .loom/worktrees/issue-524 -b feature/issue-524
 run_wt 524
 if [[ "$RC" -ne 0 && "$(lease_calls)" -eq 0 && ! -f .loom/worktrees/issue-524/.loom-managed ]]; then pass "partial Builder reuse refused without a lease or sentinel"; else fail "partial checkout admitted"; cat "$LOG" "$TMP/out.log"; fi
 if [[ -f .loom/worktrees/issue-524/.git ]]; then pass "other creator's checkout left untouched"; else fail "partial checkout removed"; fi
+# #14438: the refusal names the checkout, the shape it found, and the one
+# documented operator procedure.
+if grep -qF "ownership is not ready: $PWD/.loom/worktrees/issue-524 has no .loom-managed sentinel" "$TMP/out.log" \
+    && grep -qF 'section "Builder worktree ownership is not ready" (#14438)' "$TMP/out.log" \
+    && ! grep -qF ".loom-unclaimed marker" "$TMP/out.log"; then
+    pass "partial refusal names path, missing sentinel and the recovery section"
+else fail "partial refusal lacks the path, shape or recovery section"; cat "$TMP/out.log"; fi
 touch .loom/worktrees/issue-524/.loom-managed .loom/worktrees/issue-524/.loom-unclaimed
 run_wt 524 --sparse docs
 if [[ "$RC" -ne 0 && "$(lease_calls)" -eq 0 ]]; then pass "unclaimed Builder reuse refused before sparse reconfigure"; else fail "unclaimed checkout admitted"; cat "$LOG" "$TMP/out.log"; fi
+run_wt 524
+if [[ "$RC" -ne 0 && "$(lease_calls)" -eq 0 ]] \
+    && grep -qF "ownership is not ready: $PWD/.loom/worktrees/issue-524 carries a .loom-unclaimed marker" "$TMP/out.log" \
+    && grep -qF 'section "Builder worktree ownership is not ready" (#14438)' "$TMP/out.log" \
+    && ! grep -qF "has no .loom-managed sentinel" "$TMP/out.log"; then
+    pass "unclaimed refusal names path, marker and the recovery section"
+else fail "unclaimed refusal lacks the path, shape or recovery section"; cat "$TMP/out.log"; fi
 rm .loom/worktrees/issue-524/.loom-unclaimed
 run_wt 524
 if [[ "$RC" -eq 0 ]]; then pass "ready managed checkout remains reusable"; else fail "ready checkout refused"; cat "$TMP/out.log"; fi

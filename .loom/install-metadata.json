@@ -1,6 +1,6 @@
 {
-  "loom_version": "0.20.84",
-  "loom_commit": "166501271d0d5a7927493205fc2b4b1920430036",
+  "loom_version": "0.20.86",
+  "loom_commit": "9e92f9d7319f76daece69e771b7e3b7725e9f0dc",
   "install_date": "2026-07-29",
   "installed_files": [
     ".claude/agents/loom-architect.md",
@@ -714,9 +714,18 @@
     ".loom/scripts/tests/test-jq-reserved-word-args.sh",
     ".loom/scripts/lib/source-remote.sh",
     ".loom/scripts/tests/test-version-bump-notify-failure.sh",
-    ".loom/scripts/tests/test-sweep-lease-gitea.sh"
+    ".loom/scripts/tests/test-sweep-lease-gitea.sh",
+    ".loom/scripts/tests/test-worktree-unclaimed-recovery.sh",
+    ".loom/hooks/guard-destructive.sh",
+    ".loom/scripts/check-onidle-status.sh",
+    ".loom/scripts/check-stale-blocked.sh",
+    ".loom/scripts/detect-unlabeled-epics.sh",
+    ".loom/scripts/generate-agent-skills.sh",
+    ".loom/scripts/lib/live-daemon-guard.sh",
+    ".loom/scripts/premise-check.sh",
+    ".loom/scripts/run-job.sh"
   ],
-  "last_resync": "2026-12-03",
+  "last_resync": "2026-12-04",
   "loom_source_remote": "https://github.com/2AMLogic/loom.git",
   "requires_daemon": "0.20.84"
 }

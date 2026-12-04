@@ -2,7 +2,12 @@
 # Exercise the attended sweep's brief recipe and the commit trailers Git reads.
 set -euo pipefail
 
-commands="$(cd "$(dirname "$0")/../../.claude/commands/loom" && pwd)"
+root="$(cd -P "$(dirname "$0")/../.." && pwd)"
+# Installed tests live under .loom; their prompts live at the repository root.
+if [[ ${root##*/} == .loom ]]; then
+    root=${root%/*}
+fi
+commands="$root/.claude/commands/loom"
 recipe=$(awk '
     /^\*\*Commit attribution for attended Builder and Doctor Tasks/ { section = 1 }
     section && /^```bash$/ { code = 1; next }

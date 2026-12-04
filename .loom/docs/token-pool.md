@@ -2149,8 +2149,9 @@ so **nothing is known** about its auth state. Start the container and re-run.
 
 ### How the probe reaches selection
 
-Account selection (`select_account` → `select_healthy_at`) probes every
-enabled, adopted Codex account before choosing one, and feeds each
+Account selection (`codex_guard::select` → `select_codex_account_where` →
+`select_healthy_for_model_at`) probes every enabled, adopted Codex account
+before choosing one, and feeds each
 **conclusive** result into the same `.loom/account-health.json` state the
 reactive terminal signals use:
 

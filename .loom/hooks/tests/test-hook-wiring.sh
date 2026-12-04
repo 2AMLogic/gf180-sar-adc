@@ -387,7 +387,7 @@ else
 
     run_wired() { # <workspace> -> "<exit>|<stdout>|<stderr>"
         local ws="$1" rc=0
-        ( cd "$ws" && env HOME="$EMPTY_HOME" LOOM_HOME="$EMPTY_LOOM_HOME" \
+        ( cd "$ws" && env -u LOOM_PROJECT_ROOT -u CLAUDE_PROJECT_DIR HOME="$EMPTY_HOME" LOOM_HOME="$EMPTY_LOOM_HOME" \
             bash -c "${CMD:1:${#CMD}-2}" ) </dev/null >"$TMPROOT/w.out" 2>"$TMPROOT/w.err" || rc=$?
         printf '%s|%s|%s' "$rc" "$(cat "$TMPROOT/w.out")" "$(cat "$TMPROOT/w.err")"
     }
@@ -513,7 +513,7 @@ HOOK
     else
         ok "wiring, dangling link: nothing is written under the link root"
     fi
-    R="$( cd "$WS" && env -u LOOM_PROJECT_ROOT HOME="$EMPTY_HOME" LOOM_HOME="$EMPTY_LOOM_HOME" \
+    R="$( cd "$WS" && env -u LOOM_PROJECT_ROOT -u CLAUDE_PROJECT_DIR HOME="$EMPTY_HOME" LOOM_HOME="$EMPTY_LOOM_HOME" \
         LOOM_GUARD_WIRING_FAILOPEN=1 bash -c "${CMD:1:${#CMD}-2}" </dev/null 2>&1 )"
     if [[ "$R" == *"BROKEN GUARD INSTALL"*"$DANGLE_TARGET"* && "$R" != *'"permissionDecision"'* ]]; then
         ok "wiring, dangling link: LOOM_GUARD_WIRING_FAILOPEN=1 downgrades the deny, still reported"
@@ -527,7 +527,7 @@ HOOK
         name="$(printf '%s' "$command" | grep -o '\.loom/hooks/[A-Za-z0-9._-]*\.sh' | grep -v hook-wiring | head -1 | sed 's|.*/||')"
         [[ -n "$name" && "$name" != "roll-pause.sh" ]] || continue
         body="${command#bash -c }"
-        OUT="$( cd "$WS" && env -u LOOM_PROJECT_ROOT -u LOOM_GUARD_WIRING_FAILOPEN HOME="$EMPTY_HOME" LOOM_HOME="$EMPTY_LOOM_HOME" \
+        OUT="$( cd "$WS" && env -u LOOM_PROJECT_ROOT -u CLAUDE_PROJECT_DIR -u LOOM_GUARD_WIRING_FAILOPEN HOME="$EMPTY_HOME" LOOM_HOME="$EMPTY_LOOM_HOME" \
             bash -c "${body:1:${#body}-2}" </dev/null 2>/dev/null )"
         if [[ "$OUT" == *'"permissionDecision":"deny"'* && "$OUT" == *"$DANGLE_TARGET"* ]] \
             && printf '%s' "$OUT" | jq -e '.hookSpecificOutput.hookEventName == "PreToolUse"' >/dev/null 2>&1; then

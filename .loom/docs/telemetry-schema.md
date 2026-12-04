@@ -990,6 +990,34 @@ same key and the same rules, so step duration and load can be read by size:
   an API-key pool account (see [Pool seat](#pool-seat-15291-15418)). Absent,
   never empty, for an environment credential, a gateway route, a subscription
   seat, or when the attempt's run spans disagree on the label.
+- **The Judge spawn gate's answer** (#16728). Every
+  `loom.dispatch.step` of a Judge step that reached the gate — spawned or
+  refused, by the gate or after it — carries `loom.step.ci_state` (the
+  no-verdict backstop's reading of the head: `young`, `stuck` or `settled`,
+  or `unread` when no CI page answered), `loom.step.ci_settled_red`
+  (**`true`** when a completed failure a Judge can read mid-run lifted the
+  hold, #15946, which is how a young head is admitted),
+  `loom.step.ci_check_runs` and `loom.step.ci_statuses` (the rows read, each
+  page counted once), `loom.step.ci_pending_rows` (rows among them not yet
+  concluded), `loom.step.ci_cache_hit` (**`true`** when the answer came from
+  the 60 s per-head cache, which then carries the state and counts of the
+  read that filled it), and `loom.step.ci_head_sha` — the head the gate read,
+  absent when the PR page did not resolve one. With no forge target the gate
+  reads nothing: `unread`, no head. A Judge step refused before the gate (the
+  captain, the launch admission, a credential pool) carries none of the keys,
+  and no other role carries them. The gate's own refusal stays
+  `loom.dispatch.reason=ci_pending`. A `young` reading with zero pending rows
+  can mean a required context has yet to register on the head. The same
+  6 h hold applies as for young pending CI (#16721).
+
+  To find Judge sessions that launched and later reported pending CI, select
+  `loom.sweep` closes with `loom.role=judge` and `loom.step.outcome.reason=ci_pending`.
+  Match each close to the `loom.dispatch.step` span with the same `loom.repo`
+  and `loom.sweep_id` and `loom.dispatch.admission_result=spawned`. Inspect
+  the recorded head SHA, CI state, cache-hit and settled-red flags, and the
+  check-run, status and pending row counts on that span. For example,
+  `loom.step.ci_state=settled` with `loom.step.ci_cache_hit=true` shows that
+  the gate reused a settled reading before the Judge reported pending CI.
 - **The step's `loom.sweep` close** (#12253) carries the same
   `loom.story_points` the step was spawned with, so step duration by
   `(loom.role, loom.story_points)` is one query.
