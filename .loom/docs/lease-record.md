@@ -293,9 +293,8 @@ kept alive while its own expired.
 
 ## Builder leases on a Gitea checkout (#14941)
 
-The same record, the same first-line marker and the same expiry, peer, yield and
-trust rules apply on a Gitea checkout; only the transport differs, and `gh` is
-never run:
+On Gitea, the publish and renewal helpers use the Gitea API and apply the same
+record format, expiry, peer, yield and trust rules.
 
 - **Publish** (`sweep-lease-publish.sh`) lists the issue's comments through
   `gitea_api` (`forge-helpers.sh`; Gitea's paths are the GitHub-shaped
@@ -316,6 +315,17 @@ never run:
 - **Not covered here:** `sweep-lease-fence.sh`, the daemon's own reclamation and
   dispatch-time readers, and PR-phase leases still read through `gh` (#14938,
   #14939).
+
+For a dispatched Gitea Builder, `lease ensure --require-ownership` returns
+`OWNED` when `LOOM_SWEEP_LEASE_RENEW_DISPATCHED` names the requested issue.
+The native lease reader uses `gh` and skips Gitea, so the marker still admits
+the Builder if its lease has expired and another sweep has claimed the issue.
+An attended Builder checks trusted lease comments through the Gitea API and
+refuses admission if it cannot read them or authenticate the caller. The
+pre-allocation check in `worktree.sh` uses the same ownership result for each
+caller. To verify dispatched ownership on Gitea, the native reader would need
+to read trusted Gitea lease comments and check the live lease against the
+dispatching host and `LOOM_SWEEP_ID`. [#15437](https://github.com/2AMLogic/loom/issues/15437)
 
 ## When it is written
 

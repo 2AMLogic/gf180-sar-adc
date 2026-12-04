@@ -1,6 +1,6 @@
 {
-  "loom_version": "0.20.86",
-  "loom_commit": "9e92f9d7319f76daece69e771b7e3b7725e9f0dc",
+  "loom_version": "0.20.87",
+  "loom_commit": "a671e78cecb1f1bffd4c84d7dd57c5632da6f864",
   "install_date": "2026-07-29",
   "installed_files": [
     ".claude/agents/loom-architect.md",

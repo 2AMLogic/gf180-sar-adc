@@ -35,6 +35,7 @@ Apply only these native execution adaptations to those instructions:
   in-session claim, publish and renew the exact host/sweep lease using the
   existing helpers. Keep their output redirection and identity arguments.
   Never duplicate daemon-started renewal or renew another worker's lease.
+  See [what `OWNED` establishes on Gitea](lease-record.md#builder-leases-on-a-gitea-checkout-14941).
 - Read the checkpoint before mutations; inspect live forge state before
   resuming, and write each completed phase using the existing checkpoint
   helper. Use the canonical existing-PR, no-op and failure-release procedures.
