@@ -234,8 +234,8 @@ TGATE_WEIGHTS = (256, 128, 64, 32, 16, 8, 4, 2, 1)
 #: NOT error at `save` time -- the run completes and only the print
 #: warns; verified on ngspice-47, issue #911).
 _CHECKVALID_RE = re.compile(
-    r"Warning from checkvalid: vector (?P<vec>\S+) "
-    r"is not available or has zero length"
+    r"Warning from checkvalid: (?P<warning>vector (?P<vec>\S+) "
+    r"is not available or has zero length)"
 )
 
 
@@ -359,7 +359,8 @@ def _extra_report(tables: dict[str, list[tuple[float, ...]]],
     names the exact expression that failed, never a silent empty table
     (issue #911).
     """
-    warned = {m.group("vec").lower() for m in _CHECKVALID_RE.finditer(out)}
+    warnings = {f"v({m['vec'].lower()})": m["warning"]
+                for m in _CHECKVALID_RE.finditer(out)}
     lines = ["extra node readout (raw --nodes, one table per name):"]
     unresolved: list[str] = []
     for k, raw in enumerate(nodes):
@@ -369,9 +370,8 @@ def _extra_report(tables: dict[str, list[tuple[float, ...]]],
             lines.append(f"  {expr}: {len(rows)} timepoints")
             continue
         unresolved.append(raw)
-        inner = expr[2:-1].lower()
-        why = (f'ngspice: "vector {inner} is not available or has '
-               f'zero length"' if inner in warned
+        warning = warnings.get(expr.lower())
+        why = (f'ngspice: "{warning}"' if warning
                else "ngspice printed no table for this name")
         lines.append(f"  {expr}: NO TABLE -- {why}")
     if unresolved:

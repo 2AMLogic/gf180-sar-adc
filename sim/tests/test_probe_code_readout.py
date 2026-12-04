@@ -669,6 +669,25 @@ class ExtraNodesTests(unittest.TestCase):
                          "ngspice emits the same warning whichever way the "
                          "name is wrapped on the command line")
 
+    def test_incomplete_wrapper_does_not_match_a_shorter_node(self):
+        log = "\n".join([
+            "---READOUT extra0 v(df_drdy)",
+            "0\t0.000000e+00\t1.0",
+            "---READOUT extra1 v(net1)",
+            "Warning from checkvalid: vector net1 is not available "
+            "or has zero length.",
+            "---READOUT extra2 v(net10",
+            "Error: Missing ')' in token  v(net10",
+        ])
+        lines, unresolved = probe._extra_report(
+            probe._tables(log), ["df_drdy", "net1", "v(net10"], log)
+        self.assertEqual(unresolved, ["net1", "v(net10"])
+        self.assertIn("  v(df_drdy): 1 timepoints", lines)
+        self.assertIn('  v(net1): NO TABLE -- ngspice: "vector net1 is not '
+                      'available or has zero length"', lines)
+        self.assertIn("  v(net10: NO TABLE -- ngspice printed no table "
+                      "for this name", lines)
+
     def test_the_documented_example_path_exists_in_the_committed_deck(self):
         """The help/docstring example `xdf.x_204_.net4` is not invented:
         every path component is read off the committed functional deck,
