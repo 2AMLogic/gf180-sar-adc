@@ -3,12 +3,12 @@
 Current queue from GitHub labels. Updated through Guide document maintenance.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-04T04:10:42Z (snapshot; compare against live labels)_
+_Generated: 2026-12-04T10:14:06Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-_None._
+- **#413**: spec(DR-0033): ratify DR-0033 and supersede DR-0029 (#363 Part B gate) *(held: champion ratification hold)*
 
 ## Very Important
 
@@ -42,19 +42,19 @@ _None._
 
 Issues currently being built (`loom:building`).
 
-- **#1264**: Reuse the screening request builder for ADC offset decision runs
+_None._
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-_None._
+- **#1274**: feat(sim): prepare the four-profile GF180 exact-tie batch comparison
 
 ## Approved (Awaiting Merge)
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
-- **#1268**: refactor(adc-offset-mc): build decision requests on screen_request — closes #1264
+- **#413**: spec(DR-0033): ratify DR-0033 and supersede DR-0029 (#363 Part B gate) *(held: champion ratification hold)*
 
 ## Proposed
 
@@ -80,7 +80,7 @@ Issues carrying `loom:curated`.
 - **#863**: tb_kickback.spice header still calls the fixed-V_cm excitation the converter's 'actual operating condition' *(curated)* *(held)*
 - **#937**: T1 item 5 (analog), first increment of #643: cite the klt sim envelopes that already exist for campaigns re-qualified under open_pdks f6eeac7, declare every other ratified row a gap *(curated)* *(held)*
 - **#1067**: check_artifact_manifests.py verify stops at the artifact broker's per-caller rate limit after about 69 objects *(curated)* *(held)*
-- **#1270**: Compare ngspice defaults, tighter tolerance and Gear on the GF180 exact-tie deck *(curated)*
+- **#1270**: Compare ngspice defaults, tighter tolerance and Gear on the GF180 exact-tie deck *(curated)* *(held)*
 
 ## Proposed (Architect / Hermit)
 
@@ -94,13 +94,13 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 0 |
+| Operator merge-risk holds | 1 |
 | Very important | 1 |
 | Important | 5 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 1 |
-| In Progress (`loom:building`) | 1 |
+| In Progress (`loom:building`) | 0 |
 | Held, no other bucket | 9 |
-| PRs awaiting review | 0 |
+| PRs awaiting review | 1 |
 | Approved PRs awaiting merge | 1 |
 | Curated | 21 |
 | Architect / Hermit proposals | 1 |
