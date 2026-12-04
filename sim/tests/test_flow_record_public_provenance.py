@@ -135,13 +135,27 @@ class SynthRecordTests(unittest.TestCase):
         assert_names_no_machine(self, text, "synth")
 
 
+def _has_real_klayout() -> bool:
+    """Whether ``klayout.db`` is the pip package and not the empty
+    placeholder another test may have installed for a klayout-less runner."""
+    try:
+        import klayout.db as kdb
+    except ImportError:
+        return False
+    return hasattr(kdb, "Layout")
+
+
 class PnrRecordTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        if not _has_real_klayout():
+            raise unittest.SkipTest("pnr_sar_ctrl.py needs the pip klayout package")
         try:
             cls.pnr = _load("pnr_sar_ctrl", FLOW / "pnr_sar_ctrl.py")
-        except ImportError as exc:
-            raise unittest.SkipTest(f"pnr_sar_ctrl.py needs the pip klayout package: {exc}")
+        except AttributeError as exc:
+            raise unittest.SkipTest(
+                f"another test's stand-in is registered for gen_adc_top: {exc!r}"
+            ) from exc
 
     def test_pdk_is_found_by_mechanism_never_by_root(self):
         response = {"die_area_um2": 6400.0, "core_area_um2": 6400.0, "utilization_pct": 50.0}
