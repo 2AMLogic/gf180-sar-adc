@@ -53,7 +53,9 @@ layout/
       lvs_unit_ref_mismatch.spice    hand-authored reference: negative control (seeded W error)
       lvs_request_match.json        klt lvs request document: positive control
       lvs_request_mismatch.json     klt lvs request document: negative control
-    reports/<record-id>/            klt extract/lvs output, verbatim, append-only
+    reports/<record-id>/            klt extract/lvs output, verbatim but for
+                                    each extract JSON's `file`/`netlist_path`
+                                    (repository-relative links, #1265), append-only
       lvs_unit.extract.json/.spice    the stable extraction contract
       <case>.lvs.json/.txt            the stable LVS contract per case
       toolchain.json                  what produced the reports
