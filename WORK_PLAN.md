@@ -3,12 +3,13 @@
 Current queue from GitHub labels. Updated through Guide document maintenance.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-04T14:00:04Z (snapshot; compare against live labels)_
+_Generated: 2026-12-04T18:06:51Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
 - **#413**: spec(DR-0033): ratify DR-0033 and supersede DR-0029 (#363 Part B gate) *(held: champion ratification hold)*
+- **#1280**: chore(loom): retire the sync-labels and verdict-staleness-guard resync pins *(held: champion merge-risk hold)*
 
 ## Very Important
 
@@ -43,6 +44,7 @@ _None._
 Issues currently being built (`loom:building`).
 
 - **#1256**: Retire .loom/resync-ignore pins for sync-labels.sh and verdict-staleness-guard.sh (upstream fixed in v0.20.82)
+- **#1283**: Reuse the normalized readout node name when matching ngspice warnings
 
 ## PRs Awaiting Review
 
@@ -55,6 +57,7 @@ _None._
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
 - **#413**: spec(DR-0033): ratify DR-0033 and supersede DR-0029 (#363 Part B gate) *(held: champion ratification hold)*
+- **#1280**: chore(loom): retire the sync-labels and verdict-staleness-guard resync pins — closes #1256 *(held: champion merge-risk hold)*
 
 ## Proposed
 
@@ -94,14 +97,14 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 1 |
+| Operator merge-risk holds | 2 |
 | Very important | 1 |
 | Important | 5 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 1 |
+| In Progress (`loom:building`) | 2 |
 | Held, no other bucket | 9 |
 | PRs awaiting review | 0 |
-| Approved PRs awaiting merge | 1 |
+| Approved PRs awaiting merge | 2 |
 | Curated | 21 |
 | Architect / Hermit proposals | 1 |
 | Active epics | 0 |
