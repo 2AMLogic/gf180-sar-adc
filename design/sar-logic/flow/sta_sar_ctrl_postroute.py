@@ -316,7 +316,7 @@ convention and is not edited or deleted.
    is an ideal SDC clock, not a propagated one.
 - **Tool versions**:
   - `klt`: `{klt_v}`
-  - gf180mcu PDK: variant `{pdk.variant}`, open_pdks `{pdk.version}` (via {pdk.source})
+  - gf180mcu PDK: variant `{pdk.variant}`, open_pdks `{pdk.version}` (via {pdk.discovery})
 - **Constraints applied**: `create_clock -period {CLOCK_PERIOD_NS:.4f}` on port
   `{CLOCK_PORT}` (DR-0003: 16 MHz external clock, M = 16 at 1 MS/s), inline JSON
   `constraints` field in each per-corner request below (`klt sta` does not
@@ -383,7 +383,7 @@ def render_multicorner_record(*, rid: str, when, pdk: Pdk, klt_v: str, response:
 | --- | --- | --- | --- | --- | --- |
 {chr(10).join(rows)}
 
-- **Tool versions**: `klt` `{klt_v}`; gf180mcu PDK variant `{pdk.variant}`, open_pdks `{pdk.version}` (via {pdk.source}); engine `{response.get("engine")}` `{response.get("engine_version")}`
+- **Tool versions**: `klt` `{klt_v}`; gf180mcu PDK variant `{pdk.variant}`, open_pdks `{pdk.version}` (via {pdk.discovery}); engine `{response.get("engine")}` `{response.get("engine_version")}`
 - **Reproducibility**: working tree {"DIRTY at run time -- re-run against a clean checkout before trusting this record" if dirty else "clean"} at commit `{sha}`.
 - **Links**: `design/sar-logic/flow/sar_ctrl/reports/{stem}.sta_request.json` / `.sta_response.json`
 - **Timestamp / author**: {when.strftime("%Y-%m-%d %H:%M:%S UTC")}, `design/sar-logic/flow/sta_sar_ctrl_postroute.py --multicorner` (agent-run)

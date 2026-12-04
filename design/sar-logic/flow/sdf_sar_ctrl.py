@@ -186,7 +186,7 @@ def render_record(
   different bytes -- cite the hash, not the bytes):
 {spef_table}
 - **Tool versions**: `klt` `{klt_v}`; gf180mcu PDK variant `{pdk.variant}`, open_pdks `{pdk.version}`
-  (via {pdk.source}); engine `{response.get("engine")}` `{response.get("engine_version")}`. This
+  (via {pdk.discovery}); engine `{response.get("engine")}` `{response.get("engine_version")}`. This
   build is newer than the digital flow's `toolchain.json` pin (`klt 0.8.0`) because `sdf: true`
   postdates it (klayout-tools #2886); the pin governs the #486 qualification flow, not this run.
 - **Reproducibility**: working tree {"DIRTY at run time -- re-run against a clean checkout before trusting this record" if dirty else "clean"} at commit `{sha}`.

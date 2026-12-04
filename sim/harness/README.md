@@ -173,6 +173,15 @@ do carry a hostname, an OS login and the absolute PDK install path — they
 are kept as written for the same reason (append-only), and the rule binds
 new records only.
 
+**The same block outside the harness** (issue #1255). `klt_env_provenance()`,
+`host_id_text()`, `pdk_location_text()` and `provenance_line()` are public:
+`layout/adc-top/parasitics/run_extract_parasitics.py` collects the block
+where it mints its record and renders the same host and install-location
+wording, and the `design/sar-logic/` flow drivers carry `Pdk.discovery` —
+the mechanism a PDK was found by, without the search root — where they
+rendered `Pdk.source`. `host id:` and `found via` therefore mean the same
+thing in every record family.
+
 **Front-end-mode policy: left host-controlled.** The harness does not write a
 `.spiceinit` or neutralise host init files. The only controlled one-binary A/B
 on record (`sim/dr0014-sampling/investigations/20261021-issue-623-compat-probe.txt`,
@@ -1154,6 +1163,8 @@ silent fork.
    `getpass.getuser()` and `platform.platform()` into its records, and its
    PDK line the absolute install path (its default branch at `0649379`,
    2026-12-03). See "Execution-environment provenance in the record" above.
+   The block's collector and line renderers are public because the record
+   writers outside the harness render from the same block (issue #1255).
 
 A formal `spec/` decision record for these divergences is deferred to #6,
 which lands the decision-record template this repo does not yet have; until

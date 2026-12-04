@@ -390,7 +390,7 @@ tool gap generically, not this design): {friction_issue}
    footprint is entirely #274's own finding.
 - **Tool versions**:
   - `klt`: `{klt_v}`
-  - gf180mcu PDK: variant `{pdk.variant}`, open_pdks `{pdk.version}` (via {pdk.source})
+  - gf180mcu PDK: variant `{pdk.variant}`, open_pdks `{pdk.version}` (via {pdk.discovery})
 - **Constraints applied** (`{SDC.relative_to(REPO_ROOT)}`, documentation copy;
   the tool input is the inline JSON `constraints` field in each per-corner
   request below): `create_clock -period {CLOCK_PERIOD_NS:.4f}` on port `{CLOCK_PORT}`
