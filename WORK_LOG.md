@@ -10,6 +10,12 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 
 ### 2026-12-04
 
+- **PR #1268**: refactor(adc-offset-mc): build decision requests on screen_request
+- **Issue #1264** (closed): Reuse the screening request builder for ADC offset decision runs
+- **PR #1266**: fix(records): store portable paths in parasitics extraction summaries
+- **Issue #1262** (closed): Parasitics extraction JSON exposes checkout paths and links to deleted staging netlists
+- **PR #1269**: fix(layout): store portable paths in LVS extraction reports
+- **Issue #1265** (closed): LVS extract JSON reports publish checkout paths and deleted temp-dir netlist paths (same defect as #1262)
 - **PR #1261**: fix(records): keep machine identifiers out of parasitics and SAR-logic records
 - **Issue #1255** (closed): Record writers outside sim/harness still publish platform.platform() and absolute PDK roots
 
