@@ -172,6 +172,24 @@ def _check_negctl_net(def_: audit.Def, real_resp: dict) -> None:
         raise SpefModeError(f"negative-control net {NEGCTL_NET} is already missing from the real SPEF")
 
 
+def record_toolchain(pdk, ext: dict, openroad_version) -> dict:
+    """The evidence's `toolchain` block: the tools, and the PDK by identity.
+
+    The block enters the committed audit JSON and, through
+    `sta_postroute_spef_record.render`, the record. `Pdk.discovery` names how
+    the install was found (`search_root`, `PDK_ROOT`, ...) and never the
+    search root it was found under, which is machine-local configuration
+    (#1255).
+    """
+    return {
+        "klt": klt_version(REPO_ROOT),
+        "klayout": ext.get("provenance", {}).get("klayout_version"),
+        "openroad": openroad_version,
+        "pdk": {"variant": pdk.variant, "open_pdks": pdk.version, "source": pdk.discovery},
+        "extract_deck": ext.get("provenance", {}).get("deck"),
+    }
+
+
 def run_spef_mode(*, pdk, rid: str, when, write_record: bool) -> int:
     pin_err = toolchain_pin.pin_error()
     if pin_err:
@@ -329,13 +347,7 @@ def run_spef_mode(*, pdk, rid: str, when, write_record: bool) -> int:
         "issue": 481,
         "commit": sha,
         "working_tree_dirty": dirty,
-        "toolchain": {
-            "klt": klt_version(REPO_ROOT),
-            "klayout": ext.get("provenance", {}).get("klayout_version"),
-            "openroad": corners[0]["engine_version"],
-            "pdk": {"variant": pdk.variant, "open_pdks": pdk.version, "source": pdk.source},
-            "extract_deck": ext.get("provenance", {}).get("deck"),
-        },
+        "toolchain": record_toolchain(pdk, ext, corners[0]["engine_version"]),
         "inputs_sha256": inputs,
         "liberty_sha256": {libs[c].name: h for c, h in lib_hashes.items()},
         "liberty_signal_pins_identical_across_corners": lib_pins_agree,

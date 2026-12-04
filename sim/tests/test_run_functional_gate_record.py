@@ -38,14 +38,14 @@ KLT_V = "9.9.9.dev1+gfeedface"
 SHA = "c0ffee0000000000000000000000000000000000"
 PDK_VARIANT = "gf180mcuD"
 PDK_VERSION = "open_pdks-unit-test"
-PDK_SOURCE = "stub (no install searched)"
+PDK_DISCOVERY = "search_root"
 IFNONE = "iopath_ifnone_edge_modpath"
 
 
 class _StubPdk:
     variant = PDK_VARIANT
     version = PDK_VERSION
-    source = PDK_SOURCE
+    discovery = PDK_DISCOVERY
 
 
 def _sdf(corner: str) -> Path:
@@ -232,7 +232,7 @@ class RenderTracksData(unittest.TestCase):
         self.assertIn(f"cocotb `{first['cocotb_version']}`", self.text)
         self.assertIn(f"PDK variant `{PDK_VARIANT}`", self.text)
         self.assertIn(f"open_pdks `{PDK_VERSION}`", self.text)
-        self.assertIn(f"resolved via `{PDK_SOURCE}`", self.text)
+        self.assertIn(f"resolved via `{PDK_DISCOVERY}`", self.text)
 
     def test_toolchain_pin_quotes_flow_toolchain_json(self):
         # Same class of check as the sdf driver's: the pin in this sentence is

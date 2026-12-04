@@ -278,6 +278,7 @@ test-sync-labels-write-failures.sh
 test-verdict-staleness-guard.sh
 test-verify-install-scope.sh
 test-verify-install-scope-tmpfail.sh
+test-version-bump-notify-failure.sh
 test-version-bump-workflow-identity.sh
 test-version-check-gate-callsites.sh
 test-version-check-gate.sh

@@ -30,12 +30,12 @@ PINNED_PDK = json.loads((SIM_DIR / "toolchain.json").read_text())["open_pdks"]
 PINS = {"open_pdks": PINNED_PDK, "ngspice_min_major": 46}
 
 
-def make_pdk(root: Path) -> Pdk:
+def make_pdk(root: Path, source: str = "test") -> Pdk:
     (root / "libs.tech" / "ngspice").mkdir(parents=True, exist_ok=True)
     (root / "libs.tech" / "ngspice" / "sm141064.ngspice").write_text("* fake\n")
     (root / "libs.tech" / "ngspice" / "design.ngspice").write_text("* fake\n")
     (root / "SOURCES").write_text(f"open_pdks {PINNED_PDK}\n")
-    return Pdk(path=root, variant="gf180mcuD", source="test")
+    return Pdk(path=root, variant="gf180mcuD", source=source)
 
 
 def make_tb(root: Path, manifest: dict, netlist: str = "v1 out 0 dc {vdd_val}\n"):
@@ -1089,7 +1089,8 @@ class DeckTransportTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
-        self.pdk = make_pdk(self.root / "pdk")
+        search_root = self.root / "synthetic-launcher-pdks"
+        self.pdk = make_pdk(search_root / "gf180mcuD", source=f"search_root:{search_root}")
         # The reference structure of the real gf180mcu deck: the corner
         # library pulls device sections out of a second file by a relative,
         # quoted name, and the capacitor sections out of a third.
@@ -1417,6 +1418,11 @@ class DeckTransportTests(unittest.TestCase):
         record = report_mod_record(self.tb, self.pdk, self.points, results, execution,
                                    ngspice=batch.ngspice_label(klt_report))
         md = report.render_record(record, "exp")
+        self.assertNotIn(str(self.pdk.path.parent), json.dumps(record))
+        self.assertNotIn(str(self.pdk.path.parent), md)
+        self.assertIn("(source search_root)", md)
+        self.assertIn("launcher host id: `host-5e21c9b7`", md)
+        self.assertIn("install location `<outside repo>`", md)
         self.assertIn("deck transport", md)
         self.assertIn("klt-sim-deckjob01", md)
         self.assertIn(f"`open_pdks {PINNED_PDK}`", md)
@@ -1531,6 +1537,8 @@ def report_mod_record(tb, pdk, points, results, execution, ngspice="ngspice-46")
         started_utc="2026-01-01T00:00:00+00:00", wall_seconds=1.0,
         subset_reason="unit test", git={"commit": "c" * 40, "short": "ccccccc", "branch": "b", "dirty": False},
         allow_unswept_axes=True, execution=execution,
+        env_provenance={"host_id": "host-5e21c9b7",
+                        "paths": {"pdk": {"path": None, "scope": "external"}}},
     )
 
 
@@ -2089,6 +2097,7 @@ class _MockedCliTestCase(unittest.TestCase):
             mock.patch.object(cli, "find_pdk", return_value=self.pdk),
             mock.patch.object(cli.runner, "ngspice_version", return_value="ngspice-46"),
             mock.patch.object(cli, "installer_tools", return_value={}),
+            mock.patch.object(cli.report, "klt_env_provenance", return_value=(None, "unit test")),
             mock.patch.object(cli.toolchain_mod, "load_pins", return_value=PINS),
             mock.patch.object(cli.batch_mod, "klt_available", return_value=["klt"]),
             mock.patch.object(cli.runner, "run_grid", side_effect=AssertionError("ran locally")),
@@ -2385,7 +2394,10 @@ class CliDeckTests(_MockedCliTestCase):
             record = build_record(**kwargs)
             pdk = record["environment"]["pdk"]
             self.assertEqual(link.resolve(), (store / "b" / "gf180mcuD").resolve())
-            self.assertEqual(Path(pdk["path"]), (store / "a" / "gf180mcuD").resolve())
+            # The install is bound by its bundle, never by its path (#1252):
+            # `a` was selected, `b` is what the link points at now.
+            self.assertNotIn("path", pdk)
+            self.assertNotIn(str(store), json.dumps(pdk))
             self.assertEqual(pdk["installer"]["bundle_sha256"], "a" * 64)
             self.assertEqual(pdk["open_pdks_version"], PINNED_PDK)
             self.assertEqual(pdk["pin_status"], "match")

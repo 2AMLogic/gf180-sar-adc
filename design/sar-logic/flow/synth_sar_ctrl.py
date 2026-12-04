@@ -365,7 +365,7 @@ def render_record(
   - `klt`: `{klt_v}`
   - Yosys (via `klt synthesize`): `{synth_resp.get("engine_version")}`
   - Yosys (resolved on `$PATH`, `yosys -V`): `{yosys_v}`
-  - gf180mcu PDK: variant `{pdk.variant}`, open_pdks `{pdk.version}` (via {pdk.source})
+  - gf180mcu PDK: variant `{pdk.variant}`, open_pdks `{pdk.version}` (via {pdk.discovery})
 - **Standard-cell library**: `{liberty.relative_to(pdk.path)}` (`{cell_library}`, `{CORNER}` corner)
 - **Synthesis constraints**: `klt synthesize` default recipe (`proc; opt; fsm; opt; memory; opt;
   techmap; opt; dfflibmap -liberty <lib>; abc -liberty <lib>[; -constr <driving-cell/load> when the

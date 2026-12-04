@@ -105,15 +105,32 @@ misleading "tools unavailable, skipping".
 The pins and the version table in `docs/environment-setup.md` §1 are kept in
 sync by a unit test; changing one without the other fails the self-test.
 
-### Execution-environment provenance in the record (issue #468)
+### Execution-environment provenance in the record (issues #468, #1252)
 
 A record's Environment section carries, besides the short `ngspice` string the
 pin check uses:
 
-- **Platform and hostname** of the process that ran the harness. On a
-  `--backend batch` run these describe the *launcher*, not the worker, and the
-  record says so; worker platform/hostname are listed only if klt reported them
-  (otherwise unavailable).
+- **Host id and OS** of the process that ran the harness, from
+  `klt env-provenance emit`: a pseudonymous `host-<8hex>` (a salted hash of
+  the hostname — two runs on one machine correlate, the machine is not
+  named) and the OS as `system` / `machine` / `release`. On a `--backend
+  batch` run these describe the *launcher*, not the worker, and the record
+  says so; the worker's id is unavailable unless klt reported it under
+  *Executed via*. The harness reads no hostname itself, and no OS login: the
+  **Timestamp / author** field names `sim/run_corners.py`.
+- **The PDK install location**, from the same block, as a repo-relative path
+  or `<outside repo>` — never an absolute path. The PDK is identified by
+  its variant, its open_pdks revision and (below) its installer; where it
+  sits on one machine reproduces nothing. `found via` names the mechanism
+  (`GF180_PDK_PATH`, `PDK_ROOT`, `search_root`) without the root it was
+  found under, which is machine-local configuration.
+- If `klt env-provenance` cannot run (no `klt` on PATH, a `klt` without the
+  verb, a refusal), the host line and the install location read `not
+  collected` with the reason, and `run_corners.py` says so on stderr.
+  Nothing falls back to the raw values. A record is public and permanent
+  (append-only, and its id embeds a commit sha), so a leaked identifier
+  cannot be withdrawn later; the rule is `sim/README.md` "Environment
+  provenance".
 - **The full `ngspice --version` output**, verbatim, in a fenced block (local
   runs). Nothing is inferred beyond it: compiler, KLU and OpenMP appear only if
   the banner prints them. An empty or failed version command renders as
@@ -134,10 +151,13 @@ pin check uses:
     and names this tree's family and the revision in the tree's own
     `SOURCES`. The bundle sha256 identifies every byte of the install, and
     the record says that no installer-tool version applies to such a tree.
+    The marker is named by where it sits (`in the variant directory`, `in
+    the directory holding the variant directory`), never by its path.
   - `**unrecorded**` — anything else. `ciel enable`, volare and a hand copy
     leave no per-install record, so there is no installer version to report.
     A marker that names another family or revision is not adopted; the
-    record quotes it and says why.
+    record quotes what it says and why — a marker that cannot be read is
+    described the same way, without its path.
 
   Beside it, one line for the installer tools on the PATH of the process
   that ran the harness (`ciel` today): the first line of `--version`, or
@@ -147,8 +167,20 @@ pin check uses:
   cannot establish what installed a PDK — only the tree's own marker can.
   `--check-env` prints the installer line under the PDK.
 
-Records written before this change lack these keys and render
-"not recorded"; no existing record is edited.
+Records written before #468 and #599 lack these keys and render
+"not recorded"; no existing record is edited. Records written before #1252
+do carry a hostname, an OS login and the absolute PDK install path — they
+are kept as written for the same reason (append-only), and the rule binds
+new records only.
+
+**The same block outside the harness** (issue #1255). `klt_env_provenance()`,
+`host_id_text()`, `pdk_location_text()` and `provenance_line()` are public:
+`layout/adc-top/parasitics/run_extract_parasitics.py` collects the block
+where it mints its record and renders the same host and install-location
+wording, and the `design/sar-logic/` flow drivers carry `Pdk.discovery` —
+the mechanism a PDK was found by, without the search root — where they
+rendered `Pdk.source`. `host id:` and `found via` therefore mean the same
+thing in every record family.
 
 **Front-end-mode policy: left host-controlled.** The harness does not write a
 `.spiceinit` or neutralise host init files. The only controlled one-binary A/B
@@ -626,7 +658,7 @@ writes, under `sim/<experiment-slug>/`:
 
 | Path | Contents |
 |---|---|
-| `records/<record-id>.md` | the append-only summary record (the fields from `sim/README.md`, the per-axis sensitivity table, and an Environment section with PDK / PDK installer / MIM stack / ngspice / platform / hostname / full ngspice banner / observed front-end mode / harness / git provenance) |
+| `records/<record-id>.md` | the append-only summary record (the fields from `sim/README.md`, the per-axis sensitivity table, and an Environment section with PDK / PDK installer / MIM stack / ngspice / host id and OS / full ngspice banner / observed front-end mode / harness / git provenance) |
 | `netlist-snapshots/<record-id>.spice` | verbatim frozen copy of the testbench fragment, with its sha256 |
 | `corners/<record-id>/<corner-id>.log` | raw ngspice output, one file per PVT point |
 
@@ -1124,6 +1156,15 @@ silent fork.
    versions it found in each record but does not check them, so a PDK bump
    silently changes every subsequent result. See "Pinned versions are checked"
    above.
+9. **The record names no machine and no account** (issue #1252). Host
+   identity is `klt env-provenance`'s pseudonymous `host-<8hex>`, the author
+   slot is the entry point, and `Pdk.provenance()` carries no install path.
+   Upstream's `report.environment` still writes `socket.gethostname()`,
+   `getpass.getuser()` and `platform.platform()` into its records, and its
+   PDK line the absolute install path (its default branch at `0649379`,
+   2026-12-03). See "Execution-environment provenance in the record" above.
+   The block's collector and line renderers are public because the record
+   writers outside the harness render from the same block (issue #1255).
 
 A formal `spec/` decision record for these divergences is deferred to #6,
 which lands the decision-record template this repo does not yet have; until

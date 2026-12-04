@@ -906,6 +906,20 @@ def run(args: argparse.Namespace) -> int:
             return EXIT_ENVIRONMENT
     wall = time.monotonic() - wall_start
 
+    # Public environment provenance (#1252), collected where the record is
+    # built -- the launcher for a batch run, which is the host the lines
+    # describe. Its absence costs the record its host id; it never falls
+    # back to a hostname, a login or the install path.
+    env_provenance, env_provenance_error = report.klt_env_provenance(
+        args.klt_cmd, REPO_ROOT, {"pdk": pdk.path}
+    )
+    if env_provenance_error:
+        print(
+            f"note: environment provenance not collected ({env_provenance_error}); "
+            "the record carries no host id and no PDK location",
+            file=sys.stderr,
+        )
+
     record = report.build_record(
         tb=tb,
         pdk=pdk,
@@ -926,6 +940,8 @@ def run(args: argparse.Namespace) -> int:
         execution=execution,
         ngspice_banner=runner.ngspice_banner() if route != "klt" else "",
         installer_tools=installer_tools(),
+        env_provenance=env_provenance,
+        env_provenance_error=env_provenance_error,
     )
 
     print()

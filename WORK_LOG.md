@@ -8,6 +8,18 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 
 ## Entries
 
+### 2026-12-04
+
+- **PR #1261**: fix(records): keep machine identifiers out of parasitics and SAR-logic records
+- **Issue #1255** (closed): Record writers outside sim/harness still publish platform.platform() and absolute PDK roots
+
+### 2026-12-03
+
+- **PR #1259**: refactor: route readout probe timestep aborts through classify_run
+- **Issue #1258** (closed): Use the shared ngspice verdict for timestep aborts in the code-readout probe
+- **PR #1254**: fix(sim): record a klt host id instead of hostname, login, PDK path
+- **Issue #1252** (closed): Emit public environment provenance in new simulation records
+
 ### 2026-12-02
 
 - **PR #1249**: refactor: remove unused runner_expr from the batch exporter

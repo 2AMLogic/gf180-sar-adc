@@ -78,7 +78,7 @@ from pathlib import Path
 
 from . import runner, toolchain as toolchain_mod
 from .corners import Corner, PvtPoint
-from .pdk import Pdk
+from .pdk import Pdk, discovery_method
 from .runner import PointResult
 from .testbench import MANIFEST_NAME, Testbench
 
@@ -1223,6 +1223,19 @@ def _set_status(outcomes: list[SupplyOutcome]) -> str:
     return "+".join(statuses)
 
 
+def _runner_pdk_provenance(pdk: dict | None) -> dict | None:
+    """Keep klt's PDK identity and discovery methods in the public record."""
+    if pdk is None:
+        return None
+    identity_fields = ("name", "version", "commit", "compatibility", "linked_trees")
+    public = {key: pdk[key] for key in identity_fields if key in pdk}
+    if "source" in pdk:
+        public["source"] = discovery_method(pdk["source"])
+    if "ambiguous_sources" in pdk:
+        public["ambiguous_sources"] = [discovery_method(s) for s in pdk["ambiguous_sources"]]
+    return public
+
+
 def execution_summary(
     outcomes: list[SupplyOutcome],
     members: list[SupplyRequest],
@@ -1270,7 +1283,7 @@ def execution_summary(
         "klt_version": prov.get("klt_version"),
         "engine": env.get("engine"),
         "engine_version": env.get("engine_version"),
-        "pdk": prov.get("pdk"),
+        "pdk": _runner_pdk_provenance(prov.get("pdk")),
         "models_lib_sha256": env.get("models_lib_sha256"),
         "remote": remote,
         "requests": per_request,
@@ -1805,7 +1818,7 @@ def deck_execution_summary(
         "pdk": {
             "name": pdk.variant,
             "version": f"open_pdks {pdk.version}",
-            "source": pdk.source,
+            "source": pdk.discovery,
         },
         "staged_models": [
             {"name": name, "sha256": _sha256_raw(path.read_bytes())}

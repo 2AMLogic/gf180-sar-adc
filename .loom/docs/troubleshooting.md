@@ -937,20 +937,30 @@ and their `LOOM_TMPFS_SCRATCH_GC*` env overrides — is tabulated in
 for as long as it dispatches (one host reached 11.86 GB of anonymous memory),
 and a restart only resets the clock.
 
-**Measure from outside, read-only.** The Linux daemon binary runs on jemalloc
-(#16587, #16645); the daemon does not log allocator counters, and glibc's
-`MALLOC_*` / `mallopt` knobs do not govern its Rust heap. Sample the process
-with:
+**Read the in-process and `/proc` counters.** The Linux daemon binary runs on
+jemalloc (#16587, #16645) with `--enable-stats` (#16591); glibc's `MALLOC_*` /
+`mallopt` knobs do not govern its Rust heap. Every ten minutes (and at startup;
+`LOOM_DAEMON_ALLOCATOR_MONITOR_SECS=0` disables it) the daemon logs `/proc/self`
+figures next to refreshed jemalloc byte counters:
 
 ```bash
-loom-daemon allocator-probe --duration-secs 1800
+grep '\] allocator: ' ~/.loom/daemon.log | tail -2
 ```
 
-It writes RSS, PSS, anonymous memory, thread count and a per-region breakdown
-to a TSV and exits `4` if the PID changes mid-window. The glibc `heap_*`
-columns apply to a glibc-malloc process (an older daemon, or a child); for the
-jemalloc daemon read `anon_kb` and `other_anon_rss_kb`. The measurements and
-what is still unverified are in
+For a continuous 5-second series on one PID, run:
+
+```bash
+loom-daemon allocator-probe --duration-secs 1800 --out /tmp/alloc-probe.tsv
+```
+
+It writes RSS, PSS, anonymous memory, thread count and a per-region breakdown,
+pairs fresh `jemalloc_allocated_bytes`, `jemalloc_active_bytes`,
+`jemalloc_resident_bytes` and `jemalloc_retained_bytes` over the daemon socket
+when the target PID matches (`NA` on daemons predating `--enable-stats` or
+non-daemon PIDs), and exits `4` if the PID changes mid-window. Compare
+`allocated_bytes` (live Rust heap) against `resident_bytes` and `anon_kb`;
+`retained_bytes` is decommitted virtual address space (`MADV_DONTNEED`), not
+resident RAM. The measurements and remaining live verification are in
 [`docs/notes/linux-daemon-memory-attribution-16591.md`](https://github.com/2AMLogic/loom/blob/main/docs/notes/linux-daemon-memory-attribution-16591.md).
 
 ### A worktree vanished mid-session — who removed it? (#5950)

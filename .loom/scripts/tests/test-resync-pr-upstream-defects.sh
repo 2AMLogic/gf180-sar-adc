@@ -161,7 +161,7 @@ assert_eq PAYLOAD "$(cls_of "$OUT" .agents/skills/loom-judge/SKILL.md)" "generat
 assert_eq PAYLOAD "$(cls_of "$OUT" .claude/README.md)" "single-file payload -> PAYLOAD"
 assert_eq MANAGED "$(cls_of "$OUT" .loom/install-metadata.json)" "install metadata -> MANAGED (read by hand, not dirty)"
 assert_eq MANAGED "$(cls_of "$OUT" .gitignore)" ".gitignore -> MANAGED (read by hand, not dirty)"
-assert_eq MANAGED "$(cls_of "$OUT" .loom/AGENTS.md)" "the dated guide the payload resync renders from defaults/.loom/AGENTS.md -> MANAGED"
+assert_eq MANAGED "$(cls_of "$OUT" .loom/AGENTS.md)" "the guide the payload resync writes from defaults/.loom/AGENTS.md -> MANAGED"
 
 # One file added to an otherwise faithful diff: <status>\t<path>\t<expected class>.
 echo "classifier refuses"
@@ -428,9 +428,9 @@ LAND="$(land_patterns)"
 [[ -n "$LAND" ]] || { echo "FATAL: could not read is_resync_surface_path() from $LAND_RESYNC" >&2; exit 1; }
 # Two paths are resync output that land-resync-commit.sh's list does not name,
 # each for a documented reason: package.json is resync-installed.sh's #4285
-# field edit, and .loom/AGENTS.md is the dated guide the daemon's payload
-# resync renders (Rule::DatedGuide), which the script only creates when
-# absent. Everything else must agree with land's list exactly.
+# field edit, and .loom/AGENTS.md is the guide the daemon's payload resync
+# writes (Rule::Guide), which the script only creates when absent. Everything
+# else must agree with land's list exactly.
 EXTRAS=$'package.json\n.loom/AGENTS.md'
 assert_eq "$LAND" "$(grep -vxF -f <(printf '%s\n' "$EXTRAS") <<<"$TABLE")" "the classifier's surface table mirrors is_resync_surface_path() exactly"
 assert_eq "$(sort <<<"$EXTRAS")" "$(grep -xF -f <(printf '%s\n' "$EXTRAS") <<<"$TABLE" | sort)" "the classifier also knows the two paths only resync-installed.sh / the payload resync write"
