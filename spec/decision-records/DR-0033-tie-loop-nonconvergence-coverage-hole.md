@@ -41,15 +41,17 @@
   full 8.5 µs `sf_27c_2.97v` single-corner re-measure on current deck
   `2a6bfef4…`, PASS),
   `sim/sar-logic-timing-gates-tie/testbench/tb.json` (the manifest whose
-  claim and bounds this record leaves **unchanged**)
+  measurement expressions and numeric bounds this record leaves
+  **unchanged**; #363 Part B rewords its `claim`, description and `Note`
+  text)
 
 ## Ratification note
 
-Ratified together with the supersession of DR-0029 by two-key ratification
-PR #413, routed by the 2026-10-08 agent decision (option (a)) on issue #363.
-DR-0029 entered this review as `proposed`. Ratifying and superseding it
-preserves its role as the source of the
-stimulus, comparator and output-network decisions. Readers following an
+Ratified by two-key ratification PR #413, routed by the 2026-10-08 agent
+decision (option (a)) on issue #363. This record supersedes DR-0029. DR-0029
+entered this review as `proposed` and is superseded without itself being
+ratified. DR-0033 carries its stimulus, comparator and output-network
+decisions forward as its own Decision items 1 to 3. Readers following an
 older citation can use its supersession link to find the corrected chatter
 measurements and coverage in DR-0033. Prior to ratification (while still
 `proposed`, per `spec/decision-records/README.md`), this record was updated
@@ -197,7 +199,10 @@ point by the event its run actually recorded.**
    (DR-0029 item 3, carried.)
 4. `sim/sar-logic-timing-gates-tie/testbench/tb.json`'s `claim`,
    `tie_code_deviation` (`max = 1.0`) and `tie_conv_period_ns`
-   (`999.9 … 1000.1 ns`) retain their wording and values. Reject loosening
+   (`999.9 … 1000.1 ns`) retain their measurement expressions and numeric
+   values. The wording of `claim`, of the `tie_conv_period_ns` description
+   and of the `Note` is not frozen by this item: #363 Part B rewords it (see
+   the Ratification note and Spec lines affected). Reject loosening
    `reltol` from `1e-3` to `1e-2` to clear the historical abort. The GF180
    probes leave open whether a tighter tolerance or Gear improves accuracy
    on this deck (Candidate 4). Commit `60336f22` (#327) moved the start of
@@ -543,8 +548,8 @@ bound would hide an ERROR rather than change anything about convergence.
 ## Spec lines affected
 
 - [`DR-0029`](DR-0029-tie-loop-decision-chatter.md) — `Status` /
-  `Superseded by` — **changed** (ratified and superseded by this record in
-  PR #413; back-pointer is now in force). Its Context, Decision, Alternatives
+  `Superseded by` — **changed** (superseded by this record in PR #413
+  without itself being ratified; back-pointer is now in force). Its Context, Decision, Alternatives
   considered and Consequences are left exactly as written, per `README.md`'s
   append-only rule.
 - [`DR-0008`](DR-0008-sar-logic-synchronous.md) — the near-metastable
@@ -569,8 +574,10 @@ bound would hide an ERROR rather than change anything about convergence.
   `60336f22`). Note that DR-0031 itself remains `Status: proposed` and is not
   ratified by this record.
 - `sim/sar-logic-timing-gates-tie/testbench/tb.json` — `claim`,
-  `tie_code_deviation`, `tie_conv_period_ns` — **unchanged** (no relaxation;
-  listed so the record is explicit that it moves none of them). Its `claim`
+  `tie_code_deviation`, `tie_conv_period_ns` — measurement expressions and
+  numeric bounds **unchanged** (no relaxation; listed so the record is
+  explicit that it moves none of them). Only wording changes, and only in
+  #363 Part B, as set out next. Its `claim`
   string and the `tie_conv_period_ns` description still say "drdy exactly 16
   clocks apart", and the November 25 record copied the `claim` verbatim; the
   measurement is the five-interval mean, so Part B must reword both strings

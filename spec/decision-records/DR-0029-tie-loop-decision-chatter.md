@@ -11,7 +11,9 @@
   in force** (issue #345, on the measurement in
   `sim/sar-logic-timing-gates-tie/investigations/20260921-issue-332-quiescent-supply-row-nonconvergence.md`
   that this record's own Consequences name as its supersede trigger). DR-0033
-  carries this record's Decision items 1–4 forward unchanged and replaces its
+  carries this record's Decision items 1–3 forward unchanged, and item 4's
+  measurement expressions and numeric bounds (the wording of `tb.json`'s
+  `claim`, description and `Note` is reworded by #363 Part B), and replaces its
   account of the chatter regime (the differential reaches the floating-point
   ulp, not `vntol`), its statement of where the chatter's exposure lies (the
   solver's supply-row conditioning, not the DUT's `cmp` port), and its
