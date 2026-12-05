@@ -255,18 +255,21 @@ class PublishedExtractReportTest(unittest.TestCase):
                 )
 
     def test_published_summary_is_a_copy_naming_the_runners_own_paths(self):
+        klt_env = sys.modules["klt_env"]
+        self.assertIs(mod.published_extract_summary, klt_env.published_extract_summary)
+        self.assertFalse(hasattr(mod, "published_summary"))
         summary = {
             "file": "/Users/someone/elsewhere/lvs_unit.gds",
             "netlist_path": "/var/folders/xx/T/klt-extract-abc123/lvs_unit.spice",
             "device_count": 1,
         }
         checkout = "/Users/someone/GitHub/gf180-sar-adc"
-        with mock.patch.object(mod, "REPO_ROOT", checkout):
-            published = mod.published_summary(
-                summary,
-                f"{checkout}/layout/lvs/cells/lvs_unit.gds",
-                f"{checkout}/layout/lvs/reports/{REC_ID}/lvs_unit.extract.spice",
-            )
+        published = klt_env.published_extract_summary(
+            summary,
+            checkout,
+            f"{checkout}/layout/lvs/cells/lvs_unit.gds",
+            f"{checkout}/layout/lvs/reports/{REC_ID}/lvs_unit.extract.spice",
+        )
         self.assertEqual(
             published,
             {

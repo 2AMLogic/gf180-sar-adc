@@ -10,6 +10,18 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 
 ### 2026-12-04
 
+- **PR #1282**: fix(sar-logic): derive functional deck header from conversion count
+- **Issue #1281** (closed): Remove the hard-coded exhaustive coverage claim from the shared SAR functional deck header
+- **PR #1274**: feat(sim): prepare the four-profile GF180 exact-tie batch comparison
+- **PR #1276**: Bump Repo Skills 0.27.3 -> 0.27.4
+- **PR #1273**: refactor(layout): share extract-report path conversion in klt_env
+- **Issue #1272** (closed): Share the portable path conversion for LVS and parasitics extraction reports
+- **PR #1268**: refactor(adc-offset-mc): build decision requests on screen_request
+- **Issue #1264** (closed): Reuse the screening request builder for ADC offset decision runs
+- **PR #1266**: fix(records): store portable paths in parasitics extraction summaries
+- **Issue #1262** (closed): Parasitics extraction JSON exposes checkout paths and links to deleted staging netlists
+- **PR #1269**: fix(layout): store portable paths in LVS extraction reports
+- **Issue #1265** (closed): LVS extract JSON reports publish checkout paths and deleted temp-dir netlist paths (same defect as #1262)
 - **PR #1261**: fix(records): keep machine identifiers out of parasitics and SAR-logic records
 - **Issue #1255** (closed): Record writers outside sim/harness still publish platform.platform() and absolute PDK roots
 

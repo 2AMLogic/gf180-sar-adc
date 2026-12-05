@@ -341,44 +341,32 @@ def decision_supplies(vdd: float) -> dict:
 
 def decision_request(proc: str, vdd: float, temp: int, n: int | None = None) -> dict:
     """One PVT point's decision-stage request: the screening deck (widened range, up+down staircase) at the
-    decision-run reference of 6.3, DEC_N fresh draws from a request seed derived from DEC_BASE_SEED."""
+    decision-run reference of 6.3, DEC_N fresh draws from a request seed derived from DEC_BASE_SEED.
+    Built on `screen_request`, which owns the netlist, measurements, analysis and runner options both
+    stages share; only the supply map, the seed schedule and the comments are the decision stage's own."""
     if n is None:
         n = DEC_N
     if not n:
         raise ValueError("DEC_N is not fixed yet: grade the 45 screens first (README 6.5)")
     name = point_name(proc, vdd, temp)
-    seq = screen_seq()
-    meas = []
-    for k, t in enumerate(read_times(len(seq))):
-        label = f"u{k:02d}" if k < SCR_N_UP else f"r{k - SCR_N_UP:02d}"
-        meas.append({"name": label, "spice": f".meas tran {label} FIND v(dout) AT={ns(t)}", "unit": "V"})
-    return {
-        "_comment": [
-            "Decision-stage request for ONE PVT point, issue #655 (README 6.3, 6.5, 6.7 item 7).",
-            "point %s: process %s, V_DD=%.2f V, V_REF=%.2f V, V_CM=%.2f V, T=%d C (the decision-run reference:" % (
-                name, proc, vdd, decision_supplies(vdd)["Vref"][0], decision_supplies(vdd)["Vcm"][0], temp),
-            "V_REF = 2.97 V at V_DD = 2.97 V, else 3.30 V, so the 2 LSB bound is 2 * V_REF/1024 per corner).",
-            "monte_carlo seed = sha256('%d:%s') & 0x7fffffff (gen_pilot.point_seed on DEC_BASE_SEED %d), a fresh" % (DEC_BASE_SEED, name, DEC_BASE_SEED),
-            "schedule: no draw seed is shared with the screening stage or the pilot (check_campaign_seed_schedule).",
-            "n=%d draws: the ONE decision size fixed from the largest screening ratio r_max before any decision" % n,
-            "draw was collected (README 6.5). Grade 3*sigma_U about the mean in this corner's own LSB (DR-0038).",
-            "options.timeout_s = %d s is the per-draw engine kill budget (1.8x the slowest observed draw); with" % SCREEN_TIMEOUT_S,
-            "the runner's 8-worker default pool and 4.84 GB per draw, submit as 5-unit shards (--max-units-per-job 5,",
-            "--max-concurrent-jobs 1): 5 x 600 + 120 = 3120 s fits the fleet's 3600 s whole-job ceiling.",
-        ],
-        "netlist": SCREEN_NETLIST,
-        "engine": "ngspice",
-        "models": {"pdk": "gf180mcuD", "lib": "libs.tech/ngspice/sm141064.ngspice"},
-        "corners": {
-            "process": [{"name": proc, "sections": PROCESS_SECTIONS[proc]}],
-            "supply_v": decision_supplies(vdd),
-            "temperature_c": [temp],
-        },
-        "monte_carlo": {"n": n, "seed": point_seed(name, DEC_BASE_SEED), "vary": "mismatch"},
-        "analysis": {"kind": "tran", "args": f"100p {ns(len(seq) * T_CYC)[:-1]}n 0 100p"},
-        "measurements": meas,
-        "options": {"keep_artifacts": True, "timeout_s": SCREEN_TIMEOUT_S, "ngspice_init": ["set numdgt=10"], "max_workers": MAX_WORKERS},
-    }
+    supplies = decision_supplies(vdd)
+    req = screen_request(proc, vdd, temp, n=n)
+    req["_comment"] = [
+        "Decision-stage request for ONE PVT point, issue #655 (README 6.3, 6.5, 6.7 item 7).",
+        "point %s: process %s, V_DD=%.2f V, V_REF=%.2f V, V_CM=%.2f V, T=%d C (the decision-run reference:" % (
+            name, proc, vdd, supplies["Vref"][0], supplies["Vcm"][0], temp),
+        "V_REF = 2.97 V at V_DD = 2.97 V, else 3.30 V, so the 2 LSB bound is 2 * V_REF/1024 per corner).",
+        "monte_carlo seed = sha256('%d:%s') & 0x7fffffff (gen_pilot.point_seed on DEC_BASE_SEED %d), a fresh" % (DEC_BASE_SEED, name, DEC_BASE_SEED),
+        "schedule: no draw seed is shared with the screening stage or the pilot (check_campaign_seed_schedule).",
+        "n=%d draws: the ONE decision size fixed from the largest screening ratio r_max before any decision" % n,
+        "draw was collected (README 6.5). Grade 3*sigma_U about the mean in this corner's own LSB (DR-0038).",
+        "options.timeout_s = %d s is the per-draw engine kill budget (1.8x the slowest observed draw); with" % SCREEN_TIMEOUT_S,
+        "the runner's 8-worker default pool and 4.84 GB per draw, submit as 5-unit shards (--max-units-per-job 5,",
+        "--max-concurrent-jobs 1): 5 x 600 + 120 = 3120 s fits the fleet's 3600 s whole-job ceiling.",
+    ]
+    req["corners"]["supply_v"] = supplies
+    req["monte_carlo"]["seed"] = point_seed(name, DEC_BASE_SEED)
+    return req
 
 
 def decision_outputs() -> dict[str, str]:

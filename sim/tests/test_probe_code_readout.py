@@ -641,19 +641,52 @@ class ExtraNodesTests(unittest.TestCase):
         ])
         tables = probe._tables(log)
         self.assertEqual(len(tables["extra0"]), 1)
+        quoted = ('ngspice: "vector xdf.x204_.net4 is not available or '
+                  'has zero length"')
+        verdicts = {}
+        for bad in ("xdf.x204_.net4", "v(xdf.x204_.net4)"):
+            with self.subTest(bad=bad):
+                lines, unresolved = probe._extra_report(
+                    tables, ["df_drdy", bad], log)
+                verdicts[bad] = [l for l in lines if "NO TABLE" in l]
+                self.assertEqual(unresolved, [bad],
+                                 "the unresolved list must carry the "
+                                 "argument as spelled on the command line")
+                joined = "\n".join(lines)
+                self.assertIn("v(df_drdy): 1 timepoints", joined,
+                              "the resolvable name's table must still be "
+                              "reported")
+                self.assertIn("x_204_", joined,
+                              "the diagnostic must state the naming rule the "
+                              "name violated (the underscore in x_204_ is "
+                              "part of the instance name)")
+                self.assertEqual(
+                    verdicts[bad],
+                    [f"  v(xdf.x204_.net4): NO TABLE -- {quoted}"],
+                    "the diagnostic must quote ngspice's own warning")
+        self.assertEqual(verdicts["v(xdf.x204_.net4)"],
+                         verdicts["xdf.x204_.net4"],
+                         "ngspice emits the same warning whichever way the "
+                         "name is wrapped on the command line")
+
+    def test_incomplete_wrapper_does_not_match_a_shorter_node(self):
+        log = "\n".join([
+            "---READOUT extra0 v(df_drdy)",
+            "0\t0.000000e+00\t1.0",
+            "---READOUT extra1 v(net1)",
+            "Warning from checkvalid: vector net1 is not available "
+            "or has zero length.",
+            "---READOUT extra2 v(net10",
+            "Error: Missing ')' in token  v(net10",
+        ])
         lines, unresolved = probe._extra_report(
-            tables, ["df_drdy", "xdf.x204_.net4"], log)
-        self.assertEqual(unresolved, ["xdf.x204_.net4"])
-        joined = "\n".join(lines)
-        self.assertIn("v(df_drdy): 1 timepoints", joined,
-                      "the resolvable name's table must still be reported")
-        self.assertIn("v(xdf.x204_.net4): NO TABLE", joined)
-        self.assertIn("vector xdf.x204_.net4 is not available", joined,
-                      "the diagnostic must quote ngspice's own warning")
-        self.assertIn("x_204_", joined,
-                      "the diagnostic must state the naming rule the name "
-                      "violated (the underscore in x_204_ is part of the "
-                      "instance name)")
+            probe._tables(log), ["df_drdy", "net1", "v(net10"], log)
+        self.assertEqual(unresolved, ["net1", "v(net10"])
+        self.assertIn("  v(df_drdy): 1 timepoints", lines)
+        self.assertIn('  v(net1): NO TABLE -- ngspice: "vector net1 is not '
+                      'available or has zero length"', lines)
+        self.assertIn("  v(net10: NO TABLE -- ngspice printed no table "
+                      "for this name", lines)
 
     def test_the_documented_example_path_exists_in_the_committed_deck(self):
         """The help/docstring example `xdf.x_204_.net4` is not invented:

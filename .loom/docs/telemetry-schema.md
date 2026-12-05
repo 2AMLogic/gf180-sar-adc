@@ -990,6 +990,34 @@ same key and the same rules, so step duration and load can be read by size:
   an API-key pool account (see [Pool seat](#pool-seat-15291-15418)). Absent,
   never empty, for an environment credential, a gateway route, a subscription
   seat, or when the attempt's run spans disagree on the label.
+- **The Judge spawn gate's answer** (#16728). Every
+  `loom.dispatch.step` of a Judge step that reached the gate — spawned or
+  refused, by the gate or after it — carries `loom.step.ci_state` (the
+  no-verdict backstop's reading of the head: `young`, `stuck` or `settled`,
+  or `unread` when no CI page answered), `loom.step.ci_settled_red`
+  (**`true`** when a completed failure a Judge can read mid-run lifted the
+  hold, #15946, which is how a young head is admitted),
+  `loom.step.ci_check_runs` and `loom.step.ci_statuses` (the rows read, each
+  page counted once), `loom.step.ci_pending_rows` (rows among them not yet
+  concluded), `loom.step.ci_cache_hit` (**`true`** when the answer came from
+  the 60 s per-head cache, which then carries the state and counts of the
+  read that filled it), and `loom.step.ci_head_sha` — the head the gate read,
+  absent when the PR page did not resolve one. With no forge target the gate
+  reads nothing: `unread`, no head. A Judge step refused before the gate (the
+  captain, the launch admission, a credential pool) carries none of the keys,
+  and no other role carries them. The gate's own refusal stays
+  `loom.dispatch.reason=ci_pending`. A `young` reading with zero pending rows
+  can mean a required context has yet to register on the head. The same
+  6 h hold applies as for young pending CI (#16721).
+
+  To find Judge sessions that launched and later reported pending CI, select
+  `loom.sweep` closes with `loom.role=judge` and `loom.step.outcome.reason=ci_pending`.
+  Match each close to the `loom.dispatch.step` span with the same `loom.repo`
+  and `loom.sweep_id` and `loom.dispatch.admission_result=spawned`. Inspect
+  the recorded head SHA, CI state, cache-hit and settled-red flags, and the
+  check-run, status and pending row counts on that span. For example,
+  `loom.step.ci_state=settled` with `loom.step.ci_cache_hit=true` shows that
+  the gate reused a settled reading before the Judge reported pending CI.
 - **The step's `loom.sweep` close** (#12253) carries the same
   `loom.story_points` the step was spawned with, so step duration by
   `(loom.role, loom.story_points)` is one query.
@@ -2408,6 +2436,8 @@ chain has no worklist tier, never a 0):
 | `loom.discovery.live_reads.landed` | Closes-graph queries the landed pre-filter sent this tick (#12317). The mirror lists open items only, so "has a merged PR closed this candidate?" stays a live forge read (`purpose = discovery`; GitHub only). It and `.markers` are the only discovery reads left while `tier = mirror`; the way to zero is for the mirror to serve merged PRs that close #N (count) |
 | `loom.discovery.live_reads.markers` | Trusted-comment reads for the hold markers of `loom:blocked` PRs this tick (#12317). Comments are outside the mirror's scope by design, so these stay live (`purpose = discovery`; count) |
 | `loom.discovery.live_reads.ci` | Judge heads the snapshot had no check summary for, so the gather read CI at the head itself (`pr_planning`, cached 60 s per head). `0` while the worklist summarises every head; always `0` on the direct backend, which reads CI as before (count) |
+| `loom.dispatch.judge_inputs.set` | Drawn Judge steps that carried an input fingerprint to the captain this tick (#16722, #16781), summed over repos (count) |
+| `loom.dispatch.judge_inputs.skip.<reason>` | Drawn Judge steps that carried none, by the first missing input (#16781; every key present, `0` included): `backend_direct` (no CI source at all), `no_checks` (no worklist summary, and no CI read of the head made whole in this gather pass), `checks_undecided` (CI `none`, empty or stuck at the head), `no_row`, `no_head`, `no_listing` (no cached comment listing for the row's `updated_at`), `count_mismatch` (the listing's total differs from the row's comment count), `untrusted_listing` (a trusted comment could not be read whole), `incomplete`, `second_review` (#16709: time-only by design). On the direct backend the CI input is the Judge CI hold's own read at the head (`d`-prefixed, never equal to a worklist value), so these add no forge read (count) |
 | `loom.discovery.stale_repos` | Repos whose newest watermark evidence is older than `forge.mirror.maxStalenessSecs`. They are served anyway (worklist only; count) |
 | `loom.discovery.oldest_watermark_age_secs` | Age of the stalest repo's newest watermark evidence (worklist only; seconds) |
 

@@ -1249,8 +1249,8 @@ _warn_if_daemon_lacks_merge_observation() {
 # does not answer for tens of seconds, and its exit 1 means both "degraded"
 # and "could not determine".
 #
-#   1. a loom-daemon pid file names a live process (lib/live-daemon-guard.sh,
-#      the probe run-ci-suites.sh and nextest-daemon-guard.sh share);
+#   1. lib/live-daemon-guard.sh verifies that a pid file names a running,
+#      non-zombie loom-daemon dispatcher invoked without a subcommand;
 #   2. the pass's own kill switch (LOOM_STALE_CLAIM_RECONCILE, read by
 #      `reconciliation_enabled`) is not off in the environment this session
 #      inherited;

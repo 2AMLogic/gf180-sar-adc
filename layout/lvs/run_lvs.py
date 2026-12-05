@@ -107,6 +107,7 @@ from klt_env import (  # noqa: E402  (import follows the sys.path setup above)
     find_klayout_python,
     klt_version,
     load_manifest,
+    published_extract_summary,
     record_id,
     require_klt,
     reserve_record_slot,
@@ -529,31 +530,6 @@ def run_lvs_case(klt: str, case: dict) -> tuple[dict, str, int, list[str]]:
     return report, text, exit_code, failures
 
 
-def published_summary(summary: dict, gds: str, netlist_out: str) -> dict:
-    """A copy of the extractor's report whose path fields outlive the run.
-
-    `klt extract` reports `netlist_path` as the absolute path it wrote this
-    run -- a netlist inside the `klt-extract-*` scratch directory
-    `_extract_and_check_scalars` deletes before any record is written -- and
-    `file` as this run's location of the GDS: the raw path given on the
-    pinned klt, a `{path, scope}` object on newer ones (issue #1262).
-    Copied verbatim, either one publishes a checkout-specific path to a
-    file no reader can open (issue #1265). The published copy stores both
-    as plain strings -- `file` relative to the repository root,
-    `netlist_path` relative to the report's own directory, naming the
-    sibling `<name>.extract.spice` the record writes beside it -- computed
-    from the runner's own paths rather than from what `klt` said, so they
-    resolve whatever build minted the report. `summary` itself is left
-    alone. The parasitics runner makes the same copy for its own summaries
-    (`../adc-top/parasitics/run_extract_parasitics.py`, issue #1262).
-    """
-    return {
-        **summary,
-        "file": os.path.relpath(gds, REPO_ROOT),
-        "netlist_path": os.path.basename(netlist_out),
-    }
-
-
 def write_record(
     rec_id: str,
     manifest: dict,
@@ -574,8 +550,11 @@ def write_record(
     netlist_out = f"{base}.extract.spice"
     with open(f"{base}.extract.json", "w", encoding="utf-8") as fh:
         json.dump(
-            published_summary(
-                extract_report, os.path.join(CELLS_DIR, extract_cell["gds"]), netlist_out
+            published_extract_summary(
+                extract_report,
+                REPO_ROOT,
+                os.path.join(CELLS_DIR, extract_cell["gds"]),
+                netlist_out,
             ),
             fh,
             indent=2,
@@ -589,8 +568,9 @@ def write_record(
         netlist_out = f"{base}.extract.spice"
         with open(f"{base}.extract.json", "w", encoding="utf-8") as fh:
             json.dump(
-                published_summary(
+                published_extract_summary(
                     result["report"],
+                    REPO_ROOT,
                     os.path.join(CELLS_DIR, result["block"]["gds"]),
                     netlist_out,
                 ),

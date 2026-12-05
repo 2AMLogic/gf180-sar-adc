@@ -418,12 +418,14 @@ class RunExtractParasiticsDelegationTests(unittest.TestCase):
         self.assertFalse(hasattr(mod, "_load_manifest"))
         self.assertFalse(hasattr(mod, "_require_klt"))
         self.assertFalse(hasattr(mod, "toolchain_pin"))
+        self.assertFalse(hasattr(mod, "published_summary"))
         for attr in (
             "EXIT_OK",
             "EXIT_TOOLING",
             "EXIT_MISMATCH",
             "git",
             "load_manifest",
+            "published_extract_summary",
             "record_id",
             "require_klt",
             "reserve_record_slot",

@@ -1818,7 +1818,12 @@ _wt_ownership_refusal() {
 # The checkout this invocation JUST created for a refused Builder claim: it is at
 # BASE_REF with no commits and no `.loom-managed` sentinel, so removing it (and
 # its fresh branch) leaves the peer's state untouched. If git cannot remove it,
-# mark it so cleanup can tell it is unclaimed.
+# the handoff failed: the directory stays registered on the issue branch and the
+# marker records only that. It establishes no ownership and authorizes no
+# removal -- both Builder entry points refuse the checkout, and no cleanup path
+# (`worktree.sh remove`, `loom-clean`, the daemon's reaper) takes a marked or
+# sentinel-less directory. Only an operator frees it, per "Builder worktree
+# ownership is not ready" in defaults/docs/troubleshooting.md (#14438).
 _wt_discard_unclaimed() {
     local _path="$1" _branch="$2" _keep_branch="${3:-}"
     if git worktree remove --force "$_path" >/dev/null 2>&1; then
@@ -1826,8 +1831,25 @@ _wt_discard_unclaimed() {
         # a peer's or a prior cycle's work: only the checkout is discarded.
         [[ -n "$_keep_branch" ]] || git branch -D "$_branch" >/dev/null 2>&1 || true
     else
-        echo "unclaimed: issue #$ISSUE_NUMBER is held by a peer lease; safe to remove" > "$_path/.loom-unclaimed" 2>/dev/null || true
+        echo "unclaimed: issue #$ISSUE_NUMBER Builder handoff failed (claim refused, checkout could not be discarded). Not an ownership record and not removal authorization; Builders refuse this checkout until an operator recovers it. See .loom/docs/troubleshooting.md, section \"Builder worktree ownership is not ready\" (#14438)." > "$_path/.loom-unclaimed" 2>/dev/null || true
     fi
+}
+
+# Print the refusal for an existing issue checkout no Builder may be handed --
+# it lacks `.loom-managed`, or carries `.loom-unclaimed` -- and exit 1. Neither
+# fact says who owns the directory now, so it is left exactly as found; the
+# operator recovery procedure is the troubleshooting section named here, the
+# same one the native prelaunch refusal names (#14438).
+_wt_ownership_not_ready_refusal() {
+    local _why
+    if [[ -e "$WORKTREE_PATH/.loom-unclaimed" ]]; then
+        _why="carries a .loom-unclaimed marker (a refused Builder's checkout that could not be discarded)"
+    else
+        _why="has no .loom-managed sentinel (its creator may still be establishing ownership, or it is user-owned)"
+    fi
+    print_error "Builder worktree ownership is not ready: $WORKTREE_PATH $_why; refusing reuse"
+    print_error "Left in place: neither fact establishes current ownership or authorizes removal. Confirm abandonment, then recover per .loom/docs/troubleshooting.md, section \"Builder worktree ownership is not ready\" (#14438)."
+    exit 1
 }
 
 # --- Issue claim-lock cross-check (#8553) ------------------------------------
@@ -1845,8 +1867,7 @@ if [[ -d "$WORKTREE_PATH" ]]; then
     # partial/refused checkout to a Builder through the existing-dir arm.
     if [[ "${LOOM_BUILDER_CLAIM:-}" == "1" || "${LOOM_SWEEP_CLAIM_OWNED:-}" == "$ISSUE_NUMBER" ]]; then
         if [[ ! -f "$WORKTREE_PATH/.loom-managed" || -e "$WORKTREE_PATH/.loom-unclaimed" ]]; then
-            print_error "Builder worktree ownership is not ready; refusing reuse of $WORKTREE_PATH"
-            exit 1
+            _wt_ownership_not_ready_refusal
         fi
     fi
     # If caller passed --sparse / --full, apply the mode to the existing

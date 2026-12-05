@@ -129,7 +129,7 @@
         "role": "testbench",
         "path": "sim/adc-offset-mc/testbench/gen_pilot.py",
         "passed": true,
-        "content_hash": "sha256:ac3677f505e6023de31e85118173be6bc8d49bdd937684ef30057042262461ee"
+        "content_hash": "sha256:2d7729ffa441f325747306b7ffef7b08345115d2fa1b81a43061726124e3d64f"
       },
       {
         "check": "present",
