@@ -497,7 +497,9 @@ bound would hide an ERROR rather than change anything about convergence.
   still lack a measurement after the Spot interruption. The separate PASS
   for `sf_27c_2.97v` supplies single-corner evidence. All six entries
   retain their original ERROR status in the November 17 grid. #363 assigns
-  recovery of the five outstanding points to #303.
+  recovery of the five outstanding points to #303. The gaps do not rank
+  alike: `ss_125c_2.97v` (slow, hot, low supply) is the worst case for setup
+  at the 62.5 ns clock, so #303 recovers it first, then `ss_27c_3.63v`.
 - **Bad consequence, stated plainly**: this record establishes **no predictive
   rule** for which corners or deck hashes abort. #332 explicitly declined to
   claim one on `cd57d203…` (one of its ten rows had a longer hazard window and
