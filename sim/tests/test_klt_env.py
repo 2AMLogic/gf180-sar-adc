@@ -23,7 +23,7 @@ pattern passes untouched: a delegating wrapper
 (`run_sar_ctrl_lvs.py`'s `sha()`), a git-commit helper whose name merely
 contains "sha" (`run_extract_parasitics.py`'s `_git_sha`), and per-runner
 partial applications (`run_erc.py`/`run_power.py`'s `resolve_klt`). No
-`PINNED_LOCAL_DEFS` analogue is needed: no `layout/**.py` is byte-pinned by
+pinned-driver exemption is needed: no `layout/**.py` is byte-pinned by
 `signoff/*.json` (verified at curation, issue #808).
 
 The detector tests pin the detector itself against both measured shapes --

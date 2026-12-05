@@ -76,7 +76,9 @@ DESIGN_POINT_NAMES = (
 )
 #: Added by issue #646: formerly copy-pasted per driver. Extended by issue
 #: #1148: the append-only record writer, open-coded at eight sites. Deliberately
-#: not in `SHARED_NAMES`: pinned `synth_sar_ctrl.py` still carries its own copy.
+#: not in `SHARED_NAMES`: pinned `synth_sar_ctrl.py` still carries its own copy
+#: of the record guard (`PINNED_RECORD_GUARD`). Its `working_tree_dirty` copy
+#: left with issue #1287, so every driver now imports that one.
 DEDUPED_NAMES = ("liberty_path", "working_tree_dirty", "write_record")
 ALLOWED_IMPORTS = (
     set(SHARED_NAMES) | set(STA_SHARED_NAMES) | set(DESIGN_POINT_NAMES) | set(DEDUPED_NAMES)
@@ -87,10 +89,14 @@ FORBIDDEN_DEFS = set(SHARED_NAMES) | set(DEDUPED_NAMES) | {f"_{name}" for name i
 #: (`shared_inputs`) out of the net while catching every spelling the copies
 #: actually used: `sha256_file`, `_sha256`, `sha256`.
 _SHA_NAME_PART = re.compile(r"^sha\d*$")
-#: Local definitions tolerated because the driver's bytes are pinned by
-#: `signoff/freshness.json` (item 1.digital): editing it would invalidate the
-#: recorded evidence, so its copy stays until the next re-pin of that item.
-PINNED_LOCAL_DEFS = {"synth_sar_ctrl.py": {"working_tree_dirty"}}
+#: Drivers still carrying their own copy of the append-only record guard,
+#: tolerated because their bytes are pinned by `signoff/freshness.json` (item
+#: 1.digital): editing one would invalidate the recorded evidence, so its copy
+#: stays until the next re-pin of that item. Only the two record-guard
+#: classes below read this -- the def-name check exempts nothing (issue #1287
+#: retired the last local `working_tree_dirty`, which #646 had tolerated here
+#: for the same reason).
+PINNED_RECORD_GUARD = {"synth_sar_ctrl.py"}
 
 #: Every driver in `design/sar-logic/flow/` that mints evidence records.
 DRIVERS = (
@@ -281,7 +287,7 @@ class NoDriverRedefinesTheSharedHelpersTests(unittest.TestCase):
                     for node in self._module_ast(name).body
                     if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
                 }
-                clashes = sorted((defined & FORBIDDEN_DEFS) - PINNED_LOCAL_DEFS.get(name, set()))
+                clashes = sorted(defined & FORBIDDEN_DEFS)
                 self.assertEqual(
                     clashes,
                     [],
@@ -587,19 +593,64 @@ class SynthDriverUsesTheSharedObjectsTests(unittest.TestCase):
     #: Shared names this particular driver has no use for, so `assertIs` has
     #: nothing to compare. `run`: both its `klt` calls go through
     #: `run_klt_json`. `sha256` (#801): it hashes no input files -- the
-    #: `*_sha256` fields in its records come from `klt`'s own response. The AST
-    #: checks above still forbid it defining either one locally.
-    NOT_IMPORTED_HERE = ("run", "sha256")
+    #: `*_sha256` fields in its records come from `klt`'s own response.
+    #: `git_status_porcelain` (#1287): it reads the tree through
+    #: `working_tree_dirty` alone; the local copy that sliced the porcelain
+    #: status itself is gone. The AST checks above still forbid it defining
+    #: any of them locally.
+    NOT_IMPORTED_HERE = ("run", "sha256", "git_status_porcelain")
 
     def test_shared_helpers_are_the_same_objects(self):
         for name in (*(n for n in SHARED_NAMES if n not in self.NOT_IMPORTED_HERE), "run_klt_json"):
             with self.subTest(helper=name):
                 self.assertIs(getattr(self.synth, name), getattr(flow_env, name))
 
-    def test_working_tree_dirty_reads_this_checkout(self):
-        """The driver's pinned local helper returns a bool for the real repo
-        rather than raising."""
-        self.assertIsInstance(self.synth.working_tree_dirty(), bool)
+    def test_working_tree_dirty_is_the_shared_reader_under_this_drivers_prefixes(self):
+        """Issue #1287: the driver holds `flow_env`'s reader itself and feeds
+        it its own root and output prefixes -- not the zero-argument local
+        copy it used to carry beside them."""
+        self.assertIs(self.synth.working_tree_dirty, flow_env.working_tree_dirty)
+        self.assertEqual(self.synth.OWN_OUTPUT_PREFIXES, ("design/sar-logic/flow/sar_ctrl/",))
+        self.assertIsInstance(
+            self.synth.working_tree_dirty(self.synth.REPO_ROOT, self.synth.OWN_OUTPUT_PREFIXES), bool
+        )
+
+    def test_dirty_read_through_the_driver_ignores_only_its_own_tree(self):
+        """The same read on a scripted `git status`: clean, or changes inside
+        the driver's own output tree alone, read clean; anything outside it
+        reads dirty. This is what decides whether a record says "clean" or
+        "DIRTY"."""
+        own = "design/sar-logic/flow/sar_ctrl/records/20261205-000000-abcdef12.mcu7t5v0.md"
+        for status, dirty in (
+            ("", False),
+            (f"?? {own}", False),
+            (f" M {own}\nA  {own}", False),
+            (f"?? {own}\n M sim/harness/pdk.py", True),
+            (f"R  {own} -> sim/elsewhere.md", True),
+        ):
+            with self.subTest(status=status), mock.patch.object(
+                flow_env, "git_status_porcelain", return_value=status
+            ):
+                self.assertIs(
+                    self.synth.working_tree_dirty(self.synth.REPO_ROOT, self.synth.OWN_OUTPUT_PREFIXES),
+                    dirty,
+                )
+
+    def test_the_record_read_passes_the_root_and_the_prefixes(self):
+        """The one call site passes `REPO_ROOT` and `OWN_OUTPUT_PREFIXES`. It
+        sits at the end of a real synthesis run, which no test executes, so a
+        wrong-arity call would otherwise surface only there."""
+        tree = ast.parse((FLOW_DIR / "synth_sar_ctrl.py").read_text(), filename="synth_sar_ctrl.py")
+        calls = [
+            node
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "working_tree_dirty"
+        ]
+        self.assertEqual(len(calls), 1)
+        self.assertEqual([getattr(arg, "id", None) for arg in calls[0].args], ["REPO_ROOT", "OWN_OUTPUT_PREFIXES"])
+        self.assertEqual(calls[0].keywords, [])
 
     def test_record_id_of_this_repo_carries_the_current_short_sha(self):
         when = dt.datetime(2026, 9, 21, 15, 30, 0, tzinfo=dt.timezone.utc)
@@ -610,9 +661,9 @@ class SynthDriverUsesTheSharedObjectsTests(unittest.TestCase):
 class DriverCrossModuleAttributesExistTests(unittest.TestCase):
     """Every `synth.<name>` / `base.<name>` a driver reaches for must exist on
     the module it aliases. The record-writing paths need the PDK and tools, so
-    nothing else exercises them; a dangling attribute (or a call of a pinned
-    zero-arg helper with the shared two-arg signature) would only surface at
-    the end of a real run."""
+    nothing else exercises them; a dangling attribute (or a call of a helper
+    with a signature it no longer has) would only surface at the end of a real
+    run."""
 
     #: driver -> {alias: module file it aliases}. The STA drivers reach
     #: `datetime` through their own import (issue #1108), so the one real
@@ -1782,7 +1833,7 @@ class NoFlowModuleKeepsItsOwnCopyOfTheRecordGuardTests(unittest.TestCase):
     Same shape as `NoDuplicateProvenancePlumbingLeftTests`: a text-level scan
     over every module under `design/sar-logic/flow/`, not only `DRIVERS`, so
     a new module cannot re-fork the guard outside the list.
-    `synth_sar_ctrl.py` is exempt for the reason `PINNED_LOCAL_DEFS` gives:
+    `synth_sar_ctrl.py` is exempt for the reason `PINNED_RECORD_GUARD` gives:
     its bytes are pinned by `signoff/freshness.json`, so its copy stays until
     the next re-pin. `drc_pdk_cells_isolated.py` is the one driver that still
     says it: it checks before it runs four `klt drc` jobs, so a re-run under a
@@ -1795,7 +1846,7 @@ class NoFlowModuleKeepsItsOwnCopyOfTheRecordGuardTests(unittest.TestCase):
     _FAIL_FAST_ONLY = {"drc_pdk_cells_isolated.py"}
 
     def test_flow_env_is_the_only_unpinned_module_carrying_the_guard(self):
-        exempt = {"flow_env.py", *PINNED_LOCAL_DEFS, *self._FAIL_FAST_ONLY}
+        exempt = {"flow_env.py", *PINNED_RECORD_GUARD, *self._FAIL_FAST_ONLY}
         offenders = [
             str(path.relative_to(FLOW_DIR))
             for path in sorted(FLOW_DIR.rglob("*.py"))
@@ -1872,7 +1923,7 @@ class DriversDelegateTheRecordWriteTests(unittest.TestCase):
         "prove_no_net_sar_ctrl.py",
         "sdf_sar_ctrl.py",
     )
-    UNPINNED = tuple(name for name in DRIVERS if name not in PINNED_LOCAL_DEFS)
+    UNPINNED = tuple(name for name in DRIVERS if name not in PINNED_RECORD_GUARD)
 
     @classmethod
     def setUpClass(cls):
