@@ -62,9 +62,9 @@ and Consequences were updated against the current `f6eeac7` deck
 the full 8.5 µs `sf_27c_2.97v` re-measure (`20261125-193834-c361768`, PASS).
 DR-0029's `Superseded by` back-pointer is now in force. The citation edits
 this record gated are issue #363 Part B. After ratification, its `tb.json`
-note and RTL README entry must qualify citations of DR-0008's Consequences
-sentence about `drdy` arriving every 16 clocks. Part B also rechecks the
-convergence probe.
+`claim`, the `tie_conv_period_ns` description and note, and the RTL README
+entry must qualify citations of DR-0008's Consequences sentence about `drdy`
+arriving every 16 clocks. Part B also rechecks the convergence probe.
 
 ## Context
 
@@ -568,14 +568,20 @@ bound would hide an ERROR rather than change anything about convergence.
   ratified by this record.
 - `sim/sar-logic-timing-gates-tie/testbench/tb.json` — `claim`,
   `tie_code_deviation`, `tie_conv_period_ns` — **unchanged** (no relaxation;
-  listed so the record is explicit that it moves none of them). Its `Note`
+  listed so the record is explicit that it moves none of them). Its `claim`
+  string and the `tie_conv_period_ns` description still say "drdy exactly 16
+  clocks apart", and the November 25 record copied the `claim` verbatim; the
+  measurement is the five-interval mean, so Part B must reword both strings
+  as well as the note. Its `Note`
   text still carries DR-0029's superseded "~1e-7 V … the solver's own noise
   floor" characterisation. The November 25 record inherited that note from
   the manifest. Its run measured code and cadence only. The high-precision
   comparator differential comes from the historical #332 probe (Context
   above). The #363 Part B note must attribute the differential to that probe
   and distinguish the five-interval mean from DR-0008's per-conversion
-  requirement before the manifest is used for another evidence record.
+  requirement before the manifest is used for another evidence record. The
+  Part B check covers the `claim` string, the `tie_conv_period_ns`
+  description and the note together.
 - `design/sar-logic/rtl/README.md` (the `#322` and `#303 (continued)` entries
   of *Verification performed*) — **unchanged**, same gating (#363 Part B;
   Part A merged in PR #374).
