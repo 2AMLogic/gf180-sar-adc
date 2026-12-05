@@ -117,10 +117,10 @@ from flow_env import (  # noqa: E402  (import follows the sys.path setup above)
     REPORTS_DIR,
     TOP,
     git,
-    git_status_porcelain,
     klt_version,
     record_id,
     run_klt_json,
+    working_tree_dirty,
 )
 
 RTL_SOURCE = REPO_ROOT / "design" / "sar-logic" / "rtl" / "sar_ctrl.v"
@@ -163,19 +163,10 @@ def _liberty_path(pdk: Pdk, cell_library: str, corner: str) -> Path:
 #: This script's own output tree -- excluded from the "dirty working tree"
 #: check the same way `gf180-tmds-tx`'s `synth.working_tree_dirty` excludes
 #: its own `flow/<top>/` output, so a clean re-run of *this* script does not
-#: report itself as evidence of an unclean checkout.
-_OWN_OUTPUT_PREFIX = "design/sar-logic/flow/sar_ctrl/"
-
-
-def working_tree_dirty() -> bool:
-    status = git_status_porcelain(REPO_ROOT)
-    for line in status.splitlines():
-        path = line[3:].strip().strip('"')
-        if " -> " in path:
-            path = path.split(" -> ", 1)[1]
-        if path and not path.startswith(_OWN_OUTPUT_PREFIX):
-            return True
-    return False
+#: report itself as evidence of an unclean checkout. The check itself is the
+#: shared `flow_env.working_tree_dirty` (issue #1287), as in the sibling
+#: drivers.
+OWN_OUTPUT_PREFIXES = ("design/sar-logic/flow/sar_ctrl/",)
 
 
 def yosys_version() -> str:
@@ -464,7 +455,7 @@ def synthesize_one(
                 synth_resp=synth_resp,
                 counts=counts,
                 equiv_resp=equiv_resp,
-                dirty=working_tree_dirty(),
+                dirty=working_tree_dirty(REPO_ROOT, OWN_OUTPUT_PREFIXES),
                 netlist_rel=str(netlist_path.relative_to(REPO_ROOT)),
                 ys_rel=str(ys_path.relative_to(REPO_ROOT)),
                 synth_req_rel=str(synth_req_path.relative_to(REPO_ROOT)),
