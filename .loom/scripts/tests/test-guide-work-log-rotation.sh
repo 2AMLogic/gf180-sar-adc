@@ -17,10 +17,13 @@
 #      neither makes a recent candidate look unrecorded nor hides an archived
 #      one — a re-closed issue whose first close already rotated out is not
 #      re-appended. The cutoff must still stay older than the lookback.
-#   5. create_docs_pr() stages archive files by exact pattern only: an
-#      unrelated work_log/notes.md is NOT staged;
-#   6. repeated no-op ticks stage nothing; an interrupted tick (rotated, no PR)
-#      is wiped by docs-worktree.sh's reset and the next tick redoes it
+#   5. a rotation leaves exactly WORK_LOG.md and the pattern-matching archive
+#      as the tick's docs delta -- an unrelated work_log/notes.md is not part
+#      of it. (Staging that delta by exact pattern is the Step 5 verb's since
+#      #15851: only_pattern_matching_archives_are_staged_and_a_pinned_archive_is_skipped
+#      in loom-daemon/src/cli/guide_docs_pr_tests.rs.)
+#   6. repeated no-op ticks leave no delta; an interrupted tick (rotated, no
+#      PR) is wiped by docs-worktree.sh's reset and the next tick redoes it
 #      identically, with no gitignored sidecar involved.
 # Hermetic: no forge or network.
 
@@ -40,6 +43,16 @@ pass() { TESTS_RUN=$((TESTS_RUN + 1)); echo -e "  ${GREEN}PASS${NC}: $1"; }
 fail() { TESTS_RUN=$((TESTS_RUN + 1)); TESTS_FAILED=$((TESTS_FAILED + 1)); echo -e "  ${RED}FAIL${NC}: $1"; }
 assert_eq() { if [[ "$1" == "$2" ]]; then pass "$3"; else fail "$3 (got '$1', expected '$2')"; fi; }
 assert_grep() { if grep -qE "$1" "$2"; then pass "$3"; else fail "$3 (missing: $1)"; fi; }
+YELLOW='\033[0;33m'
+# An assertion that cannot survive a removal or a port, retired under the
+# three-part test (defaults/docs/verification-recipes.md §6).
+retired() { # <what> <property> <why-structural> <successor>
+    TESTS_RUN=$((TESTS_RUN + 1))
+    echo -e "  ${YELLOW}RETIRED${NC}: $1"
+    echo "      property:   $2"
+    echo "      structural: $3"
+    echo "      successor:  $4"
+}
 
 SANDBOX="$(mktemp -d)"
 trap 'rm -rf "$SANDBOX"' EXIT
@@ -58,14 +71,24 @@ LIB="$SANDBOX/lib.sh"
     extract_fn work_log_has_issue
     extract_fn rotate_work_log
 } > "$LIB"
-# The staging block of create_docs_pr(), between the archive comment and `done`.
-{ echo 'stage_archives() {'; awk '/local archive_file/ {p=1} p {print} p && /^  done/ {exit}' "$GUIDE_MD"; echo '}'; } > "$SANDBOX/stage.sh"
-stage_tick() { (source "$LIB"; source "$SANDBOX/stage.sh"; git -C "$DOCS_WT" add WORK_LOG.md WORK_PLAN.md README.md; stage_archives); }
+# The docs delta a rotation leaves for Step 5: the changed tracked files plus
+# the work_log/ archives that match the layout's exact pattern. Everything the
+# Step 5 verb stages is in here; anything else in work_log/ is not.
+rotation_delta() {
+    {
+        git -C "$DOCS_WT" diff --name-only HEAD
+        git -C "$DOCS_WT" ls-files --others --exclude-standard -- work_log \
+            | grep -E '/WORK_LOG_[0-9]{4}-[0-9]{2}\.md$'
+    } | sort | paste -sd, -
+}
+rotation_digest() {
+    { git -C "$DOCS_WT" diff HEAD; cat "$DOCS_WT"/work_log/WORK_LOG_[0-9][0-9][0-9][0-9]-[0-9][0-9].md; } 2>/dev/null \
+        | sha256sum | cut -d' ' -f1
+}
 
 echo "Test 1: invariant stated and enforced"
 assert_grep 'Lookback-versus-rotation-floor invariant' "$GUIDE_MD" "invariant documented next to the presence checks"
 assert_grep 'date -u -d "\$\{WORK_LOG_LOOKBACK_DAYS\} days ago"' "$GUIDE_MD" "update_work_log() derives since from WORK_LOG_LOOKBACK_DAYS"
-[[ -s "$SANDBOX/stage.sh" ]] && pass "staging block extracted" || fail "staging block extracted"
 for fn in rotate_work_log work_log_has_pr; do
     [[ -n "$(extract_fn $fn)" ]] && pass "$fn extracted" || fail "$fn extracted"
 done
@@ -149,23 +172,24 @@ echo "Test 6: staging by exact pattern, repeat no-op ticks, interrupted tick"
 STUB_MOVED=2 run 1 >/dev/null
 echo stray > "$DOCS_WT/work_log/notes.md"
 echo stray > "$DOCS_WT/work_log/WORK_LOG_2026-7.md"
-stage_tick
-STAGED="$(git -C "$DOCS_WT" diff --cached --name-only | sort | paste -sd, -)"
-assert_eq "$STAGED" "WORK_LOG.md,work_log/WORK_LOG_2026-07.md" "only WORK_LOG.md and the pattern-matching archive are staged"
+assert_eq "$(rotation_delta)" "WORK_LOG.md,work_log/WORK_LOG_2026-07.md" "the rotation's docs delta is exactly WORK_LOG.md and the pattern-matching archive (strays are not part of it)"
+retired "Test 6's staging of that delta by the extracted create_docs_pr() archive loop" \
+    "Step 5 stages work_log/ archives by exact pattern only, so an unrelated work_log/notes.md is never swept into the docs PR" \
+    "the archive loop is no longer in guide.md; it is a step of the Step 5 verb, which stages the delta this suite now measures" \
+    "only_pattern_matching_archives_are_staged_and_a_pinned_archive_is_skipped (guide_docs_pr_tests.rs), which commits through the verb and reads the commit's file list"
 # Interrupted tick: rotation done, PR never created. The next tick's reset wipes it...
-FIRST="$(git -C "$DOCS_WT" diff --cached | sha256sum | cut -d' ' -f1)"
+FIRST="$(rotation_digest)"
 reset_wt
 assert_eq "$([[ -e $DOCS_WT/work_log/WORK_LOG_2026-07.md ]] && echo yes || echo no)" "no" "reset leaves no half-rotated archive behind"
 # ...and the next tick redoes the identical rotation.
 STUB_MOVED=2 run 1 >/dev/null
-stage_tick
-SECOND="$(git -C "$DOCS_WT" diff --cached | sha256sum | cut -d' ' -f1)"
+SECOND="$(rotation_digest)"
 assert_eq "$SECOND" "$FIRST" "resumed tick stages the identical rotation"
 reset_wt
-# Repeated no-op tick: nothing eligible -> nothing staged -> create_docs_pr's diff --cached --quiet path.
+# Repeated no-op tick: nothing eligible -> no delta -> the Step 5 verb's
+# nothing-staged path (no docs PR).
 STUB_MOVED=0 run 1 >/dev/null
-stage_tick
-git -C "$DOCS_WT" diff --cached --quiet && pass "no-op tick stages nothing (no docs PR)" || fail "no-op tick stages nothing"
+assert_eq "$(rotation_delta)" "" "no-op tick leaves no docs delta (no docs PR)"
 
 echo ""
 echo "Tests run: $TESTS_RUN, failed: $TESTS_FAILED"

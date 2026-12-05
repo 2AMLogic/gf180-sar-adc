@@ -12,7 +12,8 @@
 # The fix is a jq exclusion applied BEFORE `new_prs` is computed, matching either
 # the `docs/guide-update` head-branch prefix (the branch docs-worktree.sh creates,
 # and the same prefix Step 1's open-docs-PR guard searches on) or the exact title
-# `create_docs_pr` passes to `gh pr create`.
+# `create_docs_pr` passed to `gh pr create`; since #15851 the title
+# `loom-daemon guide create-docs-pr` gives the docs PR.
 #
 # Verifies that:
 #   1. guide.md still defines the single-line GUIDE_DOCS_PR_EXCLUDE expression

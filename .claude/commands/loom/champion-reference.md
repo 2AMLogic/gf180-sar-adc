@@ -555,7 +555,21 @@ monotonically-growing held-PR backlog documented in #6848.
 contents at the PR head SHA) holds any file that carries a privilege and
 covers any file that does not, whatever it is called. `forbiddenDiffPatterns`
 still catches a PR that adds a privilege. Example list for `ci-steps`:
-`["secrets\\.(?!GITHUB_TOKEN\\b)", "secrets:\\s*inherit", "^\\s*environment:", ":\\s*write\\b", "write-all", "id-token", "pull_request_target", "workflow_run", "^\\s*release:", "types:.*released", "wrangler\\s+deploy", "npm\\s+publish", "gh\\s+release"]`.
+`["secrets\\.(?!GITHUB_TOKEN\\b)", "secrets:\\s*inherit", "^\\s*environment:", ":\\s*write\\b", "write-all", "id-token", "pull_request_target", "\\bworkflow_run\\b", "^\\s*release:", "types:.*released", "wrangler\\s+deploy", "npm\\s+publish", "gh\\s+release"]`.
+The `workflow_run` entry is word-bounded (#16412): the privileged thing is
+the `workflow_run` *event*, not the Actions API's plural `.workflow_runs[]`
+response field, which a read-only job may list under `actions: read`. A bare
+`workflow_run` regex matches that field and produced the six kicad-tools holds
+in #16412, each on one untouched jq line. JSON doubles the backslash; in the
+shell array it is `'\bworkflow_run\b'`. **Where the default matcher is supplied**:
+the built-in CI-workflow check uses `PRIVILEGED_CONTENT_PATTERNS` from
+`defaults/.claude/commands/loom/champion-pr-merge.md`.
+`./.loom/scripts/resync-installed.sh` updates that check in the installed
+`.claude/commands/loom/`. A standing-authorization class uses the example
+regexes only if its configuration supplies them in `privilegedContentPatterns`.
+An omitted or empty list supplies no regexes. A repository that copied the
+bare `workflow_run` pattern must update its own configuration to use the
+word-bounded pattern.
 For a class that covers only GitHub workflow YAML, set `"checkWorkflowWriteAll": true`
 to check `write-all` at workflow and job scope instead of matching that text
 in a test name or command. Keep exactly one literal `write-all` pattern as

@@ -275,7 +275,7 @@ Root cause verification (for process/behavior issues):
 Local verification:
 - [ ] Fast-tier pre-flight passes (`loom-daemon preflight --issue N`); CI runs the suite
 - [ ] Formatter + linter run on changed files (see "Format and Lint Changed Files" below) — a format-only CI failure is a guaranteed Judge rejection
-- [ ] No `Signed-off-by:` trailer on any commit; if a `dco`/`sign-off` check is required, PR is labelled `loom:operator` with the replacement-needed comment (see "DCO sign-off" above)
+- [ ] Agent-authored commits carry no `Signed-off-by:` trailer. Follow the "DCO sign-off" outcome before handoff, pausing on a command error.
 - [ ] Relevant tests pass
 - [ ] In the Loom source repository, does the diff add or move a direct forge caller? Rebase onto the landing base; no `defaults/forge/manifest.toml` there = no inventory command. Else declare it under its `[[operation.callers]]` (`defaults/forge/README.md`; a move must drop the old path, which no command flags), then run `loom-daemon forge-inventory validate --manifest-dir defaults/forge` and `gate --manifest-dir defaults/forge --baseline defaults/forge/call-bypass-baseline.toml` (bare forms read the binary's embedded copy). Nonzero blocks review, even if pre-existing: fix, rerun; never add baseline debt or weaken the gate.
 - [ ] Each criterion has explicit verification
@@ -586,17 +586,11 @@ These patterns are **WRONG** — sweep phase validation will reject PRs with tit
 `--signoff` / `-s` and do not write a `Signed-off-by:` trailer; a human certifies
 origin, an agent cannot.
 
-If a required status check name matches `dco` or `sign-?off` (check
-`gh api repos/{owner}/{repo}/branches/<base>/protection/required_status_checks`
-or the ruleset; `CONTRIBUTING.md` / a `DCO` file is a hint to look), then after
-`create-pr.sh` opens the PR, **before any Judge or Doctor pass**:
-
-```bash
-gh pr edit <PR> --add-label "loom:operator"
-./.loom/scripts/post-comment.sh <PR> --body "DCO required: agent-authored commits carry no sign-off (operator ruling 2026-10-25, #13089). An operator-signed replacement PR is needed."
-```
-
-See `defaults/docs/commit-signoff.md`.
+After `create-pr.sh` opens the PR, run the command in
+`.loom/docs/commit-signoff.md` before handing the PR to Judge or Doctor.
+On `DCO_GATE=operator`, apply the guide's operator handoff. On
+`DCO_GATE=proceed`, continue (this includes Gitea). On error, pause the handoff
+and retry or report the error.
 
 ---
 
@@ -832,7 +826,7 @@ When creating a PR, verify:
 6. It compiles (pre-flight) and targeted tests pass — **including the formatter/linter on changed files** (see "Format and Lint Changed Files" above); a format-only failure is a guaranteed Judge rejection. CI runs the rest
 7. PR description includes verification table for each criterion
 8. Tests added/updated as needed
-9. If a `dco`/`sign-off` check is required, the PR is labelled `loom:operator` with a replacement-needed comment; no commit carries an agent `Signed-off-by:` (see "DCO sign-off")
+9. Follow the "DCO sign-off" outcome before handoff, pausing on a command error. Verify that no commit carries an agent `Signed-off-by:` trailer.
 10. `## Test Plan` includes a `TDD:` line for any diff touching executing code (see "Test-First Discipline" above) — omit only for docs/config/ADR-only changes
 11. `## Rollout check` section present if the PR is a host-move PR (see "Rollout check" above)
 12. **Synced with latest `origin/main` immediately before push** — "Pre-Push Rebase: Sync with `origin/main`" below

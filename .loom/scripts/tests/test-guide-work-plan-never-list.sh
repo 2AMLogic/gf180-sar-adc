@@ -4,8 +4,8 @@
 # Guide's docs-maintenance phase has exactly one writer for WORK_PLAN.md's
 # plan-body region (`update_work_plan()` -> `render_plan_body()` ->
 # `guide work-plan-splice`) and exactly one composer for the docs-PR body
-# (`create_docs_pr()`, which renders the machine-recorded `WORK_PLAN check:`
-# receipt line). Before #16436 the prompt described that path but never said
+# (`loom-daemon guide create-docs-pr`, which renders the machine-recorded
+# `WORK_PLAN check:` receipt line). Before #16436 the prompt described that path but never said
 # its pieces were off-limits to hand use, and two ticks took the shortcut: on
 # 2026-11-28 a tick hand-wrote the region and piped it into
 # `loom-daemon guide work-plan-splice` itself, then opened the docs PR with a
@@ -22,9 +22,9 @@
 #   1. Step 3 states that `guide work-plan-splice` is internal to
 #      `update_work_plan()` and fed only by `render_plan_body()` output, never
 #      a hand-written region;
-#   2. Step 5 states that the docs-PR body is composed by `create_docs_pr()`
-#      only, that the `WORK_PLAN check:` line is never hand-typed, and that
-#      with no machine receipt the only permitted text is the function's own
+#   2. Step 5 states that only `loom-daemon guide create-docs-pr` composes
+#      the docs-PR body, that the `WORK_PLAN check:` line is never hand-typed, and that
+#      with no machine receipt the only permitted text is the verb's own
 #      `NOT RUN` fallback;
 #   3. the "Important constraints" list carries ONE never-list bullet that
 #      names both;
@@ -117,17 +117,17 @@ check_surface() { # label path
     has "$step3" 'never a hand-written region' \
         "$label: Step 3 forbids a hand-written region as the verb's input"
 
-    # 2. Step 5: the body is create_docs_pr()'s, and the check line is never typed.
+    # 2. Step 5: the body is the verb's, and the check line is never typed.
     has "$step5" 'Never-list (#16436)' \
         "$label: Step 5 carries the never-list"
-    has "$step5" 'the docs-PR body is composed by `create_docs_pr()` only' \
-        "$label: Step 5 names create_docs_pr() as the only composer of the docs-PR body"
+    has "$step5" 'Only `loom-daemon guide create-docs-pr` composes the docs-PR body' \
+        "$label: Step 5 names the verb as the only composer of the docs-PR body"
     has "$step5" 'hand-run `gh pr create`' \
         "$label: Step 5 forbids a hand-run gh pr create"
     has "$step5" 'The `WORK_PLAN check:` line is never hand-typed' \
         "$label: Step 5 forbids hand-typing the WORK_PLAN check line"
-    has "$step5" "the only permitted text is the function's own \`NOT RUN\` fallback" \
-        "$label: Step 5 names the function's own NOT RUN fallback as the only no-receipt text"
+    has "$step5" "the only permitted text is the verb's own \`NOT RUN\` fallback" \
+        "$label: Step 5 names the verb's own NOT RUN fallback as the only no-receipt text"
 
     # 3. Important constraints: one never-list bullet naming both.
     [[ -n "$bullet" ]] && pass "$label: Important constraints carries a never-list bullet" \

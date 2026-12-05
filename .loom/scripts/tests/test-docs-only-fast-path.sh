@@ -24,8 +24,9 @@
 #      allowlist and both independently re-derive the file list via the
 #      paginated files API (never `gh pr view --json files`, and never by
 #      trusting a marker/label).
-#   4. Guide's create_docs_pr() emits the informational marker but the
-#      shipped Judge/Champion markdown never gates eligibility on it.
+#   4. Guide's docs-PR body (the Step 5 verb's template since #15851) emits
+#      the informational marker but the shipped Judge/Champion markdown
+#      never gates eligibility on it.
 #
 # Usage:
 #   ./.loom/scripts/tests/test-docs-only-fast-path.sh
@@ -377,67 +378,54 @@ assert_doc_lacks "$CHAMPION_MD" \
     "champion-pr-merge.md never short-circuits eligibility on a grep for the marker alone"
 
 echo
-echo "--- Doc pins: guide.md's create_docs_pr() marker is informational only ---"
-
-assert_doc_contains "$GUIDE_MD" \
-    "<!-- loom:docs-only-fast-path -->" \
-    "guide.md's create_docs_pr() emits the informational fast-path marker"
-
-assert_doc_contains "$GUIDE_MD" \
-    "Judge and Champion never trust it" \
-    "guide.md documents that the marker is informational, not authoritative"
-
-# Regression guard for #14176: a closing keyword sitting directly before an
-# issue reference in the docs-PR body (`drops closed #286`) makes GitHub
-# parse it as a closing link, so merging a docs-only PR would close an
-# unrelated issue. The heredoc must carry the keyword-safety note, the
-# post-create backstop must read closingIssuesReferences and close the PR
-# when it is non-empty, and the heredoc itself must stay free of
-# closing-keyword adjacency — the note included, since it is posted
-# verbatim (its examples use "<keyword> #N" placeholders instead).
-echo
-echo "--- Doc pins: docs-PR body keyword safety (#14176) ---"
-
-# Mirror of the PROMPT_DIR probe above (#6725): installed layout keeps
-# .agents/skills at the repo root, source-tree layout under defaults/.
-if [[ -d "$SCRIPTS_DIR/../../.claude/commands/loom" ]]; then
-    GUIDE_SKILL_MD="$SCRIPTS_DIR/../../.agents/skills/loom-guide-documents/SKILL.md"
+echo "--- Doc pins: the docs-PR body's fast-path marker is informational only ---"
+# Since #15851 the docs PR body is a string literal in the Step 5 verb
+# (`PR_BODY_TEMPLATE`, loom-daemon/src/cli/guide_docs_pr.rs), not a heredoc
+# in the role prompt, so these pins read that source. An installed consumer
+# repo has no daemon source: there the rendered body is asserted through the
+# real binary by test-guide-work-plan-receipt.sh.
+DOCS_PR_RS="$SCRIPTS_DIR/../../loom-daemon/src/cli/guide_docs_pr.rs"
+if [[ ! -f "$DOCS_PR_RS" ]]; then
+    echo "  SKIP: no loom-daemon source in this layout; the body pins run in the Loom repo" >&2
 else
-    GUIDE_SKILL_MD="$SCRIPTS_DIR/../.agents/skills/loom-guide-documents/SKILL.md"
+    assert_doc_contains "$DOCS_PR_RS" \
+        "<!-- loom:docs-only-fast-path -->" \
+        "the verb's docs-PR body emits the informational fast-path marker"
+
+    assert_doc_contains "$DOCS_PR_RS" \
+        "Judge and Champion never trust it" \
+        "the body documents that the marker is informational, not authoritative"
+
+    # Regression guard for #14176: a closing keyword sitting directly before
+    # an issue reference in the docs-PR body (`drops closed #286`) makes
+    # GitHub parse it as a closing link, so merging a docs-only PR would
+    # close an unrelated issue. The body must carry the keyword-safety note,
+    # the post-create backstop must read closingIssuesReferences and close
+    # the PR when it is non-empty, and the body itself must stay free of
+    # closing-keyword adjacency — the note included, since it is posted
+    # verbatim (its examples use "<keyword> #N" placeholders instead).
+    echo
+    echo "--- Doc pins: docs-PR body keyword safety (#14176) ---"
+
+    assert_doc_contains "$DOCS_PR_RS" \
+        "Keyword safety (#14176)" \
+        "the verb's body template carries the closing-keyword-safety note"
+    assert_doc_contains "$DOCS_PR_RS" \
+        "closingIssuesReferences" \
+        "the verb's post-create backstop reads closingIssuesReferences"
+    if grep -Eq '(close[sd]?|fix(es|ed)?|resolve[sd]?) #[0-9]' "$DOCS_PR_RS"; then
+        fail "the Step 5 verb's source puts a closing keyword next to an issue reference (#14176)"
+    else
+        pass "the Step 5 verb's source is free of closing-keyword adjacency"
+    fi
 fi
 
-heredoc_free_of_closing_keyword() { # file description
-    local region
-    region="$(sed -n "/cat <<'PRBODY'/,/^PRBODY$/p" "$1")"
-    if grep -Eq '(close[sd]?|fix(es|ed)?|resolve[sd]?) #[0-9]' <<<"$region"; then
-        fail "$2 (found closing-keyword adjacency in $1's PRBODY heredoc)"
-    else
-        pass "$2"
-    fi
-}
-
-for f in "$GUIDE_MD" "$GUIDE_SKILL_MD"; do
-    assert_doc_contains "$f" \
-        "Keyword safety (#14176)" \
-        "$(basename "$f") PRBODY heredoc carries the closing-keyword-safety note"
-    assert_doc_contains "$f" \
-        "closingIssuesReferences" \
-        "$(basename "$f") post-create backstop reads closingIssuesReferences"
-    heredoc_free_of_closing_keyword "$f" \
-        "$(basename "$f") PRBODY heredoc is free of closing-keyword adjacency"
-done
-
-# Both shipped mirrors must stay byte-identical across the hunks #14176
-# touches: the PRBODY heredoc (with the note) through the post-create
-# backstop and the lock release that must still run afterward.
-extract_docs_pr_region() {
-    awk '/cat <<'"'"'PRBODY'"'"'/{inregion=1}
-         inregion {print}
-         inregion && /docs-guide-lock\.sh release/{exit}' "$1"
-}
-assert_eq "$(extract_docs_pr_region "$GUIDE_MD")" \
-          "$(extract_docs_pr_region "$GUIDE_SKILL_MD")" \
-          "guide.md and SKILL.md docs-PR hunks stay byte-identical"
+# guide.md and its generated SKILL.md mirror used to be compared byte for
+# byte over the docs-PR hunks, and each mirror's heredoc scanned on its own.
+retired "the docs-PR hunks' byte-identity between guide.md and SKILL.md, and the PRBODY heredoc adjacency scan on each mirror" \
+    "the body Judge and Champion see is the one the role ships, in every surface, and it carries no closing keyword next to a reference" \
+    "the body is no longer in either mirror: it is one string literal in the verb, and SKILL.md is generated from guide.md wholesale" \
+    "the adjacency scan above on the verb's source, the_body_never_puts_a_closing_keyword_before_a_reference on the rendered body (guide_docs_pr_tests.rs), and generate-agent-skills --check in CI for the mirror"
 
 echo
 echo "--- WORK_LOG record gate (#13760): new records verify against the base repository ---"

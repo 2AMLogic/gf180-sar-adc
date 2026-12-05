@@ -33,6 +33,9 @@ outcome vocabulary for each mode is the table in its section. Never invent one.
 When the step held a PR lease, release it with the same word before that line:
 `loom-daemon lease pr release N --role champion --step champion_merge --watch-pid "${LOOM_AGENT_SESSION_PID:-${CLAUDE_PID:-$PPID}}" --outcome <outcome>`
 (#12616: the released lease records it, `outcome=none` if you pass none).
+For a PR outcome of `held`, append `head=<EVALUATED_SHA>` to the final
+`CHAMPION-STEP` line, copying the full SHA pinned in step 1. A push after
+the decision must leave the delay bound to the evaluated commit.
 
 **A `--pr` step that does not merge names its gate (#12715).** On `skipped` and
 `requeued`, add `reason=<gate>` to **both** the `CHAMPION-STEP` line and the

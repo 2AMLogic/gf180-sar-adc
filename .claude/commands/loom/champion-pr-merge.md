@@ -1498,8 +1498,9 @@ to a CI workflow is not red on blast radius *because it is a workflow* when
   YAML comments dropped, matches none of `PRIVILEGED_CONTENT_PATTERNS` (#12988):
   classification is by capability, never by file name, so `ci.yml` with a
   `secrets.CLOUDFLARE_API_TOKEN` deploy step is red for any edit and an offline
-  `claude-bot-deploy-plan.yml` is not. The list is the one #12954's
-  `privilegedContentPatterns` classes use; both tests read it from this block.
+  `claude-bot-deploy-plan.yml` is not. This check uses the list below.
+  Each standing-authorization class reads its regexes from its own
+  `privilegedContentPatterns` configuration (#12954).
   Secret use is classified structurally (#14915), not by line regex: a
   `secrets` context inside an evaluated `${{ … }}` expression other than
   `secrets.GITHUB_TOKEN`, or a `secrets: inherit` key, holds — while an
@@ -1535,7 +1536,7 @@ is red.
 # after `checkWorkflowSecrets: true`.
 PRIVILEGED_CONTENT_PATTERNS=(
   'secrets\.(?!GITHUB_TOKEN\b)' 'secrets:\s*inherit' '^\s*environment:'
-  ':\s*write\b' 'id-token' 'pull_request_target' 'workflow_run'
+  ':\s*write\b' 'id-token' 'pull_request_target' '\bworkflow_run\b'
   '^\s*release:' 'types:.*released' 'wrangler\s+deploy' 'npm\s+publish'
   'gh\s+release'
 )
@@ -1600,7 +1601,7 @@ ci_workflow_blast_eval() {
              or (test("^\\+.*\\bpermissions\\b"; "i") and (test("^\\+\\s*permissions:\\s*(\\{\\s*\\})?\\s*$") | not)))]
     | length' 2>/dev/null) || { WF_BLAST_REASON="workflow lines unparseable"; return 0; }
   [ "$PERM_HIT" = "0" ] || { WF_BLAST_REASON="a workflow line removes or changes permissions beyond a bare 'permissions:' header"; return 0; }
-  for rx in '\bsecrets\b' 'id-token' 'pull_request_target' 'workflow_run' \
+  for rx in '\bsecrets\b' 'id-token' 'pull_request_target' '\bworkflow_run\b' \
     'github\.token' 'github_token'; do
     printf '%s' "$LINES_JSON" | jq -e --arg rx "$rx" 'any(.[]; test($rx; "i"))' >/dev/null 2>&1
     rc=$?
@@ -1677,6 +1678,7 @@ Operator direction (2026-10-20): Champion makes the call itself when the answer 
 1. **Kept-set check, deterministic, no judgment.** If any changed file, or any `previous_filename` on a rename, matches `KEPT_SET_PATTERNS` (hardcoded above, so no config can narrow it), or the file list cannot be read, **stop: hold as today.** No confidence is formed, so a high-confidence misjudgment cannot reach a kept-set path. Unmatched but uncertain also holds (the confidence step below).
 2. **State the confidence** (0-1) that a human would release this PR, from the evidence only: revertability (does `git revert -m 1` undo it), blast radius, Judge review depth (named files, what was run), and cited operator rulings on the same kind of PR (PR or comment links, e.g. a `clear the hold —` comment). A ruling that cannot be linked is not evidence. Name the single axis that was red.
 3. **Compare with the threshold.** `champion.mergeRisk.selfReleaseConfidence`, a number in (0, 1], absent = 0.9, read below. At or above it: self-release. Below it, or when the key is `1.0`: hold exactly as today.
+4. **Validate the record before passing (#16697).** A complete record is a prerequisite: the block (and Step 2's final comment body) must carry `<!-- champion:merge-risk-self-release -->` on its own line plus `- **Confidence**: <0-1> (threshold <0-1>)` matching `calibration.rs::parse_confidence`, with the score clearing the recorded threshold (`self_release_record_valid`). Otherwise treat it as a hold (post nothing, merge nothing). Do not post a standalone self-release marker from any other path.
 
 ```bash
 PR_NUMBER=<number>
@@ -1698,6 +1700,11 @@ self_release_clears() {
   local t
   t=$(self_release_threshold)
   awk -v t="$t" -v c="$1" 'BEGIN { exit !(t < 1 && c ~ /^[0-9]*\.?[0-9]+$/ && c + 0 >= t + 0 && c + 0 <= 1) }'
+}
+
+# Check the decision block with the same writer rule Step 2 applies to the full comment.
+self_release_record_valid() {
+  jq -Rse -L ./.loom/scripts/lib 'include "champion-self-release-record"; release_record | complete' <<<"$1" >/dev/null
 }
 
 # Exit 0 (= HOLD) on any kept-set hit, an unreadable list or an empty one.
@@ -1725,30 +1732,38 @@ elif [ "$OPEN_CONDITION" = true ]; then
 else
   SELF_CONF=<0-1, stated from the evidence above>
   if self_release_clears "$SELF_CONF"; then
-    SELF_RELEASE=true
     SELF_AXIS="<the axis that was red>"
     SELF_EVIDENCE="<revertability; blast radius; Judge review depth; cited rulings as links>"
-    # Held PR: un-stick it for this pass; the reversal block names the release.
-    if [ "$PRIOR_HOLD" = true ] && [ -z "$RELEASE_REASON" ]; then
-      RELEASE_REASON="Champion self-release (confidence $SELF_CONF >= $(self_release_threshold))"
-      MERGE_BLOCKED_BY_HOLD=false
-      HOLD_REVERSAL_BLOCK="<!-- champion:merge-risk-hold-cleared -->
+    SELF_THR=$(self_release_threshold)
+    SELF_RELEASE_BLOCK="<!-- champion:merge-risk-self-release -->
+**Champion self-release** (head $(jq -r '.headRefOid' <<<"$PR_JSON")):
+
+- **Axis**: $SELF_AXIS
+- **Confidence**: $SELF_CONF (threshold $SELF_THR)
+- **Evidence**: $SELF_EVIDENCE
+"
+    if self_release_record_valid "$SELF_RELEASE_BLOCK"; then
+      SELF_RELEASE=true
+      # Held PR: un-stick it for this pass; the reversal block names the release.
+      if [ "$PRIOR_HOLD" = true ] && [ -z "$RELEASE_REASON" ]; then
+        RELEASE_REASON="Champion self-release (confidence $SELF_CONF >= $SELF_THR)"
+        MERGE_BLOCKED_BY_HOLD=false
+        HOLD_REVERSAL_BLOCK="<!-- champion:merge-risk-hold-cleared -->
 **Reversing a prior merge-risk hold** (held $HOLD_AT):
 
 - **What released it**: $RELEASE_REASON
 - **Axis that flipped**: $SELF_AXIS: <the concrete, falsifiable reason it is now clear>
 - **Original hold concern**: <QUOTE_THE_AXIS_AND_CONCERN_FROM_THE_HOLD_COMMENT>
 "
+      fi
+      loom-daemon park-record decision --pr "$PR_NUMBER" --outcome self-release --confidence "$SELF_CONF" >/dev/null 2>&1 || true
+      # PASS the `merge-risk` criterion and continue to `critical-files`. Step 2 posts the block(s) below.
+    else
+      SELF_RELEASE=false
+      SELF_RELEASE_BLOCK=""
+      loom-daemon park-record decision --pr "$PR_NUMBER" --outcome hold >/dev/null 2>&1 || true
+      : # incomplete self-release record (#16697): hold as today, never post marker
     fi
-    SELF_RELEASE_BLOCK="<!-- champion:merge-risk-self-release -->
-**Champion self-release** (head $(jq -r '.headRefOid' <<<"$PR_JSON")):
-
-- **Axis**: $SELF_AXIS
-- **Confidence**: $SELF_CONF (threshold $(self_release_threshold))
-- **Evidence**: $SELF_EVIDENCE
-"
-    loom-daemon park-record decision --pr "$PR_NUMBER" --outcome self-release --confidence "$SELF_CONF" >/dev/null 2>&1 || true
-    # PASS the `merge-risk` criterion and continue to `critical-files`. Step 2 posts the block(s) below.
   else
     loom-daemon park-record decision --pr "$PR_NUMBER" --outcome hold --confidence "$SELF_CONF" >/dev/null 2>&1 || true
     : # below threshold or disabled: hold as today
@@ -1760,6 +1775,7 @@ fi
 
 - **A high confidence never overrides the kept set**, because step 1 runs first and ends the attempt. A kept-set PR is never self-released at any confidence, including `1.0`.
 - **`champion.mergeRisk.selfReleaseConfidence=1.0` never self-releases.** `self_release_clears` returns false for any threshold of 1.0.
+- **A complete record is a prerequisite (#16697).** `<!-- champion:merge-risk-self-release -->` is posted only through Step 2's pre-merge comment when `SELF_RELEASE=true` and the shared record check accepts the final comment body (standalone marker plus `- **Confidence**: <0-1> (threshold <0-1>)` clearing its threshold). Without that record, hold instead of posting or merging; never post a standalone marker from any other path.
 - **Nothing is carried over.** The confidence is formed on this pass against this head SHA; a self-release comment on an earlier head is never read as a release (the sticky precheck does not look for it), so a push after a self-release gets a fresh decision. The comment is an audit record of a decision made in the same pass as the merge, in the same comment as the reversal block, so it creates no new trusted-marker input (`comment-trust.md`).
 - **Not the shadow score.** The confidence is not the #8545 pre-score, which never changes a verdict ([`champion-merge-risk-shadow.md`](champion-merge-risk-shadow.md)).
 - **Telemetry on every decision.** The `park-record decision` calls above (and the `pass` call in the all-green row of the decision rule: `--outcome pass --confidence 1`) export the outcome and confidence as `hold.transition` records (`loom.hold.confidence_pct`), so calibration can be checked against later reverts and operator overrides. Best-effort: a failed call changes nothing. The 7-day revert comparison is `loom-daemon champion-hold self-release-calibration` (#12952).
@@ -3068,12 +3084,70 @@ echo "Merge-risk holds: $HELD_COUNT open PR(s) — $HELD_CONFLICTING conflicting
 # a LATEST `ratification-release-respected` marker (the one hold kind whose
 # design is "only a human releases this, then merges by hand"); a ratification
 # hold whose last family marker is `-cleared` was auto-cleared, not listed.
+# #16698: enumerate open `loom:pr` candidates via bounded, paginated REST pages
+# (filtering ordinary issues and blocked/operator/frozen PRs before reading any
+# comments), then read each surviving PR's trusted comments across all comment
+# pages via `loom-daemon forge trusted-comments --fetch N`. Replaces the bulk
+# GraphQL `pr list --json number,comments` query (HTTP 502 on 152+ PRs) and
+# evaluates release markers chronologically on trusted comments only. Any
+# failed candidate or comment page discards the partial list and raises
+# HELD_STRUCTURAL_UNAVAILABLE (#14011).
 RELEASED=""
-if ! RELEASED=$("$GH_READ" pr list --label "loom:pr" --search "-label:loom:blocked -label:loom:operator -label:loom:frozen" --state open --limit 500 --json number,comments \
-  --jq '"<!-- champion:critical-file-hold" as $cf | [.[] | select(any(.comments[].body; startswith("<!-- champion:merge-risk-hold -->")) or ([.comments[].body | select(startswith($cf))] | last // "" | startswith($cf + " -->")) or ([.comments[].body | select(startswith("<!-- champion:ratification-hold") or startswith("<!-- champion:ratification-release-respected"))] | last // "" | startswith("<!-- champion:ratification-release-respected -->")))
-    | "#\(.number)"] | join(" ")'); then
-  HELD_STRUCTURAL_UNAVAILABLE=1   # the released read stalled too (#14011) — "none" below may be an artifact, not a fact
-  RELEASED=""   # never echo a failed read's partial stdout
+RELEASED_OK=1
+RELEASED_CANDIDATES=""
+RELEASED_PAGE=1
+while :; do
+  # Count the full REST page for pagination, including loom:frozen PRs.
+  # RELEASED_PAGE_NUMS filters them out before any comment fetch.
+  if ! RELEASED_PAGE_JSON=$("$GH_READ" api "repos/{owner}/{repo}/issues?state=open&labels=loom:pr&per_page=100&page=$RELEASED_PAGE"); then
+    RELEASED_OK=0
+    break
+  fi
+  if ! RELEASED_PAGE_COUNT=$(printf '%s\n' "$RELEASED_PAGE_JSON" | jq -r 'if type == "array" then length else error("expected array") end' 2>/dev/null); then
+    RELEASED_OK=0
+    break
+  fi
+  case "$RELEASED_PAGE_COUNT" in
+    ''|*[!0-9]*) RELEASED_OK=0; break ;;
+  esac
+  if ! RELEASED_PAGE_NUMS=$(printf '%s\n' "$RELEASED_PAGE_JSON" | jq -r '.[] | select(.pull_request != null and (any(.labels[]?.name; . == "loom:blocked" or . == "loom:operator" or . == "loom:frozen") | not)) | .number | select(type == "number" and . == floor)' 2>/dev/null); then
+    RELEASED_OK=0
+    break
+  fi
+  if [ -n "$RELEASED_PAGE_NUMS" ]; then
+    RELEASED_CANDIDATES="${RELEASED_CANDIDATES}${RELEASED_PAGE_NUMS}
+"
+  fi
+  if [ "$RELEASED_PAGE_COUNT" -lt 100 ]; then break; fi
+  RELEASED_PAGE=$((RELEASED_PAGE + 1))
+done
+if [ "$RELEASED_OK" = 1 ]; then
+  RELEASED_CANDIDATES=$(printf '%s' "$RELEASED_CANDIDATES" | awk 'NF && !seen[$0]++')
+  for RELEASED_PR in $RELEASED_CANDIDATES; do
+    if ! RELEASED_COMMENTS=$(loom-daemon forge trusted-comments --fetch "$RELEASED_PR" </dev/null); then
+      RELEASED_OK=0
+      break
+    fi
+    if ! RELEASED_MATCH=$(printf '%s\n' "$RELEASED_COMMENTS" | jq -r '
+      if type != "array" then error("expected array") else
+        [.[].body // ""] | "<!-- champion:critical-file-hold" as $cf |
+        (any(.[]; startswith("<!-- champion:merge-risk-hold -->"))
+          or ([.[] | select(startswith($cf))] | last // "" | startswith($cf + " -->"))
+          or ([.[] | select(startswith("<!-- champion:ratification-hold") or startswith("<!-- champion:ratification-release-respected"))] | last // "" | startswith("<!-- champion:ratification-release-respected -->")))
+      end' 2>/dev/null); then
+      RELEASED_OK=0
+      break
+    fi
+    case "$RELEASED_MATCH" in
+      true)  RELEASED="${RELEASED:+$RELEASED }#$RELEASED_PR" ;;
+      false) ;;
+      *)     RELEASED_OK=0; break ;;
+    esac
+  done
+fi
+if [ "$RELEASED_OK" != 1 ]; then
+  HELD_STRUCTURAL_UNAVAILABLE=1   # a candidate or comment page failed (#14011, #16698) — "none" below may be an artifact, not a fact
+  RELEASED=""   # never echo a failed read's partial list
 fi
 echo "Released holds, not yet merged: ${RELEASED:-none}"
 ```
@@ -3470,6 +3544,13 @@ posts nothing naming an actor. The one durable signal is this comment. Therefore
   `merge-risk`'s sticky-hold precheck), this comment must additionally carry the
   `HOLD_REVERSAL_BLOCK` built there. That block is never suppressed by the
   hold-notice idempotency guard — see "Sticky holds" (#4742).
+- **If the PR cleared `merge-risk` via self-release** (`SELF_RELEASE=true`,
+  #12950/#16697), `SELF_RELEASE_BLOCK` must contain the standalone marker and
+  this decision’s score and threshold. Calibration reads the first confidence
+  line in `PRE_MERGE_BODY`, so put the current block before the reversal and
+  verify that the assembled comment reports the same line before posting.
+  A failed check holds the PR before posting or merging. Only a self-release
+  may post a standalone self-release marker.
 
 **Every bullet below is a claim about a specific criterion's result, not
 boilerplate praise — only write it if that criterion's check-loop actually ran
@@ -3536,7 +3617,7 @@ fi
 # held, mandatory when this merge reverses a prior hold (#4742).
 # $SELF_RELEASE_BLOCK (the `merge-risk` criterion's "Self-release", #12950): empty unless
 # Champion cleared the merge-risk judgment on its own confidence.
-./.loom/scripts/post-comment.sh "$PR_NUMBER" --pr --body "$(cat <<EOF
+PRE_MERGE_BODY=$(cat <<EOF
 **Champion Auto-Merge**
 
 This PR meets all safety criteria for automatic merging:
@@ -3550,15 +3631,25 @@ ${RESYNC_BULLET:+$RESYNC_BULLET
 - Updated recently ($HOURS_AGO hours ago)
 - $CI_STATUS
 
-$HOLD_REVERSAL_BLOCK
 ${SELF_RELEASE_BLOCK:-}
+$HOLD_REVERSAL_BLOCK
 **Proceeding with merge...** If this was merged in error, you can revert with:
 \`git revert -m 1 <merge-sha>\`
 
 ---
 *Automated by Champion role*
 EOF
-)" || {
+)
+
+# A quoted prior assessment must never supply the current release record (#16697).
+if ! jq -Rse -L ./.loom/scripts/lib --arg self_release "${SELF_RELEASE:-false}" --arg block "${SELF_RELEASE_BLOCK:-}" \
+    'include "champion-self-release-record"; can_post($self_release; $block)' \
+    <<<"$PRE_MERGE_BODY" >/dev/null; then
+  echo "Self-release record incomplete or unauthorized for #$PR_NUMBER — holding, NOT posting or merging" >&2
+  exit 1
+fi
+
+./.loom/scripts/post-comment.sh "$PR_NUMBER" --pr --body "$PRE_MERGE_BODY" || {
   # Provenance is a precondition, not a courtesy: no comment, no merge.
   # In a batch loop: `continue`. In a single-PR invocation: exit without merging.
   echo "Pre-merge comment failed for #$PR_NUMBER — NOT merging this pass"

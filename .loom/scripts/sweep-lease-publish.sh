@@ -99,7 +99,9 @@
 # `write_lease_comment`'s fail-open contract (#6179) -- the `loom:building`
 # label remains the authoritative claim; a lease only improves the evidence.
 # Fresh Builder admission opts into --require-ownership: an unreadable or
-# unauthenticated prestate refuses publication (exit 2), never claims success.
+# unauthenticated prestate refuses publication (exit 2), never claims success,
+# and so does a published lease that a bounded re-read cannot find in the
+# trusted listing under this sweep's own host, sweep and comment id (#16758).
 #
 # ## Commands
 #
@@ -127,8 +129,10 @@
 #       0  Published, or a live lease for this host+sweep-id already exists.
 #          Proceed.
 #       1  Usage error (bad issue number, unknown flag, bad --ttl-minutes).
-#       2  Publication failed, or strict ownership prestate was unreadable.
-#          Strict Builder admission stops; ordinary callers remain best-effort.
+#       2  Publication failed, strict ownership prestate was unreadable, or
+#          the strict publisher could not find its own claim in the trusted
+#          listing. Strict Builder admission stops; ordinary callers remain
+#          best-effort.
 #       4  A different host holds a fresh lease, or this identity yielded.
 #          Nothing published. Skip this claim; a yielded ID needs a new run.
 #
@@ -155,6 +159,17 @@ unset _lease_lib
 LEASE_MARKER_PREFIX="<!-- loom:lease host="
 YIELD_MARKER_PREFIX="<!-- loom:lease-yield host="
 DEFAULT_TTL_MINUTES="${LOOM_LEASE_TTL_MINUTES:-15}"
+
+# --- Post-publication confirmation (Issue #16758) --------------------------
+# A forge's comment listing can lag an acknowledged write, so the first read
+# after the POST may not yet carry the lease just published. The strict path
+# re-reads a bounded number of times before declaring the claim order
+# indeterminate, with the daemon's own read-back values for this same
+# endpoint (`LEASE_ORDER_OWN_COMMENT_MAX_ATTEMPTS` / `_RETRY_DELAY`, #6816):
+# the lag is typically sub-second, and the uncontested first-read-succeeds
+# case pays no delay at all.
+LEASE_CONFIRM_ATTEMPTS=3
+LEASE_CONFIRM_DELAY_SECONDS=0.3
 
 # --- Opaque host id (Issue #6322, ported from sweep-lease-fence.sh) --------
 # `write_lease_comment` (`loom-daemon/src/sweep_registry/guards.rs`) publishes
@@ -462,6 +477,52 @@ lease_earlier_peer() {
     return 0
 }
 
+# lease_confirm_own_claim <issue> <host> <sweep> <comment-id>
+# Prints the first trusted listing that carries the claim this caller just
+# published -- the lease whose comment id is the POST's return AND whose
+# marker names this (host, sweep) -- for lease_earlier_peer to decide on.
+# That row is what makes a listing usable for ordering: a listing lagging
+# behind this write may lag behind an earlier peer's too, so "no earlier
+# peer" in it proves nothing. Runs in a command substitution, where `set -e`
+# is not in force: every failure is handled here. Exit 1, after a SKIP line
+# on stderr, when no read within the bound carries that row: the claim order
+# is then indeterminate and no identity may be printed.
+lease_confirm_own_claim() {
+    local issue="$1" host="$2" sweep_id="$3" comment_id="$4"
+    local attempt ndjson="" rows row row_body parsed row_host row_sweep read_ok=0 reason
+    for ((attempt = 1; attempt <= LEASE_CONFIRM_ATTEMPTS; attempt++)); do
+        if ndjson="$(lease_read_trusted "$issue" 1)"; then
+            read_ok=1
+            rows="$(jq -c --arg id "$comment_id" 'select((.id | tostring) == $id)' <<< "$ndjson" 2>/dev/null || true)"
+            while IFS= read -r row; do
+                [[ -n "$row" ]] || continue
+                row_body="$(jq -r '.body // empty' <<< "$row" 2>/dev/null || true)"
+                parsed="$(parse_lease_marker_line "${row_body%%$'\n'*}" || true)"
+                [[ -n "$parsed" ]] || continue
+                row_host="${parsed%%$'\t'*}"
+                row_sweep="${parsed#*$'\t'}"
+                if [[ "$row_host" == "$host" && "$row_sweep" == "$sweep_id" ]]; then
+                    printf '%s\n' "$ndjson"
+                    return 0
+                fi
+                # A comment id names one immutable comment: another identity
+                # under it is a contradiction, not a lag to wait out.
+                echo "SKIP: issue #${issue}: comment ${comment_id} carries another identity (host=${row_host} sweep=${row_sweep}), not the lease this sweep published (host=${host} sweep=${sweep_id}). Ownership is indeterminate." >&2
+                return 1
+            done <<< "$rows"
+        fi
+        ((attempt < LEASE_CONFIRM_ATTEMPTS)) || break
+        sleep "$LEASE_CONFIRM_DELAY_SECONDS"
+    done
+    if ((read_ok == 0)); then
+        reason="the trusted listing was unreadable"
+    else
+        reason="no lease carried comment ${comment_id} with host=${host} sweep=${sweep_id}"
+    fi
+    echo "SKIP: issue #${issue}: could not confirm the published lease (comment_id=${comment_id} host=${host} sweep=${sweep_id}) within ${LEASE_CONFIRM_ATTEMPTS} read(s): ${reason}. Ownership is indeterminate." >&2
+    return 1
+}
+
 cmd_publish() {
     local issue="${1:-}"
     shift || true
@@ -717,6 +778,9 @@ cmd_publish() {
     # sweep with an EARLIER forge comment id won, and this caller must not report
     # ownership (the caller would start renewal on a claim it lost). The loser
     # removes its own comment (best effort) so it cannot shadow the winner.
+    # #16758: that search means something only in a listing that carries this
+    # caller's own claim. In one that lags the write it found no earlier peer
+    # and passed every publisher as the winner.
     if ((require_ownership == 1)); then
         if [[ ! "$comment_id" =~ ^[0-9]+$ ]]; then
             echo "SKIP: issue #${issue}: published lease has no readable comment id; claim order unverifiable. Ownership is indeterminate." >&2
@@ -724,8 +788,7 @@ cmd_publish() {
         fi
         local after_ndjson earlier order_ttl_seconds
         order_ttl_seconds="$(awk -v m="$ttl_minutes" 'BEGIN { printf "%d", m * 60 }')"
-        if ! after_ndjson="$(lease_read_trusted "$issue" "$require_ownership")"; then
-            echo "SKIP: issue #${issue}: could not re-read lease comments to verify claim order. Ownership is indeterminate." >&2
+        if ! after_ndjson="$(lease_confirm_own_claim "$issue" "$host" "$sweep_id" "$comment_id")"; then
             exit 2
         fi
         earlier="$(lease_earlier_peer "$after_ndjson" "$comment_id" "$host" "$sweep_id" "${LOOM_LEASE_PUBLISH_NOW:-$(date -u +%s)}" "$order_ttl_seconds")" || earlier=""

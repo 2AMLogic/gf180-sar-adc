@@ -112,6 +112,7 @@ test-create-pr-superseded-issue.sh
 test-create-pr-version-check.sh
 test-critical-file-hold-tick.sh
 test-curator-rightsizing.sh
+test-dco-gate-routing.sh
 test-default-branch.sh
 test-dependency-parse.sh
 test-detect-unlabeled-epics.sh
@@ -136,7 +137,6 @@ test-guard-codex-bridge.sh
 test-guard-hook-schema.sh
 test-guide-docs-pinned-paths.sh
 test-guide-docs-pr-exclude-refresh.sh
-test-guide-docs-pr-race.sh
 test-guide-docs-telemetry.sh
 test-guide-operator-attention-fold.sh
 test-guide-awaiting-revision-park.sh
@@ -147,7 +147,6 @@ test-guide-plan-body-stable-sort.sh
 test-guide-pool-pressure-defer.sh
 # #13892: Guide docs tick runs a repo-provided post-stage hook and stages its
 # printed paths by exact path; any hook failure is fail-closed. Hermetic.
-test-guide-post-stage-hook.sh
 test-guide-superseding-block-merge-state.sh
 test-guide-work-log-rotation.sh
 test-guide-unblock-open-crossrepo.sh
@@ -171,7 +170,6 @@ test-guide-work-plan-never-list.sh
 test-guide-work-plan-operator-hold-exclude.sh
 test-guide-work-plan-provenance.sh
 test-guide-work-plan-ready-open-pr-exclude.sh
-test-guide-work-plan-receipt.sh
 test-guide-work-plan-roadmap-convention.sh
 test-guide-work-plan-stamp.sh
 test-hard-exclusion-labels.sh
