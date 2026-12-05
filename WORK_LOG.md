@@ -8,8 +8,19 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 
 ## Entries
 
+### 2026-12-05
+
+- **Issue #817** (closed): Dedup: synth_sar_ctrl.py reimplements flow_env.working_tree_dirty
+- **PR #1286**: Bump Repo Skills 0.27.4 -> 0.27.8
+- **Issue #1287** (closed): Dedupe synth_sar_ctrl.working_tree_dirty against flow_env
+- **PR #1288**: refactor(flow): use flow_env.working_tree_dirty in synth_sar_ctrl
+- **Issue #1256** (closed): Retire .loom/resync-ignore pins for sync-labels.sh and verdict-staleness-guard.sh (upstream fixed in v0.20.82)
+- **PR #1280**: chore(loom): retire the sync-labels and verdict-staleness-guard resync pins
+
 ### 2026-12-04
 
+- **PR #1285**: fix(sar-logic): quote ngspice warning for wrapped --nodes names
+- **Issue #1283** (closed): Reuse the normalized readout node name when matching ngspice warnings
 - **PR #1282**: fix(sar-logic): derive functional deck header from conversion count
 - **Issue #1281** (closed): Remove the hard-coded exhaustive coverage claim from the shared SAR functional deck header
 - **PR #1274**: feat(sim): prepare the four-profile GF180 exact-tie batch comparison
