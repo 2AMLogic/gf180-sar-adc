@@ -1,7 +1,7 @@
 {
   "name": "sar-logic-timing",
-  "description": "What the synchronous SAR choice buys, measured: how much of the 62.5 ns bit cycle can be spent before the conversion breaks (0 / 40 / 50 ns of comparator-decision delay still correct, 70 ns deliberately wrong as the negative control), and that an exact-tie comparator input cannot stall the conversion -- drdy still arrives every 16 clocks.",
-  "claim": "README.md#target-specification -- Latency/conversion-timing row (deterministic 16-clock conversion) and the per-cycle timing budget in spec/prior-art-survey.md Sec 4.2 that DR-0008 rests on. Substantiates the sync-vs-async row of spec/prior-art-survey.md Sec 4.3: 'a stalled decision corrupts one bit' (synchronous) rather than 'stalls the whole conversion' (asynchronous).",
+  "description": "What the synchronous SAR choice buys, measured: how much of the 62.5 ns bit cycle can be spent before the conversion breaks (0 / 40 / 50 ns of comparator-decision delay still correct, 70 ns deliberately wrong as the negative control), and that an exact-tie comparator input cannot stall the conversion -- drdy's spacing, as the five-interval mean over rising edges 2 to 7 (tie_conv_period_ns/ok_conv_period_ns), still measures 16 clocks = 1000 ns, which is what DR-0008's per-conversion 16-clock requirement predicts.",
+  "claim": "README.md#target-specification -- Latency/conversion-timing row (deterministic 16-clock conversion; its cadence is measured here as the five-interval MEAN over drdy rising edges 2 to 7, tie_conv_period_ns/ok_conv_period_ns) and the per-cycle timing budget in spec/prior-art-survey.md Sec 4.2 that DR-0008 rests on. Substantiates the sync-vs-async row of spec/prior-art-survey.md Sec 4.3: 'a stalled decision corrupts one bit' (synchronous) rather than 'stalls the whole conversion' (asynchronous).",
   "netlist": "tb_sar_logic_timing.spice",
   "nominal_supply_v": 3.3,
   "supply_tolerance": 0.1,
@@ -56,12 +56,12 @@
     "tie_conv_period_ns": {
       "min": 999.9,
       "max": 1000.1,
-      "description": "THE CADENCE CLAIM UNDER THE TIE, which is the actual synchronous-vs-asynchronous difference (spec/prior-art-survey.md Sec 4.3). Even with the comparator deciding a dead tie on every conversion, drdy keeps arriving exactly 16 clocks = 1000 ns apart. A self-timed loop answers this case with a timeout/watchdog because the conversion can otherwise stall; a synchronous one cannot stall by construction, and this is that property measured rather than asserted."
+      "description": "THE CADENCE CLAIM UNDER THE TIE, which is the actual synchronous-vs-asynchronous difference (spec/prior-art-survey.md Sec 4.3). WHAT IS MEASURED: tie_conv_period_ns = (tie_b-tie_a)/5*1e9 is a FIVE-INTERVAL MEAN -- the time from tie_drdy rising edge 2 (RISE=2) to tie_drdy rising edge 7 (RISE=7), divided by the five consecutive conversion periods between them -- and the 999.9..1000.1 ns bound applies to that MEAN, not to each interval on its own. WHAT IT IS EVIDENCE FOR: DR-0008's design requirement is PER CONVERSION -- even with the comparator deciding a dead tie on every conversion, every conversion takes exactly 16 clocks = 1000 ns. A self-timed loop answers this case with a timeout/watchdog because the conversion can otherwise stall; a synchronous one cannot stall by construction, and the mean landing on 1000 ns is that property measured rather than asserted -- though a deviation in one interval that cancels in another would still pass here, so the mean is evidence for the per-conversion requirement, not a per-conversion check."
     },
     "ok_conv_period_ns": {
       "min": 999.9,
       "max": 1000.1,
-      "description": "same cadence on the undisturbed loop, so the tie result above is a controlled comparison rather than a single number."
+      "description": "Same cadence on the undisturbed loop, so the tie result above is a controlled comparison rather than a single number -- and the same FIVE-INTERVAL MEAN: ok_conv_period_ns = (ok_b-ok_a)/5*1e9 is the time from ok_drdy rising edge 2 (RISE=2) to ok_drdy rising edge 7 (RISE=7), divided by the five conversion periods between them, with the 999.9..1000.1 ns bound applying to that mean, not to each interval on its own. As with tie_conv_period_ns above, it is evidence for DR-0008's per-conversion 16-clock requirement, not a per-conversion check."
     },
     "acq_window_ns": {
       "min": 187.3,
