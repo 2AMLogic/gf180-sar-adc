@@ -116,7 +116,7 @@ def measured_vectors(tb: Testbench) -> list[str]:
     "vector not found" error at the far end of a long run.
     """
     vectors: list[str] = []
-    sources = [(line, "analysis line") for line in tb.analyses]
+    sources = [(line, "analysis line") for line in tb.analysis_lines]
     sources += [(expr, "measure expression") for expr in tb.measure.values()]
     for text, what in sources:
         if _OTHER_REF_RE.search(text):
@@ -320,7 +320,7 @@ def compose_deck(tb: Testbench, pdk: Pdk, point: PvtPoint,
         if vectors:
             lines.append("  save " + " ".join(vectors))
     probes = 0
-    for analysis in tb.analyses:
+    for analysis in tb.analysis_lines:
         lines.append(f"  {analysis}")
         if is_tran(analysis):
             probes += 1
@@ -737,7 +737,7 @@ def score_output(
     # right-bounded `meas ... MAX ... FROM=.. TO=<tstop>` yields a number over
     # a truncated transient just as readily as a complete one. The deck's
     # stop-time probe is what shows it (issue #1291).
-    short = transient_shortfall(transient_stops(tb.analyses), parse_stop_times(output))
+    short = transient_shortfall(transient_stops(tb.analysis_lines), parse_stop_times(output))
     if short:
         return PointResult(
             point=point,

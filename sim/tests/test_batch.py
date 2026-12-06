@@ -135,6 +135,11 @@ class ExportabilityTests(unittest.TestCase):
             [".meas tran a MAX v(out) FROM=0.1u", ".meas tran b WHEN v(out)=1.4 RISE=2"],
         )
 
+    def test_grouping_analysis_and_measurements_preserves_the_scalar_export(self):
+        separate = batch.check_exportable(make_tb(self.root, TRAN_MANIFEST))
+        grouped = {**TRAN_MANIFEST, "analyses": ["\n".join(TRAN_MANIFEST["analyses"])]}
+        self.assertEqual(batch.check_exportable(make_tb(self.root, grouped)), separate)
+
     def test_a_measure_that_is_a_meas_name_reads_that_meas_directly(self):
         plan = batch.check_exportable(make_tb(self.root, TRAN_MANIFEST))
         self.assertEqual(plan.value_names["amax"], "a")
@@ -1541,7 +1546,7 @@ class DeckTransportTests(unittest.TestCase):
     # -- stop-time verification (issue #1291) --------------------------- #
 
     TRAN_DECK_MANIFEST = {
-        "analyses": ["tran 5n 1u", "meas tran a MAX v(out) FROM=0.1u TO=1u"],
+        "analyses": ["set autostop\ntran 5n 1u", "meas tran a MAX v(out) FROM=0.1u TO=1u"],
         "measure": {"amax": "a"},
         "klt_decks": True,
     }

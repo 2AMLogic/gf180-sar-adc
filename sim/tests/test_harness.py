@@ -1126,6 +1126,15 @@ class StopTimeTests(unittest.TestCase):
         self.assertEqual(runner.analysis_aborted(SILENTLY_SHORT_NGSPICE_OUTPUT), "",
                          "the abort scan of #341 cannot see this one")
 
+    def test_transient_inside_a_multiline_entry_is_checked(self):
+        tb = self._tb(["set autostop\ntran 5n 1u", "meas tran peak MAX v(out) FROM=0.1u TO=1u"],
+                      {"peak": "peak"})
+        for endpoint, expected in (("4.014e-07", "failed"), ("1.000e-06", "ok")):
+            with self.subTest(endpoint=endpoint):
+                result = self._score(tb, f"h_end_1 = {endpoint}\nm_peak = 1.0\n")
+                self.assertEqual(result.measurements, {"peak": 1.0})
+                self.assertEqual(result.status, expected)
+
     def test_right_bounding_the_max_does_not_make_the_short_run_ok_either(self):
         """`TO=8.5u` on the measurement is not a check on the run: the bounded
         `MAX` still yields a number over the partial window."""

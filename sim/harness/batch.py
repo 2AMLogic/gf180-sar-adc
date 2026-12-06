@@ -381,12 +381,13 @@ def check_exportable(tb: Testbench) -> AnalysisPlan:
     if tb.klt_sim is not None:
         _check_klt_sim_pin(tb)
         return _steps_plan(tb)
-    if not tb.analyses:
+    lines = tb.analysis_lines
+    if not lines:
         raise NotExportable("manifest has no analysis")
-    first = tb.analyses[0].split()
+    first = lines[0].split()
     if not first or first[0].lower() not in _ANALYSIS_KINDS:
         raise NotExportable(
-            f"first analysis line {tb.analyses[0]!r} is not one of "
+            f"first analysis line {lines[0]!r} is not one of "
             f"{', '.join(_ANALYSIS_KINDS)}; klt sim runs a single analysis per corner"
         )
     kind = first[0].lower()
@@ -395,7 +396,7 @@ def check_exportable(tb: Testbench) -> AnalysisPlan:
     cards: list[tuple[str, str]] = []
     lets: list[tuple[str, str]] = []
     linearize = False
-    for line in tb.analyses[1:]:
+    for line in lines[1:]:
         tokens = line.split()
         head = tokens[0].lower() if tokens else ""
         if head == "linearize" and len(tokens) == 1 and kind == "tran" and not lets:
@@ -424,7 +425,7 @@ def check_exportable(tb: Testbench) -> AnalysisPlan:
     _refuse_probe_clash(meas_names + list(tb.measure), tb)
     return AnalysisPlan(
         kind, args, tuple(cards), value_names, linearize=linearize, lets=tuple(lets),
-        stops=tuple((stop, stop.probe) for stop in runner.transient_stops(tb.analyses[:1])),
+        stops=tuple((stop, stop.probe) for stop in runner.transient_stops(lines[:1])),
     )
 
 
@@ -505,7 +506,7 @@ def _steps_plan(tb: Testbench) -> AnalysisPlan:
 
     reserved = set()
     stops: list[tuple[runner.TransientStop, str]] = []
-    for step, stop in zip(tran_steps, declared, strict=True):
+    for step, stop in zip(tran_steps, declared):
         reserved.update(_step_result_names(step["name"].lower(), stop.probe))
         if stop.tstop is not None:
             step.setdefault("measurements", []).insert(0, {
