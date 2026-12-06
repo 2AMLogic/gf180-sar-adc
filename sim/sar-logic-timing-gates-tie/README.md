@@ -12,19 +12,21 @@ Governing decision record:
 
 - **Evidence rung**: pre-layout gate-level schematic simulation (synthesized
   `gf180mcu_fd_sc_mcu7t5v0` netlist wrapped in SPICE; no place-and-route, no
-  extracted parasitics, no STA). `tie_code_deviation` measures code landing
-  adjacent to mid-scale under a forced exact tie (`max = 1.0 LSB`); it is not
-  a datasheet DNL/INL or no-missing-codes measurement.
+  extracted parasitics, no STA). Under a forced exact tie, a passing
+  `tie_code_deviation` places the scored codes within 1 LSB of 512. Datasheet
+  DNL, INL and missing-code specifications require different measurements.
 - **Governing 45-point grid** (`open_pdks f6eeac7`, `ngspice-47`, deck
   `2a6bfef4…`): [`records/20261117-094722-0185db3.md`](records/20261117-094722-0185db3.md)
-  — **39 of 45** points scored (**39/39 PASS**, 0 FAIL, 6 ERROR: 3 timeouts at
-  900 s including `ss_125c_2.97v`, `ss_27c_3.63v`, `sf_27c_2.97v`; 3 Spot
-  interruptions at `sf_-40c_3.63v`, `sf_27c_3.63v`, `sf_125c_3.63v`).
+  — **39 of 45** points scored (**39/39 PASS**, 0 FAIL, 6 ERROR). Three points
+  timed out at 900 s (`ss_125c_2.97v`, `ss_27c_3.63v`, `sf_27c_2.97v`).
+  One Spot interruption in job `klt-sim-475afca7e317` left three points
+  unscored (`sf_-40c_3.63v`, `sf_27c_3.63v`, `sf_125c_3.63v`).
 - **Supplemental single-corner re-measure** (same deck `2a6bfef4…`,
   `ngspice-47`, `timeout_s = 2400`):
   [`records/20261125-193834-c361768.md`](records/20261125-193834-c361768.md) —
-  `sf_27c_2.97v` completes the full 8.5 µs and **PASSES**
-  (`tie_code_deviation = 0`, five-interval mean `tie_conv_period_ns = 1000.0 ns`).
+  `sf_27c_2.97v` **PASSES** (`tie_code_deviation = 0`, five-interval mean
+  `tie_conv_period_ns = 1000.0 ns`). The corner log timestamps `dev_tie` at
+  the 8.5 µs stop time. [Endpoint evidence and retrieval command](../../spec/decision-records/DR-0033-tie-loop-nonconvergence-coverage-hole.md#single-corner)
   The November grid remains 39/45; full-PVT phrasing is gated on the planned
   2400 s grid re-run (#303) recovering the remaining unmeasured corners
   (`ss_125c_2.97v` first, then `ss_27c_3.63v` and the three `sf` points).
@@ -41,7 +43,7 @@ are never edited in place. All three records above —
 `20260920-020802-2043286`, `20261117-094722-0185db3`, and
 `20261125-193834-c361768` — copied their **Claim** and **Note** fields verbatim
 from [`testbench/tb.json`](testbench/tb.json) prior to #363 Part B's wording
-update. Two statements in those copied fields are superseded by
+update. The following corrections apply to those fields under
 [DR-0033](../../spec/decision-records/DR-0033-tie-loop-nonconvergence-coverage-hole.md):
 
 1. **Cadence wording (`Claim` and `tie_conv_period_ns` description)**: the
@@ -65,10 +67,17 @@ update. Two statements in those copied fields are superseded by
    µA` across `1k,10f` / `1k,100f` / `10k,10f`), inferred to defeat
    `vvdd_gate#branch`'s `reltol·|I| + abstol` convergence test. Record
    `20261125-193834-c361768` itself measured code deviation and cadence only.
+3. **Settled code (`Note` and manifest `tie_code_deviation` description)**.
+   The manifest names 511 and 512. The readout takes the maximum of
+   `abs(v(tie_code)-512)` in the scored windows, so the inclusive 1 LSB bound
+   admits 511, 512 and 513. On November 17, 21 of the 39 passing rows report
+   a maximum deviation of 1. Either 511 or 513 can produce that value. The
+   six historical corners in #337 have separate bit-by-bit decodes showing
+   settled codes of 511 or 512. [Readout expression](testbench/tb_sar_logic_timing_gates_tie.spice) · [Historical decoded samples](investigations/20260921-issue-337-tie-code-deviation-decode-transient.md#evidence-3--instantaneous-vs-settled-all-six-failing-points-plus-a-control)
 
 **Pre-Part-B citation hold (DR-0033 item 6):** no external or buyer-facing
 citation may quote `testbench/tb.json`'s unamended `claim` or
-`tie_conv_period_ns` description, or the verbatim `Claim`/`Note` strings
+measurement descriptions, or the verbatim `Claim`/`Note` strings
 inherited by the three records above, until #363 Part B updates
 `testbench/tb.json` and refreshes this README.
 

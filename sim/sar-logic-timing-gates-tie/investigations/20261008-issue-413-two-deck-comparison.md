@@ -30,6 +30,6 @@ python3 design/sar-logic/flow/probe_cmp_convergence.py sar-logic-timing-gates-ti
 The settled-code readout added a buffered copy of `drdy` and an RC guard
 on the measurement. At the later revision the probe crossed the old abort
 time while the differential still reached the floating-point floor. The
-410 ns stop precedes the cadence measurement. Only the separate November
-run on a third deck measured the full 8.5 µs at this corner.
-[November single-corner result](../records/20261125-193834-c361768.md)
+410 ns stop precedes the cadence measurement. For the separate November
+run on a third deck, ngspice reported `dev_tie` at `8.50000e-06` s, the
+requested stop time. [November single-corner result](../records/20261125-193834-c361768.md) · [Endpoint evidence and retrieval command](../../../spec/decision-records/DR-0033-tie-loop-nonconvergence-coverage-hole.md#single-corner)
