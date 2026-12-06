@@ -312,8 +312,11 @@ Configuration lives in `.loom/config.json` (committed for team sharing): a
 - **Post-Builder quality gate (`buildGate`)** — an optional deterministic check
   that runs after the builder agent exits, before PR creation:
   [`.loom/docs/build-gate.md`](docs/build-gate.md).
-- **Custom roles** — add `.loom/roles/<name>.md` (and optional `<name>.json`)
-  with `You are a specialist in {{workspace}}.` style content.
+- **Custom roles** — add `.loom-project/roles/<name>.md` (and optional
+  `<name>.json`) with `You are a specialist in {{workspace}}.` style content.
+  `.loom-project/` is yours: Loom never rewrites it, and a linked install
+  never replaces it. (`.loom/roles/` also still resolves, for a repo that has
+  not moved its roles yet; `.loom-project/roles/` wins when both have one.)
 - **Branch rulesets & repository settings** — set at install, or re-run from the
   Loom source repo: `./scripts/install/setup-{branch-protection,repository-settings}.sh
   /path/to/repo` (squash-only merges, auto-delete branches, auto-merge).

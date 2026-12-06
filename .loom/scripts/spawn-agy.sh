@@ -248,10 +248,8 @@ fi
 # (`check-runtime-capabilities.sh`, `runtime_admission`), so the policy follows
 # the role's own declaration rather than a second list of role names here.
 # Every other launch — no role, a name that is not a role, a role with no
-# requirements — gets the read-only policy. The manifest is read the way
-# `guard-worktree-paths.sh` and `spawn-claude.sh` read one: next to this
-# script's directory, `.loom/roles/` in an installed tree and
-# `defaults/roles/` in a source checkout. Everything below refuses BEFORE the
+# requirements — gets the read-only policy. Resolve the project manifest first,
+# then the workspace's installed roles and finally this install's roles. Everything below refuses BEFORE the
 # per-launch HOME exists, so a refused launch leaves nothing behind.
 
 # _agy_canonical_role <name> — the role's canonical key on stdout, or status 1
@@ -279,6 +277,14 @@ _agy_role_manifest() {
     if [[ "$lookup" == sweep-lifecycle ]]; then
         lookup=builder
     fi
+    local root path
+    root="$(_agy_workspace_root)"
+    for path in "$root/.loom-project/roles/$lookup.json" "$root/.loom/roles/$lookup.json"; do
+        if [[ -e "$path" || -L "$path" ]]; then
+            printf '%s\n' "$path"
+            return
+        fi
+    done
     printf '%s\n' "$_SCRIPT_DIR/../roles/$lookup.json"
 }
 

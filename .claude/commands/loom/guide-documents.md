@@ -2378,9 +2378,15 @@ spell out inline; none was dropped):
    worktree-relative paths it prints; any failure is fail-closed (diff
    discarded, lock released, no PR).
 4. Nothing staged: prints `No document changes to commit.` and stops.
-5. Pool pressure (#6135, Step 4b): at or above the threshold inside the
+5. Step 3 bypass check (#16079): if the staged diff changes `WORK_PLAN.md`'s
+   `guide:plan-body` region with no `.loom-work-plan-receipt` (or makes a
+   stamp-only edit to the region, matching the #15220 gate), the verb fails
+   closed — exits non-zero, discards the staged diff, releases the lock, and
+   opens no PR — telling you to run Step 3's `update_work_plan()` instead of
+   hand-editing the region.
+6. Pool pressure (#6135, Step 4b): at or above the threshold inside the
    max-defer ceiling, discards the diff, releases the lock and defers.
-6. Verifies write access to the docs worktree's repository, commits
+7. Verifies write access to the docs worktree's repository, commits
    `docs: update WORK_LOG, WORK_PLAN, and README`, re-runs Step 1's
    exact open-docs-PR check (#5615, #7354) — paged through the whole open
    listing and fail-closed, as Step 1's `find_open_docs_pr()` is (#15841,
@@ -2388,10 +2394,10 @@ spell out inline; none was dropped):
    (another fleet host's tick) ends the tick without pushing, and so does a
    listing page that could not be read: an unread page is "unknown", never
    "absent".
-7. Opens the PR titled `docs: Guide document maintenance update` with the
+8. Opens the PR titled `docs: Guide document maintenance update` with the
    `loom:review-requested` label, the template body, the `WORK_PLAN check`
    receipt line and the footer.
-8. Records the doc-maintenance telemetry (#6136), runs the closing-keyword
+9. Records the doc-maintenance telemetry (#6136), runs the closing-keyword
    backstop (#14176), and releases the docs-guide lock.
 
 Every git operation runs against `$DOCS_WT`, inside the verb. The branch

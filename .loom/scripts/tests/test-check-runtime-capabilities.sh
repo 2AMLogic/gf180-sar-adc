@@ -194,6 +194,19 @@ else
     fail "defaults/runtimes/claude.json not found -- cannot verify real fixtures"
 fi
 
+# Default workspace selection honors the same project manifest as daemon admission.
+repo=$(mktemp -d)
+git -C "$repo" init -q
+mkdir -p "$repo"/.loom/{roles,runtimes} "$repo/.loom-project/roles"
+printf '{}\n' > "$repo/.loom/roles/curator.json"
+printf '{"runtimeRequirements":["mcp"]}\n' > "$repo/.loom-project/roles/curator.json"
+printf '{"runtime":"fixture","capabilities":{"mcp":"no"}}\n' > "$repo/.loom/runtimes/fixture.json"
+rc=0
+(cd "$repo" && "$CHECK_SCRIPT" --role curator --runtime fixture) >/dev/null 2>&1 || rc=$?
+assert_eq "$rc" "78" "project role requirements win over the installed role"
+(cd "$repo" && "$CHECK_SCRIPT" --role curator --runtime fixture --dir "$repo/.loom") >/dev/null 2>&1
+assert_eq "$?" "0" "an explicit manifest directory retains precedence"
+
 # --- Test 7: --json machine-readable decision output (#4494) ---
 # The daemon's native admission path compares its unmet-capability SET against
 # this checker's, so the JSON shape (and specifically the `unmet` array) is a

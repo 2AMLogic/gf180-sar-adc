@@ -172,6 +172,14 @@ chmod -x "$WS/.loom/hooks/probe.sh"
 R="$(run_launcher "$WS" PreToolUse probe.sh)"
 assert_eq "rung 3: exports LOOM_PROJECT_ROOT=<consumer root> to the hook" "ROOT=$WS" "$(field "$R" 2)"
 
+mkdir -p "$WS/.loom-project/hooks"
+mv "$WS/.loom/hooks/probe.sh" "$WS/.loom-project/hooks/probe.sh"
+R="$(run_launcher "$WS" PreToolUse probe.sh)"
+assert_eq "project hook run through bash receives the consumer root" "ROOT=$WS" "$(field "$R" 2)"
+chmod +x "$WS/.loom-project/hooks/probe.sh"
+R="$(run_launcher "$WS" PreToolUse probe.sh)"
+assert_eq "executable project hook receives the consumer root" "ROOT=$WS" "$(field "$R" 2)"
+
 # --- rung 4a: machine-level fallback runs when no user-scope entry wires it --
 WS="$(new_workspace ws-machine)"
 MACHINE="$TMPROOT/machine-checkout"
@@ -198,6 +206,76 @@ OUT="$( ( cd "$WS" && env HOME="$WIRED_HOME" LOOM_HOME="$MACHINE" \
 assert_eq "rung 4b: exits 0" "0" "$RC"
 assert_not_contains "rung 4b: does NOT double-fire the hook" "RAN:" "$OUT"
 assert_eq "rung 4b: stands down quietly" "" "$(cat "$TMPROOT/m2.err")"
+
+# --- rung 5b: a consumer-owned hook under .loom-project/hooks/ (#16396) ------
+# `.loom/hooks/` is Loom-managed and becomes a read-only symlink in a linked
+# install, so a repo's OWN hook (a customized guard-readonly-dirs.sh) lives in
+# `.loom-project/hooks/`. With no `.loom/hooks/` copy and nothing at machine
+# level (EMPTY_LOOM_HOME), the launcher must run it from there.
+WS="$(new_workspace ws-project)"
+install_hook "$WS/.loom-project/hooks" guard-readonly-dirs.sh
+R="$(run_launcher "$WS" PreToolUse guard-readonly-dirs.sh)"
+assert_eq "rung 5b (project tier): exits 0" "0" "$(field "$R" 1)"
+assert_contains "rung 5b (project tier): the consumer-owned hook runs" "RAN:guard-readonly-dirs.sh" "$(field "$R" 2)"
+assert_eq "rung 5b (project tier): nothing to report" "" "$(field "$R" 3)"
+
+# … also without its +x bit: it still runs, with the chmod notice rather than
+# the BROKEN GUARD INSTALL report a Loom-owned copy would get.
+install_hook "$WS/.loom-project/hooks" guard-readonly-dirs.sh --noexec
+R="$(run_launcher "$WS" PreToolUse guard-readonly-dirs.sh)"
+assert_contains "rung 5b (project tier): a non-executable consumer hook still runs" "RAN:guard-readonly-dirs.sh" "$(field "$R" 2)"
+assert_contains "rung 5b (project tier): names the chmod repair" "chmod +x" "$(field "$R" 3)"
+assert_not_contains "rung 5b (project tier): the repo's own hook is not a broken LOOM install" "BROKEN GUARD INSTALL" "$(field "$R" 3)"
+
+# … and never in place of a hook Loom ships: with the per-repo copy present, a
+# `.loom-project/hooks/` file of the same name is not consulted at all.
+WS="$(new_workspace ws-project-shadow)"
+install_hook "$WS/.loom/hooks" guard-destructive.sh
+install_hook "$WS/.loom-project/hooks" guard-destructive.sh
+sed -i "s/RAN:/SHADOW:/" "$WS/.loom-project/hooks/guard-destructive.sh"
+R="$(run_launcher "$WS" PreToolUse guard-destructive.sh)"
+assert_contains "rung 5b (project tier): a shipped guard still runs from .loom/hooks/" "RAN:guard-destructive.sh" "$(field "$R" 2)"
+assert_not_contains "rung 5b (project tier): a same-named consumer file never shadows a shipped guard" "SHADOW:" "$(field "$R" 2)"
+
+# … nor over the machine-level copy when the per-repo one is missing.
+WS="$(new_workspace ws-project-shadow-machine)"
+MACHINE="$TMPROOT/machine-checkout-shadow"
+install_hook "$MACHINE/defaults/hooks" guard-destructive.sh
+install_hook "$WS/.loom-project/hooks" guard-destructive.sh
+sed -i "s/RAN:/SHADOW:/" "$WS/.loom-project/hooks/guard-destructive.sh"
+RC=0
+OUT="$( ( cd "$WS" && env HOME="$EMPTY_HOME" LOOM_HOME="$MACHINE" \
+    bash "$WS/.loom/hooks/hook-wiring.sh" PreToolUse guard-destructive.sh ) </dev/null 2>/dev/null )" || RC=$?
+assert_contains "rung 5b (project tier): the machine-level copy outranks a consumer file" "RAN:guard-destructive.sh" "$OUT"
+assert_not_contains "rung 5b (project tier): the consumer file did not run" "SHADOW:" "$OUT"
+
+# The project tier wins for a consumer name even if the legacy copy still runs.
+WS="$(new_workspace ws-project-legacy)"
+install_hook "$WS/.loom/hooks" team-greeting.sh
+install_hook "$WS/.loom-project/hooks" team-greeting.sh
+sed -i "s/RAN:/PROJECT:/" "$WS/.loom-project/hooks/team-greeting.sh"
+R="$(run_launcher "$WS" SessionStart team-greeting.sh)"
+assert_contains "project hook wins over legacy" "PROJECT:team-greeting.sh" "$(field "$R" 2)"
+assert_contains "diagnostic names the shadowed legacy hook" "$WS/.loom/hooks/team-greeting.sh" "$(field "$R" 3)"
+
+# Check every executable script shipped beside the launcher. No shipped name
+# can become a consumer hook merely because the installed copy is missing.
+reserved=(guard-destructive.sh)
+if [[ -f "$REPO_ROOT/defaults/.loom-hook-role-files" ]]; then
+    reserved=()
+    while IFS= read -r shipped; do
+        [[ "$shipped" == hooks/*.sh ]] && reserved+=("${shipped#hooks/}")
+    done < "$REPO_ROOT/defaults/.loom-hook-role-files"
+fi
+for name in "${reserved[@]}"; do
+    WS="$(new_workspace "ws-reserved-$name")"
+    install_hook "$WS/.loom-project/hooks" "$name"
+    # Invoke the launcher from outside the managed directory, including when
+    # the missing shipped name is the launcher itself.
+    mv "$WS/.loom/hooks/hook-wiring.sh" "$WS/launcher"
+    OUT="$(cd "$WS" && env HOME="$EMPTY_HOME" LOOM_HOME="$EMPTY_LOOM_HOME" bash ./launcher PreToolUse "$name" </dev/null 2>/dev/null)"
+    assert_contains "missing shipped $name retains its deny" '"permissionDecision":"deny"' "$OUT"
+done
 
 # --- rung 5: nothing anywhere -> PreToolUse DENIES --------------------------
 WS="$(new_workspace ws-missing)"
@@ -330,6 +408,49 @@ else
     bad "dangling link with special characters: the deny is valid JSON naming the target verbatim" "$(field "$R" 2)"
 fi
 assert_contains "dangling link with special characters: stderr names the target verbatim" "$SPECIAL_TARGET" "$(field "$R" 3)"
+
+# ...and control characters (newline, tab, CR, backspace, formfeed, SOH, ESC,
+# US, trailing newline) in a dangling symlink target or workspace path (#16677):
+# json_escape must encode all U+0001..U+001F so the deny decision is valid JSON.
+CTRL_TARGET=$'/nonexistent/loom/dir\nwith\ttab\rcr\x08bs\x0cff\x01soh\x1besc\x1fus"q\\s\n'
+WS="$TMPROOT/ws-dangling-ctrl"
+mkdir -p "$WS/.loom" "$WS/bin"
+git init -q "$WS"
+cp "$SRC_LAUNCHER" "$WS/bin/hook-wiring.sh"
+ln -s "$CTRL_TARGET" "$WS/.loom/hooks"
+OUT_CTRL="$( cd "$WS" && env -u LOOM_PROJECT_ROOT -u LOOM_GUARD_WIRING_FAILOPEN \
+    HOME="$EMPTY_HOME" LOOM_HOME="$EMPTY_LOOM_HOME" \
+    bash "$WS/bin/hook-wiring.sh" PreToolUse guard-destructive.sh </dev/null 2>"$TMPROOT/ctrl.err" )"
+RC_CTRL=$?
+assert_eq "dangling link with control characters: exits 0" "0" "$RC_CTRL"
+if printf '%s' "$OUT_CTRL" | jq -e '.hookSpecificOutput.permissionDecision == "deny"' >/dev/null 2>&1; then
+    ok "dangling link with control characters: launcher deny is valid JSON"
+else
+    bad "dangling link with control characters: launcher deny is valid JSON" "$OUT_CTRL"
+fi
+REASON_CTRL="$(printf '%s' "$OUT_CTRL" | jq -j '.hookSpecificOutput.permissionDecisionReason' 2>/dev/null; printf .)"
+REASON_CTRL="${REASON_CTRL%.}"
+if [[ "$REASON_CTRL" == *"is a dangling symlink whose target is missing: $CTRL_TARGET"* ]]; then
+    ok "dangling link with control characters: launcher preserves target verbatim in JSON"
+else
+    bad "dangling link with control characters: launcher preserves target verbatim in JSON" "$REASON_CTRL"
+fi
+
+# Rung 6 (missing hook, not dangling) with control characters in LOOM_HOME:
+WS_R6="$TMPROOT/ws-r6-ctrl"
+mkdir -p "$WS_R6/.loom/hooks"
+git init -q "$WS_R6"
+cp "$SRC_LAUNCHER" "$WS_R6/.loom/hooks/hook-wiring.sh"
+CTRL_LOOM_HOME=$'/nonexistent/home\nwith\ttab\x07bel'
+OUT_R6="$( cd "$WS_R6" && env -u LOOM_PROJECT_ROOT -u LOOM_GUARD_WIRING_FAILOPEN \
+    HOME="$EMPTY_HOME" LOOM_HOME="$CTRL_LOOM_HOME" \
+    bash "$WS_R6/.loom/hooks/hook-wiring.sh" PreToolUse guard-destructive.sh </dev/null 2>/dev/null )"
+if printf '%s' "$OUT_R6" | jq -e '.hookSpecificOutput.permissionDecision == "deny"' >/dev/null 2>&1 \
+    && [[ "$(printf '%s' "$OUT_R6" | jq -r '.hookSpecificOutput.permissionDecisionReason')" == *"$CTRL_LOOM_HOME"* ]]; then
+    ok "missing hook with control characters in LOOM_HOME: launcher deny is valid JSON"
+else
+    bad "missing hook with control characters in LOOM_HOME: launcher deny is valid JSON" "$OUT_R6"
+fi
 
 # A symlink whose target IS there is a healthy linked install: the hook runs
 # from it, and LOOM_PROJECT_ROOT is still the consumer, not the host tree.
@@ -534,6 +655,30 @@ HOOK
             ok "$name: a dangling link denies, naming the missing target"
         else
             bad "$name: a dangling link denies, naming the missing target" "$OUT"
+        fi
+    done <<< "$COMMANDS"
+
+    # (j) #16677: control characters in a dangling `.loom/hooks` symlink target
+    # must produce valid JSON through every PreToolUse guard entry in settings.json.
+    WS_WCTRL="$TMPROOT/ws-wired-dangling-ctrl"
+    WCTRL_TARGET=$'/nonexistent/wired\nwith\ttab\rcr\x01soh\x1fus"q\\s\n'
+    mkdir -p "$WS_WCTRL/.loom"
+    git init -q "$WS_WCTRL"
+    ln -s "$WCTRL_TARGET" "$WS_WCTRL/.loom/hooks"
+    while IFS=$'\t' read -r event command; do
+        [[ "$event" == "PreToolUse" ]] || continue
+        name="$(printf '%s' "$command" | grep -o '\.loom/hooks/[A-Za-z0-9._-]*\.sh' | grep -v hook-wiring | head -1 | sed 's|.*/||')"
+        [[ -n "$name" && "$name" != "roll-pause.sh" ]] || continue
+        body="${command#bash -c }"
+        OUT="$( cd "$WS_WCTRL" && env -u LOOM_PROJECT_ROOT -u LOOM_GUARD_WIRING_FAILOPEN HOME="$EMPTY_HOME" LOOM_HOME="$EMPTY_LOOM_HOME" \
+            bash -c "${body:1:${#body}-2}" </dev/null 2>/dev/null )"
+        REASON_WCTRL="$(printf '%s' "$OUT" | jq -j '.hookSpecificOutput.permissionDecisionReason' 2>/dev/null; printf .)"
+        REASON_WCTRL="${REASON_WCTRL%.}"
+        if printf '%s' "$OUT" | jq -e '.hookSpecificOutput.permissionDecision == "deny"' >/dev/null 2>&1 \
+            && [[ "$REASON_WCTRL" == *"DANGLING SYMLINK whose target is missing: $WCTRL_TARGET"* ]]; then
+            ok "$name: dangling link with control chars emits valid JSON preserving target"
+        else
+            bad "$name: dangling link with control chars emits valid JSON preserving target" "$OUT"
         fi
     done <<< "$COMMANDS"
 fi

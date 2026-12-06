@@ -849,7 +849,11 @@ cycle, right after `check_and_unblock_prs`.
 prints one line per stack: the root and its head sha, the members, the lines
 off the default branch, and the root's `root_state` (`draft`, `unlabelled`,
 `conflicting`; `ok` when none) with its `lane`. **Guide acts once per chain
-per root head sha**; a second pass is a silent skip.
+per root head sha**; a second pass is a silent skip. A resolver that did not
+run (any exit but 0 or 5; a worker binary without `pr-stack` exits 2) prints
+`Guide: stack-root check unavailable` instead: repeat that line in the cycle
+summary — it says stranded stacks were **not checked**, which is not the same
+as there being none (#16814).
 
 | Root `lane=` | Meaning | Guide |
 |---|---|---|
@@ -967,11 +971,20 @@ guide_stack_root() {
   echo "stack root #$root: $state -> $where"
 }
 
-# The sweep: one resolver read, then one act per stranded chain. An
-# unanswered resolver (exit 5) prints nothing, so the cycle simply skips.
+# The sweep: one resolver read, then one act per stranded chain. Rows are
+# acted on only when the resolver answers (exit 0); an empty answer is a
+# quiet "no stranded roots". An unanswered resolver (exit 5) prints nothing,
+# so the cycle simply skips. Any other non-zero exit means the check never
+# ran (a worker binary without `pr-stack` exits 2): say so in one line
+# rather than read as quiet (#16814).
 guide_stack_roots() {
-  local line
-  loom-daemon forge pr-stack --roots 2>/dev/null | while IFS= read -r line; do guide_stack_root "$line"; done
+  local line rows rc=0
+  rows=$(loom-daemon forge pr-stack --roots 2>/dev/null) || rc=$?
+  case "$rc" in
+    0) [ -z "$rows" ] || while IFS= read -r line; do guide_stack_root "$line"; done <<<"$rows" ;;
+    5) : ;;
+    *) echo "Guide: stack-root check unavailable (loom-daemon forge pr-stack --roots exited $rc) — stranded stacks were not checked this cycle" ;;
+  esac
 }
 ```
 
