@@ -15,10 +15,13 @@
 - **Related**: #345 (this record's own issue), #332 (the `cd57d203…` abort,
   root-caused), #337 (the sibling bound "failure" on `cd57d203…`, root-caused),
   #303 (the initial `c6d73a3` grid), #322 (DR-0029's own issue), #310, #296,
-  #327 (DR-0031 part 2's execution, commit `60336f22`), #341 (the harness
-  defect that lets an aborted point still print a number), #343 (`lt`/`xl`'s
+  #327 (DR-0031 part 2's execution, commit `60336f22`), #341 (closed; added
+  `runner.analysis_aborted` so hard aborts never score `ok`), #1291 (follow-on
+  harness transient stop-time check and aborted-row printout suppression),
+  #343 (`lt`/`xl`'s
   aborts — **not** this record's business), #363 (the citation reconciliation
-  this record gates on its own sign-off), #596 / #777 (the `f6eeac7` deck
+  this record gates on its own sign-off), #1290 (sibling timing-manifest
+  `*_conv_period_ns` description reconciliation), #596 / #777 (the `f6eeac7` deck
   regeneration and re-qualification grid),
   [DR-0008](DR-0008-sar-logic-synchronous.md) (the record that defines the
   `tie` loop and the near-metastable consequence it measures — **not**
@@ -28,6 +31,8 @@
   [DR-0031](DR-0031-power-up-first-conversion-validity.md) (whose mechanism B
   explains #337 and whose part 2 is the correction #327 executes; note DR-0031
   itself remains `proposed`),
+  `sim/sar-logic-timing-gates-tie/README.md` (standing experiment-directory
+  errata reachable by standalone readers of the append-only `tie` records),
   `sim/sar-logic-timing-gates-tie/investigations/20260921-issue-332-quiescent-supply-row-nonconvergence.md`
   (the `cd57d203…` abort measurement),
   `sim/sar-logic-timing-gates-tie/investigations/20260921-issue-337-tie-code-deviation-decode-transient.md`
@@ -41,9 +46,9 @@
   full 8.5 µs `sf_27c_2.97v` single-corner re-measure on current deck
   `2a6bfef4…`, PASS),
   `sim/sar-logic-timing-gates-tie/testbench/tb.json` (the manifest whose
-  measurement expressions and numeric bounds this record leaves
-  **unchanged**; #363 Part B rewords its `claim`, description and `Note`
-  text)
+  numeric pass/fail bounds this record leaves **unchanged**; #363 Part B
+  rewords its `claim`, description and `Note` text, and non-relaxing
+  completion guards are not frozen)
 
 ## Ratification note
 
@@ -55,18 +60,29 @@ decisions forward as its own Decision items 1 to 3. Readers following an
 older citation can use its supersession link to find the corrected chatter
 measurements and coverage in DR-0033. Prior to ratification (while still
 `proposed`, per `spec/decision-records/README.md`), this record was updated
-in PR #413 in response to the engineering-key review: every #332, #337 and
-`20260920-020802-2043286` measurement was pinned to its testbench netlist
-sha256 (`cd57d203…`); Decision item 5 gained the rule that an attribution
-lapses when the deck hash changes; and the title, Context, Decision item 6
-and Consequences were updated against the current `f6eeac7` deck
-(`2a6bfef4…`), its 45-point grid (`20261117-094722-0185db3`, 39/45 PASS) and
-the full 8.5 µs `sf_27c_2.97v` re-measure (`20261125-193834-c361768`, PASS).
-DR-0029's `Superseded by` back-pointer is now in force. The citation edits
-this record gated are issue #363 Part B. After ratification, its `tb.json`
-`claim`, the `tie_conv_period_ns` description and note, and the RTL README
-entry must qualify citations of DR-0008's Consequences sentence about `drdy`
-arriving every 16 clocks. Part B also rechecks the convergence probe.
+in PR #413 in response to the engineering-key and market-key reviews: every
+#332, #337 and `20260920-020802-2043286` measurement was pinned to its
+testbench netlist sha256 (`cd57d203…`); Decision item 5 gained the rule that
+an attribution lapses when the deck hash changes; and the title, Context,
+Decision items 3–6, Alternatives and Consequences were updated against the
+current `f6eeac7` deck (`2a6bfef4…`), its 45-point grid
+(`20261117-094722-0185db3`, 39/45 PASS), the full 8.5 µs `sf_27c_2.97v`
+re-measure (`20261125-193834-c361768`, PASS), and #332 Evidence 4's
+`cmp_out_rc` displacement-current scaling. DR-0029's `Superseded by`
+back-pointer is now in force. Because append-only records under
+`sim/sar-logic-timing-gates-tie/records/` cannot be edited, PR #413 adds
+[`sim/sar-logic-timing-gates-tie/README.md`](../../sim/sar-logic-timing-gates-tie/README.md)
+so any standalone reader of `20261125-193834-c361768`,
+`20261117-094722-0185db3` or `20260920-020802-2043286` immediately reaches
+the DR-0033 errata for their inherited `Claim` and `Note` text. The citation
+edits this record gates are issue #363 Part B (and #1290 for the three
+sibling `*_conv_period_ns` timing manifests). After ratification, #363 Part B
+rewords `sim/sar-logic-timing-gates-tie/testbench/tb.json`'s `claim`,
+`tie_conv_period_ns` description and `Note`, updates
+`sim/sar-logic-timing-gates-tie/README.md` to record that completion,
+updates the RTL README entry to qualify citations of DR-0008's Consequences
+sentence about `drdy` arriving every 16 clocks, and rechecks the convergence
+probe.
 
 ## Context
 
@@ -114,16 +130,21 @@ stated plainly rather than assumed.** On deck `cd57d203…`
 `sf_27c_2.97v` the run did not *fail* a bound — it aborted
 (`Timestep too small; time = 3.99655e-07, timestep = 6.25e-21: trouble with
 node "vvdd_gate#branch"`) at 399.655 ns — before `tie_a`, the second `drdy`
-rise that `tie_conv_period_ns` is defined from. `tie_conv_period_ns` was
-therefore `n/a`, and the `tie_code_deviation = 0` that grid printed at that
-point was not a measurement at all: `dev_tie` was an unbounded-right
+rise that `tie_conv_period_ns` is defined from. `tie_conv_period_ns` was therefore `n/a` (so the row scored `ERROR`, not
+`PASS`), and the `tie_code_deviation = 0` that grid printed on that `ERROR`
+row was not a measurement at all: `dev_tie` was an unbounded-right
 `meas tran … MAX v(tie_dev) FROM=0.1u`, so ngspice emitted a number from a
-400 ns truncated transient in which no conversion completed (the harness
-defect is #341). An ERROR is not a FAIL, and DR-0029's trigger says "actually
-fails". **What fires the trigger is the stronger condition the trigger was
-written to catch**: a corner of the ratified box at which a deck hash delivers
-*neither* claim, with the chatter as the implicated proximate driver. That was
-met once on `cd57d203…` — not, as #345 supposed, twice.
+400 ns truncated transient in which no conversion completed. Issue #341
+subsequently closed the scoring defect in `sim/harness/` by scanning ngspice
+logs with `runner.analysis_aborted()` across both local and batch runners so a
+hard abort can never score `ok`; #1291 tracks adding a transient stop-time
+check (`last_time >= tstop`) for silent early stops and suppressing parsed
+numbers on non-`ok` table rows (see Decision item 4). An ERROR is not a FAIL,
+and DR-0029's trigger says "actually fails". **What fires the trigger is the
+stronger condition the trigger was written to catch**: a corner of the ratified
+box at which a deck hash delivers *neither* claim, with the chatter as the
+implicated proximate driver. That was met once on `cd57d203…` — not, as #345
+supposed, twice.
 
 And the trigger fires on a fact DR-0029 did not have, which is why a new
 record and not a re-reading is required. DR-0029 measured the `tie`
@@ -193,21 +214,37 @@ point by the event its run actually recorded.**
    and **not** strobed, identically for all five loops and the rung-1 ideal
    decks. (DR-0029 item 2, carried unchanged.)
 3. `CMP_OUT_RC` stays `("1k", "100f")` (tau = 100 ps), pinned from below by
-   #296 and from above by DR-0029. At `sf_27c_2.97v` on deck `cd57d203…`,
-   #332 tested three alternative `--cmp-rc` settings through 410 ns.
-   All three reached that stop time (see Candidate 5).
+   #296 and from above by DR-0029. On deck `cd57d203…` at `sf_27c_2.97v`,
+   `CMP_OUT_RC` sets the amplitude of the displacement current driven into
+   `vvdd_gate` through the DUT's input cells (826 µA at `1k,10f`, 197.8 µA at
+   committed `1k,100f`, and 78 µA at `10k,10f`, #332 Evidence 4), and three
+   alternative `--cmp-rc` settings reached the 410 ns stop time at the
+   current-vs-dwell trade-offs recorded in Candidate 5.
    (DR-0029 item 3, carried.)
-4. `sim/sar-logic-timing-gates-tie/testbench/tb.json`'s `claim`,
-   `tie_code_deviation` (`max = 1.0`) and `tie_conv_period_ns`
-   (`999.9 … 1000.1 ns`) retain their measurement expressions and numeric
-   values. The wording of `claim`, of the `tie_conv_period_ns` description
-   and of the `Note` is not frozen by this item: #363 Part B rewords it (see
-   the Ratification note and Spec lines affected). Reject loosening
+4. `sim/sar-logic-timing-gates-tie/testbench/tb.json`'s `tie_code_deviation`
+   (`max = 1.0`) and `tie_conv_period_ns` (`999.9 … 1000.1 ns`) retain their
+   numeric pass/fail bounds and no-relaxation rule. Reject loosening
    `reltol` from `1e-3` to `1e-2` to clear the historical abort. The GF180
    probes leave open whether a tighter tolerance or Gear improves accuracy
    on this deck (Candidate 4). Commit `60336f22` (#327) moved the start of
    `dev_tie`'s window from `0.1u` to `1.5u` and added the settled-`drdy`
-   gate per DR-0031 part 2.
+   gate per DR-0031 part 2. Two non-relaxing updates are explicitly **not**
+   frozen by this item:
+   - **Wording**: the text of `claim`, the `tie_conv_period_ns` description,
+     and the `Note` is reworded in #363 Part B (see the Ratification note and
+     Spec lines affected).
+   - **Truncation / completion guards**: hard solver aborts are already
+     disqualified mechanically by `runner.analysis_aborted()` in
+     `sim/harness/runner.py` and `sim/harness/batch.py` (#341, closed), and
+     any truncation before `RISE=7` (~7.06 µs) leaves `tie_b` missing so the
+     point scores `ERROR`. Direct verification on `ngspice-47` shows that
+     merely right-bounding `meas tran dev_tie MAX v(tie_dev) FROM=1.5u` with
+     `TO=8.5u` does **not** make ngspice reject a truncated run (`stop=0.4u`
+     still emits `0.0`; `stop=3.0u` still emits the partial-window maximum).
+     Adding a harness-level transient stop-time completion check (`last_time >=
+     tstop`) or a non-relaxing stop-time sentinel (and suppressing parsed
+     numbers on non-`ok` table rows, tracked in #1291) is permitted without
+     reopening this record.
 5. **Every unscored point stays in the grid denominator.** Use the run
    log to distinguish three cases.
    - **Solver abort.** A diagnostic such as `Timestep too small` leaves
@@ -226,31 +263,68 @@ point by the event its run actually recorded.**
    - **Spot interruption.** One reclaimed job left three November 17 points
      without results. Resume or resubmit the lost work. There is no solver
      diagnostic to attribute at those points.
-6. **Cite each `tie` result with its scored coverage and measurement scope.**
+6. **Cite each `tie` and timing-family cadence result with its scored
+   coverage, evidence rung and measurement scope.**
    Any signoff text, spec row or record quoting `tie_conv_period_ns` or
-   `tie_code_deviation` must give the number of scored points out of the
-   full grid, the record ID (or deck hash), and the simulator version and
-   solver settings, including use of defaults. Cite `tie_conv_period_ns` as
-   the **mean of five intervals** between `drdy` rising edges 2 and 7.
+   `tie_code_deviation` must state:
+   - the number of scored points out of the full grid,
+   - the record ID (or deck hash),
+   - the **evidence rung / netlist provenance** — here **pre-layout gate-level
+     schematic simulation** (synthesized `gf180mcu_fd_sc_mcu7t5v0` netlist
+     wrapped in SPICE, no place-and-route, no extracted parasitics, no STA;
+     exact-tie `tie_code_deviation` is not a datasheet DNL/INL or
+     no-missing-codes measurement), and
+   - the simulator version and solver settings, including use of defaults.
+   Every `*_conv_period_ns` measurement computed as `(b-a)/5*1e9` across
+   `RISE=2`..`RISE=7` — covering all four SAR-logic timing manifests that share
+   this formula (`sim/sar-logic-timing-gates-tie/testbench/tb.json` for
+   `tie_conv_period_ns`, `sim/sar-logic-timing-gates-ok/testbench/tb.json` for
+   `ok_conv_period_ns`, `sim/sar-logic-timing-gates/testbench/tb.json` for both
+   loops, and `sim/sar-logic-timing/testbench/tb.json` for both loops on
+   DR-0008's rung-1 ideal deck; tracked in #363 Part B and #1290) — must be
+   cited as the **mean of five intervals** between `drdy` rising edges 2 and 7.
+   (`sim/sar-logic-functional/` and `sim/sar-logic-functional-gates/` already
+   describe their `conv_period_ns` as 1000- and 55-conversion averages.)
    To claim that each conversion met DR-0008's 16-clock requirement, report
    the interval between each consecutive pair of edges in that claim.
+   - **Pre-Part-B citation hold**: no external or buyer-facing citation may
+     quote `sim/sar-logic-timing-gates-tie/testbench/tb.json`'s unamended
+     `claim` ("drdy exactly 16 clocks apart"), its `tie_conv_period_ns`
+     description, or the verbatim `Claim`/`Note` strings inherited by
+     append-only records `20260920-020802-2043286`, `20261117-094722-0185db3`
+     and `20261125-193834-c361768` until #363 Part B lands (see
+     [`sim/sar-logic-timing-gates-tie/README.md`](../../sim/sar-logic-timing-gates-tie/README.md)).
+   - **Full-PVT phrasing gate**: any full-PVT phrasing of `tie_code_deviation`
+     or `tie_conv_period_ns` is gated on the planned 2400 s grid re-run (#303)
+     recovering the remaining unmeasured corners, including slow/hot
+     `ss_125c_2.97v` and `ss_27c_3.63v` (plus the three Spot-interrupted `sf`
+     corners).
    - For historical record `20260920-020802-2043286` (deck `cd57d203…`,
      open_pdks `c6d73a3`, ngspice-46, default integration method and
-     tolerances): **29 of 45** points scored (`tie_conv_period_ns`
-     29/29 PASS; `tie_code_deviation` 23 PASS and 6 decode-transient FAILs).
+     tolerances, pre-layout gate-level): **29 of 45** points scored
+     (`tie_conv_period_ns` 29/29 PASS; `tie_code_deviation` 23 PASS and 6
+     decode-transient FAILs).
    - For current governing grid `20261117-094722-0185db3` (deck `2a6bfef4…`,
      open_pdks `f6eeac7`, ngspice-47, default integration method and
-     tolerances): **39 of 45** points scored (**39/39 PASS**, 0 FAIL,
-     6 ERROR). On the same deck and solver settings, the one-point
-     record `20261125-193834-c361768` additionally confirms
+     tolerances, pre-layout gate-level): **39 of 45** points scored
+     (**39/39 PASS**, 0 FAIL, 6 ERROR). On the same deck and solver settings,
+     the one-point record `20261125-193834-c361768` additionally confirms
      that `sf_27c_2.97v` completes 8.5 µs and PASSes on `2a6bfef4…`
      (`tie_code_deviation = 0`, five-interval mean `tie_conv_period_ns = 1000.0 ns`).
      The November grid remains 39/45. A new grid carries its own count.
 
-At the historical abort the measured differential reached the floating-point
-floor. #332 traced the loss of coverage to the solver's supply row. The
-measurement concerns that execution of the exact-tie model. The six later
-unscored grid rows supply no evidence of the same mechanism.
+At the historical abort on `cd57d203…` the measured differential reached the
+floating-point floor. #332 Evidence 4 measured each reversal driving a
+**197.8 µA real circuit displacement current** from the restarting `cmp_out_rc`
+edge into `vvdd_gate` through the DUT's input cells (amplitude set by
+`cmp_out_rc`: **826 µA** at `1k,10f`, **197.8 µA** at `1k,100f`, **78 µA** at
+`10k,10f`), invariant to a 2× change in `h` on a 4.8 nA quiescent row. #332
+infers (flagged as inference because per-iteration residuals are not
+instrumented) that the `vvdd_gate#branch` `reltol·|I| + abstol` convergence
+test cannot retire an `h`-independent circuit current four orders of magnitude
+above the quiescent baseline. The measurement concerns that execution of the
+exact-tie model. The six later unscored grid rows supply no evidence of the
+same mechanism.
 
 ## What this record rests on
 
@@ -262,7 +336,7 @@ probes from the root of the indicated revision with its PDK and simulator.
 | `sf_27c_2.97v` aborts at `t = 3.99655e-07`, `h = 6.25e-21`, `vvdd_gate#branch` (2446 timepoints, 481 reversals, 8.416 ns dwell) | `cd57d203…` (`f063c771`, `c6d73a3`) | #332 Evidence 1 (reproduced in PR #413 EE-key review) | `python3 design/sar-logic/flow/probe_cmp_convergence.py sar-logic-timing-gates-tie --corner sf --temp 27 --vdd 2.97 --until 410n --probe --chatter` on `f063c771` |
 | differential 0 … 3.8e-13 V (0 … 1690 ulp) over last 25 timepoints; median 3.4e-14 V and two bit-identical timepoints over 97-point terminal window (`t ≥ 399.486 ns`) | `cd57d203…` | #332 Evidence 3 (median and two zeros reproduced in PR #413 EE-key review) | same, `--numdgt 17 --tail 25` on `f063c771` |
 | `v(tie_cmpo)` at 2.96980 V at the abort, 200 µV below the 2.970 V supply | `cd57d203…` | #332 Evidence 2, terminal timepoints | same, `--probe --chatter --tail 40` on `f063c771` |
-| 197.8 µA excursion, invariant to a 2× change in `h`, on a 4.8 nA row | `cd57d203…` | #332 Evidence 4 | add `--keep /tmp/tie-332` to the abort probe on `f063c771` and follow [#332 Evidence 4](../../sim/sar-logic-timing-gates-tie/investigations/20260921-issue-332-quiescent-supply-row-nonconvergence.md#evidence-4--the-reversal-current-is-h-independent) |
+| 197.8 µA real `cmp_out_rc` displacement current into `vvdd_gate` through the DUT's input cells, invariant to a 2× change in `h`, on a 4.8 nA quiescent row; scales with `cmp_out_rc` as 826 µA (`1k,10f`), 197.8 µA (`1k,100f`) and 78 µA (`10k,10f`) | `cd57d203…` | #332 Evidence 4 | add `--keep /tmp/tie-332` to the abort probe on `f063c771` and follow [#332 Evidence 4](../../sim/sar-logic-timing-gates-tie/investigations/20260921-issue-332-quiescent-supply-row-nonconvergence.md#evidence-4--the-reversal-current-is-h-independent) |
 | The 100 µV and 1 mV offset probes both reached their 410 ns stop time at `sf_27c_2.97v` | `cd57d203…` | [#332 Evidence 5](../../sim/sar-logic-timing-gates-tie/investigations/20260921-issue-332-quiescent-supply-row-nonconvergence.md#evidence-5--the-lethal-coincidence-and-why-one-corner-of-45) | On `f063c771`, run the 410 ns abort probe above once with `--tie-offset 100u` and once with `--tie-offset 1m` |
 | settled code is 511 or 512 at every conversion of all six "failing" points | `cd57d203…` | #337 Evidence 3 | `python3 design/sar-logic/flow/probe_code_readout.py sar-logic-timing-gates-tie --corner tt --temp -40 --vdd 3.63 --bits --rows 6` on `f063c771`. Repeat with the other five triples in [#337](../../sim/sar-logic-timing-gates-tie/investigations/20260921-issue-337-tie-code-deviation-decode-transient.md#evidence-3--instantaneous-vs-settled-all-six-failing-points-plus-a-control) |
 | `tie_conv_period_ns` PASSES at **29 of 29** scored points (999.999 … 1000 ns); 23 PASS, 6 `512` FAIL, 15 timeouts, 1 abort | `cd57d203…` | `records/20260920-020802-2043286.md` Result table | historical record (`c6d73a3`, ngspice-46) |
@@ -428,7 +502,11 @@ the solver's noise floor (it reaches the floating-point floor, confirmed on
 both `cd57d203…` and `9a9405e6…`); that the exposure is the DUT's `cmp` port
 sitting in the standard cells' 0.8–2.5 V switching band (at `sf_27c_2.97v` on
 `cd57d203…`, `v(tie_cmpo)` stayed at 2.9698 ± 0.0001 V during the terminal
-window, well above the switching band); and that "#303's remaining
+window, well above the switching band, while each restarting `cmp_out_rc` edge
+drove a 197.8 µA circuit displacement current into `vvdd_gate` through the
+DUT's input cells that `vvdd_gate#branch`'s `reltol·|I| + abstol` convergence
+test could not retire on a 4.8 nA quiescent row — flagged as inference in #332
+Evidence 4); and that "#303's remaining
 `tie` coverage can be scheduled against the decks exactly as they stand"
 without stating the scored coverage or attributing an abort to its run
 (as #332 did for `sf_27c_2.97v` on `cd57d203…`).
@@ -463,16 +541,33 @@ errors have a separately measured readout cause. Neither observation tests
 Gear on GF180 or establishes that default integration is converged.
 [sky130 DR-023](https://github.com/2AMLogic/sky130-sar-adc/blob/faac3832539b29b2de1b2b6c09ab3557a207d5c2/spec/decision-records/DR-023-full-conversion-transient-solver-policy.md#decision)
 
-### Candidate 5 — move `CMP_OUT_RC` — **three alternative settings reached 410 ns**
+### Candidate 5 — move `CMP_OUT_RC` — **sets the displacement current, with measured current-vs-dwell trade-offs**
 
+Because the reversal excursion on `vvdd_gate` is a real circuit displacement
+current driven through the DUT's input cells by the restarting `cmp_out_rc`
+edge, `CMP_OUT_RC` directly sets its amplitude (#332 Evidence 4): **826 µA**
+at `1k,10f` (tau = 10 ps), **197.8 µA** at the committed `1k,100f` (tau = 100
+ps), and **78 µA** at `10k,10f` (tau = 100 ps, 10× higher drive impedance).
 At `sf_27c_2.97v` on base deck `cd57d203…`, the `1k,1p`, `1k,10f` and
-`10k,10f` probes all reached their 410 ns stop time (#332 Evidence 5).
-`1k,1p` accumulated **391.326 ns** of mid-rail dwell (46× the aborting
-baseline's 8.416 ns). The `1k,10f` probe had a longer hazard window than the
-baseline and 826 µA excursions. These observations apply to the 410 ns
-probes on `cd57d203…`. None of the three alternatives was tested on
-`2a6bfef4…`. The committed network addresses #296, and changing it across
-all five decks would require measurements on the affected decks.
+`10k,10f` probes all reached their 410 ns stop time (#332 Evidence 5), each
+trading displacement current against mid-rail dwell or hazard-window duration:
+
+- **`1k,10f` (tau = 10 ps)**: raises the displacement current 4.2× to
+  **826 µA** and lengthens the qualifying idle+sub-resolution hazard window to
+  **0.4485 ns** (vs 0.1693 ns baseline), with 6.551 ns mid-rail dwell.
+- **`1k,1p` (tau = 1 ns)**: accumulates **391.326 ns** of mid-rail dwell
+  (46× the aborting baseline's 8.416 ns).
+- **`10k,10f` (tau = 100 ps, 10× higher drive impedance)**: cuts the
+  displacement current 2.5× to **78 µA** (0.0000 ns qualifying hazard window),
+  but increases mid-rail dwell 6.8× to **57.232 ns** (vs 8.416 ns baseline) by
+  driving the DUT input capacitance through 10× higher source resistance.
+
+These observations apply to 410 ns single-corner probes on `cd57d203…`. None
+of the three alternatives was tested through 8.5 µs or on current deck
+`2a6bfef4…`, where the committed `1k,100f` network already completes 8.5 µs
+and passes at `sf_27c_2.97v` (`20261125-193834-c361768`). The committed
+network addresses #296 across the timing family, and changing it would require
+re-measuring all affected sibling decks (`ok`/`lt`/`xl`/`bad`).
 
 ### Candidate 6 — relax or re-scope a `tb.json` bound — **not applicable and forbidden**
 
@@ -541,17 +636,21 @@ bound would hide an ERROR rather than change anything about convergence.
   transmission line, and their leading hypothesis is unrelated to this one.
 - **What becomes easier**: nothing in the testbench circuit or bounds changes,
   so no evidence record is invalidated and no bound moves. Any future `tie`
-  abort investigation can test #332's supply-row hypothesis against its own
-  trace. On `cd57d203…`, the measured excursion was 197.8 µA on a row
-  carrying 4.8 nA.
+  abort investigation can test #332's displacement-current / `vvdd_gate#branch`
+  mechanism against its own trace. On `cd57d203…`, the restarting `cmp_out_rc`
+  edge drove a 197.8 µA real circuit displacement current into `vvdd_gate`
+  through the DUT's input cells on a row carrying 4.8 nA (scaling as 826 /
+  197.8 / 78 µA across `1k,10f` / `1k,100f` / `10k,10f`), an `h`-independent
+  perturbation inferred to defeat `vvdd_gate#branch`'s `reltol·|I| + abstol`
+  convergence test.
 
 ## Spec lines affected
 
 - [`DR-0029`](DR-0029-tie-loop-decision-chatter.md) — `Status` /
   `Superseded by` — **changed** (superseded by this record in PR #413
-  without itself being ratified; back-pointer is now in force). Its Context, Decision, Alternatives
-  considered and Consequences are left exactly as written, per `README.md`'s
-  append-only rule.
+  without itself being ratified; back-pointer is now in force). Its Context,
+  Decision, Alternatives considered and Consequences are left exactly as
+  written, per `README.md`'s append-only rule.
 - [`DR-0008`](DR-0008-sar-logic-synchronous.md) — the near-metastable
   consequence ("corrupts at most one bit and cannot stall the conversion";
   "drdy keeps arriving every 16 clocks even with the comparator pinned on an
@@ -561,36 +660,54 @@ bound would hide an ERROR rather than change anything about convergence.
   at 29 of 45 points on `cd57d203…` (`20260920-020802-2043286`) and at 39 of
   45 points on current deck `2a6bfef4…` (`20261117-094722-0185db3`); the
   separate zero-offset run at `sf_27c_2.97v` (`20261125-193834-c361768`)
-  reported a 1000 ns mean. The earlier `sim/sar-logic-timing/testbench/tb.json`
-  named in DR-0008 also divides the time from rise 2 to rise 7 by five.
-  Under item 6, citations of DR-0008's “drdy keeps arriving every 16 clocks”
-  sentence in #363 Part B must identify this evidence as a five-interval
-  mean. When ngspice fails to converge, the solver cannot produce the
-  transient needed to assess cadence. Item 5 ties that attribution to the
-  recorded run.
+  reported a 1000 ns mean. All four SAR-logic timing manifests sharing
+  `(b-a)/5*1e9` (`sim/sar-logic-timing-gates-tie/testbench/tb.json`,
+  `sim/sar-logic-timing-gates-ok/testbench/tb.json`,
+  `sim/sar-logic-timing-gates/testbench/tb.json` and DR-0008's rung-1 ideal
+  `sim/sar-logic-timing/testbench/tb.json`) compute this five-interval mean.
+  Under item 6, citations of DR-0008's "drdy keeps arriving every 16 clocks"
+  sentence — and every `*_conv_period_ns` across those four decks (#363 Part B
+  and #1290) — must identify this evidence as a five-interval mean. When
+  ngspice fails to converge, the solver cannot produce the transient needed to
+  assess cadence. Item 5 ties that attribution to the recorded run.
 - [`DR-0031`](DR-0031-power-up-first-conversion-validity.md) — mechanism B and
   part 2 — **clarified (no value change)**; #337 extended its reach to the
   `tie` deck's own corners, and its part 2 was executed in #327 (commit
   `60336f22`). Note that DR-0031 itself remains `Status: proposed` and is not
   ratified by this record.
 - `sim/sar-logic-timing-gates-tie/testbench/tb.json` — `claim`,
-  `tie_code_deviation`, `tie_conv_period_ns` — measurement expressions and
-  numeric bounds **unchanged** (no relaxation; listed so the record is
-  explicit that it moves none of them). Only wording changes, and only in
-  #363 Part B, as set out next. Its `claim`
+  `tie_code_deviation`, `tie_conv_period_ns` — numeric pass/fail bounds
+  **unchanged** (no relaxation; listed so the record is explicit that it moves
+  none of them). Non-relaxing truncation/completion guards are not frozen
+  (#1291). Wording changes land in #363 Part B, as set out next. Its `claim`
   string and the `tie_conv_period_ns` description still say "drdy exactly 16
   clocks apart", and the November 25 record copied the `claim` verbatim; the
   measurement is the five-interval mean, so Part B must reword both strings
-  as well as the note. Its `Note`
-  text still carries DR-0029's superseded "~1e-7 V … the solver's own noise
-  floor" characterisation. The November 25 record inherited that note from
-  the manifest. Its run measured code and cadence only. The high-precision
-  comparator differential comes from the historical #332 probe (Context
-  above). The #363 Part B note must attribute the differential to that probe
-  and distinguish the five-interval mean from DR-0008's per-conversion
-  requirement before the manifest is used for another evidence record. The
-  Part B check covers the `claim` string, the `tie_conv_period_ns`
-  description and the note together.
+  as well as the note. Its `Note` text still carries DR-0029's superseded
+  "~1e-7 V … the solver's own noise floor" characterisation. The November 25
+  record inherited that note from the manifest. Its run measured code and
+  cadence only. The high-precision comparator differential and `cmp_out_rc`
+  displacement current come from the historical #332 probe (Context and
+  Decision above). Until #363 Part B lands, no external or buyer-facing
+  citation may quote those unamended strings (Decision item 6). The #363
+  Part B update must reword the `claim` string, the `tie_conv_period_ns`
+  description and the `Note` together, and update
+  `sim/sar-logic-timing-gates-tie/README.md` before the manifest is used for
+  another evidence record.
+- `sim/sar-logic-timing-gates-ok/testbench/tb.json`,
+  `sim/sar-logic-timing-gates/testbench/tb.json`, and
+  `sim/sar-logic-timing/testbench/tb.json` — **unchanged in PR #413**;
+  governed by Decision item 6's five-interval-mean rule for every
+  `*_conv_period_ns` (`(b-a)/5*1e9` across `RISE=2`..`RISE=7`), with
+  manifest description rewording tracked in #1290.
+- [`sim/sar-logic-timing-gates-tie/README.md`](../../sim/sar-logic-timing-gates-tie/README.md) —
+  **added in PR #413** (per `sim/README.md`): standing experiment-directory
+  errata reachable by any standalone reader of the uneditable append-only
+  records `20260920-020802-2043286`, `20261117-094722-0185db3` and
+  `20261125-193834-c361768`, flagging their inherited `Claim` ("drdy exactly
+  16 clocks apart") and DR-0029 `Note` ("~1e-7 V … the solver's own noise
+  floor") wording as superseded by DR-0033 and documenting the pre-Part-B
+  citation hold. Updated by #363 Part B when `tb.json` is reworded.
 - `design/sar-logic/rtl/README.md` (the `#322` and `#303 (continued)` entries
   of *Verification performed*) — **unchanged**, same gating (#363 Part B;
   Part A merged in PR #374).
@@ -599,6 +716,9 @@ bound would hide an ERROR rather than change anything about convergence.
   touched**: `sim/` records are append-only (`sim/README.md`), and a
   timestamped measurement stays true regardless of what supersedes the record
   that interprets it. `sim/sar-logic-timing-gates-tie/records/20261125-193834-c361768.md`
-  is added as append-only subset evidence for `sf_27c_2.97v` on `2a6bfef4…`.
+  is added as append-only subset evidence for `sf_27c_2.97v` on `2a6bfef4…`;
+  its inherited `Claim`/`Note` errata are recorded in
+  `sim/sar-logic-timing-gates-tie/README.md` because the record itself cannot
+  be edited.
 - `README.md#target-specification` — none. This record changes no target
   specification row.

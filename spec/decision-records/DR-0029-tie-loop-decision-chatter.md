@@ -11,14 +11,18 @@
   in force** (issue #345, on the measurement in
   `sim/sar-logic-timing-gates-tie/investigations/20260921-issue-332-quiescent-supply-row-nonconvergence.md`
   that this record's own Consequences name as its supersede trigger). DR-0033
-  carries this record's Decision items 1–3 forward unchanged, and item 4's
-  measurement expressions and numeric bounds (the wording of `tb.json`'s
-  `claim`, description and `Note` is reworded by #363 Part B), and replaces its
-  account of the chatter regime (the differential reaches the floating-point
-  ulp, not `vntol`), its statement of where the chatter's exposure lies (the
-  solver's supply-row conditioning, not the DUT's `cmp` port), and its
-  "#303's remaining `tie` coverage can be scheduled against the decks exactly
-  as they stand" consequence.
+  carries this record's Decision items 1–3 forward unchanged, and keeps item 4's
+  numeric pass/fail bounds unchanged (the wording of `tb.json`'s `claim`,
+  description and `Note` is reworded by #363 Part B, and non-relaxing
+  completion guards are not frozen), and replaces its account of the chatter
+  regime (the differential reaches the floating-point ulp, not `vntol`), its
+  statement of where the chatter's exposure lies (a real `cmp_out_rc`
+  displacement current driven into the DUT's `vvdd_gate` supply branch through
+  its input cells — 197.8 µA on a 4.8 nA quiescent row, amplitude set by
+  `cmp_out_rc` and invariant to `h` — which the branch's `reltol·|I| + abstol`
+  convergence test cannot retire, rather than the DUT's `cmp` port dwelling
+  mid-rail), and its "#303's remaining `tie` coverage can be scheduled against
+  the decks exactly as they stand" consequence.
 - **Related**: #322 (this record's own issue), #310 (the investigation that
   measured the chatter and deliberately declined to act on it), #296 (the
   `cmp_out_rc` output network this record pins, and the *soft* comparator
