@@ -580,7 +580,11 @@ it exits non-zero only when something could not be read. The Champion
 ratification hold reads the same gate
 (`loom-daemon champion-hold ratification`, `keys=pass`) and, when it passes,
 lets the PR proceed through the ordinary protected merge
-([`ratification-hold.md`](ratification-hold.md)).
+([`ratification-hold.md`](ratification-hold.md)). It reads each key's verdict
+off the same resolution too, so its hold notice shows what both keys said; and
+an ee `request-changes` at the head routes the PR to Doctor rather than
+leaving it held for an operator who cannot release it
+([`ratification-hold.md` § The ee key's rejection goes to Doctor](ratification-hold.md#the-ee-keys-rejection-goes-to-doctor-16715)).
 
 - **A prose "approve" is nothing.** A key is a marker in the full grammar; a
   comment that says approve, from anyone, is not one.

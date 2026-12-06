@@ -1,6 +1,6 @@
 {
-  "loom_version": "0.20.92",
-  "loom_commit": "bea01ccadf79644cdca1c7c4afd7126f176ec187",
+  "loom_version": "0.20.95",
+  "loom_commit": "e28b3fad8de0844f39df0ec15ce85dfb8162da5a",
   "install_date": "2026-07-29",
   "installed_files": [
     ".claude/agents/loom-architect.md",
@@ -729,9 +729,10 @@
     ".loom/scripts/tests/fixtures/champion-workflows/ci-reads-workflow-runs-field.yml",
     ".loom/scripts/tests/fixtures/champion-workflows/ci-workflow-run-trigger.yml",
     ".loom/scripts/tests/lib/guide-docs-pr-fixture.sh",
-    ".loom/scripts/tests/test-dco-gate-routing.sh"
+    ".loom/scripts/tests/test-dco-gate-routing.sh",
+    ".loom/scripts/tests/test-resync-migrate-project-owned.sh"
   ],
-  "last_resync": "2026-12-05",
+  "last_resync": "2026-12-06",
   "loom_source_remote": "https://github.com/2AMLogic/loom.git",
   "requires_daemon": "0.20.92"
 }
