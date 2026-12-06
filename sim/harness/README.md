@@ -339,15 +339,84 @@ to completion, and those must not disqualify a point whose manifest
 measurements all came back. Only the three markers that mean *the analysis
 stopped* do.
 
-There is no second, stop-time-based check, and the reason is measured rather
-than assumed: ngspice's trailing `Reference value :` progress lines are
-throttled, so on committed evidence a run that genuinely reached its stop
-time can print a last reference value as low as 20 % of it
+### A transient that stopped without announcing it is never `ok` either (issue #1291)
+
+The abort scan reads a stop ngspice *announces*. A transient can also end
+early without printing any of the three markers, and then nothing in the
+measurements shows it: a right-bounded `meas ... MAX ... FROM=1.5u TO=8.5u`
+yields a number over a partial window exactly as it does over a complete one
+(measured on ngspice-47: a harness-composed deck with its `tran` line
+shortened to `tran 50n 0.4u`, under `meas tran aerr_lt MAX v(out) FROM=1.5u
+TO=8.5u`, prints `aerr_lt = 0.00000e+00 at= 0.00000e+00`, exits 0 and writes
+nothing to stderr). Right-bounding the measurement is not a check on the run.
+
+So the deck carries a sentinel. `runner.compose_deck` follows every `tran`
+line with a stop-time probe:
+
+```
+  tran 5n 8.5u 0 5n
+  let h_end_1 = time[length(time)-1]
+  print h_end_1
+```
+
+It prints the transient's final timepoint — `time` is the scale of every
+transient plot, so the probe is there under a `save` list too — and
+`score_output` compares it against the stop time the `tran` line declares
+(`runner.transient_shortfall`) before scoring anything `ok`:
+
+- a transient that stopped short is `failed`, naming where it stopped and
+  what it declared;
+- a transcript with no probe line at all is `failed` as **unverified**, never
+  assumed finished (a stale log, a foreign deck, an engine that printed
+  nothing for the probe all land here);
+- a stop time this harness cannot read (a `{param}` expression) is refused by
+  name the same way, not guessed at.
+
+ngspice clamps its last timestep to land on the stop time. The scorer
+rounds the declared stop time to the significant digits printed by each
+probe. For example, a probe of `8.4999950000e-06` falls short of `8.5u`.
+Stop times can include an explicit seconds unit, as in `1s` or `1e-6s`.
+
+This reads the plot's own `time` vector, not the throttled `Reference
+value :` progress lines, and that distinction is measured rather than
+assumed: on committed evidence a run that genuinely reached its stop time
+prints a last reference value as low as 20 % of it
 (`sim/adc-inl-dnl/corners/20260805-230438-048ff7e/tt_-40c_2.97v.log`,
-3.91 µs of a `tran ... 20u`). Comparing that number against the manifest's
-`tran` stop time would fail completed runs across the tree. Catching a silent
-early stop that prints no marker at all needs a sentinel measurement in the
-deck, not a heuristic on the log.
+3.91 µs of a `tran ... 20u`), which is why no heuristic on the log was ever
+added.
+
+`h_end_<n>` is the harness's own vector and is **reserved**: it is never a
+measurement (the manifest prefix is `m_`, which `_MEAS_RE` reads), and the
+batch exporter refuses a manifest measurement spelled like it, because on
+that path the probe's verdict is read back by name.
+
+For a batch corner, the harness adds an `expr` measurement named
+`h_end_1` that reads `time[length(time)-1]`. A scalar request with
+`linearize` reads `tran1.time[length(tran1.time)-1]` from the original
+solver plot. This matters when the stop falls between resampling points.
+On ngspice 47, querying `FIND time AT=8.55u` can fail on a completed
+8.55 µs run. Reading the final sample avoids that lookup.
+
+Each `klt_sim` transient step captures its endpoint in its own plot.
+The harness checks the reported value against the declared stop time
+using the same scorer as the local runner. For step results it looks up
+`<step>.h_end_<n>`. If that entry is absent, it accepts a single matching
+alias, either `<step>__h_end_<n>` or `h_end_<n>`. The exporter reserves
+these names and adds the probe to the request's copy of the manifest block,
+preserving its `klt_sim_pin`. Deck transport uses the probe that
+`compose_deck` emits.
+
+The guard is a completion check, not a relaxation: no spec bound, no
+`tb.json` limit and no solver option moves, so nothing DR-0033's decision
+holds is touched (#1291, filed from PR #413's review comment F4).
+
+A point that is not `ok` prints no value in the record: its measurement
+cells render `n/a`, not the numbers ngspice happened to parse before it
+stopped. They were measured over truncated data, and a number in a
+measurement column reads as a result (the 399.655 ns `ERROR` row of
+`sim/sar-logic-timing-gates-tie/records/20260920-020802-2043286.md` printed
+`0` in `tie_code_deviation` that way). The parsed values stay in the record's
+`points` data and in the log for a reader who wants them.
 
 ## Where the grid runs: `--backend`
 
@@ -425,14 +494,16 @@ harness that already renders its own decks":
   does not grade a deck; it returns each unit's stdout and stderr.
   `harness/batch.py` concatenates them as `runner.run_point` does and hands
   them to the same `runner.score_output` (so an aborted analysis is never
-  `ok`, issue #341), but only once it has confirmed that the deck the worker
-  executed has the composed deck's sha256 and that the worker's own
-  `unit.json` independently confirms that deck hash and every staged file.
-  Missing or invalid worker evidence makes the point an `error` and its
-  transcript is retained when available. The harness checks the ngspice
-  version of each scored unit against the engine floor. An older or unknown
-  version requires `--allow-toolchain-drift` to record the run, and the
-  drift entry names the affected corner.
+  `ok`, issue #341, and neither is a transient that stopped short without
+  announcing it — the deck carries the stop-time probe, issue #1291), but
+  only once it has confirmed that the deck the worker executed has the
+  composed deck's sha256 and that the worker's own `unit.json`
+  independently confirms that deck hash and every staged file. Missing or
+  invalid worker evidence makes the point an `error` and its transcript is
+  retained when available. The harness checks the ngspice version of each
+  scored unit against the engine floor. An older or unknown version requires
+  `--allow-toolchain-drift` to record the run, and the drift entry names the
+  affected corner.
 - **Recorded.** The record's *Executed via* block names the fleet job, the
   engine, the staged PDK revision, each staged file's sha256 and the two
   counts above. Every deck is stored as a netlist snapshot

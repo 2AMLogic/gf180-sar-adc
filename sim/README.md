@@ -121,7 +121,10 @@ matching ADC-specific extension fields.
   fields this carries in addition to upstream's base N-samples-and-sigma.
 - **Result** — per-corner pass/fail, plus an overall pass/fail against the
   ratified spec value. (Characterization records use "Measured value(s)"
-  instead — see the Characterization-record variant below.)
+  instead — see the Characterization-record variant below.) A point that
+  did not complete (`ERROR — …`) prints `n/a` in every measurement column,
+  never a value ngspice happened to parse over truncated data (issue #1291);
+  the logs keep what was parsed.
 - **Links** — paths to the testbench file(s), the frozen netlist snapshot,
   and the raw per-corner logs used to produce this record.
 - **Timestamp / author** — when the record was created and who (human or
@@ -418,7 +421,12 @@ python3 sim/run_corners.py <experiment> --backend local      # on THIS host (sin
   text the local runner writes); a corner whose ngspice log shows an aborted
   analysis (`Timestep too small`, issue #341) or whose log could not be
   retrieved is `failed`, never `ok`; a point missing from the report is an
-  `error`, never dropped.
+  `error`, never dropped. So is a transient that stopped short of its
+  declared stop time without announcing it (issue #1291): every `tran`
+  request reports its final solver timepoint. The harness compares that
+  value with the declared stop time and marks a missing or short endpoint
+  `failed` regardless of the corner's `klt` grade. `h_end_<n>` is
+  reserved and may not be a measurement name.
 - **Runner/client version skew.** The fleet image's `klt` must equal the
   submitting client's (`--runner-version-check enforce`, default; use
   `--klt-cmd 'uvx --from klayout-tools==X.Y.Z klt'` for a throwaway matching

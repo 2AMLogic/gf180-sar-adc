@@ -150,6 +150,11 @@ class Testbench:
     evidence: evidence_mod.Extensions = field(default_factory=evidence_mod.Extensions)
 
     @property
+    def analysis_lines(self) -> tuple[str, ...]:
+        """Physical control lines in deck order. The klt_sim pin hashes the original entries."""
+        return tuple(line for entry in self.analyses for line in entry.splitlines())
+
+    @property
     def experiment(self) -> str:
         """The ``<experiment-slug>`` this testbench belongs to.
 

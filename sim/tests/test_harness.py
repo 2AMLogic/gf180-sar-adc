@@ -15,6 +15,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from decimal import Decimal
 from pathlib import Path
 from unittest import mock
 
@@ -810,14 +811,32 @@ no simulations run!
 """
 
 #: The same deck's output when the transient DOES reach 8.5 us -- shape taken
-#: from `sim/sar-logic-timing-gates-ok/corners/20260918-233547-1d81aa1/`.
-#: The control for the test above: same single measurement, same value, no
-#: abort marker.
+#: from `sim/sar-logic-timing-gates-ok/corners/20260918-233547-1d81aa1/`,
+#: plus the stop-time probe line the deck prints since issue #1291
+#: (`h_end_1`: the transient's final timepoint, as ngspice-47 prints it after
+#: a completed `tran 5n 8.5u 0 5n`). The control for the test above: same
+#: single measurement, same value, no abort marker.
 COMPLETED_NGSPICE_OUTPUT = """\
  Reference value :  8.43919e-06
  Reference value :  8.47331e-06
 No. of Data Rows : 7541
+h_end_1 = 8.5000000000e-06
 aerr_lt             =  0.00000e+00 at=  8.50000e-06
+m_abs_err_delay_40ns = 0.0000000000e+00
+Note: Simulation executed from .control section
+"""
+
+#: A transient that stopped early *without announcing it* (issue #1291): the
+#: failure the abort scan cannot see. Everything the manifest named parsed --
+#: the bounded `MAX` is a number over the truncated window like any other --
+#: and no line matches `_ABORT_RE`; the only thing that says the run is
+#: incomplete is its own probe, `h_end_1`. Shape measured on ngspice-47: a
+#: `tran 50n 0.4u` under the deck's `meas ... MAX ... FROM=1.5u TO=8.5u`
+#: prints exactly this tail, and no error.
+SILENTLY_SHORT_NGSPICE_OUTPUT = """\
+No. of Data Rows : 59
+h_end_1 = 4.0000000000e-07
+aerr_lt             =  0.00000e+00 at=  0.00000e+00
 m_abs_err_delay_40ns = 0.0000000000e+00
 Note: Simulation executed from .control section
 """
@@ -902,6 +921,7 @@ class AbortedAnalysisTests(unittest.TestCase):
         """
         output = (
             "Error: measure  tdr_b  when(WHEN) : out of interval\n"
+            "h_end_1 = 8.5000000000e-06\n"
             "m_abs_err_delay_40ns = 0.0000000000e+00\n"
         )
         tb = self._testbench({"abs_err_delay_40ns": "aerr_lt"})
@@ -1019,6 +1039,337 @@ class AbortedAnalysisTests(unittest.TestCase):
         result = self._run_timed_out(tb, exc)
         self.assertEqual(result.status, "error")
         self.assertEqual(result.message, "ngspice timed out after 300s")
+
+
+class StopTimeTests(unittest.TestCase):
+    """A transient that stopped early *without announcing it* is never scored `ok`.
+
+    Issue #1291. `runner.analysis_aborted` reads the stop ngspice announces;
+    this class is about the one it does not. Measured on ngspice-47 with a
+    harness-composed deck (these tests keep the suite's no-ngspice rule, so
+    the transcript shapes below are canned from that run): a transient that
+    ends at 0.4 us of a declared 8.5 us prints every `meas` the manifest asks
+    for -- a right-bounded `MAX ... FROM=1.5u TO=8.5u` is `0.0` over the
+    partial window -- exits 0, and writes nothing to stderr. The only witness
+    is the deck's own stop-time probe, `h_end_1`.
+
+    A completion check, not a relaxation: no spec bound, `tb.json` limit or
+    solver option moves (#1291).
+    """
+
+    TIE_ANALYSES = [
+        "tran 5n 8.5u 0 5n",
+        "meas tran dev_tie MAX v(tie_dev) FROM=1.5u TO=8.5u",
+        "meas tran tie_a WHEN v(tie_drdy)=1.4 RISE=2",
+        "meas tran tie_b WHEN v(tie_drdy)=1.4 RISE=7",
+    ]
+    TIE_MEASURE = {"tie_code_deviation": "dev_tie", "tie_conv_period_ns": "(tie_b-tie_a)/5*1e9"}
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.pdk = fake_pdk(self.root / "gf180mcuD")
+        self.point = corners.build_grid(corners.resolve_corners(["tt"]), (27,), [3.63])[0]
+        self.made = 0
+
+    def _tb(self, analyses=TIE_ANALYSES, measure=TIE_MEASURE) -> testbench.Testbench:
+        self.made += 1
+        return testbench.load(write_testbench(
+            self.root / f"tb{self.made}", {"analyses": list(analyses), "measure": measure}
+        ))
+
+    def _score(self, tb: testbench.Testbench, output: str, point=None, returncode: int = 0):
+        """`score_output` against canned ngspice output -- no ngspice, no run."""
+        return runner.score_output(
+            tb, point or self.point, output, returncode, 1.0, f"{self.point.corner_id}.spice",
+            f"{self.point.corner_id}.log", self.root / "log",
+        )
+
+    #: Illustrative, not from a run: the `tie` manifest as PR #413's review
+    #: comment F4 would have hardened it (`TO=8.5u` on the `MAX`), stopping
+    #: at 7.5 us -- after `tie_b`'s `RISE=7` (~7.06 us), before 8.5 us. Every
+    #: measurement parsed, both bounds held, the run is still incomplete.
+    TIE_ALL_PARSED_BUT_SHORT = (
+        "No. of Data Rows : 3187\n"
+        "h_end_1 = 7.5000000000e-06\n"
+        "dev_tie             =  0.00000e+00 at=  7.50000e-06\n"
+        "tie_a               =  2.06305e-06\n"
+        "tie_b               =  7.06305e-06\n"
+        "m_tie_code_deviation = 0.0000000000e+00\n"
+        "m_tie_conv_period_ns = 1.0000000000e+03\n"
+        "Note: Simulation executed from .control section\n"
+    )
+    TIE_COMPLETED = (
+        "No. of Data Rows : 7541\n"
+        "h_end_1 = 8.5000000000e-06\n"
+        "dev_tie             =  0.00000e+00 at=  8.50000e-06\n"
+        "tie_a               =  2.06305e-06\n"
+        "tie_b               =  7.06305e-06\n"
+        "m_tie_code_deviation = 0.0000000000e+00\n"
+        "m_tie_conv_period_ns = 1.0000000000e+03\n"
+        "Note: Simulation executed from .control section\n"
+    )
+
+    def test_a_silent_early_stop_is_failed_though_every_measurement_parsed(self):
+        """THE regression (issue #1291): nothing missing, no abort marker, and
+        the transient ended at 0.4 us of a declared 8.5 us."""
+        tb = self._tb(["tran 5n 8.5u 0 5n", "meas tran aerr_lt MAX v(out) FROM=0.1u"],
+                      {"abs_err_delay_40ns": "aerr_lt"})
+        result = self._score(tb, SILENTLY_SHORT_NGSPICE_OUTPUT)
+        self.assertEqual(result.status, "failed")
+        self.assertEqual(result.missing, [], "the measurement did parse -- that is the trap")
+        self.assertEqual(result.measurements, {"abs_err_delay_40ns": 0.0})
+        self.assertIn("stopped at 4e-07, short of its declared stop time 8.5e-06",
+                      result.message)
+        self.assertIn("truncated data", result.message)
+        self.assertEqual(runner.analysis_aborted(SILENTLY_SHORT_NGSPICE_OUTPUT), "",
+                         "the abort scan of #341 cannot see this one")
+
+    def test_transient_inside_a_multiline_entry_is_checked(self):
+        tb = self._tb(["set autostop\ntran 5n 1u", "meas tran peak MAX v(out) FROM=0.1u TO=1u"],
+                      {"peak": "peak"})
+        for endpoint, expected in (("4.014e-07", "failed"), ("1.000e-06", "ok")):
+            with self.subTest(endpoint=endpoint):
+                result = self._score(tb, f"h_end_1 = {endpoint}\nm_peak = 1.0\n")
+                self.assertEqual(result.measurements, {"peak": 1.0})
+                self.assertEqual(result.status, expected)
+
+    def test_right_bounding_the_max_does_not_make_the_short_run_ok_either(self):
+        """`TO=8.5u` on the measurement is not a check on the run: the bounded
+        `MAX` still yields a number over the partial window."""
+        result = self._score(self._tb(), self.TIE_ALL_PARSED_BUT_SHORT)
+        self.assertEqual(result.status, "failed")
+        self.assertEqual(result.measurements,
+                         {"tie_code_deviation": 0.0, "tie_conv_period_ns": 1000.0})
+        self.assertIn("'tran 5n 8.5u 0 5n' stopped at 7.5e-06", result.message)
+        self.assertIn("short of its declared stop time 8.5e-06", result.message)
+
+    def test_the_same_deck_completing_is_still_scored_ok(self):
+        """The control: the fix must not disqualify a run that finished."""
+        result = self._score(self._tb(), self.TIE_COMPLETED)
+        self.assertEqual(result.status, "ok")
+        self.assertEqual(result.measurements,
+                         {"tie_code_deviation": 0.0, "tie_conv_period_ns": 1000.0})
+
+    def test_a_transcript_that_never_printed_the_probe_is_not_trusted(self):
+        """Fail closed: with no `h_end_1` line the finish is *unverified*, and
+        unverified is never `ok` -- a stale log, a foreign deck, an engine
+        that printed nothing for the probe all land here."""
+        stripped = "\n".join(
+            line for line in self.TIE_COMPLETED.splitlines() if not line.startswith("h_end_1")
+        ) + "\n"
+        result = self._score(self._tb(), stripped)
+        self.assertEqual(result.status, "failed")
+        self.assertIn("reported no h_end_1 (its stop-time probe)", result.message)
+        self.assertIn("not verified to have reached its declared stop time 8.500000e-06",
+                      result.message)
+
+    def test_an_announced_abort_keeps_its_abort_diagnosis(self):
+        """An abort ngspice announces keeps its #341 diagnosis even when the
+        probe is there too: the stop-time check is the second line of defence,
+        not a replacement for the first."""
+        output = ABORTED_NGSPICE_OUTPUT.replace(
+            "aerr_lt             =", "h_end_1 = 1.4024400000e-06\naerr_lt             ="
+        )
+        tb = self._tb(["tran 5n 8.5u 0 5n", "meas tran aerr_lt MAX v(out) FROM=0.1u"],
+                      {"abs_err_delay_40ns": "aerr_lt"})
+        result = self._score(tb, output)
+        self.assertEqual(result.status, "failed")
+        self.assertIn("Timestep too small", result.message)
+        self.assertIn("aborted the analysis", result.message)
+
+    # -- the deck -------------------------------------------------------- #
+
+    def test_the_deck_probes_each_tran_right_where_it_runs(self):
+        deck = runner.compose_deck(self._tb(), self.pdk, self.point)
+        lines = deck.splitlines()
+        at = lines.index("  tran 5n 8.5u 0 5n")
+        self.assertEqual(
+            lines[at + 1:at + 3],
+            ["  let h_end_1 = time[length(time)-1]", "  print h_end_1"],
+            "the probe reads the solver's own plot before any later line replaces it",
+        )
+        self.assertEqual([line for line in lines if line.startswith("  let h_end_")],
+                         [lines[at + 1]])
+
+    def test_a_deck_without_a_tran_carries_no_probe(self):
+        deck = runner.compose_deck(self._tb(["op"], {"vout": "v(out)"}), self.pdk, self.point)
+        self.assertNotIn("h_end_", deck)
+
+    def test_the_probe_is_not_a_manifest_measurement(self):
+        """`m_` is the manifest prefix `_MEAS_RE` reads; the probe must never
+        land in `measurements` or in `missing`."""
+        result = self._score(self._tb(), self.TIE_COMPLETED)
+        self.assertNotIn("h_end_1", result.measurements)
+        self.assertEqual(set(runner.parse_measurements(self.TIE_COMPLETED)),
+                         {"tie_code_deviation", "tie_conv_period_ns"})
+        self.assertEqual(runner.measured_vectors(self._tb()), ["v(tie_dev)", "v(tie_drdy)"],
+                         "the probe reads `time`, the plot's scale, not a saved node")
+
+    def test_each_tran_gets_its_own_probe_and_the_shortest_one_decides(self):
+        analyses = [
+            "tran 5n 8.5u 0 5n", "meas tran first MAX v(out)",
+            "alterparam cload=2p", "reset",
+            "tran 5n 1u", "meas tran second MAX v(out)",
+        ]
+        tb = self._tb(analyses, {"first": "first", "second": "second"})
+        lines = runner.compose_deck(tb, self.pdk, self.point).splitlines()
+        self.assertEqual(lines[lines.index("  tran 5n 8.5u 0 5n") + 1],
+                         "  let h_end_1 = time[length(time)-1]")
+        self.assertEqual(lines[lines.index("  tran 5n 1u") + 1],
+                         "  let h_end_2 = time[length(time)-1]")
+        stops = runner.transient_stops(analyses)
+        self.assertEqual([(s.probe, s.tstop) for s in stops], [
+            ("h_end_1", 8.5e-06),
+            ("h_end_2", 1e-06),
+        ])
+        both = ("h_end_1 = 8.5000000000e-06\nh_end_2 = 1.0000000000e-06\n"
+                "m_first = 1\nm_second = 1\n")
+        self.assertEqual(self._score(tb, both).status, "ok")
+        second_short = ("h_end_1 = 8.5000000000e-06\nh_end_2 = 2.0000000000e-07\n"
+                        "m_first = 1\nm_second = 1\n")
+        result = self._score(tb, second_short)
+        self.assertEqual(result.status, "failed")
+        self.assertIn("'tran 5n 1u' stopped at 2e-07", result.message)
+
+    def test_a_tran_inside_a_loop_is_judged_by_its_shortest_pass(self):
+        """Probed on every iteration, it prints once per pass; one truncated
+        pass is a truncated run even if the others finished."""
+        analyses = ["dowhile n < 3", "  tran 5n 1u", "  let n = n + 1", "end"]
+        tb = self._tb(analyses, {"n": "n"})
+        lines = runner.compose_deck(tb, self.pdk, self.point).splitlines()
+        at = lines.index("    tran 5n 1u")
+        self.assertEqual(lines[at + 1:at + 3],
+                         ["  let h_end_1 = time[length(time)-1]", "  print h_end_1"])
+        self.assertEqual(lines[at + 4], "  end", "the probe stays inside the loop body")
+        passes = ("h_end_1 = 1.0000000000e-06\nh_end_1 = 1.0000000000e-06\n"
+                  "h_end_1 = 5.0000000000e-07\nm_n = 3\n")
+        result = self._score(tb, passes)
+        self.assertEqual(result.status, "failed")
+        self.assertIn("stopped at 5e-07", result.message)
+
+    # -- reading the manifest -------------------------------------------- #
+
+    def test_tstop_is_the_third_token_in_ngspice_scale_suffixes(self):
+        for token, expected in (
+            ("8.5u", 8.5e-06), ("1024.5u", 1.0245e-3), ("64500n", 6.45e-5), ("600n", 6e-7),
+            ("135n", 1.35e-7), ("500n", 5e-7), ("21.999u", 2.1999e-5), ("2u", 2e-6),
+            ("1.5u", 1.5e-6), ("1e-3", 1e-3), ("5", 5.0), ("10pF", 1e-11), ("1meg", 1e6),
+            ("1mil", 25.4e-6), ("1M", 1e-3), ("8.5U", 8.5e-06), (".5u", 5e-7),
+            ("1.0e3n", 1e-6),
+        ):
+            with self.subTest(token=token):
+                (stop,) = runner.transient_stops([f"tran 1n {token}"])
+                self.assertEqual(stop.token, token, "the manifest's own token, verbatim")
+                self.assertAlmostEqual(stop.tstop, expected, places=18)
+        for token in ("{tstop}", "x", "1e", "", "tstop", "8.5 µ", "u", "1e999s"):
+            with self.subTest(token=token):
+                self.assertIsNone(runner.spice_seconds(token))
+
+    def test_only_a_tran_line_declares_a_stop_however_it_is_spelled(self):
+        stops = runner.transient_stops([
+            "TRAN 1n 2u", "let t = tran", "echo tran 1n 3u", "  tran 3n 9n 1n 3n",
+            "tran", "tran 1n",
+        ])
+        self.assertEqual(
+            [(s.line, s.token, s.probe) for s in stops],
+            [("TRAN 1n 2u", "2u", "h_end_1"),
+             ("  tran 3n 9n 1n 3n", "9n", "h_end_2"),
+             ("tran", None, "h_end_3"),
+             ("tran 1n", None, "h_end_4")],
+        )
+        self.assertEqual([s.tstop for s in stops[:1]], [2e-06])
+        self.assertAlmostEqual(stops[1].tstop, 9e-09, places=18)
+        self.assertEqual([s.tstop for s in stops[2:]], [None, None])
+
+    def test_a_stop_time_this_harness_cannot_read_is_never_ok(self):
+        """A `{param}` tstop is legal ngspice and beyond this harness's
+        arithmetic: refused by name rather than guessed at."""
+        stops = runner.transient_stops(["tran 1n {tstop}"])
+        self.assertIsNone(stops[0].tstop)
+        message = runner.transient_shortfall(stops, {"h_end_1": [1e-06]})
+        self.assertIn("declares no stop time this harness can read (tstop '{tstop}')", message)
+
+    def test_seconds_unit_on_a_completed_transient(self):
+        for token, printed in (("1e-6s", "1.0000000000e-06"), ("1s", "1.0000000000e+00")):
+            with self.subTest(token=token):
+                tb = self._tb([f"tran 50n {token}"], {"vout": "v(out)[0]"})
+                result = self._score(tb, f"h_end_1 = {printed}\nm_vout = 1\n")
+                self.assertEqual(result.status, "ok", result.message)
+
+    def test_a_shortfall_visible_at_the_probe_precision_fails(self):
+        for token, printed, status in (
+            ("8.5u", "8.4999950000e-06", "failed"),           # 5 ps short
+            ("8.50000000004u", "8.5000000000e-06", "ok"),     # rounded on print
+            ("8.50000000004u", "8.500000000000e-06", "failed"),
+            ("1.0e3n", "9.9999999999999995e-07", "ok"),       # ngspice numdgt=16
+        ):
+            with self.subTest(token=token, printed=printed):
+                tb = self._tb([f"tran 50n {token}"], {"vout": "v(out)[0]"})
+                result = self._score(tb, f"h_end_1 = {printed}\nm_vout = 1\n")
+                self.assertEqual(result.status, status, result.message)
+
+    def test_no_tran_means_nothing_to_verify(self):
+        self.assertEqual(runner.transient_stops(["op", "dc v 0 5"]), ())
+        self.assertEqual(runner.transient_shortfall((), {}), "")
+
+    def test_shortfall_checks_every_reported_endpoint(self):
+        (stop,) = runner.transient_stops(["tran 5n 8.5u"])
+        self.assertIn("short of", runner.transient_shortfall([stop], {"h_end_1": [8.5e-06 - 5e-9]}),
+                      "one 5 ns timestep short of 8.5 us is short")
+        self.assertIn("short of", runner.transient_shortfall(
+            [stop], {"h_end_1": [8.5e-06, 4e-07, 8.5e-06]}))
+        for junk in ([None], [True], ["8.5e-06"], [float("inf")], []):
+            with self.subTest(evidence=junk):
+                self.assertIn("reported no h_end_1",
+                              runner.transient_shortfall([stop], {"h_end_1": junk}))
+
+    def test_probe_lines_are_recognised_and_other_lines_are_not(self):
+        text = (
+            "h_end_1 = 8.5000000000e-06\n"
+            "  h_end_2\t= -1.5E+00  \n"
+            "h_end_3 = 8.50000e-06 at= 8.50000e-06\n"  # a manifest meas that borrowed the name
+            "m_h_end_4 = 1.0\n"
+            "h_end_x = 1.0\n"
+            "h_end_5 = nan\n"
+            "h_end_6 = 1.0 extra\n"
+        )
+        self.assertEqual(runner.parse_stop_times(text), {"h_end_1": [Decimal("8.5e-06")], "h_end_2": [-1.5]})
+        self.assertTrue(runner.is_stop_probe("h_end_1"))
+        self.assertTrue(runner.is_stop_probe("TRAN0.H_END_12"))
+        for name in ("h_end_", "h_end_1x", "xh_end_1", "my_h_end_1", "h_end_1.5"):
+            self.assertFalse(runner.is_stop_probe(name), name)
+
+    # -- the record ------------------------------------------------------ #
+
+    def test_a_failed_point_renders_n_a_not_the_value_it_parsed(self):
+        """The second half of issue #1291: `20260920-020802-2043286.md:63`
+        printed `0` in `tie_code_deviation` on an `ERROR` row."""
+        points = corners.build_grid(corners.resolve_corners(["tt"]), (27,), [3.3, 3.63])
+        tb = self._tb(["tran 5n 8.5u 0 5n", "meas tran aerr_lt MAX v(out) FROM=0.1u"],
+                      {"abs_err_delay_40ns": "aerr_lt"})
+        good = self._score(tb, COMPLETED_NGSPICE_OUTPUT, points[0])
+        short = self._score(tb, SILENTLY_SHORT_NGSPICE_OUTPUT, points[1])
+        self.assertEqual((good.status, short.status), ("ok", "failed"))
+        record = report.build_record(
+            tb=tb, pdk=self.pdk, points=points, results=[good, short], ngspice="ngspice-47",
+            repo_root=self.root, record_id="20261206-000000-deadbee",
+            started_utc="2026-12-06T00:00:00Z", wall_seconds=1.0,
+            git={"commit": "c" * 40, "short": "ccccccc", "branch": "b", "dirty": False},
+        )
+        text = report.render_record(record, "x")
+        self.assertIn("| `tt_27c_3.30v` | 0 | PASS |", text)
+        self.assertIn(
+            "| `tt_27c_3.63v` | n/a | ERROR — transient 'tran 5n 8.5u 0 5n' stopped at "
+            "4e-07", text)
+        self.assertNotIn("| `tt_27c_3.63v` | 0 |", text)
+        # the parsed value is still in the record's data for a reader who wants it ...
+        self.assertEqual(record["points"][1]["measurements"], {"abs_err_delay_40ns": 0.0})
+        self.assertEqual(record["points"][1]["status"], "failed")
+        # ... and it is not averaged into the spread
+        self.assertEqual(record["summary"]["abs_err_delay_40ns"]["n"], 1)
+        self.assertEqual(record["status"], "error")
 
 
 class _StubPoint:

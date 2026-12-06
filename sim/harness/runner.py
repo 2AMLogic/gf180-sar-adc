@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import math
 import re
 import shutil
 import subprocess
 import time
+from collections.abc import Iterable, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
+from decimal import Decimal, DecimalException, InvalidOperation
 from pathlib import Path
 
 from .corners import PvtPoint
@@ -38,6 +41,29 @@ _ERROR_RE = re.compile(r"^\s*(?:Error|ERROR|Fatal|fatal error|doAnalyses:)", re.
 _ABORT_RE = re.compile(
     r"^.*(?:doAnalyses:|Timestep too small|simulation\(s\) aborted).*$", re.MULTILINE
 )
+
+#: The vector whose ``print`` carries a transient's final timepoint out of the
+#: deck: ``h_end_1`` follows the manifest's first ``tran`` line, ``h_end_2`` its
+#: second. Deliberately not ``m_``-prefixed -- that is the manifest-measurement
+#: prefix :data:`_MEAS_RE` reads -- and *reserved*: on the batch path the probe
+#: is read back by name, so a manifest measurement of the same name would be
+#: mistaken for its verdict (issue #1291).
+STOP_PROBE = "h_end_{}"
+_STOP_PROBE_RE = re.compile(r"h_end_\d+")
+#: ``print`` output for the probe, one line per execution: "h_end_1 = 8.5000000000e-06"
+_STOP_VALUE_RE = re.compile(
+    r"^[ \t]*((?:[a-z_]\w*__)?h_end_\d+)\s*=\s*([-+]?[0-9.]+(?:e[-+]?\d+)?)\s*$",
+    re.MULTILINE | re.IGNORECASE,
+)
+
+#: A number in ngspice's own notation, with its scale suffix as trailing letters.
+_SPICE_NUMBER_RE = re.compile(r"^([-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)([A-Za-z]*)$")
+#: ngspice's scale suffixes. ``meg`` and ``mil`` are looked up before the bare
+#: ``m``, which ngspice reads as milli.
+_SPICE_SCALE = {
+    "": "1", "s": "1", "t": "1e12", "g": "1e9", "meg": "1e6", "k": "1e3",
+    "m": "1e-3", "u": "1e-6", "n": "1e-9", "p": "1e-12", "f": "1e-15", "mil": "25.4e-6",
+}
 
 #: A single-node voltage reference inside an analysis line: ``v(ok_aerr)``.
 #: The node name is anything free of parentheses, whitespace and commas, so a
@@ -90,7 +116,7 @@ def measured_vectors(tb: Testbench) -> list[str]:
     "vector not found" error at the far end of a long run.
     """
     vectors: list[str] = []
-    sources = [(line, "analysis line") for line in tb.analyses]
+    sources = [(line, "analysis line") for line in tb.analysis_lines]
     sources += [(expr, "measure expression") for expr in tb.measure.values()]
     for text, what in sources:
         if _OTHER_REF_RE.search(text):
@@ -236,6 +262,13 @@ def compose_deck(tb: Testbench, pdk: Pdk, point: PvtPoint,
     ``refs`` spells the three file references the deck reads (see
     :class:`DeckRefs`); the circuit, the PVT header and the control block are
     the same either way.
+
+    Every ``tran`` line is followed immediately by a stop-time probe
+    (:func:`stop_time_probe_lines`) that prints the transient's final
+    timepoint, so :func:`score_output` can verify that the run reached the
+    stop time the line declares (issue #1291). It is the harness's own
+    vector, ``h_end_<n>``, never a manifest measurement: it adds nothing to
+    ``measurements`` and changes nothing about the circuit or the analysis.
     """
     design_include = pdk.design_include if refs is None else refs.design_include
     model_lib = pdk.model_lib if refs is None else refs.model_lib
@@ -286,7 +319,12 @@ def compose_deck(tb: Testbench, pdk: Pdk, point: PvtPoint,
         vectors = measured_vectors(tb)
         if vectors:
             lines.append("  save " + " ".join(vectors))
-    lines += [f"  {analysis}" for analysis in tb.analyses]
+    probes = 0
+    for analysis in tb.analysis_lines:
+        lines.append(f"  {analysis}")
+        if is_tran(analysis):
+            probes += 1
+            lines += stop_time_probe_lines(STOP_PROBE.format(probes))
     for name, expr in tb.measure.items():
         lines.append(f"  let m_{name} = {expr}")
     for name in tb.measure:
@@ -361,6 +399,169 @@ def analysis_aborted(text: str) -> str:
     """
     match = _ABORT_RE.search(text)
     return match.group(0).strip() if match else ""
+
+
+def spice_seconds(token: str) -> float | None:
+    """``"8.5u"`` -> ``8.5e-06`` in ngspice's scale-suffix vocabulary, or ``None``.
+
+    Unit letters after the scale are ignored, as ngspice ignores them
+    (``10pF``). Anything that is not a number -- a ``{param}`` expression, a
+    bare word -- is ``None``: this harness does not evaluate ngspice
+    expressions, and a caller must treat ``None`` as "unknown", never as 0.
+    """
+    match = _SPICE_NUMBER_RE.match(token.strip())
+    if not match:
+        return None
+    letters = match.group(2).lower()
+    suffix = letters[:3] if letters.startswith(("meg", "mil")) else letters[:1]
+    if suffix not in _SPICE_SCALE:
+        return None
+    # Apply the exponent and scale before rounding to the solver's float.
+    # Rounding twice can make 1.0e3n one float larger than 1e-6s.
+    try:
+        seconds = float(Decimal(match.group(1)) * Decimal(_SPICE_SCALE[suffix]))
+    except DecimalException:
+        return None
+    return seconds if math.isfinite(seconds) else None
+
+
+@dataclass(frozen=True)
+class TransientStop:
+    """One ``tran`` line of a manifest: the stop time it declares, and the
+    probe that reports where the run actually stopped.
+
+    ``tstop`` is ``None`` when ``token`` is not a number :func:`spice_seconds`
+    reads. Such a run can never be verified to have reached its stop time, so
+    it is never scored ``ok`` (:func:`transient_shortfall`) -- refused by name
+    rather than guessed at.
+    """
+
+    line: str
+    token: str | None
+    tstop: float | None
+    probe: str
+
+
+def is_tran(line: str) -> bool:
+    """Is this analysis line a ``tran`` statement? (First word, any case.)"""
+    head = line.split(maxsplit=1)
+    return bool(head) and head[0].lower() == "tran"
+
+
+def is_stop_probe(name: str) -> bool:
+    """Is ``name`` (or its last dotted component) a stop-time probe's name?"""
+    return bool(_STOP_PROBE_RE.fullmatch(name.rsplit(".", 1)[-1].strip().lower()))
+
+
+def transient_stops(analyses: Iterable[str]) -> tuple[TransientStop, ...]:
+    """Every ``tran`` line in ``analyses``, as the stop it declares.
+
+    Only a line whose first word is ``tran`` counts, wherever it sits: a
+    transient inside a ``dowhile`` body is probed on every iteration, and
+    :func:`transient_shortfall` judges the shortest of them. ``tran tstep
+    tstop [tstart [tmax]]`` is positional, so the stop time is the third token.
+    """
+    stops: list[TransientStop] = []
+    for line in analyses:
+        if not is_tran(line):
+            continue
+        tokens = line.split()
+        token = tokens[2] if len(tokens) > 2 else None
+        stops.append(TransientStop(
+            line=line,
+            token=token,
+            tstop=None if token is None else spice_seconds(token),
+            probe=STOP_PROBE.format(len(stops) + 1),
+        ))
+    return tuple(stops)
+
+
+def final_time_expr(scale: str = "time") -> str:
+    """Read the last sample of the solver's transient time vector."""
+    return f"{scale}[length({scale})-1]"
+
+
+def stop_time_probe_lines(probe: str) -> list[str]:
+    """The control-block form of a stop-time probe, for a deck this harness composes.
+
+    Emitted directly after its ``tran`` line, so it reads the solver's own
+    plot before any later ``linearize`` or second analysis replaces the
+    current one.
+    """
+    return [f"  let {probe} = {final_time_expr()}", f"  print {probe}"]
+
+
+def parse_stop_times(text: str) -> dict[str, list[Decimal]]:
+    """Every final timepoint each ``h_end_<n>`` probe printed, by probe.
+
+    ``time`` is the scale of every transient plot, so the probe is there even
+    under a ``save`` list; its last element is where the solver stopped.
+    """
+    found: dict[str, list[Decimal]] = {}
+    for name, value in _STOP_VALUE_RE.findall(text):
+        try:
+            # Keep trailing zeroes: they record the precision of this print.
+            endpoint = Decimal(value)
+        except InvalidOperation:
+            continue
+        found.setdefault(name.lower(), []).append(endpoint)
+    return found
+
+
+def _reached_stop(endpoint: Decimal | float, tstop: float) -> bool:
+    if isinstance(endpoint, Decimal):
+        digits = len(endpoint.as_tuple().digits)
+        return endpoint >= Decimal(f"{tstop:.{digits}g}")
+    return endpoint >= tstop  # a numeric report alone carries no print precision
+
+
+def transient_shortfall(
+    stops: Iterable[TransientStop], end_times: Mapping[str, Iterable[float | Decimal]]
+) -> str:
+    """Why these transients cannot be scored ``ok``, or ``""`` when each one
+    is verified to have reached its declared stop time.
+
+    A transient that stops early is not self-announcing. :func:`analysis_aborted`
+    catches the stop ngspice announces; this catches the one it does not --
+    ngspice evaluates a right-bounded ``meas ... MAX ... FROM=.. TO=<tstop>``
+    happily over whatever data it got, so a run that printed every
+    measurement still says nothing about whether it finished (issue #1291).
+    The verdict is read off the stop-time probe instead of the measurements.
+
+    ``end_times[stop.probe]`` is every final timepoint reported for that
+    probe: :func:`parse_stop_times` of a transcript, or the one-element
+    verdict a batch report carries (:mod:`harness.batch`). **No entry is not
+    a pass** -- a run whose probe printed nothing is a run whose finish is
+    unverified. A manifest with no ``tran`` has nothing to verify and
+    returns ``""``.
+    """
+    for stop in stops:
+        if stop.tstop is None:
+            return (
+                f"transient {stop.line!r} declares no stop time this harness can read "
+                f"(tstop {stop.token!r}), so the run cannot be verified to have reached "
+                "it; not scoring it ok"
+            )
+        reported = [
+            value for value in end_times.get(stop.probe) or []
+            if isinstance(value, (Decimal, int, float)) and not isinstance(value, bool)
+            and math.isfinite(value)
+        ]
+        if not reported:
+            return (
+                f"transient {stop.line!r} reported no {stop.probe} (its stop-time probe), "
+                f"so it is not verified to have reached its declared stop time "
+                f"{stop.tstop:.6e}; not scoring it ok"
+            )
+        shortest = min((float(value) for value in reported if not _reached_stop(value, stop.tstop)),
+                       default=None)
+        if shortest is not None:
+            return (
+                f"transient {stop.line!r} stopped at {shortest}, short of its "
+                f"declared stop time {stop.tstop}; every measurement printed over "
+                "it is over truncated data"
+            )
+    return ""
 
 
 def _partial_output(exc: subprocess.TimeoutExpired) -> str:
@@ -529,6 +730,24 @@ def score_output(
                 "ngspice aborted the analysis before its stop time; every "
                 f"measurement it printed is over truncated data: {aborted}"
             ),
+        )
+
+    # And a run ngspice did NOT announce as aborted still has to be shown to
+    # have reached its stop time. Nothing in the measurements shows it: a
+    # right-bounded `meas ... MAX ... FROM=.. TO=<tstop>` yields a number over
+    # a truncated transient just as readily as a complete one. The deck's
+    # stop-time probe is what shows it (issue #1291).
+    short = transient_shortfall(transient_stops(tb.analysis_lines), parse_stop_times(output))
+    if short:
+        return PointResult(
+            point=point,
+            status="failed",
+            measurements=measurements,
+            seconds=elapsed,
+            deck=deck,
+            log=log,
+            compat_note=compat_note,
+            message=short,
         )
 
     return PointResult(
