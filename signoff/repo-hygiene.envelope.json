@@ -31,7 +31,7 @@
         "role": "hygiene",
         "path": "README.md",
         "passed": true,
-        "content_hash": "sha256:9ff26974b4d39bda6125aad36299f80b1a790e06cdac9ab67786077f7e41eeaa"
+        "content_hash": "sha256:2691b52d5706820eb26914128fe826b7b52ac9c3b37e014462605c59ad42a831"
       },
       {
         "check": "present",
@@ -45,7 +45,7 @@
         "role": "hygiene",
         "path": "sim/README.md",
         "passed": true,
-        "content_hash": "sha256:7f52ed598aa98582e6a59e92255c0b56b0d525d6e2a9ab5e198ccf719ea20d1d"
+        "content_hash": "sha256:088cda189908aa45b74617fff6e63a1b8fde565dd8d254c229f7049de30b3bdd"
       },
       {
         "check": "command",
