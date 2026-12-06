@@ -1492,6 +1492,7 @@ Guards: `kind_producer.rs` fails when a kind loses its last producer; `kind_expo
 | `host.export` | observability/collector.rs | daemon | logs |  |
 | `checkout.external_change` | fleet_sync/checkout_ff/external_change.rs | daemon | logs |  |
 | `checkout.fast_forward` | fleet_sync/checkout_ff.rs, fleet_sync/checkout_ff/external_change.rs | daemon | logs |  |
+| `checkout.branch_parked` | fleet_sync/checkout_ff/self_heal.rs, fleet_sync/checkout_ff.rs | daemon | logs |  |
 | `roster.change` | fleet_sync/roster_clone.rs | daemon | logs |  |
 | `issue.estimate` | telemetry/kinds/issue_estimate/observe.rs | daemon | logs | Observed from curated issues by the intake pass (#12118). |
 | `stage.work_started` | observability/work_started.rs | daemon | logs |  |
@@ -1567,7 +1568,7 @@ local telemetry surface — deliberately **not** wired into the
 `SweepRegistry` machinery would be a much larger change than this issue's
 visibility-only scope:
 
-- **Emission**: `create_docs_pr()` (Step 5) calls
+- **Emission**: `loom-daemon guide create-docs-pr` (Step 5, #15851) calls
   `./.loom/scripts/guide-docs-telemetry.sh record --pr <N> --duration-sec <N>
   --files <csv>` right before releasing the docs-guide lock, appending one
   JSON line — `{schema_version, emitted_at, emitted_at_epoch, host_id,

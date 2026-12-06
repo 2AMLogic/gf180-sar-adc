@@ -32,8 +32,8 @@
 #   ./.loom/scripts/guide-docs-telemetry.sh record --pr <number> [options]
 #   ./.loom/scripts/guide-docs-telemetry.sh report [--since <window>] [--json]
 #
-# `record` (called from guide-documents.md's create_docs_pr(), Step 5, right before the
-# lock is released):
+# `record` (called from Step 5's verb, `loom-daemon guide create-docs-pr`,
+# right before the lock is released):
 #   --pr <number>            Required. The doc-maintenance PR number just opened.
 #   --repo <owner/repo>      Optional. Defaults to `gh repo view --json
 #                             nameWithOwner --jq .nameWithOwner`.

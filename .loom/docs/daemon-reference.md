@@ -2351,7 +2351,8 @@ a release with these surfaces is the fleet floor.
 The daemon merges its own `chore(loom): resync installed Loom to vX` PR, with no
 Judge or Champion, when a **strict** proof holds and checks are green on the
 same head: every changed file is an added/modified byte-copy (blob SHA) of its
-`defaults/` counterpart at tag `vX` (`.loom/roles/<f>` maps to `defaults/roles/<f>`,
+`defaults/` counterpart at tag `vX`, except the four paths with no counterpart
+listed below (`.loom/roles/<f>` maps to `defaults/roles/<f>`,
 `.agents/skills/<f>` to `defaults/.agents/skills/<f>`), the single-file surfaces
 `resync-installed.sh` copies one `sync_one` each included (#16131): each has an
 exact-match entry, and the two whose source is named differently map as
@@ -2361,13 +2362,26 @@ read through the link, to its target's blob (#16338): `resync-installed.sh`
 copies it dereferenced, while the forge reports the link as a file carrying
 the link's own blob, which never equals the copy's. A target outside
 `defaults/`, absent, itself a symlink, or an unreadable link or target holds,
-naming the path. Operator ruling r7-q33
+naming the path. The four paths with no counterpart to
+byte-compare are proved in `waiver.rs::prove` instead, each failing closed
+(a removal or rename of one holds): `.claude/settings.json` is proved to be
+exactly the installer's hook wiring recomputed from the base and compared as
+JSON (`settings_wiring`, #16142); `.github/labels.yml` to be the base with only
+its managed labels block replaced by the tag's own block
+(`labels_block`, #16325); `.gitignore` to be the base plus added lines only,
+each a member of the daemon's `EPHEMERAL_PATTERNS` (`gitignore_additions`,
+#16325); and `.loom/install-metadata.json`, which has no counterpart, is
+admitted when added or modified in place, with its version checked separately
+in `prove` (the head's `loom_version` must equal the PR title's version). The
+per-path rules are those in `champion-pr-merge.md` § "Resync waiver for the
+kept-set hold (#13096)". Operator ruling r7-q33
 makes the release tag the review point for gate content, so **byte-identical
 merge-gate files land without a Judge**, provided the tag is a published,
 non-draft GitHub Release in `2AMLogic/loom` (a bare ref is not enough). Any
 other outcome keeps the `loom:review-requested` lane: a differing byte, a
-rename or removal, an unmapped file or one outside the install set, or a path
-pinned in `.loom/resync-ignore` at the PR head (or an unreadable pin file). The
+rename, a removal that is not a retirement (next paragraph), an unmapped file
+or one outside the install set, or a path pinned in `.loom/resync-ignore` at
+the PR head (or an unreadable pin file). The
 Repo Skills kind still refuses gate paths. Since operator ruling 2026-11-17
 (#13982) Champion's non-strict `forge resync-waiver` proof applies the same
 gate rule as the strict proof: byte-identical merge-gate, role and skill files
@@ -2377,7 +2391,35 @@ the non-strict proof still byte-checks only the kept set. `forge resync-waiver
 <PR> --strict` replays the daemon's strict proof read-only (#13668). The merge comment and the
 `landed-by-daemon` status line record the tag, the file count and
 `gate_paths_included`; the daemon log line `resync_waiver: PR #N landed:` carries
-the same fields.
+the same fields and `retired_removed`.
+
+A **removal** lands on the strict proof only as a retirement the installer
+itself makes (#16535), and only for the Loom kind. `resync-installed.sh`'s
+`remove_retired_files` deletes a path when `defaults/.loom-retired.list` names
+it. The proof requires an entry in the list **at the tag** that resolves to
+the exact installed destination (for example,
+`commands/loom/<f>` maps to `.claude/commands/loom/<f>`). A complete Git tree
+listing at the tag must confirm the absence of its `defaults/` counterpart,
+and the PR **base** must have held a **regular file** at the destination (git mode `100644` or `100755`, read
+from the tree — the contents API follows a symlink and calls it a file).
+Everything else refuses, fail closed: a path the list does not name, a
+counterpart still at the tag, a list that is absent or unreadable at the tag, a
+rename, a path with no `defaults/` mapping (the installer retires nothing
+else), and a base the proof cannot verify — **absent, unreadable, a submodule,
+or a symlink**. A symlink is the case that matters: the installer skips one
+(`-L`) and keeps the consumer's link to a file the release retired, so a PR
+deleting it is a hand removal. A **merge-gate path is never admitted as a
+removal** (`*judge*`, `*champion*`, `merge-pr.sh`, …): a gate cannot vouch for
+its own deletion, so `scripts/experiments/judge-fanout-corpus-runner.sh`, which
+the list names, keeps the human hold, while `.loom/scripts/tests/` decides
+nothing at merge time and its retirements land like any other. A retired path
+pinned in `.loom/resync-ignore` holds, as every pinned path does. A verified
+kept-set retirement can be the PR's only change. The merge comment lists
+each admitted removal as an exception to the byte-identical
+claim and says what proved it instead; a removal is never a `path: sha`
+record line, and `forge resync-waiver --strict` prints it as
+`RESYNC_WAIVER_REMOVED=<path>`. The non-strict (Champion) proof is unchanged:
+a removed kept-set file holds there.
 
 ### Checkout fast-forward (#10869)
 
@@ -2629,11 +2671,16 @@ blocker is Loom-owned:
   moved for 6 hours is put back on the default branch
   (`checkout`, with a `refs/loom/rescue/<ts>` ref at the old HEAD, kind
   `rehomed`); the ordinary rules then fast-forward it. It
-  qualifies only when every commit on HEAD is on `origin/<default>`, or HEAD
+  qualifies when every commit on HEAD is on `origin/<default>`, when HEAD
   is the head of a pull request the forge reports — **open or merged**
   (#14973: the checkout a reviewer leaves behind is parked on an OPEN PR's
   head, and `refs/pull/N/head` keeps the commits on the forge either way; a
-  rescue ref is written first regardless). The lookup is
+  rescue ref is written first regardless) — or, for a **clean tree on a named
+  non-default branch** with unpushed commits that are not a PR head, by parking
+  the branch (operator ruling on #16000, 2026-12-02): the local branch ref stays
+  intact, a rescue ref is written, a `checkout.branch_parked` record is emitted
+  to the telemetry store, and the checkout returns to the default branch. A
+  detached HEAD or a dirty tree with unpushed non-PR commits stays declined. The lookup is
   `gh api repos/{owner}/{repo}/commits/<sha>/pulls --jq 'any(.[]; .head.sha == "<sha>")'`;
   no network, an open breaker or any failure means "not known" and the hold
   stays (fail closed).
@@ -2698,17 +2745,34 @@ blocker is Loom-owned:
   which the rescue ref does not hold (it pins HEAD only). The patch file
   beside them (`<git dir>/loom-rescue-<ts>.patch`) is not pruned: it is the
   copy that outlives the stash.
-- **Escalation.** A hold in one of those four states (or `would-overwrite`)
-  that stays for 120 minutes (`LOOM_CHECKOUT_ESCALATE_AFTER_MINUTES`) produces
-  one `escalated` event and an `error` log line, naming the repo, the state and
-  the command to run, until the hold clears. Memory is per process, so a
+- **Drifted `origin` URL (#16000).** A successful live roster read supplies
+  the registered forge URL. The checkout pass compares Git’s effective fetch
+  URL with that endpoint, including non-default ports. SSH and HTTPS can name
+  the same repository. Repairs respect the checkout write gates and live Git
+  check, preserve additional URLs, and omit URLs and Git stderr from repair
+  diagnostics. Roster URLs containing credentials are ineligible for repair.
+  A missing origin is recreated. An existing origin with a missing fetch URL
+  keeps its fetch and push settings. After repair the pass asks the registered
+  remote for its default branch, fetches it, and updates the clone’s
+  `origin/HEAD` before self-heal or fast-forward can use it. A marker in the
+  Git directory keeps that requirement across offline passes, failed
+  verification, and daemon restarts.
+- **Escalation.** A hold in `mid-operation`, `fetch-failed`, `ahead`, `diverged`,
+  `dirty` or `would-overwrite` that stays for 120 minutes
+  (`LOOM_CHECKOUT_ESCALATE_AFTER_MINUTES`) produces one `escalated` event and an
+  `error` log line, naming the repo, the state and the command to run, until the
+  hold clears. A remote that `workspace_resync` has continuously backed off for
+  that same threshold while the host is online also transitions to `fetch-failed`
+  instead of silently comparing against a frozen `origin/<default>` (#16000).
+  An offline pass resets that backoff timer. Memory is per process, so a
   restart asks once more. A hold whose only blocker is a tracked change does
   not get that far: the rescue above runs on the pass that would have asked.
 - **Telemetry.** Each step is an event on `fleet_sync.checkout` with kind
-  `rescue-ref`, `lock-removed`, `stash`, `rescued`, `abort`, `reattached`,
-  `repaired`, `rehomed`, `still-held`, `repair-failed`, `rescue-pruned` or
-  `escalated`, and
-  a log line naming the repo path. Carrying
+  `origin-repaired`, `rescue-ref`, `lock-removed`, `stash`, `rescued`, `abort`,
+  `reattached`, `repaired`, `rehomed`, `still-held`, `repair-failed`,
+  `rescue-pruned` or `escalated`, and
+  a log line naming the repo path. Parked non-default branches also emit a
+  `checkout.branch_parked` OTLP record. Carrying
   these to SigNoz is #11386.
 
 ## Changing a bundled model profile's model (`runtimes.modelProfileOverrides`, #15252)

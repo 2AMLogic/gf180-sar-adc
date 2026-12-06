@@ -25,9 +25,10 @@
 #      permanently block future ticks.
 #   5. argument validation (unknown command, bad stale-secs value).
 #   6. guide.md's Document Maintenance phase actually acquires the lock in
-#      Step 1 before the open-PR check, and releases it on every exit path
-#      out of Step 1 and Step 5 (both the "no changes" and success paths of
-#      create_docs_pr()) — and the pre-existing #5454 self-referential-PR
+#      Step 1 before the open-PR check, and releases it on every Step 1 exit
+#      path (Step 5's exits — nothing staged, deferred, recheck, success and
+#      every failure — are the verb's since #15851, which releases from one
+#      place) — and the pre-existing #5454 self-referential-PR
 #      exclusion is still intact (this fix must not reintroduce that bug).
 #
 # Hermetic: throwaway git repo under mktemp -d, no forge/network calls.
@@ -286,15 +287,20 @@ assert_grep 'docs-guide-lock\.sh acquire' "$GUIDE_MD" \
 assert_grep 'docs-guide-lock\.sh release' "$GUIDE_MD" \
     "at least one exit path releases the docs-guide lock"
 
-# Every exit path must release: Step 1's open-PR skip, create_docs_pr()'s
-# "no changes" return, and create_docs_pr()'s success path. That's 3 distinct
-# release call sites (plus the wiring-check above already covers >=1).
+# Every exit path must release. Step 1's own exits still do it inline; the
+# Step 5 exits (nothing staged, pressure deferral, cross-host recheck,
+# success, and every failure) are the verb's since #15851, and it releases
+# on all of them from ONE place, so there is one call site to count here.
 RELEASE_COUNT="$(grep -c 'docs-guide-lock\.sh release' "$GUIDE_MD")"
-if [[ "$RELEASE_COUNT" -ge 3 ]]; then
-    pass "the lock is released on every known exit path ($RELEASE_COUNT release call sites)"
+if [[ "$RELEASE_COUNT" -ge 1 ]]; then
+    pass "Step 1's exit paths release the docs-guide lock ($RELEASE_COUNT release call sites in guide.md)"
 else
-    fail "expected >=3 release call sites (Step 1 skip, create_docs_pr no-op, create_docs_pr success), found $RELEASE_COUNT"
+    fail "expected >=1 release call site in guide.md (Step 1's skip), found $RELEASE_COUNT"
 fi
+retired "Step 5's release call sites in guide.md (its no-changes return and its success path)" \
+    "every Step 5 exit releases the docs-guide lock" \
+    "Step 5 is one verb that wraps all its steps in a single release-on-exit; no Step 5 shell remains in guide.md to count call sites in" \
+    "nothing_staged_releases_the_lock_and_never_reads_pressure, a_tick_with_a_delta_commits_rechecks_pushes_and_opens_the_pr_with_the_rendered_body and every a_hook_* case in loom-daemon/src/cli/guide_docs_pr_tests.rs; test-guide-post-stage-hook.sh counts releases through the real binary"
 
 # The acquire must run BEFORE the open-PR check, not after -- an acquire
 # positioned after the check would just reintroduce the original TOCTOU gap.
@@ -316,66 +322,24 @@ assert_grep 'startswith\("docs/guide-update"\)' "$GUIDE_MD" \
 
 # --- Test 9: #5615 cross-host guard -----------------------------------------
 # docs-guide-lock.sh only ever serializes ticks on the SAME host (it is a
-# local `mkdir` lock). This suite can't spin up two real hosts, so it verifies
-# the cross-host mitigation the same way Test 7 verifies the same-host lock
-# wiring: statically, against the actual guide.md prompt text that an agent
-# executes -- an uncached recheck of the open-docs-PR search positioned
-# between the local commit and the push/create, mirroring Judge/Champion's
-# Verdict-Time CAS Recheck for the analogous PR-label race.
+# local `mkdir` lock). This suite can't spin up two real hosts, so it used to
+# verify the cross-host mitigation statically, against the Step 5 text of
+# guide.md. Since #15851 Step 5 is the verb `loom-daemon guide create-docs-pr`
+# and the recheck is a step inside it: guide.md is checked for naming the
+# verb, and the ordering itself is proven where the code is.
 echo ""
-echo "Test 9: create_docs_pr() rechecks for an open docs PR (uncached) before push/create"
+echo "Test 9: Step 5 rechecks for an open docs PR before push/create -- inside the verb (#15851)"
 
-assert_grep 'OPEN_DOCS_PR_RECHECK=' "$GUIDE_MD" \
-    "a second, distinctly-named open-docs-PR check exists (the cross-host recheck)"
-
-# Must NOT go through $GH_READ (which may resolve to gh-cached, whose default
-# 30s read TTL is scoped per host and would happily return a stale "no PR"
-# answer for a PR a DIFFERENT host just opened) -- plain `gh` only.
-RECHECK_LINE_TEXT="$(grep -n 'OPEN_DOCS_PR_RECHECK=' "$GUIDE_MD" | head -1)"
-if [[ "$RECHECK_LINE_TEXT" == *'$GH_READ'* ]]; then
-    fail "the cross-host recheck must use plain 'gh', not \$GH_READ/gh-cached (found \$GH_READ on: $RECHECK_LINE_TEXT)"
-else
-    pass "the cross-host recheck bypasses \$GH_READ/gh-cached (uses plain 'gh' for a fresh read)"
-fi
-
-# Ordering: recheck must run AFTER the local commit (so nothing is pushed
-# before it) but BEFORE both the push and the `gh pr create` call -- a recheck
-# positioned after either would defeat its own purpose.
-COMMIT_LINE="$(grep -n 'git -C "\$DOCS_WT" commit -m "docs: update WORK_LOG' "$GUIDE_MD" | head -1 | cut -d: -f1)"
-RECHECK_LINE="$(grep -n 'OPEN_DOCS_PR_RECHECK=' "$GUIDE_MD" | head -1 | cut -d: -f1)"
-PUSH_LINE="$(grep -n 'git -C "\$DOCS_WT" push -u origin' "$GUIDE_MD" | head -1 | cut -d: -f1)"
-# Target the actual `gh pr create` invocation site inside create_docs_pr()
-# (the `(cd "$DOCS_WT" && gh pr create \` line), not the many prose mentions
-# of "gh pr create" earlier in the file's Step 1 commentary.
-CREATE_LINE="$(grep -n '&& gh pr create' "$GUIDE_MD" | head -1 | cut -d: -f1)"
-
-if [[ -n "$COMMIT_LINE" && -n "$RECHECK_LINE" && "$COMMIT_LINE" -lt "$RECHECK_LINE" ]]; then
-    pass "the recheck runs AFTER the local commit (line $COMMIT_LINE < $RECHECK_LINE)"
-else
-    fail "recheck (line ${RECHECK_LINE:-?}) must run after the local commit (line ${COMMIT_LINE:-?})"
-fi
-
-if [[ -n "$RECHECK_LINE" && -n "$PUSH_LINE" && "$RECHECK_LINE" -lt "$PUSH_LINE" ]]; then
-    pass "the recheck runs BEFORE the push (line $RECHECK_LINE < $PUSH_LINE)"
-else
-    fail "recheck (line ${RECHECK_LINE:-?}) must run before the push (line ${PUSH_LINE:-?})"
-fi
-
-if [[ -n "$RECHECK_LINE" && -n "$CREATE_LINE" && "$RECHECK_LINE" -lt "$CREATE_LINE" ]]; then
-    pass "the recheck runs BEFORE gh pr create (line $RECHECK_LINE < $CREATE_LINE)"
-else
-    fail "recheck (line ${RECHECK_LINE:-?}) must run before gh pr create (line ${CREATE_LINE:-?})"
-fi
-
-# When the recheck finds a PR, this tick must bail out (release the lock and
-# return) without pushing -- i.e. there is a release+return between the
-# recheck and the push, not just at the very end of the function.
-RECHECK_BLOCK="$(sed -n "${RECHECK_LINE},${PUSH_LINE}p" "$GUIDE_MD" 2>/dev/null || true)"
-if [[ -n "$RECHECK_BLOCK" ]] && grep -q 'docs-guide-lock\.sh release' <<<"$RECHECK_BLOCK" && grep -q 'return' <<<"$RECHECK_BLOCK"; then
-    pass "a PR found by the recheck releases the lock and returns before the push"
-else
-    fail "expected a release+return between the recheck (line ${RECHECK_LINE:-?}) and the push (line ${PUSH_LINE:-?})"
-fi
+assert_doc_contains "$GUIDE_MD" 'loom-daemon guide create-docs-pr --docs-worktree "$DOCS_WT"' \
+    "Step 5 runs the verb that owns the cross-host recheck"
+assert_grep "re-runs Step 1's" "$GUIDE_MD" \
+    "Step 5 documents that the verb re-runs Step 1's open-docs-PR check"
+assert_grep "exact open-docs-PR check \(#5615, #7354\)" "$GUIDE_MD" \
+    "Step 5 ties that recheck to #5615 and the #7354 no-search rule"
+retired "Test 9's line-order greps (the recheck line after the commit, before the push and gh pr create; never through \$GH_READ; a release+return before the push)" \
+    "Step 5 re-runs Step 1's open-docs-PR listing after its local commit and before anything is pushed or created, through an uncached read, and releases the lock without pushing when it finds one" \
+    "the recheck is no longer a line of guide.md to order by line number; it is a step of the verb, executed in that order or not at all" \
+    "a_tick_with_a_delta_commits_rechecks_pushes_and_opens_the_pr_with_the_rendered_body and an_open_docs_pr_found_on_recheck_discards_the_tick_without_pushing (loom-daemon/src/cli/guide_docs_pr_tests.rs): the stub gh stamps each call with the clone's commit count and the remote's head count; test-guide-docs-pr-race.sh runs the real verb across simulated hosts"
 
 # --- Test 10: #5615 docs-guide-lock.sh header documents same-host-only scope
 echo ""

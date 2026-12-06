@@ -66,6 +66,23 @@
 #                          --dry-run reports without writing. The release is
 #                          written only after the required-context gate passes:
 #                          exit 5 there leaves the hold in place (#14101).
+#                          Also refuses (exit 1, #16144) when the newest
+#                          successful REQUIRED check at the head completed
+#                          before the base branch's tip commit: a held PR's
+#                          green checks can predate a checker, baseline or pin
+#                          that landed on main since, and two consumer mains
+#                          went red that way on 2026-11-30. The refusal names
+#                          the check and the tip and prints the refresh command
+#                          (`gh pr update-branch <N>`, or re-run CI); it never
+#                          refreshes, waits or retries — the one narrow
+#                          exception to #12063, on this path only. Skipped when
+#                          a merge queue gates the base (it re-tests the merged
+#                          result), and fail-closed on an unreadable forge.
+#   --allow-stale-checks   With --release-hold only (#16144): release past the
+#                          stale-check refusal above, for a release the
+#                          operator has judged safe; the audit comment records
+#                          that it was used. An error without --release-hold —
+#                          the normal merge flow gains no such guard (#12063).
 #   --allow-unapproved     Bypass the pre-merge loom:pr review-signal guard,
 #                          which otherwise hard-blocks merging a PR whose
 #                          current head carries no loom:pr label (no
@@ -399,7 +416,8 @@ CLEANUP_PRIMARY_CHECKOUT=true; DRY_RUN=false; WORKTREE_PATH_OVERRIDE=""; REMOVE_
 # ALLOW_RED_TREE (#10026): bypasses _check_tree_checks. ALLOW_RED_REQUIRED (#10688): contexts
 # _check_required_checks may merge over red. MERGE_METHOD_REQUESTED (#8845): explicit
 # --merge-method override, resolved against REPO_MERGE_METHOD once parsing is done.
-RELEASE_HOLD=false; ALLOW_UNAPPROVED=false; ALLOW_RED_TREE=false; ALLOW_RED_REQUIRED=(); MERGE_METHOD_REQUESTED=""; EXPECTED_HEAD_SHA=""
+# ALLOW_STALE_CHECKS (#16144): --release-hold only; skips its stale-check guard.
+RELEASE_HOLD=false; ALLOW_STALE_CHECKS=false; ALLOW_UNAPPROVED=false; ALLOW_RED_TREE=false; ALLOW_RED_REQUIRED=(); MERGE_METHOD_REQUESTED=""; EXPECTED_HEAD_SHA=""
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -416,6 +434,7 @@ while [[ $# -gt 0 ]]; do
     --allow-stacked-children) ALLOW_STACKED_CHILDREN=true; shift ;;
     --allow-unapproved) ALLOW_UNAPPROVED=true; shift ;;
     --release-hold) RELEASE_HOLD=true; shift ;;
+    --allow-stale-checks) ALLOW_STALE_CHECKS=true; shift ;;
     --allow-red-tree) ALLOW_RED_TREE=true; shift ;;
     --allow-red-required) [[ $# -lt 2 || -z "$2" ]] && error "--allow-red-required requires a context name"; ALLOW_RED_REQUIRED+=("$2"); shift 2 ;;
     # #8845's --merge-method arm; the `*)` positional arm below is flattened
@@ -428,8 +447,10 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-[[ -z "$PR_NUMBER" ]] && error "Usage: merge-pr.sh <pr-number> [--no-cleanup-worktree] [--no-cleanup-primary] [--worktree-path <dir>] [--remove-ignored] [--dry-run] [--auto] [--allow-stacked-children] [--allow-unapproved] [--allow-red-tree] [--allow-red-required <context>]... [--merge-method squash|merge|rebase] [--expected-head <sha>]"
+[[ -z "$PR_NUMBER" ]] && error "Usage: merge-pr.sh <pr-number> [--no-cleanup-worktree] [--no-cleanup-primary] [--worktree-path <dir>] [--remove-ignored] [--dry-run] [--auto] [--allow-stacked-children] [--allow-unapproved] [--allow-red-tree] [--allow-red-required <context>]... [--release-hold] [--allow-stale-checks] [--merge-method squash|merge|rebase] [--expected-head <sha>]"
 [[ "$PR_NUMBER" =~ ^[0-9]+$ ]] || error "PR number must be numeric: $PR_NUMBER"
+# #16144: the stale-check override exists only for --release-hold. On its own it is an error, not a silent no-op: the normal merge flow has no such guard to override (#12063), and a flag accepted-and-ignored would tell an operator a guard ran.
+[[ "$ALLOW_STALE_CHECKS" != "true" || "$RELEASE_HOLD" == "true" ]] || error "--allow-stale-checks is valid only together with --release-hold (#16144): the normal merge flow has no stale-check guard to override (#12063). Nothing was done."
 
 # #8845: an explicit --merge-method overrides REPO_MERGE_METHOD's auto-detect
 # above, but only after loom-daemon VALIDATES it against the repo's actually
@@ -890,7 +911,8 @@ _check_verdict_label_contradiction() { local msg rc=0; msg="$(printf '%s\n' "$PR
 # #13517: --release-hold. `loom-daemon merge-pr release-hold` decides (labels, trusted hold-state + verdict markers, head); this only does the forge IO. Fails closed: any non-OK answer refuses and writes nothing.
 # #14101: the forge WRITES (audit comment, loom:blocked removal) are deferred to _apply_champion_hold_release, called right after _check_required_checks passes: that gate can exit 5 (required context not yet reported, e.g. loom/merge-authorization in a merge-queue repo), and a hold stripped before it leaves the PR half-done (hold gone, nothing merged). The in-memory $PR_LABELS strip stays here so the guards in between see the released shape.
 _HOLD_RELEASE_PENDING=false; _HOLD_RELEASE_OP=""; _HOLD_RELEASE_COMMENT=""
-_release_champion_hold() { [[ "$RELEASE_HOLD" == "true" ]] || return 0; local op out rc=0 cm; op="$(gh api user --jq '.login // empty' 2>/dev/null)" || op=""; cm="$(_trusted_pr_comments "$REPO_NWO" "$PR_NUMBER")"; out="$(printf '%s\n' "$cm" | "${LOOM_DAEMON_BIN:-loom-daemon}" merge-pr release-hold --pr "$PR_NUMBER" --head-sha "$PR_HEAD_SHA" --operator "$op" --labels "$PR_LABELS" 2>/dev/null)" || rc=$?; if [[ $rc -ne 0 || "${out%%$'\n'*}" != "LOOM-HOLD-RELEASE-OK" ]]; then [[ $rc -eq 1 && "$out" == "Merge blocked:"* ]] || out="Merge blocked: --release-hold refused for PR #$PR_NUMBER: '${LOOM_DAEMON_BIN:-loom-daemon} merge-pr release-hold' exited $rc without the LOOM-HOLD-RELEASE-OK signal (a loom-daemon predating #13517 has no such verb). Nothing was written. $(_mp_daemon_roll_hint merge-pr "$(command -v "${LOOM_DAEMON_BIN:-loom-daemon}" 2>/dev/null || true)" release-hold)"; if [[ "$DRY_RUN" == "true" ]]; then warning "[dry-run] Would BLOCK merge of PR #$PR_NUMBER: $out"; return 0; fi; error "$out"; fi; if [[ "$DRY_RUN" == "true" ]]; then warning "[dry-run] Would release the Champion hold on PR #$PR_NUMBER as @$op (comment + remove loom:blocked), then merge"; else _HOLD_RELEASE_PENDING=true; _HOLD_RELEASE_OP="$op"; _HOLD_RELEASE_COMMENT="${out#*$'\n'}"; fi; PR_LABELS="$(printf '%s\n' "$PR_LABELS" | grep -vx 'loom:blocked' || true)"; }
+# #16144: the verb also runs the stale-check guard over --repo/--base-ref (its own forge reads); --allow-stale-checks is passed through and the verb records the override in the audit body. Read ${ALLOW_STALE_CHECKS:-false}: a harness that sources this function alone (test-merge-pr-required-checks.sh) never sources the init line.
+_release_champion_hold() { [[ "$RELEASE_HOLD" == "true" ]] || return 0; local op out rc=0 cm base_ref sg=(); op="$(gh api user --jq '.login // empty' 2>/dev/null)" || op=""; cm="$(_trusted_pr_comments "$REPO_NWO" "$PR_NUMBER")"; base_ref="$(echo "$PR_JSON" | jq -r '.base.ref // empty')"; [[ "${ALLOW_STALE_CHECKS:-false}" != "true" ]] || sg=(--allow-stale-checks); out="$(printf '%s\n' "$cm" | "${LOOM_DAEMON_BIN:-loom-daemon}" merge-pr release-hold --pr "$PR_NUMBER" --head-sha "$PR_HEAD_SHA" --operator "$op" --labels "$PR_LABELS" --repo "$REPO_NWO" --base-ref "${base_ref:-${DEFAULT_BRANCH_NAME:-main}}" ${sg[@]+"${sg[@]}"} 2>/dev/null)" || rc=$?; if [[ $rc -ne 0 || "${out%%$'\n'*}" != "LOOM-HOLD-RELEASE-OK" ]]; then [[ $rc -eq 1 && "$out" == "Merge blocked:"* ]] || out="Merge blocked: --release-hold refused for PR #$PR_NUMBER: '${LOOM_DAEMON_BIN:-loom-daemon} merge-pr release-hold' exited $rc without the LOOM-HOLD-RELEASE-OK signal (a loom-daemon predating #13517 has no such verb, or predating #16144 its --repo/--base-ref). Nothing was written. $(_mp_daemon_roll_hint merge-pr "$(command -v "${LOOM_DAEMON_BIN:-loom-daemon}" 2>/dev/null || true)" release-hold)"; if [[ "$DRY_RUN" == "true" ]]; then warning "[dry-run] Would BLOCK merge of PR #$PR_NUMBER: $out"; return 0; fi; error "$out"; fi; [[ "${ALLOW_STALE_CHECKS:-false}" != "true" ]] || warning "--allow-stale-checks: PR #$PR_NUMBER is being released WITHOUT the stale-check guard (#16144); the audit comment records the override."; if [[ "$DRY_RUN" == "true" ]]; then warning "[dry-run] Would release the Champion hold on PR #$PR_NUMBER as @$op (comment + remove loom:blocked), then merge"; else _HOLD_RELEASE_PENDING=true; _HOLD_RELEASE_OP="$op"; _HOLD_RELEASE_COMMENT="${out#*$'\n'}"; fi; PR_LABELS="$(printf '%s\n' "$PR_LABELS" | grep -vx 'loom:blocked' || true)"; }
 _release_champion_hold
 # #14101: the deferred forge writes of _release_champion_hold; a no-op unless it decided to release (never in --dry-run).
 _apply_champion_hold_release() { [[ "$_HOLD_RELEASE_PENDING" == "true" ]] || return 0; forge_gh_comment_rl_safe "$REPO_NWO" "$PR_NUMBER" "$_HOLD_RELEASE_COMMENT" 1 || error "--release-hold: could not post the audit comment on PR #$PR_NUMBER; loom:blocked was NOT removed."; forge_gh_remove_label_rl_safe "$REPO_NWO" "$PR_NUMBER" "loom:blocked" || error "--release-hold: audit comment posted but could not remove loom:blocked from PR #$PR_NUMBER; remove it and re-run."; success "Released Champion hold on PR #$PR_NUMBER as @$_HOLD_RELEASE_OP"; _HOLD_RELEASE_PENDING=false; }

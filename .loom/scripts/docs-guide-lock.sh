@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Loom Docs Guide Lock - atomic guard around the Guide role's Document
 # Maintenance phase, from Step 1's open-docs-PR check through Step 5's
-# `gh pr create` (issue #5573).
+# `loom-daemon guide create-docs-pr` (issue #5573), which releases it.
 #
 # Usage:
 #   ./.loom/scripts/docs-guide-lock.sh acquire   # exit 0 = acquired, 1 = busy
@@ -81,15 +81,17 @@
 # host. Do NOT assume acquiring this lock guarantees you are the only Guide
 # tick in flight fleet-wide -- it only guarantees that for THIS host.
 #
-# The cross-host gap is closed separately, in guide-documents.md's create_docs_pr()
-# (Step 5): an immediate re-check of the open-docs-PR search right before
-# `gh pr create`, using an uncached `gh` call so a PR opened moments earlier
-# by another host is never masked by gh-cached's read TTL. That shrinks the
-# cross-host TOCTOU window from "the entire Step 1-5 phase" (this lock's
-# window) down to "the gap between that recheck and `gh pr create`" -- the
+# The cross-host gap is closed separately, inside Step 5's verb
+# (`loom-daemon guide create-docs-pr`, issue #15851): an immediate re-check
+# of the open-docs-PR search right before `gh pr create`, using an uncached
+# `gh` call so a PR opened moments earlier by another host is never masked
+# by gh-cached's read TTL. That shrinks the cross-host TOCTOU window from
+# "the entire Step 1-5 phase" (this lock's window) down to "the gap between
+# that recheck and `gh pr create`" -- the
 # same narrowing tactic Judge/Champion's Verdict-Time CAS Recheck uses for
 # the analogous PR-label race, not a hard fleet-wide guarantee. See
-# guide-documents.md's Step 1 and Step 5 comments for the full mechanism.
+# guide-documents.md's Step 1 comment and loom-daemon/src/cli/guide_docs_pr.rs for
+# the full mechanism.
 
 set -euo pipefail
 

@@ -231,13 +231,17 @@ deletion is irreversible.
    wt=/abs/path/.loom/worktrees/issue-N        # as the refusal printed it
    git worktree list --porcelain
    git -C "$wt" status --short --branch
-   git worktree list --porcelain | grep -Fx "worktree $wt"
+   git worktree list --porcelain | grep -Fx "worktree $(cd "$wt" && pwd -P)"
    ```
 
    Confirm it is a registered linked worktree (the `grep` above matches) on
-   the expected branch (`branch refs/heads/feature/issue-N`). Then choose
-   `$saved`, an unused path **outside** Loom's worktree root, and a new, unused
-   `$recovery_branch`.
+   the expected branch (`branch refs/heads/feature/issue-N`). The `pwd -P`
+   matters: `git worktree list` prints each checkout's physical path with
+   symlinks resolved, while the refusal echoes the path as this host spells
+   it — on macOS a checkout under `/tmp` or `/var` is listed under
+   `/private/tmp` or `/private/var` — so a literal `worktree $wt` matches
+   nothing there. Then choose `$saved`, an unused path **outside** Loom's
+   worktree root, and a new, unused `$recovery_branch`.
 3. **Move it aside, work intact — no force flags.** `git worktree move` is a
    rename(2): it fails on a missing parent or across filesystems, so create
    the parent first and keep it on the main checkout's filesystem.

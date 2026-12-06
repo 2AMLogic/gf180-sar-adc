@@ -16,8 +16,8 @@
 #      staged, unstaged and untracked work: the ownership-checked retry
 #      reopens the original path and branch at the prior tip, and the saved
 #      checkout keeps all three kinds of work
-#   4. static: the troubleshooting section exists and both refusal sites
-#      (shell and native) name the same one
+#   4. static: the shell refusal names the shipped troubleshooting section,
+#      and the native refusal names it too in the Loom source tree
 #
 # Driven by a stub `loom-daemon` (LOOM_DAEMON_SELF_BIN) that logs every
 # invocation; `lease ensure --require-ownership` answers from
@@ -29,7 +29,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SCRIPTS_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 REPO_ROOT="$(cd "$SCRIPTS_DIR/../.." && pwd)"
 WORKTREE_SH="$SCRIPTS_DIR/worktree.sh"
-TROUBLESHOOTING="$REPO_ROOT/defaults/docs/troubleshooting.md"
+TROUBLESHOOTING="$SCRIPTS_DIR/../docs/troubleshooting.md"
 PHASE_RUN="$REPO_ROOT/loom-daemon/src/worker_spawn/phase_run.rs"
 
 RED='\033[0;31m'; GREEN='\033[0;32m'; NC='\033[0m'
@@ -154,7 +154,7 @@ else fail "refusal altered the checkout"; git -C "$wt" status --short --branch; 
 
 # Steps 2-3 of the troubleshooting section: inspect, then move aside and
 # switch branch -- no force flags.
-if git worktree list --porcelain | grep -qFx "worktree $wt" \
+if git worktree list --porcelain | grep -qFx "worktree $(cd "$wt" && pwd -P)" \
     && git worktree list --porcelain | grep -qFx "branch refs/heads/feature/issue-602"; then
     pass "step 2: a registered linked worktree on the expected issue branch"
 else fail "step 2: not registered as expected"; git worktree list --porcelain; fi
@@ -192,13 +192,19 @@ else fail "saved checkout lost work after the retry"; echo "$status"; fi
 echo "Test 3: both refusal sites name the same documented procedure, and it exists"
 if grep -qF '### Builder worktree ownership is not ready' "$TROUBLESHOOTING"; then
     pass "troubleshooting has the section"
-else fail "section missing from defaults/docs/troubleshooting.md"; fi
+else fail "section missing from $TROUBLESHOOTING"; fi
+if grep -qF "grep -Fx \"worktree \$(cd \"\$wt\" && pwd -P)\"" "$TROUBLESHOOTING"; then
+    pass "documented registration check resolves the physical path, the one step 2 ran"
+else fail "documented registration check does not resolve the physical path"; fi
 # Both sources escape the quotes (bash and Rust string literals).
 ESCAPED_POINTER='section \"Builder worktree ownership is not ready\" (#14438)'
 if grep -qF "$ESCAPED_POINTER" "$WORKTREE_SH"; then
     pass "shell refusal and marker name it"
 else fail "worktree.sh does not name the section"; fi
-if grep -qF "$ESCAPED_POINTER" "$PHASE_RUN"; then
+# An installed copy ships no loom-daemon/ source (#16780): the native refusal is Loom-source-only.
+if [[ ! -d "$REPO_ROOT/loom-daemon/src" ]]; then
+    echo "  SKIP: native refusal is Loom-source-only; $REPO_ROOT ships no loom-daemon/src"
+elif grep -qF "$ESCAPED_POINTER" "$PHASE_RUN"; then
     pass "native refusal names it"
 else fail "phase_run.rs does not name the section"; fi
 
