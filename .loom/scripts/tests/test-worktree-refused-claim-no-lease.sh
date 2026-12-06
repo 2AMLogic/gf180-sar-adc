@@ -20,6 +20,7 @@
 #   8. `git worktree add` itself fails                   -> no worktree, no lease
 #   9. --sparse on an existing worktree, reconfigure fails -> no lease
 #  10. --sparse on an existing worktree, reconfigure ok    -> leased
+#         (9 and 10 run without a Builder claim: #16759's strict reuse lease is 30-39)
 #  11-13. #9828: OPEN_PR refuses only a fresh branch, not origin/local reuse
 #  14-19. #14376: a Builder is admitted only on native ownership --
 #         14 peer lease already observable at the probe     -> refused, nothing created
@@ -30,6 +31,15 @@
 #         19 daemon predating --require-ownership (exit 2)   -> refused (ownership unverified)
 #         21 INDETERMINATE ownership token                   -> refused
 #         22 same-host sibling lease at the attended probe   -> refused before allocation
+#  30-39. #16759: a Builder REOPENING a managed checkout (#14376 gated the
+#         creation arms only) is admitted on the same positive ownership --
+#         30/31/32 ordinary, --sparse and --full reuse, a peer owns -> refused
+#            before _worktree_existing / the reconfigure, checkout untouched
+#         33 an unverifiable answer on reuse               -> refused
+#         34/35 ordinary and --sparse reuse, OWNED         -> handed over, asked once, first
+#         36 --sparse reuse, OWNED, reconfigure fails      -> non-zero, no fail-open lease
+#         37 dispatcher-owned claim (LOOM_SWEEP_CLAIM_OWNED) gets the same gate on reuse
+#         38/39 a non-strict caller's ordinary and --sparse reuse keep the fail-open lease
 
 set -euo pipefail
 
@@ -157,8 +167,8 @@ echo "Test 8: git worktree add fails -> no worktree, no lease"
 GIT_SHIM_FAIL_ADD=1 PATH="$TMP/shim:$PATH" run_wt 508
 expect_refused_no_lease 508 "worktree add failure"
 
-echo "Test 9: --sparse on existing worktree, reconfigure fails -> no lease"
-STUB_SPARSE_RC=1 run_wt 502 --sparse docs
+echo "Test 9: --sparse on existing worktree (no Builder claim), reconfigure fails -> no lease"
+STUB_STANDALONE=1 STUB_SPARSE_RC=1 run_wt 502 --sparse docs
 if [[ "$RC" -ne 0 && "$(lease_calls)" -eq 0 ]]; then pass "failed reconfigure, no lease"; else fail "rc=$RC leases=$(lease_calls)"; cat "$TMP/out.log"; fi
 
 echo "Test 10: --sparse on existing worktree, reconfigure succeeds -> leased"
@@ -337,6 +347,134 @@ echo "Test 29: Gitea (check-claim declined, exit 3) with a visible peer lease ->
 STUB_CHECK_CLAIM_RC=3 STUB_OWNERSHIP_RC=4 STUB_OWNERSHIP_TOKEN=PEER_OWNED run_wt 529
 if [[ "$RC" -ne 0 && ! -s "$TMP/git-add.log" ]]; then pass "no git worktree add on a declined probe with a peer lease"; else fail "rc=$RC adds=$(cat "$TMP/git-add.log")"; cat "$LOG" "$TMP/out.log"; fi
 if git show-ref --verify --quiet refs/heads/feature/issue-529; then fail "branch allocated"; else pass "no branch allocated"; fi
+
+# --- #16759: a Builder REOPENING a managed checkout ------------------------------------
+# #14376 gated the two creation arms on positive native ownership; both
+# existing-directory exits still ended in the fail-open `_wt_lease_claim`, after
+# `_worktree_sparse reconfigure` / `_worktree_existing` had already run for
+# whoever asked. The checkout below carries a commit, uncommitted work of every
+# kind and a real sparse cone, so "untouched" is compared, not assumed.
+run_wt 530
+if [[ "$RC" -eq 0 && -f .loom/worktrees/issue-530/.loom-managed ]]; then pass "fixture: managed checkout opened for issue 530"; else fail "fixture setup failed (rc=$RC)"; cat "$LOG" "$TMP/out.log"; fi
+wt530=.loom/worktrees/issue-530
+(
+    cd "$wt530"
+    echo tracked > w530.txt; git add w530.txt; git commit -q -m w530
+    git sparse-checkout set docs
+    echo staged > s530.txt; git add s530.txt
+    echo "unstaged edit" >> w530.txt
+    echo untracked > u530.txt
+)
+tip530=$(git rev-parse feature/issue-530)
+head530=$(git -C "$wt530" rev-parse HEAD)
+status530=$(git -C "$wt530" status --porcelain)
+cone530=$(git -C "$wt530" sparse-checkout list)
+untouched_530() { # <label>: the refusal changed nothing a Builder could feel
+    if [[ -f "$wt530/.loom-managed" && ! -e "$wt530/.loom-unclaimed" && ! -e "$STUB_HOOK_MARK" ]] \
+        && [[ "$(git rev-parse feature/issue-530)" == "$tip530" && "$(git -C "$wt530" rev-parse HEAD)" == "$head530" ]] \
+        && [[ "$(git -C "$wt530" status --porcelain)" == "$status530" ]] \
+        && [[ "$(git -C "$wt530" sparse-checkout list)" == "$cone530" ]]; then
+        pass "$1: branch, checkout, uncommitted work and sparse cone untouched, no project hook"
+    else
+        fail "$1: refusal altered the checkout"
+        git -C "$wt530" status --short --branch; git -C "$wt530" sparse-checkout list
+    fi
+}
+asked_strict_once() { # <issue>: exactly one lease call, the ownership one
+    [[ "$(lease_calls)" -eq 1 ]] && grep -q "^lease ensure $1 --require-ownership " "$LOG"
+}
+logged_before() { # < BRE a> < BRE b>: a's first log line precedes b's
+    local _a _b
+    _a=$(grep -n -- "$1" "$LOG" | head -1 | cut -d: -f1); _b=$(grep -n -- "$2" "$LOG" | head -1 | cut -d: -f1)
+    [[ -n "$_a" && -n "$_b" && "$_a" -lt "$_b" ]]
+}
+refused_reuse() { # <label> <verb-log-pattern that must NOT have run>
+    if [[ "$RC" -eq 1 ]] && grep -qF "refusing to hand over a worktree" "$TMP/out.log" \
+        && asked_strict_once 530 && ! grep -q -- "$2" "$LOG"; then
+        pass "$1: refused (exit 1) by the one strict ownership call, before any checkout change"
+    else
+        fail "$1: rc=$RC leases=$(lease_calls)"; cat "$LOG" "$TMP/out.log"
+    fi
+    untouched_530 "$1"
+    if checkout_ready; then fail "$1: checkout-ready output printed"; else pass "$1: no checkout-ready output"; fi
+}
+
+echo "Test 30: #16759 ordinary reuse, a peer holds the lease -> refused BEFORE _worktree_existing, nothing touched"
+rm -f "$STUB_HOOK_MARK"
+STUB_OWNERSHIP_RC=4 STUB_OWNERSHIP_TOKEN=PEER_OWNED run_wt 530
+if grep -qF "Issue #530 is owned by a peer" "$TMP/out.log"; then pass "ordinary reuse names the peer"; else fail "peer refusal not explained"; cat "$TMP/out.log"; fi
+refused_reuse "ordinary reuse" '^worktree-existing'
+STUB_OWNERSHIP_RC=4 STUB_OWNERSHIP_TOKEN=PEER_OWNED run_wt --json 530
+if [[ "$RC" -eq 1 ]] && grep -q '"error": "PEER_OWNED"' "$TMP/out.log" && ! grep -q '"success": true' "$TMP/out.log"; then
+    pass "--json reuse carries the PEER_OWNED refusal and no success document"
+else fail "--json reuse refusal missing"; cat "$TMP/out.log"; fi
+
+echo "Test 31: #16759 --sparse reuse, a peer holds the lease -> refused BEFORE the reconfigure, cone unchanged"
+STUB_SPARSE_RC=0 STUB_OWNERSHIP_RC=4 STUB_OWNERSHIP_TOKEN=PEER_OWNED run_wt 530 --sparse src
+refused_reuse "--sparse reuse" '^worktree-sparse --arm reconfigure'
+
+echo "Test 32: #16759 --full reuse, a peer holds the lease -> refused BEFORE the reconfigure"
+STUB_SPARSE_RC=0 STUB_OWNERSHIP_RC=4 STUB_OWNERSHIP_TOKEN=PEER_OWNED run_wt --json 530 --full
+if [[ "$RC" -eq 1 ]] && grep -q '"error": "PEER_OWNED"' "$TMP/out.log"; then pass "--full reuse carries the PEER_OWNED refusal"; else fail "rc=$RC"; cat "$TMP/out.log"; fi
+refused_reuse "--full reuse" '^worktree-sparse --arm reconfigure'
+
+echo "Test 33: #16759 --sparse reuse, ownership unverifiable -> refused BEFORE the reconfigure"
+STUB_SPARSE_RC=0 STUB_OWNERSHIP_RC=0 STUB_OWNERSHIP_TOKEN=INDETERMINATE run_wt --json 530 --sparse src
+if [[ "$RC" -eq 1 ]] && grep -q '"error": "OWNERSHIP_UNVERIFIED"' "$TMP/out.log"; then pass "unverifiable ownership refused on reuse"; else fail "rc=$RC"; cat "$TMP/out.log"; fi
+refused_reuse "unverifiable reuse" '^worktree-sparse --arm reconfigure'
+
+echo "Test 34: #16759 ordinary reuse, OWNED -> handed over; ownership asked once, before _worktree_existing"
+STUB_OWNERSHIP_RC=0 STUB_OWNERSHIP_TOKEN=OWNED run_wt --json 530
+if [[ "$RC" -eq 0 ]] && grep -q '"success": true' "$TMP/out.log" && grep -qF '"worktreePath": "'"$(cd "$wt530" && pwd)"'"' "$TMP/out.log"; then
+    pass "owned ordinary reuse hands over the checkout"
+else fail "rc=$RC"; cat "$LOG" "$TMP/out.log"; fi
+if asked_strict_once 530 && logged_before '^lease ensure 530 --require-ownership' '^worktree-existing'; then
+    pass "ownership precedes _worktree_existing; no fail-open second call"
+else fail "wrong order or calls"; cat "$LOG"; fi
+
+echo "Test 35: #16759 --sparse reuse, OWNED -> reconfigured after ownership; ownership asked once"
+STUB_SPARSE_RC=0 STUB_OWNERSHIP_RC=0 STUB_OWNERSHIP_TOKEN=OWNED run_wt 530 --sparse src
+if [[ "$RC" -eq 0 ]] && asked_strict_once 530 && logged_before '^lease ensure 530 --require-ownership' '^worktree-sparse --arm reconfigure'; then
+    pass "ownership precedes the reconfigure; no fail-open second call"
+else fail "rc=$RC"; cat "$LOG" "$TMP/out.log"; fi
+
+echo "Test 36: #16759 --sparse reuse, OWNED, reconfigure fails -> non-zero, no fail-open lease"
+STUB_SPARSE_RC=1 run_wt 530 --sparse src
+if [[ "$RC" -ne 0 ]] && asked_strict_once 530 && grep -q '^worktree-sparse --arm reconfigure' "$LOG"; then
+    pass "failed reconfigure after ownership: non-zero, the owner's one lease call, no fail-open lease"
+else fail "rc=$RC leases=$(lease_calls)"; cat "$LOG" "$TMP/out.log"; fi
+
+echo "Test 37: #16759 a dispatcher-owned claim reopening its checkout gets the same gate"
+rm -f "$STUB_HOOK_MARK"
+LOOM_SWEEP_CLAIM_OWNED=530 STUB_STANDALONE=1 STUB_OWNERSHIP_RC=4 STUB_OWNERSHIP_TOKEN=PEER_OWNED run_wt 530
+refused_reuse "displaced dispatched reuse" '^worktree-existing'
+LOOM_SWEEP_CLAIM_OWNED=530 STUB_STANDALONE=1 run_wt 530
+if [[ "$RC" -eq 0 ]] && asked_strict_once 530; then pass "dispatched claim admitted on a positive result"; else fail "rc=$RC"; cat "$LOG" "$TMP/out.log"; fi
+
+echo "Test 38: #16759 a non-strict caller's ordinary reuse keeps the fail-open lease, whatever ownership would say"
+STUB_STANDALONE=1 STUB_OWNERSHIP_RC=4 STUB_OWNERSHIP_TOKEN=PEER_OWNED run_wt 530
+if [[ "$RC" -eq 0 ]] && [[ "$(lease_calls)" -eq 1 ]] && grep -q '^lease ensure 530 --watch-pid' "$LOG"; then
+    pass "non-strict reuse: one fail-open lease, ownership never asked"
+else fail "rc=$RC"; cat "$LOG" "$TMP/out.log"; fi
+
+echo "Test 39: #16759 a non-strict caller's --sparse reuse reconfigures first, then takes the fail-open lease"
+STUB_STANDALONE=1 STUB_SPARSE_RC=0 STUB_OWNERSHIP_RC=4 STUB_OWNERSHIP_TOKEN=PEER_OWNED run_wt 530 --sparse src
+if [[ "$RC" -eq 0 ]] && [[ "$(lease_calls)" -eq 1 ]] && grep -q '^lease ensure 530 --watch-pid' "$LOG" \
+    && logged_before '^worktree-sparse --arm reconfigure' '^lease ensure 530'; then
+    pass "non-strict --sparse reuse unchanged"
+else fail "rc=$RC"; cat "$LOG" "$TMP/out.log"; fi
+
+echo "Test 40: #16759 strict reuse of an unregistered managed directory -> refused BEFORE any lease call, directory kept"
+wt531=".loom/worktrees/issue-531"
+mkdir -p "$wt531"; touch "$wt531/.loom-managed" "$wt531/keep.txt"
+for mode in ordinary sparse full; do
+    case "$mode" in sparse) margs=(--sparse src) ;; full) margs=(--full) ;; *) margs=() ;; esac
+    STUB_SPARSE_RC=0 run_wt --json 531 ${margs[@]+"${margs[@]}"}
+    if [[ "$RC" -eq 1 && "$(lease_calls)" -eq 0 && -e "$wt531/keep.txt" ]] \
+        && grep -q '"error": "WORKTREE_UNREGISTERED"' "$TMP/out.log" && ! grep -qE '^(worktree-sparse --arm|worktree-existing [^-]|worktree-cleanup)' "$LOG"; then
+        pass "$mode reuse: refused, zero lease calls, no checkout verb, directory survives"
+    else fail "$mode: rc=$RC leases=$(lease_calls)"; cat "$LOG" "$TMP/out.log"; fi
+done
 
 echo
 echo "Tests run: $TESTS_RUN, failed: $TESTS_FAILED"

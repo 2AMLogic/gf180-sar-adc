@@ -158,12 +158,13 @@ ${BOLD}TRACKED FILE SET:${NC}
     generate writes it to an optional "links" map in the manifest (so a
     linked consumer with an empty installed_files still generates), and
     verify requires each one to be a symlink, to point where it was recorded
-    to point, and not to dangle -- a missing, repointed or dangling link is
-    drift. Files reached through such a link are never hashed or walked --
-    and only through such a link: a symlinked directory install-metadata.json
-    does not record (a copy-mode repo pointing .claude/commands at its own
-    .agents/commands) is the consumer's own, so the files beneath it are
-    hashed and presence-checked like any other (#16726).
+    to point, not to dangle, and to resolve to a directory -- a missing,
+    repointed, dangling, or non-directory link target is drift. Files reached
+    through such a link are never hashed or walked -- and only through such a
+    link: a symlinked directory install-metadata.json does not record (a
+    copy-mode repo pointing .claude/commands at its own .agents/commands) is
+    the consumer's own, so the files beneath it are hashed and
+    presence-checked like any other (#16726).
 
 ${BOLD}NOT TRACKED (runtime/user/merge-target files):${NC}
     .loom/config.json              Local terminal config
@@ -254,80 +255,327 @@ is_loom_shipped_path() {
     esac
 }
 
-# Parse the "installed_files" JSON array from install-metadata.json into
-# newline-delimited target-relative paths. Deliberately jq-free (awk) so
-# `generate` has no hard jq dependency — the awk split pattern is ported from
-# scripts/install/manifest.sh::_emit_loom_ownership_set (Loom-shipped paths
-# never contain commas, so a naive comma split is safe).
-parse_installed_files() {
-    local metadata_path="$1"
-    awk '
-        { buf = buf $0 "\n" }
-        END {
-            idx = index(buf, "\"installed_files\"")
-            if (idx == 0) { exit }
-            rest = substr(buf, idx)
-            lb = index(rest, "[")
-            if (lb == 0) { exit }
-            rest = substr(rest, lb + 1)
-            rb = index(rest, "]")
-            if (rb == 0) { exit }
-            arr = substr(rest, 1, rb - 1)
-            n = split(arr, items, ",")
-            for (i = 1; i <= n; i++) {
-                entry = items[i]
-                sub(/^[[:space:]]+/, "", entry)
-                sub(/[[:space:]]+$/, "", entry)
-                sub(/^"/, "", entry)
-                sub(/"$/, "", entry)
-                if (entry != "") print entry
+# JSON-escape a string per RFC 8259 (backslash, double quote, and all U+0001..
+# U+001F control characters) using bash builtins only so `generate` has no hard
+# jq dependency and still emits valid JSON for any filesystem path.
+json_escape_string() {
+    local j="$1" c ch
+    j="${j//\\/\\\\}"
+    j="${j//\"/\\\"}"
+    j="${j//$'\b'/\\b}"
+    j="${j//$'\f'/\\f}"
+    j="${j//$'\n'/\\n}"
+    j="${j//$'\r'/\\r}"
+    j="${j//$'\t'/\\t}"
+    for c in 01 02 03 04 05 06 07 0b 0e 0f 10 11 12 13 14 15 16 17 18 19 1a 1b 1c 1d 1e 1f; do
+        printf -v ch "\\x$c"
+        j="${j//"$ch"/\\u00$c}"
+    done
+    printf '%s' "$j"
+}
+
+# Structural JSON parser for .loom/install-metadata.json.
+# Usage:
+#   _parse_metadata_json files <metadata_path>        -> NUL-delimited paths
+#   _parse_metadata_json links <metadata_path>        -> NUL-delimited path\0target\0 pairs
+#   _parse_metadata_json field <metadata_path> <key>  -> top-level string value (no trailing newline)
+#
+# Uses jq when available, python3 as first fallback, and a recursive-descent
+# structural awk JSON parser as last fallback so `generate` works even on a
+# bare host without jq or python3 while never truncating on `[`, `]`, `}`, `,`,
+# or escaped quotes inside path strings (issue #16677).
+_parse_metadata_json() {
+    local mode="$1" metadata_path="$2" field_key="${3:-}"
+    [[ -f "$metadata_path" ]] || return 0
+
+    if command -v jq &>/dev/null; then
+        case "$mode" in
+            files)
+                jq -j '(.installed_files // [])[] | select(type == "string" and length > 0) | (., "\u0000")' \
+                    "$metadata_path" 2>/dev/null || true
+                ;;
+            links)
+                jq -j '(.installed_links // [])[] | select(type == "object" and ((.path // "") | type == "string") and (.path // "") != "") | (.path, "\u0000", (if (.target | type) == "string" then .target else "" end), "\u0000")' \
+                    "$metadata_path" 2>/dev/null || true
+                ;;
+            field)
+                jq -j --arg k "$field_key" 'if (.[$k] | type) == "string" then .[$k] else "" end' \
+                    "$metadata_path" 2>/dev/null || true
+                ;;
+        esac
+        return 0
+    fi
+
+    if command -v python3 &>/dev/null; then
+        python3 - "$mode" "$metadata_path" "$field_key" <<'PY' 2>/dev/null || true
+import json, sys
+
+mode, path, key = sys.argv[1], sys.argv[2], sys.argv[3]
+try:
+    with open(path, "r", encoding="utf-8", errors="surrogateescape") as fh:
+        data = json.load(fh)
+except Exception:
+    sys.exit(0)
+
+if not isinstance(data, dict):
+    sys.exit(0)
+
+out = sys.stdout.buffer
+def write_bytes(s):
+    out.write(s.encode("utf-8", errors="surrogateescape"))
+
+if mode == "files":
+    items = data.get("installed_files")
+    if isinstance(items, list):
+        for item in items:
+            if isinstance(item, str) and item:
+                write_bytes(item)
+                out.write(b"\x00")
+elif mode == "links":
+    items = data.get("installed_links")
+    if isinstance(items, list):
+        for item in items:
+            if isinstance(item, dict):
+                p = item.get("path")
+                t = item.get("target")
+                if isinstance(p, str) and p:
+                    write_bytes(p)
+                    out.write(b"\x00")
+                    write_bytes(t if isinstance(t, str) else "")
+                    out.write(b"\x00")
+elif mode == "field":
+    v = data.get(key)
+    if isinstance(v, str):
+        write_bytes(v)
+PY
+        return 0
+    fi
+
+    # Pure-awk recursive-descent structural JSON fallback (RFC 8259 string/object/array grammar).
+    awk -v mode="$mode" -v field_key="$field_key" '
+        function skip_ws() {
+            while (pos <= slen) {
+                c = substr(src, pos, 1)
+                if (c == " " || c == "\t" || c == "\n" || c == "\r") pos++
+                else break
             }
         }
-    ' "$metadata_path"
+        function hexval(ch,    i) {
+            i = index("0123456789abcdef", tolower(ch))
+            return (i > 0) ? (i - 1) : -1
+        }
+        function parse_string(    res, ch, esc, h1, h2, h3, h4, cp) {
+            if (substr(src, pos, 1) != "\"") { ok = 0; return "" }
+            pos++
+            res = ""
+            while (pos <= slen) {
+                ch = substr(src, pos, 1)
+                pos++
+                if (ch == "\"") return res
+                if (ch == "\\") {
+                    if (pos > slen) { ok = 0; return "" }
+                    esc = substr(src, pos, 1)
+                    pos++
+                    if (esc == "\"" || esc == "\\" || esc == "/") res = res esc
+                    else if (esc == "b") res = res "\b"
+                    else if (esc == "f") res = res "\f"
+                    else if (esc == "n") res = res "\n"
+                    else if (esc == "r") res = res "\r"
+                    else if (esc == "t") res = res "\t"
+                    else if (esc == "u" && pos + 3 <= slen) {
+                        h1 = hexval(substr(src, pos, 1))
+                        h2 = hexval(substr(src, pos + 1, 1))
+                        h3 = hexval(substr(src, pos + 2, 1))
+                        h4 = hexval(substr(src, pos + 3, 1))
+                        pos += 4
+                        if (h1 >= 0 && h2 >= 0 && h3 >= 0 && h4 >= 0) {
+                            cp = ((h1 * 16 + h2) * 16 + h3) * 16 + h4
+                            if (cp > 0 && cp < 128) res = res sprintf("%c", cp)
+                            else if (cp >= 128 && cp < 2048) {
+                                res = res sprintf("%c%c", 192 + int(cp / 64), 128 + (cp % 64))
+                            } else if (cp >= 2048) {
+                                res = res sprintf("%c%c%c", 224 + int(cp / 4096), 128 + int((cp % 4096) / 64), 128 + (cp % 64))
+                            }
+                        }
+                    } else {
+                        res = res esc
+                    }
+                } else {
+                    res = res ch
+                }
+            }
+            ok = 0
+            return ""
+        }
+        function skip_value(    ch) {
+            skip_ws()
+            if (!ok || pos > slen) { ok = 0; return }
+            ch = substr(src, pos, 1)
+            if (ch == "\"") {
+                parse_string()
+            } else if (ch == "{") {
+                pos++
+                skip_ws()
+                if (substr(src, pos, 1) == "}") { pos++; return }
+                while (ok && pos <= slen) {
+                    skip_ws()
+                    parse_string()
+                    skip_ws()
+                    if (substr(src, pos, 1) != ":") { ok = 0; return }
+                    pos++
+                    skip_value()
+                    skip_ws()
+                    ch = substr(src, pos, 1)
+                    if (ch == ",") { pos++; continue }
+                    if (ch == "}") { pos++; return }
+                    ok = 0; return
+                }
+            } else if (ch == "[") {
+                pos++
+                skip_ws()
+                if (substr(src, pos, 1) == "]") { pos++; return }
+                while (ok && pos <= slen) {
+                    skip_value()
+                    skip_ws()
+                    ch = substr(src, pos, 1)
+                    if (ch == ",") { pos++; continue }
+                    if (ch == "]") { pos++; return }
+                    ok = 0; return
+                }
+            } else {
+                while (pos <= slen) {
+                    ch = substr(src, pos, 1)
+                    if (ch == "," || ch == "}" || ch == "]" || ch == " " || ch == "\t" || ch == "\n" || ch == "\r") break
+                    pos++
+                }
+            }
+        }
+        function emit_files_array(    ch, s) {
+            skip_ws()
+            if (substr(src, pos, 1) != "[") { skip_value(); return }
+            pos++
+            skip_ws()
+            if (substr(src, pos, 1) == "]") { pos++; return }
+            while (ok && pos <= slen) {
+                skip_ws()
+                if (substr(src, pos, 1) == "\"") {
+                    s = parse_string()
+                    if (ok && s != "") printf "%s%c", s, 0
+                } else {
+                    skip_value()
+                }
+                skip_ws()
+                ch = substr(src, pos, 1)
+                if (ch == ",") { pos++; continue }
+                if (ch == "]") { pos++; return }
+                ok = 0; return
+            }
+        }
+        function emit_link_object(    ch, k, p, t) {
+            skip_ws()
+            if (substr(src, pos, 1) != "{") { skip_value(); return }
+            pos++
+            p = ""; t = ""
+            skip_ws()
+            if (substr(src, pos, 1) == "}") { pos++; return }
+            while (ok && pos <= slen) {
+                skip_ws()
+                k = parse_string()
+                skip_ws()
+                if (substr(src, pos, 1) != ":") { ok = 0; return }
+                pos++
+                skip_ws()
+                if (k == "path" && substr(src, pos, 1) == "\"") {
+                    p = parse_string()
+                } else if (k == "target" && substr(src, pos, 1) == "\"") {
+                    t = parse_string()
+                } else {
+                    skip_value()
+                }
+                skip_ws()
+                ch = substr(src, pos, 1)
+                if (ch == ",") { pos++; continue }
+                if (ch == "}") { pos++; break }
+                ok = 0; return
+            }
+            if (ok && p != "") printf "%s%c%s%c", p, 0, t, 0
+        }
+        function emit_links_array(    ch) {
+            skip_ws()
+            if (substr(src, pos, 1) != "[") { skip_value(); return }
+            pos++
+            skip_ws()
+            if (substr(src, pos, 1) == "]") { pos++; return }
+            while (ok && pos <= slen) {
+                emit_link_object()
+                skip_ws()
+                ch = substr(src, pos, 1)
+                if (ch == ",") { pos++; continue }
+                if (ch == "]") { pos++; return }
+                ok = 0; return
+            }
+        }
+        { src = src $0 "\n" }
+        END {
+            slen = length(src)
+            pos = 1
+            ok = 1
+            skip_ws()
+            if (substr(src, pos, 1) != "{") exit
+            pos++
+            skip_ws()
+            if (substr(src, pos, 1) == "}") exit
+            while (ok && pos <= slen) {
+                skip_ws()
+                k = parse_string()
+                skip_ws()
+                if (!ok || substr(src, pos, 1) != ":") exit
+                pos++
+                skip_ws()
+                if (mode == "files" && k == "installed_files") {
+                    emit_files_array()
+                } else if (mode == "links" && k == "installed_links") {
+                    emit_links_array()
+                } else if (mode == "field" && k == field_key && substr(src, pos, 1) == "\"") {
+                    v = parse_string()
+                    if (ok) printf "%s", v
+                    exit
+                } else {
+                    skip_value()
+                }
+                skip_ws()
+                ch = substr(src, pos, 1)
+                if (ch == ",") { pos++; continue }
+                if (ch == "}") break
+                exit
+            }
+        }
+    ' "$metadata_path" 2>/dev/null || true
+}
+
+# Parse the "installed_files" JSON array from install-metadata.json into
+# NUL-delimited target-relative paths.
+parse_installed_files_nul() {
+    _parse_metadata_json files "$1"
 }
 
 # Parse the "installed_links" array from install-metadata.json (linked
-# installs, issue #16391) into "<path><TAB><target>" lines. Same jq-free awk
-# shape as parse_installed_files; the array is read up to the first "]" after
-# its own "[", so it can never run into a neighbouring field. Absent or empty
-# field (every copy-mode install) -> no output.
-parse_installed_links() {
-    local metadata_path="$1"
-    awk '
-        { buf = buf $0 "\n" }
-        END {
-            idx = index(buf, "\"installed_links\"")
-            if (idx == 0) exit
-            rest = substr(buf, idx)
-            lb = index(rest, "[")
-            if (lb == 0) exit
-            rest = substr(rest, lb + 1)
-            rb = index(rest, "]")
-            if (rb == 0) exit
-            n = split(substr(rest, 1, rb - 1), items, "}")
-            for (i = 1; i <= n; i++) {
-                p = ""; t = ""
-                if (match(items[i], /"path"[[:space:]]*:[[:space:]]*"[^"]*"/)) {
-                    p = substr(items[i], RSTART, RLENGTH)
-                    sub(/^"path"[[:space:]]*:[[:space:]]*"/, "", p)
-                    sub(/"$/, "", p)
-                }
-                if (match(items[i], /"target"[[:space:]]*:[[:space:]]*"[^"]*"/)) {
-                    t = substr(items[i], RSTART, RLENGTH)
-                    sub(/^"target"[[:space:]]*:[[:space:]]*"/, "", t)
-                    sub(/"$/, "", t)
-                }
-                if (p != "") print p "\t" t
-            }
-        }
-    ' "$metadata_path"
+# installs, issue #16391) into NUL-delimited "<path>\0<target>\0" pairs.
+# Absent or empty field (every copy-mode install) -> no output.
+parse_installed_links_nul() {
+    _parse_metadata_json links "$1"
+}
+
+# Read a top-level string field from install-metadata.json structurally.
+read_metadata_string() {
+    _parse_metadata_json field "$1" "$2"
 }
 
 # Return 0 when <repo-relative path> is a strict descendant of a directory
 # recorded in install-metadata.json "installed_links" -- i.e. it is reached
 # through a managed link (issue #16391), which `verify` checks as a link and
-# whose files belong to the host install, not to this repo's manifest. <links>
-# is collect_tracked_links output ("<path><TAB><target>" lines).
+# whose files belong to the host install, not to this repo's manifest. The
+# recorded link paths are those load_managed_links put in MANAGED_LINK_PATHS.
 #
 # Only a RECORDED link exempts, and nothing here probes the filesystem for
 # symlinks: a directory link the consumer owns (a copy-mode repo pointing
@@ -335,18 +583,35 @@ parse_installed_links() {
 # Asking "is some ancestor a symlink?" instead skipped such a file from both
 # the checksum manifest and the missing-file check (#16726).
 has_managed_link_ancestor() {
-    local links="$1" rel="$2"
+    local rel="$1"
     rel="${rel#./}"
     rel="${rel%/}"
-    [[ -n "$rel" && "$rel" != "/" && "$rel" != "." && -n "$links" ]] || return 1
-    local link_path link_target
-    while IFS=$'\t' read -r link_path link_target; do
+    [[ -n "$rel" && "$rel" != "/" && "$rel" != "." && ${#MANAGED_LINK_PATHS[@]} -gt 0 ]] || return 1
+    local link_path
+    for link_path in "${MANAGED_LINK_PATHS[@]}"; do
         link_path="${link_path#./}"
         link_path="${link_path%/}"
         [[ -n "$link_path" ]] || continue
         [[ "$rel" == "$link_path"/* ]] && return 0
-    done <<< "$links"
+    done
     return 1
+}
+
+# Load the link paths install-metadata.json "installed_links" records into the
+# MANAGED_LINK_PATHS array, read from the NUL-delimited parse so a path with
+# whitespace or a newline survives intact (#16677). Empty for a copy-mode
+# install and when the metadata is absent.
+MANAGED_LINK_PATHS=()
+load_managed_links() {
+    local root="$1"
+    local metadata_path="$root/.loom/install-metadata.json"
+    local lp lt
+    MANAGED_LINK_PATHS=()
+    [[ -f "$metadata_path" ]] || return 0
+    while IFS= read -r -d '' lp && IFS= read -r -d '' lt; do
+        [[ -n "$lp" ]] && MANAGED_LINK_PATHS+=("$lp")
+    done < <(parse_installed_links_nul "$metadata_path")
+    return 0
 }
 
 # `find` below a walked directory of collect_tracked_files_walk, printing
@@ -358,6 +623,27 @@ find_under() {
     shift 2
     [[ -L "$root/$dir" ]] && return 0
     find "$root/$dir" "$@" -print0 2>/dev/null || true
+}
+
+# Emit NUL-delimited sorted unique strings from arguments (portable across
+# Linux and macOS without GNU-only `sort -z`).
+emit_sorted_unique_nul() {
+    [[ $# -eq 0 ]] && return 0
+    if command -v jq &>/dev/null; then
+        printf '%s\0' "$@" | jq -Rsj 'split("\u0000")[:-1] | unique[] | (., "\u0000")'
+        return 0
+    fi
+    if command -v python3 &>/dev/null; then
+        python3 -c '
+import sys
+for s in sorted(set(sys.argv[1:])):
+    sys.stdout.buffer.write(s.encode("utf-8", errors="surrogateescape") + b"\x00")
+' "$@"
+        return 0
+    fi
+    printf '%s\n' "$@" | LC_ALL=C sort -u | while IFS= read -r item; do
+        printf '%s\0' "$item"
+    done
 }
 
 # Legacy fallback: hard-coded directory walk (pre-#3450 installs, or when
@@ -433,12 +719,24 @@ collect_tracked_files_walk() {
         files+=("loom")
     fi
 
-    # Output sorted, one per line
+    # Output sorted, NUL-delimited
     [[ ${#files[@]} -eq 0 ]] && return 0
-    printf '%s\n' "${files[@]}" | sort -u
+    emit_sorted_unique_nul "${files[@]}"
 }
 
-# Collect all tracked file paths (relative to repo root), one per line, sorted.
+# Return 0 if install-metadata.json records at least one managed symlink.
+has_tracked_links() {
+    local root="$1"
+    local metadata_path="$root/.loom/install-metadata.json"
+    [[ -f "$metadata_path" ]] || return 1
+    local lp lt
+    if IFS= read -r -d '' lp < <(parse_installed_links_nul "$metadata_path") && [[ -n "$lp" ]]; then
+        return 0
+    fi
+    return 1
+}
+
+# Collect all tracked file paths (relative to repo root), NUL-delimited, sorted.
 #
 # Primary path (issue #3600): derive the list from .loom/install-metadata.json
 # "installed_files" (Loom's ownership record, as the installer wrote it and
@@ -456,37 +754,33 @@ collect_tracked_files_walk() {
 # links are what `verify` checks), not a pre-#3450 install to walk. A
 # symlinked directory the metadata does NOT record exempts nothing
 # (#16726): has_managed_link_ancestor.
-collect_tracked_files() {
+collect_tracked_files_nul() {
     local root="$1"
     local metadata_path="$root/.loom/install-metadata.json"
 
-    local installed=""
-    local managed_links=""
+    local files=()
+    local had_installed=false
     if [[ -f "$metadata_path" ]]; then
-        installed=$(parse_installed_files "$metadata_path")
-        managed_links=$(collect_tracked_links "$root")
-    fi
-
-    if [[ -n "$installed" ]]; then
-        local files=()
+        load_managed_links "$root"
         local rel
-        while IFS= read -r rel; do
+        while IFS= read -r -d '' rel; do
             [[ -z "$rel" ]] && continue
+            had_installed=true
             is_untracked_runtime_file "$rel" && continue
-            has_managed_link_ancestor "$managed_links" "$rel" && continue
+            has_managed_link_ancestor "$rel" && continue
             # Nothing to hash for an entry with no file; `verify` reports
             # those separately when the path is Loom-shipped (#15714).
             [[ -f "$root/$rel" ]] || continue
             files+=("$rel")
-        done <<< "$installed"
+        done < <(parse_installed_files_nul "$metadata_path")
 
-        if [[ ${#files[@]} -gt 0 ]]; then
-            printf '%s\n' "${files[@]}" | sort -u
+        if [[ "$had_installed" == "true" && ${#files[@]} -gt 0 ]]; then
+            emit_sorted_unique_nul "${files[@]}"
             return 0
         fi
     fi
 
-    if [[ -n "$(collect_tracked_links "$root")" ]]; then
+    if has_tracked_links "$root"; then
         return 0
     fi
 
@@ -498,13 +792,13 @@ collect_tracked_files() {
 }
 
 # Collect the managed directory symlinks a linked install recorded
-# (issue #16391) as "<path><TAB><target>" lines, in file order. Empty for
-# every copy-mode install (no "installed_links" field).
-collect_tracked_links() {
+# (issue #16391) as NUL-delimited "<path>\0<target>\0" pairs, in file order.
+# Empty for every copy-mode install (no "installed_links" field).
+collect_tracked_links_nul() {
     local root="$1"
     local metadata_path="$root/.loom/install-metadata.json"
     [[ -f "$metadata_path" ]] || return 0
-    parse_installed_links "$metadata_path"
+    parse_installed_links_nul "$metadata_path"
 }
 
 # ----------------------------------------------------------------------------
@@ -632,13 +926,10 @@ cmd_check_links() {
     local root
     root=$(find_repo_root) || return $EXIT_ENV_ERROR
 
-    local files
-    files=$(collect_tracked_files "$root")
-
     local dangling=()
     local checked=0
     local rel target
-    while IFS= read -r rel; do
+    while IFS= read -r -d '' rel; do
         [[ -z "$rel" ]] && continue
         [[ "$rel" == *.md ]] || continue
         [[ -f "$root/$rel" ]] || continue
@@ -647,7 +938,7 @@ cmd_check_links() {
             [[ -z "$target" ]] && continue
             resolve_link_target "$root" "$rel" "$target" || dangling+=("$rel -> $target")
         done < <(extract_link_targets "$root/$rel")
-    done <<< "$files"
+    done < <(collect_tracked_files_nul "$root")
 
     if [[ ${#dangling[@]} -eq 0 ]]; then
         if [[ "$quiet" != "--quiet" ]]; then
@@ -777,23 +1068,34 @@ cmd_generate() {
     # Ensure .loom directory exists
     mkdir -p "$root/.loom"
 
-    # Collect files
-    local tracked_files
-    tracked_files=$(collect_tracked_files "$root")
+    # Collect files into an array via NUL-delimited stream so paths with
+    # spaces, brackets, quotes, pipes, or control characters stay intact.
+    local tracked_files=()
+    local rel_path
+    while IFS= read -r -d '' rel_path; do
+        [[ -z "$rel_path" ]] && continue
+        tracked_files+=("$rel_path")
+    done < <(collect_tracked_files_nul "$root")
 
     # Collect the managed directory symlinks of a linked install (issue
-    # #16391); empty for every copy-mode install.
-    local tracked_links
-    tracked_links=$(collect_tracked_links "$root")
+    # #16391) into parallel arrays; empty for every copy-mode install.
+    local link_paths=() link_targets=()
+    local lp lt
+    while IFS= read -r -d '' lp && IFS= read -r -d '' lt; do
+        [[ -z "$lp" ]] && continue
+        link_paths+=("$lp")
+        link_targets+=("$lt")
+    done < <(collect_tracked_links_nul "$root")
 
     # A linked consumer may legitimately have no hashable file at all (an
     # empty installed_files), so only "no files AND no links" is an error.
-    if [[ -z "$tracked_files" && -z "$tracked_links" ]]; then
+    if [[ ${#tracked_files[@]} -eq 0 && ${#link_paths[@]} -eq 0 ]]; then
         echo "Error: No tracked files found. Is Loom installed?" >&2
         exit $EXIT_ENV_ERROR
     fi
 
-    local file_count=0
+    local file_count=${#tracked_files[@]}
+    local link_count=${#link_paths[@]}
     local generated_at
     generated_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 
@@ -808,30 +1110,23 @@ cmd_generate() {
     local loom_version=""
     local loom_commit=""
     if [[ -f "$root/.loom/install-metadata.json" ]]; then
-        loom_version=$(grep -o '"loom_version": "[^"]*"' "$root/.loom/install-metadata.json" | head -1 | sed 's/.*: "//; s/"//' || true)
-        loom_commit=$(grep -o '"loom_commit": "[^"]*"' "$root/.loom/install-metadata.json" | head -1 | sed 's/.*: "//; s/"//' || true)
+        loom_version=$(read_metadata_string "$root/.loom/install-metadata.json" "loom_version")
+        loom_commit=$(read_metadata_string "$root/.loom/install-metadata.json" "loom_commit")
     fi
 
-    # Build JSON using printf (no jq dependency for generate)
+    # Build JSON using printf + full RFC 8259 string escaping (no jq dependency for generate)
     {
         printf '{\n'
         printf '  "version": %d,\n' "$MANIFEST_VERSION"
-        printf '  "generated_at": "%s",\n' "$generated_at"
-        printf '  "loom_version": "%s",\n' "$loom_version"
-        printf '  "loom_commit": "%s",\n' "$loom_commit"
-
-        # First pass: count files
-        while IFS= read -r rel_path; do
-            [[ -z "$rel_path" ]] && continue
-            file_count=$((file_count + 1))
-        done <<< "$tracked_files"
-
+        printf '  "generated_at": "%s",\n' "$(json_escape_string "$generated_at")"
+        printf '  "loom_version": "%s",\n' "$(json_escape_string "$loom_version")"
+        printf '  "loom_commit": "%s",\n' "$(json_escape_string "$loom_commit")"
         printf '  "file_count": %d,\n' "$file_count"
         printf '  "files": {\n'
 
         local first=true
-        while IFS= read -r rel_path; do
-            [[ -z "$rel_path" ]] && continue
+        if [[ $file_count -gt 0 ]]; then
+        for rel_path in "${tracked_files[@]}"; do
             local full_path="$root/$rel_path"
 
             if [[ ! -f "$full_path" ]]; then
@@ -849,39 +1144,38 @@ cmd_generate() {
                 printf ',\n'
             fi
 
-            # Escape any special chars in path for JSON
             local json_path
-            json_path=$(printf '%s' "$rel_path" | sed 's/\\/\\\\/g; s/"/\\"/g')
+            json_path=$(json_escape_string "$rel_path")
 
             printf '    "%s": {\n' "$json_path"
             printf '      "sha256": "%s",\n' "$sha256"
             printf '      "size": %s' "$size"
             if [[ -n "$region" ]]; then
-                printf ',\n      "region": "%s"\n' "$region"
+                printf ',\n      "region": "%s"\n' "$(json_escape_string "$region")"
             else
                 printf '\n'
             fi
             printf '    }'
-        done <<< "$tracked_files"
+        done
+        fi
 
         printf '\n  }'
         # Linked install (issue #16391): an optional "links" map after "files".
         # Omitted entirely when empty, so a copy-mode manifest is byte-for-byte
         # what it was.
-        if [[ -n "$tracked_links" ]]; then
+        if [[ $link_count -gt 0 ]]; then
             printf ',\n  "links": {\n'
-            local first_link=true link_path link_target json_path json_target
-            while IFS=$'\t' read -r link_path link_target; do
-                [[ -z "$link_path" ]] && continue
+            local first_link=true i json_path json_target
+            for ((i = 0; i < link_count; i++)); do
                 if [[ "$first_link" == "true" ]]; then
                     first_link=false
                 else
                     printf ',\n'
                 fi
-                json_path=$(printf '%s' "$link_path" | sed 's/\\/\\\\/g; s/"/\\"/g')
-                json_target=$(printf '%s' "$link_target" | sed 's/\\/\\\\/g; s/"/\\"/g')
+                json_path=$(json_escape_string "${link_paths[$i]}")
+                json_target=$(json_escape_string "${link_targets[$i]}")
                 printf '    "%s": {\n      "target": "%s"\n    }' "$json_path" "$json_target"
-            done <<< "$tracked_links"
+            done
             printf '\n  }'
         fi
         printf '\n}\n'
@@ -893,8 +1187,8 @@ cmd_generate() {
     if [[ "$quiet" != "true" ]]; then
         echo -e "${GREEN}Manifest generated: .loom/manifest.json${NC}"
         echo -e "  Files tracked: ${BOLD}$file_count${NC}"
-        if [[ -n "$tracked_links" ]]; then
-            echo -e "  Links tracked: ${BOLD}$(printf '%s\n' "$tracked_links" | wc -l | tr -d '[:space:]')${NC} (managed directory symlinks)"
+        if [[ $link_count -gt 0 ]]; then
+            echo -e "  Links tracked: ${BOLD}$link_count${NC} (managed directory symlinks)"
         fi
         echo -e "  Generated at: $generated_at"
     fi
@@ -955,31 +1249,34 @@ cmd_verify() {
     manifest_loom_version=$(jq -r '.loom_version // ""' "$manifest_path")
     local total_tracked
     total_tracked=$(jq '.file_count // 0' "$manifest_path")
+    [[ "$total_tracked" =~ ^[0-9]+$ ]] || total_tracked=0
 
-    # Iterate over manifest files, check each
+    # Iterate over manifest files, check each. Keep every field in its own
+    # indexed array (never packed with `|`) so arbitrary path characters
+    # including `|` and `"` survive intact into both human and JSON reports.
     local ok_count=0
-    local modified_files=()
-    local missing_files=()
-    local marker_integrity_failures=()
+    local modified_paths=() modified_exp_sha=() modified_act_sha=() modified_exp_size=() modified_act_size=()
+    local missing_paths=() missing_exp_sha=() missing_exp_size=()
+    local marker_paths=() marker_problems=()
 
-    # Get file paths from manifest
-    local file_paths
-    file_paths=$(jq -r '.files | keys[]' "$manifest_path")
-
-    while IFS= read -r rel_path; do
+    local rel_path
+    while IFS= read -r -d '' rel_path; do
         [[ -z "$rel_path" ]] && continue
         local full_path="$root/$rel_path"
 
         local expected_sha256
-        expected_sha256=$(jq -r --arg p "$rel_path" '.files[$p].sha256' "$manifest_path")
+        expected_sha256=$(jq -r --arg p "$rel_path" '.files[$p].sha256 // ""' "$manifest_path")
         local expected_size
-        expected_size=$(jq -r --arg p "$rel_path" '.files[$p].size' "$manifest_path")
+        expected_size=$(jq -r --arg p "$rel_path" '.files[$p].size // 0' "$manifest_path")
+        [[ "$expected_size" =~ ^[0-9]+$ ]] || expected_size=0
         # Per-entry region marker (issue #3600). Absent → whole-file hashing.
         local region
         region=$(jq -r --arg p "$rel_path" '.files[$p].region // ""' "$manifest_path")
 
         if [[ ! -f "$full_path" ]]; then
-            missing_files+=("$rel_path|$expected_sha256|$expected_size")
+            missing_paths+=("$rel_path")
+            missing_exp_sha+=("$expected_sha256")
+            missing_exp_size+=("$expected_size")
             continue
         fi
 
@@ -996,7 +1293,8 @@ cmd_verify() {
                 IFS=$'\t' read -r region_begin region_end <<< "$region_markers"
                 marker_problem=""
                 if ! marker_problem=$(check_marker_integrity "$full_path" "$region_begin" "$region_end"); then
-                    marker_integrity_failures+=("$rel_path|$marker_problem")
+                    marker_paths+=("$rel_path")
+                    marker_problems+=("$marker_problem")
                 fi
             fi
         fi
@@ -1005,19 +1303,28 @@ cmd_verify() {
         # drift (the block was removed), even though the file still exists.
         if [[ "$region" == "loom-block" ]] \
             && ! grep -q "$LOOM_SECTION_START" "$full_path" 2>/dev/null; then
-            modified_files+=("$rel_path|$expected_sha256|missing-loom-markers|$expected_size|0")
+            modified_paths+=("$rel_path")
+            modified_exp_sha+=("$expected_sha256")
+            modified_act_sha+=("missing-loom-markers")
+            modified_exp_size+=("$expected_size")
+            modified_act_size+=("0")
             continue
         fi
 
         local actual_sha256 actual_size
         read -r actual_sha256 actual_size < <(compute_entry_digest "$full_path" "$region")
+        [[ "$actual_size" =~ ^[0-9]+$ ]] || actual_size=0
 
         if [[ "$actual_sha256" != "$expected_sha256" ]]; then
-            modified_files+=("$rel_path|$expected_sha256|$actual_sha256|$expected_size|$actual_size")
+            modified_paths+=("$rel_path")
+            modified_exp_sha+=("$expected_sha256")
+            modified_act_sha+=("$actual_sha256")
+            modified_exp_size+=("$expected_size")
+            modified_act_size+=("$actual_size")
         else
             ok_count=$((ok_count + 1))
         fi
-    done <<< "$file_paths"
+    done < <(jq -j '(.files // {}) | keys[] | (., "\u0000")' "$manifest_path" 2>/dev/null || true)
 
     # Installed-but-absent entries (#15714). The loop above can only compare
     # what `generate` tracked, and `generate` skips an installed_files entry
@@ -1029,10 +1336,9 @@ cmd_verify() {
     local uninstalled=()
     local metadata_path="$root/.loom/install-metadata.json"
     if [[ -f "$metadata_path" ]]; then
-        local managed_links
-        managed_links=$(collect_tracked_links "$root")
+        load_managed_links "$root"
         local shipped_rel
-        while IFS= read -r shipped_rel; do
+        while IFS= read -r -d '' shipped_rel; do
             [[ -z "$shipped_rel" ]] && continue
             is_untracked_runtime_file "$shipped_rel" && continue
             is_loom_shipped_path "$shipped_rel" || continue
@@ -1040,56 +1346,109 @@ cmd_verify() {
             # (issue #16391): the link is checked below, as a link -- never as
             # a file reached through it. A symlinked directory the metadata
             # does not record exempts nothing (#16726).
-            has_managed_link_ancestor "$managed_links" "$shipped_rel" && continue
+            has_managed_link_ancestor "$shipped_rel" && continue
             [[ -f "$root/$shipped_rel" ]] && continue
             uninstalled+=("$shipped_rel")
-        done < <(parse_installed_files "$metadata_path")
+        done < <(parse_installed_files_nul "$metadata_path")
     fi
 
-    # Managed directory symlinks (linked install, issue #16391). Every link
-    # `generate` recorded must be a symlink, point where it was recorded to
-    # point, and not dangle: `[[ -e ]]` follows the link, so a dangling one
-    # fails it even though `[[ -L ]]` passes. Any link install-metadata.json
-    # still records but the manifest does not carry is checked for presence
-    # too, so a deleted link is reported even before the manifest is
-    # regenerated. Entries are "<path>|<problem>|<expected target>|<actual>".
-    local link_failures=()
-    local manifest_link_paths
-    manifest_link_paths=$(jq -r '.links // {} | keys[]' "$manifest_path" 2>/dev/null || true)
+    # Managed directory symlinks (linked install, issue #16391, #16677). Every
+    # link `generate` recorded must be a symlink, point where it was recorded
+    # to point, not dangle (`-e`), and resolve to a directory (`-d` -- a
+    # regular file at the same target path passes `-e` but is drift). Any link
+    # install-metadata.json still records but the manifest does not carry is
+    # checked too, so a broken or deleted link is reported even before the
+    # manifest is regenerated.
+    local link_fail_paths=() link_fail_problems=() link_fail_expected=() link_fail_actual=()
+    local manifest_link_paths=()
     local link_path link_expected link_actual
-    while IFS=$'\t' read -r link_path link_expected; do
+    while IFS= read -r -d '' link_path && IFS= read -r -d '' link_expected; do
         [[ -z "$link_path" ]] && continue
+        manifest_link_paths+=("$link_path")
         if [[ ! -L "$root/$link_path" ]]; then
+            link_fail_paths+=("$link_path")
             if [[ -e "$root/$link_path" ]]; then
-                link_failures+=("$link_path|replaced by a real path (no longer a symlink)|$link_expected|-")
+                link_fail_problems+=("replaced by a real path (no longer a symlink)")
             else
-                link_failures+=("$link_path|missing (no symlink on disk)|$link_expected|-")
+                link_fail_problems+=("missing (no symlink on disk)")
             fi
+            link_fail_expected+=("$link_expected")
+            link_fail_actual+=("-")
             continue
         fi
-        link_actual=$(readlink "$root/$link_path")
+        link_actual="$(readlink "$root/$link_path"; printf .)"
+        link_actual="${link_actual%.}"
+        link_actual="${link_actual%$'\n'}"
         if [[ "$link_actual" != "$link_expected" ]]; then
-            link_failures+=("$link_path|repointed (readlink target differs)|$link_expected|$link_actual")
+            link_fail_paths+=("$link_path")
+            link_fail_problems+=("repointed (readlink target differs)")
+            link_fail_expected+=("$link_expected")
+            link_fail_actual+=("$link_actual")
             continue
         fi
         if [[ ! -e "$root/$link_path" ]]; then
-            link_failures+=("$link_path|dangling (target does not exist)|$link_expected|$link_actual")
+            link_fail_paths+=("$link_path")
+            link_fail_problems+=("dangling (target does not exist)")
+            link_fail_expected+=("$link_expected")
+            link_fail_actual+=("$link_actual")
+        elif [[ ! -d "$root/$link_path" ]]; then
+            link_fail_paths+=("$link_path")
+            link_fail_problems+=("not a directory (target is not a directory)")
+            link_fail_expected+=("$link_expected")
+            link_fail_actual+=("$link_actual")
         fi
-    done < <(jq -r '.links // {} | to_entries[] | "\(.key)\t\(.value.target)"' "$manifest_path" 2>/dev/null || true)
-    while IFS=$'\t' read -r link_path link_expected; do
+    done < <(jq -j '(.links // {}) | to_entries[] | (.key, "\u0000", (if (.value.target | type) == "string" then .value.target else "" end), "\u0000")' "$manifest_path" 2>/dev/null || true)
+
+    while IFS= read -r -d '' link_path && IFS= read -r -d '' link_expected; do
         [[ -z "$link_path" ]] && continue
         # Already checked above when the manifest carries it.
-        grep -Fxq -- "$link_path" <<< "$manifest_link_paths" && continue
-        if [[ ! -L "$root/$link_path" ]]; then
-            link_failures+=("$link_path|missing (no symlink on disk; not in manifest yet)|$link_expected|-")
+        local already_checked=false seen_lp
+        if [[ ${#manifest_link_paths[@]} -gt 0 ]]; then
+            for seen_lp in "${manifest_link_paths[@]}"; do
+                if [[ "$seen_lp" == "$link_path" ]]; then
+                    already_checked=true
+                    break
+                fi
+            done
         fi
-    done < <(collect_tracked_links "$root")
+        [[ "$already_checked" == "true" ]] && continue
+        if [[ ! -L "$root/$link_path" ]]; then
+            link_fail_paths+=("$link_path")
+            if [[ -e "$root/$link_path" ]]; then
+                link_fail_problems+=("replaced by a real path (no longer a symlink; not in manifest yet)")
+            else
+                link_fail_problems+=("missing (no symlink on disk; not in manifest yet)")
+            fi
+            link_fail_expected+=("$link_expected")
+            link_fail_actual+=("-")
+            continue
+        fi
+        link_actual="$(readlink "$root/$link_path"; printf .)"
+        link_actual="${link_actual%.}"
+        link_actual="${link_actual%$'\n'}"
+        if [[ "$link_actual" != "$link_expected" ]]; then
+            link_fail_paths+=("$link_path")
+            link_fail_problems+=("repointed (readlink target differs; not in manifest yet)")
+            link_fail_expected+=("$link_expected")
+            link_fail_actual+=("$link_actual")
+        elif [[ ! -e "$root/$link_path" ]]; then
+            link_fail_paths+=("$link_path")
+            link_fail_problems+=("dangling (target does not exist; not in manifest yet)")
+            link_fail_expected+=("$link_expected")
+            link_fail_actual+=("$link_actual")
+        elif [[ ! -d "$root/$link_path" ]]; then
+            link_fail_paths+=("$link_path")
+            link_fail_problems+=("not a directory (target is not a directory; not in manifest yet)")
+            link_fail_expected+=("$link_expected")
+            link_fail_actual+=("$link_actual")
+        fi
+    done < <(collect_tracked_links_nul "$root")
 
-    local modified_count=${#modified_files[@]}
-    local missing_count=${#missing_files[@]}
-    local marker_integrity_count=${#marker_integrity_failures[@]}
+    local modified_count=${#modified_paths[@]}
+    local missing_count=${#missing_paths[@]}
+    local marker_integrity_count=${#marker_paths[@]}
     local uninstalled_count=${#uninstalled[@]}
-    local link_failure_count=${#link_failures[@]}
+    local link_failure_count=${#link_fail_paths[@]}
     local status="ok"
     local exit_code=$EXIT_OK
 
@@ -1101,123 +1460,95 @@ cmd_verify() {
     # Output results
     case "$output_mode" in
         json)
-            printf '{\n'
-            printf '  "status": "%s",\n' "$status"
-            printf '  "manifest_generated_at": "%s",\n' "$manifest_generated_at"
-            printf '  "loom_version": "%s",\n' "$manifest_loom_version"
-            printf '  "total_tracked": %d,\n' "$total_tracked"
-            printf '  "ok": %d,\n' "$ok_count"
+            local modified_json="[]" missing_json="[]" marker_json="[]" uninstalled_json="[]" links_json="[]"
+            local i obj items=()
 
-            # Modified files array
-            printf '  "modified": ['
             if [[ $modified_count -gt 0 ]]; then
-                local first=true
-                for entry in "${modified_files[@]}"; do
-                    IFS='|' read -r path exp_sha act_sha exp_size act_size <<< "$entry"
-                    if [[ "$first" == "true" ]]; then
-                        first=false
-                        printf '\n'
-                    else
-                        printf ',\n'
-                    fi
-                    printf '    {\n'
-                    printf '      "path": "%s",\n' "$path"
-                    printf '      "expected_sha256": "%s",\n' "$exp_sha"
-                    printf '      "actual_sha256": "%s",\n' "$act_sha"
-                    printf '      "expected_size": %s,\n' "$exp_size"
-                    printf '      "actual_size": %s\n' "$act_size"
-                    printf '    }'
+                items=()
+                for ((i = 0; i < modified_count; i++)); do
+                    obj=$(jq -cn \
+                        --arg path "${modified_paths[$i]}" \
+                        --arg expected_sha256 "${modified_exp_sha[$i]}" \
+                        --arg actual_sha256 "${modified_act_sha[$i]}" \
+                        --argjson expected_size "${modified_exp_size[$i]}" \
+                        --argjson actual_size "${modified_act_size[$i]}" \
+                        '{path: $path, expected_sha256: $expected_sha256, actual_sha256: $actual_sha256, expected_size: $expected_size, actual_size: $actual_size}')
+                    items+=("$obj")
                 done
-                printf '\n  '
+                modified_json=$(printf '%s\n' "${items[@]}" | jq -s '.')
             fi
-            printf '],\n'
 
-            # Missing files array
-            printf '  "missing": ['
             if [[ $missing_count -gt 0 ]]; then
-                local first=true
-                for entry in "${missing_files[@]}"; do
-                    IFS='|' read -r path exp_sha exp_size <<< "$entry"
-                    if [[ "$first" == "true" ]]; then
-                        first=false
-                        printf '\n'
-                    else
-                        printf ',\n'
-                    fi
-                    printf '    {\n'
-                    printf '      "path": "%s",\n' "$path"
-                    printf '      "expected_sha256": "%s",\n' "$exp_sha"
-                    printf '      "expected_size": %s\n' "$exp_size"
-                    printf '    }'
+                items=()
+                for ((i = 0; i < missing_count; i++)); do
+                    obj=$(jq -cn \
+                        --arg path "${missing_paths[$i]}" \
+                        --arg expected_sha256 "${missing_exp_sha[$i]}" \
+                        --argjson expected_size "${missing_exp_size[$i]}" \
+                        '{path: $path, expected_sha256: $expected_sha256, expected_size: $expected_size}')
+                    items+=("$obj")
                 done
-                printf '\n  '
+                missing_json=$(printf '%s\n' "${items[@]}" | jq -s '.')
             fi
-            printf '],\n'
 
-            # Marker-integrity failures array (issue #6195)
-            printf '  "marker_integrity": ['
             if [[ $marker_integrity_count -gt 0 ]]; then
-                local first=true
-                for entry in "${marker_integrity_failures[@]}"; do
-                    IFS='|' read -r path problem <<< "$entry"
-                    if [[ "$first" == "true" ]]; then
-                        first=false
-                        printf '\n'
-                    else
-                        printf ',\n'
-                    fi
-                    printf '    {\n'
-                    printf '      "path": "%s",\n' "$path"
-                    printf '      "problem": "%s"\n' "$problem"
-                    printf '    }'
+                items=()
+                for ((i = 0; i < marker_integrity_count; i++)); do
+                    obj=$(jq -cn \
+                        --arg path "${marker_paths[$i]}" \
+                        --arg problem "${marker_problems[$i]}" \
+                        '{path: $path, problem: $problem}')
+                    items+=("$obj")
                 done
-                printf '\n  '
+                marker_json=$(printf '%s\n' "${items[@]}" | jq -s '.')
             fi
-            printf '],\n'
 
-            # Uninstalled entries array (#15714): installed_files entries
-            # for Loom-shipped paths with no file on disk.
-            printf '  "uninstalled": ['
             if [[ $uninstalled_count -gt 0 ]]; then
-                local first=true
-                for entry in "${uninstalled[@]}"; do
-                    if [[ "$first" == "true" ]]; then
-                        first=false
-                        printf '\n'
-                    else
-                        printf ',\n'
-                    fi
-                    printf '    {\n'
-                    printf '      "path": "%s"\n' "$entry"
-                    printf '    }'
+                items=()
+                for ((i = 0; i < uninstalled_count; i++)); do
+                    obj=$(jq -cn --arg path "${uninstalled[$i]}" '{path: $path}')
+                    items+=("$obj")
                 done
-                printf '\n  '
+                uninstalled_json=$(printf '%s\n' "${items[@]}" | jq -s '.')
             fi
-            printf '],\n'
 
-            # Broken managed symlinks array (issue #16391).
-            printf '  "links": ['
             if [[ $link_failure_count -gt 0 ]]; then
-                local first=true
-                for entry in "${link_failures[@]}"; do
-                    IFS='|' read -r path problem exp act <<< "$entry"
-                    if [[ "$first" == "true" ]]; then
-                        first=false
-                        printf '\n'
-                    else
-                        printf ',\n'
-                    fi
-                    printf '    {\n'
-                    printf '      "path": "%s",\n' "$path"
-                    printf '      "problem": "%s",\n' "$problem"
-                    printf '      "expected_target": "%s",\n' "$exp"
-                    printf '      "actual_target": "%s"\n' "$act"
-                    printf '    }'
+                items=()
+                for ((i = 0; i < link_failure_count; i++)); do
+                    obj=$(jq -cn \
+                        --arg path "${link_fail_paths[$i]}" \
+                        --arg problem "${link_fail_problems[$i]}" \
+                        --arg expected_target "${link_fail_expected[$i]}" \
+                        --arg actual_target "${link_fail_actual[$i]}" \
+                        '{path: $path, problem: $problem, expected_target: $expected_target, actual_target: $actual_target}')
+                    items+=("$obj")
                 done
-                printf '\n  '
+                links_json=$(printf '%s\n' "${items[@]}" | jq -s '.')
             fi
-            printf ']\n'
-            printf '}\n'
+
+            jq -n \
+                --arg status "$status" \
+                --arg manifest_generated_at "$manifest_generated_at" \
+                --arg loom_version "$manifest_loom_version" \
+                --argjson total_tracked "$total_tracked" \
+                --argjson ok "$ok_count" \
+                --argjson modified "$modified_json" \
+                --argjson missing "$missing_json" \
+                --argjson marker_integrity "$marker_json" \
+                --argjson uninstalled "$uninstalled_json" \
+                --argjson links "$links_json" \
+                '{
+                    status: $status,
+                    manifest_generated_at: $manifest_generated_at,
+                    loom_version: $loom_version,
+                    total_tracked: $total_tracked,
+                    ok: $ok,
+                    modified: $modified,
+                    missing: $missing,
+                    marker_integrity: $marker_integrity,
+                    uninstalled: $uninstalled,
+                    links: $links
+                }'
             ;;
 
         human)
@@ -1246,45 +1577,36 @@ cmd_verify() {
                 echo -e "  LINKS:     ${RED}$link_failure_count managed symlink(s) broken${NC}"
             fi
 
+            local i
             if [[ $modified_count -gt 0 ]]; then
                 echo ""
                 echo "Modified files:"
-                local entry
-                for entry in "${modified_files[@]}"; do
-                    local path
-                    IFS='|' read -r path _ _ _ _ <<< "$entry"
-                    echo -e "  ${YELLOW}$path${NC} (sha256 mismatch)"
+                for ((i = 0; i < modified_count; i++)); do
+                    echo -e "  ${YELLOW}${modified_paths[$i]}${NC} (sha256 mismatch)"
                 done
             fi
 
             if [[ $missing_count -gt 0 ]]; then
                 echo ""
                 echo "Missing files:"
-                local entry
-                for entry in "${missing_files[@]}"; do
-                    local path
-                    IFS='|' read -r path _ _ <<< "$entry"
-                    echo -e "  ${RED}$path${NC}"
+                for ((i = 0; i < missing_count; i++)); do
+                    echo -e "  ${RED}${missing_paths[$i]}${NC}"
                 done
             fi
 
             if [[ $marker_integrity_count -gt 0 ]]; then
                 echo ""
                 echo "Managed-block marker issues:"
-                local entry
-                for entry in "${marker_integrity_failures[@]}"; do
-                    local path problem
-                    IFS='|' read -r path problem <<< "$entry"
-                    echo -e "  ${RED}$path${NC}: $problem"
+                for ((i = 0; i < marker_integrity_count; i++)); do
+                    echo -e "  ${RED}${marker_paths[$i]}${NC}: ${marker_problems[$i]}"
                 done
             fi
 
             if [[ $uninstalled_count -gt 0 ]]; then
                 echo ""
                 echo "install-metadata.json entries with no file (Loom-shipped paths, absent on disk):"
-                local entry
-                for entry in "${uninstalled[@]}"; do
-                    echo -e "  ${RED}$entry${NC}"
+                for ((i = 0; i < uninstalled_count; i++)); do
+                    echo -e "  ${RED}${uninstalled[$i]}${NC}"
                 done
                 echo "Fix: ./.loom/scripts/resync-installed.sh restores a file still shipped and prunes an entry retired upstream."
             fi
@@ -1292,10 +1614,11 @@ cmd_verify() {
             if [[ $link_failure_count -gt 0 ]]; then
                 echo ""
                 echo "Broken managed directory symlinks (linked install):"
-                local entry
-                for entry in "${link_failures[@]}"; do
-                    local path problem exp act
-                    IFS='|' read -r path problem exp act <<< "$entry"
+                for ((i = 0; i < link_failure_count; i++)); do
+                    local path="${link_fail_paths[$i]}"
+                    local problem="${link_fail_problems[$i]}"
+                    local exp="${link_fail_expected[$i]}"
+                    local act="${link_fail_actual[$i]}"
                     echo -e "  ${RED}$path${NC}: $problem"
                     [[ -n "$exp" && "$exp" != "-" ]] && echo "    recorded target: $exp"
                     [[ -n "$act" && "$act" != "-" ]] && echo "    actual target:   $act"

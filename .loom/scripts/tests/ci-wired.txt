@@ -238,6 +238,7 @@ test-resync-installed-source.sh
 test-resync-installed.sh
 test-resync-installed-payload-fallback.sh
 test-resync-installed-user-scope.sh
+test-resync-migrate-project-owned.sh
 test-resync-pr-upstream-defects.sh
 test-review-feedback-reconciliation.sh
 test-run-ci-suites-daemon-guard.sh
