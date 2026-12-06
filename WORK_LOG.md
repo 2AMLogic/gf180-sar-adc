@@ -11,7 +11,6 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 ### 2026-12-06
 
 - **PR #1293**: fix(sim): never score a transient ok until it reached its stop time
-- **Issue #1291** (closed): sim/harness: verify transient reached its stop time and suppress parsed values on aborted rows
 - **Issue #1290** (closed): Reword *_conv_period_ns cadence descriptions in sibling SAR-logic timing manifests to specify the five-interval mean
 - **PR #1294**: docs(sim): state *_conv_period_ns cadence as a five-interval mean
 
