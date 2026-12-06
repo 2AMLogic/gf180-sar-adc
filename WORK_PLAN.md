@@ -3,7 +3,7 @@
 Current queue from GitHub labels. Updated through Guide document maintenance.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-06T05:02:09Z (snapshot; compare against live labels)_
+_Generated: 2026-12-06T08:48:11Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -42,14 +42,13 @@ _None._
 
 Issues currently being built (`loom:building`).
 
-- **#1290**: Reword *_conv_period_ns cadence descriptions in sibling SAR-logic timing manifests to specify the five-interval mean
 - **#1291**: sim/harness: verify transient reached its stop time and suppress parsed values on aborted rows
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-- **#413**: spec(DR-0033): ratify DR-0033 and supersede DR-0029 (#363 Part B gate) *(held)*
+- **#1293**: fix(sim): never score a transient ok until it reached its stop time
 
 ## Approved (Awaiting Merge)
 
@@ -81,12 +80,11 @@ Issues carrying `loom:curated`.
 - **#937**: T1 item 5 (analog), first increment of #643: cite the klt sim envelopes that already exist for campaigns re-qualified under open_pdks f6eeac7, declare every other ratified row a gap *(curated)* *(held)*
 - **#1067**: check_artifact_manifests.py verify stops at the artifact broker's per-caller rate limit after about 69 objects *(curated)* *(held)*
 - **#1270**: Compare ngspice defaults, tighter tolerance and Gear on the GF180 exact-tie deck *(curated)* *(held)*
-- **#1290**: Reword *_conv_period_ns cadence descriptions in sibling SAR-logic timing manifests to specify the five-interval mean *(curated)*
 - **#1291**: sim/harness: verify transient reached its stop time and suppress parsed values on aborted rows *(curated)*
 
 ## Proposed (Architect / Hermit)
 
-_None._
+- **#1295**: Retire check:bash32 gate that guards vendored Loom scripts, not the ADC *(hermit)* *(held)*
 
 ## Epics
 
@@ -100,11 +98,11 @@ _None._
 | Very important | 1 |
 | Important | 5 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 2 |
+| In Progress (`loom:building`) | 1 |
 | Held, no other bucket | 9 |
 | PRs awaiting review | 1 |
 | Approved PRs awaiting merge | 0 |
-| Curated | 22 |
-| Architect / Hermit proposals | 0 |
+| Curated | 21 |
+| Architect / Hermit proposals | 1 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
