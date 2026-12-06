@@ -52,7 +52,8 @@ STOP_PROBE = "h_end_{}"
 _STOP_PROBE_RE = re.compile(r"h_end_\d+")
 #: ``print`` output for the probe, one line per execution: "h_end_1 = 8.5000000000e-06"
 _STOP_VALUE_RE = re.compile(
-    r"^\s*h_end_(\d+)\s*=\s*([-+]?[0-9.]+(?:[eE][-+]?[0-9]+)?)\s*$", re.MULTILINE
+    r"^[ \t]*((?:[a-z_]\w*__)?h_end_\d+)\s*=\s*([-+]?[0-9.]+(?:e[-+]?\d+)?)\s*$",
+    re.MULTILINE | re.IGNORECASE,
 )
 
 #: A number in ngspice's own notation, with its scale suffix as trailing letters.
@@ -440,25 +441,6 @@ class TransientStop:
     tstop: float | None
     probe: str
 
-    @property
-    def card(self) -> str | None:
-        """The probe as a file-scope ``.meas`` card, for a deck ``klt sim``
-        composes itself (:mod:`harness.batch`), or ``None`` when the harness
-        cannot read the stop time.
-
-        ``FIND time AT=<tstop>`` has a value only when the transient's data
-        interval covers the stop time; on a run that stopped short it fails
-        ``out of interval`` whatever the manifest's own measurements printed.
-        The token is the manifest's own, verbatim, so the card cannot ask
-        about a different instant than the ``tran`` line did. With
-        ``tstop`` unknown there is nothing to read the verdict back against,
-        so no card is sent: :func:`transient_shortfall` refuses the run
-        by name instead.
-        """
-        if self.tstop is None:
-            return None
-        return f".meas tran {self.probe} FIND time AT={self.token}"
-
 
 def is_tran(line: str) -> bool:
     """Is this analysis line a ``tran`` statement? (First word, any case.)"""
@@ -494,6 +476,11 @@ def transient_stops(analyses: Iterable[str]) -> tuple[TransientStop, ...]:
     return tuple(stops)
 
 
+def final_time_expr(scale: str = "time") -> str:
+    """Read the last sample of the solver's transient time vector."""
+    return f"{scale}[length({scale})-1]"
+
+
 def stop_time_probe_lines(probe: str) -> list[str]:
     """The control-block form of a stop-time probe, for a deck this harness composes.
 
@@ -501,7 +488,7 @@ def stop_time_probe_lines(probe: str) -> list[str]:
     plot before any later ``linearize`` or second analysis replaces the
     current one.
     """
-    return [f"  let {probe} = time[length(time)-1]", f"  print {probe}"]
+    return [f"  let {probe} = {final_time_expr()}", f"  print {probe}"]
 
 
 def parse_stop_times(text: str) -> dict[str, list[Decimal]]:
@@ -511,13 +498,13 @@ def parse_stop_times(text: str) -> dict[str, list[Decimal]]:
     under a ``save`` list; its last element is where the solver stopped.
     """
     found: dict[str, list[Decimal]] = {}
-    for ordinal, value in _STOP_VALUE_RE.findall(text):
+    for name, value in _STOP_VALUE_RE.findall(text):
         try:
             # Keep trailing zeroes: they record the precision of this print.
             endpoint = Decimal(value)
         except InvalidOperation:
             continue
-        found.setdefault(STOP_PROBE.format(int(ordinal)), []).append(endpoint)
+        found.setdefault(name.lower(), []).append(endpoint)
     return found
 
 
@@ -525,7 +512,7 @@ def _reached_stop(endpoint: Decimal | float, tstop: float) -> bool:
     if isinstance(endpoint, Decimal):
         digits = len(endpoint.as_tuple().digits)
         return endpoint >= Decimal(f"{tstop:.{digits}g}")
-    return endpoint >= tstop  # batch supplies the stop verified by its FIND card
+    return endpoint >= tstop  # a numeric report alone carries no print precision
 
 
 def transient_shortfall(

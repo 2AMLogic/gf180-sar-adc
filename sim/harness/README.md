@@ -390,23 +390,19 @@ measurement (the manifest prefix is `m_`, which `_MEAS_RE` reads), and the
 batch exporter refuses a manifest measurement spelled like it, because on
 that path the probe's verdict is read back by name.
 
-On the batch fleet the deck is `klt sim`'s, so a corner request carries the
-probe in the form every runner version can evaluate — a plain `.meas` card
-that ngspice grades itself, after the manifest's own measurements:
+For a batch corner, the harness adds an `expr` measurement named
+`h_end_1` that reads `time[length(time)-1]`. A scalar request with
+`linearize` reads `tran1.time[length(tran1.time)-1]` from the original
+solver plot. This matters when the stop falls between resampling points.
+On ngspice 47, querying `FIND time AT=8.55u` can fail on a completed
+8.55 µs run. Reading the final sample avoids that lookup.
 
-```
-.meas tran h_end_1 FIND time AT=8.5u
-```
-
-It has a value only when the transient's data interval covers the stop time
-(the manifest's own token, verbatim) and fails `out of interval` on a run
-that stopped short, whatever the manifest's own measurements printed;
-`batch.to_point_results` reads that verdict back by name before scoring
-anything `ok`, whatever `klt` graded the corner. A `klt_sim` block gets the
-same card inside its `tran` step, reported as `<step>.h_end_1`. If this entry
-is absent, the reader accepts a single matching alias, either
-`<step>__h_end_1` or `h_end_1`. The exporter reserves these names for the
-probe and adds the card to the request's copy of the manifest block,
+Each `klt_sim` transient step captures its endpoint in its own plot.
+The harness checks the reported value against the declared stop time
+using the same scorer as the local runner. For step results it looks up
+`<step>.h_end_<n>`. If that entry is absent, it accepts a single matching
+alias, either `<step>__h_end_<n>` or `h_end_<n>`. The exporter reserves
+these names and adds the probe to the request's copy of the manifest block,
 preserving its `klt_sim_pin`. Deck transport uses the probe that
 `compose_deck` emits.
 

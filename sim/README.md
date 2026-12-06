@@ -423,9 +423,9 @@ python3 sim/run_corners.py <experiment> --backend local      # on THIS host (sin
   retrieved is `failed`, never `ok`; a point missing from the report is an
   `error`, never dropped. So is a transient that stopped short of its
   declared stop time without announcing it (issue #1291): every `tran`
-  request carries the harness's stop-time probe, a `.meas tran h_end_1 FIND
-  time AT=<tstop>` card that ngspice grades itself, and a corner whose probe
-  produced no value is `failed` whatever `klt` graded it. `h_end_<n>` is
+  request reports its final solver timepoint. The harness compares that
+  value with the declared stop time and marks a missing or short endpoint
+  `failed` regardless of the corner's `klt` grade. `h_end_<n>` is
   reserved and may not be a measurement name.
 - **Runner/client version skew.** The fleet image's `klt` must equal the
   submitting client's (`--runner-version-check enforce`, default; use

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Unit tests for the `klt sim` batch exporter (harness/batch.py).
 
-No ngspice, no PDK, no network, no klt: the exporter and the report -> record
+One optional test evaluates exported probes with ngspice. The exporter and report -> record
 conversion are pure functions over dicts, and the CLI routing is exercised with
 `klt` and the local runner both mocked.
 
@@ -14,6 +14,8 @@ import contextlib
 import hashlib
 import io
 import json
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -162,9 +164,8 @@ class ExportabilityTests(unittest.TestCase):
         )
         self.assertTrue(request["analysis"]["linearize"])
         names = [m["name"] for m in request["measurements"]]
-        # ...then the harness's stop-time probe, after the manifest's own (issue #1291)
-        self.assertEqual(names, ["a1", "b1", "amp", "h_end_1"])
-        self.assertIn("expr", request["measurements"][0])
+        self.assertEqual(names, ["h_end_1", "a1", "b1", "amp"])
+        self.assertEqual(request["measurements"][0]["expr"], "tran1.time[length(tran1.time)-1]")
 
     def test_a_let_over_meas_results_becomes_a_meas_param_card(self):
         manifest = {
@@ -521,7 +522,7 @@ class ParamExpressibleTests(unittest.TestCase):
         points = corners.build_grid(corners.resolve_corners(["tt"]), [27.0], [3.3])
         outs = outcomes([
             # plus the stop-time probe's verdict: every manifest here is a tran
-            klt_corner("tt", 27, 3.3, measurements=reached(reported),
+            klt_corner("tt", 27, 3.3, measurements={**reported, "h_end_1": plan.stops[0][0].tstop},
                        artifacts={"log": str(art / "ngspice.log"),
                                   "deck": str(art / "corner.cir")}),
         ])
@@ -838,14 +839,7 @@ def klt_corner(process, temp, vdd, status="pass", measurements=None, diagnostics
 
 
 def reached(measurements: dict) -> dict:
-    """A transient corner's measurements with the stop-time probe's verdict added.
-
-    The request carries the harness's probe, ``.meas tran h_end_1 FIND time
-    AT=<tstop>`` (issue #1291), and klt reports it like any other measurement:
-    a value for a transient that reached its stop time, ``null`` for one that
-    stopped short. A corner mocked without it is a corner whose finish is
-    unverified, and is never scored ``ok``.
-    """
+    """Report the final sample for a completed 1 µs transient."""
     return {**measurements, "h_end_1": 1e-06}
 
 
@@ -1924,7 +1918,7 @@ STEPS_TRAN_MANIFEST = {
     },
 }
 
-#: klt's own diagnostic for the probe on a transient that stopped short --
+#: A diagnostic from the earlier FIND-card probe, retained in archived reports --
 #: wording as measured on klt 0.10.1.dev550 / ngspice-47, `tran 50n 3.0u`
 #: under a `.meas tran h_end_1 FIND time AT=8.5u`: the corner grades `error`.
 OUT_OF_INTERVAL = {
@@ -1944,10 +1938,8 @@ class StopTimeProbeTests(unittest.TestCase):
     on a trivial RC deck -- `tran 50n 3.0u` under `meas tran a MAX v(out)
     FROM=1.5u TO=8.5u` -- a corner comes back `pass`: the bounded `MAX` is a
     number over the truncated window like any other, and the log holds no
-    abort marker. So the request carries a probe whose verdict is ngspice's
-    own, `.meas tran h_end_1 FIND time AT=<tstop>`, and the corner is scored
-    on that verdict, not on klt's grade. These tests keep the suite's
-    no-klt rule; the report shapes are canned from those runs.
+    abort marker. The harness compares the reported final timepoint with
+    the stop declared by the manifest.
     """
 
     MANIFEST = {
@@ -1988,28 +1980,17 @@ class StopTimeProbeTests(unittest.TestCase):
 
     # -- the request ----------------------------------------------------- #
 
-    def test_a_tran_request_carries_the_probe_as_a_plain_meas_card(self):
+    def test_a_tran_request_captures_the_endpoint_before_manifest_expressions(self):
         tb = make_tb(self.root, self.MANIFEST)
         plan, request = self._plan_and_request(tb)
         self.assertEqual(
-            request["measurements"][-1],
-            {"name": "h_end_1", "spice": ".meas tran h_end_1 FIND time AT=1u"},
+            request["measurements"][0],
+            {"name": "h_end_1", "expr": "time[length(time)-1]"},
         )
-        # the manifest's own measurements are untouched, ahead of it (its two
-        # bare aliases read the cards directly and add no klt measurement)
-        self.assertEqual([m["name"] for m in request["measurements"]], ["a", "b", "h_end_1"])
+        self.assertEqual([m["name"] for m in request["measurements"]], ["h_end_1", "a", "b"])
         ((stop, name),) = plan.stops
         self.assertEqual((name, stop.probe, stop.line, stop.tstop),
                          ("h_end_1", "h_end_1", "tran 5n 1u", 1e-06))
-
-    def test_the_probe_asks_about_the_manifests_own_tstop_token_verbatim(self):
-        tb = make_tb(self.root, {
-            "analyses": ["tran 1n 17.000u 0 2n", "meas tran a MAX v(out)"],
-            "measure": {"amax": "a"},
-        })
-        _, request = self._plan_and_request(tb)
-        self.assertEqual(request["measurements"][-1]["spice"],
-                         ".meas tran h_end_1 FIND time AT=17.000u")
 
     def test_a_request_without_a_tran_carries_no_probe(self):
         tb = make_tb(self.root, {"analyses": ["op"], "measure": {"vout": "v(out)"}})
@@ -2018,7 +1999,7 @@ class StopTimeProbeTests(unittest.TestCase):
         self.assertEqual([m["name"] for m in request["measurements"]], ["vout"])
 
     def test_seconds_units_keep_the_probe_in_both_request_forms(self):
-        for token in ("1e-6s", "1s"):
+        for token in ("1e-6s", "1s", "1.0e3n"):
             with self.subTest(token=token):
                 manifest = json.loads(json.dumps(STEPS_TRAN_MANIFEST))
                 manifest["analyses"][0] = f"tran 50n {token}"
@@ -2027,7 +2008,7 @@ class StopTimeProbeTests(unittest.TestCase):
                 del manifest["klt_sim"]
                 _, scalar = self._plan_and_request(make_tb(self.root, manifest))
                 for section in (scalar, stepped["analysis_steps"][0]):
-                    self.assertIn({"name": "h_end_1", "spice": f".meas tran h_end_1 FIND time AT={token}"},
+                    self.assertIn({"name": "h_end_1", "expr": "time[length(time)-1]"},
                                   section["measurements"])
 
     def test_every_committed_tran_exportable_manifest_probes_its_own_stop_time(self):
@@ -2045,20 +2026,64 @@ class StopTimeProbeTests(unittest.TestCase):
                 continue
             with self.subTest(experiment=tb.experiment):
                 token = tb.analyses[0].split()[2]
-                self.assertEqual(request["measurements"][-1],
-                                 {"name": "h_end_1", "spice": f".meas tran h_end_1 FIND time AT={token}"})
+                self.assertEqual(request["measurements"][0]["name"], "h_end_1")
                 (stop, name), = plan.stops
                 self.assertEqual((name, stop.token), ("h_end_1", token))
             probed += 1
         self.assertGreater(probed, 20)
+
+    @unittest.skipUnless(shutil.which("ngspice"), "requires ngspice to evaluate the exported probe")
+    def test_exported_probes_measure_the_final_sample_in_ngspice(self):
+        # Exercise the expressions from real requests. Use a resistor so this
+        # checks the probe independently of PDK availability or circuit budgets.
+        cases = set()
+        for directory in testbench.discover(SIM_DIR):
+            tb = testbench.load(directory)
+            try:
+                plan, request = self._plan_and_request(tb)
+            except batch.NotExportable:
+                continue
+            sections = request.get("analysis_steps", [request])
+            for section in sections:
+                analysis = section["analysis"]
+                if analysis["kind"] == "tran":
+                    probe = next(m for m in section["measurements"] if runner.is_stop_probe(m["name"]))
+                    cases.add((analysis["args"], analysis.get("linearize", False), probe["expr"]))
+        # The mixed exponent/suffix failed in both request forms. Linearize
+        # also ends on a different sample when tstop is off the tstep grid.
+        for args, linearize in (("50n 1.0e3n", False), ("50n 8.553u", True)):
+            analyses = [f"tran {args}"] + (["linearize"] if linearize else [])
+            tb = make_tb(self.root, {"analyses": analyses, "measure": {"vout": "v(out)[0]"}})
+            _, request = self._plan_and_request(tb)
+            cases.add((args, linearize, request["measurements"][0]["expr"]))
+        self.assertTrue(any(args == "5n 8.55u 0 5n" for args, _, _ in cases))
+        deck = self.root / "probe.cir"
+        for args, linearize, expr in sorted(cases):
+            with self.subTest(args=args, linearize=linearize, expr=expr):
+                lines = ["Probe", "V1 out 0 1", "R1 out 0 1k", ".control",
+                         "set numdgt=10", f"tran {args}", "let expected = time[length(time)-1]",
+                         "print expected"]
+                if linearize:
+                    lines.append("linearize")
+                lines += [f"let h_end_1 = {expr}", "print h_end_1", "quit", ".endc", ".end"]
+                deck.write_text("\n".join(lines) + "\n")
+                run = subprocess.run(["ngspice", "-b", str(deck)], cwd=self.root,
+                                     capture_output=True, text=True, check=True, timeout=10)
+                stops = runner.transient_stops([f"tran {args}"])
+                endpoints = runner.parse_stop_times(run.stdout)
+                expected = next(line.split("=")[1].strip() for line in run.stdout.splitlines()
+                                if line.startswith("expected ="))
+                self.assertEqual([float(v) for v in endpoints.get("h_end_1", [])],
+                                 [float(expected)], run.stdout + run.stderr)
+                self.assertEqual(runner.transient_shortfall(stops, endpoints), "")
 
     def test_a_tran_step_gains_the_probe_without_touching_the_manifests_block(self):
         tb = self._pinned_tb(STEPS_TRAN_MANIFEST)
         before = json.dumps(tb.klt_sim, sort_keys=True)
         plan, request = self._plan_and_request(tb)
         self.assertEqual(
-            request["analysis_steps"][0]["measurements"][-1],
-            {"name": "h_end_1", "spice": ".meas tran h_end_1 FIND time AT=1u"},
+            request["analysis_steps"][0]["measurements"][0],
+            {"name": "h_end_1", "expr": "time[length(time)-1]"},
         )
         self.assertEqual(request["measurements"], [{"name": "amax", "expr": "tran0.a"}])
         self.assertEqual(json.dumps(tb.klt_sim, sort_keys=True), before)
@@ -2173,6 +2198,48 @@ class StopTimeProbeTests(unittest.TestCase):
                 self.assertEqual(res[0].status, "failed")
                 self.assertIn("not verified to have reached", res[0].message)
                 self.assertNotIn("; klt:", res[0].message, "no diagnostic to append")
+
+    def test_reported_endpoint_decides_even_when_klt_grades_both_corners_pass(self):
+        # ngspice-47 prints the first endpoint on a completed timing-budget
+        # transient even though FIND time AT=8.55u reports "out of interval".
+        for stepped in (False, True):
+            with self.subTest(stepped=stepped):
+                manifest = json.loads(json.dumps(STEPS_TRAN_MANIFEST))
+                manifest["analyses"][0] = "tran 5n 8.55u 0 5n"
+                manifest["klt_sim"]["analysis_steps"][0]["analysis"]["args"] = "5n 8.55u 0 5n"
+                if stepped:
+                    tb = self._pinned_tb(manifest)
+                else:
+                    del manifest["klt_sim"]
+                    tb = make_tb(self.root, manifest)
+                plan, _ = self._plan_and_request(tb)
+                (_, probe), = plan.stops
+                rows = []
+                for corner, endpoint in (("tt", "8.5500000000e-06"), ("ss", "8.5499950000e-06")):
+                    rows.append(klt_corner(
+                        corner, 27, 3.3, measurements={"a": 1.5, "amax": 1.5, probe: float(endpoint)},
+                        artifacts=make_artifacts(self.root, corner, f"{probe.replace('.', '__')} = {endpoint}\n"),
+                    ))
+                complete, short = self._convert(tb, plan, rows)
+                self.assertEqual(complete.status, "ok", complete.message)
+                self.assertEqual(short.status, "failed", short.message)
+                self.assertIn("stopped at 8.549995e-06", short.message)
+
+    def test_step_endpoint_uses_the_precision_of_its_own_print(self):
+        manifest = json.loads(json.dumps(STEPS_TRAN_MANIFEST))
+        args = "5n 8.55000012344u"
+        manifest["analyses"][0] = f"tran {args}"
+        manifest["klt_sim"]["analysis_steps"][0]["analysis"]["args"] = args
+        tb = self._pinned_tb(manifest)
+        plan, _ = self._plan_and_request(tb)
+        for printed, status in (("8.5500001234e-06", "ok"), ("8.5500001233e-06", "failed")):
+            with self.subTest(printed=printed):
+                values = {"amax": 1.5, "tran0.h_end_1": float(printed)}
+                log = f"other__h_end_1 = 9.0000e-06\ntran0__h_end_1 = {printed}\n"
+                row = klt_corner("tt", 27, 3.3, measurements=values,
+                                 artifacts=make_artifacts(self.root, "tt", log))
+                result = self._convert(tb, plan, [row])[0]
+                self.assertEqual(result.status, status, result.message)
 
     def test_a_completed_transient_is_ok_and_the_probe_stays_out_of_the_measurements(self):
         tb = make_tb(self.root, self.MANIFEST)

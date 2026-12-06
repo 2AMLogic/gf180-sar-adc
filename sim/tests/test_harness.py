@@ -1211,9 +1211,9 @@ class StopTimeTests(unittest.TestCase):
         self.assertEqual(lines[lines.index("  tran 5n 1u") + 1],
                          "  let h_end_2 = time[length(time)-1]")
         stops = runner.transient_stops(analyses)
-        self.assertEqual([(s.probe, s.tstop, s.card) for s in stops], [
-            ("h_end_1", 8.5e-06, ".meas tran h_end_1 FIND time AT=8.5u"),
-            ("h_end_2", 1e-06, ".meas tran h_end_2 FIND time AT=1u"),
+        self.assertEqual([(s.probe, s.tstop) for s in stops], [
+            ("h_end_1", 8.5e-06),
+            ("h_end_2", 1e-06),
         ])
         both = ("h_end_1 = 8.5000000000e-06\nh_end_2 = 1.0000000000e-06\n"
                 "m_first = 1\nm_second = 1\n")
@@ -1279,7 +1279,6 @@ class StopTimeTests(unittest.TestCase):
         arithmetic: refused by name rather than guessed at."""
         stops = runner.transient_stops(["tran 1n {tstop}"])
         self.assertIsNone(stops[0].tstop)
-        self.assertIsNone(stops[0].card)
         message = runner.transient_shortfall(stops, {"h_end_1": [1e-06]})
         self.assertIn("declares no stop time this harness can read (tstop '{tstop}')", message)
 
