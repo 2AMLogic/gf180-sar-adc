@@ -988,14 +988,21 @@ def _result_lines(record: dict) -> list[str]:
     lines.append("  | corner-id | " + " | ".join(measure_names) + " | pass/fail |")
     lines.append("  |---|" + "---|" * (len(measure_names) + 1))
     for point in record["points"]:
-        cells = [_fmt(point["measurements"].get(name)) for name in measure_names]
         problems = failures_at.get(point["corner_id"], [])
         if point["status"] != "ok":
+            # A point that did not complete prints no value. Whatever ngspice
+            # parsed before it stopped was measured over truncated data, and a
+            # number in a measurement column reads as a result (issue #1291);
+            # the parsed values stay in the record's `points` data for a reader
+            # who wants them, and in the log.
+            cells = ["n/a"] * len(measure_names)
             verdict = f"ERROR — {point.get('message', point['status'])}"
-        elif problems:
-            verdict = "FAIL — " + "; ".join(problems)
         else:
-            verdict = "PASS"
+            cells = [_fmt(point["measurements"].get(name)) for name in measure_names]
+            if problems:
+                verdict = "FAIL — " + "; ".join(problems)
+            else:
+                verdict = "PASS"
         lines.append(f"  | `{point['corner_id']}` | " + " | ".join(cells) + f" | {verdict} |")
 
     grid_failures = failures_at.get("grid", [])

@@ -41,6 +41,16 @@ Fidelity rules (the record must not get weaker)
   applies the same :func:`runner.analysis_aborted` scan to the per-corner log
   ``klt`` retrieves, and a corner whose log could not be retrieved is
   ``failed`` rather than trusted.
+* **...and neither is one that stopped without announcing it.** An abort line
+  is not the only way a transient ends early, and every measurement can parse
+  over the truncated part (issue #1291). Each ``tran`` the request runs
+  therefore carries the harness's stop-time probe,
+  ``.meas tran h_end_<n> FIND time AT=<tstop>`` -- a plain ``spice`` card
+  ngspice grades itself, ``out of interval`` on a run that stopped short --
+  and :func:`to_point_results` reads its verdict back by name before scoring
+  anything ``ok``. Deck transport needs nothing extra: its decks are
+  ``runner.compose_deck``'s, probe included, and go through the same
+  :func:`runner.score_output`.
 * **Per-point timeouts stay honest.** ``options.timeout_s`` carries
   ``--timeout``; a corner ``klt`` reports with the ``timeout`` diagnostic
   becomes an ``error`` point whose message states the budget. Its log keeps
@@ -278,7 +288,8 @@ class AnalysisPlan:
     #: harness measurement name -> klt measurement name that carries its value.
     value_names: dict
     #: Set when the manifest carries a ``klt_sim`` block: the request's
-    #: ``analysis_steps`` and derived ``measurements`` verbatim. ``kind`` is
+    #: ``analysis_steps`` and derived ``measurements`` -- the manifest's block
+    #: with a stop-time probe added to every ``tran`` step. ``kind`` is
     #: then ``"steps"`` and ``args`` / ``meas_cards`` are unused.
     steps: dict | None = None
     #: A bare ``linearize`` line after a ``tran`` analysis -> klt's
@@ -289,6 +300,11 @@ class AnalysisPlan:
     #: vector, not a scalar result: it is inlined into later expressions
     #: instead of being emitted as a measurement.
     lets: tuple[tuple[str, str], ...] = ()
+    #: One ``(stop, name)`` per ``tran`` the request runs, in order: the
+    #: stop it declares (:class:`runner.TransientStop`), and the name ``klt
+    #: sim`` reports its probe's verdict under -- the probe's own name for a
+    #: scalar analysis, ``<step>.<probe>`` inside ``analysis_steps``.
+    stops: tuple[tuple[runner.TransientStop, str], ...] = ()
 
 
 _LET_RE = re.compile(r"^let\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.+)$", re.IGNORECASE)
@@ -406,9 +422,34 @@ def check_exportable(tb: Testbench) -> AnalysisPlan:
         raise NotExportable("duplicate meas names; klt sim would read back an ambiguous value")
 
     _, value_names = _resolve_measurements(kind, tuple(cards), tuple(lets), tb.measure)
+    _refuse_probe_clash(meas_names + list(tb.measure), tb)
     return AnalysisPlan(
-        kind, args, tuple(cards), value_names, linearize=linearize, lets=tuple(lets)
+        kind, args, tuple(cards), value_names, linearize=linearize, lets=tuple(lets),
+        stops=tuple((stop, stop.probe) for stop in runner.transient_stops(tb.analyses[:1])),
     )
+
+
+def _refuse_probe_clash(names, tb: Testbench) -> None:
+    """Refuse a manifest measurement spelled like a stop-time probe.
+
+    On this path the probe is a ``klt sim`` measurement read back *by name*
+    (:func:`to_point_results`), so a manifest measurement of the same name --
+    or a step-qualified ``<step>.h_end_<n>`` -- would hand the harness that
+    measurement's value as the verdict on whether the transient finished.
+    Refused here, before anything is submitted, rather than read back as a
+    confident wrong answer after the fleet has run (issue #1291).
+    """
+    clash = sorted({name for name in names if runner.is_stop_probe(str(name))})
+    if clash:
+        raise NotExportable(
+            f"{tb.directory / MANIFEST_NAME}: measurement name {clash[0]!r} is reserved "
+            "for the harness's stop-time probe (h_end_<n>, runner.py); rename the measurement"
+        )
+
+
+def _is_tran_step(step) -> bool:
+    analysis = step.get("analysis") if isinstance(step, dict) else None
+    return isinstance(analysis, dict) and str(analysis.get("kind", "")).lower() == "tran"
 
 
 def _steps_plan(tb: Testbench) -> AnalysisPlan:
@@ -418,6 +459,12 @@ def _steps_plan(tb: Testbench) -> AnalysisPlan:
     request, so the report is read back by the same names the local runner
     prints -- a measurement the request does not produce is refused here, not
     discovered missing after the grid has run.
+
+    Every ``tran`` step gains the harness's stop-time probe as one more
+    step-scoped ``.meas`` card (:class:`runner.TransientStop.card`), on the
+    copy of the block that goes into the request. The manifest's own block
+    -- and the ``klt_sim_pin`` attesting it -- is not touched: the probe is
+    the harness's, not a re-spelling of anything the manifest says.
     """
     derived = {m.get("name", "").lower() for m in tb.klt_sim["measurements"]}
     missing = sorted(n for n in tb.measure if n.lower() not in derived)
@@ -426,8 +473,40 @@ def _steps_plan(tb: Testbench) -> AnalysisPlan:
             f"klt_sim.measurements does not produce {', '.join(missing)}; every "
             "measure entry must be a derived measurement of the same name"
         )
+    _refuse_probe_clash(
+        [m.get("name") for m in tb.klt_sim["measurements"]]
+        + [m.get("name") for step in tb.klt_sim["analysis_steps"]
+           if isinstance(step, dict) for m in step.get("measurements") or []
+           if isinstance(m, dict)],
+        tb,
+    )
+
+    # A deep copy: the manifest's own block (and the pin attesting it) is not touched.
+    steps = json.loads(json.dumps(tb.klt_sim["analysis_steps"]))
+    tran_steps = [step for step in steps if _is_tran_step(step)]
+    for step in tran_steps:
+        if not (isinstance(step.get("name"), str) and step["name"]):
+            raise NotExportable(
+                "klt_sim.analysis_steps: a tran step must carry a name -- the harness "
+                "reads its stop-time probe back as <step name>.h_end_<n>"
+            )
+        if not isinstance(step.get("measurements", []), list):
+            raise NotExportable(
+                "klt_sim.analysis_steps: a tran step's 'measurements' must be a list -- "
+                f"the harness appends its stop-time probe to it (step {step.get('name')!r})"
+            )
+    declared = runner.transient_stops(
+        f"tran {step['analysis'].get('args') or ''}" for step in tran_steps
+    )
+    stops: list[tuple[runner.TransientStop, str]] = []
+    for step, stop in zip(tran_steps, declared, strict=True):
+        if stop.card:
+            step.setdefault("measurements", []).append({"name": stop.probe, "spice": stop.card})
+        stops.append((stop, f"{step['name']}.{stop.probe}"))
     return AnalysisPlan(
-        "steps", "", (), {name: name for name in tb.measure}, steps=tb.klt_sim
+        "steps", "", (), {name: name for name in tb.measure},
+        steps={"analysis_steps": steps, "measurements": tb.klt_sim["measurements"]},
+        stops=tuple(stops),
     )
 
 
@@ -663,6 +742,15 @@ def build_request(
     measurements: list[dict] = []
     if plan.steps is None:
         measurements, _ = _resolve_measurements(plan.kind, plan.meas_cards, plan.lets, tb.measure)
+        # The stop-time probe rides along as one more `.meas` card, after the
+        # manifest's own measurements. It is a plain `spice` card -- the form
+        # every runner version can evaluate -- and ngspice grades it itself:
+        # `FIND time AT=<tstop>` has a value only if the transient's data
+        # interval reaches the stop time (issue #1291).
+        measurements += [
+            {"name": stop.probe, "spice": stop.card}
+            for stop, _ in plan.stops if stop.card
+        ]
     options: dict = {
         "timeout_s": timeout_s,
         # Per-corner deck + ngspice log come back through klt: they are the raw
@@ -982,6 +1070,37 @@ def _copy_artifact(source, destination: Path) -> bool:
     return True
 
 
+def _stop_verdicts(plan: AnalysisPlan, by_name: dict[str, dict]) -> dict[str, list[float]]:
+    """klt's verdict on each stop-time probe, as :func:`runner.transient_shortfall` reads it.
+
+    The probe is a ``.meas tran h_end_<n> FIND time AT=<tstop>`` card, so a
+    value means ngspice found the stop time inside the transient's data
+    interval: that is mapped to the stop time itself, which is where a
+    completed run ends. No value -- ``null`` after an ``out of interval``
+    failure on a run that stopped short, or no entry at all when the card
+    never ran -- is an empty list, which is never a pass. Only the probe's
+    own entry counts; nothing is inferred from the manifest's measurements.
+    """
+    verdicts: dict[str, list[float]] = {}
+    for stop, name in plan.stops:
+        entry = by_name.get(name.lower())
+        if entry is None:
+            # A step-scoped result is reported as ``<step>.h_end_<n>``. Should a
+            # runner qualify it differently (or not at all), the probe is still
+            # the only thing that can answer to that name: it is reserved at
+            # export, so no manifest measurement carries it.
+            entry = next(
+                (by_name[reported] for reported in by_name
+                 if reported.endswith(stop.probe)
+                 and (reported == stop.probe or reported[-len(stop.probe) - 1] in "._")),
+                None,
+            )
+        value = None if entry is None else entry.get("value")
+        reported = isinstance(value, (int, float)) and not isinstance(value, bool)
+        verdicts[stop.probe] = [stop.tstop] if reported and stop.tstop is not None else []
+    return verdicts
+
+
 def to_point_results(
     tb: Testbench,
     plan: AnalysisPlan,
@@ -1114,6 +1233,22 @@ def to_point_results(
                     "ngspice aborted the analysis before its stop time; every "
                     f"measurement it printed is over truncated data: {aborted}"
                 ),
+            ))
+            continue
+        # klt graded the manifest's measurements, not whether the transient
+        # finished: a `MAX` over a truncated window is a value like any other
+        # and grades `pass`. The stop-time probe's verdict is read back by
+        # name (issue #1291); a corner whose probe produced no value is never
+        # `ok`, and its cause is named here rather than left as klt's generic
+        # "measurement produced no value" -- whatever klt graded the corner.
+        short = runner.transient_shortfall(
+            [stop for stop, _ in plan.stops], _stop_verdicts(plan, by_name)
+        )
+        if short:
+            results.append(PointResult(
+                point=point, status="failed", measurements=values, seconds=seconds,
+                deck=deck, log=log_name,
+                message=short + (f"; klt: {message}" if message else ""),
             ))
             continue
         if corner.get("status") == "error":
