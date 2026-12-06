@@ -8,6 +8,11 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 
 ## Entries
 
+### 2026-12-06
+
+- **Issue #1290** (closed): Reword *_conv_period_ns cadence descriptions in sibling SAR-logic timing manifests to specify the five-interval mean
+- **PR #1294**: docs(sim): state *_conv_period_ns cadence as a five-interval mean
+
 ### 2026-12-05
 
 - **Issue #817** (closed): Dedup: synth_sar_ctrl.py reimplements flow_env.working_tree_dirty
