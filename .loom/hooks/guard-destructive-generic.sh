@@ -47,9 +47,19 @@
 #               727bacad0b671fb816afccaeb0eea595bad82376), _wt_no_dotdot
 #               (repo#582 c860544654d9d282b6a87aa435297546c651de7e)
 #
-#   NOT yet ported: repo#600 (disguised-cd cwd tracking, commit
-#               7969331c85d80581c36a3beb960ed7ef73fe4459) -- the remaining
-#               item on #16442.
+#     repo#600  7969331c85d80581c36a3beb960ed7ef73fe4459
+#               disguised-cd cwd tracking: the shared static recognizer
+#               _CDWORD_AWK (cmdword_static / cd_word_class / skip_assign_words
+#               / cd_seg_class, unknown_cwd() + _LOOM_UNKNOWN_CWD) wired into
+#               parse_force_ops, resolve_stash_cwd and
+#               _extract_write_targets_scan; consumers fail closed on the
+#               UNKNOWN cwd (tags worktree-write-confinement-unknown-cwd,
+#               force-op:unknown-cwd, stash-scope:unknown-cwd).
+#               Not ported, deliberately: cmd_has_unproven_cwd_change() and the
+#               call into it from wt_write_mktemp_cd_chain_ok() (repo#597) --
+#               this copy has no cd-chain proof to harden, and its
+#               subst_heads() prerequisite is absent. The tmpfs cargo-hint
+#               consumer upstream patched does not exist in this copy.
 #
 #   Integration adaptations are listed at each port site; the load-bearing
 #   one is that the structured-heredoc branch applies only to the
@@ -2159,7 +2169,7 @@ function has_live_subst(str,    i, c, bs, n, C) {
 # target under a cd'd directory.
 # =============================================================================
 _QSPLIT_AWK="$_HASLIVESUBST_AWK"'
-function qsplit(s, join_lines_only,   n, i, c, j, qc, ci, inner, SQ, DQ, k, ch, scanfrom, bs, bk, C, run) {
+function qsplit(s, join_lines_only, multiline_ops,   n, i, c, j, qc, ci, inner, SQ, DQ, k, ch, scanfrom, bs, bk, C, run) {
     SQ = sprintf("%c", 39)   # single quote
     DQ = sprintf("%c", 34)   # double quote
     ob_reset()
@@ -2256,6 +2266,13 @@ function qsplit(s, join_lines_only,   n, i, c, j, qc, ci, inner, SQ, DQ, k, ch, 
                 # Joining lines preserves the entire span. During segmentation,
                 # only an inert span keeps its separators literal. Either way
                 # the span is one verbatim run.
+                # Whole-buffer cwd trackers split on every output newline.
+                # Reserve the slots for quoted data too, so a later operator
+                # is indexed by the actual segment it follows.
+                if (multiline_ops && index(inner, "\n")) {
+                    for (k = gsub(/\n/, "", inner); k > 0; k--)
+                        qsplit_op[++qsplit_nops] = "quoted-newline"
+                }
                 i = ci + 1
                 continue
             }
@@ -2287,6 +2304,7 @@ function qsplit(s, join_lines_only,   n, i, c, j, qc, ci, inner, SQ, DQ, k, ch, 
             k = i + 1
             while (k < ci) {
                 ch = C[k]
+                if (multiline_ops && ch == "\n") qsplit_op[++qsplit_nops] = "\n"
                 if (ch == ";") { ob_run(s, C, run, k); ob_lit("\n"); qsplit_op[++qsplit_nops] = ";"; k++; run = k; continue }
                 if (ch == "&") {
                     if (C[k + 1] == "&") { ob_run(s, C, run, k); ob_lit("\n"); qsplit_op[++qsplit_nops] = "&&"; k += 2; run = k; continue }
@@ -2378,6 +2396,7 @@ function qsplit(s, join_lines_only,   n, i, c, j, qc, ci, inner, SQ, DQ, k, ch, 
         # The rm scanner first joins continued physical lines, then uses the
         # operators from a separate qsplit call for each logical line.
         if (join_lines_only) { i++; continue }
+        if (multiline_ops && c == "\n") qsplit_op[++qsplit_nops] = "\n"
         if (c == ";") { ob_run(s, C, run, i); ob_lit("\n"); qsplit_op[++qsplit_nops] = ";"; i++; run = i; continue }
         if (c == "&") {
             if (i < n && C[i + 1] == "&") { ob_run(s, C, run, i); ob_lit("\n"); qsplit_op[++qsplit_nops] = "&&"; i += 2; run = i; continue }
@@ -2526,6 +2545,386 @@ function strip_cd_quoting(tok,   out, n, i, c, in_s, in_d, sq, dq) {
     return out
 }
 '
+
+# =============================================================================
+# STATIC COMMAND-WORD RECOGNITION FOR cwd TRACKING (repo#600, Loom #16442)
+#
+# Forward-ported from rjwalters/repo@96c5b0cc (tag v0.27.3), commit
+# 7969331c85d80581c36a3beb960ed7ef73fe4459 ("guard: recognise disguised cd
+# spellings in the cwd trackers (#600)"): _CDWORD_AWK below is that commit's
+# recognizer. Integration adaptations (everything else is verbatim):
+#   - per-character access is by split(s, C, "") arrays, never substr(s, i, 1)
+#     (#16267: a substr-per-character walk is O(n^2) on the one-true-awk, and
+#     skip_assign_words() walks a whole segment);
+#   - cmd_has_unproven_cwd_change() / wt_write_mktemp_cd_chain_ok() (repo#597)
+#     are not ported: this copy has no cd-chain proof for them to harden.
+#
+# Every cwd tracker in this file (extract_write_targets, parse_force_ops,
+# resolve_stash_cwd) used to recognise a directory change only when the command
+# word was the literal bytes `cd`. Bash runs the SAME builtin for c''d, c\d,
+# "c"d, c$()d and ${C:-c}d, so those spellings changed the real cwd while every
+# tracker kept the previous one -- and a later RELATIVE write was judged against
+# a stale (often /tmp, i.e. "harmless") cwd while it really landed in the main
+# checkout.
+#
+# This is the ONE shared recognizer all of them use. It is static on purpose:
+# it never evaluates, expands or executes anything. Two results matter:
+#
+#   cmdword_static(tok)  -- the word bash would execute, derived by
+#       shell-correct quote removal ONLY: single quotes, double quotes (with
+#       the backslash escapes bash honours inside them) and unquoted backslash
+#       escapes. Anything whose result depends on runtime state -- any `$`
+#       (parameter expansion, $(..), $((..)), ANSI-C or locale quoting), a
+#       backtick, an unquoted glob or brace character, or an unbalanced quote
+#       -- sets CMDW_UNKNOWN=1. Deleting the "harmless-looking" pieces instead
+#       is NOT sound: an unset `${C:-c}` and a bound `${C}` expand differently,
+#       and a pattern can glob to a file literally named cd.
+#
+#   cd_word_class(toks, m, start) -- classifies the COMMAND POSITION of one
+#       segment, starting at toks[start] (leading NAME=value words skipped):
+#         "cd"       a straight-line cd; CDW_IDX is the index of the cd word,
+#                    so the caller reads its argument from toks[CDW_IDX + 1].
+#         "unknown"  the cwd after this segment cannot be known statically:
+#                    the command word itself is ambiguous (see above), or a
+#                    cd sits behind a grouping / conditional / wrapper prefix
+#                    (`(`, `{`, `!`, if/then/elif/else, while/until/do, time,
+#                    builtin, command) whose scope or execution this
+#                    control-flow-insensitive scan cannot follow.
+#         ""         not a directory change.
+#
+# Callers turn "unknown" into the unknown_cwd() sentinel. It never starts with
+# `/`, so no consumer can mistake it for a real path, and it is STICKY: a
+# relative cd from it stays unknown, only an absolute (or fresh-root `$NAME`)
+# cd replaces it, and it can never inherit a previously safe temporary cwd.
+# Each consumer fails closed on it (write-confinement denies a relative write,
+# force-op and stash-scope ask).
+#
+# Words in ARGUMENT positions are never inspected here, so quoted data and
+# comments that merely mention a disguised cd (`echo "c''d x"`) stay inert.
+#
+# Scope (documented, deliberately NOT a general shell interpreter): popd,
+# eval/source, functions or aliases defined in the same command, cd inside a
+# case arm, and short-circuit control flow (`false && cd /tmp; ...`) are not
+# modelled by these trackers (repo#601). extract_write_targets() keeps its own
+# #12082 subshell/pushd tracking and strips a leading `(` / `{ ` before it
+# calls this recognizer, so a grouped cd it already tracks stays tracked.
+#
+# NOTE: this is a SINGLE-QUOTED awk program. Keep comments apostrophe-free.
+# =============================================================================
+_CDWORD_AWK='
+function unknown_cwd() { return sprintf("%c", 14) "LOOM_UNKNOWN_CWD" }
+function cmdword_static(tok,   n, i, c, nc, out, in_s, in_d, SQ, DQ, BQ, C) {
+    SQ = sprintf("%c", 39)
+    DQ = sprintf("%c", 34)
+    BQ = sprintf("%c", 96)
+    CMDW_UNKNOWN = 0
+    if (tok == "[" || tok == "[[") return tok
+    out = ""
+    in_s = 0
+    in_d = 0
+    n = split(tok, C, "")
+    for (i = 1; i <= n; i++) {
+        c = C[i]
+        if (in_s) {
+            if (c == SQ) in_s = 0
+            else out = out c
+            continue
+        }
+        if (in_d) {
+            if (c == DQ) { in_d = 0; continue }
+            if (c == "$" || c == BQ) { CMDW_UNKNOWN = 1; return "" }
+            if (c == "\\") {
+                if (i == n) { CMDW_UNKNOWN = 1; return "" }
+                nc = C[i + 1]
+                if (nc == "\n") { i++; continue }
+                if (nc == "$" || nc == BQ || nc == DQ || nc == "\\") { out = out nc; i++; continue }
+                out = out c
+                continue
+            }
+            out = out c
+            continue
+        }
+        if (c == SQ) { in_s = 1; continue }
+        if (c == DQ) { in_d = 1; continue }
+        if (c == "\\") {
+            if (i == n) { CMDW_UNKNOWN = 1; return "" }
+            nc = C[i + 1]
+            i++
+            if (nc == "\n") continue
+            out = out nc
+            continue
+        }
+        if (c == "$" || c == BQ || c == "*" || c == "?" || c == "[" || c == "{") {
+            CMDW_UNKNOWN = 1
+            return ""
+        }
+        out = out c
+    }
+    if (in_s || in_d) { CMDW_UNKNOWN = 1; return "" }
+    return out
+}
+function cd_word_class(toks, m, start,   j, w, pre, cls) {
+    CDW_IDX = 0
+    pre = 0
+    j = start
+    while (j <= m && toks[j] ~ /^[A-Za-z_][A-Za-z0-9_]*\+?=/) j++
+    while (j <= m) {
+        w = toks[j]
+        while (substr(w, 1, 1) == "(") { w = substr(w, 2); pre = 1 }
+        if (w == "") { j++; continue }
+        if (w == "!" || w == "{" || w == "if" || w == "then" || w == "elif" || \
+            w == "else" || w == "do" || w == "while" || w == "until" || \
+            w == "time" || w == "builtin" || w == "command") {
+            pre = 1
+            j++
+            if (w == "time" && j <= m && toks[j] == "-p") j++
+            if (w == "command") {
+                while (j <= m && toks[j] ~ /^-/) {
+                    if (toks[j] ~ /[vV]/) return ""
+                    j++
+                }
+            }
+            while (j <= m && toks[j] ~ /^[A-Za-z_][A-Za-z0-9_]*\+?=/) j++
+            continue
+        }
+        break
+    }
+    if (j > m) return ""
+    # In a quoted word of literals and simple variables, a slash survives
+    # expansion wherever it occurs. The command word must then be a path.
+    if (index(w, "/") && w ~ /^"([^"$\\`]|\$[A-Za-z_][A-Za-z0-9_]*|\$\{[A-Za-z_][A-Za-z0-9_]*\})*"$/) return ""
+    cls = cmdword_static(w)
+    if (CMDW_UNKNOWN) return "unknown"
+    if (cls != "cd") return ""
+    if (pre) return "unknown"
+    CDW_IDX = j
+    return "cd"
+}
+# skip_assign_words(s) -- byte offset of the first word of segment s that is
+# NOT a leading NAME=value assignment. A whitespace split cannot find it: in
+# X=$(basename $F) cmd or X=${A:-a b} cmd the space inside the expansion
+# does not end the assignment word, so naive tokens hand a stray close paren
+# or brace to the recognizer as if it were the command (a false unknown, or a
+# missed cd). This walks quotes, dollar-paren, dollar-brace and backticks the
+# way bash delimits a word. Returns length(s) + 1 when nothing follows the
+# assignments, including an unterminated construct (the rest of the segment is
+# then not a command).
+function skip_assign_words(s,   n, i, c, nx, lvl, q, qs, par, kind, SQ, DQ, BQ, C) {
+    SQ = sprintf("%c", 39)
+    DQ = sprintf("%c", 34)
+    BQ = sprintf("%c", 96)
+    n = split(s, C, "")
+    i = 1
+    while (1) {
+        while (i <= n && (C[i] == " " || C[i] == "\t")) i++
+        if (i > n) return n + 1
+        if (substr(s, i) !~ /^[A-Za-z_][A-Za-z0-9_]*\+?=/) return i
+        lvl = 0
+        split("", qs)
+        split("", par)
+        split("", kind)
+        qs[0] = ""
+        while (i <= n) {
+            c = C[i]
+            nx = (i < n) ? C[i + 1] : ""
+            q = qs[lvl]
+            if (lvl == 0 && q == "" && (c == " " || c == "\t")) break
+            if (q == SQ) { if (c == SQ) qs[lvl] = ""; i++; continue }
+            if (c == "\\") { i += 2; continue }
+            if (c == BQ && lvl > 0 && kind[lvl] == "B") { lvl--; i++; continue }
+            if (q == DQ) {
+                if (c == DQ) { qs[lvl] = ""; i++; continue }
+            } else {
+                if (c == SQ) { qs[lvl] = SQ; i++; continue }
+                if (c == DQ) { qs[lvl] = DQ; i++; continue }
+                if (lvl > 0 && kind[lvl] == "P") {
+                    if (c == "(") { par[lvl]++; i++; continue }
+                    if (c == ")") { if (par[lvl] > 0) par[lvl]--; else lvl--; i++; continue }
+                }
+                if (lvl > 0 && kind[lvl] == "C") {
+                    if (c == "{") { par[lvl]++; i++; continue }
+                    if (c == "}") { if (par[lvl] > 0) par[lvl]--; else lvl--; i++; continue }
+                }
+            }
+            if (c == "$" && (nx == "(" || nx == "{")) {
+                lvl++
+                qs[lvl] = ""
+                par[lvl] = 0
+                kind[lvl] = (nx == "(") ? "P" : "C"
+                i += 2
+                continue
+            }
+            if (c == BQ) {
+                lvl++
+                qs[lvl] = ""
+                par[lvl] = 0
+                kind[lvl] = "B"
+                i++
+                continue
+            }
+            i++
+        }
+        if (i > n) return n + 1
+    }
+}
+# A complete preceding command can contain quoted arguments, escaped bytes,
+# and a simple $(command args). Match the whole segment so a partial escape,
+# quote or substitution at a qsplit boundary cannot establish the next one.
+# This only proves where to resume looking for conditions. The cwd and
+# operation scanners still process the original command and its arguments.
+function cwd_word_list_re(   literal, variable, expansion, quoted) {
+    literal = "[[:alnum:][:blank:]_./:,%@=+-]"
+    variable = "[A-Za-z_][A-Za-z0-9_]*"
+    expansion = "\\$(" variable "|\\{" variable "\\}|\\(" literal "*\\))"
+    quoted = "\047[^\047]*\047|\"([^\"$`\\\\]|\\\\.|" expansion ")*\""
+    return "^(" literal "|\\\\.|" quoted "|" expansion ")*$"
+}
+# Return the segment with quoted words, escaped bytes and complete literal
+# parameter expansions replaced by word characters. Only the delimiter probe
+# reads this text. A newline cannot occur in a qsplit segment and signals
+# that its boundary is uncertain (for example, a split inside a substitution).
+function cwd_boundary_text(s,   C, n, i, c, nextc, q, sq, start, run) {
+    sq = sprintf("%c", 39)
+    n = split(s, C, "")
+    run = 1
+    ob_reset()
+    for (i = 1; i <= n; i++) {
+        c = C[i]
+        nextc = C[i + 1]
+        if (q && c == q) { q = ""; run = i + 1; continue }
+        if (q == sq) continue
+        if (c == "`" || (c == "$" && nextc == "(")) return "\n"
+        if (!q && (c == "#" || (c == "$" && nextc == sq) ||
+                   ((c == "<" || c == ">") && nextc == "(") ||
+                   (c == "<" && nextc == "<"))) return "\n"
+
+        start = i
+        if (c == "\\") {
+            if (++i > n) return "\n"
+        } else if (c == "$" && nextc == "#") {
+            # The argument count is one parameter expansion, including its #.
+            i++
+        } else if (c == "$" && nextc == "{") {
+            # Braced operands may contain array subscripts, lengths, defaults
+            # and patterns. Leave nested shell syntax to the conservative scan.
+            i += 2
+            while (i <= n && C[i] !~ /[{}$\047"`\\();&|<>]/) i++
+            if (C[i] != "}") return "\n"
+        } else if (!q && (c == sq || c == "\"")) {
+            q = c
+            ob_run(s, C, run, start)
+            ob_lit("w")
+            continue
+        } else continue
+        if (!q) {
+            ob_run(s, C, run, start)
+            ob_lit("w")
+            run = i + 1
+        }
+    }
+    if (q) return "\n"
+    ob_run(s, C, run, n + 1)
+    return ob_done()
+}
+# Keep qsplit output and its operator table intact for the operation scanners.
+# Only the cwd trackers need to distinguish expression operands from commands.
+function cwd_qsplit(s, contseg, testseg,   buf, n, a, i, p, words, first, kind, j, depth, endpos, chars, nch, op) {
+    buf = qsplit(s, 0, 1)
+    nl_cont_flags(buf, contseg)
+    if (!index(s, "[[") && !index(s, "((")) return buf
+    words = cwd_word_list_re()
+    n = split(buf, a, "\n")
+    for (i = 1; i <= n; i++) {
+        p = a[i]
+        if (!first) {
+            # Rejoin only newlines qsplit already proved were quoted data.
+            # Keep its segment indexes intact for all three operation scanners.
+            j = i
+            if (qsplit_op[j] == "quoted-newline") {
+                ob_reset()
+                while (qsplit_op[j] == "quoted-newline") {
+                    ob_lit(a[j++])
+                    ob_lit("\n")
+                }
+                ob_lit(a[j])
+                p = ob_done()
+            }
+            if (p ~ words) { i = j; continue }
+            p = a[i]
+        }
+        # Require an unambiguous command boundary. qsplit deliberately also
+        # splits escaped operators and live substitutions. Leave such input,
+        # comments, heredocs and unfinished quotes to the conservative scan.
+        p = cwd_boundary_text(p)
+        if (p == "\n") break
+        if (!first) {
+            if (i > 1 && qsplit_op[i - 1] !~ /^(;|&&|\|\||\n)$/) continue
+            sub(/^[ \t]*((if|elif|then|else|while|until|do|!)[ \t]+)*/, "", p)
+            if (sub(/^\[\[([ \t]+|$)/, "", p)) kind = "test"
+            else if (sub(/^\(\(/, "", p)) kind = "arith"
+            else continue
+            first = i
+            depth = 0
+        }
+        endpos = 0
+        if (kind == "test") {
+            # A regex character class can itself end in ]]. Only a separate
+            # shell token closes the conditional.
+            if (match(p, /(^|[ \t()])\]\]([ \t();&|<>]|$)/))
+                endpos = RSTART + (substr(p, RSTART, 1) == "]" ? 2 : 3)
+        } else if (p ~ /[()]/) {
+            # A single unmatched close can be a subshell. Require both
+            # arithmetic closers together, after balancing interior parens.
+            nch = split(p, chars, "")
+            for (j = 1; j <= nch; j++) {
+                if (chars[j] == "(") depth++
+                else if (chars[j] == ")") {
+                    if (depth) depth--
+                    else {
+                        if (chars[j + 1] == ")") endpos = j + 2
+                        else first = 0
+                        break
+                    }
+                }
+            }
+        }
+        if (endpos) {
+            # Only the condition and its own file redirections may occupy
+            # this segment. The write scanner still sees every redirect.
+            if (substr(p, endpos) ~ /^[ \t]*([0-9]*(>>?|<)[ \t]*[A-Za-z0-9_.$\/+-]+[ \t]*)*$/) {
+                for (j = first; j <= i; j++) testseg[j] = 1
+            }
+            first = 0
+        }
+        op = qsplit_op[i]
+        # A bare | inside an open [[ ]] can only be a regex alternation, as in
+        # =~ ^(build|test)$ -- qsplit cut the expression there, so keep going.
+        if (op != "&&" && op != "||" && op != "\n" && !((kind == "arith" && op == "&") || op == "|" && (kind == "arith" || kind == "test"))) first = 0
+    }
+    return buf
+}
+# cd_seg_class(mseg) -- classify one segment (leading whitespace and sudo
+# already stripped; whitespace inside quotes masked by mask_ws() when the
+# caller has it, raw otherwise). Same result as cd_word_class(); the words
+# from the command word on are left in the global CT[] (unmasked), so for "cd"
+# the argument is CT[CDW_IDX + 1].
+function cd_seg_class(mseg,   off, cm, j) {
+    split("", CT)
+    off = skip_assign_words(mseg)
+    if (off > length(mseg)) return ""
+    cm = split(substr(mseg, off), CT, /[ \t]+/)
+    if (cm < 1) return ""
+    for (j = 1; j <= cm; j++) CT[j] = cmdw_unmask(CT[j])
+    return cd_word_class(CT, cm, 1)
+}
+function cmdw_unmask(s) {
+    gsub(sprintf("%c", 2), " ", s)
+    gsub(sprintf("%c", 3), "\t", s)
+    return s
+}
+'
+# Shell-side spelling of unknown_cwd() above -- the two MUST stay byte-equal.
+_LOOM_UNKNOWN_CWD=$'\016LOOM_UNKNOWN_CWD'
 
 # =============================================================================
 # COMMAND-PREFIX WORDS (shared, #15523) — cmd_is_keyword() / cmd_is_launcher()
@@ -3332,6 +3731,30 @@ function unmask_ws(s) {
     gsub(sprintf("%c", 2), " ", s)
     gsub(sprintf("%c", 3), "\t", s)
     return s
+}
+# nl_cont_flags(buf, flags) -- for a buffer about to be split on "\n", set
+# flags[k] = 1 when segment k BEGINS inside a quoted span, i.e. the newline
+# before it is data of a multi-line quoted argument, not a command boundary
+# (repo#600 review). Such a segment is the tail of an argument; its first word
+# is not a command word and must never be classified as one. Probe: every
+# newline becomes a space and the buffer is run through mask_ws(), which masks
+# a space ONLY inside a quoted span (1:1 in bytes), so the masked byte at a
+# newline position says whether that newline is quoted -- one quote model, the
+# one the callers already mask with, never a second parser.
+function nl_cont_flags(buf, flags,   probe, wnl, n, i, k, B, W, STX) {
+    split("", flags)
+    if (index(buf, "\n") == 0) return
+    if (index(buf, sprintf("%c", 39)) == 0 && index(buf, sprintf("%c", 34)) == 0) return
+    STX = sprintf("%c", 2)
+    probe = buf
+    gsub(/\n/, " ", probe)
+    wnl = mask_ws(probe)
+    n = split(buf, B, "")
+    split(wnl, W, "")
+    k = 1
+    for (i = 1; i <= n; i++) {
+        if (B[i] == "\n") { k++; flags[k] = (W[i] == STX) }
+    }
 }
 '
 
@@ -4940,7 +5363,7 @@ function mask_comment(s,   out, n, i, c, prev, mode, SQ, DQ) {
 #     --force-with-lease` keeps resolving through its existing, separate
 #     code path).
 parse_force_ops() {
-    printf '%s' "$1" | _run_awk_prog -v startcwd="$2" -v home="$HOME" -- "$_QSPLIT_AWK""$_CDEXPAND_AWK""$_CDQUOTE_AWK""$_VARRESOLVE_AWK"'
+    printf '%s' "$1" | _run_awk_prog -v startcwd="$2" -v home="$HOME" -- "$_QSPLIT_AWK""$_CDEXPAND_AWK""$_CDQUOTE_AWK""$_CDWORD_AWK""$_VARRESOLVE_AWK""$_MASKWS_AWK"'
     # #7532: recognize a literal `$(cat <file>)` / `` `cat <file>` `` command
     # substitution (bare or double-quoted as a whole) and return the <file>
     # literal it names (unquoted), or "" if `v` is not that exact shape. Purely
@@ -5192,7 +5615,7 @@ parse_force_ops() {
         if (l == 0) l = match_assignword(seg)
         return l
     }
-    BEGIN { SEP = sprintf("%c", 31); curcwd = startcwd; cd_proven = 0; pending_cdpwd_name = "" }
+    BEGIN { SEP = sprintf("%c", 31); curcwd = startcwd; cd_proven = 0; pending_cdpwd_name = ""; UNK = unknown_cwd() }
                                        # SEP is non-whitespace so bash read
                                        # does not trim an empty cpath.
                                        # cd_proven (#6724) tracks whether a
@@ -5215,10 +5638,12 @@ parse_force_ops() {
                                        # comment) across to the very next
                                        # segment, where its `pwd)`/`` pwd` ``
                                        # close is expected.
-    {
-        $0 = qsplit($0)   # quote-aware segmentation (#3755)
-        n = split($0, segs, "\n")
+    { buf = buf (NR > 1 ? "\n" : "") $0 }
+    END {
+        buf = cwd_qsplit(buf, contseg, testseg)
+        n = split(buf, segs, "\n")
         for (i = 1; i <= n; i++) {
+            if (i > 1 && qsplit_op[i - 1] == "quoted-newline") continue
             seg = segs[i]
             sub(/^[ \t]+/, "", seg)
             sub(/^sudo[ \t]+/, "", seg)
@@ -5248,10 +5673,11 @@ parse_force_ops() {
                         if (_cdpwd_rest == "" || _cdpwd_rest == DQ) _cdpwd_closed = 1
                     }
                 }
-                # #9405: only a `&&`/`;` split (or a line break, i == 1) runs
+                # #9405: only a `&&`/`;` split or a command newline runs
                 # `pwd` in the cd'"'"'d shell. `|`/`&` run each side in its own
                 # subshell and `||` skips `pwd` -- abandon unresolved (ask).
-                if (i > 1 && qsplit_op[i - 1] != "&&" && qsplit_op[i - 1] != ";") _cdpwd_closed = 0
+                op = qsplit_op[i - 1]
+                if (op != "&&" && op != ";" && op != "\n") _cdpwd_closed = 0
                 if (_cdpwd_closed) {
                     _cdpwd_resolved = resolve_cdpwd_literal(pending_cdpwd_path, curcwd, home)
                     if (_cdpwd_resolved != "") varmap[pending_cdpwd_name] = _cdpwd_resolved
@@ -5357,20 +5783,29 @@ parse_force_ops() {
             # cdarg, exactly mirroring extract_write_targets (#5372) — UNLESS
             # resolve_var() (#6152) resolves toks[2] to a proven value first,
             # in which case that resolved value is cdarg instead.
-            if (toks[1] == "cd") {
-                if (m >= 2 && toks[2] != "" && toks[2] != "-") {
-                    cdunq = strip_cd_quoting(toks[2])
+            #
+            # The command word goes through the shared static recognizer
+            # (repo#600, _CDWORD_AWK): c\d / "c"d are the cd builtin too, and
+            # a word this scan cannot resolve (c$()d, ${C:-c}d, a cd behind a
+            # group or conditional) makes the cwd UNKNOWN, which the caller
+            # turns into an ask instead of judging a stale cwd.
+            cdk = (contseg[i] || testseg[i]) ? "" : cd_seg_class(mask_ws(seg))
+            if (cdk == "unknown") { curcwd = UNK; continue }
+            if (cdk == "cd") {
+                ci = CDW_IDX; cdtok = CT[ci + 1]
+                if (cdtok != "" && cdtok != "-") {
+                    cdunq = strip_cd_quoting(cdtok)
                     cdresolved = resolve_var(cdunq)
                     if (cdresolved != cdunq) {
                         cdarg = cdresolved   # #6152: proven $VAR resolution
                     } else {
-                        cdarg = expand_cd_arg(toks[2], home)   # #5315
+                        cdarg = expand_cd_arg(cdtok, home)   # #5315
                     }
                     cdclass = strip_cd_quoting(cdarg)   # #5372
                     if (cdclass ~ /^\//) {
                         curcwd = cdarg
                         cd_proven = 1   # #6724
-                    } else if (curcwd != "") {
+                    } else if (curcwd != "" && curcwd != UNK) {
                         curcwd = curcwd "/" cdarg
                         cd_proven = 1   # #6724
                     }
@@ -5401,6 +5836,12 @@ parse_force_ops() {
                 break
             }
             if (k > m) continue
+            # A RELATIVE -C (or none at all) is resolved by git against the
+            # process cwd, so from an unknown cwd it is unknown too (repo#600).
+            # An empty cpath would otherwise fall back to the raw hook cwd.
+            if (curcwd == UNK && cpath != UNK) {
+                if (cpath == "" || strip_cd_quoting(expand_cd_arg(cpath, home)) !~ /^\//) cpath = UNK
+            }
             subcmd = toks[k]
             # headcpath is used ONLY for "@HEAD@"-target lines: an explicit
             # -C always wins; otherwise fall back to the cd-tracked curcwd
@@ -5500,17 +5941,19 @@ parse_force_ops() {
 # false-NEGATIVE direction out of this issue's scope) — only a `cd <dir>`
 # prefix is.
 resolve_stash_cwd() {
-    printf '%s' "$1" | _run_awk_prog -v startcwd="$2" -v home="$HOME" -- "$_QSPLIT_AWK""$_CDEXPAND_AWK""$_CDQUOTE_AWK""$_MASKWS_AWK"'
-    BEGIN { curcwd = startcwd; found = 0 }
-    {
-        $0 = qsplit($0)   # quote-aware segmentation (#3755)
-        n = split($0, segs, "\n")
+    printf '%s' "$1" | _run_awk_prog -v startcwd="$2" -v home="$HOME" -- "$_QSPLIT_AWK""$_CDEXPAND_AWK""$_CDQUOTE_AWK""$_CDWORD_AWK""$_MASKWS_AWK"'
+    BEGIN { curcwd = startcwd; UNK = unknown_cwd() }
+    { buf = buf (NR > 1 ? "\n" : "") $0 }
+    END {
+        buf = cwd_qsplit(buf, contseg, testseg)
+        n = split(mask_ws(buf), segs, "\n")
         for (i = 1; i <= n; i++) {
-            seg = segs[i]
-            sub(/^[ \t]+/, "", seg)
-            sub(/^sudo[ \t]+/, "", seg)
-            sub(/^[ \t]+/, "", seg)
-            if (seg == "") continue
+            if (i > 1 && qsplit_op[i - 1] == "quoted-newline") continue
+            wseg = segs[i]
+            sub(/^[ \t]+/, "", wseg)
+            sub(/^sudo[ \t]+/, "", wseg)
+            sub(/^[ \t]+/, "", wseg)
+            if (wseg == "") continue
             # Quote-aware whitespace masking (#6552, same technique as
             # extract_write_targets()'"'"'s #4934/mask_ws() fix): mask a
             # space/tab INSIDE a quoted span with a non-whitespace
@@ -5523,7 +5966,6 @@ resolve_stash_cwd() {
             # whitespace bytes afterward, so toks[] still carries the RAW,
             # quote-intact text -- preserving the #5372 contract that
             # curcwd is built from the raw cdarg, not an early-unquoted copy.
-            wseg = mask_ws(seg)
             m = split(wseg, toks, /[ \t]+/)
             if (m == 0) continue
             for (j = 1; j <= m; j++) toks[j] = unmask_ws(toks[j])
@@ -5532,26 +5974,36 @@ resolve_stash_cwd() {
             # uses strip_cd_quoting() (#5363/#5372) so a fully or partially
             # quoted absolute argument is not misclassified as relative;
             # curcwd is still built from the RAW cdarg (#5372).
-            if (toks[1] == "cd") {
-                if (m >= 2 && toks[2] != "" && toks[2] != "-") {
-                    cdarg = expand_cd_arg(toks[2], home)   # #5315
+            #
+            # Shared static command-word recognizer (repo#600, _CDWORD_AWK):
+            # a disguised spelling of cd is still cd, and an unresolvable
+            # command word (or a cd behind a group/conditional) leaves the
+            # cwd UNKNOWN -- the caller then asks rather than judging a stale
+            # cwd. Relative cd from UNKNOWN stays unknown; a relative -C /
+            # --git-dir is prefixed with the sentinel, which the caller
+            # detects. wseg (whitespace in quotes masked) is passed so a
+            # quoted cd argument with a space stays ONE word (#6552).
+            cdk = (contseg[i] || testseg[i]) ? "" : cd_seg_class(wseg)
+            if (cdk == "unknown") { curcwd = UNK; continue }
+            if (cdk == "cd") {
+                ci = CDW_IDX; cdtok = CT[ci + 1]
+                if (cdtok != "" && cdtok != "-") {
+                    cdarg = expand_cd_arg(cdtok, home)   # #5315
                     cdclass = strip_cd_quoting(cdarg)   # #5372
                     if (cdclass ~ /^\//) {
                         curcwd = cdarg
-                    } else if (curcwd != "") {
+                    } else if (curcwd != "" && curcwd != UNK) {
                         curcwd = curcwd "/" cdarg
                     }
                 }
                 continue
             }
             if (toks[1] == "git" && m >= 3 && toks[2] == "stash" && (toks[3] == "pop" || toks[3] == "drop" || toks[3] == "clear")) {
-                print curcwd
-                found = 1
-                exit
+                break
             }
         }
-    }
-    END { if (!found) print curcwd }'
+        print curcwd
+    }'
 }
 
 # PCM scans one physical line at a time. Exclude complete documentation
@@ -8654,6 +9106,10 @@ if [[ "$COMMAND_ASK_SCAN" == *"<<"* ]]; then
     END { printf "%s", mask_unquoted_cat_heredoc_bodies(mask_heredoc_bodies_selective(buf, "", origcmd), origcmd) }') || _mask_failed ask_scan_heredoc_mask "$?"
 fi
 
+# Stash cwd tracking needs the original directory arguments, with inert
+# heredoc bodies removed before they can be mistaken for commands.
+COMMAND_STASH_CWD="$COMMAND_ASK_SCAN"  # scan-contract: COMMAND_STASH_CWD=deny-safe from=COMMAND_ASK_SCAN
+
 # COMMAND_CLOUD_ASK_SCAN (#6002): a SEPARATE, further-redacted copy branched
 # off HERE -- right after heredoc-body masking, BEFORE the check-duplicate.sh/
 # strip_literal_text passes just below -- used ONLY by CLOUD_ASK_PATTERNS
@@ -10966,7 +11422,7 @@ extract_write_targets() {
 }
 
 _extract_write_targets_scan() {
-    printf '%s' "$1" | _run_awk_prog -v startcwd="$2" -v home="$HOME" -- "$_QSPLIT_AWK""$_CDEXPAND_AWK""$_CDQUOTE_AWK""$_VARRESOLVE_AWK""$_MASKGT_AWK""$_MASKWS_AWK""$_MASKHEREDOC_AWK"'
+    printf '%s' "$1" | _run_awk_prog -v startcwd="$2" -v home="$HOME" -- "$_QSPLIT_AWK""$_CDEXPAND_AWK""$_CDQUOTE_AWK""$_CDWORD_AWK""$_VARRESOLVE_AWK""$_MASKGT_AWK""$_MASKWS_AWK""$_MASKHEREDOC_AWK"'
     # resolve_var()/record_assign() (same-command $VAR resolution, #4881) and
     # the DQ/SQ/AMBIG constants they use now come from the shared
     # _VARRESOLVE_AWK snippet above (#6152) — see its header comment for the
@@ -10975,10 +11431,51 @@ _extract_write_targets_scan() {
     # when it lands in the main checkout). Fail-closed by construction: this
     # function can only ever REPLACE a token with a value it actually proved,
     # never make one disappear.
+# emit_redirs(cwd) -- print one write target per REAL output redirection of
+# the segment tokenised in the globals toks[] / mtoks[] / m, resolved against
+# `cwd`. Shared by the ordinary scan and by the cd/pushd arm: bash opens a
+# command own redirections in the directory it STARTS in, so `cd d > f` writes
+# `f` in the incoming cwd, before the cd takes effect (repo#600 review).
+function emit_redirs(cwd,   j, k, mt, op, closed) {
+    for (j = 1; j <= m; j++) {
+        mt = mtoks[j]
+        if (mt == "") continue
+        if (mt ~ /^[0-9]*>>?$/) {
+            # Bare operator token. Dup-to-fd (`> &1`) is recognized by
+            # the NEXT token starting with `&` and excluded.
+            if (j + 1 <= m && toks[j+1] != "" && mtoks[j+1] !~ /^&/) {
+                print cwd SEP resolve_var_q(toks[j+1])
+            }
+            continue
+        }
+        if (mt ~ /^[0-9]*>>?\(tee$/) {
+            # Output process substitution into tee (`>(tee F ...)`,
+            # #13814): not a file named `(tee`, but its operands ARE
+            # write targets, so emit them to keep nested writes judged.
+            for (k = j + 1; k <= m; k++) {
+                if (toks[k] == "") continue
+                op = toks[k]
+                closed = (op ~ /\)$/)
+                sub(/\)+$/, "", op)
+                if (op != "" && op !~ /^-/) print cwd SEP resolve_var_q(op)
+                if (closed) break
+            }
+            continue
+        }
+        if (mt ~ /^[0-9]*>>?[^ \t&(>]/) {
+            # Attached form (`>file`, `2>file`, `>>file`). `>(` is
+            # process substitution, not an attached target (#13814).
+            op = toks[j]
+            sub(/^[0-9]*>>?/, "", op)
+            if (op != "") print cwd SEP resolve_var_q(op)
+        }
+    }
+}
     BEGIN {
         SEP = sprintf("%c", 31)
         curcwd = startcwd
         sw_depth = 0; sw_pending = 0; pd_depth = 0   # #12082 subshell / pushd stacks
+        UNK = unknown_cwd(); pend_unknown = 0        # repo#600 unknown-cwd sentinel
     }
     # Slurp the whole (possibly multi-line) command into ONE buffer,
     # preserving embedded newlines (mirrors the #3898 multi-line
@@ -11025,7 +11522,7 @@ _extract_write_targets_scan() {
         # python[0-9.]*/perl/ruby/node/nodejs from the "leave visible"
         # bucket, per the header comment on is_interpreter_opener().
         buf = mask_heredoc_bodies_selective(buf, 1)
-        $0 = qsplit(buf)   # quote-aware segmentation (#3755)
+        $0 = cwd_qsplit(buf, contseg, testseg)   # quote-aware segmentation (#3755)
 
         # Whole-BUFFER quote-aware masking (#5157), not per-segment.
         #
@@ -11064,6 +11561,16 @@ _extract_write_targets_scan() {
             sub(/^sudo[ \t]+/, "", seg)
             sub(/^[ \t]+/, "", seg)
 
+            # repo#600: the PREVIOUS segment ran a command word this scan
+            # cannot resolve (see pend_unknown below), so the cwd for this
+            # and every later segment is unknown. Applied here, at the top of
+            # the next iteration, rather than at the bottom of the previous
+            # one, so none of the many `continue`s in between can skip it and
+            # the previous segment own writes were already emitted against
+            # the cwd they really ran in. An unmatched `)` restore below can
+            # still replace it with the pre-group cwd (a real restore).
+            if (pend_unknown) { curcwd = UNK; pend_unknown = 0 }
+
             # GROUPING OPENERS AND CLOSERS AROUND A `cd` (#12082). The cd
             # tracker below only fires when the segment WORD is `cd`, so
             # `( cd /tmp/x && echo hi > a.txt )` and `{ cd /tmp/x; ...; }` were
@@ -11082,12 +11589,12 @@ _extract_write_targets_scan() {
                 sw_pending = 0
             }
             while (seg ~ /^\{[ \t]/) sub(/^\{[ \t]+/, "", seg)
-            while (seg ~ /^\(/ && seg !~ /^\(\(/) {
+            while (!testseg[i] && seg ~ /^\(/ && seg !~ /^\(\(/) {
                 sw_depth++
                 sw_stack[sw_depth] = curcwd
                 sub(/^\([ \t]*/, "", seg)
             }
-            if (sw_depth > 0) {
+            if (!testseg[i] && sw_depth > 0) {
                 _pq = seg
                 gsub(/"[^"]*"/, "", _pq)
                 gsub(/'"'"'[^'"'"']*'"'"'/, "", _pq)
@@ -11096,6 +11603,18 @@ _extract_write_targets_scan() {
                 if (_pc > _po) sw_pending = _pc - _po
             }
             if (seg == "") continue
+
+            # repo#600: classify the command position BEFORE the assignment
+            # stripping below, on the quote-masked segment, with the shared
+            # recognizer (_CDWORD_AWK). The leading `(` / `{ ` of a group was
+            # already stripped above (#12082 tracks those), so only a cd behind
+            # `!`/if/then/while/time/builtin/command and an unresolvable
+            # command word come back "unknown". The naive `NAME=[^ \t]*` strip
+            # below splits `X=$(basename $F) cmd` inside the substitution;
+            # skip_assign_words() does not.
+            cdk = (contseg[i] || testseg[i]) ? "" : cd_seg_class(substr(wsegs[i], origlen - length(seg) + 1))
+            pend_unknown = (cdk == "unknown")
+            cdtok = (cdk == "cd") ? CT[CDW_IDX + 1] : ""
 
             # `NAME=value` assignments in any ordinary shell assignment
             # position (#4881; keyword/multi-assignment shapes added by the
@@ -11162,13 +11681,22 @@ _extract_write_targets_scan() {
             mm = split(mseg, mtoks, /[ \t]+/)
 
             # `popd` undoes the most recent `pushd` of THIS command (#12082).
-            if (toks[1] == "popd") {
+            if (!testseg[i] && toks[1] == "popd") {
                 if (pd_depth > 0) { curcwd = pd_stack[pd_depth]; pd_depth-- }
                 continue
             }
-            if (toks[1] == "cd" || (toks[1] == "pushd" && m >= 2 && toks[2] !~ /^-/)) {
-                if (toks[1] == "pushd") { pd_depth++; pd_stack[pd_depth] = curcwd }
-                if (m >= 2 && toks[2] != "" && toks[2] != "-") {
+            # COMMAND-WORD RECOGNITION (repo#600): the shared static recognizer
+            # replaces the old literal `toks[1] == "cd"` test. A statically
+            # provable spelling of cd (c\d, "c"d, c<APOS><APOS>d) is tracked
+            # exactly like the literal word, reading its argument from the
+            # token after it (cdtok, computed above). pushd keeps its own
+            # literal-word arm. An unprovable command word sets pend_unknown,
+            # which turns curcwd into the UNKNOWN sentinel for LATER segments
+            # (this segment own redirections open in the old cwd).
+            if (cdk == "cd" || (!testseg[i] && toks[1] == "pushd" && m >= 2 && toks[2] !~ /^-/)) {
+                emit_redirs(curcwd)   # this command redirections open in the incoming cwd (repo#600 review)
+                if (toks[1] == "pushd") { pd_depth++; pd_stack[pd_depth] = curcwd; cdtok = toks[2] }
+                if (cdtok != "" && cdtok != "-") {
                     # SAME-COMMAND VARIABLE RESOLUTION FOR THE cd ARGUMENT
                     # ITSELF (#7294, mirrors parse_force_ops'"'"' identical
                     # #6152 fix for its own `-C`/`cd` capture points): try
@@ -11194,12 +11722,12 @@ _extract_write_targets_scan() {
                     # cdresolved comes back byte-identical to cdunq, so this
                     # falls through to EXACTLY the pre-#7294 code path --
                     # same fail-closed behavior, unchanged.
-                    cdunq = strip_cd_quoting(toks[2])
+                    cdunq = strip_cd_quoting(cdtok)
                     cdresolved = resolve_var(cdunq)
                     if (cdresolved != cdunq) {
                         cdarg = cdresolved   # #7294: proven $VAR resolution
                     } else {
-                        cdarg = expand_cd_arg(toks[2], home)   # #5315
+                        cdarg = expand_cd_arg(cdtok, home)   # #5315
                     }
                     # Quote-aware absolute/relative CLASSIFICATION only
                     # (#4933, widened to a PARTIALLY quoted argument by
@@ -11275,7 +11803,7 @@ _extract_write_targets_scan() {
                         cdclass ~ /^\$\{[A-Za-z_][A-Za-z0-9_]*\}(\/.*)?$/ || \
                         cdclass ~ /^\$[A-Za-z_][A-Za-z0-9_]*(\/.*)?$/) {
                         curcwd = cdarg
-                    } else if (curcwd != "") {
+                    } else if (curcwd != "" && curcwd != UNK) {
                         curcwd = curcwd "/" cdarg
                     }
                 }
@@ -11600,39 +12128,7 @@ _extract_write_targets_scan() {
             # can never match as an operator; the actual target text is still
             # read from the ORIGINAL toks[] (unmasked) once a real operator is
             # confirmed.
-            for (j = 1; j <= m; j++) {
-                mt = mtoks[j]
-                if (mt == "") continue
-                if (mt ~ /^[0-9]*>>?$/) {
-                    # Bare operator token. Dup-to-fd (`> &1`) is recognized by
-                    # the NEXT token starting with `&` and excluded.
-                    if (j + 1 <= m && toks[j+1] != "" && mtoks[j+1] !~ /^&/) {
-                        print curcwd SEP resolve_var_q(toks[j+1])
-                    }
-                    continue
-                }
-                if (mt ~ /^[0-9]*>>?\(tee$/) {
-                    # Output process substitution into tee (`>(tee F ...)`,
-                    # #13814): not a file named `(tee`, but its operands ARE
-                    # write targets, so emit them to keep nested writes judged.
-                    for (k = j + 1; k <= m; k++) {
-                        if (toks[k] == "") continue
-                        op = toks[k]
-                        closed = (op ~ /\)$/)
-                        sub(/\)+$/, "", op)
-                        if (op != "" && op !~ /^-/) print curcwd SEP resolve_var_q(op)
-                        if (closed) break
-                    }
-                    continue
-                }
-                if (mt ~ /^[0-9]*>>?[^ \t&(>]/) {
-                    # Attached form (`>file`, `2>file`, `>>file`). `>(` is
-                    # process substitution, not an attached target (#13814).
-                    op = toks[j]
-                    sub(/^[0-9]*>>?/, "", op)
-                    if (op != "") print curcwd SEP resolve_var_q(op)
-                }
-            }
+            emit_redirs(curcwd)
         }
     }'
 }
@@ -12777,6 +13273,32 @@ if worktree_isolation_guard_enabled && \
         _wtarget=$(expand_leading_tilde "$_wtarget")
 
         # -------------------------------------------------------------
+        # Unknown cwd (repo#600). extract_write_targets() emits the
+        # _LOOM_UNKNOWN_CWD sentinel as the cwd once a segment ran a command
+        # word it cannot resolve statically (c$()d, ${C:-c}d, $X, a glob) or
+        # a cd behind a conditional prefix: bash may have changed directory
+        # there, so a RELATIVE write after it lands somewhere this guard
+        # cannot name -- possibly the main checkout, even when the previous
+        # tracked cwd was /tmp or a proven mktemp directory. Fail closed for a
+        # relative target; an absolute one, a `$NAME`-rooted one (judged by
+        # the root-unknown rules below), and the no-isolation case keep their
+        # existing treatment.
+        # -------------------------------------------------------------
+        if [[ "$_wcwd" == "$_LOOM_UNKNOWN_CWD" ]]; then
+            mark_expandable_dollars "$_wtarget"
+            if [[ "$_MARKED_TOKEN" != $'\001'* ]]; then
+                _wclassify="$_wtarget"
+                strip_target_quoting "$_wtarget" && _wclassify="$_UNQUOTED_TARGET"
+                if [[ "$_wclassify" != /* ]]; then
+                    if _wt_isolation_in_play; then
+                        deny "BLOCKED: Bash-tool write target '${_wtarget}' is relative, but an earlier command word in this same command could change the working directory in a way this guard cannot resolve statically (a quoted/escaped/expanded spelling of cd such as c''d, c\\d, \"c\"d, c\$()d or \${C:-c}d, a command word built from a variable or glob, or a cd inside a conditional), so it cannot tell where the write lands — it may resolve inside the main repository checkout ('${_WT_MAIN_ROOT}'), and a Loom-managed worktree exists in this repository. Unknown working directories fail closed (repo#600). Spell cd literally, or write to an explicit absolute path — inside your issue worktree ($(_wt_worktree_hint)) for repo files, or a spelled-out /tmp path for scratch. ${_WT_OPTOUT_HINT} (#4178)" "worktree-write-confinement-unknown-cwd"  # scan-reads: COMMAND_ASK_SCAN,COMMAND_WT_MKTEMP_SCAN
+                    fi
+                    continue
+                fi
+            fi
+        fi
+
+        # -------------------------------------------------------------
         # Unresolved `$…` write targets must fail CLOSED, in every cwd (#4921)
         #
         # extract_write_targets() never expands variables; a target it cannot
@@ -13197,6 +13719,14 @@ if [[ "$COMMAND_ASK_SCAN" == *git* ]] && \
                 [[ -z "$_ftarget" ]] && _ftarget="@HEAD@"
                 _fcwd="$_fcpath"
                 [[ -z "$_fcwd" ]] && _fcwd="$CWD"
+                # repo#600: a command word parse_force_ops() could not resolve
+                # statically (a disguised/expanded cd spelling, a cd inside a
+                # conditional) left the cwd UNKNOWN, so neither the branch
+                # identity nor the out-of-tree exemption can be judged -- ask,
+                # never silently allow.
+                if [[ "$_fcwd" == "$_LOOM_UNKNOWN_CWD" ]]; then
+                    ask "Command requires confirmation: $COMMAND (force operation after a command word that may change the working directory in a way this guard cannot resolve statically — e.g. a quoted/escaped/expanded spelling of cd — so the branch it acts on is unknown)" "force-op:unknown-cwd"  # scan-reads: COMMAND_ASK_SCAN
+                fi
                 # Shell-accurate quote removal for cwd RESOLUTION (#5372,
                 # mirrors write-confinement's _wcwdclassify split at
                 # #4933/#4926). parse_force_ops() deliberately threads
@@ -15107,8 +15637,20 @@ if [[ "$_stash_is_recover" == true || "$_stash_is_create" == true ]] \
    && stash_scope_guard_enabled; then
     _stash_effective_cwd="$CWD"
     if [[ -n "$CWD" ]]; then
-        _stash_effective_cwd=$(resolve_stash_cwd "$COMMAND_NO_COMMENT" "$CWD") || _mask_failed resolve_stash_cwd "$?"
+        _stash_effective_cwd=$(resolve_stash_cwd "$COMMAND_STASH_CWD" "$CWD") || _mask_failed resolve_stash_cwd "$?"
         [[ -z "$_stash_effective_cwd" ]] && _stash_effective_cwd="$CWD"
+    fi
+    # repo#600: resolve_stash_cwd() reports the _LOOM_UNKNOWN_CWD sentinel
+    # once a command word it cannot resolve statically -- a disguised/expanded
+    # spelling of cd, a cd inside a conditional -- may have moved the cwd.
+    # Scope is then unknowable: a recovery asks; a create stays allowed,
+    # exactly like a create anywhere the redirect cannot name a lossless
+    # per-issue replacement.
+    if [[ "$_stash_effective_cwd" == "$_LOOM_UNKNOWN_CWD"* ]]; then
+        if [[ "$_stash_is_recover" == true ]]; then
+            ask "Command requires confirmation: $COMMAND (git stash pop/drop/clear after a command word that may change the working directory in a way this guard cannot resolve statically — e.g. a quoted/escaped/expanded spelling of cd — so the checkout whose stash stack it touches is unknown)" "stash-scope:unknown-cwd"  # scan-reads: COMMAND_STASH_CWD,COMMAND_STASH_SCAN
+        fi
+        _stash_effective_cwd=""
     fi
     # Shell-accurate quote removal for cwd RESOLUTION (#5372, mirrors
     # write-confinement's _wcwdclassify split at #4933/#4926 and the
@@ -15170,7 +15712,7 @@ if [[ "$_stash_is_recover" == true || "$_stash_is_create" == true ]] \
             if [[ "$_stash_is_pop" == true && -f "$_stash_common_parent/.loom/scripts/safe-stash-pop.sh" ]]; then
                 _stash_pop_hint=" If you do need this entry back, use the verified wrapper instead of a raw pop: './.loom/scripts/safe-stash-pop.sh' — it snapshots the pre-pop tree, pops, verifies no conflict markers or unmerged index entries were left behind, and rolls the tree back (keeping the stash entry) when the pop conflicts, so it can never leave a tracked file carrying unresolved conflict markers for someone to commit (#6501; add --no-restore to keep a conflicted tree for manual resolution)."
             fi
-            ask "Command requires confirmation: $COMMAND (git stash pop/drop/clear in the MAIN checkout can destroy operator-preserved state — the main checkout's stash stack is operator-owned, not scratch space for an integration check. Run test-merges in an isolated worktree instead. For a clean-baseline-vs-diff comparison in the primary clone use './.loom/scripts/worktree.sh stash-push main' ... './.loom/scripts/worktree.sh stash-pop main', which anchors to refs/loom/stash-baseline/main and never touches refs/stash, so it needs no confirmation. To reconcile a quarantined 'loom-quarantine:' entry, replay it into the owning issue worktree ('git stash show -p <ref> | git -C .loom/worktrees/issue-<N> apply -') rather than popping it back into main. Set guards.stashScope:false in .loom/config.json, or export LOOM_GUARD_STASH_SCOPE=0 in the agent's OWN environment before the session — an inline 'LOOM_GUARD_STASH_SCOPE=0 git stash pop' prefix does not reach this hook, which runs as a separate process)${_stash_pop_hint}" "stash-scope:main-checkout"  # scan-reads: COMMAND_STASH_SCAN
+            ask "Command requires confirmation: $COMMAND (git stash pop/drop/clear in the MAIN checkout can destroy operator-preserved state — the main checkout's stash stack is operator-owned, not scratch space for an integration check. Run test-merges in an isolated worktree instead. For a clean-baseline-vs-diff comparison in the primary clone use './.loom/scripts/worktree.sh stash-push main' ... './.loom/scripts/worktree.sh stash-pop main', which anchors to refs/loom/stash-baseline/main and never touches refs/stash, so it needs no confirmation. To reconcile a quarantined 'loom-quarantine:' entry, replay it into the owning issue worktree ('git stash show -p <ref> | git -C .loom/worktrees/issue-<N> apply -') rather than popping it back into main. Set guards.stashScope:false in .loom/config.json, or export LOOM_GUARD_STASH_SCOPE=0 in the agent's OWN environment before the session — an inline 'LOOM_GUARD_STASH_SCOPE=0 git stash pop' prefix does not reach this hook, which runs as a separate process)${_stash_pop_hint}" "stash-scope:main-checkout"  # scan-reads: COMMAND_STASH_CWD,COMMAND_STASH_SCAN
         fi
     elif [[ -n "$_stash_toplevel" && -n "$_stash_common_parent" ]]; then
         # cwd is a linked worktree, not the main checkout. Count OTHER
@@ -15199,12 +15741,12 @@ if [[ "$_stash_is_recover" == true || "$_stash_is_create" == true ]] \
                 _stash_wt_base="${_stash_toplevel##*/}"
                 if [[ "$_stash_wt_base" =~ ^issue-([0-9]+)$ ]]; then
                     _stash_issue_num="${BASH_REMATCH[1]}"
-                    deny "Blocked: $COMMAND (raw 'git stash' puts WIP on refs/stash — a SINGLE stack SHARED across every linked worktree of this repo, not per-worktree — where any of the $_stash_worktree_count currently-active managed worktrees can pop or drop it, and where the recovery step ('git stash pop') is itself gated. Nothing has been run: your working tree is untouched, so just rerun with the per-issue equivalent, which never touches refs/stash. Shelve WIP as a patch: './.loom/scripts/worktree.sh snapshot $_stash_issue_num'. Clean baseline vs. diff: './.loom/scripts/worktree.sh stash-push $_stash_issue_num' ... './.loom/scripts/worktree.sh stash-pop $_stash_issue_num'. To opt out repo-wide set guards.stashScope:false in .loom/config.json, or export LOOM_GUARD_STASH_SCOPE=0 in the agent's OWN environment before the session — an inline 'LOOM_GUARD_STASH_SCOPE=0 git stash' prefix does not reach this hook, which runs as a separate process)" "stash-scope:create-redirect"  # scan-reads: COMMAND_STASH_SCAN
+                    deny "Blocked: $COMMAND (raw 'git stash' puts WIP on refs/stash — a SINGLE stack SHARED across every linked worktree of this repo, not per-worktree — where any of the $_stash_worktree_count currently-active managed worktrees can pop or drop it, and where the recovery step ('git stash pop') is itself gated. Nothing has been run: your working tree is untouched, so just rerun with the per-issue equivalent, which never touches refs/stash. Shelve WIP as a patch: './.loom/scripts/worktree.sh snapshot $_stash_issue_num'. Clean baseline vs. diff: './.loom/scripts/worktree.sh stash-push $_stash_issue_num' ... './.loom/scripts/worktree.sh stash-pop $_stash_issue_num'. To opt out repo-wide set guards.stashScope:false in .loom/config.json, or export LOOM_GUARD_STASH_SCOPE=0 in the agent's OWN environment before the session — an inline 'LOOM_GUARD_STASH_SCOPE=0 git stash' prefix does not reach this hook, which runs as a separate process)" "stash-scope:create-redirect"  # scan-reads: COMMAND_STASH_CWD,COMMAND_STASH_SCAN
                 fi
             fi
 
             if [[ "$_stash_is_recover" == true ]]; then
-                ask "Command requires confirmation: $COMMAND (git stash pop/drop/clear from a linked worktree can destroy ANOTHER builder's WIP — refs/stash is a single stack SHARED across every linked worktree of this repo, not per-worktree, and $_stash_worktree_count managed worktrees are currently active. Use './.loom/scripts/worktree.sh snapshot <issue-number>' instead of git stash for ad-hoc WIP, or './.loom/scripts/worktree.sh stash-push <issue-number>' + 'stash-pop <issue-number>' for a clean-baseline-vs-diff comparison — neither touches the shared refs/stash stack, so neither needs this ask; set guards.stashScope:false in .loom/config.json, or export LOOM_GUARD_STASH_SCOPE=0 in the agent's OWN environment before the session — an inline 'LOOM_GUARD_STASH_SCOPE=0 git stash pop' prefix does not reach this hook, which runs as a separate process)" "stash-scope:worktree-collision"  # scan-reads: COMMAND_STASH_SCAN
+                ask "Command requires confirmation: $COMMAND (git stash pop/drop/clear from a linked worktree can destroy ANOTHER builder's WIP — refs/stash is a single stack SHARED across every linked worktree of this repo, not per-worktree, and $_stash_worktree_count managed worktrees are currently active. Use './.loom/scripts/worktree.sh snapshot <issue-number>' instead of git stash for ad-hoc WIP, or './.loom/scripts/worktree.sh stash-push <issue-number>' + 'stash-pop <issue-number>' for a clean-baseline-vs-diff comparison — neither touches the shared refs/stash stack, so neither needs this ask; set guards.stashScope:false in .loom/config.json, or export LOOM_GUARD_STASH_SCOPE=0 in the agent's OWN environment before the session — an inline 'LOOM_GUARD_STASH_SCOPE=0 git stash pop' prefix does not reach this hook, which runs as a separate process)" "stash-scope:worktree-collision"  # scan-reads: COMMAND_STASH_CWD,COMMAND_STASH_SCAN
             fi
         fi
     elif [[ "$_stash_is_recover" == true && "$_stash_effective_cwd" != "$CWD" ]]; then
@@ -15212,7 +15754,7 @@ if [[ "$_stash_is_recover" == true || "$_stash_is_create" == true ]] \
         # not inside any git checkout — ambiguous. Never silently widen an
         # ask into an allow (mirrors parse_force_ops' detached-HEAD fail-safe
         # from #5156/#5161): fail toward asking rather than guessing.
-        ask "Command requires confirmation: $COMMAND (the cd target for this stash operation could not be resolved to a git checkout, so scope cannot be determined — refusing to silently allow an ambiguous stash pop/drop/clear; set guards.stashScope:false / LOOM_GUARD_STASH_SCOPE=0 to disable this ask)" "stash-scope:cd-unresolved"  # scan-reads: COMMAND_NO_COMMENT,COMMAND_STASH_SCAN
+        ask "Command requires confirmation: $COMMAND (the cd target for this stash operation could not be resolved to a git checkout, so scope cannot be determined — refusing to silently allow an ambiguous stash pop/drop/clear; set guards.stashScope:false / LOOM_GUARD_STASH_SCOPE=0 to disable this ask)" "stash-scope:cd-unresolved"  # scan-reads: COMMAND_STASH_CWD,COMMAND_STASH_SCAN
     fi
 fi
 
