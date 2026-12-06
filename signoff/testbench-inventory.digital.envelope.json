@@ -80,7 +80,7 @@
         "role": "testbench",
         "path": "sim/sar-logic-timing-gates-ok/testbench/tb.json",
         "passed": true,
-        "content_hash": "sha256:7882e9c08f509adc077988a213eb2c0eb8e60002abfde38c74d4a92fd27e9abb"
+        "content_hash": "sha256:1d80fcfb17fcbcded369a21661ac4617c6155347618f247af1653feefbe8c4df"
       },
       {
         "check": "present",
@@ -122,7 +122,7 @@
         "role": "testbench",
         "path": "sim/sar-logic-timing-gates/testbench/tb.json",
         "passed": true,
-        "content_hash": "sha256:2e0e88719c02e350a61ece0c9151a1f4d41a52e2c0b41457a98d187b014b65c8"
+        "content_hash": "sha256:dae503f8f2d868911d55ae21c3f485a000a2c619c440692d52ad5fef14662721"
       },
       {
         "check": "present",
@@ -136,7 +136,7 @@
         "role": "testbench",
         "path": "sim/sar-logic-timing/testbench/tb.json",
         "passed": true,
-        "content_hash": "sha256:2cbeebfc9cdd1eb9ad634840efe6c142f815249469ce8cbd7f3584182455ae85"
+        "content_hash": "sha256:39e4266d7c81533165a345d0308da12df5ebc8af0312eaaf9e66b14de4de50e4"
       },
       {
         "check": "present",
