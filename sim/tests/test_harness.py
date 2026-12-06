@@ -15,6 +15,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from decimal import Decimal
 from pathlib import Path
 from unittest import mock
 
@@ -1119,7 +1120,7 @@ class StopTimeTests(unittest.TestCase):
         self.assertEqual(result.status, "failed")
         self.assertEqual(result.missing, [], "the measurement did parse -- that is the trap")
         self.assertEqual(result.measurements, {"abs_err_delay_40ns": 0.0})
-        self.assertIn("stopped at 4.000000e-07, short of its declared stop time 8.500000e-06",
+        self.assertIn("stopped at 4e-07, short of its declared stop time 8.5e-06",
                       result.message)
         self.assertIn("truncated data", result.message)
         self.assertEqual(runner.analysis_aborted(SILENTLY_SHORT_NGSPICE_OUTPUT), "",
@@ -1132,8 +1133,8 @@ class StopTimeTests(unittest.TestCase):
         self.assertEqual(result.status, "failed")
         self.assertEqual(result.measurements,
                          {"tie_code_deviation": 0.0, "tie_conv_period_ns": 1000.0})
-        self.assertIn("'tran 5n 8.5u 0 5n' stopped at 7.500000e-06", result.message)
-        self.assertIn("short of its declared stop time 8.500000e-06", result.message)
+        self.assertIn("'tran 5n 8.5u 0 5n' stopped at 7.5e-06", result.message)
+        self.assertIn("short of its declared stop time 8.5e-06", result.message)
 
     def test_the_same_deck_completing_is_still_scored_ok(self):
         """The control: the fix must not disqualify a run that finished."""
@@ -1221,7 +1222,7 @@ class StopTimeTests(unittest.TestCase):
                         "m_first = 1\nm_second = 1\n")
         result = self._score(tb, second_short)
         self.assertEqual(result.status, "failed")
-        self.assertIn("'tran 5n 1u' stopped at 2.000000e-07", result.message)
+        self.assertIn("'tran 5n 1u' stopped at 2e-07", result.message)
 
     def test_a_tran_inside_a_loop_is_judged_by_its_shortest_pass(self):
         """Probed on every iteration, it prints once per pass; one truncated
@@ -1237,7 +1238,7 @@ class StopTimeTests(unittest.TestCase):
                   "h_end_1 = 5.0000000000e-07\nm_n = 3\n")
         result = self._score(tb, passes)
         self.assertEqual(result.status, "failed")
-        self.assertIn("stopped at 5.000000e-07", result.message)
+        self.assertIn("stopped at 5e-07", result.message)
 
     # -- reading the manifest -------------------------------------------- #
 
@@ -1247,13 +1248,13 @@ class StopTimeTests(unittest.TestCase):
             ("135n", 1.35e-7), ("500n", 5e-7), ("21.999u", 2.1999e-5), ("2u", 2e-6),
             ("1.5u", 1.5e-6), ("1e-3", 1e-3), ("5", 5.0), ("10pF", 1e-11), ("1meg", 1e6),
             ("1mil", 25.4e-6), ("1M", 1e-3), ("8.5U", 8.5e-06), (".5u", 5e-7),
-            ("1.0e3n", 1.0000000000000002e-6),
+            ("1.0e3n", 1e-6),
         ):
             with self.subTest(token=token):
                 (stop,) = runner.transient_stops([f"tran 1n {token}"])
                 self.assertEqual(stop.token, token, "the manifest's own token, verbatim")
                 self.assertAlmostEqual(stop.tstop, expected, places=18)
-        for token in ("{tstop}", "x", "1e", "", "tstop", "8.5 µ", "u"):
+        for token in ("{tstop}", "x", "1e", "", "tstop", "8.5 µ", "u", "1e999s"):
             with self.subTest(token=token):
                 self.assertIsNone(runner.spice_seconds(token))
 
@@ -1282,19 +1283,36 @@ class StopTimeTests(unittest.TestCase):
         message = runner.transient_shortfall(stops, {"h_end_1": [1e-06]})
         self.assertIn("declares no stop time this harness can read (tstop '{tstop}')", message)
 
+    def test_seconds_unit_on_a_completed_transient(self):
+        for token, printed in (("1e-6s", "1.0000000000e-06"), ("1s", "1.0000000000e+00")):
+            with self.subTest(token=token):
+                tb = self._tb([f"tran 50n {token}"], {"vout": "v(out)[0]"})
+                result = self._score(tb, f"h_end_1 = {printed}\nm_vout = 1\n")
+                self.assertEqual(result.status, "ok", result.message)
+
+    def test_a_shortfall_visible_at_the_probe_precision_fails(self):
+        for token, printed, status in (
+            ("8.5u", "8.4999950000e-06", "failed"),           # 5 ps short
+            ("8.50000000004u", "8.5000000000e-06", "ok"),     # rounded on print
+            ("8.50000000004u", "8.500000000000e-06", "failed"),
+            ("1.0e3n", "9.9999999999999995e-07", "ok"),       # ngspice numdgt=16
+        ):
+            with self.subTest(token=token, printed=printed):
+                tb = self._tb([f"tran 50n {token}"], {"vout": "v(out)[0]"})
+                result = self._score(tb, f"h_end_1 = {printed}\nm_vout = 1\n")
+                self.assertEqual(result.status, status, result.message)
+
     def test_no_tran_means_nothing_to_verify(self):
         self.assertEqual(runner.transient_stops(["op", "dc v 0 5"]), ())
         self.assertEqual(runner.transient_shortfall((), {}), "")
 
-    def test_shortfall_tolerates_print_noise_but_not_a_timestep(self):
+    def test_shortfall_checks_every_reported_endpoint(self):
         (stop,) = runner.transient_stops(["tran 5n 8.5u"])
-        noise = [8.5e-06 * (1 - 1e-12), 8.5e-06 * (1 - 1e-9), 8.5e-06 * (1 + 1e-12)]
-        self.assertEqual(runner.transient_shortfall([stop], {"h_end_1": noise}), "")
         self.assertIn("short of", runner.transient_shortfall([stop], {"h_end_1": [8.5e-06 - 5e-9]}),
                       "one 5 ns timestep short of 8.5 us is short")
         self.assertIn("short of", runner.transient_shortfall(
             [stop], {"h_end_1": [8.5e-06, 4e-07, 8.5e-06]}))
-        for junk in ([None], [True], ["8.5e-06"], []):
+        for junk in ([None], [True], ["8.5e-06"], [float("inf")], []):
             with self.subTest(evidence=junk):
                 self.assertIn("reported no h_end_1",
                               runner.transient_shortfall([stop], {"h_end_1": junk}))
@@ -1309,7 +1327,7 @@ class StopTimeTests(unittest.TestCase):
             "h_end_5 = nan\n"
             "h_end_6 = 1.0 extra\n"
         )
-        self.assertEqual(runner.parse_stop_times(text), {"h_end_1": [8.5e-06], "h_end_2": [-1.5]})
+        self.assertEqual(runner.parse_stop_times(text), {"h_end_1": [Decimal("8.5e-06")], "h_end_2": [-1.5]})
         self.assertTrue(runner.is_stop_probe("h_end_1"))
         self.assertTrue(runner.is_stop_probe("TRAN0.H_END_12"))
         for name in ("h_end_", "h_end_1x", "xh_end_1", "my_h_end_1", "h_end_1.5"):
@@ -1336,7 +1354,7 @@ class StopTimeTests(unittest.TestCase):
         self.assertIn("| `tt_27c_3.30v` | 0 | PASS |", text)
         self.assertIn(
             "| `tt_27c_3.63v` | n/a | ERROR — transient 'tran 5n 8.5u 0 5n' stopped at "
-            "4.000000e-07", text)
+            "4e-07", text)
         self.assertNotIn("| `tt_27c_3.63v` | 0 |", text)
         # the parsed value is still in the record's data for a reader who wants it ...
         self.assertEqual(record["points"][1]["measurements"], {"abs_err_delay_40ns": 0.0})

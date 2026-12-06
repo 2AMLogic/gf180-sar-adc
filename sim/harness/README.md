@@ -372,9 +372,10 @@ transient plot, so the probe is there under a `save` list too — and
 - a stop time this harness cannot read (a `{param}` expression) is refused by
   name the same way, not guessed at.
 
-ngspice clamps its last timestep to land on the stop time, so a completed
-run reads as exactly `tstop` (`8.5000000000e-06`); the comparison tolerates
-print noise, not a timestep.
+ngspice clamps its last timestep to land on the stop time. The scorer
+rounds the declared stop time to the significant digits printed by each
+probe. For example, a probe of `8.4999950000e-06` falls short of `8.5u`.
+Stop times can include an explicit seconds unit, as in `1s` or `1e-6s`.
 
 This reads the plot's own `time` vector, not the throttled `Reference
 value :` progress lines, and that distinction is measured rather than
@@ -402,9 +403,12 @@ It has a value only when the transient's data interval covers the stop time
 that stopped short, whatever the manifest's own measurements printed;
 `batch.to_point_results` reads that verdict back by name before scoring
 anything `ok`, whatever `klt` graded the corner. A `klt_sim` block gets the
-same card inside its `tran` step, reported as `<step>.h_end_1`; the
-manifest's block and its `klt_sim_pin` are not touched. Deck transport needs
-nothing extra: its decks are `compose_deck`'s, probe included.
+same card inside its `tran` step, reported as `<step>.h_end_1`. If this entry
+is absent, the reader accepts a single matching alias, either
+`<step>__h_end_1` or `h_end_1`. The exporter reserves these names for the
+probe and adds the card to the request's copy of the manifest block,
+preserving its `klt_sim_pin`. Deck transport uses the probe that
+`compose_deck` emits.
 
 The guard is a completion check, not a relaxation: no spec bound, no
 `tb.json` limit and no solver option moves, so nothing DR-0033's decision

@@ -1583,8 +1583,8 @@ class DeckTransportTests(unittest.TestCase):
         tb, build = self._tran_build()
         results = self._tran_results(tb, build, self.PROBE_SHORT + "m_amax = 9.9e-01\n")
         self.assertEqual(results[0].status, "failed")
-        self.assertIn("stopped at 4.000000e-07", results[0].message)
-        self.assertIn("short of its declared stop time 1.000000e-06", results[0].message)
+        self.assertIn("stopped at 4e-07", results[0].message)
+        self.assertIn("short of its declared stop time 1e-06", results[0].message)
         self.assertIn("truncated data", results[0].message)
         self.assertEqual(results[0].measurements, {"amax": 0.99}, "kept as evidence, not scored")
 
@@ -2017,6 +2017,19 @@ class StopTimeProbeTests(unittest.TestCase):
         self.assertEqual(plan.stops, ())
         self.assertEqual([m["name"] for m in request["measurements"]], ["vout"])
 
+    def test_seconds_units_keep_the_probe_in_both_request_forms(self):
+        for token in ("1e-6s", "1s"):
+            with self.subTest(token=token):
+                manifest = json.loads(json.dumps(STEPS_TRAN_MANIFEST))
+                manifest["analyses"][0] = f"tran 50n {token}"
+                manifest["klt_sim"]["analysis_steps"][0]["analysis"]["args"] = f"50n {token}"
+                _, stepped = self._plan_and_request(self._pinned_tb(manifest))
+                del manifest["klt_sim"]
+                _, scalar = self._plan_and_request(make_tb(self.root, manifest))
+                for section in (scalar, stepped["analysis_steps"][0]):
+                    self.assertIn({"name": "h_end_1", "spice": f".meas tran h_end_1 FIND time AT={token}"},
+                                  section["measurements"])
+
     def test_every_committed_tran_exportable_manifest_probes_its_own_stop_time(self):
         probed = 0
         for directory in testbench.discover(SIM_DIR):
@@ -2080,6 +2093,47 @@ class StopTimeProbeTests(unittest.TestCase):
 
     # -- reading the verdict back ---------------------------------------- #
 
+    def test_a_manifest_measurement_cannot_supply_a_missing_scalar_probe(self):
+        tb = make_tb(self.root, {
+            "analyses": ["tran 5n 1u", "meas tran gain_h_end_1 MAX v(out)"],
+            "measure": {"gain": "gain_h_end_1"},
+        })
+        plan, _ = self._plan_and_request(tb)
+        corner = klt_corner("tt", 27, 3.3, measurements={"gain_h_end_1": 1.5},
+                            artifacts=make_artifacts(self.root, "tt"))
+        result = self._convert(tb, plan, [corner])[0]
+        self.assertEqual(result.measurements, {"gain": 1.5})
+        self.assertEqual(result.status, "failed")
+        self.assertIn("reported no h_end_1", result.message)
+
+    def test_only_this_steps_probe_can_verify_its_transient(self):
+        manifest = json.loads(json.dumps(STEPS_TRAN_MANIFEST))
+        step = manifest["klt_sim"]["analysis_steps"][0]
+        step["measurements"] = [{"name": "gain_h_end_1", "spice": ".meas tran gain_h_end_1 MAX v(out)"}]
+        manifest["klt_sim"]["measurements"][0]["expr"] = "tran0.gain_h_end_1"
+        tb = self._pinned_tb(manifest)
+        plan, _ = self._plan_and_request(tb)
+        for extra in ({}, {"other.h_end_1": 1e-6}, {"other__h_end_1": 1e-6},
+                      {"tran0__h_end_1": None, "h_end_1": 1e-6}):
+            with self.subTest(extra=extra):
+                measurements = {"tran0.gain_h_end_1": 1.5, "amax": 1.5, **extra}
+                corner = klt_corner("tt", 27, 3.3, measurements=measurements,
+                                    artifacts=make_artifacts(self.root, "tt"))
+                result = self._convert(tb, plan, [corner])[0]
+                self.assertEqual(result.measurements, {"amax": 1.5})
+                self.assertEqual(result.status, "failed")
+                self.assertIn("reported no h_end_1", result.message)
+
+    def test_a_flattened_step_probe_name_is_reserved_at_export(self):
+        for location in ("step", "derived"):
+            with self.subTest(location=location):
+                manifest = json.loads(json.dumps(STEPS_TRAN_MANIFEST))
+                block = manifest["klt_sim"]
+                section = block if location == "derived" else block["analysis_steps"][0]
+                section["measurements"].append({"name": "TRAN0__H_END_1", "expr": "1.5"})
+                with self.assertRaisesRegex(batch.NotExportable, "reserved"):
+                    batch.check_exportable(self._pinned_tb(manifest))
+
     def test_a_silent_early_stop_is_failed_though_every_manifest_value_parsed(self):
         """THE regression: klt graded it `error` only because of the probe; the
         manifest's own two measurements both have values and the log has no
@@ -2109,7 +2163,8 @@ class StopTimeProbeTests(unittest.TestCase):
         probe is null -- or absent from the report -- is still unverified."""
         tb = make_tb(self.root, self.MANIFEST)
         plan, _ = self._plan_and_request(tb)
-        for reported in ({**self.VALUES, "h_end_1": None}, dict(self.VALUES)):
+        for reported in ({**self.VALUES, "h_end_1": None}, {**self.VALUES, "h_end_1": float("inf")},
+                         dict(self.VALUES)):
             with self.subTest(reported=reported):
                 res = self._convert(tb, plan, [
                     klt_corner("tt", 27, 3.3, measurements=reported,

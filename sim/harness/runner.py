@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 import shutil
 import subprocess
@@ -9,6 +10,7 @@ import time
 from collections.abc import Iterable, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
+from decimal import Decimal, DecimalException, InvalidOperation
 from pathlib import Path
 
 from .corners import PvtPoint
@@ -53,20 +55,13 @@ _STOP_VALUE_RE = re.compile(
     r"^\s*h_end_(\d+)\s*=\s*([-+]?[0-9.]+(?:[eE][-+]?[0-9]+)?)\s*$", re.MULTILINE
 )
 
-#: How far below its declared stop time a transient's final timepoint may sit
-#: and still count as having reached it, relative to the stop time. ngspice
-#: clamps its last timestep to land on ``tstop`` and prints the result to ten
-#: significant digits, so a completed run reads as exactly ``tstop``; a run
-#: that stopped early is short by whole timesteps, i.e. by far more than this.
-STOP_TIME_REL_TOL = 1e-6
-
 #: A number in ngspice's own notation, with its scale suffix as trailing letters.
 _SPICE_NUMBER_RE = re.compile(r"^([-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)([A-Za-z]*)$")
 #: ngspice's scale suffixes. ``meg`` and ``mil`` are looked up before the bare
 #: ``m``, which ngspice reads as milli.
 _SPICE_SCALE = {
-    "t": 1e12, "g": 1e9, "meg": 1e6, "k": 1e3, "m": 1e-3, "u": 1e-6,
-    "n": 1e-9, "p": 1e-12, "f": 1e-15, "mil": 25.4e-6,
+    "": "1", "s": "1", "t": "1e12", "g": "1e9", "meg": "1e6", "k": "1e3",
+    "m": "1e-3", "u": "1e-6", "n": "1e-9", "p": "1e-12", "f": "1e-15", "mil": "25.4e-6",
 }
 
 #: A single-node voltage reference inside an analysis line: ``v(ok_aerr)``.
@@ -417,12 +412,16 @@ def spice_seconds(token: str) -> float | None:
     if not match:
         return None
     letters = match.group(2).lower()
-    for spelled_out in ("meg", "mil"):
-        if letters.startswith(spelled_out):
-            return float(match.group(1)) * _SPICE_SCALE[spelled_out]
-    if letters and letters[0] not in _SPICE_SCALE:
+    suffix = letters[:3] if letters.startswith(("meg", "mil")) else letters[:1]
+    if suffix not in _SPICE_SCALE:
         return None
-    return float(match.group(1)) * (_SPICE_SCALE[letters[0]] if letters else 1.0)
+    # Apply the exponent and scale before rounding to the solver's float.
+    # Rounding twice can make 1.0e3n one float larger than 1e-6s.
+    try:
+        seconds = float(Decimal(match.group(1)) * Decimal(_SPICE_SCALE[suffix]))
+    except DecimalException:
+        return None
+    return seconds if math.isfinite(seconds) else None
 
 
 @dataclass(frozen=True)
@@ -505,23 +504,32 @@ def stop_time_probe_lines(probe: str) -> list[str]:
     return [f"  let {probe} = time[length(time)-1]", f"  print {probe}"]
 
 
-def parse_stop_times(text: str) -> dict[str, list[float]]:
+def parse_stop_times(text: str) -> dict[str, list[Decimal]]:
     """Every final timepoint each ``h_end_<n>`` probe printed, by probe.
 
     ``time`` is the scale of every transient plot, so the probe is there even
     under a ``save`` list; its last element is where the solver stopped.
     """
-    found: dict[str, list[float]] = {}
+    found: dict[str, list[Decimal]] = {}
     for ordinal, value in _STOP_VALUE_RE.findall(text):
         try:
-            found.setdefault(STOP_PROBE.format(int(ordinal)), []).append(float(value))
-        except ValueError:  # pragma: no cover - regex already constrains this
+            # Keep trailing zeroes: they record the precision of this print.
+            endpoint = Decimal(value)
+        except InvalidOperation:
             continue
+        found.setdefault(STOP_PROBE.format(int(ordinal)), []).append(endpoint)
     return found
 
 
+def _reached_stop(endpoint: Decimal | float, tstop: float) -> bool:
+    if isinstance(endpoint, Decimal):
+        digits = len(endpoint.as_tuple().digits)
+        return endpoint >= Decimal(f"{tstop:.{digits}g}")
+    return endpoint >= tstop  # batch supplies the stop verified by its FIND card
+
+
 def transient_shortfall(
-    stops: Iterable[TransientStop], end_times: Mapping[str, list[float]]
+    stops: Iterable[TransientStop], end_times: Mapping[str, Iterable[float | Decimal]]
 ) -> str:
     """Why these transients cannot be scored ``ok``, or ``""`` when each one
     is verified to have reached its declared stop time.
@@ -549,7 +557,8 @@ def transient_shortfall(
             )
         reported = [
             value for value in end_times.get(stop.probe) or []
-            if isinstance(value, (int, float)) and not isinstance(value, bool)
+            if isinstance(value, (Decimal, int, float)) and not isinstance(value, bool)
+            and math.isfinite(value)
         ]
         if not reported:
             return (
@@ -557,11 +566,12 @@ def transient_shortfall(
                 f"so it is not verified to have reached its declared stop time "
                 f"{stop.tstop:.6e}; not scoring it ok"
             )
-        shortest = min(reported)
-        if shortest < stop.tstop * (1 - STOP_TIME_REL_TOL):
+        shortest = min((float(value) for value in reported if not _reached_stop(value, stop.tstop)),
+                       default=None)
+        if shortest is not None:
             return (
-                f"transient {stop.line!r} stopped at {shortest:.6e}, short of its "
-                f"declared stop time {stop.tstop:.6e}; every measurement printed over "
+                f"transient {stop.line!r} stopped at {shortest}, short of its "
+                f"declared stop time {stop.tstop}; every measurement printed over "
                 "it is over truncated data"
             )
     return ""

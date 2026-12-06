@@ -77,6 +77,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import re
 import shlex
@@ -429,7 +430,7 @@ def check_exportable(tb: Testbench) -> AnalysisPlan:
     )
 
 
-def _refuse_probe_clash(names, tb: Testbench) -> None:
+def _refuse_probe_clash(names, tb: Testbench, aliases=()) -> None:
     """Refuse a manifest measurement spelled like a stop-time probe.
 
     On this path the probe is a ``klt sim`` measurement read back *by name*
@@ -439,7 +440,7 @@ def _refuse_probe_clash(names, tb: Testbench) -> None:
     Refused here, before anything is submitted, rather than read back as a
     confident wrong answer after the fleet has run (issue #1291).
     """
-    clash = sorted({name for name in names if runner.is_stop_probe(str(name))})
+    clash = sorted({name for name in names if runner.is_stop_probe(name) or name.lower() in aliases})
     if clash:
         raise NotExportable(
             f"{tb.directory / MANIFEST_NAME}: measurement name {clash[0]!r} is reserved "
@@ -450,6 +451,11 @@ def _refuse_probe_clash(names, tb: Testbench) -> None:
 def _is_tran_step(step) -> bool:
     analysis = step.get("analysis") if isinstance(step, dict) else None
     return isinstance(analysis, dict) and str(analysis.get("kind", "")).lower() == "tran"
+
+
+def _step_result_names(step: str, measurement: str) -> tuple[str, str, str]:
+    """Canonical klt name followed by the flattened and unqualified spellings."""
+    return f"{step}.{measurement}", f"{step}__{measurement}", measurement
 
 
 def _steps_plan(tb: Testbench) -> AnalysisPlan:
@@ -473,14 +479,6 @@ def _steps_plan(tb: Testbench) -> AnalysisPlan:
             f"klt_sim.measurements does not produce {', '.join(missing)}; every "
             "measure entry must be a derived measurement of the same name"
         )
-    _refuse_probe_clash(
-        [m.get("name") for m in tb.klt_sim["measurements"]]
-        + [m.get("name") for step in tb.klt_sim["analysis_steps"]
-           if isinstance(step, dict) for m in step.get("measurements") or []
-           if isinstance(m, dict)],
-        tb,
-    )
-
     # A deep copy: the manifest's own block (and the pin attesting it) is not touched.
     steps = json.loads(json.dumps(tb.klt_sim["analysis_steps"]))
     tran_steps = [step for step in steps if _is_tran_step(step)]
@@ -498,11 +496,24 @@ def _steps_plan(tb: Testbench) -> AnalysisPlan:
     declared = runner.transient_stops(
         f"tran {step['analysis'].get('args') or ''}" for step in tran_steps
     )
+    # Check every spelling a report could give a manifest measurement before
+    # appending our own cards. Step names and measurements are case-insensitive.
+    names = set(derived)
+    for step in steps:
+        if not isinstance(step, dict):
+            continue
+        for measurement in step.get("measurements") or []:
+            if isinstance(measurement, dict) and isinstance(measurement.get("name"), str):
+                names.update(_step_result_names(step.get("name", ""), measurement["name"]))
+
+    reserved = set()
     stops: list[tuple[runner.TransientStop, str]] = []
     for step, stop in zip(tran_steps, declared, strict=True):
+        reserved.update(_step_result_names(step["name"].lower(), stop.probe))
         if stop.card:
             step.setdefault("measurements", []).append({"name": stop.probe, "spice": stop.card})
         stops.append((stop, f"{step['name']}.{stop.probe}"))
+    _refuse_probe_clash(names, tb, reserved)
     return AnalysisPlan(
         "steps", "", (), {name: name for name in tb.measure},
         steps={"analysis_steps": steps, "measurements": tb.klt_sim["measurements"]},
@@ -1083,20 +1094,17 @@ def _stop_verdicts(plan: AnalysisPlan, by_name: dict[str, dict]) -> dict[str, li
     """
     verdicts: dict[str, list[float]] = {}
     for stop, name in plan.stops:
-        entry = by_name.get(name.lower())
-        if entry is None:
-            # A step-scoped result is reported as ``<step>.h_end_<n>``. Should a
-            # runner qualify it differently (or not at all), the probe is still
-            # the only thing that can answer to that name: it is reserved at
-            # export, so no manifest measurement carries it.
-            entry = next(
-                (by_name[reported] for reported in by_name
-                 if reported.endswith(stop.probe)
-                 and (reported == stop.probe or reported[-len(stop.probe) - 1] in "._")),
-                None,
-            )
+        name = name.lower()
+        entry = by_name.get(name)
+        if entry is None and name != stop.probe:
+            step = name.rsplit(".", 1)[0]
+            _, flat, bare = _step_result_names(step, stop.probe)
+            matches = [by_name[key] for key in (flat, bare) if key in by_name]
+            if len(matches) == 1:
+                entry = matches[0]
         value = None if entry is None else entry.get("value")
-        reported = isinstance(value, (int, float)) and not isinstance(value, bool)
+        reported = (isinstance(value, (int, float)) and not isinstance(value, bool)
+                    and math.isfinite(value))
         verdicts[stop.probe] = [stop.tstop] if reported and stop.tstop is not None else []
     return verdicts
 
