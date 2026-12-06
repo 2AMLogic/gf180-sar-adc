@@ -285,6 +285,13 @@ point by the event its run actually recorded.**
    describe their `conv_period_ns` as 1000- and 55-conversion averages.)
    To claim that each conversion met DR-0008's 16-clock requirement, report
    the interval between each consecutive pair of edges in that claim.
+   - **Solver-setting scope**: the 0–1 LSB `tie_code_deviation` result applies
+     to the reported settings only (ngspice-47, default integration method and
+     tolerances, deck `2a6bfef4…`). A claim that accuracy holds across solver
+     settings (for example tighter `reltol` or Gear integration; see
+     [Candidate 4](#candidate-4--loosen-relative-tolerance-to-clear-the-historical-abort))
+     requires the controlled comparison tracked in #1270, run at the claimed
+     corners. This record and #1290 (wording only) do not supply it.
    - **Pre-Part-B citation hold**: no external or buyer-facing citation may
      quote `sim/sar-logic-timing-gates-tie/testbench/tb.json`'s unamended
      `claim` ("drdy exactly 16 clocks apart"), its `tie_conv_period_ns` or
