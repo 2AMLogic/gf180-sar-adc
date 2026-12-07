@@ -10,6 +10,7 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 
 ### 2026-12-06
 
+- **PR #1298**: chore(ci): retire the check:bash32 gate for the vendored Loom scripts
 - **PR #1293**: fix(sim): never score a transient ok until it reached its stop time
 - **Issue #1290** (closed): Reword *_conv_period_ns cadence descriptions in sibling SAR-logic timing manifests to specify the five-interval mean
 - **PR #1294**: docs(sim): state *_conv_period_ns cadence as a five-interval mean
