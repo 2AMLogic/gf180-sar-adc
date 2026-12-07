@@ -275,6 +275,7 @@ test-claude-wrapper-proxy-rotation.sh
 test-sync-labels-repo-flag.sh
 test-sync-labels-write-failures.sh
 test-verdict-staleness-guard.sh
+test-verify-install-newline-paths.sh
 test-verify-install-scope.sh
 test-verify-install-scope-tmpfail.sh
 test-version-bump-notify-failure.sh
@@ -300,6 +301,7 @@ tests/hooks/test-guard-destructive-category-opt-ins.sh
 tests/hooks/test-guard-destructive-core.sh
 tests/hooks/test-guard-destructive-cp-mv-continuation.sh
 tests/hooks/test-guard-destructive-decision-log.sh
+tests/hooks/test-guard-destructive-dq-subst.sh
 tests/hooks/test-guard-destructive-force-scope.sh
 tests/hooks/test-guard-destructive-heredoc-subst.sh
 tests/hooks/test-guard-destructive-masking.sh
@@ -357,6 +359,7 @@ tests/install/test-gitattributes-in-install-worktree.sh
 tests/install/test-git-repo-detection.sh
 tests/install/test-hooks-preserve.sh
 tests/install/test-initial-commit-credential-exclusion.sh
+tests/install/test-linked-install.sh
 tests/install/test-lint-ignore-configs.sh
 tests/install/test-manifest-freshness-after-hook-wiring.sh
 tests/install/test-no-old-owner-slug.sh

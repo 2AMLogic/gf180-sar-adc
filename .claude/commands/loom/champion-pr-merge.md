@@ -3967,31 +3967,40 @@ would flag essentially every issue and train its readers to ignore the gate —
 the same instruction-shaped-fragment discipline `warn-operator-gated.sh` applies
 to its own `PHRASES` (see `sweep.md` → "Operator-gate advisory scan").
 
-**One whole-item exemption: the `out-of-band: none` declaration (#16385).** An
-item whose *entire* text is exactly `out-of-band: none; all criteria are
-ci-checkable` **declares the absence of out-of-band checks and is classified
-CI-checkable** — it does not match the group-4 phrase `out-of-band`. Without this
-exemption Champion held the close on a fully CI-verified issue that merely stated
-it needed no live check (kicad-tools #10971). The script applies it to the item
+**One whole-item exemption: the `out-of-band: none` declaration (#16385, #16871).**
+An item whose *entire* text is the bare `out-of-band: none` or the sentence
+`out-of-band: none; all criteria are ci-checkable` **declares the absence of
+out-of-band checks and is classified CI-checkable** — it does not match the
+group-4 phrase `out-of-band`. Without the exemption Champion held the close on
+fully CI-verified issues that merely stated they needed no live check: the
+sentence form (kicad-tools #10971), and the bare form, which sent sixteen merged
+klayout-tools issues to `loom:operator`. The script applies it to the item
 after the task-list prefix is stripped, wrapped continuation lines are joined and
 whitespace-collapsed, the text is case-folded, and `` ` `` / `*` / `_` emphasis
-characters are removed; the match itself is the script's `OUT_OF_BAND_NONE_RE`,
+characters are removed; the matches themselves are the script's
+`OUT_OF_BAND_NONE_BARE_RE`, `^out-of-band:[[:space:]]*none[,.;]?$`, and
+`OUT_OF_BAND_NONE_RE`,
 `^out-of-band:[[:space:]]*none([,.;][[:space:]]*|[[:space:]]+)all[[:space:]]+criteria[[:space:]]+are[[:space:]]+ci-checkable\.?$`.
-So after `none` it accepts `,` / `.` / `;` (optionally followed by whitespace) or
-plain whitespace, `ci-checkable` must stay hyphenated, and one trailing `.` is
-optional — `Out-of-band: none; all criteria are CI-checkable.`,
+The bare form is `out-of-band: none` with optional whitespace after the colon and
+one optional trailing `,` / `.` / `;` — `Out-of-band: none`, `Out-of-band: none.`
+and `**Out-of-band: none**` all match. The sentence form takes, after `none`, `,`
+/ `.` / `;` (optionally followed by whitespace) or plain whitespace, keeps
+`ci-checkable` hyphenated, and allows one trailing `.` —
+`Out-of-band: none; all criteria are CI-checkable.`,
 `Out-of-band: none, all criteria are CI-checkable`,
 `Out-of-band: none. All criteria are CI-checkable` and
-`**Out-of-band: none; all criteria are CI-checkable.**` all match. Anchored
-`^…$` and whole-item **on purpose**: any additional text in the same item
-(`Out-of-band: none; all criteria are CI-checkable, except as noted below`), a
-bare `Out-of-band: none`, a changed word (`some criteria are CI-checkable`), a
-missing separator (`noneall criteria are CI-checkable`), and any other phrasing
-of "none" — including the spaced sibling `out of band: none; all criteria are
-CI-checkable`, which the regex does not match — still go through
-`OUT_OF_BAND_PHRASES` unchanged and hold like any other group-4 criterion. The
-declaration covers only its own item: a sibling bullet that does match
-(`- [ ] Confirm delivery on the next scheduled run.`) is still reported.
+`**Out-of-band: none; all criteria are CI-checkable.**` all match. Both are
+anchored `^…$` and whole-item **on purpose**: any additional text in the same
+item (`Out-of-band: none; all criteria are CI-checkable, except as noted below`,
+`Out-of-band: none (all criteria are CI-checkable)`), a qualifier on the bare
+form (`Out-of-band: none yet`), a changed word (`some criteria are CI-checkable`),
+a missing separator (`noneall criteria are CI-checkable`), and any other phrasing
+of "none" — including the spaced siblings `out of band: none` and
+`out of band: none; all criteria are CI-checkable`, which the regexes do not
+match — still go through `OUT_OF_BAND_PHRASES` unchanged and hold like any other
+group-4 criterion. The declaration covers only its own item: a sibling bullet
+that does match (`- [ ] Confirm delivery on the next scheduled run.`) is still
+reported.
 
 **This phrasing is close-blocking, not advisory.** An issue author or Curator who
 writes one of those fragments into an acceptance criterion is not adding

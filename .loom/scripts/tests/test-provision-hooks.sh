@@ -35,6 +35,10 @@
 #     path, so a PreToolUse guard denies naming the missing target instead of
 #     allowing silently; the prior launcher form is upgraded in place like the
 #     bare forms, and inline rung 3 passes LOOM_PROJECT_ROOT
+#   - #16817: the launcher reads a dangling `.loom/hooks` symlink's target with
+#     `readlink -n`, so it is reported byte for byte under macOS readlink(1)
+#     too (which appends no newline to a target already ending in one); the
+#     #16677 launcher form is upgraded in place like the earlier generations
 #
 # Sandboxed $HOME per case via mktemp -d, matching test-provision-skills.sh.
 #
@@ -1424,6 +1428,74 @@ ensure_project_hook_wiring "$R33_ED" >/dev/null 2>&1
 assert_eq "$(jq -r '.hooks.PreToolUse[0].hooks[0].command' "$R33_ED/.claude/settings.json")" \
     "$EDITED33" "a one-byte edit of the #16394 launcher is left untouched"
 rm -rf "$R33_PARENT"
+
+# ── Test 35 (#16817): readlink -n in the launcher; #16677 entries upgrade in place ──
+echo "Test 35: installer-generated commands report a dangling link's target byte for byte under macOS readlink(1), which appends no newline to a target already ending in one; the #16677 launcher entries upgrade in place (#16817)"
+# shellcheck source=defaults/scripts/tests/lib/macos-readlink.sh
+source "$REPO_ROOT/defaults/scripts/tests/lib/macos-readlink.sh"
+R35_PARENT=$(mktemp -d); R35="$R35_PARENT/consumer"
+make_transition_repo "$R35"
+MACOS_READLINK="$R35_PARENT/macos-readlink.bash"
+macos_readlink_env "$MACOS_READLINK"
+printf '{}\n' > "$R35/.claude/settings.json"
+for n in guard-destructive.sh guard-loom-workflow.sh guard-worktree-paths.sh; do
+    read -r e35 m35 <<<"$(row_of "$n")"
+    jq --arg e "$e35" --arg m "$m35" --arg c "$(_phook_prior_16677_project_cmd "$e35" "$n")" '
+        .hooks[$e] = ((.hooks[$e] // [])
+            + (if any((.hooks[$e] // [])[]; .matcher == $m) then [] else [{matcher:$m, hooks:[]}] end)
+            | map(if .matcher == $m then .hooks += [{type:"command", command:$c}] else . end))' \
+        "$R35/.claude/settings.json" > "$R35/.claude/settings.json.tmp" && mv "$R35/.claude/settings.json.tmp" "$R35/.claude/settings.json"
+done
+S35="$R35/.claude/settings.json"
+assert_eq "$(jq -r '[.hooks.PreToolUse[]?.hooks[]?.command] | length' "$S35")" "3" "Test 35 precondition: all 3 #16677 entries seeded before upgrade"
+ensure_project_hook_wiring "$R35" >/dev/null 2>&1
+for n in guard-destructive.sh guard-loom-workflow.sh guard-worktree-paths.sh; do
+    read -r e35 m35 <<<"$(row_of "$n")"
+    assert_eq "$(jq -r --arg e "$e35" --arg m "$m35" --arg n ".loom/hooks/$n" \
+        '[.hooks[$e][]? | select(.matcher == $m) | .hooks[]? | .command | select(contains($n))] | join("\n")' "$S35")" \
+        "$(_phook_project_cmd "$e35" "$n")" "Test 35: $n upgraded in place from the #16677 form (no duplicate)"
+done
+rm -rf "$R35/.loom/hooks"
+TARGET35=$'/nonexistent/loom/ctrl\nline\ttab\rcr\x08bs\x0cff\x01soh\x1besc\x1fus"q\\s\n'
+ln -s "$TARGET35" "$R35/.loom/hooks"
+HOME35="$R35_PARENT/empty/home"; LOOM35="$R35_PARENT/empty/loom"
+mkdir -p "$HOME35" "$LOOM35"
+# run35 <command> [VAR=VALUE...] -> the reason in the deny document the command prints
+run35() {
+    local cmd="$1" out reason; shift
+    out="$( cd "$R35" && env -u LOOM_PROJECT_ROOT -u LOOM_GUARD_WIRING_FAILOPEN HOME="$HOME35" LOOM_HOME="$LOOM35" \
+        CLAUDE_PROJECT_DIR="$R35" "$@" bash -c "$cmd" </dev/null 2>/dev/null )" || out=""
+    reason="$(printf '%s' "$out" | jq -j '.hookSpecificOutput.permissionDecisionReason' 2>/dev/null; printf .)"
+    printf '%s' "${reason%.}"
+}
+# The shim is live and the upgrade is load-bearing: the #16677 launcher — a
+# plain `readlink`, then a strip of "the tool's" newline — loses the target's
+# last byte under macOS readlink(1), which is the defect #16817 closes.
+prior35="$(_phook_prior_16677_project_cmd PreToolUse guard-destructive.sh)"
+assert_eq "$(env BASH_ENV="$MACOS_READLINK" bash -c 'declare -F readlink')" "readlink" \
+    "Test 35 control: every non-interactive bash sources the macOS readlink shim"
+assert_contains "$(run35 "$prior35" BASH_ENV="$MACOS_READLINK")" "missing: ${TARGET35%$'\n'} -- restore" \
+    "Test 35 control: under macOS readlink the #16677 launcher drops the target's last byte (the defect #16817 closes)"
+for mode in host macOS; do
+    shim=()
+    [[ "$mode" == macOS ]] && shim=(BASH_ENV="$MACOS_READLINK")
+    for n in guard-destructive.sh guard-loom-workflow.sh guard-worktree-paths.sh; do
+        CMD35="$(jq -r --arg n ".loom/hooks/$n" \
+            '[.hooks.PreToolUse[]? | .hooks[]? | .command | select(contains($n)) | select(contains("defaults/hooks/") | not)][0]' "$S35")"
+        OUT35="$( cd "$R35" && env -u LOOM_PROJECT_ROOT -u LOOM_GUARD_WIRING_FAILOPEN HOME="$HOME35" LOOM_HOME="$LOOM35" \
+            CLAUDE_PROJECT_DIR="$R35" ${shim[@]+"${shim[@]}"} bash -c "$CMD35" </dev/null 2>"$R35_PARENT/err" )"
+        REASON35="$(printf '%s' "$OUT35" | jq -j '.hookSpecificOutput.permissionDecisionReason' 2>/dev/null; printf .)"
+        REASON35="${REASON35%.}"
+        if printf '%s' "$OUT35" | jq -e '.hookSpecificOutput.permissionDecision == "deny"' >/dev/null 2>&1 \
+            && [[ "$REASON35" == *"DANGLING SYMLINK whose target is missing: $TARGET35"* ]] \
+            && [[ "$(cat "$R35_PARENT/err")" == *"missing: $TARGET35"* ]]; then
+            pass "Test 35: $n emits valid JSON preserving control-char target verbatim ($mode readlink)"
+        else
+            fail "Test 35: $n emits valid JSON preserving control-char target verbatim ($mode readlink) ($OUT35)"
+        fi
+    done
+done
+rm -rf "$R35_PARENT"
 
 echo ""
 echo "======================================"

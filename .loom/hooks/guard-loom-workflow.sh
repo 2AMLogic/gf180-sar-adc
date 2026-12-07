@@ -1923,12 +1923,24 @@ fi
 # 1, BLOCKED [cargo-shared-target]) when a worktree build with no explicit
 # target dir falls through to a shared build.target-dir (#10646; deny, not ask,
 # #11625: an ask is unanswerable headless and its reason never reaches the model).
+#
+# Session-owned scratch (#16718): the session id on THIS hook's stdin — the one
+# identity channel the model cannot write, and the one the rm-scope carve-out
+# in guard-destructive-generic.sh already trusts (#8460) — is forwarded as
+# LOOM_GUARD_SESSION_ID so the guard can admit a build into the session's own
+# `<scratch-root>/<session-id>` (created by `loom-daemon scratch dir`, proven
+# by its ownership marker). As ENV, not a flag: a daemon too old to read it
+# ignores an unknown variable, where an unknown flag is a clap exit 2 that the
+# block below treats as allow — the whole rule would go inert for the
+# hook/daemon version skew. Always set, empty when absent, so an ambient value
+# can never stand in for stdin.
 # =============================================================================
 
 # requires-daemon: cargo-target-dir optional   #11582 — `guard`; a daemon without the verb exits 2, which this block treats as allow (rule inert).
 if [[ "$GH_PR_MERGE_SCAN_TEXT" == *cargo* || "$GH_PR_MERGE_SCAN_TEXT" == *CARGO_TARGET_DIR* ]]; then
+    CTD_SESSION_ID=$(echo "$INPUT" | jq -r '.session_id // empty' 2>/dev/null) || CTD_SESSION_ID=""
     CTD_RC=0
-    CTD_OUT=$("${LOOM_DAEMON_SELF_BIN:-loom-daemon}" cargo-target-dir guard --cwd "${CWD:-.}" --for-command "$GH_PR_MERGE_SCAN_TEXT" 2>/dev/null) || CTD_RC=$?
+    CTD_OUT=$(LOOM_GUARD_SESSION_ID="$CTD_SESSION_ID" "${LOOM_DAEMON_SELF_BIN:-loom-daemon}" cargo-target-dir guard --cwd "${CWD:-.}" --for-command "$GH_PR_MERGE_SCAN_TEXT" 2>/dev/null) || CTD_RC=$?
     if [[ "$CTD_RC" -eq 1 && "$CTD_OUT" == "BLOCKED [cargo-target-dir]"* ]]; then
         deny "$CTD_OUT" "loom:cargo-target-dir"
     elif [[ "$CTD_RC" -eq 1 && "$CTD_OUT" == "BLOCKED [cargo-shared-target]"* ]]; then

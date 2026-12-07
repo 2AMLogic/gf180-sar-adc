@@ -7,8 +7,8 @@
 # Dependencies checklists are deliberately NOT swept), wrapped-bullet joining,
 # "a checked box is not evidence", the `loom:ac-verified` marker's anchoring and
 # abbreviation-tolerant SHA comparison, the #4840-style prose-quoting false-
-# positive guard, and the bare-word false-positive discipline the vocabulary is
-# built around.
+# positive guard, the bare-word false-positive discipline the vocabulary is
+# built around, and the whole-item `out-of-band: none` declaration exemption.
 #
 # Hermetic: drives the script purely through --body-file / --evidence-file, so
 # no forge, network, or token is touched.
@@ -375,7 +375,7 @@ assert_eq "" "$CAP_OUT" "row 1 reports nothing (the Test Plan below it is not sw
 run_classify "## Acceptance Criteria
 
 - [ ] Out-of-band: none; all criteria are CI-checkable."
-assert_eq "0" "$CAP_RC" "row 2 (bare declaration) exits 0"
+assert_eq "0" "$CAP_RC" "row 2 (the declaration alone in the list) exits 0"
 assert_eq "" "$CAP_OUT" "row 2 prints nothing"
 run_classify "## Acceptance Criteria
 
@@ -445,8 +445,18 @@ run_classify "## Acceptance Criteria
 assert_eq "12" "$CAP_RC" "declaration plus a real instruction in the SAME item still exits 12"
 run_classify "## Acceptance Criteria
 
-- [ ] Out-of-band: none"
-assert_eq "12" "$CAP_RC" "a bare 'out-of-band: none' without the full declaration still exits 12"
+- [ ] Out-of-band: none yet"
+assert_eq "12" "$CAP_RC" "a bare declaration with a qualifier still exits 12"
+assert_contains "out-of-band" "$CAP_OUT" "the qualified near-declaration still reports its group-4 phrase"
+run_classify "## Acceptance Criteria
+
+- [ ] out of band: none"
+assert_eq "12" "$CAP_RC" "the spaced sibling of the bare declaration still exits 12"
+assert_contains "out of band" "$CAP_OUT" "the spaced sibling reports its group-4 phrase"
+run_classify "## Acceptance Criteria
+
+- [ ] Out-of-band: none (all criteria are CI-checkable)"
+assert_eq "12" "$CAP_RC" "a parenthesised clause after the bare declaration still exits 12"
 run_classify "## Acceptance Criteria
 
 - [ ] Out-of-band: none; some criteria are CI-checkable"
@@ -456,8 +466,79 @@ run_classify "## Acceptance Criteria
 - [ ] Out-of-band: noneall criteria are CI-checkable"
 assert_eq "12" "$CAP_RC" "no separator between 'none' and 'all' is not the declaration"
 _NONE_RE="${OUT_OF_BAND_NONE_RE:-}"
-assert_eq '^' "${_NONE_RE:0:1}" "the exemption regex is anchored at start (whole-item)"
-assert_eq '$' "${_NONE_RE: -1}" "the exemption regex is anchored at end (whole-item)"
+assert_eq '^' "${_NONE_RE:0:1}" "the clause-form exemption regex is anchored at start (whole-item)"
+assert_eq '$' "${_NONE_RE: -1}" "the clause-form exemption regex is anchored at end (whole-item)"
+_NONE_BARE_RE="${OUT_OF_BAND_NONE_BARE_RE:-}"
+assert_eq '^' "${_NONE_BARE_RE:0:1}" "the bare-form exemption regex is anchored at start (whole-item)"
+assert_eq '$' "${_NONE_BARE_RE: -1}" "the bare-form exemption regex is anchored at end (whole-item)"
+
+# -------- Test 27: the bare `out-of-band: none` declaration (#16871) --------
+echo "Test 27: a whole-item bare 'out-of-band: none' declaration is not out-of-band"
+# Both forms that held merged klayout-tools issues clear with no evidence at
+# all: the bare declaration, and the declaration with its CI-checkable clause.
+run_classify "## Acceptance Criteria
+
+- [ ] Out-of-band: none"
+assert_eq "0" "$CAP_RC" "the bare declaration exits 0 (CLEAR) with empty evidence"
+assert_eq "" "$CAP_OUT" "the bare declaration prints nothing"
+run_classify "## Acceptance Criteria
+
+- [ ] Out-of-band: none; all criteria are CI-checkable"
+assert_eq "0" "$CAP_RC" "the declaration with its CI-checkable clause exits 0 with empty evidence"
+assert_eq "" "$CAP_OUT" "the declaration with its CI-checkable clause prints nothing"
+# The AC section of klayout-tools #9102 as curated (abridged): an h3 heading
+# in lower case, real CI-checkable bullets, the declaration last.
+run_classify "### Acceptance criteria
+
+- [ ] \`erc_ties_checked_by_assertion\` returns only identities that start with \`erc.missing_tie:\`, in their original order. Non-string entries are still dropped.
+- [ ] Item 11's verdict and every other \`power_delivery\` key are unchanged. A run with no substrate assertion produces byte-identical JSON.
+- [ ] Out-of-band: none; all criteria are CI-checkable.
+
+### Affected Files
+
+- \`src/klayout_tools/signoff_power_delivery_substrate.py\`"
+assert_eq "0" "$CAP_RC" "the klayout-tools #9102 shape clears"
+assert_eq "" "$CAP_OUT" "the klayout-tools #9102 shape reports nothing"
+# The bare form reaches the regex through the same normalization as the
+# clause form: checkbox state, wrapping, emphasis, case, spacing after the
+# colon, and one trailing separator.
+run_classify "## Acceptance Criteria
+
+- [x] Out-of-band: none."
+assert_eq "0" "$CAP_RC" "bare declaration in a checked box with a trailing '.' is exempt"
+run_classify "## Acceptance Criteria
+
+- [ ] the docs table is updated
+- [ ] Out-of-band: none;"
+assert_eq "0" "$CAP_RC" "bare declaration with a trailing ';' beside a CI-checkable bullet is exempt"
+run_classify "## Acceptance Criteria
+
+- [ ] **Out-of-band: none**"
+assert_eq "0" "$CAP_RC" "bold-wrapped bare declaration is exempt"
+run_classify "## Acceptance Criteria
+
+- [ ] Out-of-band:
+      none"
+assert_eq "0" "$CAP_RC" "bare declaration wrapped across two lines is exempt"
+run_classify "## Acceptance Criteria
+
+- [ ] out-of-band:none"
+assert_eq "0" "$CAP_RC" "bare declaration with no space after the colon is exempt"
+run_classify "## Acceptance Criteria
+
+- [ ] OUT-OF-BAND: NONE"
+assert_eq "0" "$CAP_RC" "upper-cased bare declaration is exempt"
+# A mixed checklist still holds on its real verification step, and the report
+# quotes only that step.
+run_classify "## Acceptance Criteria
+
+- [ ] the classifier exempts the bare declaration (unit test)
+- [ ] Out-of-band: none
+- [ ] Confirm delivery on the next scheduled run."
+assert_eq "12" "$CAP_RC" "a bare declaration beside a scheduled-run bullet still exits 12"
+assert_contains "Confirm delivery on the next scheduled run" "$CAP_OUT" "the mixed checklist reports the scheduled-run bullet"
+assert_not_contains "Out-of-band" "$CAP_OUT" "the mixed checklist does not quote the declaration"
+assert_eq "1" "$(printf '%s\n' "$CAP_OUT" | grep -c .)" "the mixed checklist reports exactly one criterion"
 
 # -------- Summary --------
 echo ""

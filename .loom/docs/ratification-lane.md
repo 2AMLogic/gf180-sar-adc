@@ -86,9 +86,12 @@ them. Selection also honors `champion.ratificationPaths` / `ratificationPhrases`
    parses as that key's review (below) the daemon posts one comment. A key
    that failed closed, whose session did not succeed, or whose output carries
    no verdict posts nothing and the reason is logged; the other key is
-   unaffected. A withheld key posts no marker, so it is still missing on a
-   later tick; whether it is dispatched again at the same head is the
-   attempt bound's decision, below.
+   unaffected. Right before a key's comment goes out the daemon reads the
+   PR's trusted comments once more, and a marker for that key already at the
+   head keeps this review off the PR
+   ([below](#duplicate-mints-16859)). A withheld key posts no marker, so it
+   is still missing on a later tick; whether it is dispatched again at the
+   same head is the attempt bound's decision, below.
 
 ### What a tick reads (#15864)
 
@@ -185,7 +188,10 @@ listing selects nothing and forgets nothing, a shed file list or comment
 history counts the PR unread and settles nothing, a shed head content leaves
 its file unread, a shed pin's commit or instruction file fails that key
 closed as a pin failure (no session, not counted against the attempt cap),
-and a shed visibility check is treated as public. The next tick reads again.
+a shed visibility check is treated as public, and a shed re-read right
+before a marker is posted withholds that key as `post_failed`
+([below](#duplicate-mints-16859)), never minting on an unread history. The
+next tick reads again.
 `ratification-lane status` reads the same endpoints as **Gate**: it is a
 report an operator acts on, not a pass, and takes any usable reader.
 
@@ -236,8 +242,9 @@ dispatch, and posts nothing to the PR.
     and `wait-failed`, or a launch-refusal class such as
     `preflight-no-cli-start`), or one the role timeout stopped on a saturated
     host: that key, for the repo;
-  - a marker post the forge refused (`post_failed`): that PR, head and key
-    only.
+  - a marker post the forge refused (`post_failed`), or the re-read of the
+    comments right before it that failed or was shed (#16859): that PR, head
+    and key only.
 
   A version roll stopping a session is neither counted nor backed off.
 - `ratification-lane status` prints each key's counted attempts and, when
@@ -268,11 +275,51 @@ file list or candidate file. An unreadable list never authorizes a rerun — tre
 "no markers" would duplicate completed keys. A successfully read empty list
 selects both keys as missing.
 
+The same rule covers the read right before a post (#16859): a comment
+listing that fails or is shed there withholds that key as `post_failed`
+instead of letting it mint on a history it did not read.
+
+### Duplicate mints (#16859)
+
+Selection reads the comments, then a key's session runs for minutes, then
+the marker is posted — and every host that manages a repo runs the lane over
+it. Two writers could each see a key missing at one head and each post a
+marker for it, and since `ratify-key.sh release` reads the latest marker, a
+verdict that differed between the two turned on which posted last.
+
+The lane now **re-checks right before it posts**. Immediately before a key's
+continuation comments and marker go out it reads the PR's trusted comments
+again — the same conditional reader, booked as `ratification.pr_comments`,
+and the same eligibility rule as selection: trusted author, this head, this
+PR's `block=`. The outcome for the key is one of:
+
+- **Still missing.** The review is posted as before.
+- **Already marked at the head.** Another host's or tick's mint, or a
+  hand-run apply, landed while the session ran. Nothing is posted: the key
+  is counted `superseded` on the tick ([below](#tick-outcome-counts)) and on
+  its [`ratification_lane.key` span](#per-key-spans-16859). No attempt is
+  counted and no backoff starts, because the key is complete at the head.
+- **The re-read failed or was shed.** The post is withheld as `post_failed`:
+  a backoff for that PR, head and key, never a counted attempt. The lane
+  does not mint on a history it did not read.
+
+**This narrows duplicate mints; it does not eliminate them.** The re-check
+closes the window that a session opens — the minutes between selection's
+read and the post — but two writers that both re-read in the same instant,
+before either posts, can still both post. The attempt ledger and the
+backoffs are per host, and the forge has no compare-and-set for a comment, so
+no cross-host atomicity is claimed. A marker that still lands twice reads as
+it always did in `ratification-lane status` (one effective, the other
+`superseded`), and the wasted seat is countable as
+`loom.ratification.outcome=superseded`. If that count stays material once
+the re-check is deployed, the next step is a cross-host lease on
+`(repo, PR, head, key)`, not another read.
+
 ## Tick outcome counts
 
 The existing `ratification_lane.tick` span reports one final outcome per
 attempted key. Each entry below is a count at
-`loom.ratification.<ee|market>.<outcome>`. All sixteen fields are present,
+`loom.ratification.<ee|market>.<outcome>`. All eighteen fields are present,
 including zeroes. Review content and diagnostic details stay off the span.
 
 | Outcome | When it is counted |
@@ -283,11 +330,13 @@ including zeroes. Review content and diagnostic details stay off the span.
 | `output_missing` | The invocation succeeded without captured output. |
 | `verdict_invalid` | The captured output did not parse as a review for that key. |
 | `verdict_placeholder` | The review's heading or verdict line is still the instruction template's placeholder (`<…>` or a `a \| b` list): the template was copied, not filled. |
-| `post_failed` | The review parsed and the forge did not accept one of its comments (a continuation or the marker). |
+| `post_failed` | The review parsed and the forge did not accept one of its comments (a continuation or the marker), or the re-read of the comments right before posting failed or was shed. |
 | `verdict_too_long` | The review needs more than 10 parts of 4000 characters ([below](#marker-format)): it is withheld whole, logged in full, and nothing is posted. |
+| `superseded` | The review parsed, but a trusted marker for the key was already at the head when the lane re-read right before posting: nothing was posted ([Duplicate mints](#duplicate-mints-16859)). |
 
-The two `posted` fields sum to `loom.ratification.posted`. The other
-fourteen sum to `loom.ratification.withheld`. A trusted marker for the current
+The two `posted` fields sum to `loom.ratification.posted`, the two
+`superseded` fields to `loom.ratification.superseded`, and the other
+fourteen to `loom.ratification.withheld`. A trusted marker for the current
 head skips that key, and a PR whose file list, candidate file or comment
 history is unreadable counts once in `loom.ratification.unreadable`. Neither
 case adds a key outcome.
@@ -326,9 +375,10 @@ WITH
   ['ee', 'market'] AS review_keys,
   ['posted', 'pre_launch_failed', 'invocation_failed', 'output_missing',
    'verdict_invalid', 'verdict_placeholder', 'post_failed',
-   'verdict_too_long'] AS outcomes,
+   'verdict_too_long', 'superseded'] AS outcomes,
   arrayConcat(
-    ['loom.ratification.posted', 'loom.ratification.withheld'],
+    ['loom.ratification.posted', 'loom.ratification.withheld',
+     'loom.ratification.superseded'],
     arrayFlatten(arrayMap(k -> arrayMap(o -> concat('loom.ratification.', k, '.', o),
                                         outcomes), review_keys)),
     ['loom.ratification.capped', 'loom.ratification.deferred',
@@ -351,13 +401,71 @@ WITH
   )
 SELECT count() AS ticks,
        countIf(NOT complete) AS incomplete_ticks,
-       countIf(complete AND (n[1] != n[3] + n[10]
-         OR n[2] != arraySum(arraySlice(n, 3, 14)) - n[3] - n[10])) AS unreconciled_ticks,
+       countIf(complete AND (n[1] != n[4] + n[13]
+         OR n[3] != n[12] + n[21]
+         OR n[2] != arraySum(arraySlice(n, 4, 18)) - n[4] - n[13] - n[12] - n[21])) AS unreconciled_ticks,
        mapFromArrays(fields,
          arrayResize(sumForEach(arrayMap(x -> if(complete, x, toUInt64(0)), n)),
                      length(fields), toUInt64(0))) AS totals
 FROM decoded;
 ```
+
+The reconciliation reads the fields in `fields` order (ClickHouse arrays are
+1-based): `n[1]` is `posted`, `n[2]` `withheld`, `n[3]` `superseded`; each
+key's block is nine fields, `posted` at `n[4]` (ee) and `n[13]` (market),
+`superseded` at `n[12]` and `n[21]`, so the fourteen withheld columns are
+`n[4]..n[21]` less those four.
+
+### Per-key spans (#16859)
+
+The tick span carries counts only, so it could never say **which** PR was
+minted, capped or withheld. Every decision a pass makes for a key of a PR is
+therefore also one `ratification_lane.key` span: an instant, its own root,
+through the ops sink, carrying
+
+| Attribute | Value |
+|---|---|
+| `loom.repo` | the repo under review, `owner/name` |
+| `loom.pr_number` | the PR |
+| `loom.head_sha` | the head the key was decided at, lowercase |
+| `loom.ratification.key` | `ee` or `market` |
+| `loom.ratification.outcome` | the key's outcome token |
+
+The outcome is `posted`, `superseded`, or a withheld class
+(`pre_launch_failed`, `invocation_failed`, `output_missing`,
+`verdict_invalid`, `verdict_placeholder`, `post_failed`,
+`verdict_too_long`) for a key the pass attempted, and `capped` or `deferred`
+for a missing key it did not dispatch. The host is the resource attributes
+the ops sink stamps on every envelope. Review text, reasons and marker
+bodies never reach the span. The trace and span IDs are derived from the six
+inputs ([`trace-identity.md`](trace-identity.md)), and the two keys are
+registered in the daemon's export allowlist and in the gateway collector's
+span `keep_keys` (both contract-tested), so they reach the store.
+
+One span per key outcome per tick means a held PR with a capped key emits
+one `capped` span per tick, per host, until the cap releases; that is the
+record of which PRs a cap is holding. To see whether duplicates survive the
+[re-check](#duplicate-mints-16859), group by head:
+
+```sql
+SELECT attributes_string['loom.repo'] AS repo,
+       attributes_string['loom.pr_number'] AS pr,
+       attributes_string['loom.head_sha'] AS head,
+       attributes_string['loom.ratification.key'] AS key,
+       countIf(attributes_string['loom.ratification.outcome'] = 'posted') AS posted,
+       countIf(attributes_string['loom.ratification.outcome'] = 'superseded') AS superseded
+FROM signoz_traces.signoz_index_v3
+WHERE name = 'ratification_lane.key'
+  AND attributes_string['loom.daemon.revision'] = '<deployed-sha>'
+  AND timestamp >= now() - INTERVAL 1 DAY
+GROUP BY repo, pr, head, key
+HAVING posted > 1 OR superseded > 0
+ORDER BY posted DESC, superseded DESC
+```
+
+A row with `posted > 1` is a duplicate mint that slipped through the
+re-read window: two markers at one head. A row with `posted = 1` and
+`superseded > 0` is the re-check working: one marker, one wasted seat.
 
 ## Marker format
 

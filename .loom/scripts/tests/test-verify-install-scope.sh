@@ -961,6 +961,38 @@ assert_eq "0" "$(has_managed_link_ancestor ./.loom/docs/build-gate.md && echo 0 
 echo ""
 
 # ---------------------------------------------------------------------------
+# Case 9: a findings array too large for one execve argument still reaches
+# the JSON report (issue #16903). Linux caps a single argv string at 128 KiB
+# (MAX_ARG_STRLEN, 32 x 4 KiB pages), and `verify --json` handed each array to
+# jq as `--argjson`: a report past that cap died with "Argument list too
+# long", exit 126 and nothing on stdout, so a caller lost the paths it needed.
+# 192 missing paths of about 719 characters put the missing array past the cap.
+# ---------------------------------------------------------------------------
+echo "Case 9: large JSON drift report retains every missing path"
+REPO=$(allocate_fixture loom-vlarge-report) || exit 1
+mkdir -p "$REPO/.loom" || exit 1
+( cd "$REPO" && git init -q . ) || exit 1
+jq -n '{
+    version: 2, file_count: 192,
+    files: (reduce range(192) as $i ({};
+        .[".loom/docs/" + ("directory/" * 78) + ($i | tostring) + ".md"] =
+            {sha256: ("a" * 64), size: 3}))
+}' >"$REPO/.loom/manifest.json" || exit 1
+( cd "$REPO" && bash "$VERIFY_SCRIPT" verify --json ) >"$REPO/report.json" 2>"$REPO/stderr.txt"
+assert_eq "1" "$?" "Case 9: large JSON report exits with drift (was 126)"
+assert_not_contains "$(cat "$REPO/stderr.txt")" "Argument list too long" "Case 9: no argument-limit diagnostic on stderr"
+MISSING_BYTES=$(jq '.missing' "$REPO/report.json" 2>/dev/null | wc -c | tr -d '[:space:]') || MISSING_BYTES=0
+[[ "${MISSING_BYTES:-0}" -gt 131072 ]] && MISSING_SIZE="oversize" || MISSING_SIZE="undersize"
+assert_eq "oversize" "$MISSING_SIZE" "Case 9: fixture premise -- the missing array alone exceeds the 128 KiB per-argument cap (${MISSING_BYTES:-0} bytes)"
+jq -se --slurpfile manifest "$REPO/.loom/manifest.json" '
+    length == 1 and (.[0] | .status == "drift" and .total_tracked == 192 and
+    ([.missing[].path] | sort) == ($manifest[0].files | keys))
+' "$REPO/report.json" >/dev/null
+assert_eq "0" "$?" "Case 9: JSON report lists every missing manifest path"
+rm -rf "$REPO"
+echo ""
+
+# ---------------------------------------------------------------------------
 # Summary
 # ---------------------------------------------------------------------------
 echo "==============================="

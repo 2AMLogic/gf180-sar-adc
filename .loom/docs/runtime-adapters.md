@@ -645,12 +645,14 @@ refuses because it cannot establish which worker selected a pool account.
     still belongs to the attended role tick). Whether an explicitly requested
     variant (`--model gemini-4-neon-high`) is reported as requested in
     `init.model` was not run.
-  - **Pricing gap for the live step**: the rate card aliases `gemini-4-neon`
-    exactly, so a row published under a resolved `gemini-4-neon-medium` is
-    unpriced (and warned about) until the effort ids are aliased onto that
-    row (#16165); a row under the bare alias matches. Whether effort
-    variants share the `gemini-4-neon` rate is a vendor-page check, not made
-    here.
+  - **Pricing of the effort variant**: the rate card aliases `gemini-4-neon`
+    exactly and, since #16165, its `-low/-medium/-high/-xhigh` spellings too
+    (bare and `google/`-qualified) onto that one row: Google lists them as
+    the `thinking_level` values of the single `gemini-4-neon` SKU, whose
+    Standard price is one set ($3 / $0.15 / $15 per MTok, read 2026-12-01).
+    A resolved `gemini-4-neon-medium` is therefore priced at the neon rate;
+    a name the card does not list (`gemini-4-neon-medium-lite`) stays
+    unpriced (and warned about).
 - **Live verification status** (#15059, 2026-11-26; #15474, 2026-11-27): the
   key-less half (version, the `--settings` argument, the updater control) is
   verified on `1.5.18` without a model call. The pooled half is verified on

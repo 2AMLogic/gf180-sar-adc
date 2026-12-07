@@ -456,7 +456,7 @@ If the change adds work to a build, [measure at production scale](builder-pr.md#
 
 | File | Load when |
 |---|---|
-| [`cargo-target-isolation.md`](cargo-target-isolation.md) | Any cargo build: use exported `CARGO_TARGET_DIR` or `<worktree>/target`; never `/tmp`, `~`, `.loom/target-*` (#8370). |
+| [`cargo-target-isolation.md`](cargo-target-isolation.md) | Any cargo build: use exported `CARGO_TARGET_DIR` or `<worktree>/target`; never `/tmp`, `~`, `.loom/target-*` (#8370). A build or scratch dir that must live outside the repo comes from `loom-daemon scratch dir <name>`, and you `rm -rf` its printed path once your build has exited (#16718). |
 
 Read existing conventions before editing. For a changed contract, find the fixtures, differential oracles and expectations that exercise it and run the affected tests.
 

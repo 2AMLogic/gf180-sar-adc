@@ -506,6 +506,11 @@
 #       FILES above; or one or more files WOULD be blocked by the
 #       local-divergence protection, #7864).
 #       Lets callers (e.g. the #3770 warning) use --dry-run as a cheap check.
+#       Also, in a linked consumer (#16399; dry run or not): the host channel's
+#       layout_version differs from the consumer's, a recorded link is not a
+#       symlink into that channel, or the channel is not on this host. Nothing
+#       was written; re-link the consumer. When the layouts agree the run
+#       prints `linked: nothing to refresh` and exits 0.
 #   3 - Applied, but one or more files were HELD BACK by the local-divergence
 #       protection (#7864) and --force was not given (#14434). Everything else
 #       synced; install-metadata.json records the held paths under
@@ -695,6 +700,72 @@ fi
 if [[ -z "$REPO_ROOT" || ! -d "$REPO_ROOT/.loom" ]]; then
     err "Could not resolve the installed repo root (no .loom/ found)."
     exit 1
+fi
+
+# ---------- linked install mode (L7, #16399) ----------
+#
+# A linked consumer holds no payload of its own: every managed directory is a
+# symlink into the host install's channel, and its .loom/install-metadata.json
+# says so with "mode": "linked" (docs/design/linked-install-mode.md). Nothing
+# here could refresh it: the #16390 guards below would only skip the linked
+# directories, and the single-file surfaces would come back as copies beside
+# the links. So the run ends here, before anything is written:
+#   * the consumer's layout_version equals the host channel's, and every link
+#     is a symlink into that channel -> `linked: nothing to refresh`, exit 0;
+#   * otherwise -> what differs, exit 2, and the operator re-links.
+# grep and sed only: this gate must work on a host with neither jq nor python3.
+LINKED_METADATA="$REPO_ROOT/.loom/install-metadata.json"
+if [[ -f "$LINKED_METADATA" ]] \
+    && grep -Eq '^[[:space:]]*"mode"[[:space:]]*:[[:space:]]*"linked"' "$LINKED_METADATA"; then
+    # _linked_field <name>: one top-level scalar of the marker, as written.
+    _linked_field() {
+        sed -nE "s/^[[:space:]]*\"$1\"[[:space:]]*:[[:space:]]*(\"([^\"]*)\"|([0-9]+))[[:space:]]*,?[[:space:]]*\$/\2\3/p" \
+            "$LINKED_METADATA" | head -n1
+    }
+    # _linked_links: the marker's "links" array, one repo-relative path per line.
+    _linked_links() {
+        sed -n '/^[[:space:]]*"links"[[:space:]]*:/,/^[[:space:]]*\]/p' "$LINKED_METADATA" \
+            | grep -oE '"[^"]+"' | tail -n +2 | tr -d '"'
+    }
+    _lk_root="$(_linked_field link_root)"
+    _lk_channel="$(_linked_field channel)"
+    _lk_layout="$(_linked_field layout_version)"
+    _lk_host_dir="${_lk_root%/}/loom/$_lk_channel"
+    _lk_host_layout=""
+    [[ -r "$_lk_host_dir/layout_version" ]] && _lk_host_layout="$(tr -dc '0-9' < "$_lk_host_dir/layout_version")"
+    _lk_problems=()
+    if [[ -z "$_lk_root" || -z "$_lk_channel" || -z "$_lk_layout" ]]; then
+        _lk_problems+=("the marker does not record link_root, channel and layout_version")
+    elif [[ -z "$_lk_host_layout" ]]; then
+        _lk_problems+=("host channel $_lk_host_dir is not on this host (its layout_version cannot be read)")
+    elif [[ "$_lk_host_layout" != "$_lk_layout" ]]; then
+        _lk_problems+=("this consumer is layout_version $_lk_layout; host channel $_lk_channel serves layout_version $_lk_host_layout")
+    fi
+    _lk_nlinks=0
+    while IFS= read -r _lk_link; do
+        [[ -n "$_lk_link" ]] || continue
+        _lk_nlinks=$((_lk_nlinks + 1))
+        if [[ ! -L "$REPO_ROOT/$_lk_link" ]]; then
+            _lk_problems+=("$_lk_link is not a symlink")
+        elif [[ "$(readlink "$REPO_ROOT/$_lk_link")" != "$_lk_host_dir/"* ]]; then
+            _lk_problems+=("$_lk_link points at $(readlink "$REPO_ROOT/$_lk_link"), outside $_lk_host_dir")
+        elif [[ ! -d "$REPO_ROOT/$_lk_link" ]]; then
+            _lk_problems+=("$_lk_link is a dangling link: its target is not a directory under $_lk_host_dir")
+        fi
+    done < <(_linked_links)
+    if (( _lk_nlinks == 0 )); then
+        _lk_problems+=("the marker records no links, so nothing proves this consumer is linked to the host")
+    fi
+    if (( ${#_lk_problems[@]} > 0 )); then
+        err "This is a linked consumer and its layout no longer matches this host's install. Nothing was written."
+        for _lk_problem in "${_lk_problems[@]}"; do
+            err "  - $_lk_problem"
+        done
+        err "Re-link it with: install.sh --link (or loom-daemon init --link)"
+        exit 2
+    fi
+    note "linked: nothing to refresh (layout $_lk_layout via $_lk_host_dir)"
+    exit 0
 fi
 
 # ---------- loom-tools / loom-daemon payload identity (#12939) ----------

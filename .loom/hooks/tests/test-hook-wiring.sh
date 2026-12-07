@@ -123,6 +123,54 @@ run_launcher() { run_launcher_at "$1/.loom/hooks/hook-wiring.sh" "$@"; }
 
 field() { printf '%s' "$1" | cut -d'|' -f"$2"; }
 
+# macOS readlink(1) on any runner (#16817): macOS ships `stat` under the
+# name, and it appends the tool's newline only to a target that does not
+# already end in one. Every launcher below that reads a dangling link's target
+# is therefore run twice — with the host's readlink(1) and with this one.
+# shellcheck source=defaults/scripts/tests/lib/macos-readlink.sh
+source "$SCRIPT_DIR/../../scripts/tests/lib/macos-readlink.sh" || exit 1
+MACOS_READLINK="$TMPROOT/macos-readlink.bash"
+macos_readlink_env "$MACOS_READLINK"
+
+# BSD sed(1) takes `-i` with a MANDATORY suffix argument, so `sed -i "s/a/b/" f`
+# reads the script as the suffix and f's NAME as the script: it edits stdin
+# instead and, on an empty stdin, exits 0 having touched nothing. On the macOS
+# runner that silently undid the hook edits below. Defined for the whole suite
+# so a GNU-only in-place edit fails on every runner, with the reason on stderr.
+sed() {
+    if [[ "${1:-}" == -i ]]; then
+        printf 'sed: -i needs its suffix attached (`sed -i.bak`): %s\n' "$*" >&2
+        return 1
+    fi
+    command sed "$@"
+}
+
+# rewrite_hook <file> <ERE> <replacement>
+#
+# In-place substitution through a copy, poured back over <file> so the file
+# keeps its mode: these are executable hooks.
+rewrite_hook() {
+    local file="$1" from="$2" to="$3" copy rc=0
+    copy="$(mktemp)" || return 1
+    sed "s/$from/$to/" "$file" >"$copy" && cat "$copy" >"$file" || rc=$?
+    rm -f "$copy"
+    return "$rc"
+}
+
+# run_launcher_files <workspace> <event> <name> [env assignments...]
+#
+# Runs the launcher FILE inside <workspace> the way run_launcher_at does, but
+# prints "<exit>|<stdout file>|<stderr file>" (both files under $TMPROOT) for
+# read -r / field: a symlink target with embedded newlines cannot ride inside
+# a "|"-joined value.
+run_launcher_files() {
+    local ws="$1" event="$2" name="$3" out err rc=0; shift 3
+    out="$TMPROOT/out.$$"; err="$TMPROOT/err.$$"
+    ( cd "$ws" && env -u LOOM_PROJECT_ROOT -u LOOM_GUARD_WIRING_FAILOPEN HOME="$EMPTY_HOME" LOOM_HOME="$EMPTY_LOOM_HOME" "$@" \
+        bash "$ws/bin/hook-wiring.sh" "$event" "$name" ) </dev/null >"$out" 2>"$err" || rc=$?
+    printf '%s|%s|%s' "$rc" "$out" "$err"
+}
+
 echo "=== hook-wiring.sh ladder (#7761) ==="
 
 # --- rung 1: executable hook runs, stdin passes through --------------------
@@ -232,7 +280,7 @@ assert_not_contains "rung 5b (project tier): the repo's own hook is not a broken
 WS="$(new_workspace ws-project-shadow)"
 install_hook "$WS/.loom/hooks" guard-destructive.sh
 install_hook "$WS/.loom-project/hooks" guard-destructive.sh
-sed -i "s/RAN:/SHADOW:/" "$WS/.loom-project/hooks/guard-destructive.sh"
+rewrite_hook "$WS/.loom-project/hooks/guard-destructive.sh" 'RAN:' 'SHADOW:'
 R="$(run_launcher "$WS" PreToolUse guard-destructive.sh)"
 assert_contains "rung 5b (project tier): a shipped guard still runs from .loom/hooks/" "RAN:guard-destructive.sh" "$(field "$R" 2)"
 assert_not_contains "rung 5b (project tier): a same-named consumer file never shadows a shipped guard" "SHADOW:" "$(field "$R" 2)"
@@ -242,7 +290,7 @@ WS="$(new_workspace ws-project-shadow-machine)"
 MACHINE="$TMPROOT/machine-checkout-shadow"
 install_hook "$MACHINE/defaults/hooks" guard-destructive.sh
 install_hook "$WS/.loom-project/hooks" guard-destructive.sh
-sed -i "s/RAN:/SHADOW:/" "$WS/.loom-project/hooks/guard-destructive.sh"
+rewrite_hook "$WS/.loom-project/hooks/guard-destructive.sh" 'RAN:' 'SHADOW:'
 RC=0
 OUT="$( ( cd "$WS" && env HOME="$EMPTY_HOME" LOOM_HOME="$MACHINE" \
     bash "$WS/.loom/hooks/hook-wiring.sh" PreToolUse guard-destructive.sh ) </dev/null 2>/dev/null )" || RC=$?
@@ -253,7 +301,7 @@ assert_not_contains "rung 5b (project tier): the consumer file did not run" "SHA
 WS="$(new_workspace ws-project-legacy)"
 install_hook "$WS/.loom/hooks" team-greeting.sh
 install_hook "$WS/.loom-project/hooks" team-greeting.sh
-sed -i "s/RAN:/PROJECT:/" "$WS/.loom-project/hooks/team-greeting.sh"
+rewrite_hook "$WS/.loom-project/hooks/team-greeting.sh" 'RAN:' 'PROJECT:'
 R="$(run_launcher "$WS" SessionStart team-greeting.sh)"
 assert_contains "project hook wins over legacy" "PROJECT:team-greeting.sh" "$(field "$R" 2)"
 assert_contains "diagnostic names the shadowed legacy hook" "$WS/.loom/hooks/team-greeting.sh" "$(field "$R" 3)"
@@ -412,29 +460,48 @@ assert_contains "dangling link with special characters: stderr names the target 
 # ...and control characters (newline, tab, CR, backspace, formfeed, SOH, ESC,
 # US, trailing newline) in a dangling symlink target or workspace path (#16677):
 # json_escape must encode all U+0001..U+001F so the deny decision is valid JSON.
+# The trailing newline is what sets the host's readlink(1) apart from macOS's
+# (#16817); the target must come out byte for byte under both.
 CTRL_TARGET=$'/nonexistent/loom/dir\nwith\ttab\rcr\x08bs\x0cff\x01soh\x1besc\x1fus"q\\s\n'
 WS="$TMPROOT/ws-dangling-ctrl"
 mkdir -p "$WS/.loom" "$WS/bin"
 git init -q "$WS"
 cp "$SRC_LAUNCHER" "$WS/bin/hook-wiring.sh"
 ln -s "$CTRL_TARGET" "$WS/.loom/hooks"
-OUT_CTRL="$( cd "$WS" && env -u LOOM_PROJECT_ROOT -u LOOM_GUARD_WIRING_FAILOPEN \
-    HOME="$EMPTY_HOME" LOOM_HOME="$EMPTY_LOOM_HOME" \
-    bash "$WS/bin/hook-wiring.sh" PreToolUse guard-destructive.sh </dev/null 2>"$TMPROOT/ctrl.err" )"
-RC_CTRL=$?
-assert_eq "dangling link with control characters: exits 0" "0" "$RC_CTRL"
-if printf '%s' "$OUT_CTRL" | jq -e '.hookSpecificOutput.permissionDecision == "deny"' >/dev/null 2>&1; then
-    ok "dangling link with control characters: launcher deny is valid JSON"
-else
-    bad "dangling link with control characters: launcher deny is valid JSON" "$OUT_CTRL"
-fi
-REASON_CTRL="$(printf '%s' "$OUT_CTRL" | jq -j '.hookSpecificOutput.permissionDecisionReason' 2>/dev/null; printf .)"
-REASON_CTRL="${REASON_CTRL%.}"
-if [[ "$REASON_CTRL" == *"is a dangling symlink whose target is missing: $CTRL_TARGET"* ]]; then
-    ok "dangling link with control characters: launcher preserves target verbatim in JSON"
-else
-    bad "dangling link with control characters: launcher preserves target verbatim in JSON" "$REASON_CTRL"
-fi
+# The shim is live and carries the real rule, not a no-op: under it the
+# launcher's pre-#16817 read of the target (plain `readlink`, then strip one
+# newline) loses a trailing newline.
+pre_16817_readlink() {
+    local target
+    target="$(readlink "$1" 2>/dev/null; printf .)"
+    target="${target%.}"
+    printf '%s' "${target%$'\n'}"
+}
+assert_eq "macOS readlink shim, control: every non-interactive bash sources it" "readlink" \
+    "$(env BASH_ENV="$MACOS_READLINK" bash -c 'declare -F readlink')"
+GOT="$(env BASH_ENV="$MACOS_READLINK" bash -c "$(declare -f pre_16817_readlink)"'; pre_16817_readlink "$1"; printf .' _ "$WS/.loom/hooks")"
+assert_eq "macOS readlink shim, control: the pre-#16817 read drops the trailing newline under it" "${CTRL_TARGET%$'\n'}." "$GOT"
+for readlink_mode in host macOS; do
+    shim=()
+    [[ "$readlink_mode" == macOS ]] && shim=(BASH_ENV="$MACOS_READLINK")
+    R="$(run_launcher_files "$WS" PreToolUse guard-destructive.sh ${shim[@]+"${shim[@]}"})"
+    OUT_CTRL="$(cat "$(field "$R" 2)")"
+    tag="dangling link with control characters ($readlink_mode readlink)"
+    assert_eq "$tag: exits 0" "0" "$(field "$R" 1)"
+    if printf '%s' "$OUT_CTRL" | jq -e '.hookSpecificOutput.permissionDecision == "deny"' >/dev/null 2>&1; then
+        ok "$tag: launcher deny is valid JSON"
+    else
+        bad "$tag: launcher deny is valid JSON" "$OUT_CTRL"
+    fi
+    REASON_CTRL="$(printf '%s' "$OUT_CTRL" | jq -j '.hookSpecificOutput.permissionDecisionReason' 2>/dev/null; printf .)"
+    REASON_CTRL="${REASON_CTRL%.}"
+    if [[ "$REASON_CTRL" == *"is a dangling symlink whose target is missing: $CTRL_TARGET"* ]]; then
+        ok "$tag: launcher preserves target verbatim in JSON"
+    else
+        bad "$tag: launcher preserves target verbatim in JSON" "$REASON_CTRL"
+    fi
+    assert_contains "$tag: stderr names the target verbatim" "$CTRL_TARGET" "$(cat "$(field "$R" 3)")"
+done
 
 # Rung 6 (missing hook, not dangling) with control characters in LOOM_HOME:
 WS_R6="$TMPROOT/ws-r6-ctrl"
@@ -660,27 +727,35 @@ HOOK
 
     # (j) #16677: control characters in a dangling `.loom/hooks` symlink target
     # must produce valid JSON through every PreToolUse guard entry in settings.json.
+    # Twice (#16817): under the host's readlink(1), and under macOS's, which
+    # appends its newline only to a target that does not already end in one.
     WS_WCTRL="$TMPROOT/ws-wired-dangling-ctrl"
     WCTRL_TARGET=$'/nonexistent/wired\nwith\ttab\rcr\x01soh\x1fus"q\\s\n'
     mkdir -p "$WS_WCTRL/.loom"
     git init -q "$WS_WCTRL"
     ln -s "$WCTRL_TARGET" "$WS_WCTRL/.loom/hooks"
-    while IFS=$'\t' read -r event command; do
-        [[ "$event" == "PreToolUse" ]] || continue
-        name="$(printf '%s' "$command" | grep -o '\.loom/hooks/[A-Za-z0-9._-]*\.sh' | grep -v hook-wiring | head -1 | sed 's|.*/||')"
-        [[ -n "$name" && "$name" != "roll-pause.sh" ]] || continue
-        body="${command#bash -c }"
-        OUT="$( cd "$WS_WCTRL" && env -u LOOM_PROJECT_ROOT -u LOOM_GUARD_WIRING_FAILOPEN HOME="$EMPTY_HOME" LOOM_HOME="$EMPTY_LOOM_HOME" \
-            bash -c "${body:1:${#body}-2}" </dev/null 2>/dev/null )"
-        REASON_WCTRL="$(printf '%s' "$OUT" | jq -j '.hookSpecificOutput.permissionDecisionReason' 2>/dev/null; printf .)"
-        REASON_WCTRL="${REASON_WCTRL%.}"
-        if printf '%s' "$OUT" | jq -e '.hookSpecificOutput.permissionDecision == "deny"' >/dev/null 2>&1 \
-            && [[ "$REASON_WCTRL" == *"DANGLING SYMLINK whose target is missing: $WCTRL_TARGET"* ]]; then
-            ok "$name: dangling link with control chars emits valid JSON preserving target"
-        else
-            bad "$name: dangling link with control chars emits valid JSON preserving target" "$OUT"
-        fi
-    done <<< "$COMMANDS"
+    for readlink_mode in host macOS; do
+        shim=()
+        [[ "$readlink_mode" == macOS ]] && shim=(BASH_ENV="$MACOS_READLINK")
+        while IFS=$'\t' read -r event command; do
+            [[ "$event" == "PreToolUse" ]] || continue
+            name="$(printf '%s' "$command" | grep -o '\.loom/hooks/[A-Za-z0-9._-]*\.sh' | grep -v hook-wiring | head -1 | sed 's|.*/||')"
+            [[ -n "$name" && "$name" != "roll-pause.sh" ]] || continue
+            body="${command#bash -c }"
+            OUT="$( cd "$WS_WCTRL" && env -u LOOM_PROJECT_ROOT -u LOOM_GUARD_WIRING_FAILOPEN HOME="$EMPTY_HOME" LOOM_HOME="$EMPTY_LOOM_HOME" \
+                ${shim[@]+"${shim[@]}"} bash -c "${body:1:${#body}-2}" </dev/null 2>/dev/null )"
+            REASON_WCTRL="$(printf '%s' "$OUT" | jq -j '.hookSpecificOutput.permissionDecisionReason' 2>/dev/null; printf .)"
+            REASON_WCTRL="${REASON_WCTRL%.}"
+            label="$name: dangling link with control chars emits valid JSON preserving target"
+            [[ "$readlink_mode" == macOS ]] && label="$label (macOS readlink)"
+            if printf '%s' "$OUT" | jq -e '.hookSpecificOutput.permissionDecision == "deny"' >/dev/null 2>&1 \
+                && [[ "$REASON_WCTRL" == *"DANGLING SYMLINK whose target is missing: $WCTRL_TARGET"* ]]; then
+                ok "$label"
+            else
+                bad "$label" "$OUT"
+            fi
+        done <<< "$COMMANDS"
+    done
 fi
 
 # ---------------------------------------------------------------------------

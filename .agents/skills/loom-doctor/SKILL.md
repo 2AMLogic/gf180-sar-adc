@@ -1174,7 +1174,7 @@ shellcheck scripts/*.sh # Shell scripts (if applicable)
 
 | File | Load when |
 |---|---|
-| [`cargo-target-isolation.md`](../loom-cargo-target-isolation/SKILL.md) | Any cargo build: use exported `CARGO_TARGET_DIR` or `<worktree>/target`; never `/tmp`, `~`, `.loom/target-*` (#8370). |
+| [`cargo-target-isolation.md`](../loom-cargo-target-isolation/SKILL.md) | Any cargo build: use exported `CARGO_TARGET_DIR` or `<worktree>/target`; never `/tmp`, `~`, `.loom/target-*` (#8370). A build or scratch dir that must live outside the repo comes from `loom-daemon scratch dir <name>`, and you `rm -rf` its printed path once your build has exited (#16718). |
 | [`ci-refusals-reference.md`](../loom-ci-refusals-reference/SKILL.md) | A CI read got 403/429, or a job needs a re-run. |
 | [`orphan-stack-replacement.md`](../loom-orphan-stack-replacement/SKILL.md) | A PR carries `loom:merge-conflict` and a trusted `<!-- loom:orphan-stack flagged … -->` comment in a merge-mode repo (stacked child whose parent closed unmerged). |
 

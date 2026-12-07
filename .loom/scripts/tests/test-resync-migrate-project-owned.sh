@@ -602,10 +602,14 @@ chmod +x "$REPO/.loom/hooks/post-worktree.sh"
 git -C "$REPO" add -A
 git -C "$REPO" commit -qm 'Use the shipped canonical path helper from a consumer hook'
 stage="$WORKDIR/parent-helper-stage"
+# The hook prints the CANONICAL path of its working directory. $TMPDIR can be
+# reached through a symlink (macOS keeps its temp dirs under /var, which is
+# /private/var), so the logical $REPO and $stage text is not what a correct
+# hook prints there: expect `pwd -P` (#16817).
 before="$(cd "$REPO" && run_project_hook "$REPO")"
-if [[ "$before" == "$REPO" ]] &&
+if [[ "$before" == "$(cd "$REPO" && pwd -P)" ]] &&
    (cd "$REPO" && bash "$SCRIPT" --output "$stage") >/dev/null &&
-   [[ "$(cd "$stage" && run_project_hook "$stage")" == "$stage" ]] &&
+   [[ "$(cd "$stage" && run_project_hook "$stage")" == "$(cd "$stage" && pwd -P)" ]] &&
    run_resync "$REPO" >/dev/null && [[ "$(cd "$REPO" && run_project_hook "$REPO")" == "$before" ]]; then
     pass "the hook resolves its shipped helper before migration, in staged output and after in-place resync"
 else
@@ -733,7 +737,30 @@ else
     fail "applying the staged commit lost a local override or its tracked legacy file"
 fi
 
+fixture_links_resolve() {
+    local root="$1" document target
+    shift
+    while [[ $# -gt 0 ]]; do
+        document="$1"
+        target="$2"
+        shift 2
+        [[ -e "$root/$(dirname "$document")/$target" ]] && continue
+        echo "$document -> $target"
+        return 1
+    done
+}
+
+assert_checker_clean() {
+    [[ -f "$1" ]] || return 0
+    if bash "$1" "$2" >/dev/null; then
+        pass "$3: the source-tree dangling-link checker also passes"
+    else
+        fail "$3: the source-tree dangling-link checker found a dangling link"
+    fi
+}
+
 echo "Test group 22: Markdown links into and out of role prompts survive resync"
+checker="$HELPERS_DIR/../../scripts/check-dangling-links.sh"
 for mode in output in-place; do
     REPO="$(make_fixture)"
     mkdir -p "$REPO/.loom/docs" "$REPO/guide"
@@ -746,27 +773,47 @@ for mode in output in-place; do
     git -C "$REPO" add -A
     git -C "$REPO" commit -qm 'Link to and from custom role prompts'
     git -C "$REPO" config grep.column true
+    links=(guide/README.md ../.loom/roles/incoming.md
+        .loom/roles/outgoing.md builder.md
+        .loom/roles/outgoing.md ../docs/handbook.md
+        .loom/roles/outgoing.md ../hooks/team.sh)
+    if dangling="$(fixture_links_resolve "$REPO" "${links[@]}")"; then
+        pass "$mode: every fixture link resolves before resync"
+    else
+        fail "$mode: a fixture link is dangling before resync ($dangling)"
+    fi
     target="$REPO"
     args=()
     if [[ "$mode" == output ]]; then
         target="$WORKDIR/markdown-stage"
         args=(--output "$target")
     fi
-    checker="$HELPERS_DIR/../../scripts/check-dangling-links.sh"
-    if bash "$checker" "$REPO" >/dev/null &&
-       OUT="$(cd "$REPO" && bash "$SCRIPT" "${args[@]}" 2>&1)" &&
-       recipe="$(sed -n 's/^    \(git add -- .*\)$/\1/p' <<<"$OUT")" && [[ -n "$recipe" ]] &&
+    rc=0
+    OUT="$(cd "$REPO" && bash "$SCRIPT" "${args[@]}" 2>&1)" || rc=$?
+    recipe="$(sed -n 's/^    \(git add -- .*\)$/\1/p' <<<"$OUT")"
+    if [[ "$rc" == 0 && -n "$recipe" ]] &&
        (cd "$target" && bash -c "$recipe" && git commit -qm 'Resync with Markdown links') &&
        git -C "$REPO" merge --ff-only "$(git -C "$target" rev-parse HEAD)" >/dev/null &&
-       bash "$checker" "$REPO" >/dev/null && [[ -f "$REPO/.loom-project/roles/mobile.md" &&
-       "$OUT" == *"guide/README.md"* && "$OUT" == *"builder.md"* && "$OUT" == *"handbook.md"* ]]; then
+       dangling="$(fixture_links_resolve "$REPO" "${links[@]}")" &&
+       [[ -f "$REPO/.loom-project/roles/mobile.md" && "$OUT" == *"guide/README.md"* &&
+          "$OUT" == *"builder.md"* && "$OUT" == *"handbook.md"* ]]; then
         pass "$mode: keeps and reports the working Markdown links and moves the independent prompt"
     else
-        fail "$mode: migration broke a Markdown link or omitted its location"
+        fail "$mode: migration broke a Markdown link (${dangling:-none}), moved a linked prompt, or omitted its location"
     fi
+    assert_checker_clean "$checker" "$REPO" "$mode"
 done
 
+registrations_resolve() {
+    local root="$1"
+    [[ "$(cat "$root/.agents/skills/team/SKILL.md" 2>/dev/null)" == "team prompt" &&
+       "$(cat "$root/.claude/skills/team/SKILL.md" 2>/dev/null)" == "team prompt" &&
+       "$(git -C "$root" -c core.hooksPath=.githooks hook run post-commit 2>&1)" == team-update ]] &&
+    fixture_links_resolve "$root" README.md .loom/hooks/post-worktree.sh >/dev/null
+}
+
 echo "Test group 23: repository symlinks and README links to hooks and roles survive resync"
+checker="$HELPERS_DIR/../../scripts/check-dangling-links.sh"
 for mode in output in-place; do
     REPO="$(make_fixture)"
     mkdir -p "$REPO/.agents/skills/team" "$REPO/.claude/skills/team" "$REPO/.githooks"
@@ -781,6 +828,11 @@ for mode in output in-place; do
     printf '[hook](.loom/hooks/post-worktree.sh)\n' > "$REPO/README.md"
     git -C "$REPO" add -A
     git -C "$REPO" commit -qm 'Register roles and hooks through repository symlinks'
+    if registrations_resolve "$REPO"; then
+        pass "$mode: both skill entries, the hooks path and the README link resolve before resync"
+    else
+        fail "$mode: a fixture registration is broken before resync"
+    fi
     target="$REPO"
     args=()
     if [[ "$mode" == output ]]; then
@@ -788,21 +840,18 @@ for mode in output in-place; do
         rm -rf "$target"
         args=(--output "$target")
     fi
-    checker="$HELPERS_DIR/../../scripts/check-dangling-links.sh"
-    if bash "$checker" "$REPO" >/dev/null &&
-       OUT="$(cd "$REPO" && bash "$SCRIPT" "${args[@]}" 2>&1)" &&
-       recipe="$(sed -n 's/^    \(git add -- .*\)$/\1/p' <<<"$OUT")" && [[ -n "$recipe" ]] &&
+    rc=0
+    OUT="$(cd "$REPO" && bash "$SCRIPT" "${args[@]}" 2>&1)" || rc=$?
+    recipe="$(sed -n 's/^    \(git add -- .*\)$/\1/p' <<<"$OUT")"
+    if [[ "$rc" == 0 && -n "$recipe" ]] &&
        (cd "$target" && bash -c "$recipe" && git commit -qm 'Resync with registrations') &&
        git -C "$REPO" merge --ff-only "$(git -C "$target" rev-parse HEAD)" >/dev/null &&
-       bash "$checker" "$REPO" >/dev/null &&
-       [[ "$(cat "$REPO/.agents/skills/team/SKILL.md")" == "team prompt" &&
-          "$(cat "$REPO/.claude/skills/team/SKILL.md")" == "team prompt" &&
-          "$(git -C "$REPO" -c core.hooksPath=.githooks hook run post-commit 2>&1)" == team-update &&
-          -f "$REPO/.loom-project/roles/mobile.md" ]]; then
-        pass "$mode: keeps symlink-registered targets and linked hooks, and moves the independent prompt"
+       registrations_resolve "$REPO" && [[ -f "$REPO/.loom-project/roles/mobile.md" ]]; then
+        pass "$mode: keeps symlink-registered targets, linked hooks and the README hook link, and moves the independent prompt"
     else
         fail "$mode: migration dangled a skill or hook symlink or a README link to a hook"
     fi
+    assert_checker_clean "$checker" "$REPO" "$mode"
 done
 
 # --- summary -----------------------------------------------------------------

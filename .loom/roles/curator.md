@@ -1501,10 +1501,12 @@ Two obligations follow for curation:
   covers the previously-dropped shape" is a testable criterion; dressing it up as
   "confirm it works on the next real run" holds the issue open for a step nobody
   needed to perform, and a gate that fires on issues that did not need it is a
-  gate people learn to ignore. To state that nothing is out-of-band, the one
-  spelling the classifier exempts (`OUT_OF_BAND_NONE_RE`, #16385) is the
-  whole-item bullet `- [ ] Out-of-band: none; all criteria are CI-checkable.` —
-  any other phrasing (the spaced `out of band: none`, a bare `Out-of-band: none`,
+  gate people learn to ignore. To state that nothing is out-of-band, the two
+  spellings the classifier exempts (`OUT_OF_BAND_NONE_BARE_RE` and
+  `OUT_OF_BAND_NONE_RE`, #16385/#16871) are the whole-item bullets
+  `- [ ] Out-of-band: none.` and
+  `- [ ] Out-of-band: none; all criteria are CI-checkable.` — any other phrasing
+  (the spaced `out of band: none`, a qualifier such as `Out-of-band: none yet`,
   or any extra text in the same bullet) still matches the vocabulary; its
   boundaries are in `champion-pr-merge.md` → "Out-of-Band Acceptance-Criteria
   Gate".
