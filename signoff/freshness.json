@@ -1018,7 +1018,7 @@
         "sim/sar-logic-timing-gates-lt/testbench/tb_sar_logic_timing_gates_lt.spice": "sha256:989ed46dc9d6f8c2ebb78804b5aef4707247e6c42af4deae7faed8914e86c336",
         "sim/sar-logic-timing-gates-ok/testbench/tb.json": "sha256:1d80fcfb17fcbcded369a21661ac4617c6155347618f247af1653feefbe8c4df",
         "sim/sar-logic-timing-gates-ok/testbench/tb_sar_logic_timing_gates_ok.spice": "sha256:ed2615b493530498fc7ac694691090826112539b988453c84f980c8bcf77008b",
-        "sim/sar-logic-timing-gates-tie/testbench/tb.json": "sha256:293f9403e9a272baf68d439454a19bf3858d18a0aaf2bdde1baab7be154665d6",
+        "sim/sar-logic-timing-gates-tie/testbench/tb.json": "sha256:9e7dcb0f66c50c1d9504394a1aa90527db114d68eb8d47d57f80991c19d61a65",
         "sim/sar-logic-timing-gates-tie/testbench/tb_sar_logic_timing_gates_tie.spice": "sha256:2a6bfef48cd5ae0cb9677219dd39c977a34e7b634986558248d565118e454fc1",
         "sim/sar-logic-timing-gates-xl/testbench/tb.json": "sha256:fe4c80021bc937abb18878f6b40222b9adbb2b22c7e49bb659aee5a4863db2c6",
         "sim/sar-logic-timing-gates-xl/testbench/tb_sar_logic_timing_gates_xl.spice": "sha256:9276dfbb6702948b2922720e4683adae91adc5616a423dc248e75e6d66b592af",
@@ -1294,9 +1294,9 @@
     }
   },
   "report": {
-    "record_id": "20261207-122728-2376f2db",
-    "json": "signoff/reports/20261207-122728-2376f2db/signoff.json",
-    "text": "signoff/reports/20261207-122728-2376f2db/signoff.txt",
+    "record_id": "20261207-140016-d9434fac",
+    "json": "signoff/reports/20261207-140016-d9434fac/signoff.json",
+    "text": "signoff/reports/20261207-140016-d9434fac/signoff.txt",
     "sha256": "sha256:099065be05cc6e2f1d4c3645d5304ed817e47dfb883014948ad7a3a702cc45ba",
     "text_sha256": "sha256:5f31417c2580285355ce60f11bcca56f125d0e0c5d49bd7ca226139196f8ed35",
     "tier": null,

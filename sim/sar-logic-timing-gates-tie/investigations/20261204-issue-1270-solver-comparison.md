@@ -15,9 +15,13 @@ The wrappers are byte-identical after removing the listed option cards. Each inc
 
 From the repository root, use a launcher with the pinned PDK, the fleet provision script configured for `klt`, and the `batch-runner-submit` profile. The single deck-list request asks for four concurrent processes on the same worker, one ngspice thread and 2400 s per profile, and 3600 s for the job. The request SHA-256 is `e5c6221c9c3797734af38e38542b4ec1ee37a671023f1f154cb26618a25231c0`.
 
+Prepare the inputs from the historical checkout `b471950cc27cfe011c238a30e023c93d9f3aac7e`, not from a later tree. The launcher refuses any `tb.json` whose SHA-256 differs from the November reference above, and later commits (from `2376f2db`, the DR-0033 Part B wording change) edit that file's `claim`, check descriptions and evidence notes with no change to its measurements or bounds. The pinned checkout keeps the November provenance and reproduces the request SHA-256 above.
+
 ```sh
 run_dir=$(mktemp -d)
-python3 sim/sar-logic-timing-gates-tie/investigations/prepare_solver_comparison.py "$run_dir/inputs"
+git worktree add --detach "$run_dir/src" b471950cc27cfe011c238a30e023c93d9f3aac7e
+python3 "$run_dir/src/sim/sar-logic-timing-gates-tie/investigations/prepare_solver_comparison.py" "$run_dir/inputs"
+git worktree remove --force "$run_dir/src"
 klt sim "$run_dir/inputs/decks.json" --backend batch --wait-for-capacity 600 \
   -o "$run_dir/results" --format json > "$run_dir/report.json"
 ```
