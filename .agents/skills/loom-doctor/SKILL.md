@@ -312,11 +312,11 @@ explicitly, not by default. Full rule: `.loom/docs/repo-owned-files.md`.
 
 ### Resync PR whose findings are all in upstream-matching files (#16050)
 
-On a `chore: resync installed Loom surfaces` PR, a finding in a file byte-identical to the upstream release is neither fixed here, pinned, nor routed to the operator: file it upstream and hand the PR back (operator ruling 2026-11-29). The proof and the hand-back are in:
+On a resync PR (`chore: resync installed Loom surfaces` or the daemon's `chore(loom): resync installed Loom to v`, #17039), a finding in a file byte-identical to the upstream release is neither fixed here, pinned, nor routed to the operator: file it upstream and hand the PR back (operator rulings 2026-11-29 and 2026-12-06). The proof and the hand-back are in:
 
 | File | Load when |
 |---|---|
-| [`resync-pr-upstream-defects.md`](../loom-resync-pr-upstream-defects/SKILL.md) | The PR title begins `chore: resync installed Loom surfaces` and a finding sits in a copied Loom file |
+| [`resync-pr-upstream-defects.md`](../loom-resync-pr-upstream-defects/SKILL.md) | The PR title begins `chore: resync installed Loom surfaces` or `chore(loom): resync installed Loom to v` and a finding sits in a copied Loom file |
 
 ### Scope Verification
 

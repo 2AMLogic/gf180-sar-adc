@@ -25,6 +25,13 @@
 #   (y8) #10348: verb absent => probed once, 0 state reads, renewal unchanged
 #   (y9) #10348: dispatched marker + verb => 0 state reads, check gets "open",
 #        renewal continues, loop still ends when the watched pid dies
+#   (hb) #16969: each cycle writes one heartbeat for the loop's (issue, host,
+#        sweep) -- `failed` with the renew-once exit while the forge refuses,
+#        `ok` on the first cycle that renews -- at no forge call; the loop
+#        removes it when it ends and the next start prunes a stale orphan;
+#        and sweep-lease-fence.sh reads what THIS loop wrote: an expired own
+#        lease passes with a WARN while the heartbeat says failed, and aborts
+#        again once a cycle renewed
 #   (y10) #16947: every way out of the loop leaves one `exiting: reason=<token>`
 #        line on fd 9 -- watch-ended, yielded, a gate stop (with its exit code
 #        and receipt) and the age cap; (z6) pins no-lease's the same way, and
@@ -182,6 +189,33 @@ alive() { kill -0 "$1" 2> /dev/null; }
 yb() { if "$@"; then echo true; else echo false; fi; }
 # The stub gate answers from renewer-check-rc; the real one from the state.
 gate() { echo "$1" > "$STUB_DIR/renewer-check-rc"; }
+
+# #16969: the loop's heartbeat for <issue> -- its content, how many there are.
+heartbeat() { cat "$LOOM_LEASE_RENEW_STATE_DIR"/heartbeat/issue-"$1"-*.heartbeat 2> /dev/null; }
+heartbeat_n() { ls "$LOOM_LEASE_RENEW_STATE_DIR"/heartbeat/issue-"$1"-*.heartbeat 2> /dev/null | wc -l | tr -d ' '; }
+# hb_wait <issue> <text>: up to 10 s for that heartbeat to contain <text>.
+hb_wait() {
+    local waited=0
+    while ((waited < 40)) && ! grep -qs -- "$2" "$LOOM_LEASE_RENEW_STATE_DIR"/heartbeat/issue-"$1"-*.heartbeat; do
+        sleep 0.25
+        waited=$((waited + 1))
+    done
+}
+# hb_loop <issue> <watch-pid>: a 1 s dispatched renewer for (y-host,
+# y-sweep-hb), its fd 9 log in z-<issue>.log.
+hb_loop() {
+    env LOOM_SWEEP_LEASE_RENEW_SOURCE=dispatch "$SCRIPT" start "$1" --interval 1 --watch-pid "$2" --host y-host --sweep-id y-sweep-hb 2> "$STUB_DIR/z-$1.log"
+}
+# hb_fence -> the builder's fence for the hb lease below, run one second past
+# the heartbeat's cycle: inside the two-interval window of a 1 s loop.
+hb_fence() {
+    local rc=0 now
+    now="$(sed -n 's/^cycle_at=//p' <<< "$(heartbeat 10238)")"
+    [[ "$now" =~ ^[0-9]+$ ]] || { echo "no-heartbeat"; return 0; }
+    LOOM_LEASE_FENCE_NOW="$((now + 1))" "$TEST_DIR/../sweep-lease-fence.sh" check 10238 --host y-host --sweep-id y-sweep-hb > /dev/null 2> "$STUB_DIR/z-hb-fence.log" || rc=$?
+    echo "$rc"
+}
+hb_log() { tr '\n' ' ' < "$STUB_DIR/z-hb-fence.log" 2> /dev/null; }
 
 Y_LEASE='{"id": 42, "created_at": "2026-10-01T00:00:00Z", "body": "<!-- loom:lease host=y-host sweep=y-sweep -->\nprose"}'
 Y_YIELD='{"id": 43, "created_at": "2026-10-01T00:01:00Z", "body": "<!-- loom:lease-yield host=y-host sweep=y-sweep earliest_host=other-host earliest_sweep=other-sweep -->\nprose"}'
@@ -732,6 +766,82 @@ assert_eq "true" "$([[ "$(patch_n)" -ge 3 ]] && echo true || echo false)" "(y9) 
 kill "$WATCH" 2> /dev/null
 sleep 2.5
 assert_eq "false" "$(yb alive "$LOOP")" "(y9) loop ends when the watched pid dies"
+
+# (hb) #16969: the loop's heartbeat. One file per cycle under the renewer
+# state dir -- `failed` while the forge refuses the renewal, `ok` on the
+# first cycle that renews -- at no forge call, and gone once the loop ends.
+reset_state
+sleep 30 &
+WATCH=$!
+touch "$STUB_DIR/comments-fail"
+LOOP="$(hb_loop 10238 "$WATCH")"
+hb_wait 10238 "renewal=failed"
+HB="$(heartbeat 10238)"
+assert_eq "true" "$([[ "$HB" == $'issue=10238\nhost=y-host\nsweep=y-sweep-hb\n'* ]] && echo true || echo false)" "(hb) a refused cycle writes a heartbeat naming the loop's own (issue, host, sweep) (got: $(tr '\n' ' ' <<< "$HB"))"
+assert_eq "true" "$(grep -qs '^cycle_at=[0-9]*$' <<< "$HB" && echo true || echo false)" "(hb) ...when the cycle ran"
+assert_eq "true" "$([[ "$HB" == *$'\ninterval=1\nrenewal=failed\ndetail=renew-once-exit-1' ]] && echo true || echo false)" "(hb) ...and that it did not renew, with renew-once's exit"
+kill "$WATCH" 2> /dev/null
+wait "$WATCH" 2> /dev/null || true
+waited=0
+while ((waited < 40)) && alive "$LOOP"; do sleep 0.25; waited=$((waited + 1)); done
+assert_eq "false" "$(yb alive "$LOOP")" "(hb) the loop ends with its watched pid"
+assert_eq "0" "$(heartbeat_n 10238)" "(hb) ...and takes its heartbeat with it"
+assert_eq "$(grep -c 'renewal cycle for issue #10238 FAILED' "$STUB_DIR/z-10238.log")" "$(wc -l < "$STUB_DIR/list-calls.log" | tr -d ' ')" "(hb) every refused cycle made exactly its one comments read: the heartbeat adds no forge call"
+assert_eq "" "$(grep -v 'GET repos/.*/issues/10238/comments' "$STUB_DIR/cred.log" 2> /dev/null)" "(hb) ...and nothing else reached the forge"
+
+# The builder's fence reads what THIS loop wrote. Only a loop that exits by
+# itself cleans up, so a killed loop leaves its last heartbeat -- a `failed`
+# one -- for the fence to read while no cycle renews under it. The lease is
+# one NDJSON object: this suite's `gh` hands a listing back verbatim (the
+# loop's own jq does the filtering), while the fence wraps what it reads in
+# one array -- as real `gh api --paginate --jq` hands it comment objects.
+HB_LEASE='{"id": 42, "created_at": "2026-10-01T00:00:00Z", "updated_at": "2026-10-01T00:00:00Z", "body": "<!-- loom:lease host=y-host sweep=y-sweep-hb -->\nprose"}'
+reset_state
+sleep 30 &
+WATCH=$!
+touch "$STUB_DIR/comments-fail"
+LOOP="$(hb_loop 10238 "$WATCH")"
+hb_wait 10238 "renewal=failed"
+kill "$LOOP" "$WATCH" 2> /dev/null
+rm -f "$STUB_DIR/comments-fail"
+echo "$HB_LEASE" > "$STUB_DIR/comments.json"
+assert_eq "0" "$(hb_fence)" "(hb) the fence passes an EXPIRED own lease while its renewer's heartbeat says failed (fence log: $(hb_log))"
+assert_eq "true" "$([[ "$(cat "$STUB_DIR/z-hb-fence.log")" == *"WARN"*"host=y-host sweep=y-sweep-hb"*"renew-once-exit-1"* ]] && echo true || echo false)" "(hb) ...with a WARN naming the lease and the recorded outage"
+
+# A successful renewal clears it: the same expired lease aborts again.
+reset_state
+sleep 30 &
+WATCH=$!
+echo "$HB_LEASE" > "$STUB_DIR/comments.json"
+LOOP="$(hb_loop 10238 "$WATCH")"
+hb_wait 10238 "renewal=ok"
+kill "$LOOP" "$WATCH" 2> /dev/null
+assert_eq "3" "$(hb_fence)" "(hb) once a cycle renewed, the same expired lease aborts again (fence log: $(hb_log))"
+assert_eq "true" "$([[ "$(cat "$STUB_DIR/z-hb-fence.log")" == *"ABORT: EXPIRED"* && "$(cat "$STUB_DIR/z-hb-fence.log")" != *"WARN"* ]] && echo true || echo false)" "(hb) ...by the EXPIRED abort, with no WARN"
+
+# A signalled loop never cleans up: the next start prunes its orphan once it
+# is older than a day, and leaves every fresh heartbeat alone.
+reset_state
+mkdir -p "$LOOM_LEASE_RENEW_STATE_DIR/heartbeat"
+touch -t 202001010000.00 "$LOOM_LEASE_RENEW_STATE_DIR/heartbeat/issue-1-orphan.heartbeat" "$LOOM_LEASE_RENEW_STATE_DIR/heartbeat/issue-1-orphan.heartbeat.tmp.1"
+touch "$LOOM_LEASE_RENEW_STATE_DIR/heartbeat/issue-1-live.heartbeat"
+sleep 30 &
+WATCH=$!
+LOOP="$(hb_loop 10238 "$WATCH")"
+kill "$LOOP" "$WATCH" 2> /dev/null
+left=""
+for f in "$LOOM_LEASE_RENEW_STATE_DIR/heartbeat/issue-1-"*; do [[ -e "$f" ]] && left+="${f##*/}"$'\n'; done
+assert_eq "issue-1-live.heartbeat" "${left%$'\n'}" "(hb) the next start prunes a day-old orphan and its temp file, keeping a fresh heartbeat"
+
+# A "newest wins" loop has no (host, sweep) to key on and writes none: the
+# fence keeps its EXPIRED abort for such a sweep.
+reset_state
+sleep 30 &
+WATCH=$!
+LOOP="$(env LOOM_TERMINAL_ID='' "$SCRIPT" start 10239 --interval 1 --watch-pid "$WATCH" 2> /dev/null)"
+wait_patches 1
+kill "$LOOP" "$WATCH" 2> /dev/null
+assert_eq "0" "$(ls "$LOOM_LEASE_RENEW_STATE_DIR/heartbeat" 2> /dev/null | wc -l | tr -d ' ')" "(hb) a loop with no --host/--sweep-id pair writes no heartbeat"
 
 echo ""
 echo "Results: $TESTS_PASSED/$TESTS_RUN passed"

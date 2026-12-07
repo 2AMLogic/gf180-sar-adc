@@ -1,6 +1,6 @@
 ---
 name: loom-resync-pr-upstream-defects
-description: "**Load when**: the PR title begins `chore: resync installed Loom surfaces` (the versionless consumer-repo resync PR) and a finding sits in a copied Loom file (Judge: before a `changes-requested` verdict; Doctor: before routing to the operator or pinning). Shared by `judge.md` and `doctor.md`."
+description: "**Load when**: the PR title begins either resync PR form — `chore: resync installed Loom surfaces` (the versionless consumer-repo resync PR) or `chore(loom): resync installed Loom to v` (the daemon's form, #17039) — and a finding sits in a copied Loom file (Judge: before a `changes-requested` verdict; Doctor: before routing to the operator or pinning). Shared by `judge.md` and `doctor.md`."
 ---
 <!-- loom-managed-skill -->
 <!-- GENERATED FILE — DO NOT EDIT DIRECTLY.
@@ -15,14 +15,17 @@ description: "**Load when**: the PR title begins `chore: resync installed Loom s
 
 # Resync PR: Defects in Upstream-Matching Files (#16050)
 
-**Load when**: the PR title begins `chore: resync installed Loom surfaces` (the
-versionless consumer-repo resync PR) and a finding sits in a copied Loom file
-(Judge: before a `changes-requested` verdict; Doctor: before routing to the
-operator or pinning). Shared by `judge.md` and `doctor.md`.
+**Load when**: the PR title begins either resync PR form — `chore: resync
+installed Loom surfaces` (the versionless consumer-repo resync PR) or
+`chore(loom): resync installed Loom to v` (the daemon's form, #17039) — and a
+finding sits in a copied Loom file (Judge: before a `changes-requested`
+verdict; Doctor: before routing to the operator or pinning). Shared by
+`judge.md` and `doctor.md`.
 
 ## Rule and proof (Judge and Doctor)
 
-A `chore: resync installed Loom surfaces` PR copies Loom's own `defaults/`
+A resync PR — `chore: resync installed Loom surfaces` or the daemon's
+`chore(loom): resync installed Loom to vX.Y.Z` — copies Loom's own `defaults/`
 tree into this repo; nothing in it is written here. On 2026-11-28 the same
 content drew opposite verdicts in three consumer repos. One Judge verified it
 against the upstream release and approved. Two requested changes for defects
@@ -34,13 +37,26 @@ resync that is approved. Operator ruling (2026-11-29): **a defect in a file
 that matches upstream does not block a resync PR.** File it on
 `2AMLogic/loom` and approve.
 
+It then repeated for the title alone (2026-12-06, #17039). The rule named
+only the versionless title — here and in the gate rows that load this file —
+and sent the daemon's form to a normal review, so Doctor declined the waiver
+on four daemon-titled `chore(loom): resync installed Loom to v0.20.95` PRs
+and routed them to the operator, who merged all four by hand.
+(`loom-daemon forge resync-waiver` is no substitute: it lifts only
+Champion's kept-set hold, #13096, and waives no finding.) Operator ruling
+(2026-12-06): the waiver covers **both** title forms. Which one a PR carries
+decides nothing; the proof below does.
+
 This applies only when **all three** hold, re-derived on every pass — never
 from the PR body's own account:
 
-1. The title begins `chore: resync installed Loom surfaces`. (The daemon's
-   `chore(loom): resync installed Loom to vX.Y.Z` PR is proven by
-   `loom-daemon forge resync-waiver <n> --strict` and reaches you only when
-   that proof did not land it. Evaluate it normally.)
+1. The title begins either resync PR form: `chore: resync installed Loom
+   surfaces` or `chore(loom): resync installed Loom to v`
+   (`resync_pr_title` below prints `RESYNC_PR_TITLE=yes`). The title is only
+   the trigger that loads this file; it never stands in for conditions 2 and
+   3. The daemon's form therefore gets the same proof, never a verdict by
+   title, and a `no` means this file does not apply, however clean the diff
+   looks.
 2. Every changed file is resync output and none is the repo's own:
    `RESYNC_PR_SCOPE=clean` below.
 3. `loom_commit` is in `2AMLogic/loom`'s `main` history (`behind` or
@@ -116,6 +132,17 @@ _resync_settings_wiring() {
   return "$rc"
 }
 
+# resync_pr_title <title> -- succeed when <title> begins either resync PR
+# form: the versionless `chore: resync installed Loom surfaces` or the
+# daemon's `chore(loom): resync installed Loom to v` (#17039), the two
+# patterns judge.md's and doctor.md's resync guards key on. A trigger only:
+# the waiver still needs RESYNC_PR_SCOPE=clean and the dry-run proof. No
+# title, or any other, fails: the rule is not loaded.
+resync_pr_title() {
+  case "${1:-}" in "chore: resync installed Loom surfaces"*|"chore(loom): resync installed Loom to v"*) return 0 ;; esac
+  return 1
+}
+
 # resync_pr_scope <release-tree> [<pr-head-checkout> [<diff-base-commit>]] --
 # stdin: the PR's changed files as "<status>\t<path>" lines. Prints
 # "<class>\t<path>" per file and a final RESYNC_PR_SCOPE=clean|dirty. Fails
@@ -173,6 +200,10 @@ resync_pr_scope() {
 ```bash
 PR_NUMBER=<number>
 # Run in the checked-out PR head (the pr-<N> worktree).
+# The trigger (condition 1): either resync PR title form. On "no" this file
+# does not apply, however clean the diff looks.
+PR_TITLE=$(gh pr view "$PR_NUMBER" --json title --jq .title) || PR_TITLE=
+resync_pr_title "$PR_TITLE" && echo RESYNC_PR_TITLE=yes || echo RESYNC_PR_TITLE=no
 LOOM_COMMIT=$(jq -r .loom_commit .loom/install-metadata.json)
 # 0. Provenance -- "behind" or "identical": the release is in 2AMLogic/loom's
 #    main history, not a side branch. One scratch parent, $SCRATCH, holds the
@@ -218,8 +249,9 @@ sessions (#16243).
 
 | Result | Meaning | Verdict |
 |---|---|---|
-| `compare` `behind`/`identical`, scope `clean`, dry-run `0` | every copied file in the diff is upstream-identical | a defect in a `PAYLOAD` file is **not blocking**: file it upstream (below), link it, approve |
-| `compare` `behind`/`identical`, scope `clean`, dry-run `2` with `U=0`, `B=0` and `R` = the number of `would prune manifest entry` lines | every copied file in the diff is upstream-identical; `.loom/install-metadata.json` names a file already gone on disk and retired upstream, and that bookkeeping prune counts toward exit `2` (#14012, #16286) | as the `0` row — a defect in a `PAYLOAD` file is **not blocking**: file it upstream (below), link it, approve — and cite the pruned entries in the verdict |
+| `RESYNC_PR_TITLE=no` | the title is neither resync PR form | this file does not apply: review the PR as any other, whatever the diff looks like |
+| `RESYNC_PR_TITLE=yes`, `compare` `behind`/`identical`, scope `clean`, dry-run `0` | every copied file in the diff is upstream-identical | a defect in a `PAYLOAD` file is **not blocking**: file it upstream (below), link it, approve |
+| `RESYNC_PR_TITLE=yes`, `compare` `behind`/`identical`, scope `clean`, dry-run `2` with `U=0`, `B=0` and `R` = the number of `would prune manifest entry` lines | every copied file in the diff is upstream-identical; `.loom/install-metadata.json` names a file already gone on disk and retired upstream, and that bookkeeping prune counts toward exit `2` (#14012, #16286) | as the `0` row — a defect in a `PAYLOAD` file is **not blocking**: file it upstream (below), link it, approve — and cite the pruned entries in the verdict |
 | dry-run `2` with `U>0`, `B>0`, or `R` above the prune lines (any other `2`) | a copied file differs from or is missing against the release (`would update` / `would create`), a retired file is still present (`would remove`), or a local fix was withheld (`blocked`) | blocking, as today — name the files those lines list |
 | a `REPO_OWNED` or `OFF_SURFACE` line | the PR changes a repo-owned file, or something the resync never writes | blocking, as today (`.loom/docs/repo-owned-files.md`) |
 | a `compare` status other than `behind`/`identical`, any other exit, or the release or file list could not be read | not proven | blocking, as today — say what could not be read |

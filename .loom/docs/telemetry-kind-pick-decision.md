@@ -113,6 +113,14 @@ At the end of the tick the daemon reads and deletes the file; a leftover from a
 crashed tick is pruned after a day. Acts are writes the agent *issued*; the
 record does not confirm the forge accepted them.
 
+A run inside a session container cannot reach that file: the container's `/tmp`
+is its own, and a private-clone seat holds no host path at all. `loom-daemon
+session-exec host` hands the container its own copy of the journal
+(`/tmp/loom-pick-journal/<same file name>`), creates that directory before the
+run, and appends the copy to the host's file once the run has exited (#17083).
+No mount is added and no host path enters the container; a container that
+already binds the host's journal directory at its own path is left as it was.
+
 A `queue` line keeps at most 200 rows but also records the queue's uncapped
 size, which becomes `candidates_total`. If the file is missing or unreadable
 (a tick whose launch journaled no queue and whose agent never used the `gh` front writes none) nothing was

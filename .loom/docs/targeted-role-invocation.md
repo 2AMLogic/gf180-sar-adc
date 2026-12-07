@@ -139,7 +139,7 @@ exits (pre-state = the state the step was drawn on):
 | Role | `verdict` when | `noop` when | `refused` when | `failed` when |
 |---|---|---|---|---|
 | Judge | the PR gained `loom:pr` or `loom:changes-requested` with a verdict-SHA marker at the current head; or, for a fallback PR, a `loom:fallback-evaluated` marker at the head | no verdict and no claim left behind, with a `noop` outcome line | nothing changed and the pre-state fails gate 2 or 3, or a stand-down marker was posted | `loom:reviewing` or a live Judge PR lease is still held after exit; anything else |
-| Builder | an open PR linked to `<N>` with `loom:review-requested` was created during the step; or the issue was parked (`loom:blocked` / `loom:operator`) or closed, or returned to `loom:triage` with both `loom:issue` and `loom:building` removed | `.loom/worktrees/issue-<N>/.no-changes-needed` exists and was written during the step (the sweep's own signal, #6670; the step engine reads it at the claim release, #15818) | nothing changed and `forge check-claim` would refuse the pre-state | `loom:building` is still held with no PR and no marker the step wrote |
+| Builder | an open PR linked to `<N>` with `loom:review-requested` was created during the step — by the session, or by the daemon from the branch the session pushed and left without one (#17036); or the issue was parked (`loom:blocked` / `loom:operator`) or closed, or returned to `loom:triage` with both `loom:issue` and `loom:building` removed | `.loom/worktrees/issue-<N>/.no-changes-needed` exists and was written during the step (the sweep's own signal, #6670; the step engine reads it at the claim release, #15818) | nothing changed and `forge check-claim` would refuse the pre-state | `loom:building` is still held with no PR and no marker the step wrote |
 | Curator | the issue gained `loom:curated`, was parked or was closed, and `loom:curating` is gone | `loom:curating` is gone and nothing else changed, with a `noop` outcome line | nothing changed and the pre-state fails gates 1 to 3, or a stand-down marker was posted | `loom:curating` is still on the issue after exit |
 | Doctor | the PR gained `loom:review-requested` | the PR is unmoved with no claim left, and the line says `noop` (`no_fix_needed`) | the unmoved item takes the line's `refused` | the Doctor claim is still held after exit |
 | Champion (promote) | the issue gained `loom:issue` or `loom:triage` | the issue is unmoved with no claim left (`blocked`) | `not-eligible` on an open item | the claim is still held after exit |
@@ -185,6 +185,8 @@ spelling of the Judge's `--skip-reason`, is the `ci_pending` token below.
 | `noop` | `no_fix_needed` | Doctor | the PR needed no change |
 | `failed` | `handback_failed` | Doctor | `forge doctor-handback` exit 1 (#14165) — one token for the whole class (lock held, deadline, refused forge read, credential), so the ledger's repeat accounting never fragments across per-cause spellings |
 | `noop` | `no_changes_needed` | Builder | the `.no-changes-needed` marker |
+| `verdict` | `pr_recovered` | Builder | the daemon's recovery (#17036): the session pushed `feature/issue-N` ahead of the default branch and exited 0 with no PR, and `create-pr.sh` opened one from it before the claim was released |
+| `failed` | `pushed_no_pr` | Builder | the same branch, and the adopt path refused (a `HEAD` with no passing pre-PR gate receipt, the issue's PR open on another branch, a failed create): the work stays on the branch. Recorded where the outcome otherwise said `unclassified` |
 | `noop` | `nothing_to_add` | Curator | the issue already meets the Quality Checklist and was curated before |
 | `refused` | `target_is_pr`, `target_is_issue` | issue roles, PR roles | gate 2 |
 | `refused` | `closed`, `frozen`, `hard_excluded`, `open_pr`, `merged_pr`, `triage`, `tracker`, `branch_exists` | as gate 3 applies | gate 3; `check-claim` tokens |
@@ -205,6 +207,22 @@ open PR, it records the no-op release for that dispatch (what
 `no_changes_needed`. The marker stands in for the outcome line the Builder
 never wrote; a line the session did write still decides between the classes the
 post-state allows.
+
+**A pushed branch with no PR (#17036).** A Builder step that exits 0 with
+`feature/issue-N` pushed — `refs/remotes/origin/feature/issue-N` at the
+checked-out commit — and holding substantive commits ahead of the default
+branch, from a worktree with no substantive edit left uncommitted, on an
+issue with no open PR, gets one before its claim is released
+(`sweep_registry/step_spawn/builder_pr_recovery.rs`): the sweep's own
+Builder recovery path (`create-pr.sh`, adopt-first, behind the pre-PR gate
+receipt), titled with the branch's own commit subject. The release then holds
+`loom:building` for that PR as for one the session opened itself, and the
+ledger records `verdict` / `pr_recovered`. A refusal is `failed` /
+`pushed_no_pr`. Any other exit, a branch that is not ahead of the default
+branch or not fully pushed, a worktree with edits left uncommitted, and an
+issue whose PR is already open are left as they were, and so is a session
+whose line says it moved the item another way (`parked`, `closed`,
+`rescoped`): it is not second-guessed.
 
 **Who posts the reason comment (#13054).** For a Builder step the daemon does,
 not the Builder prompt (a cut-short Builder never reaches the prompt): when

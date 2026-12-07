@@ -13333,10 +13333,20 @@ _wt_dist_scratch_path() {
     return 1
 }
 
+# The cp / mv triggers carry a trailing BLANK on purpose -- the bare two-letter
+# sequences are common in prose -- and that blank is spelled TWICE, once per
+# blank bash lexes between a command word and its operands (space, tab), so
+# each test stays a plain literal glob. With the space alone (#16974),
+# `cp<TAB>src<TAB><main>/f` from a managed worktree held none of the other
+# triggers, never entered this block and ALLOWED the copy into the main
+# checkout while its spaced twin denied, although extract_write_targets()
+# below -- which splits on space AND tab -- would have denied it. A newline is
+# no such blank: it ends the command instead of introducing an operand.
 if worktree_isolation_guard_enabled && \
    { [[ "$COMMAND_ASK_SCAN" == *">"* ]] || [[ "$COMMAND_ASK_SCAN" == *"tee"* ]] || \
      [[ "$COMMAND_ASK_SCAN" == *"sed"* ]] || [[ "$COMMAND_ASK_SCAN" == *"cp "* ]] || \
-     [[ "$COMMAND_ASK_SCAN" == *"mv "* ]] || [[ "$COMMAND_ASK_SCAN" == *"mkdir"* ]] || \
+     [[ "$COMMAND_ASK_SCAN" == *$'cp\t'* ]] || [[ "$COMMAND_ASK_SCAN" == *"mv "* ]] || \
+     [[ "$COMMAND_ASK_SCAN" == *$'mv\t'* ]] || [[ "$COMMAND_ASK_SCAN" == *"mkdir"* ]] || \
      [[ "$COMMAND_ASK_SCAN" == *"<<"* ]]; }; then
     # `<<` is ALSO in this pre-check (repo#331, forward-ported with repo#722
     # for Loom #16442): a structured-interpreter (python/perl/ruby/node)

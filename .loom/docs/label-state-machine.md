@@ -321,6 +321,15 @@ usual. Judge's queue and review gate serve `loom:review-requested` +
 on, the re-approval restores `loom:pr` + `loom:blocked` (the janitor exception)
 and the precheck re-judges the hold. The push is release signal (c).
 
+A reason-only park record in the PR body that is **newer than the hold's own
+record** supersedes the hold for Doctor (#17037): an operator's `by=human`
+park ("parked until after …") is the current hold, the way a newer
+reason-only park outranks resolved blockers
+([`park-record.md`](park-record.md)). The step dispatcher passes the PR
+`blocked`, and Doctor's queue and the role runner's Doctor gate leave it
+alone, until a person lifts that park. The hold's record alone — a verified
+hold with a Doctor cycle available — keeps its round trip.
+
 A held PR whose Doctor cycle is capped (`doctor_cycle_capped`, a trusted
 `<!-- loom:doctor-cycle-cap -->` comment the sweep writes) leaves automation's
 hands: Doctor skips it and Judge and Champion never see it. The Capped-PR

@@ -66,8 +66,13 @@ them. Selection also honors `champion.ratificationPaths` / `ratificationPhrases`
 3. Only the keys still missing a current-head marker, and neither capped nor
    backed off ([Attempt bound](#attempt-bound-15315)), are dispatched (#14797),
    `ratification-ee` and `ratification-market`, in that order when both are
-   missing. Each prompt is, in order: the pinned instructions, the PR
-   reference, **Loom's note on where the session runs** (#16371: it starts
+   missing. Right before they are, the PR's trusted comments are read once
+   more: a key marked at the head since selection's read is dropped and
+   recorded `superseded`, with no session, and a re-read that fails or is
+   shed withholds the whole dispatch for that PR as `post_failed`
+   ([below](#duplicate-mints-16859)). Each prompt is, in order: the pinned
+   instructions, the PR reference, **Loom's note on where the session runs**
+   (#16371: it starts
    in the workspace's primary checkout; read the PR's tree through
    `./.loom/scripts/pr-worktree.sh <PR>` or `git show` / `git diff` at the
    named head, never `git checkout` / `git switch` / `gh pr checkout` there),
@@ -188,10 +193,11 @@ listing selects nothing and forgets nothing, a shed file list or comment
 history counts the PR unread and settles nothing, a shed head content leaves
 its file unread, a shed pin's commit or instruction file fails that key
 closed as a pin failure (no session, not counted against the attempt cap),
-a shed visibility check is treated as public, and a shed re-read right
-before a marker is posted withholds that key as `post_failed`
-([below](#duplicate-mints-16859)), never minting on an unread history. The
-next tick reads again.
+a shed visibility check is treated as public, a shed re-read right before
+a candidate's dispatch withholds that PR's whole dispatch as `post_failed`,
+and a shed re-read right before a marker is posted withholds that key as
+`post_failed` ([below](#duplicate-mints-16859)), never reviewing or minting
+on an unread history. The next tick reads again.
 `ratification-lane status` reads the same endpoints as **Gate**: it is a
 report an operator acts on, not a pass, and takes any usable reader.
 
@@ -242,9 +248,9 @@ dispatch, and posts nothing to the PR.
     and `wait-failed`, or a launch-refusal class such as
     `preflight-no-cli-start`), or one the role timeout stopped on a saturated
     host: that key, for the repo;
-  - a marker post the forge refused (`post_failed`), or the re-read of the
-    comments right before it that failed or was shed (#16859): that PR, head
-    and key only.
+  - a marker post the forge refused (`post_failed`), or a re-read of the
+    comments — right before a candidate's dispatch, or right before the
+    post — that failed or was shed (#16859): that PR, head and key only.
 
   A version roll stopping a session is neither counted nor backed off.
 - `ratification-lane status` prints each key's counted attempts and, when
@@ -275,9 +281,11 @@ file list or candidate file. An unreadable list never authorizes a rerun — tre
 "no markers" would duplicate completed keys. A successfully read empty list
 selects both keys as missing.
 
-The same rule covers the read right before a post (#16859): a comment
-listing that fails or is shed there withholds that key as `post_failed`
-instead of letting it mint on a history it did not read.
+The same rule covers both re-reads (#16859): a comment listing that fails
+or is shed right before a candidate's dispatch withholds that PR's whole
+dispatch as `post_failed` — no session reviews a history the lane did not
+read — and one that fails or is shed right before a post withholds that key
+as `post_failed` instead of letting it mint on a history it did not read.
 
 ### Duplicate mints (#16859)
 
@@ -287,32 +295,59 @@ it. Two writers could each see a key missing at one head and each post a
 marker for it, and since `ratify-key.sh release` reads the latest marker, a
 verdict that differed between the two turned on which posted last.
 
-The lane now **re-checks right before it posts**. Immediately before a key's
-continuation comments and marker go out it reads the PR's trusted comments
-again — the same conditional reader, booked as `ratification.pr_comments`,
-and the same eligibility rule as selection: trusted author, this head, this
-PR's `block=`. The outcome for the key is one of:
+The lane now **re-checks at both ends of a session**. Each re-check reads
+the PR's trusted comments again — the same conditional reader, booked as
+`ratification.pr_comments`, and the same eligibility rule as selection:
+trusted author, this head, this PR's `block=`.
+
+**Before the dispatch.** A pass selects every candidate up front and then
+runs its sessions one after another, and a pass can run for hours: by a
+candidate's turn, its list of missing keys can be far older than the moment
+the dispatch goes out. So immediately before a candidate's keys are
+dispatched, its missing keys are recomputed from what the forge has now.
+Only a key about to be dispatched is re-read for; a capped or deferred one
+runs nothing either way. For each key about to run, the outcome is one of:
+
+- **Still missing.** The session runs as before.
+- **Already marked at the head.** Another host's or tick's mint, or a
+  hand-run apply, landed after selection's read. The key is dropped from the
+  dispatch and counted `superseded` on the tick
+  ([below](#tick-outcome-counts)) and on its
+  [`ratification_lane.key` span](#per-key-spans-16859): no instruction read,
+  no session, no post. No attempt is counted and no backoff starts, because
+  the key is complete at the head. A candidate with no key left to run
+  counts as held.
+- **The re-read failed or was shed.** The whole dispatch for that PR is
+  withheld: every key about to run is counted `post_failed`, a backoff for
+  that PR, head and key, never a counted attempt. The lane does not review
+  on a history it did not read.
+
+**Before the post.** Immediately before a key's continuation comments and
+marker go out, the PR's trusted comments are read once more. For the key
+about to be posted, the outcome is one of:
 
 - **Still missing.** The review is posted as before.
 - **Already marked at the head.** Another host's or tick's mint, or a
   hand-run apply, landed while the session ran. Nothing is posted: the key
-  is counted `superseded` on the tick ([below](#tick-outcome-counts)) and on
-  its [`ratification_lane.key` span](#per-key-spans-16859). No attempt is
-  counted and no backoff starts, because the key is complete at the head.
+  is counted `superseded`. No attempt is counted and no backoff starts,
+  because the key is complete at the head.
 - **The re-read failed or was shed.** The post is withheld as `post_failed`:
   a backoff for that PR, head and key, never a counted attempt. The lane
   does not mint on a history it did not read.
 
-**This narrows duplicate mints; it does not eliminate them.** The re-check
-closes the window that a session opens — the minutes between selection's
-read and the post — but two writers that both re-read in the same instant,
-before either posts, can still both post. The attempt ledger and the
-backoffs are per host, and the forge has no compare-and-set for a comment, so
-no cross-host atomicity is claimed. A marker that still lands twice reads as
+**This narrows duplicate mints and the seats they waste; it does not
+eliminate them.** The pre-dispatch re-check closes the window between
+selection's read and the dispatch: a key marked there now costs no session.
+The residual window is a marker that lands **while the session runs** — it
+is still caught only at post time, after the seat is spent (one marker, one
+`superseded`). And two writers that both re-read in the same instant, before
+either posts, can still both post. The attempt ledger and the backoffs are
+per host, and the forge has no compare-and-set for a comment, so no
+cross-host atomicity is claimed. A marker that still lands twice reads as
 it always did in `ratification-lane status` (one effective, the other
 `superseded`), and the wasted seat is countable as
 `loom.ratification.outcome=superseded`. If that count stays material once
-the re-check is deployed, the next step is a cross-host lease on
+both re-checks are deployed, the next step is a cross-host lease on
 `(repo, PR, head, key)`, not another read.
 
 ## Tick outcome counts
@@ -330,9 +365,9 @@ including zeroes. Review content and diagnostic details stay off the span.
 | `output_missing` | The invocation succeeded without captured output. |
 | `verdict_invalid` | The captured output did not parse as a review for that key. |
 | `verdict_placeholder` | The review's heading or verdict line is still the instruction template's placeholder (`<…>` or a `a \| b` list): the template was copied, not filled. |
-| `post_failed` | The review parsed and the forge did not accept one of its comments (a continuation or the marker), or the re-read of the comments right before posting failed or was shed. |
+| `post_failed` | The review parsed and the forge did not accept one of its comments (a continuation or the marker); or a re-read of the comments failed or was shed — right before posting (that key), or right before a candidate's dispatch (every key about to run for that PR; no session). |
 | `verdict_too_long` | The review needs more than 10 parts of 4000 characters ([below](#marker-format)): it is withheld whole, logged in full, and nothing is posted. |
-| `superseded` | The review parsed, but a trusted marker for the key was already at the head when the lane re-read right before posting: nothing was posted ([Duplicate mints](#duplicate-mints-16859)). |
+| `superseded` | A trusted marker for the key was already at the head when the lane re-read: right before the dispatch, so no session ran, or right before the post, after the session ran and its review parsed. Nothing was posted ([Duplicate mints](#duplicate-mints-16859)). |
 
 The two `posted` fields sum to `loom.ratification.posted`, the two
 `superseded` fields to `loom.ratification.superseded`, and the other
@@ -345,9 +380,10 @@ Two header counts report the [attempt bound](#attempt-bound-15315), and are
 not key outcomes either: `loom.ratification.capped` counts missing keys not
 dispatched because they reached the cap, and `loom.ratification.deferred`
 missing keys not dispatched because of a backoff. A tick whose candidates
-were all readable but had every missing key capped or deferred has reason
-`held` (`selected` counts those candidates; `ran` does not). An unreadable
-PR still makes the tick `degraded`, and any dispatch makes it `ran`.
+were all readable but had every missing key capped, deferred or already
+marked before the dispatch has reason `held` (`selected` counts those
+candidates; `ran` does not). An unreadable PR still makes the tick
+`degraded`, and any dispatch makes it `ran`.
 
 Two more header counts say what the tick read
 ([above](#what-a-tick-reads-15864)): `loom.ratification.settled` counts open
@@ -465,7 +501,11 @@ ORDER BY posted DESC, superseded DESC
 
 A row with `posted > 1` is a duplicate mint that slipped through the
 re-read window: two markers at one head. A row with `posted = 1` and
-`superseded > 0` is the re-check working: one marker, one wasted seat.
+`superseded > 0` is a re-check working: one marker. The `superseded` token
+is the same for both re-checks, so it does not say whether a seat was spent:
+a key dropped before its dispatch ran no session, and one held back at post
+time ran one. Set the count beside the lane's session runs for the same
+window to tell them apart.
 
 ## Marker format
 
@@ -511,11 +551,30 @@ After the marker the comment
 carries a `Verdict:` section: the extracted review text, never the session's
 log. The review is delimited by the reviewer's own heading — `## EE-key
 review:` or `## Market-key review:` — and runs from that heading's **last**
-occurrence in the session output to the first launcher/wrapper line after it
-(a timestamped `[<ISO-8601>] [INFO|WARN|ERROR]` log line or a
-`[claude-wrapper]` diagnostic), so launcher or wrapper noise on either side
-of the review is never read as a verdict or posted — no auth-mode line, no
-wrapper tail.
+occurrence in the session output to the first launcher/wrapper line after
+it, so launcher or wrapper noise on either side of the review is never read
+as a verdict or posted — no auth-mode line, no wrapper tail.
+
+The review starts at the heading itself, not at the start of its line
+(#16949): a captured codex role log is the reviewer's stdout and the CLI's
+stderr written into one file with no line break where they meet, so the
+heading can follow a source citation, a table row or an `ERROR codex_core::…`
+diagnostic on the same line. None of that is posted.
+
+What ends the review depends on the runtime. For the Claude wrapper it is a
+timestamped `[<ISO-8601>] [INFO|WARN|ERROR]` log line or a
+`[claude-wrapper]` diagnostic; a timestamped `spawn-<launcher>:` line — a
+launcher's own diagnostic, its ANSI color codes ignored whether the log holds
+the escape byte or its `^[` caret rendering — ends it too. For the codex
+runner (`spawn-codex.sh`, #16949) that is the first line of its trailer,
+whichever comes first: the standalone `tokens used` line that opens the
+CLI's token summary, its timestamped `spawn-codex:` diagnostics, a bash
+diagnostic that names the launcher script by path
+(`…/spawn-codex.sh: line 1477: warning: …`), or the adapter's
+`# LOOM_TERMINAL_RESULT` record. Each of them ends the review on its own,
+and review prose that only mentions those words is still review text — no
+worker path, account slot, model id or token count is posted.
+
 A marker is posted only when the review also carries an `**Overall verdict:**`
 line whose first token is one of the key's verdicts: `approve` /
 `request-changes` for `ee`; `competitive` / `adequate-for-catalog` /

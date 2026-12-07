@@ -587,6 +587,24 @@ owned by a *different* host now PASSes (exit `0`) as no-longer-live evidence.
 Exit `4` (SUPERSEDED — a different, *fresh* lease from a live peer) is
 unaffected.
 
+**Issue #16969: an expired own lease passes when its own renewer is alive and
+could not renew it.** "Expired and owned by this sweep" was read as "this
+sweep's renewal loop died", which a forge write outage turns into a false
+abort: with every PATCH refused (an exhausted installation REST quota), the
+loop stays up and keeps trying, yet the lease comment's `updated_at` ages past
+the TTL all the same — and `check` discarded a live step's completed work at
+the push. The renewal loop now writes one local heartbeat per cycle
+([`lease-renewal.md`](lease-renewal.md#one-heartbeat-per-cycle-for-the-pre-push-fence-16969)).
+When the freshest lease is expired and this sweep's own, `check` reads the
+heartbeat of *that lease's* `(host, sweep)` and passes (exit `0`) with a
+`WARN:` line instead of exit `3` when the file was written within two renew
+intervals and says its cycle did not renew the lease. A missing, stale,
+unreadable or `ok` heartbeat keeps the abort — a dead loop is still caught —
+and a lease this sweep does not own never consults one. The lease *is* stale
+on the forge's clock, so a peer whose writes the outage does not block can
+still reclaim under Phase 2 meanwhile: the accepted trade against discarding
+a live step's work for the length of an outage.
+
 ## Yield/renewal/fence coordination gap, closed (Issue #6485)
 
 Phase 1 (renewal), Phase 2 (yield), and Phase 3 (fencing) above were each
@@ -1016,6 +1034,32 @@ only when an App-authored record like this names its session and runtime.
   `ci=-` and released by a new head only), and `LOOM_JUDGE_BACKSTOP=0` turns the hold off
   with the rest of the backstop. Rules: `loom-daemon/src/judge_backstop.rs`,
   `cli/pr_lease.rs`, `step_dispatch/hold_release.rs`.
+- **Unreplaced cancellations (#17037).** A job that hits its time limit ends
+  its check run `completed`/`cancelled`: nothing is running, yet
+  `forge wait-checks` has no verdict to settle on, so a Judge pass reads
+  `LOOM-CHECKS-TIMEOUT` and hands back `--skip-reason ci-pending` — on a head
+  that reads **Settled**, so exempt above — and was re-drawn until one pass
+  parked the PR by hand (gf180-antifuse#744: ten passes in six hours). A
+  Judge `release` with that skip reason now reads the head once more. When
+  only unreplaced cancellations hold it — every check run and legacy status
+  settled, none failing, a `cancelled` row that no passing row of the same
+  name replaced — the pass spends the head's **one rerun**: it posts the
+  record `<!-- loom:judge-ci-rerun sha=<head> runs=<ids> -->` (trusted
+  authors only, like every record here) and then requests
+  `forge rerun <id> --failed` per run. The next pass that finds the record
+  and the same cancellations, with nothing queued or running, **parks the
+  PR**: a `by=judge` reason-only park record in the body, `loom:blocked`
+  (`loom:review-requested` stays, so the PR returns to review once a person
+  lifts the park), and one note (`<!-- loom:judge-ci-park sha=<head> -->`).
+  A queued or running check — a replacement for the cancellation included —
+  is the pending-CI handback as before; a `timed_out` conclusion is red, not
+  cancelled. A cancellation no run can address (a third-party check with no
+  Actions URL) parks at once, and a rerun GitHub refused spends the allowance
+  all the same and parks too. The allowance is per head: a push starts a new
+  one. Nothing here changes the release's exit code, a reap never spends, and
+  an unreadable rerun record spends nothing. Rules:
+  `loom-daemon/src/judge_backstop.rs` (`cancelled_only`); actor:
+  `cli/pr_lease/cancelled_ci.rs`.
 - **A Judge the timeout kills is still counted (#11931).** The role runner
   ends a role run at its fixed 1800 s ceiling (`DEFAULT_ROLE_TIMEOUT` in
   `loom-daemon/src/role_runner.rs`; there is no per-role or config knob),
