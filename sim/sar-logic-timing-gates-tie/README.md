@@ -43,7 +43,10 @@ are never edited in place. All three records above —
 `20260920-020802-2043286`, `20261117-094722-0185db3`, and
 `20261125-193834-c361768` — copied their **Claim** and **Note** fields verbatim
 from [`testbench/tb.json`](testbench/tb.json) prior to #363 Part B's wording
-update. The following corrections apply to those fields under
+update, which has since landed: the manifest's `claim`, both measurement
+descriptions and its chatter `Note` now carry the corrected wording, and the
+manifest gained a `SCORED COVERAGE` note. The corrections below therefore apply
+to the records' inherited text — and to any citation of it — under
 [DR-0033](../../spec/decision-records/DR-0033-tie-loop-nonconvergence-coverage-hole.md):
 
 1. **Cadence wording (`Claim` and `tie_conv_period_ns` description)**: the
@@ -67,19 +70,28 @@ update. The following corrections apply to those fields under
    µA` across `1k,10f` / `1k,100f` / `10k,10f`), inferred to defeat
    `vvdd_gate#branch`'s `reltol·|I| + abstol` convergence test. Record
    `20261125-193834-c361768` itself measured code deviation and cadence only.
-3. **Settled code (`Note` and manifest `tie_code_deviation` description)**.
-   The manifest names 511 and 512. The readout takes the maximum of
+3. **Settled code (the records' `Note` and inherited `tie_code_deviation`
+   description)**. The text those records inherited named 511 and 512. The
+   readout takes the maximum of
    `abs(v(tie_code)-512)` in the scored windows, so the inclusive 1 LSB bound
    admits 511, 512 and 513. On November 17, 21 of the 39 passing rows report
    a maximum deviation of 1. Either 511 or 513 can produce that value. The
    six historical corners in #337 have separate bit-by-bit decodes showing
    settled codes of 511 or 512. [Readout expression](testbench/tb_sar_logic_timing_gates_tie.spice) · [Historical decoded samples](investigations/20260921-issue-337-tie-code-deviation-decode-transient.md#evidence-3--instantaneous-vs-settled-all-six-failing-points-plus-a-control)
 
-**Pre-Part-B citation hold (DR-0033 item 6):** no external or buyer-facing
-citation may quote `testbench/tb.json`'s unamended `claim` or
-measurement descriptions, or the verbatim `Claim`/`Note` strings
-inherited by the three records above, until #363 Part B updates
-`testbench/tb.json` and refreshes this README.
+**Citation hold (DR-0033 item 6) — its Part B condition is met.** The hold
+barred external and buyer-facing citations from quoting
+`testbench/tb.json`'s unamended `claim` or measurement descriptions, or the
+verbatim `Claim`/`Note` strings inherited by the three records above, until
+#363 Part B updated `testbench/tb.json` and refreshed this README. #363 Part B
+has now reworded the manifest's `claim`, `tie_code_deviation` and
+`tie_conv_period_ns` descriptions and its `Note` together to the corrections
+below, and refreshed this README. Two things still hold for any citation: the
+manifest's numbers must be quoted with what item 6 requires — scored points
+out of 45, the record ID or deck hash, the evidence rung, and the simulator
+version and solver settings — and the three records above still carry the
+unamended `Claim`/`Note` text, so a quote of their strings is a quote of
+superseded wording unless it goes through the errata below.
 
 ## Investigations and follow-on tracking
 
@@ -91,7 +103,8 @@ inherited by the three records above, until #363 Part B updates
   — paired October 8 probes comparing `cd57d203…` and `9a9405e6…`.
 - [`investigations/20261204-issue-1270-solver-comparison.md`](investigations/20261204-issue-1270-solver-comparison.md)
   — staged four-profile `reltol`/Gear solver comparison at `sf_27c_2.97v` (#1270).
-- Follow-on issues: #363 Part B (`tb.json` wording + RTL README + README
-  refresh), #1290 (sibling `*_conv_period_ns` manifest descriptions), #1291
-  (`sim/harness/` transient stop-time check and aborted-row printout
-  suppression).
+- Follow-on issues: #363 Part B (`tb.json` wording + RTL README + this
+  README's refresh) — landed; #1290 (sibling `*_conv_period_ns` manifest
+  descriptions) and #1291 (`sim/harness/` transient stop-time check and
+  aborted-row printout suppression) — closed; #1270 (the `reltol`/Gear solver
+  comparison that decision item 6's solver-setting scope defers to) — open.
