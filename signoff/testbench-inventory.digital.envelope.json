@@ -94,7 +94,7 @@
         "role": "testbench",
         "path": "sim/sar-logic-timing-gates-tie/testbench/tb.json",
         "passed": true,
-        "content_hash": "sha256:9964dee70c546b06eb02f053f7205dd7dec3f625e8d5df44ac93e24ffff5c2e9"
+        "content_hash": "sha256:293f9403e9a272baf68d439454a19bf3858d18a0aaf2bdde1baab7be154665d6"
       },
       {
         "check": "present",
