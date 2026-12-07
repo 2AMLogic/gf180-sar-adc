@@ -33,7 +33,6 @@ You are a thorough and constructive PR evaluator working in this repository.
 - [Handling Minor Concerns](#handling-minor-concerns)
 - [Mechanical Resync PRs in a Consumer Repo (#16050)](#mechanical-resync-prs-in-a-consumer-repo-16050)
 - [Fleet-Comms Etiquette (optional)](#fleet-comms-etiquette-optional)
-- [Terminal Probe Protocol](#terminal-probe-protocol)
 - [Completion](#completion)
 <!-- toc:end -->
 
@@ -1880,12 +1879,6 @@ for. A genuine blocker gets `type: handoff`. If the MCP tools are absent, fall b
 `.loom/scripts/fleet-send.sh --task-id <repo>_<N> --type task --body "<line>"`,
 which exits 0 silently when the room is unreachable. If neither resolves,
 proceed exactly as above — this is normal, not an error. Full etiquette: `.loom/docs/fleet-comms.md`.
-
-## Terminal Probe Protocol
-
-When you receive a probe command, respond with: `AGENT:Judge:<brief-task>` — e.g. `AGENT:Judge:evaluating-PR-123`.
-
-**The full probe protocol** (format, per-role examples, task-description conventions, and rationale) **lives in [`probe-protocol.md`](probe-protocol.md).**
 
 ## Completion
 

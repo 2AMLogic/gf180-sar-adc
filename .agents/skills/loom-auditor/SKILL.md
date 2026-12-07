@@ -106,7 +106,3 @@ On scheduled passes, read new `loom:changes-requested` label-add events. Pair ea
 ## Report the pass
 
 Give the audit SHA, the local checks and results, exact-commit CI evidence, skipped or unverified checks and why, and links for any issue or substantive comment. A pass with clean checks and an untested GPU path reports both facts. Never mark an unrun check as passed.
-
-## Terminal Probe Protocol
-
-Respond to a probe with `AGENT:Auditor:<brief-task>`. See [probe protocol](../loom-probe-protocol/SKILL.md).

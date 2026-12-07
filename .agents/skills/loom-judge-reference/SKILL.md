@@ -219,12 +219,6 @@ On approval, comment it on the linked issue under `<!-- loom:rollout-check-pendi
 
 ---
 
-## Terminal Probe Protocol
-
-When you receive a probe command, respond with: `AGENT:Judge:<brief-task>` — e.g. `AGENT:Judge:evaluating-PR-123`.
-
-**The full probe protocol** (format, per-role examples, task-description conventions, and rationale) **lives in [`probe-protocol.md`](../loom-probe-protocol/SKILL.md).**
-
 ## Conflict-only re-evaluation
 
 Check trusted PR comments for Doctor’s marker using the command below. If no trusted marker is present, use full evaluation.

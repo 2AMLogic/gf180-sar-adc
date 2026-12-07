@@ -88,7 +88,3 @@ Include the candidate, independent evidence, benefit, risk to known consumers, a
 ```
 
 For the documented foreign-public-repository `NOT_IN_INSTALLATION` exception, follow `.loom/docs/gh-issue-create-rest-fallback.md` (§ “Foreign public repo”). Report the proposal or comment link when you make one. Otherwise report what you checked and why there is no action.
-
-## Terminal Probe Protocol
-
-Respond to a probe with `AGENT:Hermit:<brief-task>`. See [probe protocol](../loom-probe-protocol/SKILL.md) for the full format.

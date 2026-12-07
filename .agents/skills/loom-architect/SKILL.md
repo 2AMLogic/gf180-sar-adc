@@ -80,7 +80,3 @@ With capacity available, duplicate review complete and the required premise in t
 ```
 
 Report what you filed or the evidence and reason the pass ended without an issue. Champion may promote a proposal, request revision or escalate a disputed decision. A premise-false closure requires its own evidence.
-
-## Terminal Probe Protocol
-
-Respond to a probe with `AGENT:Architect:<brief-task>`. See [probe protocol](../loom-probe-protocol/SKILL.md).

@@ -150,9 +150,12 @@ A stale answer can only delay a key review. It cannot let a merge through:
 Champion's ratification hold ([`ratification-hold.md`](ratification-hold.md))
 reads the PR itself and does not use this memory.
 
-Every read is booked under its inventoried forge operation (#15877), so
-`telemetry-query github-spend` reports each as charged, `304` or failed, not
-`unmeasured`:
+Every read is booked under its inventoried forge operation (#15877). The
+facade reads a request's HTTP status and `x-ratelimit-*` headers only from
+the status block that `gh api --include` prints: sent that way, a read is
+reported by `telemetry-query github-spend` as charged, `304` or failed,
+never `unmeasured`; a bare `gh api` has no block and is booked `unmeasured`
+however the call is named. The lane's reads:
 
 | Read | Accounting name | Operation |
 |---|---|---|
@@ -172,14 +175,25 @@ each page is one ETag'd request, an unchanged page answers `304`, and what a
 author-trust filter runs on a replayed page exactly as on a fresh one. The
 changed-file cache keeps only those three fields per record, never the patch.
 A page that fails to read is an error whether or not an ETag was presented:
-an unread page is never a shorter list. The head-content read is a plain
-request, charged every time; so are the PR record read, a pin's commit
-resolution and the visibility check (#15912), each under its own operation
-and never `unknown`. An idle tick therefore costs one conditional
-request per page of a hundred open PRs (a listing of several pages
-revalidates its earlier pages once more) and nothing per PR. A listing that
-cannot be read, or that has more than ten pages, selects nothing and forgets
-nothing.
+an unread page is never a shorter list.
+
+The remaining reads — a candidate file's head content, a pin's commit
+resolution and the visibility check (#15912) — are plain requests, charged
+every time, each under its own operation and never `unknown`.
+
+The PR record is one `gh api --include` request. The review history is read
+a page at a time, each page its own `gh api --include` request (#17244): a
+page is followed while its `Link` header names the next page or the page is
+full, and a walk that fills thirty pages, or outlives the two minutes a
+`gh` read gets, is an error — an incomplete history must never read as a
+complete one. Both split the body from the status block with the shared
+parser, so an answer that is not a `2xx` block, or whose body is not the
+JSON the read expects, is an error, never an empty one.
+
+An idle tick therefore costs one conditional request per page of a hundred
+open PRs (a listing of several pages revalidates its earlier pages once
+more) and nothing per PR. A listing that cannot be read, or that has more
+than ten pages, selects nothing and forgets nothing.
 
 Every read a tick makes is a **Hygiene** read of the reader router
 ([`daemon-reference.md`](daemon-reference.md) → "Read classes", #15928): the
@@ -211,12 +225,14 @@ a host fault that refuses every launch — is re-dispatched every step tick on
 every host. Selection does not change; the bound sits between selection and
 dispatch, and posts nothing to the PR.
 
-- **Counted attempts.** A session that ran and left no usable review —
+- **Counted attempts.** A session that ran and left no posted review —
   `output_missing`, `verdict_invalid`, `verdict_placeholder` or
-  `verdict_too_long`, or an
+  `verdict_too_long`, an
   `invocation_failed` session that launched and failed with a class the PR
   may have caused (`timeout-ceiling`, an `exit-<n>`, `runtime-fatal`,
-  `model-refusal`, `killed-by-signal`, unclassified) — is one counted attempt
+  `model-refusal`, `killed-by-signal`, unclassified), or `post_failed` (a
+  review that parsed and could not be posted,
+  [below](#failed-posts-15329)) — is one counted attempt
   for its `(repo, PR, head, key)`. At most **3** are
   dispatched in any trailing **24 h**. At the cap the key is **capped**: not
   dispatched until the oldest of its last three attempts is 24 h old, or at
@@ -247,14 +263,91 @@ dispatch, and posts nothing to the PR.
     `sandbox-unavailable`, `cwd-deleted`, the daemon's own `launch-failed`
     and `wait-failed`, or a launch-refusal class such as
     `preflight-no-cli-start`), or one the role timeout stopped on a saturated
-    host: that key, for the repo;
-  - a marker post the forge refused (`post_failed`), or a re-read of the
-    comments — right before a candidate's dispatch, or right before the
-    post — that failed or was shed (#16859): that PR, head and key only.
+    host: that key, for the repo.
+
+  A failed post is not on this list: since #15329 every `post_failed` is one
+  counted attempt and starts no backoff
+  ([below](#failed-posts-15329)).
 
   A version roll stopping a session is neither counted nor backed off.
 - `ratification-lane status` prints each key's counted attempts and, when
   capped, the release time ([below](#reading-the-markers-ratification-lane-status)).
+
+### Failed posts (#15329)
+
+`post_failed` is one class with three origins, and every one of them is one
+**counted attempt** toward the [attempt bound](#attempt-bound-15315), in the
+same ledger and the same allowance as `verdict_invalid` or
+`invocation_failed`:
+
+- the forge refused a continuation comment or the final marker comment of a
+  review that parsed ([multipart retries](#marker-format));
+- the post-time re-read of the comments failed or was shed after the session
+  ran, so nothing was posted;
+- the pre-dispatch re-read failed or was shed, so no session ran for the keys
+  about to be dispatched.
+
+The first two spend a full reviewer session and post nothing, and a
+persistent refusal — a locked conversation, a token without comment rights
+on that repo, a body the forge rejects — would spend that session again on
+every retry. The operator ruling of 2026-12-02 (issue #15329) therefore
+counts them, reversing amendment D1 of #15315, which gave them a 15-minute
+per-PR backoff in daemon memory instead. The limit is the existing one: at
+most **3** per `(repo, PR, head, key)` in any trailing **24 h**, then the key
+is **capped** until the oldest attempt ages out or the PR gets a new head,
+and the cap survives a daemon restart because it lives in the ledger. A
+sibling key below its own cap still runs. No backoff starts for a
+`post_failed` key any more: below the cap, the next pass dispatches again at
+once.
+
+The third origin launches no session, and still counts. `post_failed` is one
+class on the tick, in the ledger and in `ratification-lane status`, and
+keeping it one class is what lets the per-failure event below reconcile with
+the tick's own `post_failed` totals. A history that is unreadable at the
+pre-dispatch re-read on three passes inside the window therefore caps its
+keys for up to 24 h without a session having been spent; the status report
+shows the three `post_failed` records, and deleting the ledger file is the
+manual reset.
+
+**A transient failure can delay a retry.** The cap cannot tell a durable
+refusal from one `HTTP 502`: a post that fails once still spends one of the
+three slots, and one that fails when the key already has two counted
+attempts in the window — of any class, so two `verdict_invalid` reviews and
+one refused post — caps the key. The next pass, which would have posted,
+then launches no session until the oldest of the three is 24 h old or the PR
+is pushed. That delay is the accepted price of bounding a stuck post, and it
+is why each counted failure emits its own event: if transient failures turn
+out to consume the last slot often, that is visible in the store and the
+ruling can be revisited.
+
+Each counted post failure is one `ratification_lane.post_failed` span: an
+instant, its own root, through the ops sink, carrying the same five
+attributes as the [per-key span](#per-key-spans-16859) — `loom.repo`,
+`loom.pr_number`, `loom.head_sha`, `loom.ratification.key`, and
+`loom.ratification.outcome`, which is always `post_failed` here. Two keys
+failing in one tick are two spans. A posted key, any other withheld class, a
+capped or deferred key and a reloaded ledger entry emit none, so the spans
+in a window number exactly the tick span's `loom.ratification.ee.post_failed`
+plus `loom.ratification.market.post_failed` for that window. Review text,
+reasons and marker bodies never reach it. To see how often posts fail, and
+for which keys:
+
+```sql
+SELECT attributes_string['loom.ratification.key'] AS key,
+       count() AS post_failures,
+       uniqExact(attributes_string['loom.pr_number']) AS prs
+FROM signoz_traces.signoz_index_v3
+WHERE name = 'ratification_lane.post_failed'
+  AND attributes_string['loom.daemon.revision'] = '<deployed-sha>'
+  AND timestamp >= now() - INTERVAL 1 DAY
+GROUP BY key
+ORDER BY post_failures DESC
+```
+
+A key with three of these spans at one head inside 24 hours is capped on the
+host that emitted them; add `loom.repo` and `loom.pr_number` to the `SELECT`
+and `GROUP BY` to find the PR, then `ratification-lane status <PR>` on that
+host for the release time.
 
 ### Missing-key retry (#14797)
 
@@ -318,9 +411,9 @@ runs nothing either way. For each key about to run, the outcome is one of:
   the key is complete at the head. A candidate with no key left to run
   counts as held.
 - **The re-read failed or was shed.** The whole dispatch for that PR is
-  withheld: every key about to run is counted `post_failed`, a backoff for
-  that PR, head and key, never a counted attempt. The lane does not review
-  on a history it did not read.
+  withheld: every key about to run is counted `post_failed`, and each is one
+  [counted attempt](#failed-posts-15329) toward the cap — no backoff starts.
+  The lane does not review on a history it did not read.
 
 **Before the post.** Immediately before a key's continuation comments and
 marker go out, the PR's trusted comments are read once more. For the key
@@ -332,8 +425,8 @@ about to be posted, the outcome is one of:
   is counted `superseded`. No attempt is counted and no backoff starts,
   because the key is complete at the head.
 - **The re-read failed or was shed.** The post is withheld as `post_failed`:
-  a backoff for that PR, head and key, never a counted attempt. The lane
-  does not mint on a history it did not read.
+  one [counted attempt](#failed-posts-15329), and no backoff starts. The
+  lane does not mint on a history it did not read.
 
 **This narrows duplicate mints and the seats they waste; it does not
 eliminate them.** The pre-dispatch re-check closes the window between
@@ -365,7 +458,7 @@ including zeroes. Review content and diagnostic details stay off the span.
 | `output_missing` | The invocation succeeded without captured output. |
 | `verdict_invalid` | The captured output did not parse as a review for that key. |
 | `verdict_placeholder` | The review's heading or verdict line is still the instruction template's placeholder (`<…>` or a `a \| b` list): the template was copied, not filled. |
-| `post_failed` | The review parsed and the forge did not accept one of its comments (a continuation or the marker); or a re-read of the comments failed or was shed — right before posting (that key), or right before a candidate's dispatch (every key about to run for that PR; no session). |
+| `post_failed` | The review parsed and the forge did not accept one of its comments (a continuation or the marker); or a re-read of the comments failed or was shed — right before posting (that key), or right before a candidate's dispatch (every key about to run for that PR; no session). One [counted attempt](#failed-posts-15329) each. |
 | `verdict_too_long` | The review needs more than 10 parts of 4000 characters ([below](#marker-format)): it is withheld whole, logged in full, and nothing is posted. |
 | `superseded` | A trusted marker for the key was already at the head when the lane re-read: right before the dispatch, so no session ran, or right before the post, after the session ran and its review parsed. Nothing was posted ([Duplicate mints](#duplicate-mints-16859)). |
 
@@ -507,6 +600,12 @@ a key dropped before its dispatch ran no session, and one held back at post
 time ran one. Set the count beside the lane's session runs for the same
 window to tell them apart.
 
+A counted post failure is one more span beside the key's `post_failed` span
+here: `ratification_lane.post_failed`, with the same five attributes
+([Failed posts](#failed-posts-15329)). The key span is the decision, one per
+key per tick; the post-failure span is the event the operator's `count`
+ruling is measured by, one per failure.
+
 ## Marker format
 
 The first line of the comment is the marker, in the one grammar every reader
@@ -616,7 +715,9 @@ ends at the last line break in its second half when there is one, so lines
 stay whole. The review's `<!--` and `-->` are escaped before it is split, so
 no part can form or alter a marker, and the parts concatenated are the
 escaped review exactly. A continuation the forge refuses leaves no marker:
-the key is `post_failed` and the next pass posts the whole review again. One
+the key is `post_failed`, the attempt counts toward the cap
+([Failed posts](#failed-posts-15329)), and the next pass posts the whole
+review again. One
 that needs more than 10 parts is withheld whole as `verdict_too_long`. Every
 review is logged once in full (info level, `ratification_lane: PR #<n> key
 <key> review text`) before anything is posted, so recovering one is a re-read

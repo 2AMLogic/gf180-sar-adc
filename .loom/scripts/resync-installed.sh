@@ -3122,6 +3122,8 @@ migration_role_links() {
             target="${target%>}"
             target="${target%%[#?]*}"
             case "$target" in ''|//*|*://*|mailto:*) continue ;; esac
+            # Markdown destinations may spell a filename space as %20.
+            target="${target//%20/ }"
             parent="${doc%/*}"
             [[ "$parent" != "$doc" ]] || parent=.
             if [[ "$target" == /* ]]; then

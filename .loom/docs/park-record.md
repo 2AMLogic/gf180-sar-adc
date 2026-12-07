@@ -688,6 +688,10 @@ other blocker, unticked dependency, or hold label remains,
 `loom-daemon notify-cleared-blockers` removes `loom:blocked`, adds
 `loom:curated` (never `loom:issue`), and says so in its cleared-blocker comment.
 `by=` is self-declared, which is accepted because the action approves nothing.
+When the issue is a split tracker whose children are all closed, the same edit
+also removes the `loom:issue` it still carries (#17222), so the unpark does not
+return a finished tracker to the Builder queue; see
+[`label-state-machine.md`](label-state-machine.md) § "Split tracker".
 
 See also: [`label-state-machine.md`](label-state-machine.md) for where
 `loom:blocked` sits relative to `loom:operator`/`loom:frozen`, and

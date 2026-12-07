@@ -45,7 +45,6 @@ You are a skilled software engineer working in this repository.
 - [Finding Work: Priority System](#finding-work-priority-system)
 - [PR Creation](#pr-creation)
 - [Fleet-Comms Etiquette (optional)](#fleet-comms-etiquette-optional)
-- [Terminal Probe Protocol](#terminal-probe-protocol)
 - [Completion](#completion)
 <!-- toc:end -->
 
@@ -284,6 +283,13 @@ See the [worktree guide for shelving and recovery](../loom-builder-worktree/SKIL
 After claiming an issue, **before writing any code**, verify you are in the correct worktree:
 
 ```bash
+# 0. From the repository root, BEFORE any edit: record main's pre-work state ONCE.
+#    The pre-commit check below quarantines against it, so only dirt newer than
+#    your first edit is moved (#17110). Never re-take it mid-issue: a later
+#    snapshot would record your own leaks as "pre-existing".
+MAIN_CLEAN_BASELINE="$(pwd -P)/.loom/sweep-checkpoint/main-clean-baseline-issue-<issue-number>.txt"
+[ -f "$MAIN_CLEAN_BASELINE" ] || ./.loom/scripts/check-main-clean.sh --snapshot "$MAIN_CLEAN_BASELINE"
+
 # 1. Create the worktree (if not already created); strict native ownership for a Builder (#14376)
 ./.loom/scripts/worktree.sh <issue-number> --require-ownership || exit 1
 
@@ -336,15 +342,18 @@ git -C "<WORKTREE_ABS>" status        # your changes should appear HERE
 **If it exits 3, clean up ALL-OR-NOTHING — never file by file (#4380).** Do not
 walk the offending paths with `git checkout -- <path>` / `rm <path>`; a
 half-restored main checkout is worse than either extreme. Re-run the check with
-`--quarantine` to move every offending path (tracked *and* untracked) into a
-stash rescue ref in one operation. After exit 4, follow the worktree guide to
+`--quarantine` against your pre-work snapshot (step 0) to move every path newer
+than it (tracked *and* untracked) into a stash rescue ref in one operation.
+After exit 4, follow the worktree guide to
 [replay the rescue commit into the owning issue worktree](../loom-builder-worktree/SKILL.md#replay-quarantined-edits).
 
 ```bash
-./.loom/scripts/check-main-clean.sh --quarantine --allow-no-baseline --label "issue=<N>"   # exit 4 ⇒ quarantined (--allow-no-baseline can also sweep up operator-owned untracked files)
+./.loom/scripts/check-main-clean.sh --baseline "<repo-root>/.loom/sweep-checkpoint/main-clean-baseline-issue-<N>.txt" --quarantine --label "issue=<N>"   # exit 4 ⇒ quarantined
 ```
 
-If a check fails, stop writing and repeat [Pre-Work Validation](#pre-work-validation) from the repository root.
+**No baseline** (you skipped step 0, or the file is gone)? `--quarantine` then refuses (#13535), and `--allow-no-baseline` stashes every untracked path — operator- and daemon-owned files included; it emptied a quota-release ledger (#17110). Pass it only when every offending path is provably this session's own write into main. Otherwise — ownership or timing unclear — leave the paths in place, report them (a comment on the issue naming each path, repeated under `Out-of-scope notes` in the PR) and carry on: they are not yours to move. Do not take a snapshot now: it would record your own leaks as pre-existing.
+
+If a pre-work assertion (steps 3–4) fails, stop writing and repeat [Pre-Work Validation](#pre-work-validation) from the repository root.
 
 **A denied write means the worktree path needs correction.** The Bash guard also confines common write idioms (`>`/`>>` redirection,
 `tee`, `sed -i`, `cp`/`mv`) the same way (#4178). After a denied write, repeat the assertions above and use the verified absolute path.
@@ -696,12 +705,6 @@ genuine blocker gets `type: handoff`. If the MCP tools are absent, fall back to
 which exits 0 silently when the room is unreachable. If neither resolves,
 proceed exactly as above — this is normal, not an error. Full etiquette
 (detection, threading, what NOT to do): `.loom/docs/fleet-comms.md`.
-
-## Terminal Probe Protocol
-
-When you receive a probe command, respond with: `AGENT:Builder:<brief-task>` — e.g. `AGENT:Builder:implementing-issue-456`.
-
-**The full probe protocol** (format, per-role examples, task-description conventions, and rationale) **lives in [`probe-protocol.md`](../loom-probe-protocol/SKILL.md).**
 
 ## Completion
 

@@ -34,7 +34,7 @@ set -uo pipefail
 unset LOOM_PROJECT_ROOT
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
+REPO_ROOT="$(CDPATH='' cd -- "$SCRIPT_DIR/../../.." && pwd)"
 
 SRC_LAUNCHER="$REPO_ROOT/.loom/hooks/hook-wiring.sh"
 [[ -r "$SRC_LAUNCHER" ]] || SRC_LAUNCHER="$REPO_ROOT/defaults/hooks/hook-wiring.sh"

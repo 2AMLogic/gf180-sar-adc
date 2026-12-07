@@ -257,7 +257,7 @@ assert_eq "12" "$CAP_RC" "an upper-cased phrase still matches"
 # -------- Test 19: usage errors fail closed with a nonzero exit --------
 echo "Test 19: usage / precondition failures exit 1"
 "$CLASSIFY_SCRIPT" >/dev/null 2>&1
-assert_eq "1" "$?" "no arguments exits 1 (ERROR, caller must treat as a hold)"
+assert_eq "1" "$?" "no arguments exits 1 (ERROR: no verdict, not a hold)"
 "$CLASSIFY_SCRIPT" --body-file "$WORK_DIR/does-not-exist.md" >/dev/null 2>&1
 assert_eq "1" "$?" "a missing --body-file exits 1"
 "$CLASSIFY_SCRIPT" --bogus-flag >/dev/null 2>&1

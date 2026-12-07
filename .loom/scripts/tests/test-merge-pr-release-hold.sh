@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# test-merge-pr-release-hold.sh - `merge-pr.sh <N> --release-hold` (#13517)
-# and its stale-check guard (#16144).
+# test-merge-pr-release-hold.sh - `merge-pr.sh <N> --release-hold` (#13517),
+# its stale-check guard (#16144) and its base-merge head rule (#16907).
 #
 # The eligibility decision is `loom-daemon merge-pr release-hold` (Rust,
 # loom-daemon/src/merge_pr/hold_release.rs); this suite drives the REAL verb
@@ -73,6 +73,109 @@ assert_eq 1 "$RC" "an extra contradicting label refuses"
 
 run "$LBL" "$(doc "<!-- loom:verdict-sha sha=$H verdict=approved -->")"
 assert_eq 1 "$RC" "no hold-state marker refuses"
+
+# --- #16907: a head reached from the recorded heads only by a base merge ------
+# `gh pr update-branch` (the #16144 remedy above) mints a two-parent merge whose
+# first parent is the approved head and whose second parent is the base tip, so
+# the head no longer equals either marker's SHA and both exact-SHA refusals
+# above fired on it. Live, the verb re-derives from git objects and the forge
+# that NOTHING but clean automatic merges of the base branch separate a
+# recorded head from the current head (verdict_equivalence::clean_merge, the
+# #9416 evidence function); the fixture seam answers that question through the
+# document's `head_lineage` row. Absent, it is the ordinary moved head.
+MERGED=9999999888888877777776666666555555554444
+carried="<!-- champion:hold-state head=$H -->
+<!-- loom:verdict-sha sha=$H verdict=approved -->"
+from_h='{"head_lineage": {"base_merge_from": ["'"$H"'"]}}'
+
+run_head() { # <head-sha> <labels> <stdin-doc> [verb flags...] -> sets OUT, RC
+  local head="$1" labels="$2" input="$3"; shift 3
+  RC=0
+  OUT="$(printf '%s\n' "$input" | "$LOOM_DAEMON_BIN" merge-pr release-hold --pr 9 --head-sha "$head" --operator alice --labels "$labels" --from-stdin "$@" 2>/dev/null)" || RC=$?
+}
+
+# Both markers name $H; the head is $H plus a clean merge of main -> release.
+# The audit comment names the approved head, the head being merged, and what
+# was proven about the path between them.
+run_head "$MERGED" "$LBL" "$(doc "$carried" 2026-11-28T10:00:00Z 2026-11-26T09:00:00Z false "$from_h")"
+assert_eq 0 "$RC" "a head reached from both recorded heads only by a base merge releases"
+assert_contains "$OUT" "LOOM-HOLD-RELEASE-OK" "the carried head prints the sentinel"
+assert_contains "$OUT" "@alice" "audit comment names the operator"
+assert_contains "$OUT" "current head \`$MERGED\`" "audit comment names the head being merged"
+assert_contains "$OUT" "Judge-approved head \`$H\`" "audit comment names the approved head"
+assert_contains "$OUT" "Champion's hold-state head \`$H\`" "audit comment names the recorded hold-state head"
+assert_contains "$OUT" "clean automatic merges of the base branch" "audit comment says what the head is made of"
+assert_contains "$OUT" "champion:hold-released-by-operator head=$MERGED" "audit marker names the head being merged"
+assert_not_contains "$OUT" "OVERRIDDEN" "a carried head is not an override"
+
+# Either record may be the one that moved: Champion re-recorded its hold at
+# the merged head with Judge's approval still on the old one, or the reverse.
+run_head "$MERGED" "$LBL" "$(doc "<!-- champion:hold-state head=$MERGED -->
+<!-- loom:verdict-sha sha=$H verdict=approved -->" 2026-11-28T10:00:00Z 2026-11-26T09:00:00Z false "$from_h")"
+assert_eq 0 "$RC" "Judge's approval carries across the base merge when the hold is already at the merged head"
+run_head "$MERGED" "$LBL" "$(doc "<!-- champion:hold-state head=$H -->
+<!-- loom:verdict-sha sha=$MERGED verdict=approved -->" 2026-11-28T10:00:00Z 2026-11-26T09:00:00Z false "$from_h")"
+assert_eq 0 "$RC" "Champion's hold-state head carries across the base merge when Judge approved the merged head"
+
+# An abbreviated marker SHA names the same commit as the full one on record.
+run_head "$MERGED" "$LBL" "$(doc "<!-- champion:hold-state head=$H -->
+<!-- loom:verdict-sha sha=${H:0:7} verdict=approved -->" 2026-11-28T10:00:00Z 2026-11-26T09:00:00Z false "$from_h")"
+assert_eq 0 "$RC" "an abbreviated verdict SHA matches the recorded lineage head"
+
+# Nothing on record for a moved head: the existing refusals, byte for byte.
+run_head "$MERGED" "$LBL" "$(doc "$carried")"
+assert_eq 1 "$RC" "a moved head with no base-merge lineage on record still refuses"
+assert_contains "$OUT" "the head moved since Champion's hold (hold-state head=$H, current head=$MERGED)" "the hold-state refusal is unchanged"
+run_head "$MERGED" "$LBL" "$(doc "<!-- champion:hold-state head=$MERGED -->
+<!-- loom:verdict-sha sha=$H verdict=approved -->")"
+assert_eq 1 "$RC" "the Judge refusal is unchanged without a lineage"
+assert_contains "$OUT" "the head moved since the Judge approval (approved head=$H, current head=$MERGED)" "the Judge refusal is unchanged"
+
+# A lineage that answers for some OTHER commit carries nothing.
+run_head "$MERGED" "$LBL" "$(doc "$carried" 2026-11-28T10:00:00Z 2026-11-26T09:00:00Z false '{"head_lineage": {"base_merge_from": ["'"$OLD"'"]}}')"
+assert_eq 1 "$RC" "a lineage from another head does not cover the recorded one"
+assert_contains "$OUT" "the head moved since Champion's hold" "an unrelated lineage leaves the hold-state refusal"
+
+# Fail closed: an unreadable ancestry refuses and names the cause. The refusal
+# keeps the "head moved" wording, and --allow-stale-checks (#16144) does not
+# reach it: that override is the stale-check guard's, not the head checks'.
+run_head "$MERGED" "$LBL" "$(doc "$carried" 2026-11-28T10:00:00Z 2026-11-26T09:00:00Z false '{"head_lineage": {"unreadable": "the clone is shallow"}}')"
+assert_eq 1 "$RC" "an unreadable ancestry refuses"
+assert_contains "$OUT" "the head moved since Champion's hold" "an unreadable ancestry is still reported as a moved head"
+assert_contains "$OUT" "could not be determined: the clone is shallow" "the refusal names why the ancestry could not be read"
+assert_contains "$OUT" "An unreadable ancestry is not permission to release" "the refusal states the fail-closed rule"
+assert_contains "$OUT" "Nothing was written" "an unreadable ancestry writes nothing"
+assert_not_contains "$OUT" "LOOM-HOLD-RELEASE-OK" "an unreadable ancestry prints no sentinel"
+run_head "$MERGED" "$LBL" "$(doc "<!-- champion:hold-state head=$MERGED -->
+<!-- loom:verdict-sha sha=$H verdict=approved -->" 2026-11-28T10:00:00Z 2026-11-26T09:00:00Z false '{"head_lineage": {"unreadable": "gh is down"}}')"
+assert_eq 1 "$RC" "an unreadable ancestry behind an approved marker refuses"
+assert_contains "$OUT" "the head moved since the Judge approval" "the Judge head check fails closed the same way"
+assert_contains "$OUT" "could not be determined: gh is down" "the Judge refusal names the cause"
+run_head "$MERGED" "$LBL" "$(doc "$carried" 2026-11-22T10:00:00Z 2026-12-01T09:00:00Z false '{"head_lineage": {"unreadable": "gh is down"}}')" --allow-stale-checks
+assert_eq 1 "$RC" "--allow-stale-checks does not override an unreadable ancestry"
+run_head "$MERGED" "$LBL" "$(doc "$carried")" --allow-stale-checks
+assert_eq 1 "$RC" "--allow-stale-checks does not carry a head with nothing on record"
+
+# A malformed row is an unreadable input (exit 2), never a silent default.
+run_head "$MERGED" "$LBL" "$(doc "$carried" 2026-11-28T10:00:00Z 2026-11-26T09:00:00Z false '{"head_lineage": {"base_merge_from": "abcdef1234567890abcdef1234567890abcdef12"}}')"
+assert_eq 2 "$RC" "a head_lineage row that is not the documented shape is a usage error"
+run_head "$MERGED" "$LBL" "$(doc "$carried" 2026-11-28T10:00:00Z 2026-11-26T09:00:00Z false '{"head_lineage": {"base_merge_from": ["not-a-sha"]}}')"
+assert_eq 2 "$RC" "a head_lineage head that is not hex is a usage error"
+run_head "$MERGED" "$LBL" "$(doc "$carried" 2026-11-28T10:00:00Z 2026-11-26T09:00:00Z false '{"head_lineage": {"base_merge_from": ["'"$H"'"], "unreadable": "gh is down"}}')"
+assert_eq 2 "$RC" "a row that both carries and cannot answer is a usage error"
+assert_not_contains "$OUT" "LOOM-HOLD-RELEASE-OK" "a malformed row never releases"
+
+# The #16144 guard still governs a carried head exactly as an unmoved one:
+# stale checks refuse, and the override releases and says so.
+run_head "$MERGED" "$LBL" "$(doc "$carried" 2026-11-22T10:00:00Z 2026-12-01T09:00:00Z false "$from_h")"
+assert_eq 1 "$RC" "a carried head with stale checks still refuses"
+assert_contains "$OUT" "\`ci\` completed 2026-11-22T10:00:00Z" "the stale refusal is the guard's own"
+run_head "$MERGED" "$LBL" "$(doc "$carried" 2026-11-22T10:00:00Z 2026-12-01T09:00:00Z false "$from_h")" --allow-stale-checks
+assert_eq 0 "$RC" "--allow-stale-checks on a carried head releases"
+assert_contains "$OUT" "**OVERRIDDEN with \`--allow-stale-checks\`**" "the override on a carried head is on record"
+assert_contains "$OUT" "Judge-approved head \`$H\`" "the override audit still names the approved head"
+run_head "$MERGED" "$LBL" "$(doc "$carried" 2026-11-22T10:00:00Z 2026-12-01T09:00:00Z true "$from_h")"
+assert_eq 0 "$RC" "a merge-queue base still skips the guard on a carried head"
 
 # --- the #16144 stale-check guard ---------------------------------------------
 # Checks on 2026-11-22; main moved on 2026-12-01 -> refuse, nothing written.

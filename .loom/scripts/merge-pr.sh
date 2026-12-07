@@ -60,9 +60,15 @@
 #                          --allow-unapproved. See #10688.
 #   --release-hold         Release Champion's human-merge hold (loom:pr +
 #                          loom:blocked) and merge, as the operator it waits
-#                          for (#13517). Refuses unless the head still equals
-#                          both Champion's hold-state head and the Judge-approved
-#                          head; posts an audit comment naming the operator;
+#                          for (#13517). Refuses unless the head is both
+#                          Champion's hold-state head and the Judge-approved
+#                          head, or was reached from them only by merging the
+#                          base branch — what `gh pr update-branch` does
+#                          (#16907). That is proven from git objects and the
+#                          forge, never a marker: any other commit, a rebase,
+#                          a hand-resolved merge, or an ancestry that cannot
+#                          be read refuses. Posts an audit comment naming the
+#                          operator;
 #                          --dry-run reports without writing. The release is
 #                          written only after the required-context gate passes:
 #                          exit 5 there leaves the hold in place (#14101).
@@ -909,6 +915,7 @@ _check_loom_pr_label
 # daemon-verb-hint: merge-pr-refs loom-issue-trailer-warnings >= 0.19.512   d8fafb19a (merge of #9501, #9465), first released in v0.19.512
 _check_verdict_label_contradiction() { local msg rc=0; msg="$(printf '%s\n' "$PR_LABELS" | LOOM_SEQUENCED_HOLD_REPO="${REPO_NWO:-}" "${LOOM_DAEMON_BIN:-loom-daemon}" merge-pr verdict-contradiction --pr "$PR_NUMBER" --head-sha "$PR_HEAD_SHA" 2>/dev/null)" || rc=$?; [[ $rc -eq 0 && "$msg" == "LOOM-VERDICT-CLEAN" ]] && return 0; if [[ $rc -eq 7 && "$msg" == "LOOM-SEQUENCED-HOLD "* ]]; then [[ "$DRY_RUN" != "true" ]] || { warning "[dry-run] Would HOLD merge of PR #$PR_NUMBER (exit 7): $msg"; return 0; }; echo "${msg%%$'\n'*}"; warning "${msg#*$'\n'}" >&2; warning "Exiting 7: held by a sequencing order (#11330); nothing was written. Re-queue — never a failure comment." >&2; exit 7; fi; [[ $rc -eq 1 && "$msg" == "Merge blocked:"* ]] || msg="Merge blocked: PR #$PR_NUMBER's verdict-label contradiction guard (#8112) could not run — '${LOOM_DAEMON_BIN:-loom-daemon} merge-pr verdict-contradiction' exited $rc without the LOOM-VERDICT-CLEAN signal. A guard that cannot run refuses the merge rather than passing it: a caller cannot tell 'found nothing' from 'never ran', so only a positive clean signal is accepted. $(_mp_daemon_roll_hint merge-pr "$(command -v "${LOOM_DAEMON_BIN:-loom-daemon}" 2>/dev/null || true)")"; if [[ "$DRY_RUN" == "true" ]]; then warning "[dry-run] Would BLOCK merge of PR #$PR_NUMBER: $msg"; return 0; fi; error "$msg"; }
 # #13517: --release-hold. `loom-daemon merge-pr release-hold` decides (labels, trusted hold-state + verdict markers, head); this only does the forge IO. Fails closed: any non-OK answer refuses and writes nothing.
+# #16907: a head that differs from a marker's is not refused outright. The verb proves, from the git objects in the clone it runs in (this script's cwd) and from the forge, that only the base branch was merged in between — the shape `gh pr update-branch` leaves — and carries the record across. Anything else, or an ancestry it cannot read, refuses as before.
 # #14101: the forge WRITES (audit comment, loom:blocked removal) are deferred to _apply_champion_hold_release, called right after _check_required_checks passes: that gate can exit 5 (required context not yet reported, e.g. loom/merge-authorization in a merge-queue repo), and a hold stripped before it leaves the PR half-done (hold gone, nothing merged). The in-memory $PR_LABELS strip stays here so the guards in between see the released shape.
 _HOLD_RELEASE_PENDING=false; _HOLD_RELEASE_OP=""; _HOLD_RELEASE_COMMENT=""
 # #16144: the verb also runs the stale-check guard over --repo/--base-ref (its own forge reads); --allow-stale-checks is passed through and the verb records the override in the audit body. Read ${ALLOW_STALE_CHECKS:-false}: a harness that sources this function alone (test-merge-pr-required-checks.sh) never sources the init line.

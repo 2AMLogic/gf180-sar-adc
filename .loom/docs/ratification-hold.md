@@ -149,6 +149,97 @@ A market `escalate` / `uncompetitive` under an approving ee key stays with
 the operator. The handoff preserves `loom:operator` and the park record in
 the PR body. Every reader checks `loom:blocked` before it reads the body.
 
+## A daemon older than the handoff (#17032)
+
+#16715 merged on 2026-12-05. The next day the handoff was missed on hosts
+whose `loom-daemon` predated it, and three ratification PRs were relabelled
+by hand: an RF-characterization structure list, an antifuse demo variant and
+a current-ADC target spec.
+
+### The first missed handoff, traced
+
+The first, a spec PR carrying `Status: RATIFIED on merge`, was held at 09:00
+UTC on 2026-12-06 with both keys pending. The ee key posted
+`verdict=request-changes` at 09:56. Champion ran again at 10:04, 11:06 and
+13:08, and every tick ended `held`. The operator relabelled at 16:06. The
+host that ran the 13:08 tick kept its step log
+(`.loom/logs/step-champion_merge-5.log`):
+
+- **Dispatch.** The step engine drew `champion_merge` each time a rung of the
+  re-evaluation ladder expired (10:04, 11:06, 13:08; the next was due at
+  15:13). A daemon without #16715 cannot see that a review changed at a held
+  head, so only the ladder brought the PR back.
+- **The worker's effective version.** `loom-daemon 0.20.92 (commit bea01cc,
+  built 2026-12-05T05:25:19Z)`, built before #16715 merged at 06:45 UTC and
+  first released as v0.20.93. The workspace was installed at 0.20.95, and its
+  `champion-ratification-hold.md` has the handoff.
+  `loom-daemon install-compat show` called the pair `Compatible`: the
+  installed metadata said `requires_daemon 0.20.92`. #16715 changed what the
+  verb prints without adding a verb, and the compat step probes that a verb
+  exists in the floor release, not what it answers.
+- **The verb's eligibility result.** `loom-daemon champion-hold ratification
+  --pr 5` printed `verdict=hold action=stands ... keys=hold` with no `ee=`,
+  `market=` or `gate=` column. With no `request-changes` key, `decide` falls
+  through to `Stands`. The tick read the missing columns as `unreadable` and
+  honoured `stands`: "hold stands, no comment", a park record, outcome
+  `held`, rung 3. `ratification-lane status` on the same host said
+  `ee: effective ... verdict=request-changes`. The same forge state answers
+  `action=doctor` on a daemon with the handoff.
+
+The 09:00 tick ran on another host, whose notice carries the reviews stamp
+`95cb9b4f84ceff13` that only a daemon with the handoff prints. A capable
+host read the head, before the rejection landed; every tick after it landed
+on an older daemon.
+
+### What closes it
+
+- **The floor dates the verb.** `REQUIRES_DAEMON` is at least 0.20.93, the
+  first release whose `champion-hold ratification` answers `doctor`
+  (`requires_daemon_covers_the_ratification_handoff`). A workspace resynced
+  from this payload declares it, and a host older than that holds dispatch
+  into that workspace and is asked to roll.
+- **The tick does not take `stands` from a line without `ee=`.** Such a line
+  comes from a daemon that cannot see an ee rejection. The tick writes
+  nothing, prints `CHAMPION-RATIFICATION-UNREAD`, and the step ends
+  `skipped` (`champion-targeted.md`), never `held`: `held` is a rung on the
+  forge ladder that every host then waits out. `none`, `clear` and `release`
+  read no key column and stand as answered.
+
+`defaults/scripts/tests/test-champion-ratification-hold.sh` runs the shipped
+tick through all three, and
+`step_dispatch::gather::tests::an_ee_rejection_reaches_doctor_through_dispatch_before_or_after_the_hold`
+reads the fixture's forge writes back through the classifier and the draw:
+one routing notice linking the ee review, `loom:pr` swapped for
+`loom:changes-requested`, the block cleared when the hold was the only one,
+a repeat tick quiet, and a moved head re-armed for fresh key reviews.
+
+### The mirror image: a host with the handoff, a workspace without it
+
+The same day produced the other pairing. The antifuse spec PR's 11:04 hold
+notice, posted from that second host, cites the ee rejection and holds anyway.
+That repository's installed prompt was v0.20.92's, which predates #16715: its
+tick has branches for `none`, `defer`, `stands`, `hold`, `keys`, `release`
+and `clear`, and none for `doctor`. Run against a `doctor` line, that tick
+writes nothing and leaves `SKIP_REMAINING` unset, so the pass continues
+toward the merge; on 2026-12-06 only the session's own reading of the ee
+review kept it to a hold. The workspace resync brings such a tree up to the
+host's payload, but nothing held the step back until it landed.
+
+The verb now answers only what the installed tick can act on. The shipped
+tick declares `<!-- loom:capability ratification-doctor-handoff -->` under
+its title, and `champion-hold ratification` reads that file in the
+workspace it runs in. A tick without the line is answered as a daemon
+without #16715 would have answered (`hold` at a never-held head, `stands` at
+a held one), with a note on stderr, so the PR stays held the way it was
+before the handoff existed and is routed by the first tick after the resync.
+`installed_tick_tests::a_tick_without_the_handoff_is_never_answered_doctor`
+pins it. Only `none`, `release`, `keys` and `clear` continue a pass, so an
+answer a future tick does not know ends it instead of running on.
+
+A dispatch-time check on the installed prompt would still be worth having:
+it would keep such a step off the host altogether instead of holding the PR
+on it.
+
 ## Why it is distinct from the critical-file hold
 
 Same shape (`loom:blocked` + reason-only park record + marker comments, so the

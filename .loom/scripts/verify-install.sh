@@ -566,7 +566,7 @@ collect_tracked_links_nul() {
 # Loom-installed markdown files link to other Loom-installed files (role
 # siblings, `.loom/docs/*`, etc.). A packaging gap — a target referenced by a
 # shipped file but never itself shipped (e.g. `defaults/roles/` missing
-# `probe-protocol.md`) — is invisible to the checksum manifest above, which
+# `judge-reference.md`) — is invisible to the checksum manifest above, which
 # only verifies files that WERE installed against themselves. This check
 # resolves every intra-repo link found in every installed `.md` file against
 # the install root and fails if any target is missing, so a packaging gap

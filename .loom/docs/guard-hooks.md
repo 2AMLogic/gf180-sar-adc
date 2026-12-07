@@ -3086,6 +3086,32 @@ LOOM_GUARD_DECISION_LOG=1 claude -p "/loom:builder" --dangerously-skip-permissio
 LOOM_GUARD_DECISION_LOG=0 <command>
 ```
 
+### Verdict telemetry (`guard.verdict`, epic #17177)
+
+Separate from the opt-in decision log above, **every** deny and ask from `guard-destructive-generic.sh` becomes one `guard.verdict` instant span whenever the session runs inside a traced execution (`LOOM_TRACE_CONTEXT_FILE` and `LOOM_TRACEPARENT` set, as for every dispatched step). The hook pipes the command on stdin to `loom-daemon guards verdict --verdict <ask|deny> --rule <tag>`, which appends the span to the execution's trace journal; the daemon drains it to its OTLP exporters, the same route as `guard.cargo_target_dir.denied`. It carries:
+
+- `loom.guard.verdict` (`ask`, `deny`) and `loom.guard.category`, the rule family from the tag prefix (`catastrophic`, `write-confinement`, `primary-checkout-mutation`, `rm-scope`, `force-op`, `stash-scope`, `ask`, `cloud`, `reversible-gh`, `sql`, `lifecycle`, `gh-body-literal`, `cargo-clean`, `git-read-tree`, `masker-failed`, `untagged`, `other`);
+- `loom.guard.rule`, the stable rule tag: kept verbatim when it is a plain token (`stash-scope:main-checkout`), else its leading word plus `h` and a 12-hex sha256 of the suffix (`ask:printenv:h…`, `catastrophic:h…` for a regex pattern), so no command-derived text survives;
+- `loom.guard.command_sha`, the first 12 hex digits of the command's sha256, to group repeats;
+- `loom.role`, `loom.runtime`, `loom.repo`, `loom.sweep_id` from the environment when set.
+
+It never carries the command, a path from it, or the reason text. Outside a traced execution the hook spawns nothing. Every failure (no binary, unwritable journal) is silent, and the verdict is decided before the call, so telemetry can never change it. Allows are not recorded.
+
+### Rust guard shadow (`guard.shadow`, `guards.rustShadow`, epic #17177)
+
+The Rust guard ([`2AMLogic/loom-guard`](https://github.com/2AMLogic/loom-guard), linked into `loom-daemon`, ADR 0028) runs in **shadow** beside `guard-destructive-generic.sh`: it judges the same Bash call and records what it found, and the bash guard stays the only enforcer. Inside a traced execution the bash guard installs an `EXIT` trap that, after its own decision is written, pipes the original hook JSON on stdin to `loom-daemon guard bash --shadow --bash-verdict <allow|ask|deny> --bash-rule <tag>`. That subcommand is dispatched in `main` before the tokio runtime starts, prints nothing, stops itself at its own deadline (`--deadline-ms`, 50 ms by default; no `timeout(1)` needed), and always exits 0. A missing, failing or slow binary never changes the bash verdict, its output or its exit status.
+
+It writes one `guard.shadow` instant span to the execution's trace journal **only when** the Rust decision is not allow, a log-mode rule fired (`would` set), the parse status is not `understood`, or the Rust decision differs from bash's. A clean allow both engines agree on (nearly every call) writes nothing. The span carries:
+
+- the Rust side on `guard.verdict`'s keys: `loom.guard.verdict` (`allow`, `ask`, `deny`), `loom.guard.rule` and `loom.guard.category` when a rule fired, and `loom.guard.command_sha` (the same hash as the bash guard's `guard.verdict` span, so the two join);
+- `loom.guard.would` (what a `log`-mode rule would have done), `loom.guard.parse` (`understood`, `unresolved`, `failed`), `loom.guard.unresolved` (the crate's construct classes, comma-separated), `loom.guard.eval_us`;
+- `loom.guard.bash_verdict`, `loom.guard.bash_rule` (the bash tag through the same rule-id mapping), and `loom.guard.agree`: whether bash's verdict equals what the Rust guard would enforce if its firing rule were promoted (its decision when not allow, else `would`, else allow);
+- `loom.role`, `loom.runtime`, `loom.repo`, `loom.sweep_id`.
+
+Never the command, a path or a reason text. Outside a traced execution the hook spawns nothing.
+
+Turn it off with `guards.rustShadow: false` (`.loom-project/project.json`, else `.loom/config.json`; read by the binary) or `LOOM_GUARD_RUST_SHADOW=0` (`0|false|no|off`; checked by the hook, which then spawns nothing). Default **on**. Without `--shadow`, `loom-daemon guard bash` is the enforcing hook contract (nothing on allow, the decision JSON on ask/deny, exit 0); nothing wires it as a hook yet.
+
 ### Autonomous Guard Defaults + Standing Per-Trigger Review Policy (#3898)
 
 A headless sweep runs under `--dangerously-skip-permissions`, where the guard `PreToolUse` hooks **fire** but an **ASK decision has no human to answer it — so it blocks**, functionally a silent deny. Every guard ASK therefore stalls autonomous work. To converge the guard toward *dangerous-only* without ever weakening a genuine safety rule, autonomous mode combines two guard defaults with a standing feedback loop.

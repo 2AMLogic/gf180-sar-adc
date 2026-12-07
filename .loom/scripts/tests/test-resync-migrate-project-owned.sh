@@ -854,6 +854,44 @@ for mode in output in-place; do
     assert_checker_clean "$checker" "$REPO" "$mode"
 done
 
+echo "Test group 24: links that spell a filename space as %20 survive resync"
+for mode in output in-place; do
+    REPO="$(make_fixture)"
+    mkdir -p "$REPO/.loom/docs"
+    printf '%s\n' '[Reviewer](.loom/roles/Team%20Reviewer.md#team)' > "$REPO/README.md"
+    printf '# Team\n' > "$REPO/.loom/roles/Team Reviewer.md"
+    printf '%s\n' '[Handbook](../docs/Team%20Handbook.md)' > "$REPO/.loom/roles/team.md"
+    printf '# Handbook\n' > "$REPO/.loom/docs/Team Handbook.md"
+    printf '# Independent role\n' > "$REPO/.loom/roles/mobile.md"
+    git -C "$REPO" add -A
+    git -C "$REPO" commit -qm 'Link to filenames containing spaces'
+    target="$REPO"
+    args=()
+    if [[ "$mode" == output ]]; then
+        target="$WORKDIR/encoded-stage"
+        args=(--output "$target")
+    fi
+    OUT="$(cd "$REPO" && bash "$SCRIPT" "${args[@]}" 2>&1)"
+    RC=$?
+    if [[ "$mode" == output && "$RC" -eq 0 ]]; then
+        recipe="$(sed -n 's/^    \(git add -- .*\)$/\1/p' <<<"$OUT")"
+        if [[ -n "$recipe" ]] && (cd "$target" && bash -c "$recipe" && git commit -qm 'Resync with encoded links'); then
+            git -C "$REPO" merge --ff-only "$(git -C "$target" rev-parse HEAD)" >/dev/null || RC=1
+        else
+            RC=1
+        fi
+    fi
+    if [[ "$RC" -eq 0 && -f "$REPO/.loom/roles/Team Reviewer.md" && -f "$REPO/.loom/roles/team.md" &&
+          -f "$REPO/.loom/docs/Team Handbook.md" && -f "$REPO/.loom-project/roles/mobile.md" &&
+          ! -e "$REPO/.loom/roles/mobile.md" && ! -e "$REPO/.loom-project/roles/Team Reviewer.md" &&
+          ! -e "$REPO/.loom-project/roles/team.md" && "$OUT" == *"README.md:1"* &&
+          "$OUT" == *".loom/roles/team.md:1"* ]]; then
+        pass "$mode: keeps and reports the encoded links into and out of role prompts and moves the independent prompt"
+    else
+        fail "$mode: migration broke an encoded link or omitted its location; out=$OUT"
+    fi
+done
+
 # --- summary -----------------------------------------------------------------
 echo ""
 echo "========================================"

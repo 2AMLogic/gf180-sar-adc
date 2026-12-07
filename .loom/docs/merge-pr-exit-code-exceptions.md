@@ -118,6 +118,41 @@ What the refusal does, and deliberately does not:
   used and what it covered. Without `--release-hold` the flag is an error, not
   a silent no-op.
 
+### A head reached only by merging the base branch (#16907)
+
+The refresh the refusal names — `gh pr update-branch <N>` — moves the head: it
+mints a two-parent merge whose first parent is the approved head and whose
+second parent is the base tip. The release's two head checks then refused it
+(`the head moved since Champion's hold`, `the head moved since the Judge
+approval`), so a released hold went round a loop: `--allow-stale-checks`, or a
+second Judge pass that could trip the stale-check refusal again.
+
+A recorded head that differs from the current head is now handed to one
+evidence function, `verdict_equivalence::clean_merge` — the same one that
+carries a verdict across a head move on the daemon pass and in
+`verdict-staleness-guard.sh` (#9416) — and the record is carried only when it
+proves, from git objects and the forge and never from a marker, that the
+current head is the recorded head plus nothing but clean automatic merges of
+the base branch:
+
+- the merge has the recorded head on its first-parent side (tree-identical
+  commits in between are peeled, #10875);
+- its second parent is a commit on the base branch, per the forge's compare;
+- its tree is exactly what `git merge-tree --write-tree` gives for those two
+  parents — which is what refuses a merge resolved or edited by hand, whose
+  parents look identical.
+
+Any other movement refuses with the same two messages as before: a new commit,
+a rebase, a merge of another branch, a hand-resolved merge. An ancestry that
+cannot be read — no clone in the working directory, a shallow clone, a missing
+object, a `gh` outage, git older than 2.38, or either kill switch
+(`LOOM_VERDICT_TREE_CARVEOUT`, `LOOM_VERDICT_EQUIVALENCE`) off — refuses too,
+naming the cause: `An unreadable ancestry is not permission to release.`
+`--allow-stale-checks` does not reach these checks. The audit comment of a
+carried release names the recorded heads, the head being merged and the proof.
+The verb reads the objects from the clone in its working directory, so
+`merge-pr.sh --release-hold` runs from inside the checkout.
+
 The decision is `loom-daemon merge-pr release-hold` (Rust,
 `loom-daemon/src/merge_pr/hold_release.rs`); the script only does the forge
 IO.

@@ -212,14 +212,3 @@ When running autonomously:
 Evidence: `.loom/docs/promotion-throughput.md`.
 
 Every evaluated issue gets a promotion, revision, block or escalation verdict. For a borderline merge, record the applicable hold and the evidence needed to release it.
-
----
-
-## Terminal Probe Protocol
-
-When you receive a probe command, respond with: `AGENT:Champion:<brief-task>` — e.g. `AGENT:Champion:merging-PR-123`.
-
-**The full probe protocol** (format, per-role examples, task-description conventions, and rationale) **lives in [`probe-protocol.md`](probe-protocol.md).**
-
----
-

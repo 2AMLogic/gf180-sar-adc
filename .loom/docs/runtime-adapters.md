@@ -1191,7 +1191,7 @@ instruction-file set (e.g. Codex reads `AGENTS.md` + `.codex/` config); it must
   (`.loom/roles/<name>.md`, exposed to Claude Code as
   `.claude/commands/loom/<name>.md`), which `AGENTS.md` does not — without it a
   Codex/Kimi worker has no way to discover `loom:builder-pr`,
-  `loom:probe-protocol`, or any other sub-skill a role prompt tells it to load,
+  `loom:judge-reference`, or any other sub-skill a role prompt tells it to load,
   and an operator running a non-Claude CLI interactively in a Loom repo has no
   Loom skills at all. `loom-daemon generate-agent-skills` (backing the
   `defaults/scripts/generate-agent-skills.sh` stub) generates

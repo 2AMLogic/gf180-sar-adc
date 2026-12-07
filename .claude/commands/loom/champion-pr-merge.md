@@ -2579,7 +2579,7 @@ A FAIL skips Steps 2-3 for this PR this pass in **every** one of those states, i
 ### `ratification`: Ratification Hold (#12992)
 - [ ] No spec/decision file in the PR declares that merging it ratifies it
 
-Run [`champion-ratification-hold.md`](champion-ratification-hold.md)'s tick on every PR that reaches this point, whatever `merge-risk` and `critical-files` returned. It asks `loom-daemon champion-hold ratification --pr <N>` (a mechanical detector over the PR's head contents, never merge-risk judgment) and owns a **hard hold**: `loom:blocked` + a reason-only park record + its own markers, with an “Awaiting ratification” notice. It is **never waived**: `standing_auth_eval` is not consulted for it, no `champion.standingAuthorizations` class clears it, `loom:auto-merge-ok` and `merge-risk`'s release phrases do not release it, and a hand-removed `loom:blocked` is put back. Only both trusted reviewer keys approving the current head (`action=keys`, #16711; no operator sign-off, 24 h post-merge veto) or a trusted non-bot comment opening `clear the hold —` releases it. When the tick sets `SKIP_REMAINING=true` (`hold`, `stands`, `defer`) skip Steps 2-3 for this PR this pass.
+Run [`champion-ratification-hold.md`](champion-ratification-hold.md)'s tick on every PR that reaches this point, whatever `merge-risk` and `critical-files` returned. It asks `loom-daemon champion-hold ratification --pr <N>` (a mechanical detector over the PR's head contents, never merge-risk judgment) and owns a **hard hold**: `loom:blocked` + a reason-only park record + its own markers, with an “Awaiting ratification” notice. It is **never waived**: `standing_auth_eval` is not consulted for it, no `champion.standingAuthorizations` class clears it, `loom:auto-merge-ok` and `merge-risk`'s release phrases do not release it, and a hand-removed `loom:blocked` is put back. Only both trusted reviewer keys approving the current head (`action=keys`, #16711; no operator sign-off, 24 h post-merge veto) or a trusted non-bot comment opening `clear the hold —` releases it. When the tick sets `SKIP_REMAINING=true` (`hold`, `stands`, `defer`, `doctor`, `routed`, `stale`) skip Steps 2-3 for this PR this pass.
 
 ### `mergeable`: Merge Conflict Check
 - [ ] PR is mergeable (no conflicts with base branch)
@@ -3428,6 +3428,48 @@ conflict has sat unresolved*, tracked only by the digest (nothing routes on
 it). It splits "held, clean" (`$HELD_CONFLICTING_CLEAN`) from "held, rotting"
 (`$HELD_ROTTING`) in the aggregate line below.
 
+**Step 1c — aged bare sequencing holds (#17035).** A bare `loom:sequenced`
+label — the label with no trusted `<!-- loom:sequence … -->` marker — is a
+human hold ([`merge-sequencing.md`](../../../.loom/docs/merge-sequencing.md)):
+the merge-sequencing pass never releases it, and the work finder passes the
+PR over as `sequenced` before it reaches Judge. Nothing else said when such a
+hold had outlived its subject, so on one repository a stacked PR sat held for
+33 hours after the parent it named had merged.
+`loom-daemon merge-pr aged-holds` lists those holds for this digest. It is **read-only**: it
+changes no label and no review state, the hold stays a hold until a human
+lifts `loom:sequenced`, and once they do the PR is no longer listed — its row
+disappears from this digest on the next refresh. A hold qualifies once it is
+older than the sequencing stall window (`LOOM_MERGE_SEQUENCE_STALL_HOURS`,
+12 h by default), **and** either the predecessor named in the PR body
+(`Stacked on #N`) has merged or closed, **or** its base branch was
+force-pushed during the hold. A fresh hold, an unrelated `#N` mention and an
+ordinary fast-forward of the base never qualify. A failed run is `unreadable`,
+never zero.
+
+```bash
+AGED_EVAL_NOTE=""
+AGED_TABLE="| _none_ | _none_ | _none_ | _none_ |"
+if ! AGED_JSON=$(loom-daemon merge-pr aged-holds </dev/null 2>/dev/null); then
+  AGED_COUNT_LINE="Aged bare sequencing holds: unreadable (loom-daemon merge-pr aged-holds failed)"
+elif AGED_COUNT=$(jq -es 'select(length == 1) | .[0]
+    | select(all(.holds, .unreadable, .evidence_unreadable; type == "array"))
+    | .holds | length' <<<"$AGED_JSON" 2>/dev/null); then
+  AGED_COUNT_LINE="Aged bare sequencing holds: $AGED_COUNT open PR(s)"
+  AGED_EVAL_NOTE=$(printf '%s\n' "$AGED_JSON" | jq -r '
+    ([.unreadable[], .evidence_unreadable[]] | unique) as $n
+    | if ($n | length) == 0 then "" else "Not fully evaluated — a read failed, so this list may be short: " + ($n | map("#\(.)") | join(", ")) end')
+  AGED_ROWS=$(printf '%s\n' "$AGED_JSON" | jq -r '
+    .holds[] | "| #\(.pr) | bare `loom:sequenced` for \(.age_hours)h, since \(.since) — \([.reasons[].evidence] | join("; ")) | \(.labels | if length == 0 then "no stage label" else join(", ") end) | `\(.base)` |"')
+  if [ -n "$AGED_ROWS" ]; then AGED_TABLE="$AGED_ROWS"; fi
+else
+  AGED_COUNT_LINE="Aged bare sequencing holds: unreadable (invalid scan report)"
+fi
+echo "$AGED_COUNT_LINE"
+```
+
+A digest refresh never touches `loom:sequenced` or a review label: the verb
+makes only `GET` reads, and Step 2 writes the digest issue's body alone.
+
 **Step 2 — write the digest to a durable tracking issue, and pin it.** Champion
 edits this issue's **body** in place every pass (not a comment thread) — the
 current pile belongs at the top of the issue, not buried in a comment
@@ -3463,6 +3505,20 @@ $DIGEST_DEGRADED_NOTE
 | PR | Hold reason | Status | Base |
 |---|---|---|---|
 $DIGEST_TABLE
+**Aged bare sequencing holds**: ${AGED_COUNT_LINE#*: }
+${AGED_EVAL_NOTE:+
+$AGED_EVAL_NOTE
+}
+
+A bare \`loom:sequenced\` label is a human hold that only a human lifts. Each
+row is one older than the sequencing stall window whose named predecessor
+merged or closed, or whose base branch was force-pushed during the hold.
+Nothing here is released automatically: remove \`loom:sequenced\` yourself, or
+leave it, and the row leaves this digest with the label.
+
+| PR | Hold reason | Status | Base |
+|---|---|---|---|
+$AGED_TABLE
 $CONFLICT_SINCE_MARKERS---
 *Automated by Champion role*"
 
@@ -3501,12 +3557,17 @@ digest with a single `_none_` row; a fresh "Last updated" is itself the signal
 that the census ran. That includes the #13930 degraded case: a census read
 that failed or expired still writes the digest — with the "structural fields
 unavailable: census read stalled" markers — never a silently dropped digest.
+Step 1c's line is reported the same way, every pass: `0 open PR(s)` when none
+qualifies, `unreadable` when the scan failed — never nothing.
 
 **Never let this block a merge decision.** The digest is a read-only summary
 of state this pass already computed for other reasons (`$HELD_JSON`, plus one
 cached comment read per held PR) — it changes no label and touches no Safety
 Criterion, and Step 1b's `DIRTY` notice is its only PR comment, itself
-detection-only. If writing or pinning it fails (rate limit, transient API
+detection-only. Step 1c's `aged-holds` scan is read-only the same way: it
+makes only `GET` reads, so a refresh leaves `loom:sequenced` and every review
+label exactly as it found them. If writing or pinning it fails (rate limit,
+transient API
 error, GitHub's 3-pin cap), log and continue; it never blocks or alters
 the `judge-approval`, `merge-risk`, `critical-files`, `mergeable`, `recency` and `ci-green` criteria evaluation for any PR.
 
@@ -3882,7 +3943,7 @@ for issue in $LINKED_ISSUES; do
     # 13 STALE-MARKER and 1 ERROR do NOT ("could not run" is not "criteria met").
     AC_RC=0
     ./.loom/scripts/classify-ac-verification.sh --issue "$issue" --pr "$PR_NUMBER" --head-sha "$HEAD_SHA" >/dev/null || AC_RC=$?
-    case "$AC_RC" in 0|10|11) ;; *) echo "Issue #$issue: out-of-band AC unverified — NOT unblocking dependents (the daemon holds the close)"; continue ;; esac
+    case "$AC_RC" in 0|10|11) ;; *) echo "Issue #$issue: AC gate not cleared (exit $AC_RC) — NOT unblocking dependents (the daemon holds on 12/13; on 1 it defers and retries)"; continue ;; esac
   fi
   # Read the live state for this unblocking decision.
   if [ "$(forge_get_issue_state "$REPO" "$issue")" = "CLOSED" ]; then READY_TO_UNBLOCK="$READY_TO_UNBLOCK $issue"; fi
@@ -4044,34 +4105,61 @@ the out-of-band step actually performed, and against which tree"**.
   marker at all — evidence about another tree is not evidence about this one,
   the same fail-safe the verdict-SHA convention applies.
 
-**4. Hold behavior when a criterion is unverified.** On exit `12`, `13`, or `1`,
-the issue must **not** be left closed. The PR stays merged — this gate is about
-the issue's state, never about reversing a merge. Since #14905 the **daemon**
-performs the hold (`hold_for_unverified_ac` in `merge_observation.rs`); Champion
-does not. The hold is, in order:
+**4. Hold behavior when a criterion is unverified.** On exit `12` or `13` —
+and only on those two — the issue must **not** be left closed. The PR stays
+merged — this gate is about the issue's state, never about reversing a merge.
+Since #14905 the **daemon** performs the hold (`hold_for_unverified_ac` in
+`merge_observation.rs`); Champion does not. The hold is, in order (#17154):
 
-1. reopen the issue if GitHub's own `Closes #N` linkage already closed it — the
-   load-bearing half, since by the time anything runs the silent close has
-   usually already happened;
-2. post one notice per `(PR, head SHA)` hold episode, idempotent on the marker
+1. post one notice per `(PR, head SHA)` hold episode, idempotent on the marker
    `<!-- champion:ac-hold pr=<N> sha=<head> -->`. It names the unmet criteria
    verbatim and shows the `loom:ac-verified` marker **shape** with a `<head>`
    placeholder — never a live `sha=<head>` literal, which the classifier would
-   read as evidence and self-satisfy the hold it just posted (#13900);
+   read as evidence and self-satisfy the hold it just posted (#13900). The
+   notice comes **first and gates the rest**: a hold whose reason is not on the
+   issue is a silent `loom:operator` label that neither the operator nor any
+   role can act on;
+2. reopen the issue if GitHub's own `Closes #N` linkage already closed it —
+   the load-bearing half, since by the time anything runs the silent close has
+   usually already happened;
 3. add `loom:operator` (the engine has stopped until a human performs or attests
    one step). Idempotent.
+
+**No notice, no hold.** If the notice cannot be posted, nothing is reopened or
+labeled: the issue stays exactly as found, the close check is left unmarked, and
+a later pass retries (#17154 — the order used to be reopen → notice → label, and
+240 of the 336 issues one host held carried no notice at all).
 
 **To clear a hold**: perform the step, comment what you ran and observed, end
 with `<!-- loom:ac-verified sha=<head> -->` (full 40-char SHA or a 7+-char
 abbreviation of the merged head), and close the issue. If the criterion was never
 actually out-of-band, reword it so it no longer reads as live/scheduled/over-time.
 
-**5. Fail closed on `1` (ERROR), never open.** An unreadable issue, a missing
-script, or an unparseable body means the gate **could not be evaluated** — which
-is not the same as "the criteria are met". Group it with `12`/`13` and hold, the
-same posture the `ci-green` criterion takes on an ambiguous CI read (#6211). The asymmetry
-is the design: a false hold is cleared in seconds by a one-line marker; a false
-close is exactly the incident above, and nobody ever learns it happened.
+**5. Exit `1` (ERROR) is no verdict — leave the issue as found and retry.**
+A missing classifier script, one that could not spawn, or a usage /
+precondition failure is a **host fault, not evidence about the issue**, so the
+daemon neither holds nor closes on it: the issue stays exactly as found (not
+reopened, not labeled, not closed), a WARNING naming the issue and PR is
+recorded, and the close check is left unmarked so a later tick retries it,
+bounded by the record TTL like any other unestablished fact (`close_check` in
+`merge_observation.rs`, #17154). Never group `1` with `12`/`13`: those are
+verdicts that an out-of-band criterion is unmet, and only a verdict earns a
+hold — which reopens the issue and routes it to the operator. Until #17154 the
+daemon did group them, and one host reopened 336 closed, merged issues and
+held every one for the operator, 240 with no notice at all (the likely
+path: its classifier could not run). The cost of the new direction is
+accepted: while the classifier is broken no hold is applied, and one broken
+past the record TTL leaves an unverified issue closed — the pre-#6883
+outcome for that one issue, recoverable by hand, against a fleet of silent
+holds for the old direction.
+
+**Withholding is not holding.** The `ci-green` criterion fails closed on an
+ambiguous CI read (#6211) by *refusing to merge*; this gate's hold is an
+*action on the issue*, and the safe direction for `1` is the one that acts on
+nothing. The dependent-unblock gate in Step 4's script above still withholds
+on `1`, and should: it only declines to unblock dependents and never reopens
+or labels anything, so being conservative there costs a delayed unblock and
+nothing more. Leave that `case` as it is, and do not copy it into the hold.
 
 **6. What this gate does NOT catch — a clear result is not an all-clear.** The
 signal is a fixed phrase vocabulary over an AC checklist, so it cannot see: an

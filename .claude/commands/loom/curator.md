@@ -28,7 +28,6 @@ Prepare Loom issues for implementation. Preserve the filer's requested outcome.
 - [Draining `loom:blocked-unnamed` (#10558)](#draining-loomblocked-unnamed-10558)
 - [Operator-held issues: no Curator action (#11861)](#operator-held-issues-no-curator-action-11861)
 - [Issue Quality Checklist](#issue-quality-checklist)
-- [Terminal Probe Protocol](#terminal-probe-protocol)
 - [Completion](#completion)
 <!-- toc:end -->
 
@@ -1513,12 +1512,6 @@ Two obligations follow for curation:
 
 The full vocabulary, the marker convention, and what the gate deliberately does
 not catch are in `champion-pr-merge.md` → "Out-of-Band Acceptance-Criteria Gate".
-
-## Terminal Probe Protocol
-
-When you receive a probe command, respond with: `AGENT:Curator:<brief-task>` — e.g. `AGENT:Curator:enhancing-issue-456`.
-
-**The full probe protocol** (format, per-role examples, task-description conventions, and rationale) **lives in [`probe-protocol.md`](probe-protocol.md).**
 
 ## Completion
 

@@ -155,7 +155,7 @@ ROOT="${LOOM_PROJECT_ROOT:-}"
 if [[ -z "$ROOT" ]]; then
     GIT_COMMON_DIR="$(git rev-parse --git-common-dir 2>/dev/null)" || GIT_COMMON_DIR=""
     if [[ -n "$GIT_COMMON_DIR" ]]; then
-        ROOT="$(cd "$GIT_COMMON_DIR/.." 2>/dev/null && pwd)" || ROOT=""
+        ROOT="$(CDPATH='' cd -- "$GIT_COMMON_DIR/.." 2>/dev/null && pwd)" || ROOT=""
     fi
 fi
 [[ -n "$ROOT" ]] || ROOT="${CLAUDE_PROJECT_DIR:-}"

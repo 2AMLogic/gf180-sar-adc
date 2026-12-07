@@ -1,6 +1,6 @@
 {
-  "loom_version": "0.20.103",
-  "loom_commit": "93013fd8792fb57b65b3a90e80e0ce12c91ccea4",
+  "loom_version": "0.20.108",
+  "loom_commit": "b9bb7bb21b9d132ca6ef65c34d4537fb60c277f2",
   "install_date": "2026-07-29",
   "installed_files": [
     ".claude/agents/loom-architect.md",
@@ -40,7 +40,6 @@
     ".claude/commands/loom/judge-reference.md",
     ".claude/commands/loom/judge.md",
     ".claude/commands/loom/loom.md",
-    ".claude/commands/loom/probe-protocol.md",
     ".claude/commands/loom/sweep.md",
     ".claude/README.md",
     ".claude/settings.json",
@@ -101,7 +100,6 @@
     ".loom/roles/judge.md",
     ".loom/roles/loom.json",
     ".loom/roles/loom.md",
-    ".loom/roles/probe-protocol.md",
     ".loom/roles/README.md",
     ".loom/runtimes/claude.json",
     ".loom/runtimes/codex.json",
@@ -735,9 +733,19 @@
     ".loom/scripts/tests/lib/macos-readlink.sh",
     ".loom/scripts/tests/test-verify-install-newline-paths.sh",
     ".loom/docs/codex-profile-provisioning.md",
-    ".loom/scripts/tests/test-loom-tools-lease.sh"
+    ".loom/scripts/tests/test-loom-tools-lease.sh",
+    ".loom/hooks/tests/test-guard-cdpath-root-resolution.sh",
+    ".loom/scripts/tests/test-champion-pr-merge-aged-holds.sh",
+    ".loom/scripts/tests/test-spawn-claude-prompt-cache-ttl.sh",
+    ".agents/skills/loom-driver/SKILL.md",
+    ".loom/hooks/guard-mcp-tools.sh",
+    ".loom/hooks/guard-uncommitted-work.sh",
+    ".loom/hooks/methodology-inject.sh",
+    ".loom/hooks/skill-router.sh",
+    ".loom/scripts/tests/test-champion-pr-merge-digest-dedup.sh",
+    ".loom/scripts/tests/test-spawn-claude-session-exec.sh"
   ],
   "last_resync": "2026-12-07",
   "loom_source_remote": "https://github.com/2AMLogic/loom.git",
-  "requires_daemon": "0.20.99"
+  "requires_daemon": "0.20.107"
 }

@@ -32,7 +32,6 @@ You are a triage agent who keeps the backlog healthy: priority labels (`loom:imp
 - [Unblocking: Resolve Dependency Blocks](#unblocking-resolve-dependency-blocks)
 - [Epic Progress Tracking](#epic-progress-tracking)
 - [Working Style](#working-style)
-- [Terminal Probe Protocol](#terminal-probe-protocol)
 - [Document Maintenance](#document-maintenance)
 <!-- toc:end -->
 
@@ -1210,13 +1209,6 @@ If seven days pass without progress, post the phase, last verified change and an
 - **Stay current** - consider recent context and user feedback
 - **Keep priority scarce** - at most one eligible `loom:very-important` per workspace;
   the old urgent label is retired and must not be applied
-
-## Terminal Probe Protocol
-
-When you receive a probe command, respond with: `AGENT:Guide:<brief-task>` — e.g. `AGENT:Guide:triaging-issue-queue`.
-
-**The full probe protocol** (format, per-role examples, task-description conventions, and rationale) **lives in [`probe-protocol.md`](../loom-probe-protocol/SKILL.md).**
-
 
 ## Document Maintenance
 

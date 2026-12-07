@@ -68,8 +68,8 @@
 # compared against must be resolved the same way — otherwise a repo reached
 # through a symlinked ancestor (the common case for `/tmp` on macOS, which is a
 # symlink to `/private/tmp`) never string-matches and the deny silently misses.
-MAIN_ROOT="$(cd "$(git rev-parse --git-common-dir 2>/dev/null)/.." 2>/dev/null && pwd -P)" || \
-MAIN_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." 2>/dev/null && pwd -P 2>/dev/null || echo ".")"
+MAIN_ROOT="$(CDPATH='' cd -- "$(git rev-parse --git-common-dir 2>/dev/null)/.." 2>/dev/null && pwd -P)" || \
+MAIN_ROOT="$(CDPATH='' cd -- "$(dirname "${BASH_SOURCE[0]}")/../.." 2>/dev/null && pwd -P 2>/dev/null || echo ".")"
 # ...and the LOGICAL spelling of the same root (symlinks intact). Both are kept
 # because the canonicalization of the TARGET path degrades to lexical
 # normalization on a host without python3/GNU realpath (or an install that
@@ -77,7 +77,7 @@ MAIN_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." 2>/dev/null && pwd -P 2>/
 # target reached through a symlinked ancestor still spells the logical root, and
 # comparing against the physical root alone would silently stop denying. Both
 # prefixes are checked in path_derived_allow(), so neither spelling escapes.
-MAIN_ROOT_LOGICAL="$(cd "$(git rev-parse --git-common-dir 2>/dev/null)/.." 2>/dev/null && pwd)" || \
+MAIN_ROOT_LOGICAL="$(CDPATH='' cd -- "$(git rev-parse --git-common-dir 2>/dev/null)/.." 2>/dev/null && pwd)" || \
 MAIN_ROOT_LOGICAL="$MAIN_ROOT"
 [[ -n "$MAIN_ROOT_LOGICAL" ]] || MAIN_ROOT_LOGICAL="$MAIN_ROOT"
 HOOK_ERROR_LOG="${MAIN_ROOT}/.loom/logs/hook-errors.log"
@@ -427,7 +427,7 @@ champion_state_path_ok() {
     [[ "$p" =~ ^(.*)/(loom-champion-(pin|facts)-pr-[0-9]+(\.json)?)$ ]] || return 1
     dir="${BASH_REMATCH[1]}"
     [[ "$dir" == *"/../"* || "$dir" == */.. || "$dir" == *"/./"* ]] && return 1
-    common="$(cd "$(git rev-parse --git-common-dir 2>/dev/null)" 2>/dev/null && pwd -P)" || return 1
+    common="$(CDPATH='' cd -- "$(git rev-parse --git-common-dir 2>/dev/null)" 2>/dev/null && pwd -P)" || return 1
     [[ -n "$common" ]] || return 1
     [[ "$dir" == "$common" ]] && return 0
     phys="$(cd "$dir" 2>/dev/null && pwd -P)" || return 1

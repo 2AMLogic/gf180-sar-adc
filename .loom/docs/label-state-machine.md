@@ -47,7 +47,7 @@ Loom has three hold labels, each with one meaning:
 
 | Label | Meaning | Release |
 |---|---|---|
-| `loom:blocked` | Waiting on something outside the item: another change merging, a capability, a dependency. The park record or a `Blocked by #N` line says what. Also Champion's own merge-risk and critical-file PR holds (#11861, "Champion's PR holds" below) | A role or a human, once the blocker resolves. Nothing lifts it automatically, with one carve-out (#13331): `merge-pr.sh`'s cleared-blocker notice (`notify-cleared-blockers`) swaps `loom:blocked` for `loom:curated` on an issue whose park records are all `by=curator`, name a blocker, and whose every blocker has merged or closed (no unticked dependency, no `loom:operator`/`loom:frozen`/hard-exclusion label); it never adds `loom:issue`. The daemon's release pass stays retired (#11301). `check-stale-blocked` and `merge-pr.sh`'s cleared-blocker notice report cleared blockers; see [`park-record.md`](park-record.md). Champion releases its own PR holds |
+| `loom:blocked` | Waiting on something outside the item: another change merging, a capability, a dependency. The park record or a `Blocked by #N` line says what. Also Champion's own merge-risk and critical-file PR holds (#11861, "Champion's PR holds" below) | A role or a human, once the blocker resolves. Nothing lifts it automatically, with one carve-out (#13331): `merge-pr.sh`'s cleared-blocker notice (`notify-cleared-blockers`) swaps `loom:blocked` for `loom:curated` on an issue whose park records are all `by=curator`, name a blocker, and whose every blocker has merged or closed (no unticked dependency, no `loom:operator`/`loom:frozen`/hard-exclusion label); it never adds `loom:issue`, and on a split tracker whose children are all closed it also removes the one already there (#17222, "Split tracker" below). The daemon's release pass stays retired (#11301). `check-stale-blocked` and `merge-pr.sh`'s cleared-blocker notice report cleared blockers; see [`park-record.md`](park-record.md). Champion releases its own PR holds |
 | `loom:operator` | A human must act or decide. The body says which: a ```` ```decision ```` block is a ruling ([`operator-decision.md`](operator-decision.md)); otherwise the comment names the step; a `Blocked by #N` line says the human action waits on something named | A human removes it. Nothing else does, with one exception: the daemon's own per-head hold (#15967, a `<!-- loom:no-change-hold … -->` comment), which it also lifts itself on a new head, a change in the head's CI state or `lease pr backstop-clear` ([`lease-record.md`](lease-record.md) § "The per-head bound") |
 | `loom:frozen` | Not now; don't touch (#11743). No agent or daemon path reads it as work, comments on it or relabels it | A human removes it |
 
@@ -107,6 +107,20 @@ structurally cannot.
 | Waiting on something automation will resolve: an issue, a PR, infrastructure | `loom:blocked` with a park record (`loom-daemon park-record apply`, [`park-record.md`](park-record.md)), or at least a literal `Blocked by #N` / `Depends on #N` / `Requires #N` line in the same comment (the phrasings `detect-dependency-cycle.sh` and `warn-operator-gated.sh` parse; a backtick-quoted reference does not count) |
 | Cross-repo or time-gated leftover (a sweep standing down, not a human ask) | File the child in the other repo and `loom-daemon park-record apply <N> --blocked-by OWNER/REPO#N --by <role> --remove-label loom:building`; the park releases when the child closes. For a time-gated wait, park on the tracking issue or PR whose closing is the signal; with none, file a same-repo tracking issue. If the fleet identity cannot see the other repo (404 on filing), use the capability row below, not `loom:operator`. A reason-only `--reason "wait until <date>: ..."` park is the last resort: **no date release exists today**, so it sits until a human or a fingerprint change moves it, and the reason must say so. Never `loom:operator` just to stop re-dispatch |
 | Waiting on a capability a fleet host may hold (host or admin access, a credential profile) | `loom:blocked` with a reason-only park record and a `<!-- loom:capability=<name> -->` marker naming it, plus a linked capability-request issue: the capability lane (below) proposes it on a host that holds it |
+
+**An operator comment that gives direction is input, not a hold (#17032).** A
+trusted operator comment that says what should happen, a scope note or a
+chosen approach, is requirement input for the role holding the item, the same
+as a review finding: reconcile it, do what fits the item, and say in the
+hand-off what you did with it and what you left. It routes to a human only
+when it asks a question or offers alternatives, when two operator directions
+conflict, or when it says to pause, hold or wait. Direction that widens an
+item beyond what its issue asked is not settled by parking the item: name it
+in the hand-off and file or link a follow-up issue for it, unless the
+direction says it belongs in this item. On 2026-12-06 a direction-only scope
+note beside actionable findings parked a chip repo's spec PR under
+`loom:operator` for nine hours, until the operator answered a question they
+had not asked.
 
 **`loom:operator` needs a stated reason class.** Only these classes qualify:
 physical (bench, hardware, or an install on an operator machine);
@@ -578,6 +592,29 @@ writer (site, issue, repo) and says it is NOT re-adding `loom:issue`. A body
 those writers could not read fails open to the re-add. Not covered:
 `check-promotion-landed.sh` `--apply`, `curation-complete`'s `points:N`, and
 any `gh api` write by a role or a human.
+
+### Split tracker (`forge parent split-state`, #13635)
+
+A parent that was decomposed into children carries no code of its own once
+they have closed: the children carry it. Builder refuses it (`builder.md` →
+"Split-parent refusal"), and the prompt paths that would return it to
+`loom:issue` — Guide's and Champion's unblock branches, the sweep's own claim
+release — first ask `loom-daemon forge parent split-state --parent N` and, on
+`SPLIT_ALL_CLOSED`, leave `loom:issue` off. The tracker re-enters
+intake/curation, where Curator closes it as already covered. A parent revised
+after the split carries `<!-- loom:split-rescoped -->` alone on a line and is
+buildable again (#15242).
+
+The daemon's own writers ask the same question (#17222). The Builder claim
+release (`restore_label_to_ready`) removes the stale `loom:building` and does
+not re-arm `loom:issue` on a finished tracker, and `notify-cleared-blockers`'
+unpark also drops the `loom:issue` the tracker still carries. Each logs one
+line naming the writer, and a child list or parent body that could not be
+read fails open to the write. Not covered: the other restore writers (the
+quarantine release, the no-op hold lift, the claim reconciliation's reclaim),
+the Champion-promote step's release and the broker's own unpark on the fleet
+route, which still restore `loom:issue` — and the step draw still spends a
+Builder session on the refusal.
 
 ### Capability marker (`<!-- loom:capability=<name> -->`, #6885/#6892)
 
