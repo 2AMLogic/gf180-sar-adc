@@ -4,9 +4,22 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 
 ## Archives
 
+- [2026-10](work_log/WORK_LOG_2026-10.md)
 - [2026-09](work_log/WORK_LOG_2026-09.md)
 
 ## Entries
+
+### 2026-12-08
+
+- **PR #1302**: feat(sar-logic): fleet-job provenance and --supersedes for the flow drivers, with a repo-script payload
+
+### 2026-12-07
+
+- **PR #1301**: docs(sim): align the tie deck's wording with ratified DR-0033
+- **PR #413**: spec(DR-0033): ratify DR-0033 and supersede DR-0029 (#363 Part B gate)
+- **Issue #363** (closed): Reconcile the tie deck's DR-0029 citations: one stale claim to fix now (#337), one gated on DR-0033's sign-off
+- **Issue #1295** (closed): Retire check:bash32 gate that guards vendored Loom scripts, not the ADC
+- **Issue #1291** (closed): sim/harness: verify transient reached its stop time and suppress parsed values on aborted rows
 
 ### 2026-12-06
 
@@ -762,34 +775,4 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 - **PR #447**: Issue #429: fleet re-check of x1.0 control still fails on PDK include (blocker evidence)
 - **PR #446**: Issue #430: fleet re-opened (preflight passes), cold leg refused for capacity
 - **PR #444**: adc-enob-fft: #430 preflight re-check, fleet still blocked (partial increment)
-
-### 2026-10-08
-
-- **PR #440**: Intermediate acquisition-leg widths: layout screened, spectral blocked (#429)
-- **PR #436**: adc-enob-fft: #430 temperature-coverage campaign attempt (blocked; partial, 0/27 new points)
-- **PR #435**: docs: bring klt pex statements current in the two summaries after #428; re-anchor signoff item 8
-- **Issue #432** (closed): docs: characterization-summary and extracted-delta-summary section 9 still describe klt pex as blocked after #428
-- **PR #433**: Reconcile klt pins (PyPI 0.6.0 where tested) and run layout runners nightly (#426)
-- **PR #431**: signoff: block-scoped klt pex retry for T1 item 7, met on one PVT point (#428)
-- **PR #425**: README: relocate over-long State-table cells to docs/, check Layout area (#421)
-- **PR #424**: Dedupe resolve_klt()/latest_record() into klt_env.py
-- **PR #423**: sim(vcm): extracted V_cm pair re-take blocked on fleet runner klt skew (Part of #392)
-- **PR #419**: sim/harness: export run_corners.py grids as klt sim requests for the batch fleet
-- **PR #418**: README: signoff-checked Status summary; archive DR-0019-era narrative (#415)
-- **PR #417**: CI: enforce the 'sim/ results are append-only' rule mechanically
-- **Issue #428** (closed): signoff: retry block-scoped klt pex for T1 item 7 now that klayout-tools#1030 is closed
-- **Issue #426** (closed): Reconcile klt pins (docs say 0.4.0/no PyPI; layout and signoff pin different commits) and run the klt layout checks in nightly CI
-- **Issue #421** (closed): README: relocate the over-long State-table cells (Schematics/Layout/Verification suite) to docs/ and check the Layout area figure
-- **Issue #420** (closed): Dedupe resolve_klt()/latest_record() from run_erc.py and run_power.py into klt_env.py
-- **Issue #412** (closed): sim/harness: export run_corners.py grids as klt sim requests so they run on the batch fleet
-- **Issue #415** (closed): README: lead Status with a signoff-derived current summary; move the DR-0019-era narrative to docs/
-- **Issue #414** (closed): CI: enforce the 'sim/ results are append-only' rule mechanically
-
-### 2026-10-07
-
-- **Issue #409** (closed): Auditor guard review: keep git clean -fd confirmation
-- **PR #407**: sim(supply): measure the converter behind a real V_DD drive network at DR-0036's budget
-- **Issue #393** (closed): sim(supply): measure the converter behind a real V_DD drive network at DR-0036's budget
-- **PR #405**: sim: measure the V_DD switching-event charge and width (#386)
-- **Issue #386** (closed): sim/adc-rail-current/ never integrates the CDAC switching event, so DR-0036's charge budget is bounded 4.3x loose
 
