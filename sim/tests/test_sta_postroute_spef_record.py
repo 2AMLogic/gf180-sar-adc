@@ -25,8 +25,10 @@ import json
 import os
 import re
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO = Path(__file__).resolve().parents[2]
 FLOW = REPO / "design" / "sar-logic" / "flow"
@@ -121,6 +123,40 @@ class CompleteShape(unittest.TestCase):
         self.assertIn("`9.9.9.dev1+gfeedface` build recorded above", text)
         self.assertNotIn("0.7.0", text.replace("0.7.0+g", ""))  # no hardcoded version prose
         self.assertNotIn("host-provisioned 0.7.0", text)
+
+    def test_a_receipt_that_recorded_its_baseline_is_described_from_data(self):
+        """Issue #1305: a receipt carrying `baseline` and `pnr_drc` names its
+        own baseline record, the klt that minted it, the DEF it read and the
+        DRC report it was checked against -- from the receipt. A receipt
+        minted before those fields keeps the wording it was committed with."""
+        legacy = self._text(_complete(_load()))
+        self.assertIn("**Correction to how the baseline is described.**", legacy)
+        self.assertIn("The baseline record ran on klt 0.4.0.", legacy)
+        self.assertIn(f"the P&R record's DRC report (`{rec._LEGACY_DRC_REPORT}`).", legacy)
+        self.assertNotIn("checked this run", legacy)
+        ev = _complete(_load())
+        ev["baseline"] = {"record": "20261208-200100-abcdef12.mcu7t5v0.sta_postroute", "klt": "0.9.0",
+                          "input_content_hash": "sha256:" + "0" * 64, "same_def": True}
+        ev["pnr_drc"] = {"report": "design/sar-logic/flow/sar_ctrl/reports/20261208-200000-abcdef12.mcu7t5v0.pnr_drc.json",
+                         "input_content_hash": "sha256:" + "1" * 64, "matches_gds": True}
+        text = self._text(ev)
+        self.assertIn("**How the baseline is described.**", text)
+        self.assertIn("`20261208-200100-abcdef12.mcu7t5v0.sta_postroute`, minted on klt `0.9.0` on the same DEF as this run", text)
+        self.assertIn("The baseline record ran on klt 0.9.0.", text)
+        self.assertIn("`provenance.input.content_hash` (checked this run: the same DEF).", text)
+        self.assertIn(
+            "the P&R record's DRC report (`design/sar-logic/flow/sar_ctrl/reports/20261208-200000-abcdef12."
+            "mcu7t5v0.pnr_drc.json`, whose `provenance.input.content_hash` this run checked equal to the GDS).",
+            text,
+        )
+        self.assertIn("records/20261208-200100-abcdef12.mcu7t5v0.sta_postroute.md", text)
+        self.assertNotIn("Correction to how the baseline is described", text)
+        self.assertNotIn(rec._LEGACY_DRC_REPORT, text)
+        self.assertNotIn("20260915-093934-7ab8971", text)
+        ev["baseline"].update(same_def=False, input_content_hash="sha256:" + "2" * 64)
+        text = self._text(ev)
+        self.assertIn("NOT the same DEF -- the baseline read `sha256:" + "2" * 64 + "`)", text)
+        self.assertIn("on another DEF (`sha256:" + "2" * 64 + "`), so its numbers time another geometry", text)
 
     def test_all_accepted(self):
         ev = _complete(_load())
@@ -574,6 +610,27 @@ class LiveClaimReadmes(unittest.TestCase):
                                    f"{self.probe['report_net'][net]['wire_capacitance_ff']:.2f}", pin])
         self.assertIn(os.path.relpath(PROBE_JSON, MACRO_README.parent), MACRO_README.read_text())
         self.assertIn(os.path.relpath(PROBE_TCL, MACRO_README.parent), MACRO_README.read_text())
+
+
+class PnrDrcBinding(unittest.TestCase):
+    """Issue #1305: `--drc-report` binds the receipt to the P&R run's `klt
+    drc` report by checking, not asserting, that it graded this run's GDS."""
+
+    def test_the_report_must_name_this_run_s_gds(self):
+        import sta_postroute_spef as sp
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            report = {"provenance": {"input": {"content_hash": "sha256:" + "a" * 64, "role": "layout"}}}
+            (root / "r.pnr_drc.json").write_text(json.dumps(report))
+            with mock.patch.object(sp, "REPO_ROOT", root):
+                self.assertEqual(
+                    sp.check_pnr_drc("r.pnr_drc.json", "sha256:" + "a" * 64),
+                    {"report": "r.pnr_drc.json", "input_content_hash": "sha256:" + "a" * 64, "matches_gds": True},
+                )
+                with self.assertRaises(sp.SpefModeError) as caught:
+                    sp.check_pnr_drc("r.pnr_drc.json", "sha256:" + "b" * 64)
+                self.assertIn("grades another stream", str(caught.exception))
 
 
 if __name__ == "__main__":

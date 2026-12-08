@@ -95,6 +95,35 @@ a first attempt with pitch 40 um put a strap edge 0.04 um from a pin
 (`metal4.space.1`). A Metal5 strap was tried first and fails in `pdngen`
 (`PDN-0179`, unrepairable channels).
 
+## Tap pitch: 15 um, the deck's own 5 V / 6 V reach (issue #1305)
+
+The `gf180mcu` DRC deck enforces latch-up as DRM DF.13 / DF.14, the maximum
+distance from a diffusion to a well / substrate tap, in two voltage columns.
+Every 5 V standard-cell library's devices carry the `Dualgate` marker, so for
+`gf180mcu_fd_sc_mcu7t5v0` the deck selects the 5 V / 6 V column, 15 um, as
+`comp.tap_distance.nwell.mv.1` / `comp.tap_distance.psub.mv.1`. The request
+knob is `power.tapcell.distance_um` (klt #3051), the `tapcell -distance`
+pitch, and the response echoes it as `power.tapcell_distance_um`.
+
+Until this issue the request named no pitch and took the built-in one, ORFS's
+own `tapcell.tcl` value of 100 um on every klt up to #9238 (the later default
+is 15 um, this same value). At 100 um a 199 x 40 um die carries 6 `filltie`
+cells and the deck flagged 365 markers on the committed macro (183 nwell /
+182 psub), every one on a logical cell -- the macro read `status: "ok"` with
+0 route violations and failed the foundry rule on essentially every
+diffusion, the same shape klt's own documentation records for its `gcd`.
+The worst diffusion-to-tap distance measures at about half the pitch, so
+`TAPCELL_PITCH_UM` (`flow_env`, 15) is both the deck's reach and a 2x margin.
+The cost is `filltie` area, several times the 100 um run's 6 cells; the
+record carries the placed count (`power.placed.tapcells`).
+
+The record states both rule counts, and the driver exits 1 unless each reads
+0 from a deck that evaluated it (`flow_env.tap_distance_counts`): the pitch
+is the one DRC input this request controls, so the driver asserts what its
+own knob produced, and a later re-route that regresses it cannot mint a
+passing record. Measure the counts on the merged stream, never infer them
+from the pitch. Other DRC families stay a warning, as before.
+
 ## No SDC/STA claim
 
 Like `synth_sar_ctrl.py`, this script names a `constraints.clock_period_ns`
@@ -159,6 +188,8 @@ from flow_env import (  # noqa: E402  (import follows the sys.path setup above)
     OUT_DIR,
     RECORDS_DIR,
     REPORTS_DIR,
+    TAPCELL_PITCH_UM,
+    TAP_DISTANCE_RULES,
     TOP,
     add_supersedes_argument,
     fleet_run_lines,
@@ -168,6 +199,7 @@ from flow_env import (  # noqa: E402  (import follows the sys.path setup above)
     run_klt_json,
     source_commit,
     supersedes_line,
+    tap_distance_counts,
     working_tree_dirty,
     write_record,
 )
@@ -195,6 +227,11 @@ GUARD_RING_W_UM = _g.GUARD_RING_W * 0.001
 POWER = {
     "power_net": "VDD",
     "ground_net": "VSS",
+    # Issue #1305: the `tapcell -distance` pitch, the deck's own 5 V / 6 V
+    # reach (DRM DF.13 / DF.14) -- see this module's own docstring, "Tap
+    # pitch". Omitted, klt up to #9238 uses ORFS's 100 um and the routed
+    # macro fails `comp.tap_distance.*.mv.1` on every logical cell.
+    "tapcell": {"distance_um": TAPCELL_PITCH_UM},
     "straps": [
         {"layer": "Metal1", "width_um": 0.6, "pitch_um": 3.92, "offset_um": 0, "followpins": True},
         # Issue #485: one VDD and one VSS vertical Metal4 strap tie the Metal1 row
@@ -298,6 +335,47 @@ def run_drc(pdk: Pdk, gds_path: Path) -> dict:
     )
 
 
+def latch_up_line(response: dict, drc: dict) -> str:
+    """The record's latch-up bullet (issue #1305): the pitch asked for, the
+    pitch and tap count the response says were placed, and the deck's own
+    marker counts per `TAP_DISTANCE_RULES`. Every field is read with a
+    default so a response or DRC document lacking it renders as `unknown`
+    rather than raising."""
+    power = response.get("power") or {}
+    placed = power.get("placed") or {}
+    tapcells = placed.get("tapcells")
+    shown = (
+        json.dumps(tapcells)
+        if isinstance(tapcells, dict) and tapcells
+        else "none" if placed.get("evidence") == "def" else "unknown"
+    )
+    counts = tap_distance_counts(drc)
+    nwell, psub = counts[TAP_DISTANCE_RULES[0]], counts[TAP_DISTANCE_RULES[1]]
+    met = nwell == 0 and psub == 0
+    verdict = (
+        "**met** -- both rules 0, from a deck that evaluated them"
+        if met
+        else "**NOT MET** -- "
+        + (
+            "a rule was not evaluated by this deck, so it cannot vouch for the stream"
+            if nwell is None or psub is None
+            else "markers remain on the routed stream"
+        )
+    )
+    prov = drc.get("provenance") or {}
+    return (
+        f"- **Latch-up (DRM DF.13 / DF.14, issue #1305)**: `request.power.tapcell.distance_um` = "
+        f"{TAPCELL_PITCH_UM} um, the deck's own 5 V / 6 V reach; the response echoes "
+        f"`power.tapcell_distance_um` = {power.get('tapcell_distance_um', 'unknown')} and placed "
+        f"`filltie`: {shown} (tapcell master `{power.get('tapcell_master')}`). `klt drc` markers on the "
+        f"routed stream: `{TAP_DISTANCE_RULES[0]}` = {nwell}, `{TAP_DISTANCE_RULES[1]}` = {psub} -- {verdict}. "
+        f"The counts are the deck's own on this GDS (`provenance.input.content_hash` "
+        f"`{prov.get('input', {}).get('content_hash', 'unknown')}`, deck "
+        f"`{prov.get('deck', {}).get('content_hash', 'unknown')}`, klt `{prov.get('klt_version', 'unknown')}`), "
+        f"never inferred from the pitch."
+    )
+
+
 def render_record(
     *,
     rid: str,
@@ -395,6 +473,7 @@ def render_record(
 - **Power delivery**: `{json.dumps(response.get('power'))}`
 - **Result (DRC)**: `klt drc {gds_rel} --deck gf180mcu` -- {drc_line}. Full response:
   `{drc_rel}`.
+{latch_up_line(response, drc)}
 - **Reproducibility**: working tree {"DIRTY (uncommitted changes outside this issue's own output -- re-run against a clean checkout before trusting this record)" if dirty else "clean"} at commit `{sha}`. Content
   hashes: netlist `{response.get("provenance", {}).get("input", {}).get("content_hash")}`, deck
   `{response.get("provenance", {}).get("deck", {}).get("content_hash")}`.
@@ -500,6 +579,17 @@ def main() -> int:
 
     if response.get("status") != "ok" or response.get("stage_reached") != "route":
         print("ERROR: place-and-route did not reach the route stage", file=sys.stderr)
+        return 1
+    # Issue #1305: the tap pitch is the one DRC input this request controls,
+    # so its two rules are a verdict, not a warning (see the docstring, "Tap
+    # pitch"). The record above is already written either way.
+    counts = tap_distance_counts(drc)
+    if any(count != 0 for count in counts.values()):
+        print(
+            "ERROR: latch-up tap-distance rules not met on the routed GDS: "
+            + ", ".join(f"{rule} = {count}" for rule, count in counts.items()),
+            file=sys.stderr,
+        )
         return 1
     if drc.get("status") != "clean":
         print(f"WARNING: klt drc reported {drc.get('violation_count')} violation(s)", file=sys.stderr)
