@@ -329,6 +329,42 @@ class SourceCommitTests(unittest.TestCase):
             self.assertEqual(flow_env.source_commit(Path(not_a_repo), short=True), "")
 
 
+class RunFlowsCollectionTests(unittest.TestCase):
+    """`fleet/run_flows.py` collects what each flow wrote and commits it."""
+
+    def setUp(self):
+        self.repo = TempRepo()
+        self.addCleanup(self.repo.cleanup)
+        self.mod = load_module("fleet_run_flows", FLOW_DIR / "fleet" / "run_flows.py")
+
+    def test_changed_paths_lists_files_of_a_new_directory(self):
+        """A wholly-untracked report directory must not collapse to `dir/`."""
+        rep = self.repo.path / "layout" / "lvs" / "reports" / "20261208-112233-abc"
+        rep.mkdir(parents=True)
+        for name in ("a.json", "b.txt"):
+            (rep / name).write_text("x\n")
+        (self.repo.path / "tracked.txt").write_text("changed\n")
+        paths = self.mod.changed_paths(self.repo.path)
+        self.assertEqual(paths, [
+            "layout/lvs/reports/20261208-112233-abc/a.json",
+            "layout/lvs/reports/20261208-112233-abc/b.txt",
+            "tracked.txt",
+        ])
+
+    def test_a_commit_that_does_not_move_head_exits(self):
+        """The guard sees `commit` behind leading `-c` options; a commit with
+        nothing staged (and no --allow-empty) fails and must not pass silently."""
+        with mock.patch.object(self.mod, "REPO_ROOT", self.repo.path):
+            with self.assertRaises(SystemExit):
+                self.mod.git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "x")
+
+    def test_a_commit_that_moves_head_passes(self):
+        (self.repo.path / "new.txt").write_text("n\n")
+        with mock.patch.object(self.mod, "REPO_ROOT", self.repo.path):
+            self.mod.git("add", "-A")
+            self.mod.git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "x")
+
+
 class SupersedesLineTests(unittest.TestCase):
     def test_names_the_record_replaced(self):
         self.assertEqual(

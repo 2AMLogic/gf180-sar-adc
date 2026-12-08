@@ -58,7 +58,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from flow_env import git as _git  # noqa: E402
-from flow_env import git_status_porcelain, sha256  # noqa: E402
+from flow_env import sha256  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 OUT = Path("build/requal")
@@ -86,7 +86,7 @@ def git(*args: str) -> str:
     both for a command with no output and for a failure)."""
     before = _git(REPO_ROOT, "rev-parse", "HEAD")
     out = _git(REPO_ROOT, *args)
-    if args[0] == "commit" and _git(REPO_ROOT, "rev-parse", "HEAD") == before:
+    if "commit" in args and _git(REPO_ROOT, "rev-parse", "HEAD") == before:
         sys.exit(f"git {' '.join(args)} did not move HEAD")
     return out
 
@@ -133,11 +133,20 @@ def klayout_python() -> str:
     sys.exit("no interpreter here imports klayout.db; the LVS and P&R drivers need it")
 
 
-def changed_paths() -> list[str]:
-    """Paths `git status` reports, renames by destination, sorted."""
+def changed_paths(repo_root: Path = REPO_ROOT) -> list[str]:
+    """Files `git status` reports, renames by destination, sorted.
+
+    `-uall` lists every file of a wholly-untracked directory: the default
+    collapses it to one `dir/` entry, which the copy loop's `is_file()` filter
+    would skip, dropping a flow's whole new report directory (the LVS driver
+    writes `reports/<rec_id>/`). Not `flow_env.git_status_porcelain`, which
+    `working_tree_dirty` shares for a different purpose.
+    """
+    # `flow_env.git` strips the output, so the first line may lose its leading
+    # status column: split off the code instead of slicing `line[3:]`.
     paths = []
-    for line in git_status_porcelain(REPO_ROOT).splitlines():
-        path = line[3:].strip().strip('"')
+    for line in _git(repo_root, "status", "--porcelain", "-uall").splitlines():
+        path = line.split(None, 1)[1].strip().strip('"')
         if " -> " in path:
             path = path.split(" -> ", 1)[1]
         paths.append(path)
@@ -175,6 +184,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--flows", required=True, help="JSON list of {name, script, args} objects, run in order")
     args = ap.parse_args()
+    os.chdir(REPO_ROOT)  # OUT, `pdk` and the copy loop's paths are cwd-relative
     OUT.mkdir(parents=True, exist_ok=True)
     TREE.mkdir(parents=True, exist_ok=True)
     # The output tree is the job's, not a flow's: keep it out of `git status`,
