@@ -620,7 +620,7 @@ point PASS** — against the superseded record's 29/45 (23 PASS, 6 FAIL).
 | `sar-logic-functional-gates` (supply axis: 2.97 V, 3.63 V — 30 points) | **partially re-qualified at 3.30 V in tranche 6 (#779)**: record `20261116-012005-d0b5171` repaired the chain tip (see the tranche-6 section; the 27 °C floor passes, and the first-ever −40/125 °C rows carry four honest bound FAILs and one measure ERROR). The 2.97 V / 3.63 V points are *not attempted* — descoped for fleet capacity per the single-member plan (klt#5849), not attempted-and-failed — and each extension pass needs its own `--subset-reason` and leaves `Supersedes` empty. A 15-point member measured ~3500 s of harness wall at three instances in tranche 6. | #779 / #753 |
 | `sar-logic-timing-gates-lt`, `-xl` | attempted in tranche 5 (#778) and **excluded by the fleet's per-point ceiling, like `-bad` below — measured, not inferred.** Single-unit `--no-write` fleet probes at `--timeout 3400` (the largest budget any split can carry) were still integrating when killed on both decks (`klt-sim-17867735ac6a` on `c7i.8xlarge`, `klt-sim-b912dcb9c099` on `m7i.4xlarge`, uncontended, `num_threads=1`), so the per-point cost is **> 3400 core-s** — at least 6x the ~570 core-s/point this row used to extrapolate from a 0.5 µs truncated calibration probe; that figure is retired. No record is reachable at any legal shape for a second reason: both old records' scored rows (10 / 6) are exactly their mid-transient `Timestep too small` aborts (the #303 raw-log audit, `sar-logic-timing-gates/investigations/20260921-issue-303-delay-line-decks-abort-mid-transient.md` §§1, 3.1; seven of `-lt`'s are false passes), the fixed harness (#341) scores an abort `failed`, and a full-window point needs ~15 000–30 000 s (same audit, §4) against the 3480 s ceiling — the old "at least as many points" floor was zero valid points all along. Both decks carry the ideal lossless line (`z0=50`, `td=` 40/50 ns) that `-ok` (~132 core-s, 45/45 grid) and `-tie` (233.7 core-s, its one 45-point attempt 29/45 on a contended host) lack; see the tranche-5 section for all seven probe jobs and outcomes. Re-qualification needs a higher-ceiling fleet slice or a deck-level decision (#303 territory). | #778 |
 | `sar-logic-timing-gates-bad` | **excluded by the fleet's whole-job ceiling, not by effort.** Its last record is 0/45 with every point timed out at `--timeout 3400`, so it needs a per-point budget above 3400 s. `BATCH_MAX_JOB_SECONDS=3600` bounds a *one-unit* job at `3600 - 120 = 3480 s`, so no amount of splitting buys more than 80 s over the budget that already failed. Either the deck's per-point cost on a fleet instance turns out to be well under 3400 s (plausible — that record's host was the contended one, and the fleet is several times faster per point; measure it before assuming), or this grid needs a fleet slice with a higher ceiling (`BATCH_HEAVY_MAX_JOB_SECONDS`/`BATCH_LEAN_MAX_JOB_SECONDS` are 7200 s, but `klt sim` cannot select a slice). Do not widen a bound to make it pass: `-bad` is a negative control and is *expected* to violate its limit — it just has to produce a number to do so. | #753 |
-| `design/sar-logic/flow/**` (STA/synth/P&R), `layout/adc-top/parasitics/**`, `layout/lvs/**` | **The P&R, LVS, baseline STA and no-net proof were re-qualified on the heavy fleet at #754** (section below); the extraction records were already under `f6eeac7`, and the synthesis record is deliberately not re-run (its output is the committed netlist the others consume). LVS `--check` records the klayout-tools#1063 net-numbering caveat. | #754 |
+| `design/sar-logic/flow/**` (STA/synth/P&R), `layout/adc-top/parasitics/**`, `layout/lvs/**` | **The P&R, LVS, baseline STA and no-net proof were re-qualified on the heavy fleet at #754** (section below), and again on the re-routed macro at #1305 (last section), together with the multi-corner and SPEF STA, the SDFs, the gate-level SDF replay and `klt erc`; the extraction records were already under `f6eeac7`, and the synthesis record is deliberately not re-run (its output is the committed netlist the others consume). LVS `--check` records the klayout-tools#1063 net-numbering caveat. | #754, #1305 |
 
 ## Fleet capacity during tranche 3
 
@@ -722,7 +722,7 @@ moved digit to the PDK.
 | `20260914-235615-7022eab.mcu7t5v0.sta` (pre-route STA) | replaced | By `20260915-093934-7ab8971.mcu7t5v0.sta_postroute`, whose own `Supersedes` line names it; item 3 supersedes that one in turn. |
 | `20260915-000027-3a9a8ba.mcu7t5v0.pnr` (first P&R) | replaced | By `20261015-221946-0a0ab20b.mcu7t5v0.pnr`, the #485 Metal4 supply-strap repair's re-route; item 1 supersedes that one in turn. |
 | `20261009-131918-bf22e71c` , `20261016-173027-b36376fe` , `20261016-201820-0d4bba91` , `20261016-231433-2f9469f7` (`.sta_postroute_spef`) | replaced | Each is a **REJECTED** run at the annotation gate; the claim's accepted receipts are `20261104-195336-b4950aa2` and `20261104-212437-9cde5a64`, both already under `f6eeac7` and the two `signoff/README.md` item 5 cites. |
-| `20261015-230646-1dbc6282.mcu7t5v0.cell_drc` | not re-qualified | It classifies the markers of the `0a0ab20b` P&R DRC report that item 1 supersedes; the driver hardcodes that report and a `c6d73a3` PDK path. Its subjects (`endcap`, `filltie`, `fill_1`, `fill_2`) are not the cell `f6eeac7` changed (`__clkbuf_1`, tranche 2 above), and the item-1 DRC report gives the per-cell marker attribution directly. |
+| `20261015-230646-1dbc6282.mcu7t5v0.cell_drc` | not re-qualified | It classifies the markers of the `0a0ab20b` P&R DRC report that item 1 supersedes; the driver hardcodes that report and a `c6d73a3` PDK path. Its subjects (`endcap`, `filltie`, `fill_1`, `fill_2`) are not the cell `f6eeac7` changed (`__clkbuf_1`, tranche 2 above), and the item-1 DRC report gives the per-cell marker attribution directly. The tap-distance family the 0.9.0 deck raised on the committed macro (#754) was cleared by the #1305 re-route: 0 markers, so there is nothing left to classify under this deck. |
 | `20261016-182101-819b15b3.mcu7t5v0.no_net_prover` | re-qualified | In the same job: record `20261208-195220-4fb91900.mcu7t5v0.no_net_prover`, verdict and Liberty hashes unchanged (section below). It reads only Liberty, so it rides the deck the job carries. |
 
 ### Item 5 -- the parasitics records under `c6d73a3`
@@ -882,3 +882,154 @@ DRC citation read another stream. The P&R part of `11.digital` stays on the
 `0a0ab20b` response, the run that produced the committed GDS. The row's
 coverage disclosure (6 rule-free drawn layers, 54 inapplicable rules, 210
 unmodeled DRM rules, 19-chapter scope) is quoted in that record.
+
+## Re-routed and re-qualified for latch-up on the heavy fleet (issue #1305): 0 deck violations, `3.digital` to `met`
+
+**Re-qualified 2026-12-08**, nothing on a dispatch worker except the two
+flows named as such below. The section above left the committed macro at 365
+`comp.tap_distance.*.mv.1` markers under klt 0.9.0's deck: the P&R request
+named no tap pitch and took klt's built-in one, ORFS's 100 um, against a
+foundry reach of 15 um (DRM DF.13 / DF.14, 5 V / 6 V devices). The request now
+sets `power.tapcell.distance_um` to 15, and the macro was re-routed through
+`fleet/run_flows.py` on the same heavy image as #754
+(`ami-08688417b66e0c74d`: klt 0.9.0 at `5dbbad05ff42`, OpenROAD
+`26Q4-1310-g98c6045c72`, KLayout 0.30.13; open_pdks `f6eeac7`, `compatibility:
+match`). **The re-routed trio is committed** -- DEF `7887ab64…`, GDS
+`6463fa6b…`, Verilog `acea9f25…` -- and every flow a new GDS hash binds was
+re-taken on it.
+
+| job | flows (`--flows`) | instance | commit | outcome |
+|---|---|---|---|---|
+| `rs-20261208T205314Z-59c91328-s00` | `flows-1305.json` | `m7i.4xlarge`, 133 s | `59c91328` | all five flows to a record; **discarded**: the P&R record read the placed tap count as `none` (klt 0.9.0 reports a count, the renderer read the later `{master: count}` map), fixed in `7c1e260f`. Same three layout hashes as the kept job. |
+| `rs-20261208T210336Z-7c1e260f-s00` | `flows-1305.json` | `m7i.4xlarge`, 141 s | `7c1e260f` | **all five flows to a record -- the records below** |
+| `rs-20261208T211833Z-6772bace-s00` | `flows-1305-sdf.json` | `c7i.8xlarge`, 58 s | `6772bace` | SDF minted; **discarded**: the no-net proof exited 2 on the previous route's pinned exempt set, the reader probe compared against klt's capped sample, and the gate replay found no Icarus on the image. Fixed in `f0fd954e`. |
+| `rs-20261208T212907Z-f0fd954e-s00` | `flows-1305-sdf.json` | `c7i.8xlarge`, 53 s | `f0fd954e` | no-net proof, SDF and reader probe to a record; the gate replay did not run (no Icarus on the heavy image) and ran on the dispatch host instead |
+
+Two things the first P&R job exposed that were not the design's:
+
+- **The #754 tarball shipped no KLayout layer map.** `stage.py` pruned the
+  deck to the library's views and `libs.tech/ngspice`; the DEF->GDS merge
+  found no `libs.tech/klayout/tech/gf180mcu.map` and wrote the routing on
+  KLayout's sequential default layer numbers. The #754 re-route's GDS carried
+  its metal on `5/0`, `6/0`, ... , `klt drc` checked none of it (17 layers in
+  the stream without a rule, against the committed macro's 6), and the P&R
+  response warned that its own DRC was unreliable. The tarball now ships the
+  667-byte map; this re-route merges with `layer_map.resolution: family`, as
+  the `0a0ab20b` macro did, and its 365 -> 0 is a deck verdict on the whole
+  stream.
+- **klt 0.9.0's `functional-verification` takes no `--pdk-root`**, which
+  `run_functional_gate.py` pins, and the heavy image carries no Icarus. The
+  replay runs under released klt 0.10.0 with cocotb on the dispatch host's
+  Icarus 13.0, the build the superseded replay and the RTL replay used.
+
+### The records
+
+| flow | record | supersedes | verdict |
+|---|---|---|---|
+| P&R | `20261208-210523-7c1e260f.mcu7t5v0.pnr` | `20261208-195221-4fb91900.mcu7t5v0.pnr` | `status: ok`, `stage_reached: route`, 0 route / 0 antenna violations; **fits** the reserved core box; `klt drc --deck gf180mcu` **clean, 0 violations** (`comp.tap_distance.nwell.mv.1` 0, `comp.tap_distance.psub.mv.1` 0, both in `coverage.checked`); `klt tap-distance` on the same GDS: n-well max 7.0365 um, p-substrate max 7.0070 um against 15 |
+| LVS | `layout/lvs/sar_ctrl/records/20261208-210607-7c1e260f` | `20261208-195154-4fb91900` | **`match`** (1846 devices / 961 nets / 73 pins), gate-level `match`, `power_connectivity: match`; every negative control detected |
+| baseline STA | `20261208-210627-7c1e260f.mcu7t5v0.sta_postroute` | `20261208-195212-4fb91900.mcu7t5v0.sta_postroute` | **PASS** at all five corners, no SPEF |
+| multi-corner STA | `20261208-210631-7c1e260f.mcu7t5v0.sta_postroute_multicorner` | `20261027-011416-812549af.mcu7t5v0.sta_postroute_multicorner` | **PASS**, every corner `constrained` |
+| SPEF STA | `20261208-210641-7c1e260f.mcu7t5v0.sta_postroute_spef` | `20261104-212437-9cde5a64.mcu7t5v0.sta_postroute_spef` | **ACCEPTED** 5/5 under the pinned klt 0.8.0 (a per-flow venv on the job), every control rejected for its own defect; bound by the driver to the job's own baseline (`--baseline-rid`) and P&R DRC report (`--drc-report`) |
+| no-net proof | `20261208-213102-f0fd954e.mcu7t5v0.no_net_prover` | `20261208-195220-4fb91900.mcu7t5v0.no_net_prover` | exempt set {`clkload0/ZN`, `clkload1/ZN`, `clkload2/ZN`} at all five corners, 189 outputs examined |
+| SDF | `20261208-213102-f0fd954e.mcu7t5v0.sta_sdf` | `20261123-084121-ef8cc306.mcu7t5v0.sta_sdf` | **PASS**: five SDFs from the re-route's qualified SPEF, every corner annotated, hash-pinned |
+| SDF gate replay | `design/sar-logic/tb/reports/20261208-213541-55b4d70e` | `20261123-084213-2e9fed0e` | **PASS** 4/4 at all five corners, SDF-annotated, clean tree; klt 0.10.0, Icarus 13.0, **dispatch host** |
+| ERC | `layout/erc/sar_ctrl/reports/20261208-211853-6772bace/` | `20261017-193247-9869b69` | `erc_status: clean`, 0 findings, `erc.missing_tie` checked; pinned klt `0.5.0+g67d617f899c7`, **dispatch host** |
+
+The multi-corner and `--spef` modes and `sdf_sar_ctrl.py` write no
+`Supersedes` line; the table is that line for them. Each fleet record names
+its job under `Executed via`; the jobs' own `fleet.json` files are committed
+beside the reports as `rs-<job>.fleet.json`.
+
+### Old vs new
+
+One design input moved and nothing else: the tap pitch. The netlist is the
+same `69d5e68d…`, the seed the same, the image the same as the #754 job, the
+open_pdks pin the same; the Liberty is byte-identical at all five corners.
+What the re-route did to the macro, against the #754 re-route (the uncommitted
+`4fb91900` trio, routed identically but at 100 um and merged without the layer
+map):
+
+| metric | `4fb91900` (100 um pitch) | `210523-7c1e260f` (15 um) | read |
+|---|---|---|---|
+| `filltie` placed / components | 6 / 455 | 78 / 531 | the pitch: about 8 tap columns across the 200 um die |
+| die / core area (um^2) | 7999.4 / 7836.86 | 7999.4 / 7836.86 | the same reserved box; still exactly the box targeted |
+| utilization (%) | 67.3389 | 71.2605 | +3.9 points, all of it tap cells |
+| wirelength (um) | 6880 | 7611 | +10.6 %, the placement moved around the tap columns |
+| route DRC / antenna | 0 / 0 | 0 / 0 | unchanged |
+| nominal slack (ns) / Fmax (MHz) | 59.4046 / 323.064 | 59.426 / 325.31 | informational, no SDC claim (DR-0003's 62.5 ns met by both) |
+| 15-corner worst setup / hold (ns) | 41.2714 / 0.49746 | 40.818 / 0.50481 | no corner negative in either |
+| estimated power (mW) | 0.2793 | 0.2745 | -1.7 %; `power_basis.activity_source: engine_default` |
+| `klt drc --deck gf180mcu` | 391 (196 + 195), routing unchecked (no layer map) | **0**; 16 layers checked incl. every routing layer | **the claim of this section** |
+| `klt tap-distance` (n-well / p-substrate max, um) | not measured | 7.04 / 7.01 against 15 | a control run of the same two commands (klt 0.9.0) on the superseded committed GDS `b2617195`, on the dispatch host and not a committed report, measures 49.54 / 49.53 and fails both |
+
+**The deck's coverage moved with the stream, and not because a rule got
+stricter.** 72 rules checked and 54 inapplicable on the committed macro, 64
+and 62 on this one: the eight that moved are Metal5 and Via4 rules, which the
+superseded merge drew and this one does not (`layers_checked` 18 to 16). The
+210 unmodelled foundry rules, the 19 DRM chapters in scope and the 6 rule-free
+drawn layers are unchanged, and are disclosed in
+`signoff/records/20261208-214429-eac08ee0.md`.
+
+**The no-SPEF baseline barely moved.** At all five corners the per-corner
+slack, TNS, violation counts and Fmax are identical to the last digit to the
+`4fb91900` baseline (which timed the superseded committed DEF): without a
+SPEF, `klt sta` times Liberty arcs and pin capacitance only, and the re-route
+kept every timed path's cells. The clock skew moved (for example 0.0030 ->
+0.0050 ns at `tt_025C_3v30`; the clock tree's cells changed, below) and so
+did the estimated power, by -1.4 % to -1.6 % per corner.
+
+**SPEF-annotated timing** (re-route receipt `210641-7c1e260f` against the
+November receipt `9cde5a64` on the superseded geometry):
+
+| corner | setup slack (ns) | hold slack (ns) | delta setup vs. no SPEF (ns) | `9cde5a64` setup / hold |
+|---|---|---|---|---|
+| `tt_025C_3v30` | +59.0830 | +1.2593 | -0.3961 | +59.1114 / +1.2665 |
+| `ss_125C_3v00` | +55.6262 | +2.5299 | -0.7388 | +55.6796 / +2.5436 |
+| `ff_n40C_3v60` | +60.5367 | +0.7206 | -0.2511 | +60.5632 / +0.7250 |
+| `ss_n40C_3v00` | +57.6219 | +1.7863 | -0.5482 | +57.6609 / +1.7964 |
+| `ff_125C_3v60` | +59.7520 | +1.0061 | -0.3412 | +59.7972 / +1.0120 |
+
+Wire capacitance now costs 0.25 to 0.74 ns of setup slack per corner (0.22 to
+0.69 before): the longer wires of a denser placement. Every corner is still
+met with ≥ 55 ns of margin at the ratified 62.5 ns. The receipt keeps the
+extraction-model limits of its predecessors (lumped star, no wire resistance,
+ideal clock, one nominal extraction). The eleven aliased timed nets are the
+same nets with the same drivers and loads, each carrying its extracted
+parasitics; the per-net reconciliation is in `layout/adc-top/sar_ctrl/README.md`,
+now from a driver-produced reader probe (`spef_reader_probe.py`) instead of a
+hand-written session. The DR-0040 exemptions moved from two to three: CTS
+left a third dummy load floating (`clkload2`), all on no net.
+
+**LVS** (the re-routed GDS): verdict `match` on both sides; 1846 / 961 / 73
+matched. The transistor-level extraction is new (the GDS is), the golden moved
+with it, and the gate-level reference is the re-routed `sar_ctrl.v`
+(`acea9f25…`). The negative controls all still fire: no-strap `mismatch` 2501
+entries (`device.unmatched` 1888), `negctrl_width` 99, `negctrl_wire` 7. The
+device count is 1852 -> 1846 because CTS chose different cells for the new
+placement: the golden's instance table moved from 188 to 189 instances
+(`buf_4` 6 -> 5, `clkinv_1` 25 -> 26, and `clkinv_2` as a new dummy load).
+Tap and filler cells are not instances of the golden, so 72 more `filltie`
+cells do not enter the count; both sides agree at 1846, which is what `match`
+asserts.
+
+### `signoff/` re-pinned
+
+`python3 signoff/run_signoff.py --regen` under the pinned klt
+(`0.7.1.dev1744+g44cc42323184`, a throwaway venv): record
+`signoff/records/20261208-214429-eac08ee0.md`, **20/22 met, 1 not
+applicable**. **`3.digital` moves `unmet` / `check_failed` -> `met`** on the
+P&R run's own clean DRC report. `2.digital` re-mints over the new GDS;
+`4.digital` and `11.digital`'s LVS part cite the new LVS report; `5.digital`
+cites the new multi-corner response; `7.digital` cites the new SDF replay;
+`11.digital` cites the new ERC report and the P&R response that produced the
+committed GDS. No other row moved. The row's coverage disclosure (6 rule-free
+drawn layers, 62 inapplicable rules, 210 unmodelled DRM rules, 19-chapter
+scope) is quoted in that record, with what a clean run of a curated deck does
+and does not say.
+
+What remains open after this section: the macro is clean against klt's
+curated deck, not a foundry deck (210 rules unmodelled); the analog block's
+own item-3 envelope reads the same deck. #1304 (adopt the `f6eeac7` re-route
+or pin the committed trio) is answered for the digital macro by the route
+this section commits; its `spec/` decision is not made here.

@@ -74,8 +74,9 @@ KLayout layer map, so the merge put every routing layer where the deck
 looks (#754's job carried none, and its GDS had its metal on KLayout's
 default layer numbers). The P&R driver also measures the DRM limit at every
 point with `klt tap-distance` on the same GDS: n-well max **7.04 µm**, p-
-substrate max **7.01 µm** against 15, where the 100 µm macro measured
-49.5 µm and failed both. Record:
+substrate max **7.01 µm** against 15. (A control run of the same two commands
+on the superseded GDS `b2617195`, klt 0.9.0 on the dispatch host and not a
+committed report, measured 49.5 µm on both and failed both.) Record:
 [`20261208-210523-7c1e260f.mcu7t5v0.pnr.md`](../../../design/sar-logic/flow/sar_ctrl/records/20261208-210523-7c1e260f.mcu7t5v0.pnr.md).
 
 What the re-route forces was re-taken on it, each a dated record: LVS

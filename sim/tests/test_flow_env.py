@@ -124,7 +124,10 @@ DRIVERS = (
 
 FLOW_REPORTS = FLOW_DIR / "sar_ctrl" / "reports"
 ROUTED_DEF = REPO / "layout" / "adc-top" / "sar_ctrl" / "sar_ctrl.def"
-QUALIFIED_SPEF = FLOW_REPORTS / "20261104-212437-9cde5a64.mcu7t5v0.sar_ctrl.spef"
+#: The #1305 SPEF receipt's SPEF, which both `sta_postroute_spef` and
+#: `sdf_sar_ctrl` build their requests against (it superseded the `9cde5a64`
+#: receipt's when the macro was re-routed, issue #1305).
+QUALIFIED_SPEF = FLOW_REPORTS / "20261208-210641-7c1e260f.mcu7t5v0.sar_ctrl.spef"
 
 #: Committed `klt sta` requests (issue #1133), each written before the
 #: consolidation by one of the four per-driver builders `sta_request`
@@ -139,17 +142,17 @@ COMMITTED_STA_REQUESTS = (
         {"request_dir": FLOW_REPORTS},
     ),
     (
-        "20261104-212437-9cde5a64.mcu7t5v0.sta_postroute_ref_tt_025C_3v30.sta_request.json",
+        "20261208-210641-7c1e260f.mcu7t5v0.sta_postroute_ref_tt_025C_3v30.sta_request.json",
         "sta_postroute_spef.build_request(corner, None)",
         {"corner": "tt_025C_3v30", "request_dir": FLOW_REPORTS},
     ),
     (
-        "20261104-212437-9cde5a64.mcu7t5v0.sta_postroute_spef_tt_025C_3v30.sta_request.json",
+        "20261208-210641-7c1e260f.mcu7t5v0.sta_postroute_spef_tt_025C_3v30.sta_request.json",
         "sta_postroute_spef.build_request(corner, spef)",
         {"corner": "tt_025C_3v30", "request_dir": FLOW_REPORTS, "spef": QUALIFIED_SPEF},
     ),
     (
-        "20261123-084121-ef8cc306.mcu7t5v0.sta_sdf.sta_request.json",
+        "20261208-213102-f0fd954e.mcu7t5v0.sta_sdf.sta_request.json",
         "sdf_sar_ctrl.build_request",
         {"request_dir": FLOW_REPORTS, "spef": QUALIFIED_SPEF, "sdf": True},
     ),

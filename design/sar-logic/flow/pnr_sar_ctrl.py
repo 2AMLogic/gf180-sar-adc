@@ -131,7 +131,8 @@ rule, on the terms the deck names (COMP 22/0, Nwell 21/0, Nplus 32/0, Pplus
 outside Nwell against PCOMP outside Nwell. Each run writes its response and
 the record quotes the measured maximum with its error bound. The worst
 distance came out near half the pitch on this macro: 7.0 um against the
-15 um limit, where the 100 um macro measured 49.5 um and failed both.
+15 um limit; the 100 um macro measured 49.5 um and failed both (a control
+run of the same two commands on the superseded GDS, not a committed report).
 
 ## No SDC/STA claim
 

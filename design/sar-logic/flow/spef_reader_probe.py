@@ -331,7 +331,7 @@ def main() -> int:
         "aliased_nets": {pin: {"net": def_.pins[pin], "driver": drivers_by_port[pin]} for pin in drivers_by_port},
         "inputs_sha256": inputs,
         "liberty_sha256": f"sha256:{corner['liberty_sha256']}",
-        "toolchain": {"openroad": next((l for l in transcript.splitlines() if l.startswith("OpenROAD ")), "unknown"),
+        "toolchain": {"openroad": next((l.strip() for l in transcript.splitlines() if l.startswith("OpenROAD ")), "unknown"),
                       "pdk": {"name": pdk.variant, "version": pdk.version, "source": pdk.discovery}},
         "corner": PROBE_CORNER,
         "run_at_utc": when.strftime("%Y-%m-%dT%H:%M:%SZ"),
