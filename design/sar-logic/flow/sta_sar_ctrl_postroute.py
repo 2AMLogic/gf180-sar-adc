@@ -255,7 +255,7 @@ def render_record(
         "  routed-DEF re-run of that record's own claim -- DR-0003 timing closure\n"
         "  for `sar_ctrl_a` -- now that #279 has produced the routed DEF that record\n"
         "  itself explains was unavailable at the time it was written; see\n"
-        '  "Relationship to the pre-route record" above for the delta. Per\n'
+        '  "Relationship to the pre-route record" below for the delta. Per\n'
         "  `sim/README.md`'s append-only rule, that record is left exactly as\n"
         "  originally written, not edited.)"
     )
@@ -453,6 +453,8 @@ def main() -> int:
     )
     add_supersedes_argument(parser)
     args = parser.parse_args()
+    if args.supersedes and (args.multicorner or args.spef):
+        parser.error("--supersedes applies to the per-corner record only, not --multicorner or --spef")
 
     try:
         pdk = find_pdk()

@@ -1140,10 +1140,12 @@ class SourceCommitTests(unittest.TestCase):
             self.assertEqual(self.mod.source_commit(self.root, short=True), "c0ffee00")
             self.assertEqual(self.mod.record_id(self.root, when), "20261208-030000-c0ffee00")
 
-    def test_synthetic_head_without_a_submitted_commit_reads_head(self):
-        head = self.mod.git(self.root, "rev-parse", "HEAD")
-        with mock.patch.dict(os.environ, {"RS_SYNTHETIC_HEAD": "1", "RS_SOURCE_COMMIT": ""}):
-            self.assertEqual(self.mod.source_commit(self.root), head)
+    def test_synthetic_head_without_a_submitted_commit_is_empty_not_head(self):
+        """The synthetic HEAD exists in no repository: a record must say
+        `unknown` (the callers' rendering of `""`), not name it."""
+        with mock.patch.dict(os.environ, {"RS_SYNTHETIC_HEAD": "1", "RS_SOURCE_COMMIT": "", "RS_COMMIT": ""}):
+            self.assertEqual(self.mod.source_commit(self.root), "")
+            self.assertEqual(self.mod.source_commit(self.root, short=True), "")
 
     def test_without_the_synthetic_marker_the_exports_are_ignored(self):
         """Only the runner's marker turns the exports on: a stray `RS_COMMIT`

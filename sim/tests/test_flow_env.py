@@ -307,11 +307,21 @@ class SourceCommitTests(unittest.TestCase):
             )
         self.assertEqual(rid, "20261208-030000-c0ffee00")
 
-    def test_synthetic_head_without_a_submitted_commit_falls_back_to_head(self):
-        head = flow_env.git(self.repo.path, "rev-parse", "HEAD")
-        with mock.patch.dict(os.environ, {"RS_SYNTHETIC_HEAD": "1", "RS_SOURCE_COMMIT": ""}):
-            self.assertEqual(flow_env.source_commit(self.repo.path), head)
-            self.assertEqual(flow_env.source_commit(self.repo.path, short=True), head[:7])
+    def test_synthetic_head_without_a_submitted_commit_is_empty_not_head(self):
+        """The runner's synthetic HEAD names no real commit: a record says
+        `unknown` rather than a plausible id that exists in no repository."""
+        with mock.patch.dict(os.environ, {"RS_SYNTHETIC_HEAD": "1", "RS_SOURCE_COMMIT": "", "RS_COMMIT": ""}):
+            self.assertEqual(flow_env.source_commit(self.repo.path), "")
+            self.assertEqual(flow_env.source_commit(self.repo.path, short=True), "")
+
+    def test_stage_submit_command_passes_the_commit_through(self):
+        """`stage.py` cuts the tarball at a commit; on the `--tarball` path the
+        submitter infers none, so the printed command must carry `--commit`."""
+        stage = load_module("fleet_stage_submit", FLOW_DIR / "fleet" / "stage.py")
+        cmd = stage.submit_command("/infra", "/o/source.tar.gz", "c0ffee" + "0" * 34, "/o")
+        self.assertIn("--tarball /o/source.tar.gz", cmd)
+        self.assertIn("--commit c0ffee" + "0" * 34, cmd)
+        self.assertIn("--wait-for-capacity 600", cmd)
 
     def test_degrades_to_empty_without_a_repo(self):
         with tempfile.TemporaryDirectory() as not_a_repo:

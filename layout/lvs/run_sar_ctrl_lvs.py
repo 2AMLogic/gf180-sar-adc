@@ -378,7 +378,7 @@ def write_record(
     ex, c = res["extract"], res["committed"]
     f = res["golden_facts"]
     pdk_spice_sha = klt_env.sha256(res["pdk_spice"])
-    sha_head = klt_env.source_commit(REPO_ROOT)
+    sha_head = klt_env.source_commit(REPO_ROOT) or "unknown"
     vdd_nets = [n for n in ex["nets"] if n["name"] == "VDD" and n.get("pin")]
     vss_nets = [n for n in ex["nets"] if n["name"] == "VSS" and n.get("pin")]
     L = []

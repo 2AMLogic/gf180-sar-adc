@@ -85,6 +85,19 @@ def tree_bytes(path: Path) -> int:
     return sum(p.stat().st_size for p in path.rglob("*") if p.is_file() and not p.is_symlink())
 
 
+def submit_command(infra_repo, tarball, commit: str, out) -> str:
+    """The printed `repo-script-submit.py` command. `--commit` is required
+    here: on the `--tarball` path the submitter keeps the commit as passed and
+    never infers one, so without it the job's `RS_SOURCE_COMMIT` is empty and
+    every record would name the runner's synthetic HEAD."""
+    return (f"  python3 {infra_repo}/infra/aws/repo-script-submit.py --tarball {tarball} \\\n"
+            f"      --commit {commit} \\\n"
+            "      --script design/sar-logic/flow/fleet/run_flows.py \\\n"
+            '      --shard "--flows design/sar-logic/flow/fleet/flows-754.json" \\\n'
+            f"      --output {OUTPUT} --repo 2AMLogic/gf180-sar-adc --issue 754 \\\n"
+            f"      --out {out}/run --wait-for-capacity 600")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(prog="design/sar-logic/flow/fleet/stage.py", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -108,7 +121,8 @@ def main() -> None:
     say(f"{VARIANT}: open_pdks {version} ({pdk.get('resolved_via')}), install bundle {pdk.get('install', {}).get('sha256', 'unrecorded')}")
 
     source = Path(args.source_dir).resolve()
-    if not git(source, "rev-parse", "--verify", f"{args.commit}^{{commit}}"):
+    commit = git(source, "rev-parse", "--verify", f"{args.commit}^{{commit}}")
+    if not commit:
         die(f"{args.commit} is not a commit in {source}")
     out = Path(args.out)
     src = out / "src"
@@ -132,15 +146,7 @@ def main() -> None:
     shutil.rmtree(src)
     say(f"tarball {tarball.stat().st_size / 1e6:.1f} MB, commit {args.commit[:8]}")
 
-    print(f"""
-Submit it (the heavy image is the submitter's default profile):
-
-  python3 {args.infra_repo}/infra/aws/repo-script-submit.py --tarball {tarball} \\
-      --script design/sar-logic/flow/fleet/run_flows.py \\
-      --shard "--flows design/sar-logic/flow/fleet/flows-754.json" \\
-      --output {OUTPUT} --repo 2AMLogic/gf180-sar-adc --issue 754 \\
-      --out {out}/run --wait-for-capacity 600
-""")
+    print(f"\nSubmit it (the heavy image is the submitter's default profile):\n\n{submit_command(args.infra_repo, tarball, commit, out)}\n")
 
 
 if __name__ == "__main__":

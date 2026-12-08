@@ -368,12 +368,15 @@ def source_commit(repo_root: "str | os.PathLike", *, short: bool = False) -> str
     `<short-sha>` stays the abbreviation of a real commit (its first eight
     hex digits, the width `git rev-parse --short` has given in this repo).
 
-    Without a submitted commit this falls back to HEAD, then `""`, as before.
+    Under that marker with no submitted commit this returns `""`, never the
+    synthetic HEAD. Off the fleet it is HEAD, then `""`, as before.
     """
     if os.environ.get("RS_SYNTHETIC_HEAD") == "1":
         commit = os.environ.get("RS_SOURCE_COMMIT") or os.environ.get("RS_COMMIT") or ""
-        if commit:
-            return commit[:8] if short else commit
+        # No submitted commit: HEAD is the synthetic one and names no real
+        # commit, so say nothing (callers render `unknown`) rather than a
+        # plausible-looking id that exists in no repository.
+        return commit[:8] if short else commit
     return git(repo_root, *(("rev-parse", "--short", "HEAD") if short else ("rev-parse", "HEAD")))
 
 
