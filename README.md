@@ -20,7 +20,7 @@ Pre-tapeout, and not a converged design: no silicon, and several ratified
 spec rows are failing or unmeasured (table below). The block is graded against
 the [design-evidence ladder](signoff/README.md) by `klt signoff`; as of record
 <!-- signoff:current-record -->
-`20261207-140016-d9434fac` the verdict is <!-- status:summary-begin -->
+`20261208-195919-10c46c87` the verdict is <!-- status:summary-begin -->
 **`tier: none`**, **19 of 22 T1 evidence-checklist items met**
 <!-- status:summary-end -->, plus one recorded not applicable (6, digital)
 ([`signoff/README.md`](signoff/README.md)). Those counts grade whether
@@ -64,8 +64,8 @@ is a dated snapshot, not a current claim.
 | Verification suite | Post-resize (DR-0019) re-takes are done; two rows fail: ENOB 8.734 bits worst against `> 9.0` and SFDR 57.96 dB worst against `>= 62 dB` (extracted, 27-corner grid, both at `ss_-40c_2.97v`); other rows per [`sim/characterization-summary.md`](sim/characterization-summary.md), the dated per-spec-row status. Pre-resize and issue-by-issue narrative is retained, not current: [`docs/status-history-2026-10-08-state-table.md`](docs/status-history-2026-10-08-state-table.md) |
 | Silicon | None |
 
-[sar-lvs]: layout/lvs/sar_ctrl/reports/20261015-222058-0a0ab20b/gatelevel.lvs.json
-[sar-sta]: design/sar-logic/flow/sar_ctrl/records/20260915-093934-7ab8971.mcu7t5v0.sta_postroute.md
+[sar-lvs]: layout/lvs/sar_ctrl/reports/20261208-195154-4fb91900/gatelevel.lvs.json
+[sar-sta]: design/sar-logic/flow/sar_ctrl/records/20261208-195212-4fb91900.mcu7t5v0.sta_postroute.md
 [sar-sdf]: design/sar-logic/tb/reports/20261123-084213-2e9fed0e/record.md
 [sar-history]: docs/status-history-2026-10-08-state-table.md
 
@@ -447,7 +447,7 @@ is **graded, not asserted**: [`signoff/`](signoff/) holds the block manifest
 `klt signoff --manifest` reads, the grader's own committed output, and a
 repo-side check that re-derives every input behind it on each pull request. As
 of record <!-- signoff:current-record -->
-`20261207-140016-d9434fac` the verdict is `kind: mixed-signal`,
+`20261208-195919-10c46c87` the verdict is `kind: mixed-signal`,
 `tier: none`, **19 of 22 T1 rows met** (plus one not applicable) — read
 [`signoff/README.md`](signoff/README.md) for what each unmet row does and does
 not mean, since several are structural rather than missing work.

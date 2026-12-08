@@ -97,44 +97,51 @@
       }
     },
     "3.digital": {
-      "file": "design/sar-logic/flow/sar_ctrl/reports/20261015-221946-0a0ab20b.mcu7t5v0.pnr_drc.json",
-      "manifest_pins": "sha256:53da9fb64f557c7e711674d10c9e466e7d7b41be709d0aa65340d61b80a7b3b8",
+      "file": "design/sar-logic/flow/sar_ctrl/reports/rs-20261208T194806Z-4fb91900-s00.committed_drc.json",
+      "manifest_pins": "sha256:79bf5645abf0e757cab297410a3f463f24d8efd7e77696c58c902aa7581d40ce",
       "manifest_pin_note": null,
       "report_citation_note": [
         "THE ROW GRADES `unmet`/`check_failed`, so `klt signoff` renders NO",
         "`citation` object for it and `--check`'s row-vs-manifest comparison",
-        "cannot reach it (issue #485, after the Metal4 supply-strap repair:",
-        "the cited envelope is `status: violations`, 208 violations). The",
-        "cited file and hash stay pinned here via `file`, `manifest_pins`,",
-        "`envelope_asserts` and `artifacts` below, and `expected_rows` pins",
-        "the `unmet`/`check_failed` verdict, so a re-point or a silent flip",
-        "back to `met` still turns `--check` red."
+        "cannot reach it (the cited envelope is `status: violations`, 365",
+        "violations under the heavy image's klt 0.9.0 deck; it was 208 under",
+        "klt 0.7.1's deck, which carried neither of the two rules that fire",
+        "now -- issue #754). The cited file and hash stay pinned here via",
+        "`file`, `manifest_pins`, `envelope_asserts` and `artifacts` below, and",
+        "`expected_rows` pins the `unmet`/`check_failed` verdict, so a re-point",
+        "or a silent flip back to `met` still turns `--check` red."
       ],
       "note": [
-        "T1 item 3 (DRC clean), DIGITAL partition: the routed SAR-sequencer",
-        "macro's own `klt drc` run, minted by design/sar-logic/flow/",
-        "pnr_sar_ctrl.py alongside the `klt place-and-route` response (#274).",
-        "Re-minted for the Metal4 supply-strap repair (#485): `status:",
-        "violations`, 208 violations (`nplus.space.pcomp.1` 104,",
-        "`pplus.enclosing.comp.1` 104), deck gf180mcu. The pre-repair GDS",
-        "gives the identical 208 under the same klt, so the straps did not",
-        "introduce them; the earlier `clean` record predates that klt.",
+        "T1 item 3 (DRC clean), DIGITAL partition: the routed SAR-sequencer macro's",
+        "committed GDS under `klt drc --deck gf180mcu`, as run on the Spot batch",
+        "fleet's heavy image (repo-script job rs-20261208T194806Z-4fb91900-s00, klt",
+        "0.9.0 at 5dbbad05ff42, KLayout 0.30.13 where that klt expects 0.30.12, deck",
+        "content hash sha256:cf44de63f0a5b01c1d09c4d58e0535e990aa4b070bcaae17fd3a94a67a1d97e1;",
+        "issue #754). `status: violations`, 365 violations (`comp.tap_distance.nwell.mv.1`",
+        "183, `comp.tap_distance.psub.mv.1` 182): the deck's DF.13/DF.14 latch-up",
+        "tap-distance rules for 5 V/6 V devices, live on this macro for the first",
+        "time in this record (the analog block's LV counterparts were #885, DR-0048).",
+        "The superseded citation, the `0a0ab20b` P&R run's own DRC report, counted",
+        "208 (`nplus.space.pcomp.1` 104, `pplus.enclosing.comp.1` 104, all on",
+        "`endcap`) under klt 0.7.1's deck; the two counts are different rule",
+        "families under different decks and are not a like-for-like delta. The",
+        "re-routed macro of record 20261208-195221-4fb91900, which is NOT committed,",
+        "gives 391 under this same deck (196 / 195), so the re-route did not clear",
+        "the family either.",
         "",
-        "WHY THE REPO-SIDE HASH CHECK EARNS ITS KEEP HERE. This envelope's",
-        "`file` field is an absolute path from the worktree the P&R run was",
-        "executed in, which does not exist anywhere in this repo -- so `klt",
-        "signoff` cannot re-hash the artifact and reports `input: not",
-        "re-hashed (content_hash compared against this envelope's own claim",
-        "only)`. The committed layout/adc-top/sar_ctrl/sar_ctrl.gds DOES hash",
-        "to exactly the envelope's `provenance.input.content_hash`, which is",
-        "what `run_signoff.py --check` re-derives on every pull request. The",
-        "grader's freshness gate is weaker than this repo's here, not stronger.",
+        "WHY THE REPO-SIDE HASH CHECK EARNS ITS KEEP HERE. This envelope's `file`",
+        "field is a path inside the fleet job's working tree (`scope: repo`,",
+        "`build/requal/committed/...`), which does not exist anywhere in this repo",
+        "-- so `klt signoff` cannot re-hash the artifact. The committed",
+        "layout/adc-top/sar_ctrl/sar_ctrl.gds DOES hash to exactly the envelope's",
+        "`provenance.input.content_hash`, which is what `run_signoff.py --check`",
+        "re-derives on every pull request, and what `--regen`'s item-2 envelope",
+        "requires of this citation.",
         "",
-        "COVERAGE (claimant-enforced, quoted in the evidence record): 10 drawn",
-        "layers with no rule in the deck, 7 rules skipped, same 10-chapter",
-        "deck scope as the analog run. The standard-cell stream draws more",
-        "rule-free layers than the analog block does, which is disclosed",
-        "rather than folded into a verdict."
+        "COVERAGE (claimant-enforced, quoted in the evidence record): 6 drawn layers",
+        "with no rule in the deck, 54 rules skipped as inapplicable, 210 DRM rules",
+        "the deck does not model, 19-chapter deck scope. The superseded report",
+        "under the older deck read 8 / 7 / (not reported) / 12."
       ],
       "envelope_asserts": {
         "status": "violations",
@@ -210,17 +217,19 @@
       }
     },
     "4.digital": {
-      "file": "layout/lvs/sar_ctrl/reports/20261015-222058-0a0ab20b/gatelevel.lvs.json",
+      "file": "layout/lvs/sar_ctrl/reports/20261208-195154-4fb91900/gatelevel.lvs.json",
       "manifest_pins": "sha256:6edcfa35d0a91c488cbf45308cff5c24f3df326b6ca3ff82abb48429c607105a",
       "manifest_pin_note": null,
       "note": [
-        "T1 item 4 (LVS clean), DIGITAL partition (issue #559): the routed SAR_CTRL macro's gate-level LVS,",
-        "layout/lvs/sar_ctrl/reports/20261015-222058-0a0ab20b/gatelevel.lvs.json (#480, #519). `status: match`,",
+        "T1 item 4 (LVS clean), DIGITAL partition (issue #559; re-pinned at #754): the routed SAR_CTRL macro's gate-level LVS,",
+        "layout/lvs/sar_ctrl/reports/20261208-195154-4fb91900/gatelevel.lvs.json (#480, #519, #754). `status: match`,",
         "klayout engine, error_count 0. What it compares: the netlist extracted from the routed",
         "layout/adc-top/sar_ctrl/sar_ctrl.gds against the gate-level netlist layout/adc-top/sar_ctrl/sar_ctrl.v.",
         "mismatch_count is 13 but every one is a non-error topology finding (11 reference_port_alias_joined,",
         "1 power_only_pruned, 1 top_level_pins_anchored); see signoff/README.md.",
-        "Single-engine, as 4.analog."
+        "Single-engine, as 4.analog. Minted under open_pdks f6eeac7 and klt 0.9.0 on the Spot batch",
+        "fleet's heavy image (job rs-20261208T194806Z-4fb91900-s00); the extracted layout netlist is",
+        "byte-identical to the superseded run's, so the manifest pin did not move."
       ],
       "envelope_asserts": {
         "status": "match",
@@ -235,7 +244,7 @@
         "provenance.input.role": "netlist"
       },
       "artifacts": {
-        "layout/lvs/sar_ctrl/reports/20261015-222058-0a0ab20b/gatelevel.extract.spice": "sha256:6edcfa35d0a91c488cbf45308cff5c24f3df326b6ca3ff82abb48429c607105a",
+        "layout/lvs/sar_ctrl/reports/20261208-195154-4fb91900/gatelevel.extract.spice": "sha256:6edcfa35d0a91c488cbf45308cff5c24f3df326b6ca3ff82abb48429c607105a",
         "layout/adc-top/sar_ctrl/sar_ctrl.v": "sha256:6d32ab0ed1cd1ccb4b1d2c953060afbe3e5947bf634398661c2a04423023304b"
       }
     },
@@ -471,11 +480,12 @@
         },
         {
           "role": "lvs",
-          "file": "layout/lvs/sar_ctrl/reports/20261015-222058-0a0ab20b/gatelevel.lvs.json",
+          "file": "layout/lvs/sar_ctrl/reports/20261208-195154-4fb91900/gatelevel.lvs.json",
           "manifest_pins": "sha256:6edcfa35d0a91c488cbf45308cff5c24f3df326b6ca3ff82abb48429c607105a",
           "manifest_pin_note": null,
           "note": [
-            "The same gate-level LVS report 4.digital grades; item 11 requires the item-4 report in its set."
+            "The same gate-level LVS report 4.digital grades (re-pinned at #754); item 11 requires",
+            "the item-4 report in its set."
           ],
           "envelope_asserts": {
             "status": "match",
@@ -490,7 +500,7 @@
             "provenance.input.role": "netlist"
           },
           "artifacts": {
-            "layout/lvs/sar_ctrl/reports/20261015-222058-0a0ab20b/gatelevel.extract.spice": "sha256:6edcfa35d0a91c488cbf45308cff5c24f3df326b6ca3ff82abb48429c607105a",
+            "layout/lvs/sar_ctrl/reports/20261208-195154-4fb91900/gatelevel.extract.spice": "sha256:6edcfa35d0a91c488cbf45308cff5c24f3df326b6ca3ff82abb48429c607105a",
             "layout/adc-top/sar_ctrl/sar_ctrl.v": "sha256:6d32ab0ed1cd1ccb4b1d2c953060afbe3e5947bf634398661c2a04423023304b"
           }
         },
@@ -501,7 +511,12 @@
           "manifest_pin_note": null,
           "note": [
             "P&R response carrying the PDN (#485, #519). Its provenance.input hash is the pre-P&R source netlist,",
-            "which is not in the repo; the response file's own bytes are pinned as the artifact."
+            "which is not in the repo; the response file's own bytes are pinned as the artifact.",
+            "Kept on the `0a0ab20b` run at #754: that run produced the committed GDS the ERC and LVS",
+            "parts read. The f6eeac7 re-run (record 20261208-195221-4fb91900, job",
+            "rs-20261208T194806Z-4fb91900-s00) routes the same netlist to a different DEF/GDS/Verilog",
+            "trio that is not committed, with the same PDN structure (pdn true, filltie tapcell,",
+            "Metal1 and Metal4 straps)."
           ],
           "envelope_asserts": {
             "status": "ok",
@@ -1294,11 +1309,11 @@
     }
   },
   "report": {
-    "record_id": "20261207-140016-d9434fac",
-    "json": "signoff/reports/20261207-140016-d9434fac/signoff.json",
-    "text": "signoff/reports/20261207-140016-d9434fac/signoff.txt",
-    "sha256": "sha256:099065be05cc6e2f1d4c3645d5304ed817e47dfb883014948ad7a3a702cc45ba",
-    "text_sha256": "sha256:5f31417c2580285355ce60f11bcca56f125d0e0c5d49bd7ca226139196f8ed35",
+    "record_id": "20261208-195919-10c46c87",
+    "json": "signoff/reports/20261208-195919-10c46c87/signoff.json",
+    "text": "signoff/reports/20261208-195919-10c46c87/signoff.txt",
+    "sha256": "sha256:02d50d1f02fda5f441b74dd080ae6671b6eb0353623b45ee9abbfb215ef15f3a",
+    "text_sha256": "sha256:6d8931f240c91a1de83cbbd794584f5735f461a744a194c6d840ae742378852b",
     "tier": null,
     "t1_item_count": 22,
     "t1_met_count": 19,
