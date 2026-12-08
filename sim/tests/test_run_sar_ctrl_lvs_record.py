@@ -150,6 +150,21 @@ class SarCtrlRecordTests(unittest.TestCase):
         self.assertIn("Which reports each tier item cites is", text)
         self.assertIn("`signoff/gf180-sar-adc.manifest.json`'s to say, not this record's", text)
 
+    def test_the_request_binds_the_5v_wrappers_klt_0_9_0_does_not_know(self):
+        """klt 0.9.0 (the heavy image) refuses `nfet_05v0`/`pfet_05v0` as
+        unknown devices for the `gf180mcu` deck; its own remedy is an
+        explicit `reference.device_map`, whose bare-string shape is the
+        4-terminal MOS `l`/`w` binding."""
+        req = mod.lvs_request("sar_ctrl.extract.spice", "sar_ctrl.golden.spice")
+        self.assertEqual(req["reference"]["device_map"], {"nfet_05v0": "nfet", "pfet_05v0": "pfet"})
+        self.assertEqual(req["reference"]["form"], "subckt-call")
+        self.assertEqual(req["reference"]["deck"], "gf180mcu")
+        req["reference"]["device_map"]["nfet_05v0"] = "pfet"
+        self.assertEqual(mod.REFERENCE_DEVICE_MAP["nfet_05v0"], "nfet")
+        text = self.render()
+        self.assertIn('- Reference `device_map`: {"nfet_05v0": "nfet", "pfet_05v0": "pfet"}', text)
+        self.assertIn("klayout-tools#9070", text)
+
 
 if __name__ == "__main__":
     unittest.main()

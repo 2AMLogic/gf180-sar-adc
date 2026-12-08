@@ -19,6 +19,10 @@ the job's declared `--output`:
                          record and the files it wrote
     tree/<repo path>     every file the flows added or rewrote, at its
                          repository path, so copying them back is a `cp`
+    committed/           the committed `sar_ctrl.{def,gds,v}` the flows started
+                         from, and `sar_ctrl.drc.json`: that committed GDS
+                         under the image's own deck, the baseline the
+                         regenerated macro's DRC count is read against
 
 Two things a reader of the collected records needs, both handled here rather
 than left to the order of a shell loop:
@@ -133,6 +137,30 @@ def klayout_python() -> str:
     sys.exit("no interpreter here imports klayout.db; the LVS and P&R drivers need it")
 
 
+def committed_drc(gds: Path, env: dict) -> dict:
+    """`klt drc --deck gf180mcu` of the COMMITTED macro under the image's own
+    deck -- `pnr_sar_ctrl.py`'s DRC step, run on the archived copy, so the
+    regenerated macro's violation count has its like-for-like baseline. The
+    superseded record's markers were counted by an older deck whose rule set
+    has since moved on, so without this a moved count cannot be read as the
+    re-route's or the deck's. Exit 3 is a verdict, not a crash.
+    """
+    proc = subprocess.run(["klt", "drc", str(gds), "--deck", "gf180mcu", "--format", "json"],
+                          capture_output=True, text=True, env=env, check=False)
+    summary = {"exit_code": proc.returncode, "command": ["klt", "drc", ROUTED_TRIO[1], "--deck", "gf180mcu"]}
+    if proc.returncode not in (0, 3):
+        summary["error"] = proc.stderr[-TAIL:]
+        return summary
+    try:
+        report = json.loads(proc.stdout)
+    except json.JSONDecodeError:
+        summary["error"] = "klt drc emitted invalid JSON: " + proc.stdout[-TAIL:]
+        return summary
+    (gds.parent / "sar_ctrl.drc.json").write_text(proc.stdout)
+    summary.update({k: report.get(k) for k in ("status", "violation_count", "rule_counts", "source_cell_rollup")})
+    return summary
+
+
 def changed_paths(repo_root: Path = REPO_ROOT) -> list[str]:
     """Files `git status` reports, renames by destination, sorted.
 
@@ -236,6 +264,7 @@ def main() -> int:
         tar.extractall(kept_dir, filter="data")
     kept_tar.unlink()
     committed = {p: sha256(kept_dir / p) for p in ROUTED_TRIO}
+    fleet["committed_drc"] = committed_drc(kept_dir / ROUTED_TRIO[1], env)
     crashed = False
     for flow in json.loads(Path(args.flows).read_text()):
         result = run_flow(flow["name"], flow["script"], flow["args"], py, env)
