@@ -28,20 +28,33 @@ Two things a reader of the collected records needs, both handled here rather
 than left to the order of a shell loop:
 
 * `pnr_sar_ctrl.py` rewrites `layout/adc-top/sar_ctrl/sar_ctrl.{def,gds,v}` in
-  place. It runs LAST, so the LVS, STA and no-net runs read the committed
-  layout; the regenerated trio's hashes are recorded beside the committed
-  ones in `fleet.json` and the files are collected under `tree/`, never
-  copied back (issue #754: the committed layout stays as it is).
+  place, so the order of the JSON is the order that reads right: #754 ran it
+  LAST so the LVS, STA and no-net runs read the committed layout, and never
+  copied the regenerated trio back; #1305 runs it FIRST so every later flow
+  reads the re-routed macro, and the trio is copied back from `tree/` and
+  committed. Either way `fleet.json` records the committed trio's hashes
+  beside the regenerated one's.
 * after each flow its outputs are committed in the job's synthetic work tree,
   so the next driver's working-tree check reads a clean tree and says so.
   Without that, the second record would call itself DIRTY for the first one's
   fresh reports. No driver reads HEAD for provenance any more
   (`klt_env.source_commit`), so those commits rename nothing.
 
+Two per-flow keys, both optional (issue #1305):
+
+* `"pip"`: a list of pip requirement specifiers. The flow then runs in its
+  own venv under `build/venvs/<name>/` -- no system site packages, so nothing
+  of the image's own `klt` leaks in -- with that venv's `bin` first on `PATH`.
+  That is how one job mixes the image's klt with a driver that insists on a
+  pinned build (`sta_postroute_spef.py` checks `klt 0.8.0` exactly).
+* `"@record:<flow>"` in an argument: replaced by the record id an EARLIER flow
+  minted (the id its record file is named by), so a driver that pins a
+  predecessor's receipt by id can run in the same job as the predecessor.
+
 Exit 0 when every flow ran to a record: exit 0 is a met verdict, 1 or 2 a
-recorded verdict (a failing corner, an LVS mismatch) that `fleet.json`
-carries as such. Exit 1 when a flow crashed or minted no record, so a
-missing record is never read as a pass.
+recorded verdict (a failing corner, an LVS mismatch, tap-distance markers left
+on the routed GDS) that `fleet.json` carries as such. Exit 1 when a flow
+crashed or minted no record, so a missing record is never read as a pass.
 """
 
 from __future__ import annotations
@@ -49,6 +62,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -67,12 +81,22 @@ from flow_env import sha256  # noqa: E402
 REPO_ROOT = Path(__file__).resolve().parents[4]
 OUT = Path("build/requal")
 TREE = OUT / "tree"
+#: Per-flow venvs (`"pip"`), outside OUT so the job's declared output never
+#: collects them; `build/` is git-excluded below either way.
+VENV_ROOT = Path("build/venvs")
 #: Exit codes a driver uses for a verdict it recorded: `run_sar_ctrl_lvs.py`
-#: 2 (mismatch), `sta_sar_ctrl_postroute.py` 1 (a failing corner),
-#: `prove_no_net_sar_ctrl.py` 2 (divergence), `pnr_sar_ctrl.py` 1 (not routed).
+#: 2 (mismatch), `sta_sar_ctrl_postroute.py` 1 (a failing corner) / 2 (gate
+#: broken), `prove_no_net_sar_ctrl.py` 2 (divergence), `pnr_sar_ctrl.py` 1
+#: (not routed, or the tap-distance rules unmet).
 VERDICT_CODES = {1, 2}
 #: What `pnr_sar_ctrl.py` rewrites in place (see the module docstring).
 ROUTED_TRIO = tuple(f"layout/adc-top/sar_ctrl/sar_ctrl{ext}" for ext in (".def", ".gds", ".v"))
+#: Where the flow drivers mint their evidence records: by directory, and the
+#: one driver that writes its record inside its own report directory
+#: (`design/sar-logic/tb/run_functional*.py`: `reports/<rid>/record.md`).
+RECORD_PREFIXES = ("design/sar-logic/flow/sar_ctrl/records/", "layout/lvs/sar_ctrl/records/")
+RECORD_IN_REPORT = re.compile(r"^.+/reports/[^/]+/record\.md$")
+RECORD_ID = re.compile(r"^[^.]+")
 TAIL = 2000
 
 
@@ -181,7 +205,64 @@ def changed_paths(repo_root: Path = REPO_ROOT) -> list[str]:
     return sorted(paths)
 
 
-def run_flow(name: str, script: str, args: list[str], py: str, env: dict) -> dict:
+def is_record(rel: str) -> bool:
+    """Is `rel` an evidence record a driver minted? See `RECORD_PREFIXES`."""
+    return rel.startswith(RECORD_PREFIXES) or bool(RECORD_IN_REPORT.match(rel))
+
+
+def record_of(rel: str) -> str:
+    """The record id a record file is named by: the file name up to its first
+    `.` (`records/<rid>.<lib>.<kind>.md`), else -- `reports/<rid>/record.md`
+    -- its report directory's name."""
+    name = rel.rsplit("/", 1)[-1]
+    return rel.rsplit("/", 2)[-2] if name == "record.md" else RECORD_ID.match(name).group()
+
+
+def resolve_args(args: list[str], record_ids: dict[str, str]) -> list[str]:
+    """Every `@record:<flow>` in an argument becomes the record id that
+    earlier flow minted; an argument without one passes through unchanged. A
+    flow that is not in `record_ids` -- not run yet, or run without minting a
+    record -- is a usage error naming the argument, never an empty id."""
+    out = []
+    for arg in args:
+        def sub(match: re.Match) -> str:
+            name = match.group(1)
+            if name not in record_ids:
+                sys.exit(f"{arg}: no record minted by {name}; minted so far: {record_ids}")
+            return record_ids[name]
+        out.append(re.sub(r"@record:([A-Za-z0-9_]+)", sub, arg))
+    return out
+
+
+def flow_venv(name: str, pip: list[str], py: str, env: dict) -> tuple[str, dict]:
+    """A fresh venv with `pip` installed in it: `(its python, the flow's env
+    with the venv's `bin` first on PATH)`. No system site packages, so what
+    runs is what was pinned and nothing of the image's own `klt` answers for
+    it; a failed install exits the job rather than running the flow on the
+    image's tool (the log is collected under OUT)."""
+    venv = VENV_ROOT / name
+    if venv.exists():
+        shutil.rmtree(venv)
+    venv.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run([py, "-m", "venv", str(venv)], check=True)
+    vpy = str(venv / "bin" / "python")
+    proc = subprocess.run(
+        [vpy, "-m", "pip", "install", "--quiet", "--no-cache-dir", *pip],
+        capture_output=True, text=True, env=env, check=False,
+    )
+    (OUT / f"{name}.pip.log").write_text(proc.stdout[-TAIL * 4:] + proc.stderr[-TAIL * 4:])
+    if proc.returncode != 0:
+        sys.exit(f"pip install for flow {name} exited {proc.returncode}; see {name}.pip.log")
+    return vpy, {**env, "PATH": f"{venv / 'bin'}:{env.get('PATH', '')}"}
+
+
+def run_flow(
+    name: str, script: str, args: list[str], py: str, env: dict,
+    *, pip: list[str] | None = None, record_ids: dict[str, str] | None = None,
+) -> dict:
+    args = resolve_args(args, record_ids or {})
+    if pip:
+        py, env = flow_venv(name, pip, py, env)
     print(f"[{name}] {py} {script} {' '.join(args)}", flush=True)
     proc = subprocess.run([py, script, *args], capture_output=True, text=True, env=env, check=False)
     (OUT / f"{name}.stdout").write_text(proc.stdout[-TAIL * 4:])
@@ -192,7 +273,7 @@ def run_flow(name: str, script: str, args: list[str], py: str, env: dict) -> dic
         if src.is_file():
             (TREE / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(src, TREE / rel)
-    records = [f for f in files if f.startswith(("design/sar-logic/flow/sar_ctrl/records/", "layout/lvs/sar_ctrl/records/"))]
+    records = [f for f in files if is_record(f)]
     git("add", "-A")
     git("-c", "user.name=repo-script", "-c", "user.email=repo-script@localhost", "-c", "commit.gpgsign=false",
         "commit", "-q", "--allow-empty", "--no-verify", "-m", f"flow outputs: {name}")
@@ -200,9 +281,11 @@ def run_flow(name: str, script: str, args: list[str], py: str, env: dict) -> dic
         "name": name,
         "script": script,
         "args": args,
+        "pip": pip or [],
         "exit_code": proc.returncode,
         "verdict": "met" if proc.returncode == 0 else "recorded" if proc.returncode in VERDICT_CODES else "crashed",
         "records": records,
+        "record_id": record_of(records[0]) if records else "",
         "files": files,
         "stderr_tail": proc.stderr[-TAIL:],
     }
@@ -210,7 +293,9 @@ def run_flow(name: str, script: str, args: list[str], py: str, env: dict) -> dic
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--flows", required=True, help="JSON list of {name, script, args} objects, run in order")
+    ap.add_argument("--flows", required=True,
+                    help="JSON list of {name, script, args[, pip]} objects, run in order; an argument "
+                         "'@record:<flow>' takes an earlier flow's record id")
     args = ap.parse_args()
     os.chdir(REPO_ROOT)  # OUT, `pdk` and the copy loop's paths are cwd-relative
     OUT.mkdir(parents=True, exist_ok=True)
@@ -266,9 +351,15 @@ def main() -> int:
     committed = {p: sha256(kept_dir / p) for p in ROUTED_TRIO}
     fleet["committed_drc"] = committed_drc(kept_dir / ROUTED_TRIO[1], env)
     crashed = False
+    record_ids: dict[str, str] = {}
     for flow in json.loads(Path(args.flows).read_text()):
-        result = run_flow(flow["name"], flow["script"], flow["args"], py, env)
+        result = run_flow(
+            flow["name"], flow["script"], flow["args"], py, env,
+            pip=flow.get("pip"), record_ids=record_ids,
+        )
         fleet["flows"].append(result)
+        if result["record_id"]:
+            record_ids[flow["name"]] = result["record_id"]
         crashed |= result["verdict"] == "crashed" or not result["records"]
         print(f"[{flow['name']}] exit {result['exit_code']} ({result['verdict']}): {result['records']}", flush=True)
     regenerated = {p: sha256(p) for p in ROUTED_TRIO if Path(p).is_file()}

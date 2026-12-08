@@ -31,9 +31,9 @@ TOOLCHAIN = REPO / "design" / "sar-logic" / "flow" / "toolchain.json"
 
 gate = load_module("run_functional_gate", TB / "run_functional_gate.py")
 
-RID = "20261123-084213-2e9fed0e"
+RID = "20261208-213541-55b4d70e"
 FV_DIR = TB / "reports" / RID
-WHEN = datetime.datetime(2026, 11, 23, 8, 42, 13, tzinfo=datetime.timezone.utc)
+WHEN = datetime.datetime(2026, 12, 8, 21, 35, 41, tzinfo=datetime.timezone.utc)
 KLT_V = "9.9.9.dev1+gfeedface"
 SHA = "c0ffee0000000000000000000000000000000000"
 PDK_VARIANT = "gf180mcuD"

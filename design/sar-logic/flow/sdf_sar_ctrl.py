@@ -12,12 +12,12 @@ OpenSTA session runs `write_sdf -divider . -include_typ` immediately after
 `read_spef` and reports the file it wrote as that corner's `sdf` block
 (`{path, scope, content_hash}`).
 
-The SPEF is NOT re-extracted and NOT re-qualified here: #486's accepted
-receipt (qualification `20261104-195336-b4950aa2`, clean-tree re-run
-`20261104-212437-9cde5a64`) is the only input, and this driver refuses to
-run if any of the four inputs that receipt hash-pinned (DEF, GDS, gate-level
-netlist, SPEF) has moved -- a moved input means the receipt is orphaned and
-the SDF would describe geometry nobody qualified.
+The SPEF is NOT re-extracted and NOT re-qualified here: the #486 receipt
+(`QUALIFIED_RECEIPT_RID`: the #1305 re-route's own, which superseded the
+`20261104-212437-9cde5a64` clean-tree re-run) is the only input, and this
+driver refuses to run if any of the four inputs that receipt hash-pinned
+(DEF, GDS, gate-level netlist, SPEF) has moved -- a moved input means the
+receipt is orphaned and the SDF would describe geometry nobody qualified.
 
 A corner passes only if `timing_status` is `constrained`, setup and hold
 slack are non-negative, `spef_annotation.annotation_complete` is true, and
@@ -65,17 +65,21 @@ ROUTED_DEF = REPO_ROOT / "layout" / "adc-top" / "sar_ctrl" / "sar_ctrl.def"
 ROUTED_GDS = REPO_ROOT / "layout" / "adc-top" / "sar_ctrl" / "sar_ctrl.gds"
 ROUTED_V = REPO_ROOT / "layout" / "adc-top" / "sar_ctrl" / "sar_ctrl.v"
 
-#: The qualified SPEF receipt this run consumes (#486, clean-tree re-run).
-#: Hashes re-verified against `main` by issue #645's dependency decision
-#: (2026-11-20); the driver re-checks them before every run so a P&R rerun
-#: (#641) or a touched SPEF orphans the receipt loudly, not silently.
-QUALIFIED_SPEF = REPORTS_DIR / "20261104-212437-9cde5a64.mcu7t5v0.sar_ctrl.spef"
+#: The qualified SPEF receipt this run consumes: the #1305 re-route's own
+#: (#486's gate, re-run on the re-routed macro under the pinned klt 0.8.0 on
+#: the heavy fleet, 5/5 corners accepted, every negative control rejected for
+#: its own defect). Supersedes `20261104-212437-9cde5a64`, whose four inputs
+#: the 15 um tap re-route replaced. The driver re-checks them before every
+#: run so a P&R rerun or a touched SPEF orphans the receipt loudly, not
+#: silently.
+QUALIFIED_RECEIPT_RID = "20261208-210641-7c1e260f"
+QUALIFIED_SPEF = REPORTS_DIR / f"{QUALIFIED_RECEIPT_RID}.{LIB_TAG}.sar_ctrl.spef"
 QUALIFIED_INPUT_SHA256 = {
-    "layout/adc-top/sar_ctrl/sar_ctrl.def": "96c8e30acde436cbcbf6f700f057f3eba68983b16acce69611ccc970cd87e53f",
-    "layout/adc-top/sar_ctrl/sar_ctrl.gds": "b261719520ff0c769bd76c0851718ee4269e2ca27834dd263d4b0ebed205081a",
-    "layout/adc-top/sar_ctrl/sar_ctrl.v": "6d32ab0ed1cd1ccb4b1d2c953060afbe3e5947bf634398661c2a04423023304b",
-    "design/sar-logic/flow/sar_ctrl/reports/20261104-212437-9cde5a64.mcu7t5v0.sar_ctrl.spef": (
-        "9167446e52f74f398fd5a22852d51857ded80aab4aed5a812a97af91559da9af"
+    "layout/adc-top/sar_ctrl/sar_ctrl.def": "7887ab644bcac4ebe81d544ca7831f64d0e510ee7e98fb0603bd5d9adb73c772",
+    "layout/adc-top/sar_ctrl/sar_ctrl.gds": "6463fa6be608980981e6d4a0ca1391106f0022d0bea36a9f0d7e26a59d6bc168",
+    "layout/adc-top/sar_ctrl/sar_ctrl.v": "acea9f2576b55347b5ab9b2941961a2fd5e391f99c6c095979fccbf70bcd63fa",
+    f"design/sar-logic/flow/sar_ctrl/reports/{QUALIFIED_RECEIPT_RID}.{LIB_TAG}.sar_ctrl.spef": (
+        "6652e6254610b75f648e4779dbdcae92252a996c0ead7442a2a8ebcd07e7f82a"
     ),
 }
 
@@ -166,12 +170,12 @@ def render_record(
 - **Record ID**: {rid}.{LIB_TAG}.sta_sdf
 - **Claim under test**: one IEEE-1497 SDF per `gf180mcu_fd_sc_mcu7t5v0` Liberty corner, written by
   `klt sta` (`sdf: true`, `write_sdf -divider . -include_typ` immediately after `read_spef`) from the
-  committed routed DEF and the **qualified** extraction SPEF of receipt `20261104-212437-9cde5a64`
-  (#486, 5/5 corners accepted). Consumed by the gate-level SDF replay of issue #645
+  committed routed DEF and the **qualified** extraction SPEF of receipt `{QUALIFIED_RECEIPT_RID}`
+  (#486's gate on the #1305 re-route, 5/5 corners accepted). Consumed by the gate-level SDF replay of issue #645
   (`design/sar-logic/tb/run_functional_gate.py`), cited as `7.digital`.
 - **Verdict**: **{verdict}**{f" -- failing corner(s): {', '.join(failing)}" if failing else " -- every corner `constrained`, non-negative setup and hold slack, `annotation_complete: true`, SDF hash-pinned"}.
-- **Not re-qualified here**: the SPEF's extraction-model limits carry over unchanged from #486's
-  record `20261104-212437-9cde5a64.mcu7t5v0.sta_postroute_spef.md` (lumped-star, 0-ohm legs, no wire
+- **Not re-qualified here**: the SPEF's extraction-model limits carry over unchanged from that receipt's
+  record `{QUALIFIED_RECEIPT_RID}.{LIB_TAG}.sta_postroute_spef.md` (lumped-star, 0-ohm legs, no wire
   resistance; one nominal extraction used at all five Liberty corners; ideal clock). The SDF is only
   as good as that model -- this record adds annotation coverage, not extraction fidelity.
 - **Input hashes** (all four re-checked against the #486 receipt before running):

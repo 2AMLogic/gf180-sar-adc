@@ -489,7 +489,11 @@ class TestCommittedSarCtrlInputs(unittest.TestCase):
     """Issue #548: the prover on the committed `sar_ctrl` DEF/Verilog. Needs
     the PDK Liberty (CI has none), so it skips cleanly without it."""
 
-    def test_exempt_set_is_exactly_the_two_clkloads_at_every_corner(self):
+    def test_exempt_set_is_exactly_the_clkloads_at_every_corner(self):
+        """The exempt set is whatever CTS left floating in the committed
+        route and the DEF/Verilog/Liberty proof finds on no net: two dummy
+        loads until the #485 route, three (`clkload0..2`, all `ZN`) in the
+        #1305 re-route (issue #1305)."""
         sys.path.insert(0, str(REPO))
         from sim.harness.pdk import PdkNotFound, find_pdk
 
@@ -502,8 +506,8 @@ class TestCommittedSarCtrlInputs(unittest.TestCase):
         result = p.prove_all_corners(pdk)
         self.assertTrue(result["signal_pins_agree"], "Liberty signal pins differ across corners")
         for c in result["corners"]:
-            self.assertEqual(c["proof"]["no_net"], ["clkload0/Z", "clkload1/ZN"], c["corner"])
-            self.assertEqual(c["proof"]["outputs_examined"], 188, c["corner"])
+            self.assertEqual(c["proof"]["no_net"], ["clkload0/ZN", "clkload1/ZN", "clkload2/ZN"], c["corner"])
+            self.assertEqual(c["proof"]["outputs_examined"], 189, c["corner"])
 
 
 if __name__ == "__main__":

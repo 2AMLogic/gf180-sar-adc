@@ -15,11 +15,21 @@ than `sim/toolchain.json`'s pin. The tarball is that deck beside the
 repository at one commit; nothing is fetched and no PDK file is edited.
 
     python3 design/sar-logic/flow/fleet/stage.py --source-dir <checkout> \\
-        --commit <sha> [--out <dir>]
+        --commit <sha> --flows design/sar-logic/flow/fleet/flows-1305.json \\
+        --issue 1305 [--out <dir>]
 
 The command it prints is the one from 2AMLogic/2am's `repo-script-batch.md`:
 `infra/aws/repo-script-submit.py` (a 2am checkout), the heavy profile by
 default, and `--wait-for-capacity 600` as the worker host rules require.
+`--flows` names the flow list the job runs and `--issue` the issue it
+evidences; both go into that command.
+
+The KLayout LEF/DEF layer map ships too (issue #1305): the DEF->GDS merge
+reads `<assets.klayout>/tech/<family>.map`, and a deck without it merges the
+routing on KLayout's sequential default layer numbers -- the #754 job's GDS
+carried its metal on `5/0`, `6/0`, ... , so `klt drc` checked none of it and
+the response warned that its own DRC was unreliable. One 667-byte file,
+`gf180mcu.map`, puts every routing layer where the deck looks for it.
 """
 
 from __future__ import annotations
@@ -46,6 +56,11 @@ CELL_LIBRARY = "gf180mcu_fd_sc_mcu7t5v0"
 LIB_VIEWS = ("lib", "lef", "techlef", "gds", "spice", "verilog")
 #: The harness's `find_pdk()` accepts a variant directory by this file alone.
 TECH_DIRS = ("ngspice",)
+#: The DEF->GDS merge's LEF/DEF layer map, under `libs.tech/klayout/tech/`:
+#: the family-level file, since gf180mcu ships one map for every variant
+#: (klt resolves `<variant>.map` first, then `<family>.map`). Without it the
+#: merged routing lands on KLayout's default layer numbers (issue #1305).
+KLAYOUT_TECH_MAPS = ("gf180mcu.map",)
 #: Variant-root metadata: `SOURCES` is where the open_pdks revision is read.
 ROOT_FILES = ("SOURCES",)
 ROOT_DIRS = (".config",)
@@ -79,22 +94,30 @@ def prune(variant_root: Path, dest: Path) -> None:
         if not (lib / view).is_dir():
             die(f"the install ships no {CELL_LIBRARY}/{view}")
         shutil.copytree(lib / view, dest / "libs.ref" / CELL_LIBRARY / view, symlinks=True)
+    tech = variant_root / "libs.tech" / "klayout" / "tech"
+    for name in KLAYOUT_TECH_MAPS:
+        if not (tech / name).is_file():
+            die(f"the install ships no libs.tech/klayout/tech/{name}: the fleet's DEF->GDS merge would "
+                "put the routing on KLayout's default layer numbers and the deck would not check it")
+        (dest / "libs.tech" / "klayout" / "tech").mkdir(parents=True)
+        shutil.copy2(tech / name, dest / "libs.tech" / "klayout" / "tech" / name)
 
 
 def tree_bytes(path: Path) -> int:
     return sum(p.stat().st_size for p in path.rglob("*") if p.is_file() and not p.is_symlink())
 
 
-def submit_command(infra_repo, tarball, commit: str, out) -> str:
+def submit_command(infra_repo, tarball, commit: str, out, *, flows: str, issue: str) -> str:
     """The printed `repo-script-submit.py` command. `--commit` is required
     here: on the `--tarball` path the submitter keeps the commit as passed and
     never infers one, so without it the job's `RS_SOURCE_COMMIT` is empty and
-    every record would name the runner's synthetic HEAD."""
+    every record would name the runner's synthetic HEAD. `--flows` is the
+    flow list `run_flows.py` reads and `--issue` the issue the job evidences."""
     return (f"  python3 {infra_repo}/infra/aws/repo-script-submit.py --tarball {tarball} \\\n"
             f"      --commit {commit} \\\n"
             "      --script design/sar-logic/flow/fleet/run_flows.py \\\n"
-            '      --shard "--flows design/sar-logic/flow/fleet/flows-754.json" \\\n'
-            f"      --output {OUTPUT} --repo 2AMLogic/gf180-sar-adc --issue 754 \\\n"
+            f'      --shard "--flows {flows}" \\\n'
+            f"      --output {OUTPUT} --repo 2AMLogic/gf180-sar-adc --issue {issue} \\\n"
             f"      --out {out}/run --wait-for-capacity 600")
 
 
@@ -105,6 +128,8 @@ def main() -> None:
     ap.add_argument("--commit", required=True, help="the commit to archive (the drivers' source)")
     ap.add_argument("--out", default=f"/tmp/gf180-sar-adc-requal-{os.getpid()}", help="staging directory")
     ap.add_argument("--infra-repo", dest="infra_repo", default=str(Path.home() / "GitHub" / "2am"), help="a 2am checkout (the submitter)")
+    ap.add_argument("--flows", required=True, help="the flow list the job runs (a flows-<issue>.json beside this script)")
+    ap.add_argument("--issue", required=True, help="the issue the job evidences (the submitter's --issue)")
     args = ap.parse_args()
 
     if shutil.which("klt") is None:
@@ -146,7 +171,8 @@ def main() -> None:
     shutil.rmtree(src)
     say(f"tarball {tarball.stat().st_size / 1e6:.1f} MB, commit {args.commit[:8]}")
 
-    print(f"\nSubmit it (the heavy image is the submitter's default profile):\n\n{submit_command(args.infra_repo, tarball, commit, out)}\n")
+    print(f"\nSubmit it (the heavy image is the submitter's default profile):\n\n"
+          f"{submit_command(args.infra_repo, tarball, commit, out, flows=args.flows, issue=args.issue)}\n")
 
 
 if __name__ == "__main__":

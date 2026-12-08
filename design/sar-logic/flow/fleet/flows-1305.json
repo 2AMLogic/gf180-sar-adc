@@ -1,0 +1,32 @@
+[
+  {
+    "name": "pnr",
+    "script": "design/sar-logic/flow/pnr_sar_ctrl.py",
+    "args": ["--supersedes", "20261208-195221-4fb91900.mcu7t5v0.pnr"]
+  },
+  {
+    "name": "lvs",
+    "script": "layout/lvs/run_sar_ctrl_lvs.py",
+    "args": ["--issue", "1305", "--supersedes", "20261208-195154-4fb91900"]
+  },
+  {
+    "name": "sta_postroute",
+    "script": "design/sar-logic/flow/sta_sar_ctrl_postroute.py",
+    "args": ["--supersedes", "20261208-195212-4fb91900.mcu7t5v0.sta_postroute"]
+  },
+  {
+    "name": "sta_postroute_multicorner",
+    "script": "design/sar-logic/flow/sta_sar_ctrl_postroute.py",
+    "args": ["--multicorner"]
+  },
+  {
+    "name": "sta_postroute_spef",
+    "script": "design/sar-logic/flow/sta_sar_ctrl_postroute.py",
+    "args": [
+      "--spef",
+      "--baseline-rid", "@record:sta_postroute",
+      "--drc-report", "design/sar-logic/flow/sar_ctrl/reports/@record:pnr.mcu7t5v0.pnr_drc.json"
+    ],
+    "pip": ["klayout-tools==0.8.0"]
+  }
+]

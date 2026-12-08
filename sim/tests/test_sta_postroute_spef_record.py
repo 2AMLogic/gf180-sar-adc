@@ -25,8 +25,10 @@ import json
 import os
 import re
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO = Path(__file__).resolve().parents[2]
 FLOW = REPO / "design" / "sar-logic" / "flow"
@@ -40,10 +42,16 @@ SAR_CTRL = FLOW / "sar_ctrl"
 REPORTS = SAR_CTRL / "reports"
 RECORDS = SAR_CTRL / "records"
 REJECTED_JSON = REPORTS / "20261009-131918-bf22e71c.mcu7t5v0.sta_postroute_spef.audit.json"
-QUAL_JSON = REPORTS / "20261104-195336-b4950aa2.mcu7t5v0.sta_postroute_spef.audit.json"
-CLEAN_JSON = REPORTS / "20261104-212437-9cde5a64.mcu7t5v0.sta_postroute_spef.audit.json"
-ACCEPTED_JSONS = (QUAL_JSON, CLEAN_JSON)
-PROBE_ID = "20261126-070556-780bae77.mcu7t5v0.sar_ctrl.spef_reader_probe_tt"
+#: #486's two accepted receipts of the superseded 100 um-tap macro (issue
+#: #485's route): the DIRTY-tree first run and its clean-tree reproduction.
+DIRTY_JSON = REPORTS / "20261104-195336-b4950aa2.mcu7t5v0.sta_postroute_spef.audit.json"
+NOVEMBER_CLEAN_JSON = REPORTS / "20261104-212437-9cde5a64.mcu7t5v0.sta_postroute_spef.audit.json"
+#: The receipt the live claim rests on: the #1305 re-route's own, minted on the
+#: committed DEF, Verilog and GDS (issue #1305). Only it is reconciled against
+#: the committed tree; the November receipts describe a macro no longer here.
+CLEAN_JSON = REPORTS / "20261208-210641-7c1e260f.mcu7t5v0.sta_postroute_spef.audit.json"
+ACCEPTED_JSONS = (CLEAN_JSON,)
+PROBE_ID = "20261208-213118-f0fd954e.mcu7t5v0.sar_ctrl.spef_reader_probe_tt"
 PROBE_JSON = REPORTS / f"{PROBE_ID}.json"
 PROBE_TCL = REPORTS / f"{PROBE_ID}.tcl"
 ROUTED_DEF = MACRO / "sar_ctrl.def"
@@ -122,6 +130,40 @@ class CompleteShape(unittest.TestCase):
         self.assertNotIn("0.7.0", text.replace("0.7.0+g", ""))  # no hardcoded version prose
         self.assertNotIn("host-provisioned 0.7.0", text)
 
+    def test_a_receipt_that_recorded_its_baseline_is_described_from_data(self):
+        """Issue #1305: a receipt carrying `baseline` and `pnr_drc` names its
+        own baseline record, the klt that minted it, the DEF it read and the
+        DRC report it was checked against -- from the receipt. A receipt
+        minted before those fields keeps the wording it was committed with."""
+        legacy = self._text(_complete(_load()))
+        self.assertIn("**Correction to how the baseline is described.**", legacy)
+        self.assertIn("The baseline record ran on klt 0.4.0.", legacy)
+        self.assertIn(f"the P&R record's DRC report (`{rec._LEGACY_DRC_REPORT}`).", legacy)
+        self.assertNotIn("checked this run", legacy)
+        ev = _complete(_load())
+        ev["baseline"] = {"record": "20261208-200100-abcdef12.mcu7t5v0.sta_postroute", "klt": "0.9.0",
+                          "input_content_hash": "sha256:" + "0" * 64, "same_def": True}
+        ev["pnr_drc"] = {"report": "design/sar-logic/flow/sar_ctrl/reports/20261208-200000-abcdef12.mcu7t5v0.pnr_drc.json",
+                         "input_content_hash": "sha256:" + "1" * 64, "matches_gds": True}
+        text = self._text(ev)
+        self.assertIn("**How the baseline is described.**", text)
+        self.assertIn("`20261208-200100-abcdef12.mcu7t5v0.sta_postroute`, minted on klt `0.9.0` on the same DEF as this run", text)
+        self.assertIn("The baseline record ran on klt 0.9.0.", text)
+        self.assertIn("`provenance.input.content_hash` (checked this run: the same DEF).", text)
+        self.assertIn(
+            "the P&R record's DRC report (`design/sar-logic/flow/sar_ctrl/reports/20261208-200000-abcdef12."
+            "mcu7t5v0.pnr_drc.json`, whose `provenance.input.content_hash` this run checked equal to the GDS).",
+            text,
+        )
+        self.assertIn("records/20261208-200100-abcdef12.mcu7t5v0.sta_postroute.md", text)
+        self.assertNotIn("Correction to how the baseline is described", text)
+        self.assertNotIn(rec._LEGACY_DRC_REPORT, text)
+        self.assertNotIn("20260915-093934-7ab8971", text)
+        ev["baseline"].update(same_def=False, input_content_hash="sha256:" + "2" * 64)
+        text = self._text(ev)
+        self.assertIn("NOT the same DEF -- the baseline read `sha256:" + "2" * 64 + "`)", text)
+        self.assertIn("on another DEF (`sha256:" + "2" * 64 + "`), so its numbers time another geometry", text)
+
     def test_all_accepted(self):
         ev = _complete(_load())
         for c in ev["corners"]:
@@ -178,7 +220,7 @@ class SummaryMatchesExitStatus(unittest.TestCase):
                     self.assertNotIn(stale, summary)
 
     def test_only_a_clean_tree_receipt_supersedes_the_baseline(self):
-        qual, clean = (json.loads(p.read_text()) for p in ACCEPTED_JSONS)
+        qual, clean = (json.loads(p.read_text()) for p in (DIRTY_JSON, NOVEMBER_CLEAN_JSON))
         self.assertTrue(qual["working_tree_dirty"])
         self.assertIn("does not supersede", self._summary(qual))
         self.assertIn("DIRTY at run time", self._summary(qual))
@@ -288,14 +330,19 @@ class TimedNetsReconciliation(unittest.TestCase):
         "c9_r": ("c9", "_220_/Q", "_172_/I0"),
         "ph[15]": ("drdy", "_245_/Q", "_170_/A2"),
     }
-    #: `*D_NET` total capacitance (fF), the README table's middle column.
+    #: `*D_NET` total capacitance (fF) in the #1305 receipt's SPEF, the README
+    #: table's middle column (the route's own; the November SPEFs carried
+    #: 4.296, 3.577, 4.084, 6.216, 5.269, 3.757, 4.057, 4.718, 4.325, 3.913
+    #: and 7.798 on the superseded geometry).
     TOTAL_CAP_FF = {
-        "c0_r": 4.296351, "c1_r": 3.577485, "c2_r": 4.084322, "c3_r": 6.215533, "c4_r": 5.268917,
-        "c5_r": 3.756531, "c6_r": 4.056754, "c7_r": 4.718099, "c8_r": 4.324634, "c9_r": 3.913211,
-        "ph[15]": 7.797649,
+        "c0_r": 4.036843, "c1_r": 4.398854, "c2_r": 3.52401, "c3_r": 7.204352, "c4_r": 6.021841,
+        "c5_r": 5.141128, "c6_r": 4.755941, "c7_r": 4.966309, "c8_r": 5.301155, "c9_r": 3.66091,
+        "ph[15]": 8.67938,
     }
     DFF = "gf180mcu_fd_sc_mcu7t5v0__dffq_1"
-    DR0040 = ["clkload0/Z", "clkload1/ZN"]
+    #: The CTS dummy-load outputs on no net in the #1305 route (three; two
+    #: before it), the DR-0040 exemptions.
+    DR0040 = ["clkload0/ZN", "clkload1/ZN", "clkload2/ZN"]
     CORNERS = ("tt_025C_3v30", "ss_125C_3v00", "ff_n40C_3v60", "ss_n40C_3v00", "ff_125C_3v60")
 
     @classmethod
@@ -385,7 +432,10 @@ class TimedNetsReconciliation(unittest.TestCase):
             for c in ev["corners"]:
                 ann = c["spef_annotation"]
                 with self.subTest(record=path.name[:15], corner=c["corner"]):
-                    self.assertEqual(ann["unannotated_driver_count"], 2)
+                    # klt counts the floating dummy loads as unannotated too;
+                    # the gate exempts exactly them (DR-0040), nothing else.
+                    self.assertEqual(ann["unannotated_driver_count"], len(self.DR0040))
+                    self.assertEqual(ann["floating_driver_count"], len(self.DR0040))
                     self.assertEqual(ann["floating_driver_sample"], self.DR0040)
                     self.assertEqual(ann["unannotated_driver_sample"], [])
                     self.assertFalse(set(eleven) & set(self.DR0040))
@@ -405,8 +455,8 @@ class TimedNetsReconciliation(unittest.TestCase):
                     self.assertGreater(d["worst_hold_slack_ns"], 0)
             setup = min((c["spef"]["worst_slack_ns"], c["corner"]) for c in ev["corners"])
             hold = min((c["spef"]["worst_hold_slack_ns"], c["corner"]) for c in ev["corners"])
-            self.assertEqual(setup, (55.6796, "ss_125C_3v00"))
-            self.assertEqual(hold, (0.72501, "ff_n40C_3v60"))
+            self.assertEqual(setup, (55.6262, "ss_125C_3v00"))
+            self.assertEqual(hold, (0.72061, "ff_n40C_3v60"))
             outs = ev["output_ports_without_output_delay"]
             self.assertEqual(len(outs), 67)
             self.assertEqual(ev["input_ports_without_input_delay"], ["cmp", "mode", "start"])
@@ -414,7 +464,10 @@ class TimedNetsReconciliation(unittest.TestCase):
                 self.assertIn(pin, outs)
 
     def test_clean_tree_receipt_reproduces_the_qualification_run(self):
-        qual, clean = (self.receipts[p] for p in ACCEPTED_JSONS)
+        """#486's two receipts of the superseded geometry: the clean-tree
+        re-run reproduced the DIRTY first run on every number (history; the
+        #1305 receipt is reconciled against the committed tree instead)."""
+        qual, clean = (json.loads(p.read_text()) for p in (DIRTY_JSON, NOVEMBER_CLEAN_JSON))
         self.assertEqual((qual["working_tree_dirty"], clean["working_tree_dirty"]), (True, False))
         self.assertEqual(qual["extraction"]["spef_sha256"], clean["extraction"]["spef_sha256"])
         self.assertEqual(qual["inputs_sha256"], clean["inputs_sha256"])
@@ -435,8 +488,9 @@ def _reader_listing(text: str, begin: str, end: str) -> list:
 
 
 class ReaderProbeEvidence(unittest.TestCase):
-    """The single-corner reader probe: what OpenSTA kept for the eleven nets,
-    which the receipts' 20-line sample cannot show in full."""
+    """The single-corner reader probe (`spef_reader_probe.py`): what OpenSTA
+    kept for the eleven nets, which the receipt's 20-line sample cannot show
+    in full."""
 
     def setUp(self):
         self.probe = json.loads(PROBE_JSON.read_text())
@@ -445,49 +499,47 @@ class ReaderProbeEvidence(unittest.TestCase):
 
     def test_probe_reads_the_receipt_s_inputs_on_the_receipt_s_engine(self):
         p, ev = self.probe, self.receipt
+        self.assertEqual(p["schema"], "gf180-sar-adc.spef-reader-probe/2")
+        self.assertEqual(p["problems"], [])
+        self.assertTrue(p["parasitic_annotation"]["agrees_with_receipt"])
+        self.assertEqual((p["openroad_exit_code"], p["corner"]), (0, rec.TT))
         ins = p["inputs_sha256"]
-        self.assertEqual(ins["layout/adc-top/sar_ctrl/sar_ctrl.def"], ev["inputs_sha256"]["layout/adc-top/sar_ctrl/sar_ctrl.def"])
-        self.assertEqual(ins["layout/adc-top/sar_ctrl/sar_ctrl.v"], ev["inputs_sha256"]["layout/adc-top/sar_ctrl/sar_ctrl.v"])
+        self.assertEqual(ins, ev["inputs_sha256"])
         spef = ev["extraction"]["spef"]
-        self.assertEqual(ins[spef], ev["extraction"]["spef_sha256"])
-        self.assertIn(spef, PROBE_TCL.read_text())
-        self.assertEqual(ins[PROBE_TCL.relative_to(REPO).as_posix()], _sha256(PROBE_TCL))
+        self.assertEqual((p["receipt"]["spef"], p["receipt"]["spef_sha256"]),
+                         (spef, ev["extraction"]["spef_sha256"]))
+        self.assertEqual(p["receipt"]["record_id"], CLEAN_JSON.name.replace(".audit.json", ""))
+        self.assertEqual(_sha256(CLEAN_JSON), p["receipt"]["audit_sha256"])
+        self.assertIn(f"read_spef {spef}\n", PROBE_TCL.read_text())
+        self.assertEqual(_sha256(PROBE_TCL), p["tcl_sha256"])
         lib = "gf180mcu_fd_sc_mcu7t5v0__tt_025C_3v30.lib"
         self.assertEqual(p["liberty_sha256"].removeprefix("sha256:"), ev["liberty_sha256"][lib])
-        self.assertEqual(p["toolchain"]["openroad"], ev["toolchain"]["openroad"])
-        self.assertEqual(p["toolchain"]["pdk"]["version"].split()[-1], ev["toolchain"]["pdk"]["open_pdks"])
+        # The committed #1305 probe carries OpenSTA's version line verbatim,
+        # trailing space and all; the driver strips it since.
+        self.assertEqual(p["toolchain"]["openroad"].strip(), "OpenROAD " + ev["toolchain"]["openroad"])
+        self.assertEqual(p["toolchain"]["pdk"]["version"].split()[-1], ev["toolchain"]["pdk"]["open_pdks"].split()[-1])
         self.assertEqual(p["toolchain"]["pdk"]["name"], ev["toolchain"]["pdk"]["variant"])
-        self.assertEqual(p["corner"], rec.TT)
-        for field in ("openroad", "klt_sta_rerun"):
-            text = p[f"{field}_stdout"]
-            self.assertEqual(hashlib.sha256(text.encode()).hexdigest(), p[f"{field}_stdout_sha256"])
-        self.assertIn("OpenROAD " + ev["toolchain"]["openroad"], p["openroad_stdout"])
+        self.assertTrue(p["openroad_stdout"].startswith("OpenROAD "), "the transcript is the run's own")
 
     def test_full_listing_is_the_eleven_nets_and_the_sample_cut_the_last_pair(self):
         p = self.probe
         flat = _reader_listing(p["openroad_stdout"], "===PROBE_PARASITIC_ANNOTATION_BEGIN===", "===PROBE_PARASITIC_ANNOTATION_END===")
-        klt = _reader_listing(p["klt_sta_rerun_stdout"], "===KLT_STA_PARASITIC_ANNOTATION_BEGIN===", "===KLT_STA_PARASITIC_ANNOTATION_END===")
-        self.assertEqual(klt, flat)
         self.assertEqual(p["parasitic_annotation"]["unannotated_drivers"], TimedNetsReconciliation.DR0040)
         self.assertEqual(p["parasitic_annotation"]["partially_unannotated_drivers"], self.pairs)
-        self.assertEqual(flat[:2], TimedNetsReconciliation.DR0040)
-        self.assertEqual(flat[2:], [x for pair in self.pairs for x in (pair[0], pair[1][0])])
-        for path in ACCEPTED_JSONS:
-            for c in json.loads(path.read_text())["corners"]:
-                sample = c["spef_annotation"]["partially_unannotated_driver_sample"]
-                with self.subTest(record=path.name[:15], corner=c["corner"]):
-                    self.assertEqual(len(sample), 20)
-                    self.assertEqual(flat[2:2 + len(sample)], sample)
+        self.assertEqual(flat[:3], TimedNetsReconciliation.DR0040)
+        self.assertEqual(flat[3:], [x for pair in self.pairs for x in (pair[0], pair[1][0])])
+        for c in self.receipt["corners"]:
+            sample = c["spef_annotation"]["partially_unannotated_driver_sample"]
+            with self.subTest(corner=c["corner"]):
+                self.assertEqual(len(sample), 20)
+                self.assertEqual(flat[3:3 + len(sample)], sample)
         self.assertEqual(flat[-2:], ["_245_/Q", "drdy"])
-
-    def test_klt_rerun_reproduces_the_receipt_s_tt_corner(self):
-        p = self.probe
-        tt = next(c for c in self.receipt["corners"] if c["corner"] == rec.TT)
-        self.assertEqual(p["klt_sta_rerun"]["spef_annotation"], tt["spef_annotation"])
-        t = p["klt_sta_rerun"]["timing"]
-        self.assertEqual((t["worst_slack_ns"], t["worst_hold_slack_ns"]),
-                         (tt["spef"]["worst_slack_ns"], tt["spef"]["worst_hold_slack_ns"]))
-        self.assertEqual((t["setup_violation_count"], t["hold_violation_count"]), (0, 0))
+        # The probed set is the DEF's own aliased nets, not the capped sample.
+        self.assertEqual({v["driver"] for v in p["aliased_nets"].values()},
+                         {driver for _, driver, _ in TimedNetsReconciliation.TIMED_NETS.values()})
+        def_ = audit.parse_def(ROUTED_DEF.read_text())
+        self.assertEqual({pin: v["net"] for pin, v in p["aliased_nets"].items()},
+                         {pin: net for pin, net in def_.pins.items() if pin != net})
 
     def test_reader_applied_the_extracted_capacitance_to_each_net(self):
         p = self.probe
@@ -495,10 +547,10 @@ class ReaderProbeEvidence(unittest.TestCase):
         for net, (pin, driver, load) in TimedNetsReconciliation.TIMED_NETS.items():
             with self.subTest(net=net):
                 r = p["report_net"][net]
-                self.assertEqual((r["driver"], r["port"], r["load"]["pin"]), (driver, pin, load))
+                self.assertEqual((r["driver"], r["port"], r["loads"][0]["pin"]), (driver, pin, load))
                 self.assertEqual(r["wire_capacitance_ff"], round(TimedNetsReconciliation.TOTAL_CAP_FF[net], 2))
                 self.assertAlmostEqual(r["total_capacitance_ff"], r["wire_capacitance_ff"] + r["pin_capacitance_ff"], delta=0.011)
-                self.assertEqual(r["load"]["pin_capacitance_ff"], r["pin_capacitance_ff"])
+                self.assertEqual(r["loads"][0]["pin_capacitance_ff"], r["pin_capacitance_ff"])
                 self.assertEqual(r["driver_cell"], TimedNetsReconciliation.DFF)
         block = p["openroad_stdout"].split("===PROBE_REPORT_NET_BEGIN===\n", 1)[1]
         self.assertEqual(len(re.findall(r"^Net ", block, re.MULTILINE)), 11)
@@ -542,8 +594,8 @@ class LiveClaimReadmes(unittest.TestCase):
                     self.assertTrue(target.is_file())
                     self.assertIn(f"]({os.path.relpath(target, path.parent)})", text)
                 self.assertIn(CLAIM, flat)
-                self.assertIn("+55.6796", flat)
-                self.assertIn("+0.7250", flat)
+                self.assertIn("+55.6262", flat)
+                self.assertIn("+0.7206", flat)
                 for limit in ("ideal clock", "lumped", "67 output ports", "3 inputs" if path is SIGNOFF_README else "3 non-clock inputs"):
                     self.assertIn(limit, flat.lower())
 
@@ -574,6 +626,27 @@ class LiveClaimReadmes(unittest.TestCase):
                                    f"{self.probe['report_net'][net]['wire_capacitance_ff']:.2f}", pin])
         self.assertIn(os.path.relpath(PROBE_JSON, MACRO_README.parent), MACRO_README.read_text())
         self.assertIn(os.path.relpath(PROBE_TCL, MACRO_README.parent), MACRO_README.read_text())
+
+
+class PnrDrcBinding(unittest.TestCase):
+    """Issue #1305: `--drc-report` binds the receipt to the P&R run's `klt
+    drc` report by checking, not asserting, that it graded this run's GDS."""
+
+    def test_the_report_must_name_this_run_s_gds(self):
+        import sta_postroute_spef as sp
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            report = {"provenance": {"input": {"content_hash": "sha256:" + "a" * 64, "role": "layout"}}}
+            (root / "r.pnr_drc.json").write_text(json.dumps(report))
+            with mock.patch.object(sp, "REPO_ROOT", root):
+                self.assertEqual(
+                    sp.check_pnr_drc("r.pnr_drc.json", "sha256:" + "a" * 64),
+                    {"report": "r.pnr_drc.json", "input_content_hash": "sha256:" + "a" * 64, "matches_gds": True},
+                )
+                with self.assertRaises(sp.SpefModeError) as caught:
+                    sp.check_pnr_drc("r.pnr_drc.json", "sha256:" + "b" * 64)
+                self.assertIn("grades another stream", str(caught.exception))
 
 
 if __name__ == "__main__":
