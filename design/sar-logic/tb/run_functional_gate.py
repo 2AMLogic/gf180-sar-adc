@@ -50,10 +50,11 @@ TB_DIR = REPO_ROOT / "design" / "sar-logic" / "tb"
 STA_REPORTS = REPO_ROOT / "design" / "sar-logic" / "flow" / "sar_ctrl" / "reports"
 ROUTED_V = REPO_ROOT / "layout" / "adc-top" / "sar_ctrl" / "sar_ctrl.v"
 
-#: The SDF-minting run this driver consumes (`sdf_sar_ctrl.py`'s record):
-#: the #1305 re-route's SDFs. Supersedes `20261123-084121-ef8cc306`, whose
-#: SDFs described the 100 um-tap macro.
-STA_SDF_RID = "20261123-084121-ef8cc306"
+#: The SDF-minting run this driver consumes (`sdf_sar_ctrl.py`'s record): the
+#: #1305 re-route's, minted on the heavy fleet (job
+#: `rs-20261208T212907Z-f0fd954e-s00`). Supersedes `20261123-084121-ef8cc306`,
+#: whose SDFs described the 100 um-tap macro.
+STA_SDF_RID = "20261208-213102-f0fd954e"
 
 #: The post-route netlist's qualified hash (the #1305 re-route's SPEF receipt
 #: `20261208-210641-7c1e260f`, #486): the replay must simulate the netlist
