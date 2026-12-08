@@ -7,7 +7,7 @@ signoff --manifest`, with the grader's own output committed under
 [`reports/`](reports/) and re-derived by CI on every pull request.
 
 Current verdict — record <!-- signoff:current-record -->
-[`20261207-140016-d9434fac`](records/20261207-140016-d9434fac.md):
+[`20261208-195919-10c46c87`](records/20261208-195919-10c46c87.md):
 
 ```
 block: gf180-sar-adc  kind: mixed-signal
@@ -19,7 +19,7 @@ T1: 19/22 items met, 1 not applicable
 |---|---|---|---|
 | 1 | Design sources | **met** [^item1] | **met** [^item1] |
 | 2 | Layout | **met** [^item2] | **met** [^item2] |
-| 3 | DRC clean | **met** | `unmet` (`check_failed`, 208 violations) |
+| 3 | DRC clean | **met** | `unmet` (`check_failed`, 365 violations under the klt 0.9.0 deck) |
 | 4 | LVS clean | **met** | **met** [^lvsdig] |
 | 5 | Full corner verification vs a ratified spec | `no_evidence` | **met** [^item5dig] |
 | 6 | Statistical claims carry Monte Carlo evidence | **met** | **`not_applicable`** [^item6] |
@@ -128,10 +128,14 @@ T1: 19/22 items met, 1 not applicable
     is green, and `run_signoff.py --check` is excluded because it
     re-derives this very envelope.
 
-[^lvsdig]: **`met` as of issue #559.** The citation is the routed `sar_ctrl`
-    macro's gate-level LVS,
-    [`layout/lvs/sar_ctrl/reports/20261015-222058-0a0ab20b/gatelevel.lvs.json`](../layout/lvs/sar_ctrl/reports/20261015-222058-0a0ab20b/gatelevel.lvs.json)
-    (`status: match`, engine `klayout`, `error_count` 0). It compares the
+[^lvsdig]: **`met` as of issue #559; re-pinned at #754.** The citation is the
+    routed `sar_ctrl` macro's gate-level LVS,
+    [`layout/lvs/sar_ctrl/reports/20261208-195154-4fb91900/gatelevel.lvs.json`](../layout/lvs/sar_ctrl/reports/20261208-195154-4fb91900/gatelevel.lvs.json)
+    (`status: match`, engine `klayout`, `error_count` 0), minted under open_pdks
+    `f6eeac7` with klt 0.9.0 on the Spot batch fleet's heavy image (record
+    [`20261208-195154-4fb91900`](../layout/lvs/sar_ctrl/records/20261208-195154-4fb91900.md)).
+    The extracted layout netlist is byte-identical to the superseded #559 run's,
+    so the manifest pin did not move. It compares the
     netlist extracted from the routed `layout/adc-top/sar_ctrl/sar_ctrl.gds`
     against the gate-level netlist `layout/adc-top/sar_ctrl/sar_ctrl.v`, not
     the analog block's compare. Its `mismatch_count` is 13, and none is an
@@ -248,7 +252,9 @@ T1: 19/22 items met, 1 not applicable
     depends on the pinned Yosys/OpenROAD/PDK build, so the row rests on the
     pinned hash and the committed flow, not on a reproduction. Item 2 says
     nothing about DRC or LVS cleanliness; items 3 and 4 grade that (3.digital
-    is `unmet`, 208 violations).
+    is `unmet`, 365 violations under the heavy image's klt 0.9.0 deck since
+    #754; the 208 it read before were another rule family under klt 0.7.1's
+    deck, and the two counts are not a like-for-like delta).
 
 [^item8]: **Read this before reading item 8 as good news.** It means *an
     aggregated, current characterization report exists and a human re-read
@@ -274,7 +280,7 @@ footnotes above). Each row's
 reasoning — and every coverage disclosure the checklist requires the
 *claimant* to make, which a `met` verdict does not discharge — is not
 in <!-- signoff:current-record -->
-[`records/20261207-140016-d9434fac.md`](records/20261207-140016-d9434fac.md)
+[`records/20261208-195919-10c46c87.md`](records/20261208-195919-10c46c87.md)
 alone. Each record's own title says what it re-pinned or re-pointed and
 whether it moved a row, and its `**Supersedes:**` line links its predecessor,
 so the chain behind the citation above is read by walking it backwards from
@@ -399,9 +405,10 @@ For **three** citations the repo-side check is strictly *stronger* than the
 grader's — each one a case where `klt signoff` reports
 `input: not re-hashed` and `--check` re-hashes the committed artifact anyway:
 
-- **`3.digital`** — the digital DRC envelope names its input by an absolute
-  path from the worktree that produced it, which does not exist anywhere in
-  this repo. `--check` hashes the committed macro GDS and compares.
+- **`3.digital`** — the digital DRC envelope names its input by a path inside
+  the Spot batch job that produced it (a `repo-script` working tree that no
+  longer exists), which does not exist anywhere in this repo. `--check` hashes
+  the committed macro GDS and compares.
 - **`8.analog` / `8.digital`** — a `generic` envelope's author chooses their
   own field names, so the grader cannot know which key names the input and
   reports `input_verified: null` by construction (klayout-tools#2196's table

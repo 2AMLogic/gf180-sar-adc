@@ -18,7 +18,9 @@ GOLDEN  the committed routed gate netlist `layout/adc-top/sar_ctrl/sar_ctrl.v`
         flat `.subckt sar_ctrl_a`, whose cells are the VERBATIM PDK
         `gf180mcu_fd_sc_mcu7t5v0.spice` `.SUBCKT` definitions (transistor
         level), converted by `klt lvs` (`reference.form: "subckt-call"`,
-        `reference.deck: "gf180mcu"`) and flattened on both sides.
+        `reference.deck: "gf180mcu"`, `reference.device_map` binding the
+        cells' `nfet_05v0`/`pfet_05v0` wrappers; see `REFERENCE_DEVICE_MAP`)
+        and flattened on both sides.
 
 Port / supply mapping (explicit; nothing is left to name guessing)
 ------------------------------------------------------------------
@@ -117,6 +119,14 @@ LVS_OPTIONS = {
     "flatten_layout": True,
     "anchor_top_level_pins": True,
 }
+
+#: The golden's cells are the verbatim PDK `.SUBCKT`s, whose devices are the
+#: 5 V wrappers `nfet_05v0` / `pfet_05v0` (same four terminals and W/L as
+#: the 6 V devices). klt resolves those wrappers itself only since
+#: klayout-tools#9070 (v0.10.0); the heavy fleet image carries klt 0.9.0,
+#: whose `gf180mcu` table refuses them as unknown devices, so the request
+#: states the binding a bare-string `device_map` has always meant.
+REFERENCE_DEVICE_MAP = {"nfet_05v0": "nfet", "pfet_05v0": "pfet"}
 
 
 def build_golden(pdk_spice: str) -> tuple[str, dict]:
@@ -227,6 +237,7 @@ def lvs_request(layout: str, reference: str) -> dict:
             "top": TOP,
             "form": "subckt-call",
             "deck": "gf180mcu",
+            "device_map": dict(REFERENCE_DEVICE_MAP),
         },
         "options": dict(LVS_OPTIONS),
     }
@@ -424,6 +435,9 @@ def write_record(
     L.append(f"- Open output pins given private nets: {f['open_output_pins']}.")
     L.append("- `options`: " + json.dumps(LVS_OPTIONS) + "; parameters compared are the klayout "
              "MOS defaults (W, L); AS/AD/PS/PD are not compared.")
+    L.append("- Reference `device_map`: " + json.dumps(REFERENCE_DEVICE_MAP) + " -- the PDK cells' 5 V "
+             "wrapper devices bound to the plain `nfet`/`pfet` classes the layout side extracts as "
+             "(klayout-tools#9070 resolves them implicitly from klt 0.10.0; this build names them).")
     L.append("\n## Non-warning entries in the committed compare (first 12; full list in `committed.lvs.json`)\n")
     um = unmatched_summary(c)
     for s_ in um:

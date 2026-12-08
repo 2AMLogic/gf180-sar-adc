@@ -620,7 +620,7 @@ point PASS** — against the superseded record's 29/45 (23 PASS, 6 FAIL).
 | `sar-logic-functional-gates` (supply axis: 2.97 V, 3.63 V — 30 points) | **partially re-qualified at 3.30 V in tranche 6 (#779)**: record `20261116-012005-d0b5171` repaired the chain tip (see the tranche-6 section; the 27 °C floor passes, and the first-ever −40/125 °C rows carry four honest bound FAILs and one measure ERROR). The 2.97 V / 3.63 V points are *not attempted* — descoped for fleet capacity per the single-member plan (klt#5849), not attempted-and-failed — and each extension pass needs its own `--subset-reason` and leaves `Supersedes` empty. A 15-point member measured ~3500 s of harness wall at three instances in tranche 6. | #779 / #753 |
 | `sar-logic-timing-gates-lt`, `-xl` | attempted in tranche 5 (#778) and **excluded by the fleet's per-point ceiling, like `-bad` below — measured, not inferred.** Single-unit `--no-write` fleet probes at `--timeout 3400` (the largest budget any split can carry) were still integrating when killed on both decks (`klt-sim-17867735ac6a` on `c7i.8xlarge`, `klt-sim-b912dcb9c099` on `m7i.4xlarge`, uncontended, `num_threads=1`), so the per-point cost is **> 3400 core-s** — at least 6x the ~570 core-s/point this row used to extrapolate from a 0.5 µs truncated calibration probe; that figure is retired. No record is reachable at any legal shape for a second reason: both old records' scored rows (10 / 6) are exactly their mid-transient `Timestep too small` aborts (the #303 raw-log audit, `sar-logic-timing-gates/investigations/20260921-issue-303-delay-line-decks-abort-mid-transient.md` §§1, 3.1; seven of `-lt`'s are false passes), the fixed harness (#341) scores an abort `failed`, and a full-window point needs ~15 000–30 000 s (same audit, §4) against the 3480 s ceiling — the old "at least as many points" floor was zero valid points all along. Both decks carry the ideal lossless line (`z0=50`, `td=` 40/50 ns) that `-ok` (~132 core-s, 45/45 grid) and `-tie` (233.7 core-s, its one 45-point attempt 29/45 on a contended host) lack; see the tranche-5 section for all seven probe jobs and outcomes. Re-qualification needs a higher-ceiling fleet slice or a deck-level decision (#303 territory). | #778 |
 | `sar-logic-timing-gates-bad` | **excluded by the fleet's whole-job ceiling, not by effort.** Its last record is 0/45 with every point timed out at `--timeout 3400`, so it needs a per-point budget above 3400 s. `BATCH_MAX_JOB_SECONDS=3600` bounds a *one-unit* job at `3600 - 120 = 3480 s`, so no amount of splitting buys more than 80 s over the budget that already failed. Either the deck's per-point cost on a fleet instance turns out to be well under 3400 s (plausible — that record's host was the contended one, and the fleet is several times faster per point; measure it before assuming), or this grid needs a fleet slice with a higher ceiling (`BATCH_HEAVY_MAX_JOB_SECONDS`/`BATCH_LEAN_MAX_JOB_SECONDS` are 7200 s, but `klt sim` cannot select a slice). Do not widen a bound to make it pass: `-bad` is a negative control and is *expected* to violate its limit — it just has to produce a number to do so. | #753 |
-| `design/sar-logic/flow/**` (STA/synth/P&R), `layout/adc-top/parasitics/**`, `layout/lvs/**` | not `klt sim` flows; they need the heavy (OpenROAD) fleet slice, which does not exist yet — 2AMLogic/2am#6548 is open and itself blocked, its proof runs refused at launch for fleet capacity. LVS `--check` must record the klayout-tools#1063 net-numbering caveat when it does run. | #754 |
+| `design/sar-logic/flow/**` (STA/synth/P&R), `layout/adc-top/parasitics/**`, `layout/lvs/**` | **The P&R, LVS, baseline STA and no-net proof were re-qualified on the heavy fleet at #754** (section below); the extraction records were already under `f6eeac7`, and the synthesis record is deliberately not re-run (its output is the committed netlist the others consume). LVS `--check` records the klayout-tools#1063 net-numbering caveat. | #754 |
 
 ## Fleet capacity during tranche 3
 
@@ -710,9 +710,9 @@ moved digit to the PDK.
 
 | flow | supersedes | state |
 |---|---|---|
-| P&R (`pnr_sar_ctrl.py`) | `20261015-221946-0a0ab20b.mcu7t5v0.pnr` | queued in `flows-754.json`; not launched |
-| LVS (`run_sar_ctrl_lvs.py`) | `20261015-222058-0a0ab20b` | queued; not launched |
-| baseline STA (`sta_sar_ctrl_postroute.py`) | `20260915-093934-7ab8971.mcu7t5v0.sta_postroute` | queued; not launched |
+| P&R (`pnr_sar_ctrl.py`) | `20261015-221946-0a0ab20b.mcu7t5v0.pnr` | re-qualified 2026-12-08, record `20261208-195221-4fb91900.mcu7t5v0.pnr` (section below) |
+| LVS (`run_sar_ctrl_lvs.py`) | `20261015-222058-0a0ab20b` | re-qualified, record `20261208-195154-4fb91900` (section below) |
+| baseline STA (`sta_sar_ctrl_postroute.py`) | `20260915-093934-7ab8971.mcu7t5v0.sta_postroute` | re-qualified, record `20261208-195212-4fb91900.mcu7t5v0.sta_postroute` (section below) |
 
 ### Item 4 -- the remaining flow records under `c6d73a3`
 
@@ -723,7 +723,7 @@ moved digit to the PDK.
 | `20260915-000027-3a9a8ba.mcu7t5v0.pnr` (first P&R) | replaced | By `20261015-221946-0a0ab20b.mcu7t5v0.pnr`, the #485 Metal4 supply-strap repair's re-route; item 1 supersedes that one in turn. |
 | `20261009-131918-bf22e71c` , `20261016-173027-b36376fe` , `20261016-201820-0d4bba91` , `20261016-231433-2f9469f7` (`.sta_postroute_spef`) | replaced | Each is a **REJECTED** run at the annotation gate; the claim's accepted receipts are `20261104-195336-b4950aa2` and `20261104-212437-9cde5a64`, both already under `f6eeac7` and the two `signoff/README.md` item 5 cites. |
 | `20261015-230646-1dbc6282.mcu7t5v0.cell_drc` | not re-qualified | It classifies the markers of the `0a0ab20b` P&R DRC report that item 1 supersedes; the driver hardcodes that report and a `c6d73a3` PDK path. Its subjects (`endcap`, `filltie`, `fill_1`, `fill_2`) are not the cell `f6eeac7` changed (`__clkbuf_1`, tranche 2 above), and the item-1 DRC report gives the per-cell marker attribution directly. |
-| `20261016-182101-819b15b3.mcu7t5v0.no_net_prover` | queued | Re-run in the same job (`flows-754.json`); it reads only Liberty, so it rides the deck the job carries. |
+| `20261016-182101-819b15b3.mcu7t5v0.no_net_prover` | re-qualified | In the same job: record `20261208-195220-4fb91900.mcu7t5v0.no_net_prover`, verdict and Liberty hashes unchanged (section below). It reads only Liberty, so it rides the deck the job carries. |
 
 ### Item 5 -- the parasitics records under `c6d73a3`
 
@@ -738,3 +738,147 @@ record below was taken on an extraction that chain replaced.
 | `20260806-adc-block-comparator-input-float` , `20260806-power-cmp-anomaly` , `20260806-power-cmp-metastability` | not re-qualified | Root-cause and diagnostic records ("no spec-line claim" in their own words) of anomalies on the August extractions; each names its input extraction. |
 | `20260806-parasitic-topology` , `20260806-parasitic-topology-inpath` , `20260806-adc-block-resistor-markers-pass` | not re-qualified | Structural proofs about `klt extract --parasitics` at specific klt pins (`0.2.0`; `875eac3`), filed into klayout-tools#338 / #593 / #555; they are about the tool at that pin, not about the PDK revision, so a re-pin re-states none of them. |
 | `20260805-layout-pin-dc` | replaced | The input-pin DC check on `ADC_TOP` exists under `f6eeac7` as `20261202-092208-1102256` (PASS). |
+
+## Re-qualified on the heavy fleet (issue #754): P&R, LVS, baseline STA and the no-net proof under `f6eeac7`
+
+**Re-qualified 2026-12-08**, nothing on a dispatch worker. Two `repo-script`
+jobs ran the four flows of `flows-754.json` through
+`design/sar-logic/flow/fleet/run_flows.py` on the heavy image
+(`ami-08688417b66e0c74d`, built 2026-11-11, `pin_digest 82dfbbbf638f…`:
+klt 0.9.0 at `5dbbad05ff42`, OpenROAD `26Q4-1310-g98c6045c72`, KLayout
+0.30.13, Yosys 0.68+), each from a tarball cut at one commit with the
+worker's gf180mcuD install pruned to the one library the flows read
+(`klt pdk find` on the deck: open_pdks `f6eeac7`, `compatibility: match`).
+
+| job | instance | commit | outcome |
+|---|---|---|---|
+| `rs-20261208T193712Z-d613a825-s00` | `m6i.4xlarge`, 93 s | `d613a825` | LVS stopped at a tooling error; the other three flows minted records, discarded with the job |
+| `rs-20261208T194806Z-4fb91900-s00` | `m7i.4xlarge`, 98 s | `4fb91900` | **all four flows to a record** -- the records below |
+
+The first job's LVS failure was the image's klt, not the design: klt 0.9.0's
+`gf180mcu` reference table refuses the PDK standard cells' 5 V device
+wrappers `nfet_05v0` / `pfet_05v0` as unknown devices ("pass
+`reference.device_map` to map it explicitly" -- its own remedy). klt has
+resolved them itself since klayout-tools#9070 (`e2192cbe1`, first in
+v0.10.0), which the image predates, so no new klayout-tools issue was filed.
+`layout/lvs/run_sar_ctrl_lvs.py` now states the binding in every request
+(`REFERENCE_DEVICE_MAP`, recorded in the record) and the second job passed.
+
+### The records
+
+| flow | record | supersedes | verdict |
+|---|---|---|---|
+| P&R | `20261208-195221-4fb91900.mcu7t5v0.pnr` | `20261015-221946-0a0ab20b.mcu7t5v0.pnr` | `status: ok`, `stage_reached: route`, 0 route / 0 antenna violations; **fits** the reserved core box (7999.4 µm²); DRC 391 markers (below) |
+| LVS | `layout/lvs/sar_ctrl/records/20261208-195154-4fb91900` | `20261015-222058-0a0ab20b` | committed GDS **`match`** against its transistor-level golden (1852 devices / 961 nets / 73 pins matched, one `VDD` and one `VSS` pin net); gate-level `match`, `power_connectivity: match`; every negative control detected; the klayout-tools#1063 caveat stated |
+| baseline STA | `20261208-195212-4fb91900.mcu7t5v0.sta_postroute` | `20260915-093934-7ab8971.mcu7t5v0.sta_postroute` | **PASS** -- setup and hold met at all five 3.3 V corners, no SPEF |
+| no-net proof | `20261208-195220-4fb91900.mcu7t5v0.no_net_prover` | `20261016-182101-819b15b3.mcu7t5v0.no_net_prover` | exempt set equals {`clkload0/Z`, `clkload1/ZN`} at all five corners |
+
+Each record names `f6eeac7`, its `Supersedes` target and the fleet job
+(`Executed via`). The job's own provenance -- image, tool versions, per-flow
+exit code and files, the committed trio's hashes beside the regenerated
+one's -- is
+`design/sar-logic/flow/sar_ctrl/reports/rs-20261208T194806Z-4fb91900-s00.fleet.json`.
+
+### Old vs new
+
+Four things moved together in every row below, so no digit is attributed to
+the PDK alone: **open_pdks** `c6d73a3` → `f6eeac7`; **OpenROAD**
+`26Q3-1510-g6cb3f2b704` → `26Q4-1310-g98c6045c72`; **klt** 0.7.1.dev531
+(LVS, P&R) / 0.4.0 (STA) → 0.9.0, with KLayout 0.30.12 → 0.30.13 (klt 0.9.0
+still expects 0.30.12; the reports carry `klayout_version_mismatch: true`);
+and, for P&R only, **the reserved footprint** (`layout/adc-top/area.json`,
+`91b296ad` / DR-0050: `sar_logic_reserved` 8646.028 → 8679.198 µm², the
+floorplan box 199.210 → 199.985 × 40 µm), a design input. What the re-pin did
+*not* move: the `gf180mcu_fd_sc_mcu7t5v0` Liberty is byte-identical at all
+five 3.3 V corners (the no-net record's sha256 column is unchanged from its
+predecessor; the P&R and STA `tt_025C_3v30` deck hash is `f9dee07c…` in both
+P&R records).
+
+**P&R** (same synthesized netlist `69d5e68d…`, same seed, the same 188
+logical cells in the as-built Verilog):
+
+| metric | `0a0ab20b` (committed macro) | `4fb91900` | read |
+|---|---|---|---|
+| status / stage | ok / route | ok / route | unchanged |
+| die / core area (µm²) | 7968.4 / 7792.96 | 7999.4 / 7836.86 | the wider reserved box; still exactly the box targeted |
+| utilization (%) | 67.7183 | 67.3389 | same cells in a wider box |
+| wirelength (µm) | 7285 | 6880 | −5.6 % |
+| components / fillers | 460 / 246 | 455 / 241 | filler fragmentation of the new placement |
+| route DRC / antenna | 0 / 0 | 0 / 0 | unchanged |
+| nominal slack (ns) / Fmax (MHz) | 59.3335 / 315.801 | 59.4046 / 323.064 | informational, no SDC claim (DR-0008 / DR-0003's 62.5 ns met by both) |
+| 15-corner worst setup / hold (ns) | 41.0121 / 0.51978 | 41.2714 / 0.49746 | both corners `ss_125C_1v62` / `ff_n40C_5v50`; no corner negative in either |
+| estimated power (mW) | 0.3018 | 0.2793 | −7.5 %; `power_basis.activity_source: engine_default` |
+| `klt drc --deck gf180mcu` | 208 = `nplus.space.pcomp.1` 104 + `pplus.enclosing.comp.1` 104 (all on `endcap`; klt 0.7.1 deck `9babf6fd…`) | 391 = `comp.tap_distance.nwell.mv.1` 196 + `comp.tap_distance.psub.mv.1` 195 (logical std cells; klt 0.9.0 deck `cf44de63…`) | **different rule families under different decks -- not a like-for-like delta.** The committed GDS under the 0.9.0 deck gives **365** (183 + 182; the job's own baseline, `…-s00.committed_drc.json`), so the re-route neither introduced nor cleared the family. Filed as #1305. |
+
+No stated tolerance is crossed: the P&R record's timing is informational and
+the only claim, "fits the reserved box at `route` with 0 route violations",
+holds.
+
+**The regenerated macro is not the committed one.** `pnr_sar_ctrl.py` writes
+`sar_ctrl.{def,gds,v}` in place, so the job ran it last and collected the
+trio under `build/requal/tree/` without copying it back; the committed
+`layout/adc-top/sar_ctrl/` is byte-identical to before this issue.
+
+| file | committed (`a90cb5ba`) | regenerated |
+|---|---|---|
+| `sar_ctrl.def` | `96c8e30acde436cbcbf6f700f057f3eba68983b16acce69611ccc970cd87e53f` | `2bcf9d6ec4c0205fcdc95cad30f82870d204d47a78f0542a9a39befb14691859` |
+| `sar_ctrl.gds` | `b261719520ff0c769bd76c0851718ee4269e2ca27834dd263d4b0ebed205081a` | `e225bf81786d0e259c467819de3c070c32c29ce1652146a90c7d69f0a01299e4` |
+| `sar_ctrl.v` | `6d32ab0ed1ccb4b1d2c953060afbe3e5947bf634398661c2a04423023304b` | `e2fa406da2bf5c3d1e888dc9281bcf75b558717ed5b583eb790c26057f9d2016` |
+
+The regeneration is deterministic under the image's toolchain: the two jobs
+above, on different instance types, produced the same three hashes. Filed as
+#1304 (adopt the re-route and re-take what the GDS hash binds, or pin the
+committed trio as the shipped layout) -- a `spec/` decision, not made here.
+
+**Baseline STA** (five corners, the committed DEF, no SPEF):
+
+| corner | setup slack (ns) | hold slack (ns) | Fmax (MHz) | est. power (mW) `7ab8971` → `4fb91900` |
+|---|---|---|---|---|
+| `tt_025C_3v30` | +59.4791 | +1.1464 | 331.02 | 0.2787 → 0.2634 (−5.5 %) |
+| `ss_125C_3v00` | +56.3650 | +2.3195 | 163.00 | 0.2360 → 0.2233 (−5.4 %) |
+| `ff_n40C_3v60` | +60.7878 | +0.6512 | 584.03 | 0.3310 → 0.3122 (−5.7 %) |
+| `ss_n40C_3v00` | +58.1701 | +1.6311 | 230.95 | 0.2260 → 0.2143 (−5.2 %) |
+| `ff_125C_3v60` | +60.0932 | +0.9096 | 415.49 | 0.3476 → 0.3271 (−5.9 %) |
+
+Setup slack, hold slack, TNS, violation counts, Fmax, clock skew and the
+wire-load fields are identical to the last digit at every corner; only the
+estimated power moved. The superseded record timed the **pre-#485** DEF (its
+`input.content_hash` `1d88b614…`; the committed DEF, `96c8e30a…`, gained the
+Metal4 supply straps at `a90cb5ba`), so this is also the first no-SPEF
+post-route STA on the committed geometry: the straps are special nets and
+moved no signal number. DR-0003's 62.5 ns period is met with ≥ 56 ns of setup
+margin at every corner; the power estimate is the engine's own and carries no
+tolerance in the spec.
+
+**LVS** (the committed GDS `b2617195…`, unchanged): verdict `match` on both
+sides; device / net / pin counts 1852 / 961 / 73 matched, as before; the
+transistor-level extraction `sar_ctrl.extract.spice` is **byte-identical** to
+the superseded run's (`0c83d8dd…`) despite the #1063 non-guarantee, and so is
+the gate-level `gatelevel.extract.spice` (`6edcfa35…`, the manifest pin). The
+golden `sar_ctrl.golden.spice` moved (`5c9d37c2…` → `3159caeb…`) because the
+verbatim PDK cell subckts it embeds did (`fc988966…` → `0e126c5e…`); with the
+same 1852 devices on both sides, the cell-internal change left the topology
+intact. The negative controls all still fire, with klt 0.9.0 counting fewer
+entries than 0.7.1 did: no-strap `mismatch` 3156 → 2653 entries
+(`device.unmatched` 2274 → 2002), `negctrl_width` 271 → 99
+(`device.property` 215 → 43, `topology` 51 → 51), `negctrl_wire` 7 → 7.
+Same detection, different accounting; no tolerance is stated for either.
+
+**No-net proof**: the record differs from its predecessor only in its
+`Supersedes` and `Executed via` lines -- same verdict, same per-corner table,
+same five Liberty hashes.
+
+### `signoff/` re-pinned
+
+`python3 signoff/run_signoff.py --regen` under the pinned klt
+(`0.7.1.dev1744+g44cc42323184`, a throwaway venv): record
+`signoff/records/20261208-195919-10c46c87.md`, **19/22 met, 1 not
+applicable, no row moved**. `4.digital` and the LVS part of `11.digital` cite
+the `4fb91900` gate-level LVS report (same `content_hash`, the extracted
+netlist is byte-identical). `3.digital` cites the committed GDS's own DRC
+under the 0.9.0 deck (365) rather than the re-route's (391): the committed
+GDS is the stream item 2 pins, and `--regen` refuses an item-2 envelope whose
+DRC citation read another stream. The P&R part of `11.digital` stays on the
+`0a0ab20b` response, the run that produced the committed GDS. The row's
+coverage disclosure (6 rule-free drawn layers, 54 inapplicable rules, 210
+unmodeled DRM rules, 19-chapter scope) is quoted in that record.

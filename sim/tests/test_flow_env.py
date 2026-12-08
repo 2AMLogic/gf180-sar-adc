@@ -364,6 +364,40 @@ class RunFlowsCollectionTests(unittest.TestCase):
             self.mod.git("add", "-A")
             self.mod.git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "x")
 
+    def test_committed_drc_reads_the_verdict_and_keeps_the_report(self):
+        """Exit 3 is `violations found`: the count, the per-rule breakdown and
+        the report itself are the baseline the regenerated macro is read against."""
+        wd = self.repo.path / "committed" / "layout" / "adc-top" / "sar_ctrl"
+        wd.mkdir(parents=True)
+        report = {"status": "violations", "violation_count": 391,
+                  "rule_counts": {"comp.tap_distance.nwell.mv.1": 196, "comp.tap_distance.psub.mv.1": 195},
+                  "source_cell_rollup": [{"source_cell": "c", "rule": "r", "count": 1, "waived_count": 0}]}
+        run = mock.patch.object(self.mod.subprocess, "run", return_value=mock.Mock(
+            returncode=3, stdout=json.dumps(report), stderr=""))
+        with run as called:
+            summary = self.mod.committed_drc(wd / "sar_ctrl.gds", {})
+        self.assertEqual(called.call_args.args[0][:4], ["klt", "drc", str(wd / "sar_ctrl.gds"), "--deck"])
+        self.assertEqual(summary["exit_code"], 3)
+        self.assertEqual(summary["violation_count"], 391)
+        self.assertEqual(summary["rule_counts"], report["rule_counts"])
+        self.assertEqual(summary["source_cell_rollup"], report["source_cell_rollup"])
+        self.assertEqual(json.loads((wd / "sar_ctrl.drc.json").read_text()), report)
+
+    def test_committed_drc_records_a_crash_as_an_error_not_a_count(self):
+        """Any other exit, or stdout that is not JSON, is reported as such: a
+        failed check must never read as a baseline of zero violations."""
+        wd = self.repo.path / "committed"
+        wd.mkdir()
+        for code, out in ((1, ""), (0, "not json")):
+            with self.subTest(exit=code, stdout=out):
+                run = mock.patch.object(self.mod.subprocess, "run", return_value=mock.Mock(
+                    returncode=code, stdout=out, stderr="boom"))
+                with run:
+                    summary = self.mod.committed_drc(wd / "sar_ctrl.gds", {})
+                self.assertIn("error", summary)
+                self.assertNotIn("violation_count", summary)
+                self.assertFalse((wd / "sar_ctrl.drc.json").exists())
+
 
 class SupersedesLineTests(unittest.TestCase):
     def test_names_the_record_replaced(self):
