@@ -116,6 +116,11 @@ Cold-start invocation (PDK installed, `klt`/`openroad` on `$PATH` --
 recipe this issue's own evidence record used):
 
     python3 design/sar-logic/flow/pnr_sar_ctrl.py
+    python3 design/sar-logic/flow/pnr_sar_ctrl.py --supersedes 20261015-221946-0a0ab20b.mcu7t5v0.pnr
+
+`--supersedes` (issue #754) names the record this run replaces in the new
+record's `Supersedes` line; a re-qualification under a new open_pdks pin
+carries it, and names its Spot fleet job when run under `repo-script`.
 
 Writes:
 
@@ -155,11 +160,14 @@ from flow_env import (  # noqa: E402  (import follows the sys.path setup above)
     RECORDS_DIR,
     REPORTS_DIR,
     TOP,
-    git,
+    add_supersedes_argument,
+    fleet_run_lines,
     klt_version,
     record_id,
     run,
     run_klt_json,
+    source_commit,
+    supersedes_line,
     working_tree_dirty,
     write_record,
 )
@@ -307,8 +315,11 @@ def render_record(
     gds_rel: str,
     def_rel: str,
     verilog_rel: str,
+    supersedes: str = "",
 ) -> str:
-    sha = git(REPO_ROOT, "rev-parse", "HEAD") or "unknown"
+    sha = source_commit(REPO_ROOT) or "unknown"
+    sup = "".join(f"{line}\n" for line in supersedes_line(supersedes))
+    fleet = "".join(f"{line}\n" for line in fleet_run_lines())
     die_area = response["die_area_um2"]
     core_area = response["core_area_um2"]
     util = response["utilization_pct"]
@@ -341,7 +352,7 @@ def render_record(
 # Record {rid} ({LIB_TAG}, place-and-route)
 
 - **Record ID**: {rid}.{LIB_TAG}.pnr
-- **Claim**: `sar_ctrl_a`'s synthesized `{CELL_LIBRARY}` gate netlist
+{sup}- **Claim**: `sar_ctrl_a`'s synthesized `{CELL_LIBRARY}` gate netlist
   (`design/sar-logic/flow/sar_ctrl/netlist/sar_ctrl.{LIB_TAG}.synth.v`, issue #272) has been
   placed and routed by `klt place-and-route` (OpenROAD, native Tcl API) inside an EXPLICIT
   floorplan sized to exactly match `layout/adc-top/`'s reserved SAR-logic footprint (DR-0023
@@ -364,7 +375,7 @@ def render_record(
   - `openroad` (resolved on `$PATH`): `{openroad_v}`
   - OpenROAD (via `klt place-and-route`'s own `engine_version`): `{response.get("engine_version")}`
   - gf180mcu PDK: variant `{pdk.variant}`, open_pdks `{pdk.version}` (via {pdk.discovery})
-- **Standard-cell library**: `{CELL_LIBRARY}`, `{CORNER}` corner (device); interconnect corner
+{fleet}- **Standard-cell library**: `{CELL_LIBRARY}`, `{CORNER}` corner (device); interconnect corner
   `{response.get("interconnect_corner")}`
 - **Reserved footprint** (derived from `layout/adc-top/area.json`'s `areas_um2.sar_logic_reserved`
   = {footprint['ring_area_um2']:.3f} um^2, ring-inclusive): core box (ring-exclusive, what this
@@ -401,6 +412,7 @@ def render_record(
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--no-record", action="store_true", help="skip minting an evidence record")
+    add_supersedes_argument(parser)
     args = parser.parse_args()
 
     try:
@@ -480,6 +492,7 @@ def main() -> int:
                 gds_rel=str(gds_out.relative_to(REPO_ROOT)),
                 def_rel=str(def_out.relative_to(REPO_ROOT)),
                 verilog_rel=str(v_out.relative_to(REPO_ROOT)),
+                supersedes=args.supersedes,
             ),
             error_cls=PnrError,
         )

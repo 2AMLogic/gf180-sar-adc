@@ -631,3 +631,110 @@ launched within the 600 s `--wait-for-capacity` window; the harness recorded
 nothing and nothing was run on this host, per the no-local-fallback rule.
 2AMLogic/2am#6548 independently measured the same pressure the same day
 (`240 vCPU already running ... exceeds BATCH_MAX_VCPU=64`).
+
+## The OpenROAD-backed flows (issue #754): plumbing landed, fleet run refused at capacity
+
+**Nothing was re-qualified in this increment.** The four flows below run on
+the Spot batch fleet's heavy image (2AMLogic/2am#6548 closed 2026-12-07: the
+heavy image carries OpenROAD and klt; a dispatch worker runs none of them),
+and the one submit this increment made was refused at launch. Per the
+no-local-fallback rule nothing ran on the dispatch host, the issue is parked
+`capacity:batch`, and what lands here is everything the next dispatch does
+not have to rebuild.
+
+### The refusal, as reported
+
+Submit `rs-20261208T025658Z-s00` (`repo-script` job kind, heavy profile,
+`--wait-for-capacity 600`, source tarball sha256 `3571f9719e5d...` cut from
+this increment's driver commit before it was reworded), 2026-12-08 02:56-03:06 UTC:
+
+```
+error: 64 vCPU already running in the heavy slice + 1 instance(s) of up to 32 vCPU
+exceeds the heavy slice BATCH_HEAVY_MAX_VCPU=64
+[repo-script-submit] rs-20261208T025658Z-s00: capacity wait exhausted after 600s
+```
+
+An admission probe at 03:12:46Z then refused on the **other** bound too:
+`496 vCPU already running ... exceeds BATCH_MAX_VCPU=224`. At that moment the
+fleet ran 27 instances (496 vCPU against the shared 224), the heavy slice
+occupied by `ws3-precheck-a1-s00` (m6i.4xlarge, since 02:12Z) and
+`ws3-precheck-a0-t4-s00` (c7i.8xlarge, since 02:49Z). A capacity window is a
+fact about the moment (`2am infra/aws/repo-script-batch.md`), so the park is
+transient, not a blocker on a person.
+
+### What lands so the next dispatch only submits, collects and writes up
+
+- **The drivers can say what they replace and where they ran.**
+  `klt_env.source_commit` / `fleet_run_lines` (delegated by `flow_env`): under
+  a `repo-script` job HEAD is a synthetic commit, so a record names the
+  submitted commit (`RS_SOURCE_COMMIT`) and its id embeds that commit's
+  abbreviation; the record's `Executed via` bullets name the fleet job and
+  the tarball digest, never a path. `--supersedes` on `pnr_sar_ctrl.py`,
+  `sta_sar_ctrl_postroute.py` (per-corner mode), `prove_no_net_sar_ctrl.py`
+  and `layout/lvs/run_sar_ctrl_lvs.py` writes the `Supersedes` line.
+- **`run_sar_ctrl_lvs.py` no longer mints two sentences that were false.**
+  "item 4.digital / 11.digital stay uncited" (the manifest cites
+  `gatelevel.lvs.json` for both since #559) and "the STA / SPEF records
+  describe the PRE-repair geometry" (the committed DEF was re-timed) are gone;
+  the klayout-tools#1063 anonymous net-numbering caveat is stated as what it
+  is: #1063 was closed by klayout-tools#1072, a documentation-only change, so
+  no build repairs it and `klt lvs` is unaffected because it compares
+  topology, not labels.
+- **A `repo-script` payload, `design/sar-logic/flow/fleet/`.** `stage.py`
+  prunes the worker's gf180mcuD install (`klt pdk find`, refused unless it is
+  `sim/toolchain.json`'s pin) to the one library the flows read -- 308 MB,
+  151.5 MB as a tarball with the repository -- and prints the submit command.
+  `run_flows.py` runs the drivers unchanged, LVS / STA / no-net first and P&R
+  **last**, because `pnr_sar_ctrl.py` rewrites `sar_ctrl.{def,gds,v}` in place
+  and the others must read the committed layout; it commits each flow's output
+  in the job's work tree so the next record's dirty check reads clean, and
+  collects records, reports and the regenerated trio's sha256 beside the
+  committed ones under `build/requal`. `flows-754.json` names the four flows
+  and the record each supersedes.
+
+Checked locally, as a mechanics probe and not as evidence: in a scratch
+extraction of the tarball the pruned deck resolved through `PDK_ROOT` at
+`f6eeac7` with `compatibility: match`, and `prove_no_net_sar_ctrl.py` run
+through `run_flows.py` minted a record whose id carried the submitted commit
+and whose `Executed via` named the job. That record was discarded.
+
+**What the next dispatch should expect from the image.** `ami-08688417b66e0c74d`
+carries OpenROAD `26Q4-1310-g98c6045c72`, klt 0.9.0 and KLayout 0.30.13
+(`2am infra/aws/repo-script-batch.md` "The proof run"); the records being
+superseded were minted under OpenROAD `26Q3-1510-g6cb3f2b704` and klt
+`0.7.1.dev*`. The old-vs-new delta table will therefore mix the open_pdks
+re-pin with an OpenROAD bump, and must say so rather than attribute every
+moved digit to the PDK.
+
+### Items 1-3 (the fleet re-runs)
+
+| flow | supersedes | state |
+|---|---|---|
+| P&R (`pnr_sar_ctrl.py`) | `20261015-221946-0a0ab20b.mcu7t5v0.pnr` | queued in `flows-754.json`; not launched |
+| LVS (`run_sar_ctrl_lvs.py`) | `20261015-222058-0a0ab20b` | queued; not launched |
+| baseline STA (`sta_sar_ctrl_postroute.py`) | `20260915-093934-7ab8971.mcu7t5v0.sta_postroute` | queued; not launched |
+
+### Item 4 -- the remaining flow records under `c6d73a3`
+
+| record | disposition | reason |
+|---|---|---|
+| `20260910-224930-2d1394f.mcu7t5v0` , `.mcu9t5v0` (synthesis) | not re-qualified | Its output is the committed `netlist/sar_ctrl.mcu7t5v0.synth.v` that items 1-3 consume as a fixed input. Re-synthesizing would mint a new netlist under a different Yosys (the record's `0.69+post`; the heavy image's `0.68`), hence a regenerated layout and a re-timing, which this issue excludes; `synth_sar_ctrl.py`'s bytes are also pinned by `signoff/freshness.json` 1.digital. |
+| `20260914-235615-7022eab.mcu7t5v0.sta` (pre-route STA) | replaced | By `20260915-093934-7ab8971.mcu7t5v0.sta_postroute`, whose own `Supersedes` line names it; item 3 supersedes that one in turn. |
+| `20260915-000027-3a9a8ba.mcu7t5v0.pnr` (first P&R) | replaced | By `20261015-221946-0a0ab20b.mcu7t5v0.pnr`, the #485 Metal4 supply-strap repair's re-route; item 1 supersedes that one in turn. |
+| `20261009-131918-bf22e71c` , `20261016-173027-b36376fe` , `20261016-201820-0d4bba91` , `20261016-231433-2f9469f7` (`.sta_postroute_spef`) | replaced | Each is a **REJECTED** run at the annotation gate; the claim's accepted receipts are `20261104-195336-b4950aa2` and `20261104-212437-9cde5a64`, both already under `f6eeac7` and the two `signoff/README.md` item 5 cites. |
+| `20261015-230646-1dbc6282.mcu7t5v0.cell_drc` | not re-qualified | It classifies the markers of the `0a0ab20b` P&R DRC report that item 1 supersedes; the driver hardcodes that report and a `c6d73a3` PDK path. Its subjects (`endcap`, `filltie`, `fill_1`, `fill_2`) are not the cell `f6eeac7` changed (`__clkbuf_1`, tranche 2 above), and the item-1 DRC report gives the per-cell marker attribution directly. |
+| `20261016-182101-819b15b3.mcu7t5v0.no_net_prover` | queued | Re-run in the same job (`flows-754.json`); it reads only Liberty, so it rides the deck the job carries. |
+
+### Item 5 -- the parasitics records under `c6d73a3`
+
+The extraction claim (issue #17 scope item 1) has nine later records under
+`f6eeac7`, the current tip being `20261121-133413-c352cac`; every `c6d73a3`
+record below was taken on an extraction that chain replaced.
+
+| record | disposition | reason |
+|---|---|---|
+| `20260805-102856-1118e9a` , `20260805-122607-e8017f2` , `20260806-140411-968d138` , `20260806-193910-68ad582` , `20260806-230838-56be937` , `20260816-174824-539f5d9` , `20260817-153913-2494bd0` (extractions) | replaced | Earlier receipts of the extraction claim; `20260817-204449-076d545` and everything after it are under `f6eeac7`. |
+| `20260805-extracted-core-mc` , `20260805-extracted-core-smoke` , `20260805-remediation-dc` , `20260806-adc-block-comparator-smoke` | not re-qualified | Bring-up and smoke receipts for the #89-era extracted-core testbenches on the August extractions; they are `klt sim` runs, not OpenROAD, and their standing claims are carried by the `sim/` records of the experiments themselves (the #593-#595 groups). |
+| `20260806-adc-block-comparator-input-float` , `20260806-power-cmp-anomaly` , `20260806-power-cmp-metastability` | not re-qualified | Root-cause and diagnostic records ("no spec-line claim" in their own words) of anomalies on the August extractions; each names its input extraction. |
+| `20260806-parasitic-topology` , `20260806-parasitic-topology-inpath` , `20260806-adc-block-resistor-markers-pass` | not re-qualified | Structural proofs about `klt extract --parasitics` at specific klt pins (`0.2.0`; `875eac3`), filed into klayout-tools#338 / #593 / #555; they are about the tool at that pin, not about the PDK revision, so a re-pin re-states none of them. |
+| `20260805-layout-pin-dc` | replaced | The input-pin DC check on `ADC_TOP` exists under `f6eeac7` as `20261202-092208-1102256` (PASS). |

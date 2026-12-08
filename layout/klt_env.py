@@ -353,6 +353,56 @@ def git(repo_root: "str | os.PathLike", *args: str) -> str:
     return proc.stdout.strip() if proc.returncode == 0 else ""
 
 
+def source_commit(repo_root: "str | os.PathLike", *, short: bool = False) -> str:
+    """The commit a record names as its source: `git rev-parse HEAD`, unless
+    the tree is a Spot `repo-script` job's (issue #754).
+
+    A `repo-script` job (2AMLogic/2am `infra/aws/repo-script-job-run.sh`)
+    unpacks a `git archive` tarball and gives it one synthetic local commit so
+    tools that need a work tree work. That HEAD is not the repo's commit: its
+    id is a function of the tarball bytes, it exists in no repository, and the
+    runner says provenance reads its `RS_*` exports, never HEAD. It exports
+    `RS_SYNTHETIC_HEAD=1` there and `RS_SOURCE_COMMIT` -- the submitted
+    commit, `""` when the source tree had none. So a record minted on the
+    fleet names the commit its tarball was cut from, and a record id's
+    `<short-sha>` stays the abbreviation of a real commit (its first eight
+    hex digits, the width `git rev-parse --short` has given in this repo).
+
+    Under that marker with no submitted commit this returns `""`, never the
+    synthetic HEAD. Off the fleet it is HEAD, then `""`, as before.
+    """
+    if os.environ.get("RS_SYNTHETIC_HEAD") == "1":
+        commit = os.environ.get("RS_SOURCE_COMMIT") or os.environ.get("RS_COMMIT") or ""
+        # No submitted commit: HEAD is the synthetic one and names no real
+        # commit, so say nothing (callers render `unknown`) rather than a
+        # plausible-looking id that exists in no repository.
+        return commit[:8] if short else commit
+    return git(repo_root, *(("rev-parse", "--short", "HEAD") if short else ("rev-parse", "HEAD")))
+
+
+def fleet_run_lines() -> list[str]:
+    """The `Executed via` bullets of a record minted on the Spot batch fleet,
+    or `[]` on a developer checkout.
+
+    Read off the `repo-script` runner's own exports: `EDA_JOB_ID` (the fleet
+    harness's job id), `RS_COMMIT` (the submitted commit) and `RS_SRC_SHA256`
+    (the verified source tarball). Those are an environment identity, which
+    `sim/README.md` "Environment provenance" publishes; no host, login or
+    path is among them. A record that names its job lets a reader pull that
+    job's `run.json` (image, instance type, wall) from the job bucket, which
+    is where the heavy image's identity lives.
+    """
+    job = os.environ.get("EDA_JOB_ID", "")
+    if not job:
+        return []
+    return [
+        "- **Executed via**: Spot batch fleet, `repo-script` job kind (heavy image; no Docker)",
+        f"  - fleet job `{job}`",
+        "  - source: tarball sha256 "
+        f"`{os.environ.get('RS_SRC_SHA256') or 'unknown'}`, cut from commit `{os.environ.get('RS_COMMIT') or 'none'}`",
+    ]
+
+
 def toolchain_record(klt: str, pin: dict, repo_root: "str | os.PathLike", klt_ver: str) -> dict:
     """The eight-field toolchain provenance dict both `run_drc.py` and
     `run_lvs.py` stamp into a record (key order is part of the record).
@@ -448,9 +498,10 @@ def record_id(repo_root: "str | os.PathLike", when: "datetime.datetime | None" =
 
     Both runners name records identically on purpose, so `layout/*/records/`
     sorts chronologically across flows and every record carries the commit it
-    was minted from.
+    was minted from -- the repo's commit under a fleet job too, see
+    `source_commit`.
     """
-    sha = git(repo_root, "rev-parse", "--short", "HEAD") or "nogit"
+    sha = source_commit(repo_root, short=True) or "nogit"
     stamp = when.strftime("%Y%m%d-%H%M%S") if when else time.strftime("%Y%m%d-%H%M%S")
     return f"{stamp}-{sha}"
 
