@@ -17,13 +17,20 @@ It is a reader probe and nothing else -- no gate reads it, it mints no
 timing evidence, and its numbers are cited only as reader accounting. The
 timing evidence is the receipt.
 
+The probed nets are the DEF's own: every top-level pin named differently
+from its net, with the instance output that drives it identified by the
+Liberty -- the same identification `spef_audit`'s proof makes. klt's sample
+of the same listing stops at 20 entries; this one does not.
+
 What it refuses: a DEF, Verilog or GDS that is not the one the receipt read
 (the probe must read the geometry the receipt qualified), a receipt that is
 not ACCEPTED, a transcript it cannot parse, and -- as exit 1, with the two
 files still written -- a reader listing that disagrees with the receipt's
-own annotation accounting, or a probed net whose wire capacitance the reader
-did not keep. The hand-written script would then have left the reader in a
-state klt's generated script does not.
+own accounting (a pair of its sample missing, a driver other than the DEF's
+aliased-net drivers, an unannotated driver the receipt did not class as
+floating), or a probed net whose wire capacitance the reader did not keep.
+The hand-written script would then have left the reader in a state klt's
+generated script does not.
 
 Needs `openroad` on `$PATH` and the PDK resolved as every flow here resolves
 it. On a dispatch worker that is the Spot fleet's heavy image
@@ -39,7 +46,6 @@ from __future__ import annotations
 
 import argparse
 import datetime as _dt
-import hashlib
 import json
 import os
 import re
@@ -51,7 +57,17 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO_ROOT))
 sys.path.insert(0, str(REPO_ROOT / "design" / "sar-logic" / "flow"))
 
-from flow_env import CELL_LIBRARY, CLOCK_PERIOD_NS, LIB_TAG, REPORTS_DIR, record_id, sha256, source_commit  # noqa: E402
+from flow_env import (  # noqa: E402
+    CELL_LIBRARY,
+    CLOCK_PERIOD_NS,
+    LIB_TAG,
+    REPORTS_DIR,
+    liberty_path,
+    record_id,
+    sha256,
+    source_commit,
+)
+import spef_audit  # noqa: E402
 
 from sim.harness.pdk import PdkNotFound, find_pdk  # noqa: E402
 
@@ -69,6 +85,28 @@ END_NETS = "===PROBE_REPORT_NET_END==="
 
 class ProbeError(RuntimeError):
     pass
+
+
+def aliased_drivers(def_, lib_pins: dict) -> dict[str, str]:
+    """`{top-level pin: the instance output that drives its net}` for every
+    DEF top-level pin named differently from its net -- the aliased timed
+    nets. The direction comes from the Liberty, so the driver is identified
+    the way `spef_audit`'s proof identifies it, and the set is the DEF's
+    own: never a sample a tool capped."""
+    out = {}
+    for pin, net in sorted(def_.pins.items()):
+        if pin == net:
+            continue
+        outputs = [
+            f"{inst}/{p}" for inst, p in def_.nets[net]
+            if inst != "PIN" and lib_pins[def_.components[inst]].get(p, "").startswith("output")
+        ]
+        if len(outputs) != 1:
+            raise ProbeError(f"aliased net {net} (pin {pin}) has {len(outputs)} output drivers: {outputs}")
+        out[pin] = outputs[0]
+    if not out:
+        raise ProbeError("the DEF has no top-level pin named differently from its net")
+    return out
 
 
 def script(spef: str, drivers: list[str]) -> str:
@@ -204,25 +242,35 @@ def main() -> int:
     if not audit_path.is_file():
         print(f"ERROR: no SPEF receipt {audit_path}", file=sys.stderr)
         return 1
-    audit = json.loads(audit_path.read_text())
-    if audit.get("verdict") != "ACCEPTED":
-        print(f"ERROR: receipt {args.receipt} is {audit.get('verdict')}, not ACCEPTED", file=sys.stderr)
+    receipt = json.loads(audit_path.read_text())
+    if receipt.get("verdict") != "ACCEPTED":
+        print(f"ERROR: receipt {args.receipt} is {receipt.get('verdict')}, not ACCEPTED", file=sys.stderr)
         return 1
-    spef = audit["extraction"]["spef"]
-    inputs = audit["inputs_sha256"]
+    spef = receipt["extraction"]["spef"]
+    inputs = receipt["inputs_sha256"]
     # The probe must read the geometry the receipt qualified.
     for rel, want in inputs.items():
         got = sha256(REPO_ROOT / rel)
         if got != want:
             print(f"ERROR: {rel} hashes {got}, receipt {args.receipt} read {want}", file=sys.stderr)
             return 1
-    corner = next(c for c in audit["corners"] if c["corner"] == PROBE_CORNER)
+    corner = next(c for c in receipt["corners"] if c["corner"] == PROBE_CORNER)
     ann = corner["spef_annotation"]
     sample = ann.get("partially_unannotated_driver_sample") or []
-    drivers = sample[0::2]
-    if not drivers or len(sample) != 2 * len(drivers):
+    if not sample or len(sample) % 2:
         print(f"ERROR: receipt's partially-unannotated sample is not (driver, pin) pairs: {sample}", file=sys.stderr)
         return 1
+    # The probed nets are the DEF's own aliased nets, drivers identified by
+    # the Liberty -- the whole set, where klt's sample stops at 20 entries.
+    try:
+        def_ = spef_audit.parse_def((REPO_ROOT / ROUTED_DEF).read_text())
+        lib_pins = spef_audit.parse_liberty_pins(
+            liberty_path(pdk, PROBE_CORNER).read_text(), set(def_.components.values()))
+        drivers_by_port = aliased_drivers(def_, lib_pins)
+    except (ProbeError, OSError, ValueError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
+    drivers = list(drivers_by_port.values())
 
     when = _dt.datetime.now(_dt.timezone.utc)
     rid = record_id(REPO_ROOT, when)
@@ -246,15 +294,21 @@ def main() -> int:
         return 1
 
     problems = []
-    want_partial = [[d, [p]] for d, p in zip(sample[0::2], sample[1::2])]
-    if sorted(listing["partially_unannotated_drivers"]) != sorted(want_partial):
-        problems.append("the reader's partially-unannotated listing differs from the receipt's sample")
+    # The receipt's sample is capped; every pair it kept must be in the
+    # reader's own listing, and that listing must name exactly the DEF's
+    # aliased-net drivers -- the cap cut nothing but the tail.
+    listed = {d: pins for d, pins in listing["partially_unannotated_drivers"]}
+    if any(listed.get(d) != [p] for d, p in zip(sample[0::2], sample[1::2])):
+        problems.append("a (driver, pin) pair of the receipt's sample is missing from the reader's listing")
+    if sorted(listed) != sorted(drivers):
+        problems.append(f"the reader's partially-unannotated drivers {sorted(listed)} are not the DEF's {sorted(drivers)}")
     want_unannotated = sorted((ann.get("floating_driver_sample") or []) + (ann.get("unannotated_driver_sample") or []))
     if sorted(listing["unannotated_drivers"]) != want_unannotated:
         problems.append(f"unannotated drivers {listing['unannotated_drivers']} are not the receipt's {want_unannotated}")
-    if sorted(nets[n]["driver"] for n in nets if nets[n]["driver"]) != sorted(drivers):
-        problems.append("the probed nets' drivers are not the receipt's partially-unannotated drivers")
     for net, n in nets.items():
+        port = n["port"]
+        if drivers_by_port.get(port) != n["driver"]:
+            problems.append(f"net {net}: reader driver {n['driver']} at port {port}, DEF {drivers_by_port.get(port)}")
         if not n["wire_capacitance_ff"] or n["wire_capacitance_ff"] <= 0:
             problems.append(f"net {net}: the reader kept no wire capacitance")
 
@@ -268,11 +322,13 @@ def main() -> int:
             "receipt named below. Not a qualification receipt; no gate reads it; cited only as reader",
             "accounting, never as timing evidence -- the timing evidence is the receipt.",
             "Produced by design/sar-logic/flow/spef_reader_probe.py from the committed DEF, Verilog and",
-            "SPEF the receipt read (hashes below, re-checked before the run).",
+            "SPEF the receipt read (hashes below, re-checked before the run). The probed nets are the",
+            "DEF's own aliased nets, every one; klt's sample of the same listing stops at 20 entries.",
         ],
         "receipt": {"record_id": f"{args.receipt}.{LIB_TAG}.sta_postroute_spef",
                     "audit_json": str(audit_path.relative_to(REPO_ROOT)), "audit_sha256": sha256(audit_path),
-                    "spef": spef, "spef_sha256": audit["extraction"]["spef_sha256"]},
+                    "spef": spef, "spef_sha256": receipt["extraction"]["spef_sha256"]},
+        "aliased_nets": {pin: {"net": def_.pins[pin], "driver": drivers_by_port[pin]} for pin in drivers_by_port},
         "inputs_sha256": inputs,
         "liberty_sha256": f"sha256:{corner['liberty_sha256']}",
         "toolchain": {"openroad": next((l for l in transcript.splitlines() if l.startswith("OpenROAD ")), "unknown"),
@@ -285,7 +341,6 @@ def main() -> int:
         "tcl": str(tcl_path.relative_to(REPO_ROOT)),
         "tcl_sha256": sha256(tcl_path),
         "openroad_exit_code": proc.returncode,
-        "openroad_stdout_sha256": hashlib.sha256(transcript.encode()).hexdigest(),
         "openroad_stdout": transcript,
         "problems": problems,
     }

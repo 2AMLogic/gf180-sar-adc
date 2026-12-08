@@ -14,6 +14,7 @@ not the same measurement. No `openroad`, no PDK, no klt:
 from __future__ import annotations
 
 import json
+import sys
 import unittest
 from pathlib import Path
 
@@ -111,6 +112,37 @@ class ScriptIsTheHandWrittenOne(unittest.TestCase):
         self.assertIn("foreach p {u1/Q u2/Q} {", script)
         self.assertIn("read_def layout/adc-top/sar_ctrl/sar_ctrl.def\n", script)
         self.assertIn("create_clock -name clk -period 62.5 [get_ports clk]", script)
+
+
+class ProbedNetsAreTheDefSAliasedNets(unittest.TestCase):
+    """The probe reads every aliased timed net of the committed DEF, drivers
+    identified by the Liberty -- issue #1028's eleven, and whatever a later
+    route makes of them. Needs the PDK Liberty, so it skips without it."""
+
+    def test_the_committed_def_s_aliased_nets_and_their_drivers(self):
+        sys.path.insert(0, str(FLOW))
+        sys.path.insert(0, str(REPO))
+        from flow_env import liberty_path
+        from sim.harness.pdk import PdkNotFound, find_pdk
+        import spef_audit
+
+        try:
+            pdk = find_pdk()
+        except PdkNotFound as exc:
+            self.skipTest(f"gf180mcu PDK Liberty not available: {exc}")
+        def_ = spef_audit.parse_def((REPO / "layout/adc-top/sar_ctrl/sar_ctrl.def").read_text())
+        lib_pins = spef_audit.parse_liberty_pins(
+            liberty_path(pdk, "tt_025C_3v30").read_text(), set(def_.components.values()))
+        drivers = _probe().aliased_drivers(def_, lib_pins)
+        self.assertEqual(list(drivers), ["c0", "c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8", "c9", "drdy"])
+        self.assertEqual(list(drivers.values()), [
+            "_211_/Q", "_212_/Q", "_213_/Q", "_214_/Q", "_215_/Q",
+            "_216_/Q", "_217_/Q", "_218_/Q", "_219_/Q", "_220_/Q", "_245_/Q",
+        ])
+        # A net with two outputs, or none, is refused rather than guessed.
+        probe = _probe()
+        with self.assertRaises(probe.ProbeError):
+            probe.aliased_drivers(def_, {c: {} for c in set(def_.components.values())})
 
 
 if __name__ == "__main__":
