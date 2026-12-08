@@ -51,13 +51,14 @@ STA_REPORTS = REPO_ROOT / "design" / "sar-logic" / "flow" / "sar_ctrl" / "report
 ROUTED_V = REPO_ROOT / "layout" / "adc-top" / "sar_ctrl" / "sar_ctrl.v"
 
 #: The SDF-minting run this driver consumes (`sdf_sar_ctrl.py`'s record):
-#: the clean-tree re-run of #949. Supersedes `20261121-074733-ccac27a2` (both
-#: DIRTY-stamped, first run of an uncommitted driver).
+#: the #1305 re-route's SDFs. Supersedes `20261123-084121-ef8cc306`, whose
+#: SDFs described the 100 um-tap macro.
 STA_SDF_RID = "20261123-084121-ef8cc306"
 
-#: The post-route netlist's qualified hash (receipt `20261104-212437`, #486):
-#: the replay must simulate the netlist that was routed, qualified and LVS'd.
-ROUTED_V_SHA256 = "6d32ab0ed1cd1ccb4b1d2c953060afbe3e5947bf634398661c2a04423023304b"
+#: The post-route netlist's qualified hash (the #1305 re-route's SPEF receipt
+#: `20261208-210641-7c1e260f`, #486): the replay must simulate the netlist
+#: that was routed, qualified and LVS'd.
+ROUTED_V_SHA256 = "acea9f2576b55347b5ab9b2941961a2fd5e391f99c6c095979fccbf70bcd63fa"
 
 OWN_OUTPUT_PREFIXES = ("design/sar-logic/tb/reports/",)
 
