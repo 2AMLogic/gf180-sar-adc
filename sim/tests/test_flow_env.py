@@ -30,6 +30,7 @@ No PDK, no `klt`, no ngspice needed:
 
 from __future__ import annotations
 
+import argparse
 import ast
 import contextlib
 import copy
@@ -80,8 +81,14 @@ DESIGN_POINT_NAMES = (
 #: of the record guard (`PINNED_RECORD_GUARD`). Its `working_tree_dirty` copy
 #: left with issue #1287, so every driver now imports that one.
 DEDUPED_NAMES = ("liberty_path", "working_tree_dirty", "write_record")
+#: Added by issue #754: the re-qualification provenance the flow drivers and
+#: `layout/lvs/run_sar_ctrl_lvs.py` share -- the commit a fleet-minted record
+#: names, its `Executed via` fleet bullets, and the `--supersedes` argument
+#: and record line every re-qualification record carries.
+REQUAL_NAMES = ("source_commit", "fleet_run_lines", "add_supersedes_argument", "supersedes_line")
 ALLOWED_IMPORTS = (
     set(SHARED_NAMES) | set(STA_SHARED_NAMES) | set(DESIGN_POINT_NAMES) | set(DEDUPED_NAMES)
+    | set(REQUAL_NAMES)
 )
 FORBIDDEN_DEFS = set(SHARED_NAMES) | set(DEDUPED_NAMES) | {f"_{name}" for name in SHARED_NAMES}
 #: Issue #801: an underscore-delimited name part that reads as a SHA digest.
@@ -272,6 +279,87 @@ class GitHelperTests(unittest.TestCase):
         )
 
 
+class SourceCommitTests(unittest.TestCase):
+    """Issue #754: the commit a record names is the repo's, not a fleet job's
+    synthetic HEAD; `record_id` embeds that commit's abbreviation."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.repo = TempRepo()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.repo.cleanup()
+
+    def test_on_a_checkout_it_is_head(self):
+        head = flow_env.git(self.repo.path, "rev-parse", "HEAD")
+        self.assertEqual(flow_env.source_commit(self.repo.path), head)
+        self.assertEqual(flow_env.source_commit(self.repo.path, short=True), head[:7])
+
+    def test_under_a_repo_script_job_it_is_the_submitted_commit(self):
+        submitted = "c0ffee0000000000000000000000000000000000"
+        env = {"RS_SYNTHETIC_HEAD": "1", "RS_SOURCE_COMMIT": submitted, "RS_COMMIT": submitted}
+        with mock.patch.dict(os.environ, env):
+            self.assertEqual(flow_env.source_commit(self.repo.path), submitted)
+            self.assertEqual(flow_env.source_commit(self.repo.path, short=True), submitted[:8])
+            rid = flow_env.record_id(
+                self.repo.path, dt.datetime(2026, 12, 8, 3, 0, 0, tzinfo=dt.timezone.utc)
+            )
+        self.assertEqual(rid, "20261208-030000-c0ffee00")
+
+    def test_synthetic_head_without_a_submitted_commit_falls_back_to_head(self):
+        head = flow_env.git(self.repo.path, "rev-parse", "HEAD")
+        with mock.patch.dict(os.environ, {"RS_SYNTHETIC_HEAD": "1", "RS_SOURCE_COMMIT": ""}):
+            self.assertEqual(flow_env.source_commit(self.repo.path), head)
+            self.assertEqual(flow_env.source_commit(self.repo.path, short=True), head[:7])
+
+    def test_degrades_to_empty_without_a_repo(self):
+        with tempfile.TemporaryDirectory() as not_a_repo:
+            self.assertEqual(flow_env.source_commit(Path(not_a_repo)), "")
+            self.assertEqual(flow_env.source_commit(Path(not_a_repo), short=True), "")
+
+
+class SupersedesLineTests(unittest.TestCase):
+    def test_names_the_record_replaced(self):
+        self.assertEqual(
+            flow_env.supersedes_line("20261015-221946-0a0ab20b.mcu7t5v0.pnr"),
+            ["- **Supersedes**: `20261015-221946-0a0ab20b.mcu7t5v0.pnr`"],
+        )
+
+    def test_a_run_that_replaces_nothing_renders_no_line(self):
+        self.assertEqual(flow_env.supersedes_line(""), [])
+
+    def test_the_argument_defaults_to_nothing(self):
+        parser = argparse.ArgumentParser()
+        flow_env.add_supersedes_argument(parser)
+        self.assertEqual(parser.parse_args([]).supersedes, "")
+        self.assertEqual(
+            parser.parse_args(["--supersedes", "rec-1"]).supersedes,
+            "rec-1",
+        )
+
+
+class FleetRunLinesTests(unittest.TestCase):
+    def test_no_job_no_lines(self):
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("EDA_JOB_ID", None)
+            self.assertEqual(flow_env.fleet_run_lines(), [])
+
+    def test_names_the_job_and_the_source_without_a_path(self):
+        env = {
+            "EDA_JOB_ID": "rs-20261208T030000Z-s00",
+            "RS_COMMIT": "c0ffee0000000000000000000000000000000000",
+            "RS_SRC_SHA256": "ab" * 32,
+        }
+        with mock.patch.dict(os.environ, env):
+            lines = flow_env.fleet_run_lines()
+        self.assertEqual(lines[0], "- **Executed via**: Spot batch fleet, `repo-script` job kind (heavy image; no Docker)")
+        self.assertEqual(lines[1], "  - fleet job `rs-20261208T030000Z-s00`")
+        self.assertIn(f"`{'ab' * 32}`", lines[2])
+        self.assertIn("c0ffee0000000000000000000000000000000000", lines[2])
+        self.assertNotIn("/home/", "\n".join(lines))
+
+
 class NoDriverRedefinesTheSharedHelpersTests(unittest.TestCase):
     """The anti-drift check: parse each driver, assert it defines none of the
     shared names and imports them from `flow_env` instead."""
@@ -317,7 +405,7 @@ class NoDriverRedefinesTheSharedHelpersTests(unittest.TestCase):
                 )
 
     def test_flow_env_defines_every_shared_name(self):
-        for name in (*SHARED_NAMES, *STA_SHARED_NAMES, *DEDUPED_NAMES):
+        for name in (*SHARED_NAMES, *STA_SHARED_NAMES, *DEDUPED_NAMES, *REQUAL_NAMES):
             with self.subTest(helper=name):
                 self.assertTrue(callable(getattr(flow_env, name, None)))
 
@@ -1213,7 +1301,7 @@ class RunStaCornerSweepTests(unittest.TestCase):
         out, err = io.StringIO(), io.StringIO()
         with (
             mock.patch.object(flow_env, "CORNERS", corners),
-            mock.patch.object(flow_env, "git", return_value=sha) as self.git_reader,
+            mock.patch.object(flow_env, "source_commit", return_value=sha) as self.git_reader,
             mock.patch.object(flow_env, "klt_version", return_value=self.KLT_V) as self.klt_reader,
             mock.patch.object(flow_env, "working_tree_dirty", return_value=dirty) as self.dirty_reader,
             contextlib.redirect_stdout(out),
@@ -1266,7 +1354,7 @@ class RunStaCornerSweepTests(unittest.TestCase):
                     (self.KLT_V, dirty, sha or "unknown"),
                 )
                 self.assertEqual(self.record.read_text(), self._render_record(**self.rendered))
-                self.git_reader.assert_called_once_with(self.root, "rev-parse", "HEAD")
+                self.git_reader.assert_called_once_with(self.root)
                 self.klt_reader.assert_called_once_with(self.root)
                 self.dirty_reader.assert_called_once_with(self.root, ("own/",))
 
@@ -1484,7 +1572,7 @@ class StaDriversDelegateTheCornerSweepTests(unittest.TestCase):
             mock.patch.object(driver, "find_pdk", return_value=self.PDK),
             mock.patch.object(driver, "record_id", return_value=self.RID),
             mock.patch.object(driver, "run_klt_request", side_effect=fake_request),
-            mock.patch.object(flow_env, "git", return_value=self.SHA),
+            mock.patch.object(flow_env, "source_commit", return_value=self.SHA),
             mock.patch.object(flow_env, "klt_version", return_value=self.KLT_V),
             mock.patch.object(flow_env, "working_tree_dirty", return_value=False),
             contextlib.redirect_stdout(out := io.StringIO()),
@@ -1994,9 +2082,11 @@ class DriversDelegateTheRecordWriteTests(unittest.TestCase):
                 tree = ast.parse((FLOW_DIR / name).read_text(), filename=name)
                 called = {n.func.id for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)}
                 self.assertIn(sweep, called)
-                self.assertFalse(called & {"write_record", "_write_record", "git", "klt_version", "working_tree_dirty"})
+                self.assertFalse(called & {"write_record", "_write_record", "git", "source_commit", "klt_version",
+                                           "working_tree_dirty"})
                 imported = set(self._imports_from_flow_env(name))
-                self.assertFalse(imported & {"write_record", "git", "klt_version", "working_tree_dirty"})
+                self.assertFalse(imported & {"write_record", "git", "source_commit", "klt_version",
+                                             "working_tree_dirty"})
 
     def test_the_sweep_the_driver_holds_is_flow_envs(self):
         driver = load_module("sta_sar_ctrl", FLOW_DIR / "sta_sar_ctrl.py")
@@ -2027,7 +2117,7 @@ class DriversDelegateTheRecordWriteTests(unittest.TestCase):
             out, err = io.StringIO(), io.StringIO()
             with (
                 mock.patch.object(flow_env, "CORNERS", corners),
-                mock.patch.object(flow_env, "git", return_value="c0ffee"),
+                mock.patch.object(flow_env, "source_commit", return_value="c0ffee"),
                 mock.patch.object(flow_env, "klt_version", return_value="9.9.9"),
                 mock.patch.object(flow_env, "working_tree_dirty", return_value=False),
                 mock.patch.object(flow_env, "write_record", wraps=flow_env.write_record) as writer,
@@ -2098,7 +2188,7 @@ class DriversDelegateTheRecordWriteTests(unittest.TestCase):
                 mock.patch.object(driver, "RECORDS_DIR", root / "records"),
                 mock.patch.object(driver, "find_pdk", return_value=pdk),
                 mock.patch.object(driver, "record_id", return_value=rid),
-                mock.patch.object(driver, "git", return_value=sha),
+                mock.patch.object(driver, "source_commit", return_value=sha),
                 mock.patch.object(driver, "prove_all_corners", return_value=result),
                 contextlib.redirect_stdout(out),
                 contextlib.redirect_stderr(err),

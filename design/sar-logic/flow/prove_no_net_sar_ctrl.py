@@ -35,10 +35,13 @@ from flow_env import (  # noqa: E402
     CORNERS,
     LIB_TAG,
     RECORDS_DIR,
-    git,
+    add_supersedes_argument,
+    fleet_run_lines,
     liberty_path,
     record_id,
     sha256,
+    source_commit,
+    supersedes_line,
     write_record,
 )
 from sim.harness.pdk import PdkNotFound, find_pdk  # noqa: E402
@@ -79,7 +82,7 @@ def prove_all_corners(pdk) -> dict:
     }
 
 
-def render(result: dict, rid: str, pdk) -> str:
+def render(result: dict, rid: str, pdk, supersedes: str = "") -> str:
     rows = "\n".join(
         f"| `{c['corner']}` | {c['proof']['outputs_examined']} | `{', '.join(c['proof']['no_net'])}` "
         f"| {sum(1 for s in c['proof']['outputs'].values() if s != 'has_net' and s != 'no_net')} "
@@ -92,10 +95,12 @@ def render(result: dict, rid: str, pdk) -> str:
         if equal
         else "**DIVERGENCE**: the exempt set differs from the expected set at one or more corners (see table)"
     )
+    sup = "".join(f"{line}\n" for line in supersedes_line(supersedes))
+    fleet = "".join(f"{line}\n" for line in fleet_run_lines())
     return f"""# Record {rid}.{LIB_TAG}.no_net_prover
 
 - **Record ID**: {rid}.{LIB_TAG}.no_net_prover
-- **Claim under test**: `spef_audit.prove_no_net_outputs` (DR-0040), run on the
+{sup}- **Claim under test**: `spef_audit.prove_no_net_outputs` (DR-0040), run on the
   committed routed `sar_ctrl` DEF/Verilog, proves exactly {{{', '.join(EXPECTED_NO_NET)}}} to have
   no net, at every one of the five library corners. Issue #548 (part of #486).
 - **Verdict**: {verdict}. Liberty signal pins {'agree' if agree else '**DISAGREE**'} across corners
@@ -105,8 +110,8 @@ def render(result: dict, rid: str, pdk) -> str:
 
 ## Provenance
 
-- **Commit**: `{git(REPO_ROOT, 'rev-parse', 'HEAD') or 'unknown'}`
-- **Inputs (sha256)**:
+- **Commit**: `{source_commit(REPO_ROOT) or 'unknown'}`
+{fleet}- **Inputs (sha256)**:
   - `layout/adc-top/sar_ctrl/sar_ctrl.def`: `{result['inputs']['def_sha256']}`
   - `layout/adc-top/sar_ctrl/sar_ctrl.v`: `{result['inputs']['verilog_sha256']}`
 - **PDK**: variant `{pdk.variant}`, open_pdks `{pdk.version}`, cell library `{CELL_LIBRARY}`
@@ -127,6 +132,7 @@ def render(result: dict, rid: str, pdk) -> str:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--no-record", action="store_true", help="print the record instead of writing it")
+    add_supersedes_argument(ap)
     args = ap.parse_args()
     try:
         pdk = find_pdk()
@@ -135,7 +141,7 @@ def main() -> int:
         return 1
     result = prove_all_corners(pdk)
     rid = record_id(REPO_ROOT, _dt.datetime.now(_dt.timezone.utc))
-    text = render(result, rid, pdk)
+    text = render(result, rid, pdk, supersedes=args.supersedes)
     if args.no_record:
         print(text)
     else:

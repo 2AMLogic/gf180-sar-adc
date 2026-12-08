@@ -64,6 +64,10 @@ Usage
 -----
     python3 layout/lvs/run_sar_ctrl_lvs.py           # run, mint a new record
     python3 layout/lvs/run_sar_ctrl_lvs.py --check   # run + assert, write nothing
+    python3 layout/lvs/run_sar_ctrl_lvs.py --supersedes 20261015-222058-0a0ab20b
+
+`--supersedes` (issue #754) names the record this run replaces; a record
+minted under a Spot `repo-script` job also names that job.
 
 Exit codes: 0 `committed` matched and the controls behaved; 1 tooling problem;
 2 `committed` did not match or a control misbehaved.
@@ -88,6 +92,7 @@ sys.path.insert(0, os.path.join(REPO_ROOT, "design", "sar-logic", "flow"))
 
 import gate_netlist_to_spice as g  # noqa: E402
 import klt_env  # noqa: E402
+from flow_env import add_supersedes_argument, fleet_run_lines, supersedes_line  # noqa: E402
 from klt_env import author_line, timestamp_line, write_record_text  # noqa: E402
 
 MACRO_DIR = "layout/adc-top/sar_ctrl"
@@ -367,13 +372,13 @@ def sha(path: str) -> str:
 
 
 def write_record(
-    res: dict, rec_id: str, wd: str, dirty: bool, issue: str | None = None
+    res: dict, rec_id: str, wd: str, dirty: bool, issue: str | None = None, supersedes: str = ""
 ) -> str:
     ident = klt_env.klt_identity(res["klt"])
     ex, c = res["extract"], res["committed"]
     f = res["golden_facts"]
     pdk_spice_sha = klt_env.sha256(res["pdk_spice"])
-    sha_head = klt_env.git(REPO_ROOT, "rev-parse", "HEAD")
+    sha_head = klt_env.source_commit(REPO_ROOT)
     vdd_nets = [n for n in ex["nets"] if n["name"] == "VDD" and n.get("pin")]
     vss_nets = [n for n in ex["nets"] if n["name"] == "VSS" and n.get("pin")]
     L = []
@@ -383,8 +388,10 @@ def write_record(
              f"`{json.dumps(c['category_counts'])}` (all severity warning when `match`). Transistor-level "
              "compare of the actual GDS, no netlist edits. Signoff status: see \"What this does and does "
              "not establish\".")
+    L += supersedes_line(supersedes)
     L.append(f"- **Repo commit**: `{sha_head}`{' (working tree had uncommitted changes)' if dirty else ''}")
     L.append(f"- **Runner**: `python3 layout/lvs/run_sar_ctrl_lvs.py`")
+    L += fleet_run_lines()
     L.append(f"- **klt**: `{ident.get('klt_version', ident)}` (`klt version`: {json.dumps(ident, sort_keys=True)})")
     L.append(f"- **KLayout**: `{c['environment']['engine_version']}`; engine `{c['engine']}`")
     L.append(f"- **PDK**: `{res['pdk']['variant']}`, {res['pdk']['version']}; deck `gf180mcu` "
@@ -472,13 +479,17 @@ def write_record(
     L.append("- Established: the committed GDS is `" + c["status"] + "` against its transistor-level golden "
              "(" + str(cc["devices"]["matched"]) + " devices, " + str(cc["nets"]["matched"]) + " nets) with "
              "one `VDD` and one `VSS` pin net, and deleting the Metal4 straps from the same GDS is detected.")
-    L.append("- NOT established: signoff LVS. This is a standalone-macro compare against a golden derived "
-             "from the macro's own routed netlist; no LVS citation is added to "
-             "`signoff/gf180-sar-adc.manifest.json` (item 4.digital / 11.digital stay uncited), and the "
-             "analog block's LVS is not substituted.")
-    L.append("- Stale downstream evidence: the STA / SPEF records under "
-             "`design/sar-logic/flow/sar_ctrl/records/` describe the PRE-repair geometry. Re-timing the "
-             "regenerated DEF/GDS is separate work.")
+    L.append("- NOT established: signoff LVS. This is a standalone-macro compare against a golden "
+             "derived from the macro's own routed netlist, and the analog block's LVS is not "
+             "substituted. Which reports each tier item cites is "
+             "`signoff/gf180-sar-adc.manifest.json`'s to say, not this record's.")
+    L.append("- Anonymous net numbering (2AMLogic/klayout-tools#1063): `klt extract`'s `$NNN` labels "
+             "for unlabeled promoted nets are assigned inside KLayout with no cross-platform "
+             "stability guarantee. #1063 was closed by klayout-tools#1072, a documentation-only change "
+             "that records the non-guarantee, so no build -- the one above included -- repairs it. "
+             "`klt lvs` pairs nets and devices by connectivity, never by label, so a label swap moves "
+             "no verdict here; the generated `.spice` hashes above are this run's, not a cross-host "
+             "byte-for-byte contract.")
     L.append("- The comparison is topological plus W/L; it does not check LVS of fill/tap physical-only "
              "cells beyond their extracted well/substrate connectivity, nor rail continuity/IR.")
     L.append("\n## Artifacts\n")
@@ -499,6 +510,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--check", action="store_true", help="run and assert; write nothing")
     klt_env.add_issue_argument(ap)
+    add_supersedes_argument(ap)
     args = ap.parse_args()
     try:
         if args.check:
@@ -511,7 +523,7 @@ def main() -> int:
             dirty = bool(klt_env.git(REPO_ROOT, "status", "--porcelain"))
             res = execute(wd)
             bad = assertions(res)
-            path = write_record(res, rec_id, wd, dirty, args.issue)
+            path = write_record(res, rec_id, wd, dirty, args.issue, supersedes=args.supersedes)
             print(f"wrote {os.path.relpath(path, REPO_ROOT)}")
         for name in ("committed", "gatelevel", "negctrl_supply", "negctrl_supply_gatelevel",
                      "negctrl_wire", "negctrl_width"):

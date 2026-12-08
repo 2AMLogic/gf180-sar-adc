@@ -1,0 +1,22 @@
+[
+  {
+    "name": "lvs",
+    "script": "layout/lvs/run_sar_ctrl_lvs.py",
+    "args": ["--issue", "754", "--supersedes", "20261015-222058-0a0ab20b"]
+  },
+  {
+    "name": "sta_postroute",
+    "script": "design/sar-logic/flow/sta_sar_ctrl_postroute.py",
+    "args": ["--supersedes", "20260915-093934-7ab8971.mcu7t5v0.sta_postroute"]
+  },
+  {
+    "name": "no_net_prover",
+    "script": "design/sar-logic/flow/prove_no_net_sar_ctrl.py",
+    "args": ["--supersedes", "20261016-182101-819b15b3.mcu7t5v0.no_net_prover"]
+  },
+  {
+    "name": "pnr",
+    "script": "design/sar-logic/flow/pnr_sar_ctrl.py",
+    "args": ["--supersedes", "20261015-221946-0a0ab20b.mcu7t5v0.pnr"]
+  }
+]

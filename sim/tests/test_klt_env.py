@@ -52,6 +52,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import datetime
 import hashlib
 import io
 import json
@@ -1097,6 +1098,72 @@ class WriteCaseReportsTests(unittest.TestCase):
                             self.assertEqual(
                                 path.read_bytes(), (committed / path.name).read_bytes()
                             )
+
+
+class SourceCommitTests(unittest.TestCase):
+    """Issue #754: `source_commit` / `fleet_run_lines` are the one
+    implementation `design/sar-logic/flow/flow_env.py` delegates to; a
+    record's commit is the repo's even when HEAD is a fleet job's synthetic
+    commit, and `record_id` embeds that commit's abbreviation."""
+
+    @classmethod
+    def setUpClass(cls):
+        if str(LAYOUT_DIR) not in sys.path:
+            sys.path.insert(0, str(LAYOUT_DIR))
+        cls.mod = load_module("klt_env_source_commit", KLT_ENV)
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.root = Path(cls.tmp.name)
+
+        def git(*args):
+            subprocess.run(["git", "-C", str(cls.root), *args], check=True, capture_output=True)
+
+        git("init", "-q")
+        (cls.root / "a").write_text("a\n")
+        git("add", "a")
+        git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "initial")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def test_on_a_checkout_it_is_head(self):
+        head = self.mod.git(self.root, "rev-parse", "HEAD")
+        self.assertEqual(self.mod.source_commit(self.root), head)
+        self.assertEqual(self.mod.source_commit(self.root, short=True),
+                         self.mod.git(self.root, "rev-parse", "--short", "HEAD"))
+
+    def test_record_id_names_the_submitted_commit_under_a_repo_script_job(self):
+        submitted = "c0ffee0000000000000000000000000000000000"
+        when = datetime.datetime(2026, 12, 8, 3, 0, 0, tzinfo=datetime.timezone.utc)
+        with mock.patch.dict(os.environ, {"RS_SYNTHETIC_HEAD": "1", "RS_SOURCE_COMMIT": submitted}):
+            self.assertEqual(self.mod.source_commit(self.root), submitted)
+            self.assertEqual(self.mod.source_commit(self.root, short=True), "c0ffee00")
+            self.assertEqual(self.mod.record_id(self.root, when), "20261208-030000-c0ffee00")
+
+    def test_synthetic_head_without_a_submitted_commit_reads_head(self):
+        head = self.mod.git(self.root, "rev-parse", "HEAD")
+        with mock.patch.dict(os.environ, {"RS_SYNTHETIC_HEAD": "1", "RS_SOURCE_COMMIT": ""}):
+            self.assertEqual(self.mod.source_commit(self.root), head)
+
+    def test_without_the_synthetic_marker_the_exports_are_ignored(self):
+        """Only the runner's marker turns the exports on: a stray `RS_COMMIT`
+        on a developer checkout cannot rename a record's commit."""
+        head = self.mod.git(self.root, "rev-parse", "HEAD")
+        with mock.patch.dict(os.environ, {"RS_SYNTHETIC_HEAD": "0", "RS_SOURCE_COMMIT": "c0ffee"}):
+            self.assertEqual(self.mod.source_commit(self.root), head)
+
+    def test_fleet_lines_need_a_job_and_name_no_path(self):
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("EDA_JOB_ID", None)
+            self.assertEqual(self.mod.fleet_run_lines(), [])
+        env = {"EDA_JOB_ID": "rs-20261208T030000Z-s00", "RS_COMMIT": "c0ffee", "RS_SRC_SHA256": "ab" * 32}
+        with mock.patch.dict(os.environ, env):
+            lines = self.mod.fleet_run_lines()
+        self.assertEqual(len(lines), 3)
+        self.assertIn("`rs-20261208T030000Z-s00`", lines[1])
+        self.assertIn(f"`{'ab' * 32}`", lines[2])
+        self.assertIn("`c0ffee`", lines[2])
+        self.assertNotIn("/", "\n".join(lines))
 
 
 class RequireKltTests(unittest.TestCase):

@@ -162,7 +162,9 @@ from flow_env import (  # noqa: E402
     REPORTS_DIR,
     CornerResult as _BaseCornerResult,
     StaError,
+    add_supersedes_argument,
     corner_timing_ok,
+    fleet_run_lines,
     fmt_slack,
     git,
     klt_version,
@@ -170,6 +172,7 @@ from flow_env import (  # noqa: E402
     run_klt_request,
     run_sta_corner_sweep,
     sta_request,
+    supersedes_line,
     verdict_table,
     working_tree_dirty,
     # `run_multicorner_mode`'s `write_record: bool` parameter shadows the bare name inside it.
@@ -236,6 +239,7 @@ def render_record(
     results: list[CornerResult],
     dirty: bool,
     sha: str,
+    supersedes: str = "",
 ) -> str:
     named = [r for r in results if r.corner in ("tt_025C_3v30", "ss_125C_3v00", "ff_n40C_3v60")]
     setup_fail = [r for r in results if not r.setup_pass]
@@ -244,11 +248,24 @@ def render_record(
     worst_setup = min(results, key=lambda r: r.setup_slack_ns)
     worst_hold = min(results, key=lambda r: r.hold_slack_ns)
     fmax_worst = min(r.fmax_mhz for r in results)
+    sup = (
+        f"- **Supersedes**: `{supersedes}`"
+        if supersedes
+        else "- **Supersedes**: `20260914-235615-7022eab.mcu7t5v0.sta` (a post-route,\n"
+        "  routed-DEF re-run of that record's own claim -- DR-0003 timing closure\n"
+        "  for `sar_ctrl_a` -- now that #279 has produced the routed DEF that record\n"
+        "  itself explains was unavailable at the time it was written; see\n"
+        '  "Relationship to the pre-route record" above for the delta. Per\n'
+        "  `sim/README.md`'s append-only rule, that record is left exactly as\n"
+        "  originally written, not edited.)"
+    )
+    fleet = "".join(f"{line}\n" for line in fleet_run_lines())
 
     return f"""\
 # Record {rid} ({LIB_TAG})
 
 - **Record ID**: {rid}.{LIB_TAG}.sta_postroute
+{sup}
 - **Claim**: The `sar_ctrl_a` gate-level netlist, as routed by #274/#279
   (`layout/adc-top/sar_ctrl/sar_ctrl.def`, DRC clean, 0 route/antenna
   violations), meets DR-0003's 62.5 ns bit-cycle clock period
@@ -317,7 +334,7 @@ convention and is not edited or deleted.
 - **Tool versions**:
   - `klt`: `{klt_v}`
   - gf180mcu PDK: variant `{pdk.variant}`, open_pdks `{pdk.version}` (via {pdk.discovery})
-- **Constraints applied**: `create_clock -period {CLOCK_PERIOD_NS:.4f}` on port
+{fleet}- **Constraints applied**: `create_clock -period {CLOCK_PERIOD_NS:.4f}` on port
   `{CLOCK_PORT}` (DR-0003: 16 MHz external clock, M = 16 at 1 MS/s), inline JSON
   `constraints` field in each per-corner request below (`klt sta` does not
   parse a raw `.sdc` file -- see `sta_sar_ctrl.py`'s "SDC is documentation,
@@ -334,13 +351,6 @@ convention and is not edited or deleted.
   - Per-corner `klt sta` requests/responses:
     `design/sar-logic/flow/sar_ctrl/reports/{rid}.{LIB_TAG}.sta_{TARGET}_<corner>.sta_request.json` / `.sta_response.json`
 - **Timestamp / author**: {when.strftime("%Y-%m-%d %H:%M:%S UTC")}, `design/sar-logic/flow/sta_sar_ctrl_postroute.py` (agent-run)
-- **Supersedes**: `20260914-235615-7022eab.mcu7t5v0.sta` (a post-route,
-  routed-DEF re-run of that record's own claim -- DR-0003 timing closure
-  for `sar_ctrl_a` -- now that #279 has produced the routed DEF that record
-  itself explains was unavailable at the time it was written; see
-  "Relationship to the pre-route record" above for the delta. Per
-  `sim/README.md`'s append-only rule, that record is left exactly as
-  originally written, not edited.)
 """
 
 
@@ -441,6 +451,7 @@ def main() -> int:
         action="store_true",
         help="one `pdk.corners` klt sta request over all five corners (issue #642, manifest 5.digital)",
     )
+    add_supersedes_argument(parser)
     args = parser.parse_args()
 
     try:
@@ -478,7 +489,7 @@ def main() -> int:
             REPORTS_DIR / f"{rid}.{LIB_TAG}.sta_{TARGET}_{corner}.sta_request.json",
             REPORTS_DIR / f"{rid}.{LIB_TAG}.sta_{TARGET}_{corner}.sta_response.json",
         ),
-        render_record=functools.partial(render_record, rid=rid, when=when, pdk=pdk),
+        render_record=functools.partial(render_record, rid=rid, when=when, pdk=pdk, supersedes=args.supersedes),
         record_path=None if args.no_record else RECORDS_DIR / f"{rid}.{LIB_TAG}.sta_{TARGET}.md",
         pass_message="All corners: setup and hold met (post-route, no extracted SPEF -- see evidence record's Known Limitations).",
     )

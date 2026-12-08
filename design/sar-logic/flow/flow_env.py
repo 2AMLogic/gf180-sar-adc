@@ -36,6 +36,7 @@ effects, so `python3 -m compileall design` (this repo's CI) covers it without
 
 from __future__ import annotations
 
+import argparse
 import datetime as _dt
 import json
 import os
@@ -148,6 +149,43 @@ def record_id(repo_root: Path, when: _dt.datetime) -> str:
     under a single record ID) stamps them all with the same instant.
     """
     return klt_env.record_id(repo_root, when)
+
+
+def source_commit(repo_root: Path, *, short: bool = False) -> str:
+    """The commit a record names as its source (`klt_env.source_commit`).
+
+    `git rev-parse HEAD` on a checkout; under a Spot `repo-script` job, whose
+    HEAD is a synthetic commit, the submitted commit the runner exports.
+    """
+    return klt_env.source_commit(repo_root, short=short)
+
+
+def fleet_run_lines() -> list[str]:
+    """The `Executed via` bullets of a record minted on the fleet, else ``[]``."""
+    return klt_env.fleet_run_lines()
+
+
+# --- `--supersedes` (issue #754) ---------------------------------------------
+# A re-qualification record names the record it replaces, as `sim/`'s harness
+# records do (`sim/harness/report.py`'s `Supersedes` field); the flow drivers
+# had no such field, so a re-run could only stand beside its predecessor and
+# leave the chain to be inferred from dates. One argument and one line, shared
+# by every driver that mints one, so the spelling cannot drift between them.
+
+
+def add_supersedes_argument(parser: argparse.ArgumentParser) -> None:
+    """`--supersedes <record-id>`: the record this run replaces (optional)."""
+    parser.add_argument(
+        "--supersedes",
+        default="",
+        metavar="RECORD-ID",
+        help="id of the record this run replaces (issue #754); written as the record's Supersedes line",
+    )
+
+
+def supersedes_line(supersedes: str) -> list[str]:
+    """`- **Supersedes**: `<id>``, or `[]` when the run replaces nothing."""
+    return [f"- **Supersedes**: `{supersedes}`"] if supersedes else []
 
 
 def write_record(
@@ -471,9 +509,9 @@ def run_sta_corner_sweep(
     happened; the response JSON already written stays.
 
     `record_path` `None` is ``--no-record``. Otherwise, once every corner has
-    run, the provenance is read here -- ``git rev-parse HEAD`` (``"unknown"``
-    when that fails), `working_tree_dirty(repo_root, own_prefixes)` and
-    ``klt_version(repo_root)`` -- and the record is the text
+    run, the provenance is read here -- ``source_commit(repo_root)``
+    (``"unknown"`` when that fails), `working_tree_dirty(repo_root,
+    own_prefixes)` and `klt_version(repo_root)` -- and the record is the text
     ``render_record(results=, klt_v=, dirty=, sha=)`` returns, written
     through :func:`write_record`: an existing record is refused with its
     ``ERROR:`` line and exit 1, as every driver reported it. The record is
@@ -512,7 +550,7 @@ def run_sta_corner_sweep(
         )
 
     if record_path is not None:
-        sha = git(repo_root, "rev-parse", "HEAD") or "unknown"
+        sha = source_commit(repo_root) or "unknown"
         dirty = working_tree_dirty(repo_root, own_prefixes)
         try:
             write_record(
