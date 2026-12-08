@@ -86,14 +86,21 @@ On reinstall (`install.sh --confirm-reinstall`, `loom update`, a direct
 `loom-daemon init --force`), Loom cleans each managed `.loom/` directory —
 `roles/`, `scripts/`, `hooks/`, `docs/`, `runtimes/`, `bin/` — before copying
 the new version in. A file already sitting in one of those directories is
-**deleted only when Loom can attribute it to itself**:
+**deleted only when Loom can attribute it to itself**. The rows are checked in
+order and the first match decides:
 
 | Evidence | Outcome |
 |---|---|
-| The current `defaults/` tree ships a file at that path | **Removed**, then immediately re-copied (net effect: refreshed) |
-| The path is pinned in `.loom/resync-ignore` | **Preserved** — declared repo-owned |
+| The current `defaults/` tree ships a file at that path | **Removed**, then immediately re-copied (net effect: refreshed) — whether or not the path is pinned |
+| The path is pinned in `.loom/resync-ignore` | **Preserved** — declared repo-owned. Reached only when the current `defaults/` does not ship the path |
 | The path is listed in `.loom/install-metadata.json`'s `installed_files` | **Removed** — Loom installed it, so Loom may retire it |
 | None of the above | **Preserved** and reported as unmanaged |
+
+Reinstall refreshes shipped payload files even when they are pinned. This
+includes payload files directly under `.loom/`. Under *Warning: pinned but
+shipped*, `loom-daemon init` lists each pinned path whose installed bytes
+differed from the replacement. `uninstall-loom.sh` leaves pinned files in place
+and reports which shipped payload files a subsequent reinstall will refresh.
 
 The last row is the important one: **no evidence means no deletion.** A stale
 Loom file that survives is cosmetic drift, and the manifest-driven sweeps in
@@ -122,13 +129,15 @@ only evidence: see [`daemon-reference.md`](daemon-reference.md)
 directories, *including* files the manifest never recorded". That request is
 honored — with two exceptions:
 
-- a path pinned in `.loom/resync-ignore` is never removed (the declaration is
-  the opt-out), and
+- a path pinned in `.loom/resync-ignore` is never removed by the uninstall
+  itself (the declaration is the opt-out), and
 - inside `.loom/hooks/`, a file the current `defaults/` does not ship is
   preserved even without a pin. Hook scripts can never appear in
   `installed_files` (#4262), so "unrecognized" there carries no information.
 
-Everything preserved is named in the output, same as above.
+Everything preserved is named in the output, same as above. A pinned path the
+current `defaults/` ships is named as refreshed by the reinstall that follows
+instead, never as preserved.
 
 ## Declaring a file repo-owned
 
@@ -146,7 +155,9 @@ same semantics `resync-installed.sh` already uses.
 This is the same file that pins a customization against being *overwritten* by
 `./.loom/scripts/resync-installed.sh`; it now also pins it against being
 *deleted* by the installer's clean sweep. One list, one meaning: **this path is
-the repo's, not Loom's.**
+the repo's, not Loom's.** For a path the current `defaults/` ships that meaning
+stops at the resync: a reinstall refreshes the file over the pin (see
+["The rule"](#the-rule)).
 
 Since #7995 a `PreToolUse` guard reads this list too. In a repo that is not
 Loom's own source tree, an agent writing to an **unpinned** path under
@@ -212,10 +223,11 @@ and the exact `git -C <loom-clone> diff <base> <upstream> -- <path>` to review.
   over-broad `installed_files` manifest that wrongly claims Loom wrote it.
 - **A file Loom *does* ship**, customized in place (e.g. your own edit of
   `hooks/guard-destructive.sh`), cannot be protected from the installer by a
-  pin — the reinstall re-copies the shipped version over it by design. Pinning
-  it does stop `resync-installed.sh` from overwriting it between installs. If
-  you need a durable fork, give it a name Loom does not ship and wire that name
-  up instead.
+  pin — the reinstall re-copies the shipped version over it by design, and
+  names the path in its output when your copy differed from the shipped one.
+  Pinning it does stop `resync-installed.sh` from overwriting it between
+  installs. If you need a durable fork, give it a name Loom does not ship and
+  wire that name up instead.
 
 ## Before you hand-edit an installed file, stop
 

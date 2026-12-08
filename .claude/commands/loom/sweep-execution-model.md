@@ -345,6 +345,16 @@ Constraints that keep the exception from becoming an unbounded loop:
 
 **Champion-side counterpart (issue #4574).** Champion's Capped-PR Recovery Pass (`champion-pr-merge.md` → "Capped-PR Recovery Pass") reconsiders a blocked PR — open PRs carrying `loom:blocked` + `loom:changes-requested` — and may grant a further bounded Doctor→Judge cycle by removing `loom:blocked`. It applies **this same forward-progress test** at a different decision point: periodically, post-mortem, with the PR's complete rejection history rather than the dying sweep's local context. The two cannot double-grant (a PR reaches `loom:blocked` only after the in-sweep exception was consumed or inapplicable) and **neither imposes a numeric cap on the other** — the in-sweep exception stays single-use per PR; Champion's repeat grants are bounded by re-applying the forward-progress test each round, not by a shared counter.
 
+#### The multi-reviewer thrash bound (daemon-held PRs, issue #17167)
+
+The cap above is counted by this sweep run. A Champion-held PR is often not driven by a sweep at all: the ratification hold routes an ee-key rejection to Doctor (#16715), the daemon's step engine draws Doctor and Judge in turn, and the ratification lane reviews every head — none of which counts rounds, so on one ratification PR (#17167) three reviewers each raising one new finding per head kept Doctor pushing heads — 15 in two days — with no cap park. The daemon closes that gap with the **thrash bound** (`rework.reviewThrashHeads`, default 5; `defaults/docs/hyperparameters.md`):
+
+- **Rule.** A PR whose last N *reviewed* heads each drew a blocking verdict — the Judge's, the independent second review's (#16709) or a ratification key's, read from the verdict markers they already post — is stopped: the step engine and the role runner draw no Doctor for it, and a repaired approval is not routed back to Judge. A head every reviewer approved ends the streak; a head nobody has reviewed yet counts neither way.
+- **Park.** The step gather posts the Doctor-cycle-cap record — a trusted comment opening with `<!-- loom:doctor-cycle-cap -->` and carrying a per-reviewer, per-head table — so the PR is parked as the cap above parks one: `loom:blocked` stays, and Champion's Capped-PR Recovery Pass routes it to the operator inbox once. It never grants a cycle on a held PR; a person reviews it, closes it, or releases the hold.
+- **What it does not change.** This sweep's counting above is untouched on the PRs it drives. The bound is not reset by the fresh hold notice a new head gets: a blocking verdict on that head parks the PR again, and only a reviewed head that draws no blocking verdict lifts it.
+
+Each record is one `review_thrash.park` span and one `review_thrash.head` span per head of the streak (`defaults/docs/telemetry-schema.md`), so the thrash is measurable: how many heads, and which reviewer blocked each.
+
 ### Model-cost experiment mode (`sweep.modelExperiment` / `LOOM_MODEL_EXPERIMENT`, issue #3725)
 
 > **Fallback note (issue #4809).** For a **daemon-dispatched** sweep (the

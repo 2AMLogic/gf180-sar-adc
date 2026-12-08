@@ -45,6 +45,7 @@ Full policy: `.loom/docs/gh-cached.md`.
 - [Creating Removal Proposals - Full Templates](#creating-removal-proposals---full-templates)
 - [Example Analysis Session](#example-analysis-session)
 - [Commands Reference](#commands-reference)
+- [Backlog-Pruning Mode](#backlog-pruning-mode)
 <!-- toc:end -->
 
 ## ⚠️ `--body @path` Does NOT Expand — It Posts the Literal String
@@ -1133,3 +1134,119 @@ EOF
 # Check existing hermit suggestions (loom:frozen counts: dedup)
 "$GH_READ" issue list --label="loom:hermit" --state=open
 ```
+
+---
+
+## Backlog-Pruning Mode
+
+When a repository's open non-PR issue backlog grows large, filing more `loom:hermit` code-bloat issues adds to the tail instead of shrinking it. On an autonomous pass (when no explicit operator direction names a specific code area), Hermit runs `./.loom/scripts/hermit-backlog-candidates.sh` before starting code-simplification analysis.
+
+### Configuration
+
+Resolved via `loom-daemon config get` (falling back to `.loom/scripts/lib/config-resolver.sh` and defaults when `loom-daemon` is unavailable):
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `hermit.backlogPrune.threshold` | `100` | Open non-PR issue count at or above which Backlog-Pruning Mode activates. Set to `0` to disable. |
+| `hermit.backlogPrune.maxPerPass` | `5` | Maximum number of issues Hermit may mark or close in a single pass. |
+| `hermit.backlogPrune.mode` | `"propose"` | `"propose"` (default, conservative): posts a single `<!-- loom:hermit-prune-candidate -->` comment per selected candidate, never mutating labels or closing. `"close"` (explicit opt-in): runs a fresh live recheck and closes eligible issues with a rationale comment. Any unrecognized value fails closed to `"propose"`. |
+
+### Step 1: Run the Deterministic Gate
+
+```bash
+CANDIDATES_JSON=""
+rc=0
+CANDIDATES_JSON="$(./.loom/scripts/hermit-backlog-candidates.sh)" || rc=$?
+case "$rc" in
+  0) ;; # Backlog-Pruning Mode active — do NOT file new loom:hermit code-bloat issues this pass
+  1) ;; # Disabled or below threshold — proceed with normal code-simplification pass
+  *) ;; # Fail-closed error (e.g. open-PR fetch failed) — report diagnostic and stop without pruning
+esac
+```
+
+On exit `0`, the JSON payload includes `open_count`, `protected_count`, `eligible_count`, `threshold`, `mode`, `max_per_pass`, and `candidates` sorted oldest-`updated_at` first. The helper deterministically excludes:
+
+- Any issue carrying a protected label: `loom:building`, `loom:important`, `loom:very-important`, `loom:epic`, `loom:epic-phase`, `loom:frozen`, `loom:operator`, `loom:evaluating`, `loom:curating`, `loom:blocked` (plus retired alias `loom:operator-only`, kept defensively in the script for unmigrated consumer repos).
+- Any issue referenced by an open PR (`Closes`/`Fixes`/`Resolves #N` in PR title/body, `feature/issue-N` head branch, or linked PR references). If open PRs cannot be fetched, the helper fails closed with exit `2`.
+- Any issue cited as `Blocked by #N`, `Depends on #N`, or `Requires #N` in the body of a protected open issue.
+
+### Step 2: Select Up to `max_per_pass` Lowest-Value Candidates
+
+Review the oldest-updated `candidates` against active epics, roadmap items, and recent merged PRs. Select at most `max_per_pass` issues with concrete, verifiable pruning evidence:
+
+- **Superseded**: replaced by an active rewrite or retirement epic (cite the superseding issue/PR).
+- **Already delivered**: underlying work landed and only a stale manual checklist remains (cite the landing PR/commit).
+- **Duplicate / redundant tracker**: tracked identically by another open issue (cite the surviving issue).
+- **Stale low-ROI speculation**: old exploratory/edge-case item with no active consumer, dependent epic, or priority signal.
+
+Skip any issue whose status is ambiguous or has recent active human discussion. Acting on fewer than `max_per_pass` (including zero) is a valid pass.
+
+### Step 3a: Default `"propose"` Mode (Idempotent Comment Only)
+
+In `"propose"` mode, **never mutate labels and never close issues**. Before posting on candidate `<N>`, check for an existing marker so repeat passes never double-comment:
+
+```bash
+if gh api --paginate "repos/{owner}/{repo}/issues/${N}/comments" \
+  | jq -s 'map(if type == "array" then . else [.] end) | add // []' \
+  | jq -e 'any(.[]; (.body // "") | contains("<!-- loom:hermit-prune-candidate -->"))' >/dev/null; then
+  echo "Skipping #${N}: already marked as a prune candidate"
+  continue
+fi
+```
+
+Post one structured comment using `./.loom/scripts/post-comment.sh` (never `--body @path`):
+
+````bash
+./.loom/scripts/post-comment.sh "$N" --body "$(cat <<'EOF'
+<!-- loom:hermit-prune-candidate -->
+## Hermit Backlog-Pruning Candidate
+
+Open non-PR issue count has reached the repository backlog-pruning threshold. Based on current epics and repository state, this issue looks like a candidate to close:
+
+- **Category**: [Superseded | Already delivered | Duplicate/redundant | Stale low-ROI]
+- **Evidence**: [Cite superseding epic, landed PR/commit, duplicate issue, or inactivity context]
+- **Suggested close reason**: `not planned` (or `completed` if already delivered)
+
+No labels or issue state were changed (`hermit.backlogPrune.mode = "propose"`). Close if agreed, or apply a protection label (such as `loom:frozen` or `loom:important`) to keep it out of future pruning passes.
+EOF
+)"
+````
+
+### Step 3b: Opt-in `"close"` Mode (Live Pre-Close Recheck Required)
+
+Only when the helper's `mode` field is `"close"` (explicit repository opt-in), perform a **fresh live recheck** immediately before closing each selected issue `<N>`:
+
+1. **Re-verify live state and labels via REST**:
+   ```bash
+   LIVE="$(gh api "repos/{owner}/{repo}/issues/${N}")" || continue
+   jq -e '
+     .state == "open"
+     and .pull_request == null
+     and ([(.labels // [])[].name]
+          | any(. == "loom:building" or . == "loom:important" or . == "loom:very-important"
+             or . == "loom:epic" or . == "loom:epic-phase" or . == "loom:frozen"
+             or . == "loom:operator" or . == "loom:operator-only"
+             or . == "loom:evaluating" or . == "loom:curating" or . == "loom:blocked")
+          | not)
+   ' <<<"$LIVE" >/dev/null || continue
+   ```
+2. **Re-verify no open PR was opened since discovery** (fail closed — proceed ONLY on exit `1` from `check-open-pr`; exit `0` = open PR, any other exit = probe failed, skip):
+   ```bash
+   pr_rc=0
+   loom-daemon forge check-open-pr "$N" >/dev/null 2>&1 || pr_rc=$?
+   [[ "$pr_rc" -eq 1 ]] || continue
+   ```
+3. **Post rationale comment and close with explicit reason**:
+   ```bash
+   ./.loom/scripts/post-comment.sh "$N" --body "$(cat <<'EOF'
+   <!-- loom:hermit-prune-candidate -->
+   ## Closed by Hermit Backlog-Pruning Mode
+
+   - **Category**: [Superseded | Already delivered | Duplicate/redundant | Stale low-ROI]
+   - **Evidence**: [Cite superseding epic, landed PR/commit, or duplicate issue]
+
+   Reopen (and optionally add `loom:frozen` or `loom:important`) if this work is still needed.
+   EOF
+   )"
+   gh issue close "$N" --reason "not planned"   # or --reason "completed" if already delivered
+   ```

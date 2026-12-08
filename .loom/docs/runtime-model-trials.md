@@ -504,6 +504,53 @@ back to when the launch record names no usable model. `api-keys unblock` takes
 the same flag: with it, only that class's mark is cleared; without it, every
 mark for the account is.
 
+*Fleet-wide marks (#16597).* A mark lives on the host that wrote it, so every
+other host used to learn of a spent shared key for itself, one failed launch
+at a time. On a host in fleet mode (`fleetDispatch.enabled`, see
+[`daemon-reference.md`](daemon-reference.md)) the **shared machine-level pool**
+publishes each automatic mark to the fleet-dispatch captain as it is written —
+by the log ingest, the in-run watcher or the egress proxy — and every
+selection reads the captain's observations back before it lists the pool, so
+the next host skips the key without waiting for a heartbeat. Only the
+provider, account label, model class, mark kind, reset and the instant the
+provider's answer was seen travel: never a reason, a response body or key
+material. A per-repo pool's marks are that repo's own and never leave the
+host, and an account of the same name in one is a different key.
+
+Three rules, each the local pool's own. A fleet failure holds as a mark would
+— an account-wide one for every class, a class-scoped one for its class —
+until its reset. The egress proxy uses the model in the generation request
+to scope the provider's answer. Metadata and token-count responses leave
+generation marks alone. When the provider admits a generation request on a
+marked key, the proxy clears the matching older automatic marks on its host.
+It also publishes one recovery per applicable scope when the hold came from
+another host. Every host that reads it drops its own matching older marks.
+The proxy weighs the admission after forwarding the response, so a slow
+captain never delays the harness's first byte, and it weighs it whether or not
+the client is still connected — so a recovery is still reported on the
+launch's final request. A later refusal on the
+same launch can hold the key again. A stale launch log re-read after a release
+cannot bring its mark back, and delayed evidence cannot move the timestamp of
+a newer refusal backward.
+Manual holds (`mark-bad`), disabled accounts and the per-host concurrency cap
+are the host's own — the fleet neither releases nor outranks them. `unblock`
+on the host that marked lets that host launch again ahead of its own older
+observation; elsewhere a fleet hold clears at its reset or once a request on
+the key succeeds, and the selection's diagnostic names the host to unblock it
+on.
+
+The exchange fails open to the local rules. A publication that fails leaves
+the mark in force on its host. A read that is unavailable, malformed, times
+out or reaches a captain from before the exchange adds no holds, and the
+selection goes by this host's own marks exactly as before. The read is taken
+before the concurrency cap's lock, so a slow captain delays only the
+selection that asks it. Releases are recorded in
+`<provider>/.released_accounts.json`: a file that cannot be read frees
+nothing, and no writer replaces a damaged one. An unproxied launch publishes
+no recovery, since nothing watches its requests; `list` and `health` describe
+the host's own pool, so a fleet hold shows only in the selection's exit-78
+diagnostic, as `held by a fleet observation from <host>`.
+
 **Concurrency.** `loom-daemon api-keys limit <provider> <name>
 --max-concurrent <N>` (or `--unlimited` to clear it; `api-keys add` accepts
 `--max-concurrent` too) declares a provider-side concurrent-request ceiling

@@ -244,13 +244,25 @@ log_info() { echo -e "${BLUE}[$(date -u '+%Y-%m-%dT%H:%M:%SZ')]${NC} $*" >&2; }
 log_warn() { echo -e "${YELLOW}[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] WARN${NC} $*" >&2; }
 log_error() { echo -e "${RED}[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] ERROR${NC} $*" >&2; }
 
+_script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# The project-root resolver (lib/repo-root.sh, #16397), for _resolve_workspace's
+# fallback below. Best-effort: with the lib absent that fallback is the cwd.
+if [[ -f "${_script_dir}/lib/repo-root.sh" ]]; then
+    # shellcheck source=lib/repo-root.sh
+    source "${_script_dir}/lib/repo-root.sh" 2>/dev/null || true
+fi
+
 # --- Repo root resolution (handles worktrees) ---
 # If LOOM_WORKSPACE is set, trust it. Otherwise:
 #   1. Try `git rev-parse --git-common-dir` to find the canonical .git dir
 #      (works inside main checkouts and worktrees alike).
 #   2. The parent of `.git` (or of the common dir if it's not literally .git)
 #      is the canonical repo root.
-#   3. Fallback: walk up from the script's directory.
+#   3. Fallback (not a git checkout): the project root from lib/repo-root.sh —
+#      $LOOM_PROJECT_ROOT, else the cwd's git root — and failing that the cwd.
+#      Never this script's own location: in a linked install .loom/scripts is
+#      a symlink into the Loom payload, which would then be dispatched as the
+#      workspace (#16420).
 _resolve_workspace() {
     if [[ -n "${LOOM_WORKSPACE:-}" ]]; then
         printf '%s\n' "$LOOM_WORKSPACE"
@@ -271,13 +283,10 @@ _resolve_workspace() {
         return
     fi
 
-    # Fallback: relative to this script
-    cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd
+    _find_repo_root 2>/dev/null || echo "$PWD"
 }
 
 WORKSPACE="$(_resolve_workspace)"
-
-_script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # --- Sweep/role-runner spawn scheduling priority (issue #4233) ---
 #
@@ -851,6 +860,14 @@ _prepare_ephemeral() {
     if [[ -z "${GH_TOKEN:-}${GITHUB_TOKEN:-}" && -n "${HOME:-}" && -d "${HOME}/.config/gh" ]]; then
         _containment_mounts+=(-v "${HOME}/.config/gh:${HOME}/.config/gh:ro")
     fi
+    # Gateway read profiles (#17271): bind read-only when present on the host
+    # (and a real directory shaped `…/.loom/gh-config-gateway`) so in-container
+    # `gh` and `loom-daemon forge` reads route through `github-read` even when
+    # the daemon root sits outside $WORKSPACE.
+    if [[ -n "${LOOM_GH_GATEWAY_DIR:-}" && -d "${LOOM_GH_GATEWAY_DIR}" && ! -L "${LOOM_GH_GATEWAY_DIR}" \
+        && "${LOOM_GH_GATEWAY_DIR}" == */.loom/gh-config-gateway ]]; then
+        _containment_mounts+=(-v "${LOOM_GH_GATEWAY_DIR}:${LOOM_GH_GATEWAY_DIR}:ro")
+    fi
     # The agent `gh` front's ledger sink (#10607), read-write, so a contained
     # worker's forge-call rows reach the daemon. Best-effort: no daemon, or one
     # without the verb, mounts nothing.
@@ -1008,6 +1025,20 @@ fi
 # `loom-daemon` on PATH -> build-output-relative candidates under $WORKSPACE.
 # shellcheck source=lib/locate-daemon-bin.sh
 source "${_script_dir}/lib/locate-daemon-bin.sh"
+
+# Prepend the agent `gh` front shim inside containerized Claude runs (#17271)
+# when not already on PATH (seats already get it from `session-exec worker`,
+# ephemeral containment runs re-enter here without passing through worker_spawn).
+# requires-daemon: gh-shim optional   `gh-shim path`; an older binary prints usage and PATH is left untouched.
+if [[ "${LOOM_SPAWN_CONTAINERIZED:-}" == "1" && "${LOOM_GH_SHIM:-1}" != "0" ]]; then
+    _gh_shim_bin="$(loom_locate_daemon_bin "$WORKSPACE" 2>/dev/null || true)"
+    if [[ -n "$_gh_shim_bin" ]]; then
+        _gh_shim_dir="$("$_gh_shim_bin" gh-shim path 2>/dev/null || true)"
+        if [[ -n "$_gh_shim_dir" && -d "$_gh_shim_dir" && ":${PATH}:" != *":${_gh_shim_dir}:"* ]]; then
+            export PATH="${_gh_shim_dir}:${PATH}"
+        fi
+    fi
+fi
 
 # --- Daemon self-claim marker visibility (Issue #3823, observability #3967) ---
 # `loom-daemon`'s `SweepRegistry::spawn_child` exports

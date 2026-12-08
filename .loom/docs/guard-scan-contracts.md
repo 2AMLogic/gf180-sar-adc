@@ -167,8 +167,9 @@ the ones a future change is most likely to get wrong:
 - **`COMMAND_ASK_SCAN` is `deny-safe`, not `ask-only`.** The prose reservation
   #7755 quotes (*"explicitly reserved for the ASK/DDL tier only"*) describes the
   copy as it was **before** #6252/#5216/#6519. Those changes deliberately
-  promoted it: `mask_comment()` was made quote-aware so comment stripping can
-  only under-strip, and `lifecycle`, `sql-ddl`, the `rm-*` denies and the
+  promoted it: `mask_comment()` was made quote-aware so that a `#` inside a
+  quoted span is never a comment start, and backslash-escape-aware in #16892
+  for the same reason, and `lifecycle`, `sql-ddl`, the `rm-*` denies and the
   write-confinement denies were each pointed at it on purpose. The contract now
   records the promotion instead of contradicting it — and the checker enforces
   the part of the old reservation that is still live: this copy still must

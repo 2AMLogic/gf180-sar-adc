@@ -3197,6 +3197,18 @@ function record_assign(word,   eqpos, vname, vval, vlen, c1, c2) {
 # still 1/2 when `seg` runs out) just consumes to the end of `seg`, the same
 # safe "never widen a deny, never mis-split" fallback qsplit()/mask_ws()
 # already use elsewhere in this file.
+#
+# A BACKSLASH ESCAPES THE NEXT BYTE outside single quotes (#16866) -- the
+# rule qsplit()/mask_ws()/mask_gt() already apply; inside single quotes a
+# backslash is literal, as in bash. Without it `X="a\"b"` CLOSED its value
+# at the `\"`, the real closing quote of the value RE-OPENED it, and the walk
+# swallowed the WHOLE segment as one assignment word: both callers then saw
+# "nothing but assignments" and never scanned the command, so a main-checkout
+# write behind that prefix was allowed (#4178) and a prefixed
+# `git reset --hard` stopped asking. The rule must hold in BOTH unquoted and
+# double-quoted mode: applied to double-quoted mode alone, `X=\"\" cat > f`
+# regresses from deny to allow, because the unquoted `\"` still opens a span
+# that is then never closed.
 function match_assignword(seg,   n, i, c, mode) {
     if (!match(seg, /^[A-Za-z_][A-Za-z0-9_]*=/)) return 0
     n = length(seg)
@@ -3204,6 +3216,9 @@ function match_assignword(seg,   n, i, c, mode) {
     mode = 0   # 0 = unquoted, 1 = single-quoted, 2 = double-quoted
     while (i <= n) {
         c = substr(seg, i, 1)
+        # A backslash escapes the next byte (see the header); one at the very
+        # end escapes nothing and is just a byte.
+        if (c == "\\" && mode != 1 && i < n) { i += 2; continue }
         if (mode == 0) {
             if (c == SQ) { mode = 1; i++; continue }
             if (c == DQ) { mode = 2; i++; continue }
@@ -3391,6 +3406,48 @@ BEGIN {
 # such a span stays LIVE exactly as before -- it really is a redirection for
 # the substituted command, so masking it would drop a real write target.
 #
+# AN ESCAPED BACKTICK INSIDE A SINGLE-QUOTED BACKTICK BODY (#16845). bash
+# ends an old-style substitution at the first backtick preceded by an EVEN
+# number of backslashes, whatever quotes surround it in the body (bash
+# 5.2.21, run for real: one and three backslashes inside single quotes escape
+# it, two do not, and a bare backtick inside single quotes closes the span).
+# That is exactly what mask_ws() models with its `esc` flag, which is why the
+# two agree on where the span ends. mask_gt() has to carry a SECOND quote
+# state inside the span (`bq`, #12076, to mask a quoted `>`), and #12076
+# suspended the escape while bq == 1 -- "a backslash has no escaping power
+# inside single quotes" -- which holds for the body's OWN parse, not for the
+# scan that finds the span's closer. So in X=`echo 'a\`b'`; cat > F the span
+# ended at the ESCAPED backtick, the body's real closing quote opened an
+# ordinary single-quote span, and the unquoted `>` after it was masked as
+# data: a worktree-write-confinement DENY became an ALLOW while real bash ran
+# the write (the two masks disagreed on that byte -- the desync this header
+# forbids). Fixed by giving `esc` the same trigger mask_ws() uses (every
+# backslash outside top-level single quotes) and deciding, in the esc branch,
+# what the escaped byte still means for `bq` alone: inside a single-quoted
+# body the backslash is literal, so a quote still closes the body quote and a
+# `>` is still masked data. Only the backtick differs. `bq` no longer
+# perturbs `esc` or `btick` at all.
+#
+# DIRECTION, STATED (this one is NOT automatically safe): mask_ws() is
+# untouched, so the token split -- and with it every toks[1]-gated idiom --
+# cannot change. Only which `>` and `<` bytes mask_gt() masks can, and only in
+# a command carrying an escaped backtick inside a single-quoted backtick
+# body. Both directions are reachable, and both match bash:
+#   * ADDS an operator after the body quote closes. bash runs that `>` as a
+#     redirect of the substituted command, and the phantom quote span used to
+#     mask it -- inside the substitution (`echo 'a\`' > F`) and after it (the
+#     issue's `; cat > F`). Fail-OPEN before the fix: these were ALLOWs.
+#   * DROPS an operator sitting directly after the escaped backtick, still
+#     inside the body's single quotes (`echo 'a\`>b'`). That `>` was a
+#     phantom: bash keeps it quoted data, so no redirect exists to confine.
+#     No verdict moved for it (allow on both sides, from either cwd).
+# Measured, not asserted: the per-assertion verdicts of all 22
+# tests/hooks/test-guard-destructive-* suites were diffed against the pre-fix
+# copy through LOOM_GUARD_OVERRIDE. The only flips are the new rows
+# themselves, every one allow -> deny; no pre-existing assertion moved in
+# either direction. See the (a)-(o) cases in
+# tests/hooks/test-guard-destructive-masking.sh.
+#
 # BACKSLASH-ESCAPED QUOTES (#6472): a bare `"`/`'"'"'` byte toggles `mode` above
 # UNCONDITIONALLY -- including one that is backslash-escaped and therefore, in
 # real shell semantics, still just literal DATA inside the CURRENTLY open span
@@ -3470,7 +3527,7 @@ function mask_gt(s,   n, i, c, mode, SQ, DQ, MASK, adepth, tdepth, esc, btick, b
     tdepth = 0   # `[[...]]` test-context nesting depth (unquoted only)
     esc = 0      # previous byte was an unescaped backslash (mode 0/2 only, #6472)
     btick = 0    # inside an unquoted `...` command substitution (#8211)
-    bq = 0       # quote state INSIDE a backtick span, for masking ">" only (#12076): 0 none, 1 single, 2 double
+    bq = 0       # quote state INSIDE a backtick span, for masking ">" only (#12076): 0 none, 1 single, 2 double. Never gates the span close (#16845)
     while (i <= n) {
         c = C[i]
         if (esc) {
@@ -3479,17 +3536,39 @@ function mask_gt(s,   n, i, c, mode, SQ, DQ, MASK, adepth, tdepth, esc, btick, b
             # double-quoted mode) a masking trigger. In double-quoted mode
             # every ">" is already masked regardless of escaping, so that
             # half of the ternary is a no-op there, not a behavior change.
+            #
+            # #16845: esc is set by EVERY backslash outside top-level
+            # single-quoted mode, including one inside the single-quoted
+            # body of a backtick span (see the backslash branch below), and
+            # there the backslash is still literal for the quote state of
+            # the body itself. So as far as bq goes this byte is unescaped:
+            # a quote closes the body quote and a ">" is still masked data.
+            # Only a backtick differs -- escaped for the span close, which
+            # the plain i++ below yields.
             esc = 0
             if ((mode == 2 || bq == 2) && c == ">") { ob_run(s, C, run, i); ob_lit(MASK); i++; run = i; continue }
+            if (bq == 1) {
+                if (c == SQ) bq = 0
+                if (c == ">") { ob_run(s, C, run, i); ob_lit(MASK); i++; run = i; continue }
+            }
             i++
             continue
         }
-        if (c == "\\" && mode != 1 && bq != 1) {
-            # Single-quoted mode (mode == 1, or bq == 1 inside a backtick
-            # span) is handled below and never
+        if (c == "\\" && mode != 1) {
+            # Single-quoted mode (mode == 1) is handled below and never
             # reaches here: a backslash has no escaping power inside single
             # quotes in real bash, so it must stay a plain literal byte
             # there and must never suppress the next quote-close check.
+            #
+            # #16845: this is the SAME condition mask_ws() uses, on purpose.
+            # A backslash inside a single-quoted backtick BODY (bq == 1) used
+            # to skip it, so the backtick after it toggled btick and ended the
+            # span early. bash ends an old-style substitution at the first
+            # backtick with EVEN backslash parity, whatever quotes surround
+            # it in the body -- what mask_ws() models with its own esc -- and
+            # the early close let the body quote open an ordinary span that
+            # masked a later live ">". bq never perturbs esc or btick; what
+            # the backslash means for bq alone is decided in the esc branch.
             esc = 1
             i++
             continue
@@ -3501,8 +3580,10 @@ function mask_gt(s,   n, i, c, mode, SQ, DQ, MASK, adepth, tdepth, esc, btick, b
             # #12076: a quoted ">" inside that span is still data, so track a
             # SEPARATE quote state (bq) that only masks ">" bytes. It never
             # touches `mode`, so mask_ws() lockstep and the #8211 span-boundary
-            # handling are unchanged, and a backtick always closes the span
-            # (resetting bq) so a quote can never hide the real close.
+            # handling are unchanged, and an UNESCAPED backtick always closes
+            # the span (resetting bq) so a quote can never hide the real
+            # close. An escaped one never reaches this branch: esc consumed
+            # it first (#16845), the same parity rule mask_ws() applies.
             if (c == "`") { btick = 1 - btick; bq = 0; i++; continue }
             if (btick && bq == 0 && (c == SQ || c == DQ)) { bq = (c == SQ ? 1 : 2); i++; continue }
             if (btick && bq != 0) {
@@ -5597,25 +5678,99 @@ dq_subst_span_text() {
 # so a quoted argument that itself spans multiple lines is tracked
 # correctly too, unlike sed'"'"'s original per-physical-line pattern space.
 #
-# Deliberately does NOT model backslash-escaped quotes -- same accepted
-# simplification qsplit()/mask_gt()/strip_target_quoting() already make for
-# this file'"'"'s other quote-tracking scans (see mask_gt()'"'"'s header for the
-# detailed rationale). An unterminated quote just runs to the end of the
-# buffer in that quote state -- never crashes, never mis-indexes, and only
-# ever risks UNDER-stripping (leaving more text visible to the ASK/DDL tier
-# and the write-confinement scan), never over-stripping into a missed DENY.
+# BACKSLASH ESCAPES (#16892). Until then this walker toggled its quote state
+# on every bare quote byte and saw a word boundary before every `#` that
+# followed whitespace. An UNQUOTED `\'` / `\"` therefore opened a span bash
+# never opens, `\ ` stayed a boundary although bash had made the space
+# literal, and a `\` + newline was read as ending a logical line. Each error
+# put the walker in the wrong quote state or at a false word boundary,
+# where -- unlike an unterminated quote -- it OVER-strips: it drops a `#`
+# that bash does not read as a comment start, and the rest of the line with
+# it. Measured fail-OPEN from a managed worktree; each row writes the main
+# checkout under real bash and ALLOWED, the cp destination gone from
+# COMMAND_ASK_SCAN:
+#   echo ok\ # ; cp /tmp/a "<main>/b"
+#   echo "a\" # x" ; cp /tmp/a "<main>/b"
+#   echo a\'`x' # y'` ; cp /tmp/a "<main>/b"
+# and the mirror image, a false DENY of a command that writes nothing:
+#   echo it\'s done # ; cp /tmp/a "<main>/b"
+# The paragraph this replaces called the missing escape modelling an
+# accepted simplification that "only ever risks UNDER-stripping". That holds
+# for an unterminated quote, not for an escaped one.
+#
+# Outside single quotes -- unquoted AND double-quoted text, since bash lets
+# a backslash escape the closing `"` there; inside single quotes a backslash
+# is an ordinary byte -- a `\` now consumes the byte after it: that byte
+# cannot toggle the quote state, and the pair leaves `prev` on the
+# backslash, a word byte, so a `#` directly after `\ `, an escaped tab,
+# `\'` or `\"` is mid-word exactly as bash reads it. This is the rule
+# mask_ws() and mask_gt() have kept since #6472/#8025 (`esc`); this walker
+# was the odd one out. One pair is different: `\` + newline is a line
+# continuation, which bash deletes, so both bytes are emitted and `prev` is
+# left what it was before the backslash -- `echo a \` + newline + `# x` is
+# a comment, and `echo a\` + newline + `# x` is the word `a#`.
+#
+# DIRECTION, STATED (reachable both ways, so measured): rows one to three
+# above go allow -> deny, the fourth goes deny -> allow. Over the 27-suite
+# differential corpus (the pre-fix guard at 39bf516d3 against this one via
+# LOOM_GUARD_OVERRIDE, 3,753 assertions) the per-assertion verdicts differ
+# in 16 assertions only, all in the new #16892 block of
+# tests/hooks/test-guard-destructive-masking.sh: 12 allow -> deny, 2 deny ->
+# allow (the fourth row and its double-quoted twin; real bash writes
+# nothing in either), 1 ask -> allow (a force op that exists only inside the
+# real comment) and 1 allow -> ask (a live force op the over-strip had
+# eaten). No other assertion moved in either direction.
+#
+# NOT CHANGED HERE. qsplit() tracks a backslash only before a backslash
+# (#7978), a newline (#7945), an unquoted quote (#8025) and a double-quoted
+# closing quote (#8166); mask_gt()/mask_ws() through `esc`;
+# strip_target_quoting()/_scan_token_quoting() apply escapes in full. Each
+# of those already modelled the escaped quote this walker was missing, and
+# none of them decides where a comment starts, so the over-strip was this
+# function's alone. Still not modelled HERE:
+#   * a `#` straight after an operator (`echo a;# x`) is not a comment
+#     start for this walker, although bash drops the rest of the line
+#     there. Under-stripping: the text stays visible to every scan.
+#   * a backtick is an ordinary byte, so a `#` inside an unquoted `...`
+#     body is read as outer text (#16862).
+#   * a heredoc body is walked as shell code, so a quote in it can leave
+#     the walker unquoted at a `#` in a later argument (#16910).
+# mask_catastrophic_comment_lines(), the catastrophic tier's own whole-line
+# masker further down, has no escape modelling at all and is untouched: a
+# `#` line glued on by a line continuation is live shell text that pass
+# still masks (#16909).
+#
+# An unterminated quote still just runs to the end of the buffer in that
+# quote state -- never crashes, never mis-indexes, and under-strips.
 # =============================================================================
 _MASKCOMMENT_AWK='
-function mask_comment(s,   out, n, i, c, prev, mode, SQ, DQ) {
+function mask_comment(s,   out, n, i, c, nx, prev, mode, SQ, DQ) {
     SQ = sprintf("%c", 39)    # single quote
     DQ = sprintf("%c", 34)    # double quote
     out = ""
     n = length(s)
     i = 1
     mode = 0     # 0 = unquoted, 1 = single-quoted, 2 = double-quoted
-    prev = ""    # previous character, for the start-of-line/whitespace test
+    prev = ""    # the byte before the next one, for the start-of-line/whitespace test
     while (i <= n) {
         c = substr(s, i, 1)
+        # BACKSLASH ESCAPE (#16892 -- see the header above this awk source).
+        # Outside single quotes a backslash makes the NEXT byte literal data:
+        # it cannot toggle the quote state and it is not a word boundary.
+        # Both bytes are emitted. A backslash-newline pair is a line
+        # continuation, which bash deletes, so the byte after the pair is
+        # preceded by whatever preceded the BACKSLASH: prev is left alone.
+        # After every other pair prev is the backslash, a word byte, so a #
+        # directly after an escaped space, tab or quote is mid-word and never
+        # a comment start. A trailing backslash falls through to the branches
+        # below.
+        if (c == "\\" && mode != 1 && i < n) {
+            nx = substr(s, i + 1, 1)
+            out = out c nx
+            if (nx != "\n") prev = c
+            i += 2
+            continue
+        }
         if (mode == 0) {
             if (c == SQ) { mode = 1; out = out c; prev = c; i++; continue }
             if (c == DQ) { mode = 2; out = out c; prev = c; i++; continue }
@@ -8551,9 +8706,14 @@ mask_catastrophic_forloop_wordlist() {
 #      `#` that merely LOOKS like a line-start because it sits on its own
 #      physical line, but is actually still inside an unterminated quoted
 #      span from a PRIOR line, is never treated as a comment — it stays
-#      fully visible to the raw scan and still denies. Same accepted
-#      simplification as mask_comment()/mask_gt(): no backslash-escaped-quote
-#      modeling.
+#      fully visible to the raw scan and still denies.
+#      NOT escape-aware, unlike mask_comment()/mask_gt()/mask_ws() since
+#      #16892/#6472/#8025: there is no backslash branch here, so an escaped
+#      quote still toggles this scan's quote state and a `\` + newline
+#      still ends a line for it. The second is a measured fail-OPEN: bash
+#      deletes the pair, so a `#` line glued on by a line continuation is
+#      live shell text that gets masked here (#16909). The
+#      first was not measured for this pass.
 #   3. HEREDOC-CONSERVATIVE: fails closed (does nothing) for the WHOLE buffer
 #      whenever a `<<` heredoc redirect appears anywhere in it, rather than
 #      attempting to reason about heredoc body boundaries or interpreter-fed
@@ -9530,6 +9690,14 @@ fi
 # position false positive"); regression coverage in
 # tests/hooks/test-guard-destructive.sh. The awk only runs when a `#` is
 # actually present, keeping it off the hot path (#3553).
+#
+# ESCAPE-AWARE as of #16892 (mask_comment(), header above): a `\` outside
+# single quotes makes the next byte literal here as well, so `\'` and `\"`
+# open no span and a `#` right after an escaped space, tab or quote is not
+# a comment start. Until then such a `#` was stripped together with the rest
+# of the line and a cp after it vanished from this copy: a silent ALLOW of a
+# write into the main checkout, the shape #6252 closed for a quoted `#`.
+# Direction and measurement: mask_comment()'s header.
 # =============================================================================
 # scan-contract: COMMAND_NO_COMMENT=deny-safe from=COMMAND
 if [[ "$COMMAND" == *"#"* ]]; then
@@ -12075,6 +12243,54 @@ function emit_redirs(cwd,   j, k, mt, op, closed, rw) {
         }
     }
 }
+# Bash accepts an fd number, a close (-), or a move (fd followed by an
+# unquoted -). Only stdout also accepts a filename with >&. A leading
+# unquoted - is a close token, so any suffix is not part of a filename.
+function popd_dup_ok(op, raw,   value) {
+    if (raw ~ /^-/) return raw == "-"
+    value = cmdword_static(raw)
+    if (CMDW_UNKNOWN || value == "") return 0
+    if (raw ~ /-$/) return value ~ /^[0-9]+-$/
+    return value ~ /^([0-9]+|-)$/ || op ~ /^(0*1)?>&$/
+}
+# Classify popd after consuming its shell redirections (#16955). Read one
+# operator and operand at a time, so an adjacent redirect starts a new token
+# and a redirect target named -n is never a builtin option. Counts and
+# unrecognized words leave the stack and cwd unknown. Filesystem and fd
+# availability at execution time are outside this syntax check (#16979).
+function popd_form(si, rest,   op, raw, value, nocd, endopts) {
+    while (1) {
+        sub(/^[ \t]+/, "", rest)
+        if (rest == "") return nocd ? "nocd" : "cd"
+        op = ""
+        if (match(rest, /^([0-9]*(<<<|<<-|<<|<>|>>|>\||[<>]&|[<>])|&>>?)/)) {
+            op = substr(rest, 1, RLENGTH)
+            rest = substr(rest, RLENGTH + 1)
+            # qsplit cuts >& and <& at the ampersand. Rejoin only when it
+            # immediately follows the operator; a spaced & is a separator.
+            if (rest == "" && op ~ /^[0-9]*[<>]$/ && qsplit_op[si] == "&" && si < n) {
+                op = op "&"
+                rest = segs[++si]
+            }
+            sub(/^[ \t]+/, "", rest)
+        }
+        # One shell word made up of literal, escaped, or quoted pieces.
+        # Preserve quoting for cmdword_static; a metacharacter outside a
+        # word either starts the next redirect or leaves the form unknown.
+        if (rest ~ /^#/ || !match(rest, /^([^[:space:]\\\047"\140<>()&;|]|\\.|"([^"\\]|\\.)*"|\047[^\047]*\047)+/)) return "other"
+        raw = substr(rest, 1, RLENGTH)
+        rest = substr(rest, RLENGTH + 1)
+        if (op != "") {
+            if (op ~ /[<>]&$/ && !popd_dup_ok(op, raw)) return "other"
+        } else {
+            value = cmdword_static(raw)
+            if (CMDW_UNKNOWN) return "other"
+            if (value == "--") endopts = 1
+            else if (value == "-n") { if (!endopts) nocd = 1 }
+            else return "other"
+        }
+    }
+}
 # sw_is_intro(w) -- a word after which bash expects a command, so that a `(`
 # directly after it opens a subshell (#17077). `{` and `!` count only as whole
 # words; a `)` or `{` that merely ENDS a word (a case-item closer `a)`, a
@@ -12202,6 +12418,7 @@ function sw_mid_open(s,   n, C, i, c, nc, q, word, wq, lastc, expect, prev, skip
         SEP = sprintf("%c", 31)
         curcwd = startcwd
         sw_depth = 0; sw_pending = 0; pd_depth = 0   # #12082 subshell / pushd stacks
+        pd_poisoned = 0; pd_form = ""                # #16955 counted popd / its shape
         UNK = unknown_cwd(); pend_unknown = 0        # repo#600 unknown-cwd sentinel
     }
     # Slurp the whole (possibly multi-line) command into ONE buffer,
@@ -12430,9 +12647,33 @@ function sw_mid_open(s,   n, C, i, c, nc, q, word, wq, lastc, expect, prev, skip
             mseg = substr(gsegs[i], stripped + 1)
             mm = split(mseg, mtoks, /[ \t]+/)
 
-            # `popd` undoes the most recent `pushd` of THIS command (#12082).
+            # `popd` undoes the most recent `pushd` of THIS command (#12082) --
+            # only the BARE builtin does. The words after it decide whether
+            # bash changes directory at all (popd_form(), #16955): this arm
+            # used to restore the saved cwd for every popd, so after
+            # `pushd d >/dev/null; popd -n` -- which drops a stack entry and
+            # stays in d -- a relative write was judged against the directory
+            # pushd saved while it landed in d.
             if (!testseg[i] && toks[1] == "popd") {
-                if (pd_depth > 0) { curcwd = pd_stack[pd_depth]; pd_depth-- }
+                pd_form = popd_form(i, substr(seg, 5))
+                if (pd_form == "nocd") {
+                    # `popd -n` never changes directory, so the cwd tracked
+                    # (or re-established by an absolute cd) stays valid even
+                    # when the stack is no longer trusted.
+                    if (!pd_poisoned && pd_depth > 0) pd_depth--
+                } else if (pd_form == "other") {
+                    # A counted popd may have removed ANY stack entry, so the
+                    # tracked stack is as unknown as the cwd: a later bare
+                    # popd of this command can return anywhere. The cwd is
+                    # unknown from the next segment on, and the stack is not
+                    # trusted again for the rest of the command.
+                    pd_poisoned = 1
+                    pend_unknown = 1
+                } else if (pd_poisoned) {
+                    pend_unknown = 1
+                } else if (pd_depth > 0) {
+                    curcwd = pd_stack[pd_depth]; pd_depth--
+                }
                 continue
             }
             # COMMAND-WORD RECOGNITION (repo#600): the shared static recognizer
@@ -14125,7 +14366,7 @@ if worktree_isolation_guard_enabled && \
                 strip_target_quoting "$_wtarget" && _wclassify="$_UNQUOTED_TARGET"
                 if [[ "$_wclassify" != /* ]]; then
                     if _wt_isolation_in_play; then
-                        deny "BLOCKED: Bash-tool write target '${_wtarget}' is relative, but an earlier command word in this same command could change the working directory in a way this guard cannot resolve statically (a quoted/escaped/expanded spelling of cd such as c''d, c\\d, \"c\"d, c\$()d or \${C:-c}d, a command word built from a variable or glob, or a cd inside a conditional), so it cannot tell where the write lands — it may resolve inside the main repository checkout ('${_WT_MAIN_ROOT}'), and a Loom-managed worktree exists in this repository. Unknown working directories fail closed (repo#600). Spell cd literally, or write to an explicit absolute path — inside your issue worktree ($(_wt_worktree_hint)) for repo files, or a spelled-out /tmp path for scratch. ${_WT_OPTOUT_HINT} (#4178)" "worktree-write-confinement-unknown-cwd"  # scan-reads: COMMAND_ASK_SCAN,COMMAND_WT_MKTEMP_SCAN
+                        deny "BLOCKED: Bash-tool write target '${_wtarget}' is relative, but an earlier command word in this same command could change the working directory in a way this guard cannot resolve statically (a quoted/escaped/expanded spelling of cd such as c''d, c\\d, \"c\"d, c\$()d or \${C:-c}d, a command word built from a variable or glob, a cd inside a conditional, or a popd with an argument this guard cannot place, such as a +N / -N stack count (#16955)), so it cannot tell where the write lands — it may resolve inside the main repository checkout ('${_WT_MAIN_ROOT}'), and a Loom-managed worktree exists in this repository. Unknown working directories fail closed (repo#600). Spell cd literally, use a bare popd or popd -n, or write to an explicit absolute path — inside your issue worktree ($(_wt_worktree_hint)) for repo files, or a spelled-out /tmp path for scratch. ${_WT_OPTOUT_HINT} (#4178)" "worktree-write-confinement-unknown-cwd"  # scan-reads: COMMAND_ASK_SCAN,COMMAND_WT_MKTEMP_SCAN
                     fi
                     continue
                 fi

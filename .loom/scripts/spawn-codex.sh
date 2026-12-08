@@ -284,6 +284,12 @@ if [[ -f "${_SCRIPT_DIR}/lib/locate-daemon-bin.sh" ]]; then
     # shellcheck source=./lib/locate-daemon-bin.sh
     source "${_SCRIPT_DIR}/lib/locate-daemon-bin.sh"
 fi
+# The project-root resolver (lib/repo-root.sh, #16397), for _resolve_workspace's
+# fallback below. Best-effort: with the lib absent that fallback is the cwd.
+if [[ -f "${_SCRIPT_DIR}/lib/repo-root.sh" ]]; then
+    # shellcheck source=./lib/repo-root.sh
+    source "${_SCRIPT_DIR}/lib/repo-root.sh" 2>/dev/null || true
+fi
 
 # --- Repo root resolution (handles worktrees; mirrors spawn-claude.sh) ---
 _resolve_workspace() {
@@ -301,7 +307,10 @@ _resolve_workspace() {
         return
     fi
 
-    cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd
+    # Not a git checkout: the project root from lib/repo-root.sh ($LOOM_PROJECT_ROOT,
+    # else the cwd's git root), else the cwd — never this script's own location,
+    # which in a linked install is the Loom payload (#16420).
+    _find_repo_root 2>/dev/null || echo "$PWD"
 }
 
 WORKSPACE="$(_resolve_workspace)"

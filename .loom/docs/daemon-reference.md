@@ -2360,22 +2360,30 @@ listed below (`.loom/roles/<f>` maps to `defaults/roles/<f>`,
 `resync-installed.sh` copies one `sync_one` each included (#16131): each has an
 exact-match entry, and the two whose source is named differently map as
 `.loom/README.md` to `defaults/.loom-README.md` and `.loom/pricing.json` to
-`defaults/pricing.json`. A `defaults/` entry that is a symlink at the tag is
+`defaults/pricing.json`. The two `.loom` guides (`.loom/CLAUDE.md`,
+`.loom/AGENTS.md`) are installed byte for byte from `defaults/.loom/<name>`
+(#16398), so they too are exact-match entries (#16368). A `defaults/` entry that is a symlink at the tag is
 read through the link, to its target's blob (#16338): `resync-installed.sh`
 copies it dereferenced, while the forge reports the link as a file carrying
 the link's own blob, which never equals the copy's. A target outside
 `defaults/`, absent, itself a symlink, or an unreadable link or target holds,
-naming the path. The four paths with no counterpart to
-byte-compare are proved in `waiver.rs::prove` instead, each failing closed
-(a removal or rename of one holds): `.claude/settings.json` is proved to be
-exactly the installer's hook wiring recomputed from the base and compared as
-JSON (`settings_wiring`, #16142); `.github/labels.yml` to be the base with only
-its managed labels block replaced by the tag's own block
-(`labels_block`, #16325); `.gitignore` to be the base plus added lines only,
-each a member of the daemon's `EPHEMERAL_PATTERNS` (`gitignore_additions`,
-#16325); and `.loom/install-metadata.json`, which has no counterpart, is
-admitted when added or modified in place, with its version checked separately
-in `prove` (the head's `loom_version` must equal the PR title's version). The
+naming the path. `waiver.rs::prove` checks four paths that have no counterpart to
+byte-compare. Removing or renaming any of them holds the PR.
+
+- For `.claude/settings.json`, the daemon reads the release's declaration in
+  `hook_wiring.rs` and requires the tag's `hook_wiring/rules.rs` to match its
+  compiled installer rules byte for byte. It applies those rules to the base
+  with the tag's table and launchers, then compares the resulting JSON with
+  the head. Missing, unreadable or unfamiliar rules hold the PR
+  (`settings_wiring`, #16142, #16951).
+- `.github/labels.yml` must match the base with only its managed labels block
+  replaced by the tag's block (`labels_block`, #16325).
+- `.gitignore` may only add lines from the daemon's `EPHEMERAL_PATTERNS`
+  (`gitignore_additions`, #16325).
+- `.loom/install-metadata.json` may be added or modified in place. `prove`
+  checks that the head's `loom_version` matches the version in the PR title.
+
+The
 per-path rules are those in `champion-pr-merge.md` § "Resync waiver for the
 kept-set hold (#13096)". Operator ruling r7-q33
 makes the release tag the review point for gate content, so **byte-identical

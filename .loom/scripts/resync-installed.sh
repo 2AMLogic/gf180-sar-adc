@@ -500,7 +500,9 @@
 #       invoked from a linked worktree without --allow-worktree or --output, the
 #       --output directory already exists or its staging worktree could not be
 #       created, one or more files could not be synced — see the PARTIAL
-#       summary block, #4669).
+#       summary block, #4669; or the marker may be linked and the metadata
+#       reader lib/install-metadata-json.sh is missing beside this script,
+#       #17125).
 #   2 - --dry-run only: drift detected (one or more files WOULD be updated,
 #       created, or removed as a retired payload file, see RETIRED PAYLOAD
 #       FILES above; or one or more files WOULD be blocked by the
@@ -508,9 +510,10 @@
 #       Lets callers (e.g. the #3770 warning) use --dry-run as a cheap check.
 #       Also, in a linked consumer (#16399; dry run or not): the host channel's
 #       layout_version differs from the consumer's, a recorded link is not a
-#       symlink into that channel, or the channel is not on this host. Nothing
-#       was written; re-link the consumer. When the layouts agree the run
-#       prints `linked: nothing to refresh` and exits 0.
+#       symlink into that channel or does not point at its recorded target
+#       (#17126), or the channel is not on this host. Nothing was written;
+#       re-link the consumer. When the layouts agree the run prints
+#       `linked: nothing to refresh` and exits 0.
 #   3 - Applied, but one or more files were HELD BACK by the local-divergence
 #       protection (#7864) and --force was not given (#14434). Everything else
 #       synced; install-metadata.json records the held paths under
@@ -711,25 +714,37 @@ fi
 # directories, and the single-file surfaces would come back as copies beside
 # the links. So the run ends here, before anything is written:
 #   * the consumer's layout_version equals the host channel's, and every link
-#     is a symlink into that channel -> `linked: nothing to refresh`, exit 0;
+#     is a symlink into that channel, pointing where the marker recorded it
+#     -> `linked: nothing to refresh`, exit 0;
 #   * otherwise -> what differs, exit 2, and the operator re-links.
-# grep and sed only: this gate must work on a host with neither jq nor python3.
+# The marker is read by the shared structural reader (lib/install-metadata-
+# json.sh: jq, python3, or its awk fallback), never line by line (#17125): read
+# line by line, a marker written on one line passed for a copy-mode consumer's,
+# and a link root holding a double quote, which JSON escapes, lost its fields.
+# A missing reader refuses a run only on a marker that may be linked (below).
 LINKED_METADATA="$REPO_ROOT/.loom/install-metadata.json"
-if [[ -f "$LINKED_METADATA" ]] \
-    && grep -Eq '^[[:space:]]*"mode"[[:space:]]*:[[:space:]]*"linked"' "$LINKED_METADATA"; then
-    # _linked_field <name>: one top-level scalar of the marker, as written.
-    _linked_field() {
-        sed -nE "s/^[[:space:]]*\"$1\"[[:space:]]*:[[:space:]]*(\"([^\"]*)\"|([0-9]+))[[:space:]]*,?[[:space:]]*\$/\2\3/p" \
-            "$LINKED_METADATA" | head -n1
-    }
-    # _linked_links: the marker's "links" array, one repo-relative path per line.
-    _linked_links() {
-        sed -n '/^[[:space:]]*"links"[[:space:]]*:/,/^[[:space:]]*\]/p' "$LINKED_METADATA" \
-            | grep -oE '"[^"]+"' | tail -n +2 | tr -d '"'
-    }
-    _lk_root="$(_linked_field link_root)"
-    _lk_channel="$(_linked_field channel)"
-    _lk_layout="$(_linked_field layout_version)"
+# shellcheck source=lib/install-metadata-json.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/install-metadata-json.sh" 2>/dev/null || :
+# Without the reader a marker that may be linked cannot be checked, and a
+# linked consumer is never resynced unchecked (#16399): a refusal. A marker
+# with no `"linked"` string in it is not a linked one, whatever its shape, so
+# a copy-mode consumer whose reader has gone missing (a partial install, the
+# state a resync exists to repair, #4669) is resynced as usual and gets the
+# reader back.
+if [[ -f "$LINKED_METADATA" ]] && ! declare -F _parse_metadata_json >/dev/null 2>&1 \
+    && grep -qF '"linked"' "$LINKED_METADATA"; then
+    err "Cannot check $LINKED_METADATA for linked mode: it may describe a linked consumer, and the metadata reader"
+    err "lib/install-metadata-json.sh is missing beside this script. Nothing was written."
+    err "Run resync-installed.sh from a Loom source checkout, or reinstall Loom, so the script and its reader come from the same release."
+    exit 1
+fi
+if declare -F _parse_metadata_json >/dev/null 2>&1 && [[ -f "$LINKED_METADATA" ]] \
+    && [[ "$(_parse_metadata_json field "$LINKED_METADATA" mode)" == "linked" ]]; then
+    _lk_root="$(_parse_metadata_json field "$LINKED_METADATA" link_root)"
+    _lk_channel="$(_parse_metadata_json field "$LINKED_METADATA" channel)"
+    # A number, as written: the host channel's layout_version file is digits
+    # only, and the two are compared as strings below.
+    _lk_layout="$(_parse_metadata_json number "$LINKED_METADATA" layout_version)"
     _lk_host_dir="${_lk_root%/}/loom/$_lk_channel"
     _lk_host_layout=""
     [[ -r "$_lk_host_dir/layout_version" ]] && _lk_host_layout="$(tr -dc '0-9' < "$_lk_host_dir/layout_version")"
@@ -741,18 +756,60 @@ if [[ -f "$LINKED_METADATA" ]] \
     elif [[ "$_lk_host_layout" != "$_lk_layout" ]]; then
         _lk_problems+=("this consumer is layout_version $_lk_layout; host channel $_lk_channel serves layout_version $_lk_host_layout")
     fi
+    # The recorded path/target pairs (#17126), read once from the shared
+    # structural reader. Indexed arrays, not an associative one: this runs on
+    # bash 3.2 too. A healthy verdict needs a read AND a comparison for every
+    # path in "links": an unavailable reader or a path with no recorded target
+    # is a refusal, never a pass.
+    _lk_rpaths=()
+    _lk_rtargets=()
+    _lk_reader_ok=1
+    if ! declare -F _parse_metadata_json >/dev/null 2>&1; then
+        _lk_reader_ok=0
+        _lk_problems+=("the shared metadata reader lib/install-metadata-json.sh is not available, so the links' recorded targets cannot be checked")
+    else
+        while IFS= read -r -d '' _lk_path && IFS= read -r -d '' _lk_recorded; do
+            _lk_rpaths+=("$_lk_path")
+            _lk_rtargets+=("$_lk_recorded")
+        done < <(_parse_metadata_json links "$LINKED_METADATA")
+    fi
     _lk_nlinks=0
-    while IFS= read -r _lk_link; do
+    while IFS= read -r -d '' _lk_link; do
         [[ -n "$_lk_link" ]] || continue
         _lk_nlinks=$((_lk_nlinks + 1))
         if [[ ! -L "$REPO_ROOT/$_lk_link" ]]; then
             _lk_problems+=("$_lk_link is not a symlink")
+            continue
         elif [[ "$(readlink "$REPO_ROOT/$_lk_link")" != "$_lk_host_dir/"* ]]; then
             _lk_problems+=("$_lk_link points at $(readlink "$REPO_ROOT/$_lk_link"), outside $_lk_host_dir")
         elif [[ ! -d "$REPO_ROOT/$_lk_link" ]]; then
             _lk_problems+=("$_lk_link is a dangling link: its target is not a directory under $_lk_host_dir")
         fi
-    done < <(_linked_links)
+        # Being a symlink into the channel is not enough (#17126): a link to
+        # another directory of the same channel passes the check above, and
+        # that directory exists, so the dangling-link check cannot see it
+        # either. Each link must point where the marker recorded it, compared
+        # as the literal readlink string, as verify-install.sh compares it.
+        [[ "$_lk_reader_ok" = 1 ]] || continue
+        _lk_recorded="" _lk_found=0
+        for _lk_i in "${!_lk_rpaths[@]}"; do
+            if [[ "${_lk_rpaths[$_lk_i]}" == "$_lk_link" ]]; then
+                _lk_recorded="${_lk_rtargets[$_lk_i]}"
+                _lk_found=1
+                break
+            fi
+        done
+        if [[ "$_lk_found" = 0 || -z "$_lk_recorded" ]]; then
+            _lk_problems+=("$_lk_link has no recorded target the marker's reader could supply, so it cannot be compared")
+            continue
+        fi
+        _lk_actual="$(readlink "$REPO_ROOT/$_lk_link"; printf .)"
+        _lk_actual="${_lk_actual%.}"
+        _lk_actual="${_lk_actual%$'\n'}"
+        if [[ "$_lk_actual" != "$_lk_recorded" ]]; then
+            _lk_problems+=("$_lk_link points at $_lk_actual, not its recorded target $_lk_recorded")
+        fi
+    done < <(_parse_metadata_json strings "$LINKED_METADATA" links)
     if (( _lk_nlinks == 0 )); then
         _lk_problems+=("the marker records no links, so nothing proves this consumer is linked to the host")
     fi
@@ -3063,11 +3120,47 @@ migration_source_complete() {
     [[ "$found" == 1 ]]
 }
 
+# Print every absolute directory Git may run hooks from for a checkout: the
+# one its commands resolve from the checkout root, plus, for a relative
+# core.hooksPath, the same value resolved from the Git directories that
+# receive hooks (pre-receive and friends) run in.
+migration_hooks_paths() {
+    local root="$1" configured gitdir commondir
+    git -C "$root" rev-parse --path-format=absolute --git-path hooks || return 1
+    configured="$(git -C "$root" config --get core.hooksPath 2>/dev/null)" || return 0
+    [[ -n "$configured" && "$configured" != /* && "$configured" != "~"* ]] || return 0
+    gitdir="$(git -C "$root" rev-parse --absolute-git-dir)" || return 1
+    commondir="$(git -C "$root" rev-parse --path-format=absolute --git-common-dir)" || return 1
+    printf '%s\n' "$gitdir/$configured"
+    [[ "$commondir" == "$gitdir" ]] || printf '%s\n' "$commondir/$configured"
+}
+
 # Find repo-owned layout that won't be moved with the regular files. A staged
 # resync must also preserve helpers present only in a checkout receiving it.
 migration_layout_hold() {
-    local dir="$1" inventory="$2" root path name reason legacy="$WRITE_ROOT/.loom/$1"
+    local dir="$1" inventory="$2" root other path name reason hooks_path hooks_paths legacy="$WRITE_ROOT/.loom/$1"
     shift 2
+    if [[ "$dir" == hooks ]]; then
+        # Every effective hooks directory of every checkout is compared with the
+        # legacy directory of every checkout: a worktree-specific setting can
+        # name another checkout's .loom/hooks, and Git runs receive hooks from
+        # the Git directory, so a relative core.hooksPath resolves there too.
+        for root in "$@"; do
+            if ! hooks_paths="$(migration_hooks_paths "$root")"; then
+                printf 'could not resolve the Git hooks directory in %s' "$root"
+                return
+            fi
+            while IFS= read -r hooks_path; do
+                [[ -n "$hooks_path" ]] || continue
+                for other in "$@"; do
+                    if [[ "$hooks_path" -ef "$other/.loom/hooks" ]]; then
+                        printf 'Git uses .loom/hooks as its hooks directory in %s' "$other"
+                        return
+                    fi
+                done
+            done <<<"$hooks_paths"
+        done
+    fi
     for root in "$@"; do
         while IFS= read -r -d '' path; do
             name="${path##*/}"

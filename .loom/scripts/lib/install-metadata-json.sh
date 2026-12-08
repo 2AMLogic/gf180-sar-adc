@@ -4,12 +4,15 @@
 # Source this file (do not exec). It defines _parse_metadata_json and nothing
 # else: no variables, no side effects.
 #
-# Two consumers read the same file and must agree on what it says:
+# Three consumers read the same file and must agree on what it says:
 #   * defaults/scripts/verify-install.sh (installed into every consumer repo)
 #     -- the checksum manifest's file list and managed-link map;
 #   * scripts/install/manifest.sh (source checkout only) -- the uninstaller's
 #     removal list, the installer's reconciliation check and the stale-entry
-#     sweep, through _parse_installed_files / _parse_installed_links.
+#     sweep, through _parse_installed_files / _parse_installed_links;
+#   * defaults/scripts/resync-installed.sh -- the linked-mode gate's `mode`,
+#     `link_root`, `channel`, numeric `layout_version` and `links` string
+#     array (#17125).
 # They used to carry a parser each, and the installer's jq-less half was a
 # naive scan that truncated on `[`, `]` or an escaped quote inside a path
 # (#16787). One parser, in one place, next to the script that ships it.
@@ -19,6 +22,9 @@
 #   _parse_metadata_json files <metadata_path>        -> NUL-delimited paths
 #   _parse_metadata_json links <metadata_path>        -> NUL-delimited path\0target\0 pairs
 #   _parse_metadata_json field <metadata_path> <key>  -> top-level string value (no trailing newline)
+#   _parse_metadata_json number <metadata_path> <key> -> top-level number value (no trailing newline)
+#   _parse_metadata_json strings <metadata_path> <key> -> NUL-delimited strings of a top-level string array
+#   field and number answer nothing unless the top-level value is of that type.
 #
 # Uses jq when available, python3 as first fallback, and a recursive-descent
 # structural awk JSON parser as last fallback so `generate` works even on a
@@ -40,6 +46,14 @@ _parse_metadata_json() {
                 ;;
             field)
                 jq -j --arg k "$field_key" 'if (.[$k] | type) == "string" then .[$k] else "" end' \
+                    "$metadata_path" 2>/dev/null || true
+                ;;
+            number)
+                jq -j --arg k "$field_key" 'if (.[$k] | type) == "number" then .[$k] else "" end' \
+                    "$metadata_path" 2>/dev/null || true
+                ;;
+            strings)
+                jq -j --arg k "$field_key" '(.[$k] | select(type == "array") | .[] | select(type == "string" and length > 0)) | (., "\u0000")' \
                     "$metadata_path" 2>/dev/null || true
                 ;;
         esac
@@ -87,6 +101,17 @@ elif mode == "field":
     v = data.get(key)
     if isinstance(v, str):
         write_bytes(v)
+elif mode == "number":
+    v = data.get(key)
+    if isinstance(v, (int, float)) and not isinstance(v, bool):
+        write_bytes(json.dumps(v))
+elif mode == "strings":
+    items = data.get(key)
+    if isinstance(items, list):
+        for item in items:
+            if isinstance(item, str) and item:
+                write_bytes(item)
+                out.write(b"\x00")
 PY
         return 0
     fi
@@ -190,7 +215,7 @@ PY
                 }
             }
         }
-        function emit_files_array(    ch, s) {
+        function emit_string_array(    ch, s) {
             skip_ws()
             if (substr(src, pos, 1) != "[") { skip_value(); return }
             pos++
@@ -210,6 +235,13 @@ PY
                 if (ch == "]") { pos++; return }
                 ok = 0; return
             }
+        }
+        function parse_number(    start, ch) {
+            ch = substr(src, pos, 1)
+            if (ch != "-" && (ch < "0" || ch > "9")) return ""
+            start = pos
+            while (pos <= slen && index("0123456789.eE+-", substr(src, pos, 1)) > 0) pos++
+            return substr(src, start, pos - start)
         }
         function emit_link_object(    ch, k, p, t) {
             skip_ws()
@@ -273,12 +305,18 @@ PY
                 pos++
                 skip_ws()
                 if (mode == "files" && k == "installed_files") {
-                    emit_files_array()
+                    emit_string_array()
                 } else if (mode == "links" && k == "installed_links") {
                     emit_links_array()
+                } else if (mode == "strings" && k == field_key) {
+                    emit_string_array()
                 } else if (mode == "field" && k == field_key && substr(src, pos, 1) == "\"") {
                     v = parse_string()
                     if (ok) printf "%s", v
+                    exit
+                } else if (mode == "number" && k == field_key) {
+                    v = parse_number()
+                    if (ok && v != "") printf "%s", v
                     exit
                 } else {
                     skip_value()

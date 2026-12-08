@@ -68,8 +68,23 @@
 # compared against must be resolved the same way — otherwise a repo reached
 # through a symlinked ancestor (the common case for `/tmp` on macOS, which is a
 # symlink to `/private/tmp`) never string-matches and the deny silently misses.
-MAIN_ROOT="$(CDPATH='' cd -- "$(git rev-parse --git-common-dir 2>/dev/null)/.." 2>/dev/null && pwd -P)" || \
-MAIN_ROOT="$(CDPATH='' cd -- "$(dirname "${BASH_SOURCE[0]}")/../.." 2>/dev/null && pwd -P 2>/dev/null || echo ".")"
+# The substitution is emptiness-tested BEFORE the `cd` (#7761): `cd "/.."` on
+# an empty one SUCCEEDS and answers `/`, which would swallow the fallback below.
+SCRIPT_DIR="$(CDPATH='' cd -- "$(dirname "${BASH_SOURCE[0]}")" && pwd 2>/dev/null || echo ".")"
+# Project-root resolver (#16397): $LOOM_PROJECT_ROOT, else the cwd's git root —
+# never SCRIPT_DIR/../.., which in a linked install is the Loom payload. Read
+# twice: as MAIN_ROOT's answer outside a git checkout, just below (#16420 — a
+# hook run from its physical payload path would otherwise guard the payload's
+# checkout and log under it), and by the role-tool-policy check further down
+# for `--workspace`. Best-effort like every lib a guard sources: with the lib
+# absent the cwd stands in.
+if [[ -f "$SCRIPT_DIR/../scripts/lib/repo-root.sh" ]]; then
+    # shellcheck source=/dev/null
+    source "$SCRIPT_DIR/../scripts/lib/repo-root.sh" 2>/dev/null || true
+fi
+COMMON_DIR="$(git rev-parse --git-common-dir 2>/dev/null)" || COMMON_DIR=""
+MAIN_ROOT=""
+[[ -n "$COMMON_DIR" ]] && MAIN_ROOT="$(CDPATH='' cd -- "$COMMON_DIR/.." 2>/dev/null && pwd -P)"
 # ...and the LOGICAL spelling of the same root (symlinks intact). Both are kept
 # because the canonicalization of the TARGET path degrades to lexical
 # normalization on a host without python3/GNU realpath (or an install that
@@ -77,12 +92,14 @@ MAIN_ROOT="$(CDPATH='' cd -- "$(dirname "${BASH_SOURCE[0]}")/../.." 2>/dev/null 
 # target reached through a symlinked ancestor still spells the logical root, and
 # comparing against the physical root alone would silently stop denying. Both
 # prefixes are checked in path_derived_allow(), so neither spelling escapes.
-MAIN_ROOT_LOGICAL="$(CDPATH='' cd -- "$(git rev-parse --git-common-dir 2>/dev/null)/.." 2>/dev/null && pwd)" || \
-MAIN_ROOT_LOGICAL="$MAIN_ROOT"
+MAIN_ROOT_LOGICAL=""
+[[ -n "$COMMON_DIR" ]] && MAIN_ROOT_LOGICAL="$(CDPATH='' cd -- "$COMMON_DIR/.." 2>/dev/null && pwd)"
+if [[ -z "$MAIN_ROOT" ]]; then
+    MAIN_ROOT_LOGICAL="$(_find_repo_root 2>/dev/null || echo "$PWD")"
+    MAIN_ROOT="$(CDPATH='' cd -- "$MAIN_ROOT_LOGICAL" 2>/dev/null && pwd -P 2>/dev/null || echo ".")"
+fi
 [[ -n "$MAIN_ROOT_LOGICAL" ]] || MAIN_ROOT_LOGICAL="$MAIN_ROOT"
 HOOK_ERROR_LOG="${MAIN_ROOT}/.loom/logs/hook-errors.log"
-
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd 2>/dev/null || echo ".")"
 
 # Shared config-tier resolver (#4063 / Epic #3835 Phase 5, #4262). Source
 # defaults/scripts/lib/config-resolver.sh so the two reads below (the
@@ -126,15 +143,6 @@ fi
 if [[ -f "$SCRIPT_DIR/../scripts/lib/installed-file-guard.sh" ]]; then
     # shellcheck source=/dev/null
     source "$SCRIPT_DIR/../scripts/lib/installed-file-guard.sh" 2>/dev/null || true
-fi
-
-# Project-root resolver (#16397): $LOOM_PROJECT_ROOT, else the cwd's git root —
-# never SCRIPT_DIR/../.., which in a linked install is the Loom payload. Read by
-# the role-tool-policy check below for `--workspace`. Best-effort like the libs
-# above: with the lib absent the cwd stands in for the workspace.
-if [[ -f "$SCRIPT_DIR/../scripts/lib/repo-root.sh" ]]; then
-    # shellcheck source=/dev/null
-    source "$SCRIPT_DIR/../scripts/lib/repo-root.sh" 2>/dev/null || true
 fi
 
 log_hook_error() {
