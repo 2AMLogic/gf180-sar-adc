@@ -124,6 +124,15 @@ own knob produced, and a later re-route that regresses it cannot mint a
 passing record. Measure the counts on the merged stream, never infer them
 from the pitch. Other DRC families stay a warning, as before.
 
+The deck's rule selects whole polygons (its D1 approximation), so the driver
+also measures the DRM limit at every point with `klt tap-distance`, once per
+rule, on the terms the deck names (COMP 22/0, Nwell 21/0, Nplus 32/0, Pplus
+31/0): PCOMP inside Nwell against NCOMP inside Nwell, per well, and NCOMP
+outside Nwell against PCOMP outside Nwell. Each run writes its response and
+the record quotes the measured maximum with its error bound. The worst
+distance came out near half the pitch on this macro: 7.0 um against the
+15 um limit, where the 100 um macro measured 49.5 um and failed both.
+
 ## No SDC/STA claim
 
 Like `synth_sar_ctrl.py`, this script names a `constraints.clock_period_ns`
@@ -155,6 +164,8 @@ Writes:
 
   - the request/response JSON + `klt drc` response:
                           design/sar-logic/flow/sar_ctrl/reports/<rid>.mcu7t5v0.pnr_*.json
+  - the two `klt tap-distance` responses (issue #1305):
+                          design/sar-logic/flow/sar_ctrl/reports/<rid>.mcu7t5v0.tap_distance_{nwell,psub}.json
   - the routed layout artifacts (DEF, merged GDS, as-built Verilog):
                           layout/adc-top/sar_ctrl/sar_ctrl.{def,gds,v}
   - an append-only evidence record:
@@ -250,6 +261,17 @@ POWER = {
 
 SEED = 1
 
+#: The per-point diffusion-to-tap measurements (issue #1305), one per deck
+#: rule, as `klt tap-distance` arguments: subject, taps, and the island that
+#: partitions the check. gf180mcuD layers: COMP 22/0, Nwell 21/0, Nplus 32/0,
+#: Pplus 31/0 (the table `layout/erc/sar_ctrl.supply-spec.json` names too).
+#: The n-well rule is graded per well (`--island 21/0`); the p-substrate has
+#: no drawn well, so its rule is graded over the whole stream.
+TAP_DISTANCE_CHECKS = (
+    ("nwell", ("--subject", "22/0 & 21/0"), ("--taps", "32/0 & 21/0"), ("--island", "21/0")),
+    ("psub", ("--subject", "22/0 - 21/0"), ("--taps", "31/0 - 21/0"), ()),
+)
+
 
 class PnrError(RuntimeError):
     """A place-and-route or DRC run failed, or its output failed a check."""
@@ -335,6 +357,45 @@ def run_drc(pdk: Pdk, gds_path: Path) -> dict:
     )
 
 
+def run_tap_distance(pdk: Pdk, gds_path: Path, rule: str, subject: tuple, taps: tuple, extra: tuple) -> dict:
+    # Exit 3 is "a point lies beyond the limit" -- a verdict, not a crash.
+    return run_klt_json(
+        REPO_ROOT,
+        pdk,
+        ["tap-distance", str(gds_path), *subject, *taps, *extra, "--max-distance-um", str(TAPCELL_PITCH_UM)],
+        error_cls=PnrError,
+        label=f"klt tap-distance ({rule})",
+        ok_codes=(0, 3),
+        pass_pdk=False,
+    )
+
+
+def tap_distance_line(checks: list[tuple[str, dict]] | None, rid: str = "") -> str:
+    """The record's per-point bullet (issue #1305): for each `TAP_DISTANCE_CHECKS`
+    response, its status and the measured maximum distance, as the tool
+    reports them, and where each response is committed. `None` (no run) says
+    so; it never reads as a pass."""
+    if not checks:
+        return (
+            "- **Diffusion-to-tap distance, every point (`klt tap-distance`)**: not measured in this run."
+        )
+    rows = "; ".join(
+        f"`{name}` {r.get('status', 'unknown')} ({r.get('violation_count', 'unknown')} point(s) beyond "
+        f"{r.get('max_distance_um', TAPCELL_PITCH_UM)} um), max "
+        f"{(r.get('measurement') or {}).get('measured_max_distance_um', 'unknown')} um"
+        for name, r in checks
+    )
+    hashes = {r.get("input_hash") for _, r in checks}
+    links = " / ".join(f"`{rid}.{LIB_TAG}.tap_distance_{name}.json`" for name, _ in checks)
+    return (
+        f"- **Diffusion-to-tap distance, every point (`klt tap-distance`, DRM limit "
+        f"{TAPCELL_PITCH_UM} um)**: {rows}. Measured with an inscribed-polygon Minkowski sum "
+        f"(error bound in each response), on `{hashes.pop() if len(hashes) == 1 else sorted(hashes)}`, "
+        f"the same stream `klt drc` read. The deck's rule selects whole polygons; this measures "
+        f"every point. Responses: {links}."
+    )
+
+
 def latch_up_line(response: dict, drc: dict) -> str:
     """The record's latch-up bullet (issue #1305): the pitch asked for, the
     pitch and tap count the response says were placed, and the deck's own
@@ -344,11 +405,13 @@ def latch_up_line(response: dict, drc: dict) -> str:
     power = response.get("power") or {}
     placed = power.get("placed") or {}
     tapcells = placed.get("tapcells")
-    shown = (
-        json.dumps(tapcells)
-        if isinstance(tapcells, dict) and tapcells
-        else "none" if placed.get("evidence") == "def" else "unknown"
-    )
+    # klt 0.9.0 reports a count; later builds a `{master: count}` map.
+    if isinstance(tapcells, int) and not isinstance(tapcells, bool):
+        shown = f"{tapcells}"
+    elif isinstance(tapcells, dict) and tapcells:
+        shown = f"{sum(tapcells.values())} {json.dumps(tapcells)}"
+    else:
+        shown = "none" if placed.get("evidence") == "def" else "unknown"
     counts = tap_distance_counts(drc)
     nwell, psub = counts[TAP_DISTANCE_RULES[0]], counts[TAP_DISTANCE_RULES[1]]
     met = nwell == 0 and psub == 0
@@ -394,6 +457,7 @@ def render_record(
     def_rel: str,
     verilog_rel: str,
     supersedes: str = "",
+    tap_checks: list[tuple[str, dict]] | None = None,
 ) -> str:
     sha = source_commit(REPO_ROOT) or "unknown"
     sup = "".join(f"{line}\n" for line in supersedes_line(supersedes))
@@ -474,6 +538,7 @@ def render_record(
 - **Result (DRC)**: `klt drc {gds_rel} --deck gf180mcu` -- {drc_line}. Full response:
   `{drc_rel}`.
 {latch_up_line(response, drc)}
+{tap_distance_line(tap_checks, rid)}
 - **Reproducibility**: working tree {"DIRTY (uncommitted changes outside this issue's own output -- re-run against a clean checkout before trusting this record)" if dirty else "clean"} at commit `{sha}`. Content
   hashes: netlist `{response.get("provenance", {}).get("input", {}).get("content_hash")}`, deck
   `{response.get("provenance", {}).get("deck", {}).get("content_hash")}`.
@@ -551,6 +616,22 @@ def main() -> int:
     drc_path.write_text(json.dumps(drc, indent=2) + "\n")
     print(f"  klt drc status={drc.get('status')} violation_count={drc.get('violation_count')}")
 
+    # Issue #1305: the same DRM limit at every point, per rule, on the stream
+    # `klt drc` just read (see the docstring, "Tap pitch").
+    tap_checks: list[tuple[str, dict]] = []
+    for rule, subject, taps, extra in TAP_DISTANCE_CHECKS:
+        print(f"Measuring diffusion-to-tap distance at every point ({rule}) ...")
+        try:
+            check = run_tap_distance(pdk, gds_out, rule, subject, taps, extra)
+        except PnrError as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
+            return 1
+        (REPORTS_DIR / f"{rid}.{LIB_TAG}.tap_distance_{rule}.json").write_text(json.dumps(check, indent=2) + "\n")
+        tap_checks.append((rule, check))
+        measured = (check.get("measurement") or {}).get("measured_max_distance_um")
+        print(f"  klt tap-distance ({rule}) status={check.get('status')} "
+              f"violation_count={check.get('violation_count')} max={measured} um")
+
     if not args.no_record:
         record_path = RECORDS_DIR / f"{rid}.{LIB_TAG}.pnr.md"
         write_record(
@@ -572,6 +653,7 @@ def main() -> int:
                 def_rel=str(def_out.relative_to(REPO_ROOT)),
                 verilog_rel=str(v_out.relative_to(REPO_ROOT)),
                 supersedes=args.supersedes,
+                tap_checks=tap_checks,
             ),
             error_cls=PnrError,
         )
@@ -588,6 +670,14 @@ def main() -> int:
         print(
             "ERROR: latch-up tap-distance rules not met on the routed GDS: "
             + ", ".join(f"{rule} = {count}" for rule, count in counts.items()),
+            file=sys.stderr,
+        )
+        return 1
+    unmeasured = [rule for rule, check in tap_checks if check.get("status") != "pass"]
+    if unmeasured:
+        print(
+            "ERROR: klt tap-distance did not pass on the routed GDS: "
+            + ", ".join(f"{rule} status={dict(tap_checks)[rule].get('status')}" for rule in unmeasured),
             file=sys.stderr,
         )
         return 1
