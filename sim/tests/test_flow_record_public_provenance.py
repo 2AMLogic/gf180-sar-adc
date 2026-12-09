@@ -25,6 +25,7 @@ import ast
 import datetime
 import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -178,6 +179,72 @@ class PnrRecordTests(unittest.TestCase):
             verilog_rel="s.v",
         )
         assert_names_no_machine(self, text, "flow")
+
+    def test_the_request_sets_the_tap_pitch(self):
+        """Issue #1305: `power.tapcell.distance_um` is the deck's own 5 V / 6 V
+        reach (DRM DF.13 / DF.14), so a `request.power` run on this library
+        never again falls back to ORFS's 100 um."""
+        footprint = {"ring_area_um2": 8000.0, "core_w_um": 80.0, "core_h_um": 80.0, "core_area_um2": 6400.0}
+        with tempfile.TemporaryDirectory() as tmp:
+            request = self.pnr.build_request(_pdk(), footprint, Path(tmp) / "req.json")
+            written = json.loads((Path(tmp) / "req.json").read_text())
+        self.assertEqual(request["power"]["tapcell"], {"distance_um": 15})
+        self.assertEqual(request["power"]["tapcell"]["distance_um"], flow_env.TAPCELL_PITCH_UM)
+        self.assertEqual(written["power"]["tapcell"], {"distance_um": 15})
+
+    def test_latch_up_line_reads_counts_from_the_deck_never_the_pitch(self):
+        """The record's bullet carries the response's own echo of the pitch
+        and tap count and the deck's own marker counts; a deck that did not
+        evaluate a rule reads NOT MET, as markers do."""
+        response = {"power": {"tapcell_distance_um": 15.0, "tapcell_master": "gf180mcu_fd_sc_mcu7t5v0__filltie",
+                              "placed": {"evidence": "def", "tapcells": {"gf180mcu_fd_sc_mcu7t5v0__filltie": 138}}}}
+        drc = {"rule_counts": {}, "coverage": {"checked": list(flow_env.TAP_DISTANCE_RULES)},
+               "provenance": {"klt_version": "0.9.0", "deck": {"content_hash": "sha256:deck"},
+                              "input": {"content_hash": "sha256:gds"}}}
+        text = self.pnr.latch_up_line(response, drc)
+        self.assertIn("`power.tapcell_distance_um` = 15.0", text)
+        self.assertIn('`filltie`: 138 {"gf180mcu_fd_sc_mcu7t5v0__filltie": 138}', text)
+        self.assertIn("`comp.tap_distance.nwell.mv.1` = 0, `comp.tap_distance.psub.mv.1` = 0 -- **met**", text)
+        self.assertIn("`sha256:gds`", text)
+        self.assertIn("klt `0.9.0`", text)
+        # klt 0.9.0 (the heavy image) reports a plain count.
+        counted = dict(response, power={**response["power"], "placed": {"evidence": "def", "tapcells": 78}})
+        self.assertIn("placed `filltie`: 78 (tapcell master", self.pnr.latch_up_line(counted, drc))
+        old = self.pnr.latch_up_line({}, {"rule_counts": {"nplus.space.pcomp.1": 104}})
+        self.assertIn("= None, `comp.tap_distance.psub.mv.1` = None -- **NOT MET**", old)
+        self.assertIn("`power.tapcell_distance_um` = unknown", old)
+        self.assertIn("`filltie`: unknown", old)
+        self.assertIn("a rule was not evaluated by this deck", old)
+        marked = self.pnr.latch_up_line(
+            {}, {"rule_counts": {"comp.tap_distance.nwell.mv.1": 183, "comp.tap_distance.psub.mv.1": 182},
+                 "coverage": {"checked": list(flow_env.TAP_DISTANCE_RULES)}})
+        self.assertIn("`comp.tap_distance.nwell.mv.1` = 183", marked)
+        self.assertIn("markers remain on the routed stream", marked)
+
+    def test_tap_distance_line_quotes_each_measurement(self):
+        """The per-point bullet names each check's status and measured maximum
+        as the tool reported them, and the stream both read; no run says so."""
+        measurement = {"method": "minkowski_inscribed_polygon", "measured_max_distance_um": 7.0365,
+                       "lower_bound_um": 7.0265, "error_bound_um": 0.00997}
+        checks = [
+            ("nwell", {"status": "pass", "violation_count": 0, "max_distance_um": 15.0,
+                       "input_hash": "sha256:gds", "measurement": measurement}),
+            ("psub", {"status": "fail", "violation_count": 20, "max_distance_um": 15.0,
+                      "input_hash": "sha256:gds", "measurement": {**measurement, "measured_max_distance_um": 16.5}}),
+        ]
+        text = self.pnr.tap_distance_line(checks, "20261208-205514-abcdef12")
+        self.assertIn("`nwell` pass (0 point(s) beyond 15.0 um), max 7.0365 um", text)
+        self.assertIn("`psub` fail (20 point(s) beyond 15.0 um), max 16.5 um", text)
+        self.assertIn("on `sha256:gds`, the same stream `klt drc` read", text)
+        self.assertIn("Responses: `20261208-205514-abcdef12.mcu7t5v0.tap_distance_nwell.json` / "
+                      "`20261208-205514-abcdef12.mcu7t5v0.tap_distance_psub.json`.", text)
+        self.assertIn("not measured in this run", self.pnr.tap_distance_line(None))
+        self.assertEqual(
+            [name for name, *_ in self.pnr.TAP_DISTANCE_CHECKS], ["nwell", "psub"])
+        self.assertEqual(self.pnr.TAP_DISTANCE_CHECKS[0][1:], (
+            ("--subject", "22/0 & 21/0"), ("--taps", "32/0 & 21/0"), ("--island", "21/0")))
+        self.assertEqual(self.pnr.TAP_DISTANCE_CHECKS[1][1:], (
+            ("--subject", "22/0 - 21/0"), ("--taps", "31/0 - 21/0"), ()))
 
 
 class StaRecordTests(unittest.TestCase):

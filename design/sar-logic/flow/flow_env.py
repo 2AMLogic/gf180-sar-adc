@@ -78,6 +78,38 @@ OUT_DIR = Path(__file__).resolve().parent / "sar_ctrl"
 REPORTS_DIR = OUT_DIR / "reports"
 RECORDS_DIR = OUT_DIR / "records"
 
+# Latch-up (issue #1305). The `gf180mcu` DRC deck enforces DRM DF.13 / DF.14
+# -- the maximum distance from a diffusion to a well / substrate tap -- as two
+# voltage columns, and every 5 V standard-cell library's devices carry the
+# `Dualgate` marker, so the deck selects the 5 V / 6 V column (15 um) for
+# `CELL_LIBRARY`. `TAPCELL_PITCH_UM` is that reach, and the `tapcell -distance`
+# pitch a `request.power` run asks for: the worst diffusion-to-tap distance on
+# a routed stream measures at about half the pitch, so 15 um leaves a 2x
+# margin where ORFS's own 100 um left every logical cell beyond the limit.
+# One value for the request (`pnr_sar_ctrl.py`) and for the verdict the
+# record states, so the knob and the rule it answers cannot drift apart.
+TAPCELL_PITCH_UM = 15
+TAP_DISTANCE_RULES = (
+    "comp.tap_distance.nwell.mv.1",
+    "comp.tap_distance.psub.mv.1",
+)
+
+
+def tap_distance_counts(drc: dict) -> dict[str, int | None]:
+    """Per `TAP_DISTANCE_RULES` rule, the marker count of a `klt drc` response.
+
+    The count is `rule_counts[rule]`, or 0 for a rule the deck evaluated and
+    found nothing on. A rule the deck did not evaluate at all -- neither
+    checked nor declared inapplicable, as under a klt older than the rule --
+    reads `None`, never 0: a deck without the rule cannot vouch for the
+    stream, and a caller grading latch-up must refuse that as a claim.
+    """
+    counts = drc.get("rule_counts") or {}
+    coverage = drc.get("coverage") or {}
+    evaluated = set(coverage.get("checked") or []) | set(coverage.get("rules_checked") or [])
+    evaluated |= {entry.get("id") for entry in coverage.get("inapplicable") or [] if isinstance(entry, dict)}
+    return {rule: counts[rule] if rule in counts else (0 if rule in evaluated else None) for rule in TAP_DISTANCE_RULES}
+
 
 def run(repo_root: Path, cmd: list[str]) -> subprocess.CompletedProcess:
     """Run `cmd` from `repo_root`, capturing both streams; never raises on a

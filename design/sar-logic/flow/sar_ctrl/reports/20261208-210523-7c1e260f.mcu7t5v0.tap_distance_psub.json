@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "file": "/var/tmp/eda-job-rs-20261208T210336Z-7c1e260f-s00/src/layout/adc-top/sar_ctrl/sar_ctrl.gds",
+  "input_hash": "sha256:6463fa6be608980981e6d4a0ca1391106f0022d0bea36a9f0d7e26a59d6bc168",
+  "cell": "sar_ctrl_a",
+  "subject": "22/0 - 21/0",
+  "taps": "31/0 - 21/0",
+  "island": null,
+  "tap_nets": [],
+  "net_spec": null,
+  "max_distance_um": 15.0,
+  "region_um": null,
+  "dbu_um": 0.0005,
+  "reason": null,
+  "reason_detail": null,
+  "status": "pass",
+  "violation_count": 0,
+  "violations": [],
+  "islands": [
+    {
+      "index": 0,
+      "bbox": {
+        "left": 0.28,
+        "bottom": 0.28,
+        "right": 199.64000000000001,
+        "top": 38.92,
+        "width": 199.36,
+        "height": 38.64
+      },
+      "subject_area_um2": 623.245,
+      "tap_count": 98,
+      "status": "pass",
+      "measured_max_distance_um": 7.007000000000001,
+      "lower_bound_um": 6.997060966173438,
+      "worst_locations": [
+        {
+          "left": 7.886,
+          "bottom": 14.525,
+          "right": 7.8865,
+          "top": 14.530000000000001,
+          "width": 0.0005,
+          "height": 0.005
+        },
+        {
+          "left": 7.886,
+          "bottom": 22.365000000000002,
+          "right": 7.8865,
+          "top": 22.37,
+          "width": 0.0005,
+          "height": 0.005
+        }
+      ]
+    }
+  ],
+  "measurement": {
+    "method": "minkowski_inscribed_polygon",
+    "polygon_sides": 64,
+    "resolution_um": 0.0005,
+    "measured_max_distance_um": 7.007000000000001,
+    "lower_bound_um": 6.997060966173438,
+    "error_bound_um": 0.009939033826562138
+  }
+}

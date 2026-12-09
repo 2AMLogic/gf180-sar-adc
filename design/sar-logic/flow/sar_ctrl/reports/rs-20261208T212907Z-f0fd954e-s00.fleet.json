@@ -1,0 +1,209 @@
+{
+  "job_id": "rs-20261208T212907Z-f0fd954e-s00",
+  "rs_commit": "f0fd954eab2e2851cf4057aba75f890a1d5136c3",
+  "rs_src_sha256": "2cb5e0356682e9df3414a6f551364419d0e25e6199e884d57efbc6a5f2b2508e",
+  "rs_synthetic_head": "1",
+  "job_tree_base": "53efb50d862809a6948e16e0386b790906fccd80",
+  "image": {
+    "manifest": {
+      "schema": "eda-batch-image/1",
+      "profile": "heavy",
+      "issue": "2am-3632",
+      "built_at": "2026-11-11T19:14:18Z",
+      "pin_digest": "82dfbbbf638f934eb74099e1faff5eeca4de66352daf4cf2f89229e9f18d829f",
+      "base_ami": "ami-08b275ac6cc5dbefb",
+      "source_commit": "1329fd0b9",
+      "security": {
+        "ca_certificates": "20260816ubuntu0.24.04.2",
+        "libnss3": "2:3.98-1ubuntu0.3",
+        "distrusted_root": "emSign ECC Root CA - G3|AAA Certificate Services",
+        "eda_certifi": "2026.10.19",
+        "awscli_certifi": "2026.10.19",
+        "awscli_botocore": "1.43.62 /opt/aws-cli/lib/python3.12/site-packages/awscli/botocore/__init__.py",
+        "awscli_pyvenv_cfg": "include-system-site-packages=false",
+        "bundles": {
+          "system": {
+            "path": "/etc/ssl/certs/ca-certificates.crt",
+            "certs": 120,
+            "sha256": "e05a523d99de77c6b1f2c7b7c3af502c8378f29e6e8484358ec55f96b0972ad6"
+          },
+          "system_python": {
+            "path": "/etc/ssl/certs/ca-certificates.crt",
+            "certs": 120,
+            "sha256": "e05a523d99de77c6b1f2c7b7c3af502c8378f29e6e8484358ec55f96b0972ad6"
+          },
+          "eda_venv": {
+            "path": "/opt/eda/venv/lib/python3.12/site-packages/certifi/cacert.pem",
+            "certs": 120,
+            "sha256": "50f79f98dac192b20dbf73f35c56f0b0c557ab267ff5199d1117cc1180b70785"
+          },
+          "awscli_botocore": {
+            "path": "/opt/aws-cli/lib/python3.12/site-packages/certifi/cacert.pem",
+            "certs": 120,
+            "sha256": "50f79f98dac192b20dbf73f35c56f0b0c557ab267ff5199d1117cc1180b70785"
+          }
+        }
+      },
+      "tools": {
+        "awscli": "1.46.3",
+        "klt": "0.9.0",
+        "klt_build": "0.9.0",
+        "yosys": "0.68",
+        "openroad": "26Q4-1310-g98c6045c72",
+        "sby": "v0.70",
+        "z3": "4.8.12-3.1build1",
+        "orfs_commit": "7bf5a814e47c54ec6c64692b464d398184d99891",
+        "tool_bytes": "4209819730"
+      }
+    },
+    "ami-id": "ami-08688417b66e0c74d",
+    "instance-type": "c7i.8xlarge"
+  },
+  "tools": {
+    "klt": "klt 0.9.0",
+    "openroad": "26Q4-1310-g98c6045c72",
+    "yosys": "Yosys 0.68+ (git sha1 a5af9d690, Release, GNU /usr/bin/c++ 13.3.0) [github.com/The-OpenROAD-Project/yosys at HEAD]",
+    "python": "/opt/eda/venv/bin/python3",
+    "klayout": "0.30.13"
+  },
+  "pdk_root": "pdk (relative to the source root)",
+  "pdk_find": {
+    "variant": "gf180mcuD",
+    "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "resolved_via": "PDK_ROOT environment variable",
+    "compatibility": {
+      "status": "match",
+      "package": "open_pdks-gf180mcu",
+      "variant": "gf180mcuD",
+      "expected": {
+        "namespace": "open_pdks-sources",
+        "value": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+      },
+      "installed": {
+        "namespace": "open_pdks-sources",
+        "value": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+      },
+      "source": "docker/eda-sim/pdk-versions.json pdks.families.gf180mcu.open_pdks_commit",
+      "installed_source": "SOURCES"
+    },
+    "install": null
+  },
+  "flows": [
+    {
+      "name": "no_net_prover",
+      "script": "design/sar-logic/flow/prove_no_net_sar_ctrl.py",
+      "args": [
+        "--supersedes",
+        "20261208-195220-4fb91900.mcu7t5v0.no_net_prover"
+      ],
+      "pip": [],
+      "exit_code": 0,
+      "verdict": "met",
+      "records": [
+        "design/sar-logic/flow/sar_ctrl/records/20261208-213102-f0fd954e.mcu7t5v0.no_net_prover.md"
+      ],
+      "record_id": "20261208-213102-f0fd954e",
+      "files": [
+        "design/sar-logic/flow/sar_ctrl/records/20261208-213102-f0fd954e.mcu7t5v0.no_net_prover.md"
+      ],
+      "stderr_tail": ""
+    },
+    {
+      "name": "sdf",
+      "script": "design/sar-logic/flow/sdf_sar_ctrl.py",
+      "args": [],
+      "pip": [],
+      "exit_code": 0,
+      "verdict": "met",
+      "records": [
+        "design/sar-logic/flow/sar_ctrl/records/20261208-213102-f0fd954e.mcu7t5v0.sta_sdf.md"
+      ],
+      "record_id": "20261208-213102-f0fd954e",
+      "files": [
+        "design/sar-logic/flow/sar_ctrl/records/20261208-213102-f0fd954e.mcu7t5v0.sta_sdf.md",
+        "design/sar-logic/flow/sar_ctrl/reports/20261208-213102-f0fd954e.mcu7t5v0.sar_ctrl.ff_125C_3v60.sdf",
+        "design/sar-logic/flow/sar_ctrl/reports/20261208-213102-f0fd954e.mcu7t5v0.sar_ctrl.ff_n40C_3v60.sdf",
+        "design/sar-logic/flow/sar_ctrl/reports/20261208-213102-f0fd954e.mcu7t5v0.sar_ctrl.ss_125C_3v00.sdf",
+        "design/sar-logic/flow/sar_ctrl/reports/20261208-213102-f0fd954e.mcu7t5v0.sar_ctrl.ss_n40C_3v00.sdf",
+        "design/sar-logic/flow/sar_ctrl/reports/20261208-213102-f0fd954e.mcu7t5v0.sar_ctrl.tt_025C_3v30.sdf",
+        "design/sar-logic/flow/sar_ctrl/reports/20261208-213102-f0fd954e.mcu7t5v0.sta_sdf.sta_request.json",
+        "design/sar-logic/flow/sar_ctrl/reports/20261208-213102-f0fd954e.mcu7t5v0.sta_sdf.sta_response.json"
+      ],
+      "stderr_tail": ""
+    },
+    {
+      "name": "fv_gate",
+      "script": "design/sar-logic/tb/run_functional_gate.py",
+      "args": [
+        "--sta-rid",
+        "20261208-213102-f0fd954e"
+      ],
+      "pip": [
+        "klayout-tools[functional-verification]==0.10.0"
+      ],
+      "exit_code": 1,
+      "verdict": "recorded",
+      "records": [],
+      "record_id": "",
+      "files": [
+        "design/sar-logic/tb/reports/20261208-213117-f0fd954e/fv_request.tt_025C_3v30.json",
+        "design/sar-logic/tb/reports/20261208-213117-f0fd954e/run-tt_025C_3v30/klt_sdf_alias_dropped.sdf",
+        "design/sar-logic/tb/reports/20261208-213117-f0fd954e/run-tt_025C_3v30/klt_sdf_annotate.v",
+        "design/sar-logic/tb/reports/20261208-213117-f0fd954e/run-tt_025C_3v30/klt_sdf_cond_expression_dropped.sdf",
+        "design/sar-logic/tb/reports/20261208-213117-f0fd954e/run-tt_025C_3v30/klt_sdf_dut_wrapper.v",
+        "design/sar-logic/tb/reports/20261208-213117-f0fd954e/run-tt_025C_3v30/klt_sdf_ifnone_edge_modpath_dropped.sdf",
+        "design/sar-logic/tb/reports/20261208-213117-f0fd954e/run-tt_025C_3v30/klt_sdf_internal_bus_net_dropped.sdf"
+      ],
+      "stderr_tail": "ERROR: klt functional-verification (fv_request.tt_025C_3v30.json) printed no JSON (exit 1):\n{\n  \"schema_version\": 1,\n  \"error\": {\n    \"command\": \"functional-verification\",\n    \"message\": \"options.sdf: cannot establish the HDL time unit for the retained INTERCONNECT entries (annotation module 'klt_sdf_annotate') in a 1ns SDF: could not preprocess HDL with Icarus: [Errno 2] No such file or directory: 'iverilog'\"\n  }\n}\n\n"
+    },
+    {
+      "name": "spef_reader_probe",
+      "script": "design/sar-logic/flow/spef_reader_probe.py",
+      "args": [
+        "--receipt",
+        "20261208-210641-7c1e260f"
+      ],
+      "pip": [],
+      "exit_code": 0,
+      "verdict": "met",
+      "records": [],
+      "record_id": "",
+      "files": [
+        "design/sar-logic/flow/sar_ctrl/reports/20261208-213118-f0fd954e.mcu7t5v0.sar_ctrl.spef_reader_probe_tt.json",
+        "design/sar-logic/flow/sar_ctrl/reports/20261208-213118-f0fd954e.mcu7t5v0.sar_ctrl.spef_reader_probe_tt.tcl"
+      ],
+      "stderr_tail": ""
+    }
+  ],
+  "committed_drc": {
+    "exit_code": 0,
+    "command": [
+      "klt",
+      "drc",
+      "layout/adc-top/sar_ctrl/sar_ctrl.gds",
+      "--deck",
+      "gf180mcu"
+    ],
+    "status": "clean",
+    "violation_count": 0,
+    "rule_counts": {},
+    "source_cell_rollup": null
+  },
+  "routed_trio_sha256": {
+    "committed": {
+      "layout/adc-top/sar_ctrl/sar_ctrl.def": "7887ab644bcac4ebe81d544ca7831f64d0e510ee7e98fb0603bd5d9adb73c772",
+      "layout/adc-top/sar_ctrl/sar_ctrl.gds": "6463fa6be608980981e6d4a0ca1391106f0022d0bea36a9f0d7e26a59d6bc168",
+      "layout/adc-top/sar_ctrl/sar_ctrl.v": "acea9f2576b55347b5ab9b2941961a2fd5e391f99c6c095979fccbf70bcd63fa"
+    },
+    "regenerated": {
+      "layout/adc-top/sar_ctrl/sar_ctrl.def": "7887ab644bcac4ebe81d544ca7831f64d0e510ee7e98fb0603bd5d9adb73c772",
+      "layout/adc-top/sar_ctrl/sar_ctrl.gds": "6463fa6be608980981e6d4a0ca1391106f0022d0bea36a9f0d7e26a59d6bc168",
+      "layout/adc-top/sar_ctrl/sar_ctrl.v": "acea9f2576b55347b5ab9b2941961a2fd5e391f99c6c095979fccbf70bcd63fa"
+    },
+    "identical": {
+      "layout/adc-top/sar_ctrl/sar_ctrl.def": true,
+      "layout/adc-top/sar_ctrl/sar_ctrl.gds": true,
+      "layout/adc-top/sar_ctrl/sar_ctrl.v": true
+    }
+  }
+}

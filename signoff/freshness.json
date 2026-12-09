@@ -97,59 +97,29 @@
       }
     },
     "3.digital": {
-      "file": "design/sar-logic/flow/sar_ctrl/reports/rs-20261208T194806Z-4fb91900-s00.committed_drc.json",
-      "manifest_pins": "sha256:79bf5645abf0e757cab297410a3f463f24d8efd7e77696c58c902aa7581d40ce",
+      "file": "design/sar-logic/flow/sar_ctrl/reports/20261208-210523-7c1e260f.mcu7t5v0.pnr_drc.json",
+      "manifest_pins": "sha256:6463fa6be608980981e6d4a0ca1391106f0022d0bea36a9f0d7e26a59d6bc168",
       "manifest_pin_note": null,
-      "report_citation_note": [
-        "THE ROW GRADES `unmet`/`check_failed`, so `klt signoff` renders NO",
-        "`citation` object for it and `--check`'s row-vs-manifest comparison",
-        "cannot reach it (the cited envelope is `status: violations`, 365",
-        "violations under the heavy image's klt 0.9.0 deck; it was 208 under",
-        "klt 0.7.1's deck, which carried neither of the two rules that fire",
-        "now -- issue #754). The cited file and hash stay pinned here via",
-        "`file`, `manifest_pins`, `envelope_asserts` and `artifacts` below, and",
-        "`expected_rows` pins the `unmet`/`check_failed` verdict, so a re-point",
-        "or a silent flip back to `met` still turns `--check` red."
-      ],
       "note": [
-        "T1 item 3 (DRC clean), DIGITAL partition: the routed SAR-sequencer macro's",
-        "committed GDS under `klt drc --deck gf180mcu`, as run on the Spot batch",
-        "fleet's heavy image (repo-script job rs-20261208T194806Z-4fb91900-s00, klt",
-        "0.9.0 at 5dbbad05ff42, KLayout 0.30.13 where that klt expects 0.30.12, deck",
-        "content hash sha256:cf44de63f0a5b01c1d09c4d58e0535e990aa4b070bcaae17fd3a94a67a1d97e1;",
-        "issue #754). `status: violations`, 365 violations (`comp.tap_distance.nwell.mv.1`",
-        "183, `comp.tap_distance.psub.mv.1` 182): the deck's DF.13/DF.14 latch-up",
-        "tap-distance rules for 5 V/6 V devices, live on this macro for the first",
-        "time in this record (the analog block's LV counterparts were #885, DR-0048).",
-        "The superseded citation, the `0a0ab20b` P&R run's own DRC report, counted",
-        "208 (`nplus.space.pcomp.1` 104, `pplus.enclosing.comp.1` 104, all on",
-        "`endcap`) under klt 0.7.1's deck; the two counts are different rule",
-        "families under different decks and are not a like-for-like delta. The",
-        "re-routed macro of record 20261208-195221-4fb91900, which is NOT committed,",
-        "gives 391 under this same deck (196 / 195), so the re-route did not clear",
-        "the family either.",
-        "",
-        "WHY THE REPO-SIDE HASH CHECK EARNS ITS KEEP HERE. This envelope's `file`",
-        "field is a path inside the fleet job's working tree (`scope: repo`,",
-        "`build/requal/committed/...`), which does not exist anywhere in this repo",
-        "-- so `klt signoff` cannot re-hash the artifact. The committed",
-        "layout/adc-top/sar_ctrl/sar_ctrl.gds DOES hash to exactly the envelope's",
-        "`provenance.input.content_hash`, which is what `run_signoff.py --check`",
-        "re-derives on every pull request, and what `--regen`'s item-2 envelope",
-        "requires of this citation.",
-        "",
-        "COVERAGE (claimant-enforced, quoted in the evidence record): 6 drawn layers",
-        "with no rule in the deck, 54 rules skipped as inapplicable, 210 DRM rules",
-        "the deck does not model, 19-chapter deck scope. The superseded report",
-        "under the older deck read 8 / 7 / (not reported) / 12."
+        "T1 item 3 (DRC clean), DIGITAL partition (issue #1305): the P&R run's own `klt drc --deck gf180mcu` report on the",
+        "committed layout/adc-top/sar_ctrl/sar_ctrl.gds, the 15 um tap-pitch re-route, minted on the Spot batch fleet's heavy",
+        "image (repo-script job rs-20261208T210336Z-7c1e260f-s00, klt 0.9.0 at 5dbbad05ff42, KLayout 0.30.13 where that klt",
+        "expects 0.30.12, deck content hash sha256:cf44de63f0a5b01c1d09c4d58e0535e990aa4b070bcaae17fd3a94a67a1d97e1).",
+        "`status: clean`, 0 violations: comp.tap_distance.nwell.mv.1 0 and comp.tap_distance.psub.mv.1 0, the deck's",
+        "DF.13/DF.14 latch-up rules for 5 V/6 V devices, from a deck that checked them. It supersedes the #754 citation (the",
+        "100 um-tap macro under this same deck: 365 violations, 183 + 182) and, before it, the 0a0ab20b report's 208 under klt",
+        "0.7.1's deck (another rule family). The P&R driver now exits 1 unless both rules read 0 from a deck that evaluated",
+        "them, and measures the DRM limit at every point with klt tap-distance on the same GDS (max 7.04 / 7.01 um against",
+        "15). The deck is klt's curated starter deck, not the foundry's; its coverage on this stream is disclosed in the",
+        "signoff record that first cites this."
       ],
       "envelope_asserts": {
-        "status": "violations",
+        "status": "clean",
         "deck": "gf180mcu",
-        "provenance.input.content_hash": "sha256:b261719520ff0c769bd76c0851718ee4269e2ca27834dd263d4b0ebed205081a"
+        "provenance.input.content_hash": "sha256:6463fa6be608980981e6d4a0ca1391106f0022d0bea36a9f0d7e26a59d6bc168"
       },
       "artifacts": {
-        "layout/adc-top/sar_ctrl/sar_ctrl.gds": "sha256:b261719520ff0c769bd76c0851718ee4269e2ca27834dd263d4b0ebed205081a"
+        "layout/adc-top/sar_ctrl/sar_ctrl.gds": "sha256:6463fa6be608980981e6d4a0ca1391106f0022d0bea36a9f0d7e26a59d6bc168"
       }
     },
     "4.analog": {
@@ -217,19 +187,19 @@
       }
     },
     "4.digital": {
-      "file": "layout/lvs/sar_ctrl/reports/20261208-195154-4fb91900/gatelevel.lvs.json",
-      "manifest_pins": "sha256:6edcfa35d0a91c488cbf45308cff5c24f3df326b6ca3ff82abb48429c607105a",
+      "file": "layout/lvs/sar_ctrl/reports/20261208-210607-7c1e260f/gatelevel.lvs.json",
+      "manifest_pins": "sha256:2cba396e204479c3402a461514a9ac39e47503fa13e64297532ca86bd23d8692",
       "manifest_pin_note": null,
       "note": [
-        "T1 item 4 (LVS clean), DIGITAL partition (issue #559; re-pinned at #754): the routed SAR_CTRL macro's gate-level LVS,",
-        "layout/lvs/sar_ctrl/reports/20261208-195154-4fb91900/gatelevel.lvs.json (#480, #519, #754). `status: match`,",
+        "T1 item 4 (LVS clean), DIGITAL partition (issue #559; re-pinned at #754 and at #1305): the routed SAR_CTRL macro's gate-level LVS,",
+        "layout/lvs/sar_ctrl/reports/20261208-210607-7c1e260f/gatelevel.lvs.json (#480, #519, #754, #1305). `status: match`,",
         "klayout engine, error_count 0. What it compares: the netlist extracted from the routed",
-        "layout/adc-top/sar_ctrl/sar_ctrl.gds against the gate-level netlist layout/adc-top/sar_ctrl/sar_ctrl.v.",
-        "mismatch_count is 13 but every one is a non-error topology finding (11 reference_port_alias_joined,",
-        "1 power_only_pruned, 1 top_level_pins_anchored); see signoff/README.md.",
-        "Single-engine, as 4.analog. Minted under open_pdks f6eeac7 and klt 0.9.0 on the Spot batch",
-        "fleet's heavy image (job rs-20261208T194806Z-4fb91900-s00); the extracted layout netlist is",
-        "byte-identical to the superseded run's, so the manifest pin did not move."
+        "layout/adc-top/sar_ctrl/sar_ctrl.gds (the 15 um tap-pitch re-route, issue #1305) against the gate-level netlist",
+        "layout/adc-top/sar_ctrl/sar_ctrl.v. mismatch_count is 13 but every one is a non-error topology finding (11",
+        "reference_port_alias_joined, 1 power_only_pruned, 1 top_level_pins_anchored); see signoff/README.md. Single-engine,",
+        "as 4.analog. Minted under open_pdks f6eeac7 and klt 0.9.0 on the Spot batch fleet's heavy image (job",
+        "rs-20261208T210336Z-7c1e260f-s00) after the P&R flow re-routed the macro in the same job. Every negative control",
+        "(no supply strap, rewired pin, changed pfet width) is detected."
       ],
       "envelope_asserts": {
         "status": "match",
@@ -238,14 +208,14 @@
         "error_count": 0,
         "mismatch_count": 13,
         "power_connectivity.status": "match",
-        "environment.layout_sha256": "6edcfa35d0a91c488cbf45308cff5c24f3df326b6ca3ff82abb48429c607105a",
-        "environment.reference_sha256": "6d32ab0ed1cd1ccb4b1d2c953060afbe3e5947bf634398661c2a04423023304b",
-        "provenance.input.content_hash": "sha256:6edcfa35d0a91c488cbf45308cff5c24f3df326b6ca3ff82abb48429c607105a",
+        "environment.layout_sha256": "2cba396e204479c3402a461514a9ac39e47503fa13e64297532ca86bd23d8692",
+        "environment.reference_sha256": "acea9f2576b55347b5ab9b2941961a2fd5e391f99c6c095979fccbf70bcd63fa",
+        "provenance.input.content_hash": "sha256:2cba396e204479c3402a461514a9ac39e47503fa13e64297532ca86bd23d8692",
         "provenance.input.role": "netlist"
       },
       "artifacts": {
-        "layout/lvs/sar_ctrl/reports/20261208-195154-4fb91900/gatelevel.extract.spice": "sha256:6edcfa35d0a91c488cbf45308cff5c24f3df326b6ca3ff82abb48429c607105a",
-        "layout/adc-top/sar_ctrl/sar_ctrl.v": "sha256:6d32ab0ed1cd1ccb4b1d2c953060afbe3e5947bf634398661c2a04423023304b"
+        "layout/lvs/sar_ctrl/reports/20261208-210607-7c1e260f/gatelevel.extract.spice": "sha256:2cba396e204479c3402a461514a9ac39e47503fa13e64297532ca86bd23d8692",
+        "layout/adc-top/sar_ctrl/sar_ctrl.v": "sha256:acea9f2576b55347b5ab9b2941961a2fd5e391f99c6c095979fccbf70bcd63fa"
       }
     },
     "5.digital": {
@@ -267,22 +237,26 @@
       "parts": [
         {
           "role": "sta",
-          "file": "design/sar-logic/flow/sar_ctrl/reports/20261027-011416-812549af.mcu7t5v0.sta_postroute_multicorner.sta_response.json",
-          "manifest_pins": "sha256:96c8e30acde436cbcbf6f700f057f3eba68983b16acce69611ccc970cd87e53f",
+          "file": "design/sar-logic/flow/sar_ctrl/reports/20261208-210631-7c1e260f.mcu7t5v0.sta_postroute_multicorner.sta_response.json",
+          "manifest_pins": "sha256:7887ab644bcac4ebe81d544ca7831f64d0e510ee7e98fb0603bd5d9adb73c772",
           "manifest_pin_note": null,
           "note": [
-            "Multi-corner post-route STA. `klt signoff` binds the manifest pin to the response's `provenance.input.content_hash`, which for `klt sta` is the committed routed DEF's hash, so that (not the response file's own bytes) is the pin."
+            "Multi-corner post-route STA (re-pinned at #1305 to the 15 um tap-pitch re-route's DEF; record",
+            "20261208-210631-7c1e260f.mcu7t5v0.sta_postroute_multicorner, all five corners constrained with non-negative slack,",
+            "same slack to the digit as the superseded 812549af run since neither carries a SPEF). `klt signoff` binds the manifest",
+            "pin to the response's `provenance.input.content_hash`, which for `klt sta` is the committed routed DEF's hash, so",
+            "that (not the response file's own bytes) is the pin."
           ],
           "envelope_asserts": {
             "status": "ok",
             "geometry_source": "routed",
             "clock_mode": "ideal",
             "spef_path": null,
-            "provenance.input.content_hash": "sha256:96c8e30acde436cbcbf6f700f057f3eba68983b16acce69611ccc970cd87e53f"
+            "provenance.input.content_hash": "sha256:7887ab644bcac4ebe81d544ca7831f64d0e510ee7e98fb0603bd5d9adb73c772"
           },
           "artifacts": {
-            "layout/adc-top/sar_ctrl/sar_ctrl.def": "sha256:96c8e30acde436cbcbf6f700f057f3eba68983b16acce69611ccc970cd87e53f",
-            "design/sar-logic/flow/sar_ctrl/reports/20261027-011416-812549af.mcu7t5v0.sta_postroute_multicorner.sta_request.json": "sha256:faf2d72b49a1f757d7f9cfedf1498d9856fe94171a699193fb716ce23a963d4e"
+            "layout/adc-top/sar_ctrl/sar_ctrl.def": "sha256:7887ab644bcac4ebe81d544ca7831f64d0e510ee7e98fb0603bd5d9adb73c772",
+            "design/sar-logic/flow/sar_ctrl/reports/20261208-210631-7c1e260f.mcu7t5v0.sta_postroute_multicorner.sta_request.json": "sha256:faf2d72b49a1f757d7f9cfedf1498d9856fe94171a699193fb716ce23a963d4e"
           }
         },
         {
@@ -459,32 +433,33 @@
       "parts": [
         {
           "role": "erc",
-          "file": "layout/erc/sar_ctrl/reports/20261017-193247-9869b69/sar_ctrl.supply.erc.json",
-          "manifest_pins": "sha256:b261719520ff0c769bd76c0851718ee4269e2ca27834dd263d4b0ebed205081a",
+          "file": "layout/erc/sar_ctrl/reports/20261208-211853-6772bace/sar_ctrl.supply.erc.json",
+          "manifest_pins": "sha256:6463fa6be608980981e6d4a0ca1391106f0022d0bea36a9f0d7e26a59d6bc168",
           "manifest_pin_note": null,
           "note": [
-            "`klt erc` supply run on layout/adc-top/sar_ctrl/sar_ctrl.gds with layout/erc/sar_ctrl.supply-spec.json,",
-            "minted under the pinned klt (layout/erc/toolchain.json). erc_status clean, zero findings; exit 4 and",
-            "`status: not_checked` are the antenna check being unavailable, as for the analog run."
+            "`klt erc` supply run on layout/adc-top/sar_ctrl/sar_ctrl.gds (the 15 um tap-pitch re-route, issue #1305) with",
+            "layout/erc/sar_ctrl.supply-spec.json, minted under the pinned klt (layout/erc/toolchain.json, 0.5.0+g67d617f899c7,",
+            "KLayout 0.30.14). erc_status clean, zero findings; exit 4 and `status: not_checked` are the antenna check being",
+            "unavailable, as for the analog run."
           ],
           "envelope_asserts": {
             "erc_status": "clean",
             "erc_finding_count": 0,
-            "provenance.input.content_hash": "sha256:b261719520ff0c769bd76c0851718ee4269e2ca27834dd263d4b0ebed205081a",
+            "provenance.input.content_hash": "sha256:6463fa6be608980981e6d4a0ca1391106f0022d0bea36a9f0d7e26a59d6bc168",
             "provenance.spec.content_hash": "sha256:0a29d2087dbcd1eed4d0b00737c6ca90886bb2640abe0d814486d5accfd8117b"
           },
           "artifacts": {
-            "layout/adc-top/sar_ctrl/sar_ctrl.gds": "sha256:b261719520ff0c769bd76c0851718ee4269e2ca27834dd263d4b0ebed205081a",
+            "layout/adc-top/sar_ctrl/sar_ctrl.gds": "sha256:6463fa6be608980981e6d4a0ca1391106f0022d0bea36a9f0d7e26a59d6bc168",
             "layout/erc/sar_ctrl.supply-spec.json": "sha256:0a29d2087dbcd1eed4d0b00737c6ca90886bb2640abe0d814486d5accfd8117b"
           }
         },
         {
           "role": "lvs",
-          "file": "layout/lvs/sar_ctrl/reports/20261208-195154-4fb91900/gatelevel.lvs.json",
-          "manifest_pins": "sha256:6edcfa35d0a91c488cbf45308cff5c24f3df326b6ca3ff82abb48429c607105a",
+          "file": "layout/lvs/sar_ctrl/reports/20261208-210607-7c1e260f/gatelevel.lvs.json",
+          "manifest_pins": "sha256:2cba396e204479c3402a461514a9ac39e47503fa13e64297532ca86bd23d8692",
           "manifest_pin_note": null,
           "note": [
-            "The same gate-level LVS report 4.digital grades (re-pinned at #754); item 11 requires",
+            "The same gate-level LVS report 4.digital grades (re-pinned at #1305); item 11 requires",
             "the item-4 report in its set."
           ],
           "envelope_asserts": {
@@ -494,37 +469,36 @@
             "error_count": 0,
             "mismatch_count": 13,
             "power_connectivity.status": "match",
-            "environment.layout_sha256": "6edcfa35d0a91c488cbf45308cff5c24f3df326b6ca3ff82abb48429c607105a",
-            "environment.reference_sha256": "6d32ab0ed1cd1ccb4b1d2c953060afbe3e5947bf634398661c2a04423023304b",
-            "provenance.input.content_hash": "sha256:6edcfa35d0a91c488cbf45308cff5c24f3df326b6ca3ff82abb48429c607105a",
+            "environment.layout_sha256": "2cba396e204479c3402a461514a9ac39e47503fa13e64297532ca86bd23d8692",
+            "environment.reference_sha256": "acea9f2576b55347b5ab9b2941961a2fd5e391f99c6c095979fccbf70bcd63fa",
+            "provenance.input.content_hash": "sha256:2cba396e204479c3402a461514a9ac39e47503fa13e64297532ca86bd23d8692",
             "provenance.input.role": "netlist"
           },
           "artifacts": {
-            "layout/lvs/sar_ctrl/reports/20261208-195154-4fb91900/gatelevel.extract.spice": "sha256:6edcfa35d0a91c488cbf45308cff5c24f3df326b6ca3ff82abb48429c607105a",
-            "layout/adc-top/sar_ctrl/sar_ctrl.v": "sha256:6d32ab0ed1cd1ccb4b1d2c953060afbe3e5947bf634398661c2a04423023304b"
+            "layout/lvs/sar_ctrl/reports/20261208-210607-7c1e260f/gatelevel.extract.spice": "sha256:2cba396e204479c3402a461514a9ac39e47503fa13e64297532ca86bd23d8692",
+            "layout/adc-top/sar_ctrl/sar_ctrl.v": "sha256:acea9f2576b55347b5ab9b2941961a2fd5e391f99c6c095979fccbf70bcd63fa"
           }
         },
         {
           "role": "pnr",
-          "file": "design/sar-logic/flow/sar_ctrl/reports/20261015-221946-0a0ab20b.mcu7t5v0.pnr_response.json",
+          "file": "design/sar-logic/flow/sar_ctrl/reports/20261208-210523-7c1e260f.mcu7t5v0.pnr_response.json",
           "manifest_pins": "sha256:69d5e68d54947621d734c75a17e23d20905a869fee5c41d0967a34776bacad2a",
           "manifest_pin_note": null,
           "note": [
-            "P&R response carrying the PDN (#485, #519). Its provenance.input hash is the pre-P&R source netlist,",
-            "which is not in the repo; the response file's own bytes are pinned as the artifact.",
-            "Kept on the `0a0ab20b` run at #754: that run produced the committed GDS the ERC and LVS",
-            "parts read. The f6eeac7 re-run (record 20261208-195221-4fb91900, job",
-            "rs-20261208T194806Z-4fb91900-s00) routes the same netlist to a different DEF/GDS/Verilog",
-            "trio that is not committed, with the same PDN structure (pdn true, filltie tapcell,",
-            "Metal1 and Metal4 straps)."
+            "P&R response carrying the PDN (#485, #519; re-pinned at #1305). Its provenance.input hash is the pre-P&R source netlist,",
+            "which is not in the repo; the response file's own bytes are pinned as the artifact. This is the run that produced the",
+            "committed GDS the ERC and LVS parts read: the 15 um tap-pitch re-route (power.tapcell_distance_um 15, 78 filltie, job",
+            "rs-20261208T210336Z-7c1e260f-s00), which replaced the 0a0ab20b trio the #754 re-pin kept. Same PDN structure: pdn true,",
+            "filltie tapcell, Metal1 and Metal4 straps."
           ],
           "envelope_asserts": {
             "status": "ok",
             "power.pdn": true,
-            "power.tapcell_master": "gf180mcu_fd_sc_mcu7t5v0__filltie"
+            "power.tapcell_master": "gf180mcu_fd_sc_mcu7t5v0__filltie",
+            "power.tapcell_distance_um": 15
           },
           "artifacts": {
-            "design/sar-logic/flow/sar_ctrl/reports/20261015-221946-0a0ab20b.mcu7t5v0.pnr_response.json": "sha256:10f1cf1c82eff0e47dcf4fa48c93925adbd3dbec95d30151ddec85bd0e73957d"
+            "design/sar-logic/flow/sar_ctrl/reports/20261208-210523-7c1e260f.mcu7t5v0.pnr_response.json": "sha256:71fa143ca5ab92fa153e446db54ee905ec20538c0ac97b2d5620d102254efb7d"
           }
         }
       ]
@@ -663,23 +637,24 @@
     },
     "7.digital": {
       "note": [
-        "T1 item 7 (post-layout verification), DIGITAL partition. Issue #645. The graded citation is the",
-        "setup-binding slowest Liberty corner (ss_125C_3v00) SDF-annotated gate-level re-run of the #642 cocotb",
-        "suite on the committed post-route netlist layout/adc-top/sar_ctrl/sar_ctrl.v: `klt functional-verification`",
-        "with options.sdf back-annotating the SDF `sdf_sar_ctrl.py` wrote (record",
-        "20261123-084121-ef8cc306.mcu7t5v0.sta_sdf; supersedes 20261121-074733-ccac27a2, whose replay record was stamped DIRTY) from the SAME committed DEF + qualified SPEF as #486's accepted receipt",
-        "(20261104-212437-9cde5a64; the driver refuses to run if any of that receipt's four input hashes moves).",
-        "environment.sdf.annotated: true is what separates this from #642's zero-delay RTL run (5.digital):",
-        "without it the pinned grader renders the row not_post_layout. All FIVE corners were replayed and pass",
-        "4/4 (record 20261123-084213-2e9fed0e, clean-tree; supersedes the DIRTY-stamped 20261121-074936-ccac27a2; the other four responses are pinned below); the manifest cites one envelope because",
-        "item 7 accepts a single citation, and ss_125C_3v00 is the pessimistic-delay corner. Mutation sensitivity",
-        "is #642's RTL mutation record (options.sdf rejects --mutations); Icarus-dropped SDF classes",
-        "(timingcheck, cond-expression IOPATHs) are machine-reported in each response -- see the record at",
-        "design/sar-logic/tb/reports/20261123-084213-2e9fed0e/record.md for what those limits mean. No setup/hold violation CHECKING exists on this path;",
-        "slack numbers remain #486's OpenSTA evidence."
+        "T1 item 7 (post-layout verification), DIGITAL partition. Issue #645; re-pinned at #1305 to the 15 um tap-pitch",
+        "re-route. The graded citation is the setup-binding slowest Liberty corner (ss_125C_3v00) SDF-annotated gate-level",
+        "re-run of the #642 cocotb suite on the committed post-route netlist layout/adc-top/sar_ctrl/sar_ctrl.v (the re-route's,",
+        "`acea9f25...`): `klt functional-verification` with options.sdf back-annotating the SDF `sdf_sar_ctrl.py` wrote (record",
+        "20261208-213102-f0fd954e.mcu7t5v0.sta_sdf, minted on the heavy fleet's klt 0.9.0; supersedes 20261123-084121-ef8cc306, whose SDFs",
+        "described the 100 um-tap macro) from the SAME committed DEF + qualified SPEF as the #1305 SPEF receipt",
+        "(20261208-210641-7c1e260f; the driver refuses to run if any of that receipt's four input hashes moves).",
+        "environment.sdf.annotated: true is what separates this from #642's zero-delay RTL run (5.digital): without it the",
+        "pinned grader renders the row not_post_layout. All FIVE corners were replayed and pass 4/4 (record",
+        "design/sar-logic/tb/reports/20261208-213541-55b4d70e/record.md, clean tree, klt 0.10.0 and Icarus 13.0 on the dispatch host -- the heavy",
+        "image carries no Icarus; it supersedes 20261123-084213-2e9fed0e); the manifest cites one envelope because item 7 takes",
+        "a single citation, and the other four responses are pinned below; the manifest pin is the response's own",
+        "`provenance.input.content_hash`, as the grader binds it. Mutation sensitivity is #642's RTL mutation record",
+        "(options.sdf rejects --mutations); Icarus-dropped SDF classes (timingcheck, cond-expression IOPATHs) are",
+        "machine-reported in each response -- see the record for what they mean."
       ],
-      "file": "design/sar-logic/tb/reports/20261123-084213-2e9fed0e/fv_response.ss_125C_3v00.json",
-      "manifest_pins": "sha256:7600767d1ccbeacc913058a7d38b62c39a7f9b8785f339f7e300f0b12a436442",
+      "file": "design/sar-logic/tb/reports/20261208-213541-55b4d70e/fv_response.ss_125C_3v00.json",
+      "manifest_pins": "sha256:b2882ee60c54197277fed3f33cc7bdd63be6767fbbf2ffd2f62d0394aae5b5d1",
       "manifest_pin_note": "The manifest content_hash is the response's own provenance.input.content_hash (the source-role hash over the PDK cell models + the routed netlist the run simulated), the same binding klt signoff verifies at grade time; provenance.sdf_sha256 below pins the exact SDF bytes.",
       "envelope_asserts": {
         "status": "pass",
@@ -690,32 +665,32 @@
         "failed_count": 0,
         "skipped_count": 0,
         "environment.sdf.annotated": true,
-        "provenance.input.content_hash": "sha256:7600767d1ccbeacc913058a7d38b62c39a7f9b8785f339f7e300f0b12a436442",
-        "provenance.sdf_sha256": "cecadb55e3694e07a29b658d979f07ef0a679d91144c98c55397d9641bc27675"
+        "provenance.input.content_hash": "sha256:b2882ee60c54197277fed3f33cc7bdd63be6767fbbf2ffd2f62d0394aae5b5d1",
+        "provenance.sdf_sha256": "5d2a58e423dde9b04daeab6fc6e5e277c7b2b2f93c693e6610bfec6a8efb7de0"
       },
       "artifacts": {
-        "layout/adc-top/sar_ctrl/sar_ctrl.v": "sha256:6d32ab0ed1cd1ccb4b1d2c953060afbe3e5947bf634398661c2a04423023304b",
-        "design/sar-logic/tb/test_sar_ctrl.py": "sha256:690d9aaca0bd3e74ecaf13f2472fba65b8b270c44c16b4fce01f6a36896b1240",
-        "design/sar-logic/flow/sar_ctrl/reports/20261123-084121-ef8cc306.mcu7t5v0.sar_ctrl.tt_025C_3v30.sdf": "sha256:f1d99ad4999d8f828ec8fcf19426fcd7b7d6c078d6ad8cef0ce4e130a5881f51",
-        "design/sar-logic/tb/reports/20261123-084213-2e9fed0e/fv_request.tt_025C_3v30.json": "sha256:6141bdbb0c7e4104c23018f71aa9283ceb342b326967d97d6f2fdb479be6718d",
-        "design/sar-logic/tb/reports/20261123-084213-2e9fed0e/fv_response.tt_025C_3v30.json": "sha256:d9dae56f34eaff976f4d1322dd97249e185b4e43288456239f84356c59ffb752",
-        "design/sar-logic/tb/reports/20261123-084213-2e9fed0e/results_icarus.tt_025C_3v30.xml": "sha256:16934bcb157c6f0edfa92106b545f7fad750861bf95264eb70576a8d967e799f",
-        "design/sar-logic/flow/sar_ctrl/reports/20261123-084121-ef8cc306.mcu7t5v0.sar_ctrl.ss_125C_3v00.sdf": "sha256:cecadb55e3694e07a29b658d979f07ef0a679d91144c98c55397d9641bc27675",
-        "design/sar-logic/tb/reports/20261123-084213-2e9fed0e/fv_request.ss_125C_3v00.json": "sha256:508992f287a71275a4f79e9351f4b2a393dc49a447658a3fd3a4f1fb10469b1f",
-        "design/sar-logic/tb/reports/20261123-084213-2e9fed0e/fv_response.ss_125C_3v00.json": "sha256:97a83ba14d11b01d5020595f22224408deba3d7fd5227246e954af9fa7c41d0e",
-        "design/sar-logic/tb/reports/20261123-084213-2e9fed0e/results_icarus.ss_125C_3v00.xml": "sha256:9d78125c38352a74933f23384e0a336a7a1a0f5a23fc9e0dd437e834b2cd5590",
-        "design/sar-logic/flow/sar_ctrl/reports/20261123-084121-ef8cc306.mcu7t5v0.sar_ctrl.ff_n40C_3v60.sdf": "sha256:521a96fffc8e9cd7f3871d42275eb03439ed80b02f3a6d5c55e9acf77cd881b8",
-        "design/sar-logic/tb/reports/20261123-084213-2e9fed0e/fv_request.ff_n40C_3v60.json": "sha256:02fbae903a0c686faa86f5c90e3ca9af1dd06ef4c3a46f1213fa6ff023973e17",
-        "design/sar-logic/tb/reports/20261123-084213-2e9fed0e/fv_response.ff_n40C_3v60.json": "sha256:b73c15d28822071908141c8963fdb1df69164c89e76e82630af097e493ab69a9",
-        "design/sar-logic/tb/reports/20261123-084213-2e9fed0e/results_icarus.ff_n40C_3v60.xml": "sha256:26579b5eafce29df8e80a24cf92308d5e8ca1371451f56c879fdeb88a93e2719",
-        "design/sar-logic/flow/sar_ctrl/reports/20261123-084121-ef8cc306.mcu7t5v0.sar_ctrl.ss_n40C_3v00.sdf": "sha256:3fc64cdf5d42f4b4d005a44c7912e3edc9ee8f030572b17ec298d5cbcbae7dc8",
-        "design/sar-logic/tb/reports/20261123-084213-2e9fed0e/fv_request.ss_n40C_3v00.json": "sha256:2cab97b4e15ef2cd51d40f4cb3c7b99962901b4747e17becbc2cf75cee511eb6",
-        "design/sar-logic/tb/reports/20261123-084213-2e9fed0e/fv_response.ss_n40C_3v00.json": "sha256:06813ab19a3545b836c5991e5fc2d44ec3e52de5db5e6eb6283e65552e6f57ec",
-        "design/sar-logic/tb/reports/20261123-084213-2e9fed0e/results_icarus.ss_n40C_3v00.xml": "sha256:0b17e6ae3b82e5ef543d46fb1cb4a7228ca644c644c8fa2acbb4a883e7fa699e",
-        "design/sar-logic/flow/sar_ctrl/reports/20261123-084121-ef8cc306.mcu7t5v0.sar_ctrl.ff_125C_3v60.sdf": "sha256:26751723e8fa606575250bf7b9da130ceebc77dcfa5da6094d21df76c2c6aef7",
-        "design/sar-logic/tb/reports/20261123-084213-2e9fed0e/fv_request.ff_125C_3v60.json": "sha256:e7c69af57dfcd0a174c78afb9fac4cdfe9525d5b79539eaff5ca8351fdc48b8b",
-        "design/sar-logic/tb/reports/20261123-084213-2e9fed0e/fv_response.ff_125C_3v60.json": "sha256:aa120e1166dad659c98c6b98a891eebeb892f1eadcf97974b1ca3a1c8b8ef2fa",
-        "design/sar-logic/tb/reports/20261123-084213-2e9fed0e/results_icarus.ff_125C_3v60.xml": "sha256:bd5c3e10abe1d2ed83727ad92007e770c7a73137f21c20199b3f26af7012f762"
+        "layout/adc-top/sar_ctrl/sar_ctrl.v": "sha256:acea9f2576b55347b5ab9b2941961a2fd5e391f99c6c095979fccbf70bcd63fa",
+        "design/sar-logic/flow/sar_ctrl/reports/20261208-213102-f0fd954e.mcu7t5v0.sar_ctrl.tt_025C_3v30.sdf": "sha256:0dcbe591c4fcdf0aafd81de95975f6b25de3393909b99335d29f3df70f7aaa2c",
+        "design/sar-logic/tb/reports/20261208-213541-55b4d70e/fv_request.tt_025C_3v30.json": "sha256:420bc364e4d9a6f122faa63c8ee26b77fd708abb35b3cae88f300d573abbd7bb",
+        "design/sar-logic/tb/reports/20261208-213541-55b4d70e/fv_response.tt_025C_3v30.json": "sha256:62a26e7da309d4cf97662d768ffd1b695062ecb85e6942efbb59a2b1788246bc",
+        "design/sar-logic/tb/reports/20261208-213541-55b4d70e/results_icarus.tt_025C_3v30.xml": "sha256:f309086ac6caaed6266c8a9edc4068c0f4a4b0331e5ebb94a25e73669628c0cd",
+        "design/sar-logic/flow/sar_ctrl/reports/20261208-213102-f0fd954e.mcu7t5v0.sar_ctrl.ss_125C_3v00.sdf": "sha256:5d2a58e423dde9b04daeab6fc6e5e277c7b2b2f93c693e6610bfec6a8efb7de0",
+        "design/sar-logic/tb/reports/20261208-213541-55b4d70e/fv_request.ss_125C_3v00.json": "sha256:05161510c1104772f340dad88a355185877ebcd463fa9c7fddc50d2f40702e91",
+        "design/sar-logic/tb/reports/20261208-213541-55b4d70e/fv_response.ss_125C_3v00.json": "sha256:59f1d70a0cba379fae33e055357873a142c84c83d090311b87db62bb655857c9",
+        "design/sar-logic/tb/reports/20261208-213541-55b4d70e/results_icarus.ss_125C_3v00.xml": "sha256:0be8e153e0bdc257bcf6238338ad5b55e833b707be2e3a218cbda34bf7ce0b8e",
+        "design/sar-logic/flow/sar_ctrl/reports/20261208-213102-f0fd954e.mcu7t5v0.sar_ctrl.ff_n40C_3v60.sdf": "sha256:863b4fdecda73beb9e48f2c9c8c331702f12643a2f7f6523a365b10be6117b26",
+        "design/sar-logic/tb/reports/20261208-213541-55b4d70e/fv_request.ff_n40C_3v60.json": "sha256:e68cfd8a9bce3cada4a72f4eb601a8209d1643a669b69bf1e48c96526232469b",
+        "design/sar-logic/tb/reports/20261208-213541-55b4d70e/fv_response.ff_n40C_3v60.json": "sha256:8cefd2e54d3dac600a9076024a1aee033c8fa46c7af6b862d32553d299dd1099",
+        "design/sar-logic/tb/reports/20261208-213541-55b4d70e/results_icarus.ff_n40C_3v60.xml": "sha256:53fcb0a1d537d4a7cf42589c33e8c0734c054f05fd447338c59db3c5295d250e",
+        "design/sar-logic/flow/sar_ctrl/reports/20261208-213102-f0fd954e.mcu7t5v0.sar_ctrl.ss_n40C_3v00.sdf": "sha256:77395f6b65677edefdcebaf362fb9f1aaabcec3056bf7071b0d543f86f2bf0ba",
+        "design/sar-logic/tb/reports/20261208-213541-55b4d70e/fv_request.ss_n40C_3v00.json": "sha256:7bcd0222b6ea69469ad4bfad1f2f873e6cd3bec3d4eb0680975bf29c948b4f0a",
+        "design/sar-logic/tb/reports/20261208-213541-55b4d70e/fv_response.ss_n40C_3v00.json": "sha256:2ae3aaca6f992e5e8c2e756064530dc511630facbb106e7f5f5edb6d5b301bf5",
+        "design/sar-logic/tb/reports/20261208-213541-55b4d70e/results_icarus.ss_n40C_3v00.xml": "sha256:71c280be5af0f02a09036150a290a6216cab51d07b5ad643a78069d753fbd8a3",
+        "design/sar-logic/flow/sar_ctrl/reports/20261208-213102-f0fd954e.mcu7t5v0.sar_ctrl.ff_125C_3v60.sdf": "sha256:42e8f9f43bf0a16e65c88c9bb5440d2fab4a855ea3e9273d5c6531a0ddfe1a5c",
+        "design/sar-logic/tb/reports/20261208-213541-55b4d70e/fv_request.ff_125C_3v60.json": "sha256:250f64069f32f31923abcc4b4b588bfcdf70b52c1dab7f9223161b133842370a",
+        "design/sar-logic/tb/reports/20261208-213541-55b4d70e/fv_response.ff_125C_3v60.json": "sha256:0421795f07b22a235cc4f434caf03d305fe8eb989fecb26b5d312b64829231b1",
+        "design/sar-logic/tb/reports/20261208-213541-55b4d70e/results_icarus.ff_125C_3v60.xml": "sha256:0caf6006a71fda417b8254e1522a7f423ae497e4a5618062e8b558332510c421",
+        "design/sar-logic/tb/test_sar_ctrl.py": "sha256:690d9aaca0bd3e74ecaf13f2472fba65b8b270c44c16b4fce01f6a36896b1240"
       }
     },
     "8.analog": {
@@ -1187,7 +1162,7 @@
     },
     "2.digital": {
       "file": "signoff/layout/layout.digital.json",
-      "manifest_pins": "sha256:b261719520ff0c769bd76c0851718ee4269e2ca27834dd263d4b0ebed205081a",
+      "manifest_pins": "sha256:6463fa6be608980981e6d4a0ca1391106f0022d0bea36a9f0d7e26a59d6bc168",
       "manifest_pin_note": null,
       "note": [
         "T1 item 2 (Layout), DIGITAL partition (issue #560): the routed",
@@ -1199,10 +1174,10 @@
       "envelope_asserts": {
         "status": "pass",
         "t1_item": 2,
-        "provenance.input.content_hash": "sha256:b261719520ff0c769bd76c0851718ee4269e2ca27834dd263d4b0ebed205081a"
+        "provenance.input.content_hash": "sha256:6463fa6be608980981e6d4a0ca1391106f0022d0bea36a9f0d7e26a59d6bc168"
       },
       "artifacts": {
-        "layout/adc-top/sar_ctrl/sar_ctrl.gds": "sha256:b261719520ff0c769bd76c0851718ee4269e2ca27834dd263d4b0ebed205081a"
+        "layout/adc-top/sar_ctrl/sar_ctrl.gds": "sha256:6463fa6be608980981e6d4a0ca1391106f0022d0bea36a9f0d7e26a59d6bc168"
       }
     }
   },
@@ -1228,8 +1203,8 @@
       "reason": null
     },
     "T1#3.digital": {
-      "status": "unmet",
-      "reason": "check_failed"
+      "status": "met",
+      "reason": null
     },
     "T1#4.analog": {
       "status": "met",
@@ -1309,14 +1284,14 @@
     }
   },
   "report": {
-    "record_id": "20261208-195919-10c46c87",
-    "json": "signoff/reports/20261208-195919-10c46c87/signoff.json",
-    "text": "signoff/reports/20261208-195919-10c46c87/signoff.txt",
-    "sha256": "sha256:02d50d1f02fda5f441b74dd080ae6671b6eb0353623b45ee9abbfb215ef15f3a",
-    "text_sha256": "sha256:6d8931f240c91a1de83cbbd794584f5735f461a744a194c6d840ae742378852b",
+    "record_id": "20261208-214429-eac08ee0",
+    "json": "signoff/reports/20261208-214429-eac08ee0/signoff.json",
+    "text": "signoff/reports/20261208-214429-eac08ee0/signoff.txt",
+    "sha256": "sha256:c3782b74d3669268f416a1b417f0eaf70fbc9000eff3601f0309de7550b684bc",
+    "text_sha256": "sha256:81c236e95cef3a74d655c91189135cd003f3f4b74c770c85987ed69f8f138cef",
     "tier": null,
     "t1_item_count": 22,
-    "t1_met_count": 19,
+    "t1_met_count": 20,
     "t1_not_applicable_count": 1,
     "graded_by": "0.7.1.dev1744+g44cc42323184"
   }

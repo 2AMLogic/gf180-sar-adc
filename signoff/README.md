@@ -7,19 +7,19 @@ signoff --manifest`, with the grader's own output committed under
 [`reports/`](reports/) and re-derived by CI on every pull request.
 
 Current verdict — record <!-- signoff:current-record -->
-[`20261208-195919-10c46c87`](records/20261208-195919-10c46c87.md):
+[`20261208-214429-eac08ee0`](records/20261208-214429-eac08ee0.md):
 
 ```
 block: gf180-sar-adc  kind: mixed-signal
 tier: none
-T1: 19/22 items met, 1 not applicable
+T1: 20/22 items met, 1 not applicable
 ```
 
 | # | T1 item | analog | digital |
 |---|---|---|---|
 | 1 | Design sources | **met** [^item1] | **met** [^item1] |
 | 2 | Layout | **met** [^item2] | **met** [^item2] |
-| 3 | DRC clean | **met** | `unmet` (`check_failed`, 365 violations under the klt 0.9.0 deck) |
+| 3 | DRC clean | **met** | **met** [^drcdig] |
 | 4 | LVS clean | **met** | **met** [^lvsdig] |
 | 5 | Full corner verification vs a ratified spec | `no_evidence` | **met** [^item5dig] |
 | 6 | Statistical claims carry Monte Carlo evidence | **met** | **`not_applicable`** [^item6] |
@@ -88,12 +88,15 @@ T1: 19/22 items met, 1 not applicable
 
     **SPEF-annotated timing (issue #1028, which closes #486) is later evidence, not a graded
     input of this row.** The routed macro is *SPEF-annotated, ideal clock, lumped no-R extraction,
-    5 corners met (setup/hold, 0 violators); not propagated-clock or RC closure*: qualification
-    receipt
+    5 corners met (setup/hold, 0 violators); not propagated-clock or RC closure*: receipt
+    [`20261208-210641-7c1e260f`](../design/sar-logic/flow/sar_ctrl/records/20261208-210641-7c1e260f.mcu7t5v0.sta_postroute_spef.md)
+    on the #1305 re-route (clean tree, pinned klt 0.8.0, 5 of 5 through the gate, every negative
+    control rejected), which supersedes the qualification receipt
     [`20261104-195336-b4950aa2`](../design/sar-logic/flow/sar_ctrl/records/20261104-195336-b4950aa2.mcu7t5v0.sta_postroute_spef.md)
     and clean-tree re-run
-    [`20261104-212437-9cde5a64`](../design/sar-logic/flow/sar_ctrl/records/20261104-212437-9cde5a64.mcu7t5v0.sta_postroute_spef.md),
-    which agree on every number. Worst setup slack +55.6796 ns, worst hold slack +0.7250 ns.
+    [`20261104-212437-9cde5a64`](../design/sar-logic/flow/sar_ctrl/records/20261104-212437-9cde5a64.mcu7t5v0.sta_postroute_spef.md)
+    on the superseded geometry (those two agree on every number). Worst setup slack +55.6262 ns,
+    worst hold slack +0.7206 ns (+55.6796 / +0.7250 before the re-route).
     The grade rests on (1) and (2) and does not change. Not claimed: a propagated clock,
     RC-corner or wire-resistance closure, constrained I/O (the 67 output ports and 3 inputs stay
     unconstrained), or any analog row. Per-net reconciliation of the eleven aliased timed nets:
@@ -128,14 +131,38 @@ T1: 19/22 items met, 1 not applicable
     is green, and `run_signoff.py --check` is excluded because it
     re-derives this very envelope.
 
-[^lvsdig]: **`met` as of issue #559; re-pinned at #754.** The citation is the
+[^drcdig]: **`met` as of issue #1305; read the deck's scope before reading the
+    tick.** The citation is the P&R run's own `klt drc --deck gf180mcu`
+    report on the committed `layout/adc-top/sar_ctrl/sar_ctrl.gds`,
+    [`20261208-210523-7c1e260f.mcu7t5v0.pnr_drc.json`](../design/sar-logic/flow/sar_ctrl/reports/20261208-210523-7c1e260f.mcu7t5v0.pnr_drc.json)
+    (`status: clean`, 0 violations), minted on the Spot batch fleet's heavy
+    image (klt 0.9.0 at `5dbbad05ff42`, KLayout 0.30.13, deck content hash
+    `sha256:cf44de63…`) by the run that wrote the stream (record
+    [`20261208-210523-7c1e260f`](../design/sar-logic/flow/sar_ctrl/records/20261208-210523-7c1e260f.mcu7t5v0.pnr.md)).
+    The macro this replaces failed the foundry's latch-up rules on every
+    logical cell: 365 markers of `comp.tap_distance.nwell.mv.1` /
+    `comp.tap_distance.psub.mv.1` (DRM DF.13 / DF.14, a 15 µm reach for 5 V /
+    6 V devices) under this same deck, because the P&R request took klt's
+    built-in 100 µm tap pitch. The request now sets 15 µm; both rules read 0
+    from a deck that checked them, the P&R driver exits 1 unless they do, and
+    `klt tap-distance` measures every point of the same GDS at most
+    7.04 µm (n-well) / 7.01 µm (p-substrate) from a tap. **What the tick does
+    not say**: the deck is klt's curated starter deck, not the foundry's. On
+    this stream it declares 64 rules checked over 16 drawn layers, 62 rules
+    inapplicable, 210 foundry rules it does not model, and 19 DRM chapters in
+    scope; 6 drawn layers (text and annotation datatypes) carry no rule.
+    Clean against this deck is what item 3 can mean here; a foundry-deck
+    signoff is not claimed. History: 208 markers under klt 0.7.1's deck
+    (`nplus.space.pcomp.1`, `pplus.enclosing.comp.1`; #520), another rule
+    family under another deck.
+
+[^lvsdig]: **`met` as of issue #559; re-pinned at #754 and #1305.** The citation is the
     routed `sar_ctrl` macro's gate-level LVS,
-    [`layout/lvs/sar_ctrl/reports/20261208-195154-4fb91900/gatelevel.lvs.json`](../layout/lvs/sar_ctrl/reports/20261208-195154-4fb91900/gatelevel.lvs.json)
+    [`layout/lvs/sar_ctrl/reports/20261208-210607-7c1e260f/gatelevel.lvs.json`](../layout/lvs/sar_ctrl/reports/20261208-210607-7c1e260f/gatelevel.lvs.json)
     (`status: match`, engine `klayout`, `error_count` 0), minted under open_pdks
     `f6eeac7` with klt 0.9.0 on the Spot batch fleet's heavy image (record
-    [`20261208-195154-4fb91900`](../layout/lvs/sar_ctrl/records/20261208-195154-4fb91900.md)).
-    The extracted layout netlist is byte-identical to the superseded #559 run's,
-    so the manifest pin did not move. It compares the
+    [`20261208-210607-7c1e260f`](../layout/lvs/sar_ctrl/records/20261208-210607-7c1e260f.md))
+    on the #1305 re-route, in the same job that routed it. It compares the
     netlist extracted from the routed `layout/adc-top/sar_ctrl/sar_ctrl.gds`
     against the gate-level netlist `layout/adc-top/sar_ctrl/sar_ctrl.v`, not
     the analog block's compare. Its `mismatch_count` is 13, and none is an
@@ -145,10 +172,11 @@ T1: 19/22 items met, 1 not applicable
     (top-level pins anchored to the extracted nets). Single engine, like
     4.analog.
 
-[^ercdig]: **`met` as of issue #559; structural only.** The compound citation
-    is three parts: the `klt erc` supply run on the routed `sar_ctrl` GDS
+[^ercdig]: **`met` as of issue #559; re-pinned at #1305; structural only.**
+    The compound citation is three parts: the `klt erc` supply run on the
+    routed `sar_ctrl` GDS
     ([`layout/erc/sar_ctrl.supply-spec.json`](../layout/erc/sar_ctrl.supply-spec.json),
-    report under `layout/erc/sar_ctrl/reports/20261017-193247-9869b69/`), the P&R
+    report under `layout/erc/sar_ctrl/reports/20261208-211853-6772bace/`), the P&R
     response with the PDN (`power.pdn: true`, tapcell master
     `gf180mcu_fd_sc_mcu7t5v0__filltie`, straps on `Metal1` and `Metal4`), and
     the same gate-level LVS report as 4.digital, whose
@@ -163,35 +191,38 @@ T1: 19/22 items met, 1 not applicable
     negative control of its own. It does not grade IR drop or
     electromigration (`klt power`).
 
-[^item7dig]: **`met` as of issue #645 — SDF-annotated gate-level replay, with
-    the Icarus limits read before the tick.** The citation is one `klt
+[^item7dig]: **`met` as of issue #645; re-pinned at #1305 — SDF-annotated gate-level
+    replay, with the Icarus limits read before the tick.** The citation is one `klt
     functional-verification` response whose `environment.sdf.annotated` is
     `true` — the pinned grader's own separator between this row and #642's
     zero-delay RTL run (5.digital): the same cocotb bench (`test_sar_ctrl.py`,
     unmodified: every code 0..1023 in both modes, every output checked every
     cycle) re-ran against the committed post-route netlist
-    `layout/adc-top/sar_ctrl/sar_ctrl.v` (the one 4.digital's LVS compared)
-    with each Liberty corner's post-route SDF back-annotated through
-    `$sdf_annotate`. The SDFs were written by `klt sta` (`sdf: true`) from the
-    **same committed DEF + qualified SPEF** as #486's accepted receipt
-    ([`20261121-074733-ccac27a2`](../design/sar-logic/flow/sar_ctrl/records/20261121-074733-ccac27a2.mcu7t5v0.sta_sdf.md)),
-    re-minted from a clean tree as
-    [`20261123-084121-ef8cc306`](../design/sar-logic/flow/sar_ctrl/records/20261123-084121-ef8cc306.mcu7t5v0.sta_sdf.md)
-    (same slack/Fmax; only the SDF `(DATE …)` lines differ);
-    the minting driver refuses to run if any of that receipt's four input
-    hashes moves. **All five corners pass 4/4**
-    ([`20261123-084213-2e9fed0e`](../design/sar-logic/tb/reports/20261123-084213-2e9fed0e/record.md),
-    clean-tree; it supersedes the DIRTY-stamped `20261121-074936-ccac27a2`);
+    `layout/adc-top/sar_ctrl/sar_ctrl.v` (the #1305 re-route's, the one
+    4.digital's LVS compared) with each Liberty corner's post-route SDF
+    back-annotated through `$sdf_annotate`. The SDFs were written by `klt
+    sta` (`sdf: true`) from the **same committed DEF + qualified SPEF** as the
+    #1305 SPEF receipt (which superseded #486's accepted receipt): record
+    [`20261208-213102-f0fd954e`](../design/sar-logic/flow/sar_ctrl/records/20261208-213102-f0fd954e.mcu7t5v0.sta_sdf.md)
+    (minted on the heavy fleet's klt 0.9.0; supersedes
+    [`20261123-084121-ef8cc306`](../design/sar-logic/flow/sar_ctrl/records/20261123-084121-ef8cc306.mcu7t5v0.sta_sdf.md),
+    whose SDFs described the 100 µm-tap macro); the minting driver refuses to
+    run if any of that receipt's four input hashes moves. **All five corners
+    pass 4/4**
+    ([`20261208-213541-55b4d70e`](../design/sar-logic/tb/reports/20261208-213541-55b4d70e/record.md),
+    clean tree, klt 0.10.0 and Icarus 13.0 on the dispatch host — the heavy
+    image carries no Icarus; it supersedes
+    [`20261123-084213-2e9fed0e`](../design/sar-logic/tb/reports/20261123-084213-2e9fed0e/record.md));
     the manifest cites the setup-binding slowest (`ss_125C_3v00`) because item
     7 takes a single citation, and the other four responses are pinned under
     the same citation's `freshness.json` artifacts. **What this does not
     claim**: no setup/hold violation *checking* (Icarus drops every SDF
-    `TIMINGCHECK`; slack stays #486's OpenSTA evidence — klt machine-reports
-    every dropped class per corner); the SDF inherits the qualified SPEF's
-    extraction-model limits unchanged (lumped-star, 0-ohm legs, no wire
-    resistance — the SDF's `INTERCONNECT` triplets are ~0 and the wire
-    *capacitance* lands in the `IOPATH` delays); no gate-level mutants
-    (`options.sdf` rejects `--mutations`; sensitivity rests on #642's
+    `TIMINGCHECK`; slack stays the SPEF receipt's OpenSTA evidence — klt
+    machine-reports every dropped class per corner); the SDF inherits the
+    qualified SPEF's extraction-model limits unchanged (lumped-star, 0-ohm
+    legs, no wire resistance — the SDF's `INTERCONNECT` triplets are ~0 and
+    the wire *capacitance* lands in the `IOPATH` delays); no gate-level
+    mutants (`options.sdf` rejects `--mutations`; sensitivity rests on #642's
     nine-mutant RTL record).
 
 [^item7]: **`met` as of issue #428, across the committed 117-point grid as
@@ -248,13 +279,13 @@ T1: 19/22 items met, 1 not applicable
     recorded the hash it produced, equal to the committed stream. `klt
     signoff` grades that hash equality but never runs the generator.
     **Digital:** `layout/adc-top/sar_ctrl/sar_ctrl.gds`, generator named
-    (`design/sar-logic/flow/pnr_sar_ctrl.py`) but **not re-run**: its output
-    depends on the pinned Yosys/OpenROAD/PDK build, so the row rests on the
-    pinned hash and the committed flow, not on a reproduction. Item 2 says
-    nothing about DRC or LVS cleanliness; items 3 and 4 grade that (3.digital
-    is `unmet`, 365 violations under the heavy image's klt 0.9.0 deck since
-    #754; the 208 it read before were another rule family under klt 0.7.1's
-    deck, and the two counts are not a like-for-like delta).
+    (`design/sar-logic/flow/pnr_sar_ctrl.py`) but **not re-run by the
+    grader**: its output depends on the pinned Yosys/OpenROAD/PDK build, so
+    the row rests on the pinned hash and the committed flow, not on a
+    reproduction the grader makes. (The generator was re-run at #1305, on the
+    Spot fleet's heavy image, and its output is the committed stream; two
+    jobs on two instance types produced the same bytes.) Item 2 says
+    nothing about DRC or LVS cleanliness; items 3 and 4 grade that.
 
 [^item8]: **Read this before reading item 8 as good news.** It means *an
     aggregated, current characterization report exists and a human re-read
@@ -271,16 +302,17 @@ T1: 19/22 items met, 1 not applicable
 **Do not read those rows as a to-do list without reading the record.** Several
 are `unmet` for structural reasons that no amount of work on this block
 changes (items 1 and 2 were in that set until issue #560, items 9 and 10 until
-issue #561), one (6.digital) is a recorded `not_applicable` rather than a `met`,
-and four are `met` on evidence narrower than the item's own text
-(6.analog, 7.analog — one stimulus, not the spec suite — 7.digital — no SDF
+issue #561, and 3.digital until issue #1305), one (6.digital) is a recorded `not_applicable` rather than a `met`,
+and five are `met` on evidence narrower than the item's own text
+(3.digital — clean against klt's curated deck, not a foundry's; 6.analog,
+7.analog — one stimulus, not the spec suite — 7.digital — no SDF
 timing-check path in Icarus, SPEF extraction-model limits carried over — and
 both halves of item 8; see the
 footnotes above). Each row's
 reasoning — and every coverage disclosure the checklist requires the
 *claimant* to make, which a `met` verdict does not discharge — is not
 in <!-- signoff:current-record -->
-[`records/20261208-195919-10c46c87.md`](records/20261208-195919-10c46c87.md)
+[`records/20261208-214429-eac08ee0.md`](records/20261208-214429-eac08ee0.md)
 alone. Each record's own title says what it re-pinned or re-pointed and
 whether it moved a row, and its `**Supersedes:**` line links its predecessor,
 so the chain behind the citation above is read by walking it backwards from

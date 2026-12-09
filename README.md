@@ -20,8 +20,8 @@ Pre-tapeout, and not a converged design: no silicon, and several ratified
 spec rows are failing or unmeasured (table below). The block is graded against
 the [design-evidence ladder](signoff/README.md) by `klt signoff`; as of record
 <!-- signoff:current-record -->
-`20261208-195919-10c46c87` the verdict is <!-- status:summary-begin -->
-**`tier: none`**, **19 of 22 T1 evidence-checklist items met**
+`20261208-214429-eac08ee0` the verdict is <!-- status:summary-begin -->
+**`tier: none`**, **20 of 22 T1 evidence-checklist items met**
 <!-- status:summary-end -->, plus one recorded not applicable (6, digital)
 ([`signoff/README.md`](signoff/README.md)). Those counts grade whether
 evidence exists and is fresh; they are **not** a count of passing
@@ -447,8 +447,8 @@ is **graded, not asserted**: [`signoff/`](signoff/) holds the block manifest
 `klt signoff --manifest` reads, the grader's own committed output, and a
 repo-side check that re-derives every input behind it on each pull request. As
 of record <!-- signoff:current-record -->
-`20261208-195919-10c46c87` the verdict is `kind: mixed-signal`,
-`tier: none`, **19 of 22 T1 rows met** (plus one not applicable) — read
+`20261208-214429-eac08ee0` the verdict is `kind: mixed-signal`,
+`tier: none`, **20 of 22 T1 rows met** (plus one not applicable) — read
 [`signoff/README.md`](signoff/README.md) for what each unmet row does and does
 not mean, since several are structural rather than missing work.
 

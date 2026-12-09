@@ -1,0 +1,332 @@
+{
+  "schema": "gf180-sar-adc.spef-reader-probe/2",
+  "record_id": "20261208-213118-f0fd954e.mcu7t5v0.sar_ctrl.spef_reader_probe_tt",
+  "issue": 1305,
+  "_comment": [
+    "Single-corner READER PROBE (issue #1028's AC 2, for the re-routed macro of issue #1305): what",
+    "OpenSTA's reader kept for the aliased timed nets when it reads the qualified SPEF of the",
+    "receipt named below. Not a qualification receipt; no gate reads it; cited only as reader",
+    "accounting, never as timing evidence -- the timing evidence is the receipt.",
+    "Produced by design/sar-logic/flow/spef_reader_probe.py from the committed DEF, Verilog and",
+    "SPEF the receipt read (hashes below, re-checked before the run). The probed nets are the",
+    "DEF's own aliased nets, every one; klt's sample of the same listing stops at 20 entries."
+  ],
+  "receipt": {
+    "record_id": "20261208-210641-7c1e260f.mcu7t5v0.sta_postroute_spef",
+    "audit_json": "design/sar-logic/flow/sar_ctrl/reports/20261208-210641-7c1e260f.mcu7t5v0.sta_postroute_spef.audit.json",
+    "audit_sha256": "233edbfaa7b5646482145f1f7fbcac25186bff35cec2e04cf027e803fdf7c532",
+    "spef": "design/sar-logic/flow/sar_ctrl/reports/20261208-210641-7c1e260f.mcu7t5v0.sar_ctrl.spef",
+    "spef_sha256": "6652e6254610b75f648e4779dbdcae92252a996c0ead7442a2a8ebcd07e7f82a"
+  },
+  "aliased_nets": {
+    "c0": {
+      "net": "c0_r",
+      "driver": "_211_/Q"
+    },
+    "c1": {
+      "net": "c1_r",
+      "driver": "_212_/Q"
+    },
+    "c2": {
+      "net": "c2_r",
+      "driver": "_213_/Q"
+    },
+    "c3": {
+      "net": "c3_r",
+      "driver": "_214_/Q"
+    },
+    "c4": {
+      "net": "c4_r",
+      "driver": "_215_/Q"
+    },
+    "c5": {
+      "net": "c5_r",
+      "driver": "_216_/Q"
+    },
+    "c6": {
+      "net": "c6_r",
+      "driver": "_217_/Q"
+    },
+    "c7": {
+      "net": "c7_r",
+      "driver": "_218_/Q"
+    },
+    "c8": {
+      "net": "c8_r",
+      "driver": "_219_/Q"
+    },
+    "c9": {
+      "net": "c9_r",
+      "driver": "_220_/Q"
+    },
+    "drdy": {
+      "net": "ph[15]",
+      "driver": "_245_/Q"
+    }
+  },
+  "inputs_sha256": {
+    "layout/adc-top/sar_ctrl/sar_ctrl.def": "7887ab644bcac4ebe81d544ca7831f64d0e510ee7e98fb0603bd5d9adb73c772",
+    "layout/adc-top/sar_ctrl/sar_ctrl.gds": "6463fa6be608980981e6d4a0ca1391106f0022d0bea36a9f0d7e26a59d6bc168",
+    "layout/adc-top/sar_ctrl/sar_ctrl.v": "acea9f2576b55347b5ab9b2941961a2fd5e391f99c6c095979fccbf70bcd63fa"
+  },
+  "liberty_sha256": "sha256:f9dee07cf158324934b0c59144d970a2e8313f43533ede6283ec3c136f82fe53",
+  "toolchain": {
+    "openroad": "OpenROAD 26Q4-1310-g98c6045c72 ",
+    "pdk": {
+      "name": "gf180mcuD",
+      "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "source": "PDK_ROOT"
+    }
+  },
+  "corner": "tt_025C_3v30",
+  "run_at_utc": "2026-12-08T21:31:18Z",
+  "source_commit": "f0fd954eab2e2851cf4057aba75f890a1d5136c3",
+  "parasitic_annotation": {
+    "unannotated_drivers": [
+      "clkload0/ZN",
+      "clkload1/ZN",
+      "clkload2/ZN"
+    ],
+    "partially_unannotated_drivers": [
+      [
+        "_211_/Q",
+        [
+          "c0"
+        ]
+      ],
+      [
+        "_212_/Q",
+        [
+          "c1"
+        ]
+      ],
+      [
+        "_213_/Q",
+        [
+          "c2"
+        ]
+      ],
+      [
+        "_214_/Q",
+        [
+          "c3"
+        ]
+      ],
+      [
+        "_215_/Q",
+        [
+          "c4"
+        ]
+      ],
+      [
+        "_216_/Q",
+        [
+          "c5"
+        ]
+      ],
+      [
+        "_217_/Q",
+        [
+          "c6"
+        ]
+      ],
+      [
+        "_218_/Q",
+        [
+          "c7"
+        ]
+      ],
+      [
+        "_219_/Q",
+        [
+          "c8"
+        ]
+      ],
+      [
+        "_220_/Q",
+        [
+          "c9"
+        ]
+      ],
+      [
+        "_245_/Q",
+        [
+          "drdy"
+        ]
+      ]
+    ],
+    "agrees_with_receipt": true
+  },
+  "report_net": {
+    "c0_r": {
+      "pin_capacitance_ff": 3.13,
+      "wire_capacitance_ff": 4.04,
+      "total_capacitance_ff": 7.17,
+      "driver": "_211_/Q",
+      "driver_cell": "gf180mcu_fd_sc_mcu7t5v0__dffq_1",
+      "port": "c0",
+      "loads": [
+        {
+          "pin": "_175_/I0",
+          "cell": "gf180mcu_fd_sc_mcu7t5v0__mux2_1",
+          "pin_capacitance_ff": 3.13
+        }
+      ]
+    },
+    "c1_r": {
+      "pin_capacitance_ff": 3.13,
+      "wire_capacitance_ff": 4.4,
+      "total_capacitance_ff": 7.53,
+      "driver": "_212_/Q",
+      "driver_cell": "gf180mcu_fd_sc_mcu7t5v0__dffq_1",
+      "port": "c1",
+      "loads": [
+        {
+          "pin": "_178_/I0",
+          "cell": "gf180mcu_fd_sc_mcu7t5v0__mux2_1",
+          "pin_capacitance_ff": 3.13
+        }
+      ]
+    },
+    "c2_r": {
+      "pin_capacitance_ff": 3.13,
+      "wire_capacitance_ff": 3.52,
+      "total_capacitance_ff": 6.66,
+      "driver": "_213_/Q",
+      "driver_cell": "gf180mcu_fd_sc_mcu7t5v0__dffq_1",
+      "port": "c2",
+      "loads": [
+        {
+          "pin": "_179_/I0",
+          "cell": "gf180mcu_fd_sc_mcu7t5v0__mux2_1",
+          "pin_capacitance_ff": 3.13
+        }
+      ]
+    },
+    "c3_r": {
+      "pin_capacitance_ff": 3.13,
+      "wire_capacitance_ff": 7.2,
+      "total_capacitance_ff": 10.34,
+      "driver": "_214_/Q",
+      "driver_cell": "gf180mcu_fd_sc_mcu7t5v0__dffq_1",
+      "port": "c3",
+      "loads": [
+        {
+          "pin": "_188_/I0",
+          "cell": "gf180mcu_fd_sc_mcu7t5v0__mux2_1",
+          "pin_capacitance_ff": 3.13
+        }
+      ]
+    },
+    "c4_r": {
+      "pin_capacitance_ff": 3.13,
+      "wire_capacitance_ff": 6.02,
+      "total_capacitance_ff": 9.16,
+      "driver": "_215_/Q",
+      "driver_cell": "gf180mcu_fd_sc_mcu7t5v0__dffq_1",
+      "port": "c4",
+      "loads": [
+        {
+          "pin": "_191_/I0",
+          "cell": "gf180mcu_fd_sc_mcu7t5v0__mux2_1",
+          "pin_capacitance_ff": 3.13
+        }
+      ]
+    },
+    "c5_r": {
+      "pin_capacitance_ff": 3.13,
+      "wire_capacitance_ff": 5.14,
+      "total_capacitance_ff": 8.28,
+      "driver": "_216_/Q",
+      "driver_cell": "gf180mcu_fd_sc_mcu7t5v0__dffq_1",
+      "port": "c5",
+      "loads": [
+        {
+          "pin": "_192_/I0",
+          "cell": "gf180mcu_fd_sc_mcu7t5v0__mux2_1",
+          "pin_capacitance_ff": 3.13
+        }
+      ]
+    },
+    "c6_r": {
+      "pin_capacitance_ff": 3.13,
+      "wire_capacitance_ff": 4.76,
+      "total_capacitance_ff": 7.89,
+      "driver": "_217_/Q",
+      "driver_cell": "gf180mcu_fd_sc_mcu7t5v0__dffq_1",
+      "port": "c6",
+      "loads": [
+        {
+          "pin": "_197_/I0",
+          "cell": "gf180mcu_fd_sc_mcu7t5v0__mux2_1",
+          "pin_capacitance_ff": 3.13
+        }
+      ]
+    },
+    "c7_r": {
+      "pin_capacitance_ff": 3.13,
+      "wire_capacitance_ff": 4.97,
+      "total_capacitance_ff": 8.1,
+      "driver": "_218_/Q",
+      "driver_cell": "gf180mcu_fd_sc_mcu7t5v0__dffq_1",
+      "port": "c7",
+      "loads": [
+        {
+          "pin": "_198_/I0",
+          "cell": "gf180mcu_fd_sc_mcu7t5v0__mux2_1",
+          "pin_capacitance_ff": 3.13
+        }
+      ]
+    },
+    "c8_r": {
+      "pin_capacitance_ff": 3.13,
+      "wire_capacitance_ff": 5.3,
+      "total_capacitance_ff": 8.44,
+      "driver": "_219_/Q",
+      "driver_cell": "gf180mcu_fd_sc_mcu7t5v0__dffq_1",
+      "port": "c8",
+      "loads": [
+        {
+          "pin": "_171_/I0",
+          "cell": "gf180mcu_fd_sc_mcu7t5v0__mux2_1",
+          "pin_capacitance_ff": 3.13
+        }
+      ]
+    },
+    "c9_r": {
+      "pin_capacitance_ff": 3.13,
+      "wire_capacitance_ff": 3.66,
+      "total_capacitance_ff": 6.79,
+      "driver": "_220_/Q",
+      "driver_cell": "gf180mcu_fd_sc_mcu7t5v0__dffq_1",
+      "port": "c9",
+      "loads": [
+        {
+          "pin": "_172_/I0",
+          "cell": "gf180mcu_fd_sc_mcu7t5v0__mux2_1",
+          "pin_capacitance_ff": 3.13
+        }
+      ]
+    },
+    "ph[15]": {
+      "pin_capacitance_ff": 2.73,
+      "wire_capacitance_ff": 8.68,
+      "total_capacitance_ff": 11.41,
+      "driver": "_245_/Q",
+      "driver_cell": "gf180mcu_fd_sc_mcu7t5v0__dffq_1",
+      "port": "drdy",
+      "loads": [
+        {
+          "pin": "_170_/A2",
+          "cell": "gf180mcu_fd_sc_mcu7t5v0__or2_1",
+          "pin_capacitance_ff": 2.73
+        }
+      ]
+    }
+  },
+  "tcl": "design/sar-logic/flow/sar_ctrl/reports/20261208-213118-f0fd954e.mcu7t5v0.sar_ctrl.spef_reader_probe_tt.tcl",
+  "tcl_sha256": "b07bfb1c2558e326c3077bd610572df7bdc5466da00bcce69c68262bee78aa02",
+  "openroad_exit_code": 0,
+  "openroad_stdout": "OpenROAD 26Q4-1310-g98c6045c72 \nFeatures included (+) or not (-): -GPU +GUI -Python\nThis program is licensed under the BSD-3 license. See the LICENSE file for details.\nComponents of this program may be licensed under more restrictive licenses which must be honored.\n[INFO ODB-0388] unsupported LEF58_EOLENCLOSURE property for layer Via1 :\"\n  \tEOLENCLOSURE 0.34 0.06 ;\"\n[INFO ODB-0388] unsupported LEF58_EOLENCLOSURE property for layer Via2 :\" EOLENCLOSURE 0.34 0.06 ; \"\n[INFO ODB-0388] unsupported LEF58_EOLENCLOSURE property for layer Via3 :\" EOLENCLOSURE 0.34 0.06 ; \"\n[INFO ODB-0388] unsupported LEF58_EOLENCLOSURE property for layer Via4 :\" EOLENCLOSURE 0.34 0.06 ; \"\n[INFO ODB-0227] LEF file: /var/tmp/eda-job-rs-20261208T212907Z-f0fd954e-s00/src/pdk/gf180mcuD/libs.ref/gf180mcu_fd_sc_mcu7t5v0/techlef/gf180mcu_fd_sc_mcu7t5v0__nom.tlef, created 15 layers, 56 vias\n[WARNING ODB-0220] WARNING (LEFPARS-2008): NOWIREEXTENSIONATPIN statement is obsolete in version 5.6 or later.\nThe NOWIREEXTENSIONATPIN statement will be ignored. See file /var/tmp/eda-job-rs-20261208T212907Z-f0fd954e-s00/src/pdk/gf180mcuD/libs.ref/gf180mcu_fd_sc_mcu7t5v0/lef/gf180mcu_fd_sc_mcu7t5v0.lef at line 2.\n\n[INFO ODB-0227] LEF file: /var/tmp/eda-job-rs-20261208T212907Z-f0fd954e-s00/src/pdk/gf180mcuD/libs.ref/gf180mcu_fd_sc_mcu7t5v0/lef/gf180mcu_fd_sc_mcu7t5v0.lef, created 229 library cells\n[INFO ODB-0127] Reading DEF file: layout/adc-top/sar_ctrl/sar_ctrl.def\n[INFO ODB-0128] Design: sar_ctrl_a\n[INFO ODB-0130]     Created 73 pins.\n[INFO ODB-0131]     Created 531 components and 2512 component-terminals.\n[INFO ODB-0132]     Created 2 special nets and 1928 connections.\n[INFO ODB-0133]     Created 190 nets and 581 connections.\n[INFO ODB-0134] Finished DEF file: layout/adc-top/sar_ctrl/sar_ctrl.def\n===PROBE_PARASITIC_ANNOTATION_BEGIN===\nFound 3 unannotated drivers.\n clkload0/ZN\n clkload1/ZN\n clkload2/ZN\nFound 11 partially unannotated drivers.\n _211_/Q\n  c0\n _212_/Q\n  c1\n _213_/Q\n  c2\n _214_/Q\n  c3\n _215_/Q\n  c4\n _216_/Q\n  c5\n _217_/Q\n  c6\n _218_/Q\n  c7\n _219_/Q\n  c8\n _220_/Q\n  c9\n _245_/Q\n  drdy\n===PROBE_PARASITIC_ANNOTATION_END===\n===PROBE_REPORT_NET_BEGIN===\nNet c0_r\n Pin capacitance: 3.13\n Wire capacitance: 4.04\n Total capacitance: 7.17\n Number of drivers: 1\n Number of loads: 2\n Number of pins: 3\n\nDriver pins\n _211_/Q output (gf180mcu_fd_sc_mcu7t5v0__dffq_1) (148, 18)\n\nLoad pins\n _175_/I0 input (gf180mcu_fd_sc_mcu7t5v0__mux2_1) 3.13 (142, 6)\n c0 output port (139, 40)\n\nNet c1_r\n Pin capacitance: 3.13\n Wire capacitance: 4.40\n Total capacitance: 7.53\n Number of drivers: 1\n Number of loads: 2\n Number of pins: 3\n\nDriver pins\n _212_/Q output (gf180mcu_fd_sc_mcu7t5v0__dffq_1) (87, 6)\n\nLoad pins\n _178_/I0 input (gf180mcu_fd_sc_mcu7t5v0__mux2_1) 3.13 (71, 10)\n c1 output port (80, 40)\n\nNet c2_r\n Pin capacitance: 3.13\n Wire capacitance: 3.52\n Total capacitance: 6.66\n Number of drivers: 1\n Number of loads: 2\n Number of pins: 3\n\nDriver pins\n _213_/Q output (gf180mcu_fd_sc_mcu7t5v0__dffq_1) (110, 14)\n\nLoad pins\n _179_/I0 input (gf180mcu_fd_sc_mcu7t5v0__mux2_1) 3.13 (108, 18)\n c2 output port (101, 40)\n\nNet c3_r\n Pin capacitance: 3.13\n Wire capacitance: 7.20\n Total capacitance: 10.34\n Number of drivers: 1\n Number of loads: 2\n Number of pins: 3\n\nDriver pins\n _214_/Q output (gf180mcu_fd_sc_mcu7t5v0__dffq_1) (145, 14)\n\nLoad pins\n _188_/I0 input (gf180mcu_fd_sc_mcu7t5v0__mux2_1) 3.13 (139, 2)\n c3 output port (91, 40)\n\nNet c4_r\n Pin capacitance: 3.13\n Wire capacitance: 6.02\n Total capacitance: 9.16\n Number of drivers: 1\n Number of loads: 2\n Number of pins: 3\n\nDriver pins\n _215_/Q output (gf180mcu_fd_sc_mcu7t5v0__dffq_1) (145, 21)\n\nLoad pins\n _191_/I0 input (gf180mcu_fd_sc_mcu7t5v0__mux2_1) 3.13 (139, 10)\n c4 output port (102, 40)\n\nNet c5_r\n Pin capacitance: 3.13\n Wire capacitance: 5.14\n Total capacitance: 8.28\n Number of drivers: 1\n Number of loads: 2\n Number of pins: 3\n\nDriver pins\n _216_/Q output (gf180mcu_fd_sc_mcu7t5v0__dffq_1) (97, 26)\n\nLoad pins\n _192_/I0 input (gf180mcu_fd_sc_mcu7t5v0__mux2_1) 3.13 (85, 2)\n c5 output port (104, 40)\n\nNet c6_r\n Pin capacitance: 3.13\n Wire capacitance: 4.76\n Total capacitance: 7.89\n Number of drivers: 1\n Number of loads: 2\n Number of pins: 3\n\nDriver pins\n _217_/Q output (gf180mcu_fd_sc_mcu7t5v0__dffq_1) (89, 10)\n\nLoad pins\n _197_/I0 input (gf180mcu_fd_sc_mcu7t5v0__mux2_1) 3.13 (68, 14)\n c6 output port (64, 40)\n\nNet c7_r\n Pin capacitance: 3.13\n Wire capacitance: 4.97\n Total capacitance: 8.10\n Number of drivers: 1\n Number of loads: 2\n Number of pins: 3\n\nDriver pins\n _218_/Q output (gf180mcu_fd_sc_mcu7t5v0__dffq_1) (87, 14)\n\nLoad pins\n _198_/I0 input (gf180mcu_fd_sc_mcu7t5v0__mux2_1) 3.13 (71, 2)\n c7 output port (69, 40)\n\nNet c8_r\n Pin capacitance: 3.13\n Wire capacitance: 5.30\n Total capacitance: 8.44\n Number of drivers: 1\n Number of loads: 2\n Number of pins: 3\n\nDriver pins\n _219_/Q output (gf180mcu_fd_sc_mcu7t5v0__dffq_1) (135, 6)\n\nLoad pins\n _171_/I0 input (gf180mcu_fd_sc_mcu7t5v0__mux2_1) 3.13 (127, 14)\n c8 output port (106, 40)\n\nNet c9_r\n Pin capacitance: 3.13\n Wire capacitance: 3.66\n Total capacitance: 6.79\n Number of drivers: 1\n Number of loads: 2\n Number of pins: 3\n\nDriver pins\n _220_/Q output (gf180mcu_fd_sc_mcu7t5v0__dffq_1) (112, 21)\n\nLoad pins\n _172_/I0 input (gf180mcu_fd_sc_mcu7t5v0__mux2_1) 3.13 (108, 10)\n c9 output port (107, 40)\n\nNet ph[15]\n Pin capacitance: 2.73\n Wire capacitance: 8.68\n Total capacitance: 11.41\n Number of drivers: 1\n Number of loads: 2\n Number of pins: 3\n\nDriver pins\n _245_/Q output (gf180mcu_fd_sc_mcu7t5v0__dffq_1) (28, 29)\n\nLoad pins\n _170_/A2 input (gf180mcu_fd_sc_mcu7t5v0__or2_1) 2.73 (11, 34)\n drdy output port (110, 40)\n\n===PROBE_REPORT_NET_END===\n",
+  "problems": []
+}

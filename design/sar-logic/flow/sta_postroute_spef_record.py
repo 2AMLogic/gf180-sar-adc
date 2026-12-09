@@ -266,9 +266,9 @@ ideal-clock and nominal-extraction limits above still apply, so this is not a si
 
 - **Inputs (sha256)**: the fixed routed macro, read only and unchanged.
 {in_rows}
-  - The DEF hash equals the baseline responses' `provenance.input.content_hash`.
+  - The DEF hash equals the baseline responses' `provenance.input.content_hash`{_same_def(ev)}.
     The GDS hash equals `klt extract`'s own `provenance.input.content_hash` and
-    the P&R record's DRC report (`20260915-000027-3a9a8ba.mcu7t5v0.pnr_drc.json`).
+    the P&R record's DRC report ({_drc_report(ev)}).
 - **SPEF**: `{ex['spef']}`, sha256 `{ex['spef_sha256']}`
   (`*DATE` is a fixed placeholder, klayout-tools#1627, so a re-run on the same
   inputs and toolchain should reproduce these bytes). SPICE side-output
@@ -280,7 +280,7 @@ ideal-clock and nominal-extraction limits above still apply, so this is not a si
 - **Toolchain**: `{tc['klt']}`; KLayout `{tc['klayout']}`; OpenROAD `{tc['openroad']}`;
   PDK `{tc['pdk']['variant']}`, open_pdks `{tc['pdk']['open_pdks']}` (via {tc['pdk']['source']});
   extraction deck `{deck.get('name')}` `{deck.get('content_hash')}` (options `{deck.get('options')}`).
-  The baseline record ran on klt 0.4.0. `layout/toolchain.json` pins
+  The baseline record ran on klt {_baseline_klt(ev)}. `layout/toolchain.json` pins
   `klayout-tools==0.6.0` for the `layout/` DRC/LVS flow. This run used the
   `{tc['klt']}` build recorded above, which provides every flag this mode checks for.
 - **Reproducibility**: working tree {'DIRTY at run time: re-run against a clean checkout before trusting this record' if ev['working_tree_dirty'] else 'clean'} at commit
@@ -356,16 +356,7 @@ this record's toolchain:
 |---|---|---|---|---|---|
 {chr(10).join(_repro_row(c) for c in cs)}
 
-**Correction to how the baseline is described.** The baseline record and
-`layout/adc-top/sar_ctrl/README.md` say OpenSTA "estimated RC from the DEF
-geometry". The generated `klt sta` script ({tc['klt']} here, and `post_route_sta.py`
-at klt v0.4.0) has no `estimate_parasitics`/`set_wire_rc` step. `docs/cli/sta.md`
-describes the no-`spef` case as "unannotated, LEF-capacitance-only". The
-`nodefpins` control below also shows that a SPEF which annotates nothing
-leaves every path byte-identical to the reference. The baseline numbers
-therefore include **no wire parasitics at all**, only Liberty pin
-capacitance. The 20260915 record is append-only and is not edited. This
-record and the macro README carry the correction.
+**{_baseline_note_head(ev)}.** {_baseline_note_body(ev, tc)}
 
 ## Unconstrained endpoints
 
@@ -409,4 +400,76 @@ They are never the real SPEF.
 
 
 def _baseline(ev: dict) -> str:
-    return "20260915-093934-7ab8971.mcu7t5v0.sta_postroute"
+    """The no-SPEF baseline record this run's reference is compared against.
+    A receipt minted before the driver recorded its baseline (#481's own)
+    names the one its prose always named."""
+    return (ev.get("baseline") or {}).get("record") or _LEGACY_BASELINE
+
+
+#: The baseline of every receipt minted before `--baseline-rid` existed.
+_LEGACY_BASELINE = "20260915-093934-7ab8971.mcu7t5v0.sta_postroute"
+_LEGACY_DRC_REPORT = "20260915-000027-3a9a8ba.mcu7t5v0.pnr_drc.json"
+
+
+def _baseline_klt(ev: dict) -> str:
+    """The klt the baseline responses were minted on, from their own
+    `provenance.klt_version`; the legacy baseline's for an older receipt."""
+    return (ev.get("baseline") or {}).get("klt") or "0.4.0"
+
+
+def _same_def(ev: dict) -> str:
+    """What the run checked about its baseline's DEF, or nothing for a
+    receipt minted before it checked. A baseline on another DEF is named, not
+    papered over: the reference column then describes another geometry."""
+    baseline = ev.get("baseline") or {}
+    if "same_def" not in baseline:
+        return ""
+    if baseline["same_def"]:
+        return " (checked this run: the same DEF)"
+    return f" (checked this run: NOT the same DEF -- the baseline read `{baseline['input_content_hash']}`)"
+
+
+def _drc_report(ev: dict) -> str:
+    """The P&R DRC report whose input hash equals the GDS, as the run
+    checked it; a receipt minted before the check keeps the name its prose
+    always used."""
+    drc = ev.get("pnr_drc")
+    if not drc:
+        return f"`{_LEGACY_DRC_REPORT}`"
+    return f"`{drc['report']}`, whose `provenance.input.content_hash` this run checked equal to the GDS"
+
+
+def _baseline_note_head(ev: dict) -> str:
+    if ev.get("baseline") is None:
+        return "Correction to how the baseline is described"
+    return "How the baseline is described"
+
+
+def _baseline_note_body(ev: dict, tc: dict) -> str:
+    if ev.get("baseline") is None:
+        return f"""The baseline record and
+`layout/adc-top/sar_ctrl/README.md` say OpenSTA "estimated RC from the DEF
+geometry". The generated `klt sta` script ({tc['klt']} here, and `post_route_sta.py`
+at klt v0.4.0) has no `estimate_parasitics`/`set_wire_rc` step. `docs/cli/sta.md`
+describes the no-`spef` case as "unannotated, LEF-capacitance-only". The
+`nodefpins` control below also shows that a SPEF which annotates nothing
+leaves every path byte-identical to the reference. The baseline numbers
+therefore include **no wire parasitics at all**, only Liberty pin
+capacitance. The 20260915 record is append-only and is not edited. This
+record and the macro README carry the correction."""
+    baseline = ev["baseline"]
+    geometry = (
+        "on the same DEF as this run"
+        if baseline["same_def"]
+        else f"on another DEF (`{baseline['input_content_hash']}`), so its numbers time another geometry"
+    )
+    return f"""The baseline is the no-SPEF post-route record
+`{_baseline(ev)}`, minted on klt `{baseline['klt']}` {geometry}. The generated
+`klt sta` script ({tc['klt']} here) has no `estimate_parasitics`/`set_wire_rc`
+step: `docs/cli/sta.md` describes the no-`spef` case as "unannotated,
+LEF-capacitance-only", and the `nodefpins` control below shows that a SPEF
+which annotates nothing leaves every path byte-identical to the reference.
+The baseline numbers therefore include **no wire parasitics at all**, only
+Liberty pin capacitance -- the correction issue #481's records state about
+the 20260915 baseline's "estimated RC" description, which
+`layout/adc-top/sar_ctrl/README.md` carries."""

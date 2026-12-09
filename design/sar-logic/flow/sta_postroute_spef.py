@@ -44,7 +44,10 @@ ROUTED_V = REPO_ROOT / "layout" / "adc-top" / "sar_ctrl" / "sar_ctrl.v"
 #: under the request directory, which the `openroad` Docker wrapper mounts.
 SCRATCH = REPORTS_DIR / ".klt" / "spef_481"
 
-#: The committed estimated-RC/ideal-clock baseline this run is compared to.
+#: The no-SPEF post-route baseline the reference run is compared against, by
+#: default: the per-corner record the #481 receipt read (`--baseline-rid`
+#: names another -- a re-route's own baseline, minted on the same DEF). The
+#: record states which, and the klt it ran on, from the responses themselves.
 BASELINE_RID = "20260915-093934-7ab8971"
 
 #: The negative-control net. In the routed DEF, `_010_` is `( _219_ D ) (
@@ -172,6 +175,20 @@ def _check_negctl_net(def_: audit.Def, real_resp: dict) -> None:
         raise SpefModeError(f"negative-control net {NEGCTL_NET} is already missing from the real SPEF")
 
 
+def check_pnr_drc(report: str, gds_hash: str) -> dict:
+    """The P&R run's `klt drc` report this receipt is bound to, and the one
+    fact the record states about it: that its `provenance.input.content_hash`
+    is this run's GDS. Checked here, never asserted -- a report naming
+    another stream is refused (`--drc-report` named the wrong file)."""
+    doc = json.loads((REPO_ROOT / report).read_text())
+    got = ((doc.get("provenance") or {}).get("input") or {}).get("content_hash")
+    if got != gds_hash:
+        raise SpefModeError(
+            f"--drc-report {report} read {got}, not this run's GDS {gds_hash}: it grades another stream"
+        )
+    return {"report": report, "input_content_hash": got, "matches_gds": True}
+
+
 def record_toolchain(pdk, ext: dict, openroad_version) -> dict:
     """The evidence's `toolchain` block: the tools, and the PDK by identity.
 
@@ -190,7 +207,10 @@ def record_toolchain(pdk, ext: dict, openroad_version) -> dict:
     }
 
 
-def run_spef_mode(*, pdk, rid: str, when, write_record: bool) -> int:
+def run_spef_mode(
+    *, pdk, rid: str, when, write_record: bool, baseline_rid: str = BASELINE_RID,
+    drc_report: str | None = None,
+) -> int:
     pin_err = toolchain_pin.pin_error()
     if pin_err:
         print(f"ERROR: {pin_err}", file=sys.stderr)
@@ -201,6 +221,17 @@ def run_spef_mode(*, pdk, rid: str, when, write_record: bool) -> int:
     inputs = {_rel(p): sha256(p) for p in (ROUTED_DEF, ROUTED_GDS, ROUTED_V)}
     libs = {c: liberty_path(pdk, c) for c, _ in CORNERS}
     lib_hashes = {c: sha256(p) for c, p in libs.items()}
+    pnr_drc = None
+    if drc_report:
+        try:
+            pnr_drc = check_pnr_drc(drc_report, "sha256:" + inputs[_rel(ROUTED_GDS)])
+        except (SpefModeError, OSError, ValueError) as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
+            return 1
+    #: What the record says of its baseline, read from the baseline responses
+    #: themselves: the record id, the klt that minted them and the DEF they
+    #: read -- so a baseline from another geometry is visible, not implied.
+    baseline = {"record": f"{baseline_rid}.{LIB_TAG}.sta_postroute", "klt": None, "input_content_hash": None}
 
     # 1. Extraction (the real SPEF, committed) ---------------------------------
     spef = REPORTS_DIR / f"{prefix}.sar_ctrl.spef"
@@ -258,8 +289,11 @@ def run_spef_mode(*, pdk, rid: str, when, write_record: bool) -> int:
             reasons.append(f"klt sta resolved Liberty {deck_hash}, not the hashed {libs[corner].name}")
         if sp["clock_mode"] != "ideal" or ref["clock_mode"] != "ideal":
             reasons.append(f"clock mode not verified ideal (spef: {sp['clock_mode']}, ref: {ref['clock_mode']})")
-        bl_path = REPORTS_DIR / f"{BASELINE_RID}.{LIB_TAG}.sta_postroute_{corner}.sta_response.json"
+        bl_path = REPORTS_DIR / f"{baseline_rid}.{LIB_TAG}.sta_postroute_{corner}.sta_response.json"
         bl = json.loads(bl_path.read_text())
+        bl_prov = bl.get("provenance") or {}
+        baseline["klt"] = bl_prov.get("klt_version")
+        baseline["input_content_hash"] = (bl_prov.get("input") or {}).get("content_hash")
         corners.append({
             "corner": corner,
             "desc": desc,
@@ -365,6 +399,11 @@ def run_spef_mode(*, pdk, rid: str, when, write_record: bool) -> int:
         },
         "static_audit": static,
         "no_net_proof": no_net_proof,
+        "baseline": {
+            **baseline,
+            "same_def": baseline["input_content_hash"] == "sha256:" + inputs[_rel(ROUTED_DEF)],
+        },
+        "pnr_drc": pnr_drc,
         "corners": corners,
         "negative_controls": controls,
         "output_ports_without_output_delay": sorted(p for p, d in def_.pin_dirs.items() if d == "OUTPUT"),

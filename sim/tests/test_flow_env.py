@@ -86,9 +86,14 @@ DEDUPED_NAMES = ("liberty_path", "working_tree_dirty", "write_record")
 #: names, its `Executed via` fleet bullets, and the `--supersedes` argument
 #: and record line every re-qualification record carries.
 REQUAL_NAMES = ("source_commit", "fleet_run_lines", "add_supersedes_argument", "supersedes_line")
+#: Added by issue #1305: the latch-up design point -- the `tapcell -distance`
+#: pitch (the deck's own DF.13 / DF.14 reach) and the two deck rules and
+#: count reader the P&R record's verdict is stated from. Constants and a pure
+#: function, so they are importable (and tested) where no klayout is.
+LATCH_UP_NAMES = ("TAPCELL_PITCH_UM", "TAP_DISTANCE_RULES", "tap_distance_counts")
 ALLOWED_IMPORTS = (
     set(SHARED_NAMES) | set(STA_SHARED_NAMES) | set(DESIGN_POINT_NAMES) | set(DEDUPED_NAMES)
-    | set(REQUAL_NAMES)
+    | set(REQUAL_NAMES) | set(LATCH_UP_NAMES)
 )
 FORBIDDEN_DEFS = set(SHARED_NAMES) | set(DEDUPED_NAMES) | {f"_{name}" for name in SHARED_NAMES}
 #: Issue #801: an underscore-delimited name part that reads as a SHA digest.
@@ -119,7 +124,10 @@ DRIVERS = (
 
 FLOW_REPORTS = FLOW_DIR / "sar_ctrl" / "reports"
 ROUTED_DEF = REPO / "layout" / "adc-top" / "sar_ctrl" / "sar_ctrl.def"
-QUALIFIED_SPEF = FLOW_REPORTS / "20261104-212437-9cde5a64.mcu7t5v0.sar_ctrl.spef"
+#: The #1305 SPEF receipt's SPEF, which both `sta_postroute_spef` and
+#: `sdf_sar_ctrl` build their requests against (it superseded the `9cde5a64`
+#: receipt's when the macro was re-routed, issue #1305).
+QUALIFIED_SPEF = FLOW_REPORTS / "20261208-210641-7c1e260f.mcu7t5v0.sar_ctrl.spef"
 
 #: Committed `klt sta` requests (issue #1133), each written before the
 #: consolidation by one of the four per-driver builders `sta_request`
@@ -134,17 +142,17 @@ COMMITTED_STA_REQUESTS = (
         {"request_dir": FLOW_REPORTS},
     ),
     (
-        "20261104-212437-9cde5a64.mcu7t5v0.sta_postroute_ref_tt_025C_3v30.sta_request.json",
+        "20261208-210641-7c1e260f.mcu7t5v0.sta_postroute_ref_tt_025C_3v30.sta_request.json",
         "sta_postroute_spef.build_request(corner, None)",
         {"corner": "tt_025C_3v30", "request_dir": FLOW_REPORTS},
     ),
     (
-        "20261104-212437-9cde5a64.mcu7t5v0.sta_postroute_spef_tt_025C_3v30.sta_request.json",
+        "20261208-210641-7c1e260f.mcu7t5v0.sta_postroute_spef_tt_025C_3v30.sta_request.json",
         "sta_postroute_spef.build_request(corner, spef)",
         {"corner": "tt_025C_3v30", "request_dir": FLOW_REPORTS, "spef": QUALIFIED_SPEF},
     ),
     (
-        "20261123-084121-ef8cc306.mcu7t5v0.sta_sdf.sta_request.json",
+        "20261208-213102-f0fd954e.mcu7t5v0.sta_sdf.sta_request.json",
         "sdf_sar_ctrl.build_request",
         {"request_dir": FLOW_REPORTS, "spef": QUALIFIED_SPEF, "sdf": True},
     ),
@@ -316,12 +324,81 @@ class SourceCommitTests(unittest.TestCase):
 
     def test_stage_submit_command_passes_the_commit_through(self):
         """`stage.py` cuts the tarball at a commit; on the `--tarball` path the
-        submitter infers none, so the printed command must carry `--commit`."""
+        submitter infers none, so the printed command must carry `--commit`.
+        The flow list and the issue are the job's own, not #754's."""
         stage = load_module("fleet_stage_submit", FLOW_DIR / "fleet" / "stage.py")
-        cmd = stage.submit_command("/infra", "/o/source.tar.gz", "c0ffee" + "0" * 34, "/o")
+        cmd = stage.submit_command(
+            "/infra", "/o/source.tar.gz", "c0ffee" + "0" * 34, "/o",
+            flows="design/sar-logic/flow/fleet/flows-1305.json", issue="1305",
+        )
         self.assertIn("--tarball /o/source.tar.gz", cmd)
         self.assertIn("--commit c0ffee" + "0" * 34, cmd)
         self.assertIn("--wait-for-capacity 600", cmd)
+        self.assertIn('--shard "--flows design/sar-logic/flow/fleet/flows-1305.json"', cmd)
+        self.assertIn("--issue 1305 ", cmd)
+        self.assertNotIn("754", cmd)
+
+    def test_stage_ships_the_klayout_layer_map(self):
+        """Issue #1305: the deck the tarball carries includes the DEF->GDS
+        layer map, without which the fleet's merge puts the routing on
+        KLayout's default layer numbers and the deck checks none of it; and
+        an install without the map is refused, never shipped silently."""
+        stage = load_module("fleet_stage_map", FLOW_DIR / "fleet" / "stage.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "gf180mcuD"
+            (root / "libs.tech" / "ngspice").mkdir(parents=True)
+            (root / "libs.tech" / "ngspice" / "sm141064.ngspice").write_text("x\n")
+            lib = root / "libs.ref" / stage.CELL_LIBRARY
+            for view in stage.LIB_VIEWS:
+                (lib / view).mkdir(parents=True)
+                (lib / view / "f").write_text("v\n")
+            (root / "SOURCES").write_text("open_pdks f6eeac7\n")
+            tech = root / "libs.tech" / "klayout" / "tech"
+            tech.mkdir(parents=True)
+            (tech / "gf180mcu.map").write_text("Metal1  NET 34 0\n")
+            dest = Path(tmp) / "pruned" / stage.VARIANT
+            stage.prune(root, dest)
+            shipped = dest / "libs.tech" / "klayout" / "tech" / "gf180mcu.map"
+            self.assertEqual(shipped.read_text(), "Metal1  NET 34 0\n")
+            self.assertEqual(
+                sorted(str(p.relative_to(dest)) for p in (dest / "libs.tech").iterdir()),
+                ["libs.tech/klayout", "libs.tech/ngspice"],
+                "nothing of the 174 MB libs.tech/klayout tree but the map",
+            )
+            (tech / "gf180mcu.map").unlink()
+            with self.assertRaises(SystemExit):
+                stage.prune(root, Path(tmp) / "pruned2" / stage.VARIANT)
+
+    def test_tap_distance_counts_reads_the_deck_s_own_verdict(self):
+        """Issue #1305: the count is `rule_counts` (0 for a rule the deck
+        checked and found nothing on), and `None` -- never 0 -- for a rule
+        the deck did not evaluate, since a deck without the rule cannot vouch
+        for the stream."""
+        both = {
+            "rule_counts": {"comp.tap_distance.nwell.mv.1": 183, "comp.tap_distance.psub.mv.1": 182},
+            "coverage": {"checked": ["comp.tap_distance.nwell.mv.1", "comp.tap_distance.psub.mv.1"]},
+        }
+        self.assertEqual(
+            flow_env.tap_distance_counts(both),
+            {"comp.tap_distance.nwell.mv.1": 183, "comp.tap_distance.psub.mv.1": 182},
+        )
+        clean = {"rule_counts": {}, "coverage": {"checked": ["comp.tap_distance.nwell.mv.1"],
+                                                  "inapplicable": [{"id": "comp.tap_distance.psub.mv.1", "reason": "r"}]}}
+        self.assertEqual(
+            flow_env.tap_distance_counts(clean),
+            {"comp.tap_distance.nwell.mv.1": 0, "comp.tap_distance.psub.mv.1": 0},
+        )
+        old_deck = {"rule_counts": {"nplus.space.pcomp.1": 104}, "coverage": {"checked": ["nplus.space.pcomp.1"]}}
+        self.assertEqual(
+            flow_env.tap_distance_counts(old_deck),
+            {"comp.tap_distance.nwell.mv.1": None, "comp.tap_distance.psub.mv.1": None},
+        )
+        self.assertEqual(
+            flow_env.tap_distance_counts({"status": "violations", "violation_count": 208}),
+            {"comp.tap_distance.nwell.mv.1": None, "comp.tap_distance.psub.mv.1": None},
+        )
+        self.assertEqual(flow_env.TAP_DISTANCE_RULES, ("comp.tap_distance.nwell.mv.1", "comp.tap_distance.psub.mv.1"))
+        self.assertEqual(flow_env.TAPCELL_PITCH_UM, 15)
 
     def test_degrades_to_empty_without_a_repo(self):
         with tempfile.TemporaryDirectory() as not_a_repo:
@@ -397,6 +474,68 @@ class RunFlowsCollectionTests(unittest.TestCase):
                 self.assertIn("error", summary)
                 self.assertNotIn("violation_count", summary)
                 self.assertFalse((wd / "sar_ctrl.drc.json").exists())
+
+    def test_a_flow_argument_takes_an_earlier_flow_s_record_id(self):
+        """Issue #1305: `@record:<flow>` in an argument is the record id that
+        flow minted, wherever it sits in the argument; an unknown flow is a
+        usage error, never an empty id."""
+        minted = {"pnr": "20261208-200000-abcdef12", "sta_postroute": "20261208-200100-abcdef12"}
+        self.assertEqual(
+            self.mod.resolve_args(
+                ["--spef", "--baseline-rid", "@record:sta_postroute", "--drc-report",
+                 "design/sar-logic/flow/sar_ctrl/reports/@record:pnr.mcu7t5v0.pnr_drc.json"],
+                minted,
+            ),
+            ["--spef", "--baseline-rid", "20261208-200100-abcdef12", "--drc-report",
+             "design/sar-logic/flow/sar_ctrl/reports/20261208-200000-abcdef12.mcu7t5v0.pnr_drc.json"],
+        )
+        self.assertEqual(self.mod.resolve_args(["--multicorner"], {}), ["--multicorner"])
+        with self.assertRaises(SystemExit):
+            self.mod.resolve_args(["@record:pnr"], {})
+
+    def test_the_record_id_is_the_name_before_the_first_dot_or_the_report_dir(self):
+        """Both record shapes the drivers write name their id the same way
+        `record_id` mints it, so `@record:` resolves for either."""
+        self.assertEqual(
+            self.mod.record_of("design/sar-logic/flow/sar_ctrl/records/20261208-200000-abcdef12.mcu7t5v0.pnr.md"),
+            "20261208-200000-abcdef12",
+        )
+        self.assertEqual(
+            self.mod.record_of("layout/lvs/sar_ctrl/records/20261208-200000-abcdef12.md"),
+            "20261208-200000-abcdef12",
+        )
+        self.assertEqual(self.mod.record_of("design/sar-logic/tb/reports/20261208-200000-abcdef12/record.md"),
+                         "20261208-200000-abcdef12")
+        self.assertTrue(self.mod.is_record("design/sar-logic/tb/reports/20261208-200000-abcdef12/record.md"))
+        self.assertFalse(self.mod.is_record("design/sar-logic/tb/reports/20261208-200000-abcdef12/fv_response.json"))
+        self.assertFalse(self.mod.is_record("design/sar-logic/flow/sar_ctrl/reports/x.pnr_drc.json"))
+
+    def test_a_flow_with_pip_runs_in_its_own_venv(self):
+        """Issue #1305: a `"pip"` flow gets a fresh venv with exactly those
+        specifiers installed, and its `bin` first on PATH, so the pinned build
+        answers and nothing of the image's does; a failed install exits the
+        job instead of running the flow on the image's tool."""
+        cwd = os.getcwd()
+        self.addCleanup(os.chdir, cwd)
+        os.chdir(self.repo.path)
+        (self.repo.path / "build" / "requal").mkdir(parents=True)
+        env = {"PATH": "/usr/bin", "PDK_ROOT": "pdk"}
+        run = mock.patch.object(self.mod.subprocess, "run", return_value=mock.Mock(returncode=0, stdout="", stderr=""))
+        with run as called:
+            py, got = self.mod.flow_venv("sta_spef", ["klayout-tools==0.8.0"], "/opt/eda/venv/bin/python3", env)
+        self.assertEqual(py, "build/venvs/sta_spef/bin/python")
+        self.assertTrue(got["PATH"].startswith("build/venvs/sta_spef/bin:/usr/bin"))
+        self.assertEqual(got["PDK_ROOT"], "pdk")
+        self.assertEqual(called.call_args_list[0].args[0][:4], ["/opt/eda/venv/bin/python3", "-m", "venv", "build/venvs/sta_spef"])
+        self.assertEqual(
+            called.call_args_list[1].args[0],
+            ["build/venvs/sta_spef/bin/python", "-m", "pip", "install", "--quiet", "--no-cache-dir", "klayout-tools==0.8.0"],
+        )
+        fail = mock.patch.object(self.mod.subprocess, "run", return_value=mock.Mock(returncode=1, stdout="", stderr="no such version"))
+        with fail:
+            with self.assertRaises(SystemExit):
+                self.mod.flow_venv("sta_spef", ["klayout-tools==0.0.0"], "/opt/eda/venv/bin/python3", env)
+        self.assertIn("no such version", (self.repo.path / "build" / "requal" / "sta_spef.pip.log").read_text())
 
 
 class SupersedesLineTests(unittest.TestCase):

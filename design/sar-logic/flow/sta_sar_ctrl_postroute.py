@@ -452,9 +452,25 @@ def main() -> int:
         help="one `pdk.corners` klt sta request over all five corners (issue #642, manifest 5.digital)",
     )
     add_supersedes_argument(parser)
+    parser.add_argument(
+        "--baseline-rid",
+        default="",
+        metavar="RECORD-ID",
+        help="--spef only: the no-SPEF post-route record the reference run is compared against "
+             "(default: the #481 receipt's baseline)",
+    )
+    parser.add_argument(
+        "--drc-report",
+        default="",
+        metavar="REPORT.json",
+        help="--spef only: the P&R run's klt drc report (repo-relative) this receipt's GDS was graded by; "
+             "the driver checks its input hash is this GDS and the record says so",
+    )
     args = parser.parse_args()
     if args.supersedes and (args.multicorner or args.spef):
         parser.error("--supersedes applies to the per-corner record only, not --multicorner or --spef")
+    if (args.baseline_rid or args.drc_report) and not args.spef:
+        parser.error("--baseline-rid and --drc-report apply to --spef only")
 
     try:
         pdk = find_pdk()
@@ -477,7 +493,11 @@ def main() -> int:
     if args.spef:
         import sta_postroute_spef  # the --spef mode lives beside this driver (issue #481)
 
-        return sta_postroute_spef.run_spef_mode(pdk=pdk, rid=rid, when=when, write_record=not args.no_record)
+        return sta_postroute_spef.run_spef_mode(
+            pdk=pdk, rid=rid, when=when, write_record=not args.no_record,
+            baseline_rid=args.baseline_rid or sta_postroute_spef.BASELINE_RID,
+            drc_report=args.drc_report or None,
+        )
 
     return run_sta_corner_sweep(
         repo_root=REPO_ROOT,
