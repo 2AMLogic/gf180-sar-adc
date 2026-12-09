@@ -882,3 +882,14 @@ DRC citation read another stream. The P&R part of `11.digital` stays on the
 `0a0ab20b` response, the run that produced the committed GDS. The row's
 coverage disclosure (6 rule-free drawn layers, 54 inapplicable rules, 210
 unmodeled DRM rules, 19-chapter scope) is quoted in that record.
+
+### Erratum (DR-0053, PR #1307): committed `sar_ctrl.v` hash
+
+The "committed (`a90cb5ba`)" row for `sar_ctrl.v` in the table under "The
+regenerated macro is not the committed one" reads `6d32ab0ed1ccb4b1d2c953060afbe3e5947bf634398661c2a04423023304b`
+(61 characters, a truncation of the real digest). The SHA-256 of
+`layout/adc-top/sar_ctrl/sar_ctrl.v` at `a90cb5ba` and today is
+`6d32ab0ed1cd1ccb4b1d2c953060afbe3e5947bf634398661c2a04423023304b`
+(`sha256sum layout/adc-top/sar_ctrl/sar_ctrl.v`). The `.def`, `.gds` and
+regenerated-column hashes in that table are unaffected. Nothing else in this
+record is changed.

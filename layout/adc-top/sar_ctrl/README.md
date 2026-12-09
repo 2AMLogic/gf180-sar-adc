@@ -16,8 +16,8 @@ fixed request document. The **reviewable source** is
 — the files in *this* directory are that run's output, exactly the same
 "generated, not hand-edited" convention the rest of `layout/adc-top/`
 follows for its own `.gds`/`.spice` pairs. The run in question is the
-`0a0ab20b` one: the committed trio is a fixed artifact that the driver, on
-the current toolchain, does **not** reproduce — see "Which route ships"
+`0a0ab20b` one: the committed trio is a fixed artifact that the driver, run
+as committed (current tools and current `area.json` box), does **not** reproduce — see "Which route ships"
 below.
 
 ```
@@ -41,7 +41,7 @@ same way `sim/harness/pdk.py` resolves it everywhere else in this repo
 the Docker-wrapper recipe this macro's own evidence record was produced
 with.
 
-**That command re-mints the macro; on the current toolchain it does not
+**That command re-mints the macro; run as committed it does not
 reproduce the committed files** (see the next section).
 
 ## Which route ships (DR-0053, issue #1304)
@@ -56,7 +56,9 @@ every record that names these hashes stands, and nothing is re-taken.
 `pnr_sar_ctrl.py` under open_pdks `f6eeac7` on the fleet's heavy image
 (klt 0.9.0, OpenROAD `26Q4-1310-g98c6045c72`) and got a different macro from
 the same synthesized netlist (`sha256:69d5e68d…`), the same seed (1) and a
-request that differs only in the floorplan box. Record:
+request that differs only in the floorplan box. The tools and that box moved
+together, so which of them caused the new layout is **not** established (no
+run at the old box was made). Record:
 [`20261208-195221-4fb91900.mcu7t5v0.pnr`](../../../design/sar-logic/flow/sar_ctrl/records/20261208-195221-4fb91900.mcu7t5v0.pnr.md).
 That trio is deterministic under the image, but it is **not committed and
 not shipped**. Because the driver writes `sar_ctrl.{def,gds,v}` in place,
