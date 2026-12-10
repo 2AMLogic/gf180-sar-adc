@@ -163,7 +163,7 @@ TT and SS give 37 on conversion 3. TT's longest non-one-hot interval is
 0.37 ns in both runs. SS's is 0.37 and 0.38 ns respectively. A 1 kΩ resistor
 driven by the clock alone reproduces the stepping discrepancy without any ADC
 or PDK. Of the 1,031 complete rising ramps after time zero and before 64.5 µs,
-55 have no accepted point in `(start, start + 100 ps]` with `PULSE` (including
+64 have no accepted point in `(start, start + 100 ps]` with `PULSE` (including
 the three table edges), versus zero with explicit PWL. The largest offset to
 the first accepted point is 1.6721 ns versus 0.0100 ns.
 
@@ -192,6 +192,12 @@ table carries `drdy`, code and expected code on every accepted timepoint.
 For the clock-only control, use each arm's `vclk` card verbatim in a deck
 with `.param vdd_val=3.3` and `rload clk 0 1k`. Run
 `tran 20n 64.5u 0 20n` and `print v(clk)` with `set numdgt=10`.
+For rising edges `k = 1…1031`, read the printed times as exact decimals and
+count an edge as sampled if any time `t` satisfies
+`0 < t − k × 62.5 ns ≤ 100 ps`. This excludes the 0 V sample at the start.
+Binary floating-point arithmetic can move that sample inside the window on
+nine missed edges and give a count of 55. As a cross-check, 967 `PULSE` ramps
+and all 1,031 PWL ramps have a sample with `0 < v(clk) < 3.3 V` in the window.
 
 The [original cold-corner investigation](20261116-issue-844-cold-corner-sequencing.md)
 and [DR-0046](../../../spec/decision-records/DR-0046-one-hot-checks-power-up-window.md)
