@@ -117,10 +117,10 @@ from flow_env import (  # noqa: E402  (import follows the sys.path setup above)
     REPORTS_DIR,
     TOP,
     git,
-    git_status_porcelain,
     klt_version,
     record_id,
     run_klt_json,
+    working_tree_dirty,
 )
 
 RTL_SOURCE = REPO_ROOT / "design" / "sar-logic" / "rtl" / "sar_ctrl.v"
@@ -163,19 +163,10 @@ def _liberty_path(pdk: Pdk, cell_library: str, corner: str) -> Path:
 #: This script's own output tree -- excluded from the "dirty working tree"
 #: check the same way `gf180-tmds-tx`'s `synth.working_tree_dirty` excludes
 #: its own `flow/<top>/` output, so a clean re-run of *this* script does not
-#: report itself as evidence of an unclean checkout.
-_OWN_OUTPUT_PREFIX = "design/sar-logic/flow/sar_ctrl/"
-
-
-def working_tree_dirty() -> bool:
-    status = git_status_porcelain(REPO_ROOT)
-    for line in status.splitlines():
-        path = line[3:].strip().strip('"')
-        if " -> " in path:
-            path = path.split(" -> ", 1)[1]
-        if path and not path.startswith(_OWN_OUTPUT_PREFIX):
-            return True
-    return False
+#: report itself as evidence of an unclean checkout. The check itself is the
+#: shared `flow_env.working_tree_dirty` (issue #1287), as in the sibling
+#: drivers.
+OWN_OUTPUT_PREFIXES = ("design/sar-logic/flow/sar_ctrl/",)
 
 
 def yosys_version() -> str:
@@ -208,13 +199,25 @@ def assert_fully_mapped(counts: dict[str, int], cell_prefix: str) -> None:
 def synthesize_artifacts(req_path: Path, run_id: str | None = None) -> tuple[Path, Path]:
     """Where `klt synthesize` wrote this run's netlist and Yosys script.
 
-    Computed from the request path and :data:`TOP` rather than read back out
-    of the response, deliberately. `klt synthesize` writes every artifact to
-    a documented, deterministic location -- `<request-dir>/.klt/synthesize/`,
-    named `<hdl_toplevel>_synth.v` and `synth_<hdl_toplevel>.ys`
+    Computed from the request path, :data:`TOP` and the response's `run_id`
+    rather than read back out of the response's path fields, deliberately.
+    `klt synthesize` writes every artifact to a documented, deterministic
+    location -- `<request-dir>/.klt/synthesize/<run_id>/` on a build that
+    reports a `run_id`, `<request-dir>/.klt/synthesize/` flat on an older one
+    -- named `<hdl_toplevel>_synth.v` and `synth_<hdl_toplevel>.ys`
     (`docs/cli/synthesize.md`, the same `.klt/<verb>/` convention `klt sim`
-    uses) -- and both inputs to that path are things *this* script chose:
-    the request file it just wrote, and the `hdl_toplevel` it just put in it.
+    uses) -- and every input to that path is this run's own: the request file
+    it just wrote, the `hdl_toplevel` it just put in it, and the run directory
+    `klt` reserved for this invocation alone.
+
+    The run directory is preferred whenever the response names one.
+    `<request-dir>` is a stable directory every run reuses and this scratch
+    tree is never cleared, so a flat netlist left behind by an older,
+    flat-writing `klt` outlives that `klt`; resolved flat-first it shadowed
+    the artifact the current run had just written, and `synthesize_one`
+    committed a previous run's bytes as this run's output (issue #1312). The
+    flat layout serves only a response that names no run directory, or names
+    one that holds no netlist.
 
     The response's own `netlist_path`/`script_path` fields are not usable for
     this (issue #314). They changed shape in klayout-tools#1873 (`klt
@@ -228,12 +231,13 @@ def synthesize_artifacts(req_path: Path, run_id: str | None = None) -> tuple[Pat
     under both schema versions and never depends on the response echoing a
     resolvable path.
     """
-    # klt >= 0.9 nests each run's artifacts under `<run_id>/` (the response's
-    # `run_id`, e.g. `run-<hex>`); older builds wrote them directly into
-    # `.klt/synthesize/`. Prefer the per-run dir when it exists.
-    output_dir = req_path.parent / ".klt" / "synthesize"
-    if run_id and (output_dir / run_id).is_dir():
-        output_dir = output_dir / run_id
+    flat_dir = req_path.parent / ".klt" / "synthesize"
+    # Newer klt builds nest every artifact under `<run_id>/` and name the
+    # netlist `<top>_synth.v` there too (issue #854: klt 0.10.1.dev1514
+    # wrote `.klt/synthesize/run-<hex>/`); older builds wrote them flat.
+    output_dir = flat_dir
+    if run_id and (flat_dir / run_id / f"{TOP}_synth.v").is_file():
+        output_dir = flat_dir / run_id
     netlist = output_dir / f"{TOP}_synth.v"
     script = output_dir / f"synth_{TOP}.ys"
     missing = [str(p) for p in (netlist, script) if not p.is_file()]
@@ -370,7 +374,7 @@ def render_record(
   - `klt`: `{klt_v}`
   - Yosys (via `klt synthesize`): `{synth_resp.get("engine_version")}`
   - Yosys (resolved on `$PATH`, `yosys -V`): `{yosys_v}`
-  - gf180mcu PDK: variant `{pdk.variant}`, open_pdks `{pdk.version}` (via {pdk.source})
+  - gf180mcu PDK: variant `{pdk.variant}`, open_pdks `{pdk.version}` (via {pdk.discovery})
 - **Standard-cell library**: `{liberty.relative_to(pdk.path)}` (`{cell_library}`, `{CORNER}` corner)
 - **Synthesis constraints**: `klt synthesize` default recipe (`proc; opt; fsm; opt; memory; opt;
   techmap; opt; dfflibmap -liberty <lib>; abc -liberty <lib>[; -constr <driving-cell/load> when the
@@ -469,7 +473,7 @@ def synthesize_one(
                 synth_resp=synth_resp,
                 counts=counts,
                 equiv_resp=equiv_resp,
-                dirty=working_tree_dirty(),
+                dirty=working_tree_dirty(REPO_ROOT, OWN_OUTPUT_PREFIXES),
                 netlist_rel=str(netlist_path.relative_to(REPO_ROOT)),
                 ys_rel=str(ys_path.relative_to(REPO_ROOT)),
                 synth_req_rel=str(synth_req_path.relative_to(REPO_ROOT)),
@@ -521,7 +525,10 @@ def main() -> int:
     when = _dt.datetime.now(_dt.timezone.utc)
     rid = record_id(REPO_ROOT, when)
 
-    out_dir = args.out_dir if args.out_dir is not None else OUT_DIR
+    # Resolve once: `klt equiv` resolves request-file paths against the request
+    # file's own directory, not the process cwd, so a relative --out-dir must be
+    # made absolute before any path derived from it enters a request JSON.
+    out_dir = (args.out_dir if args.out_dir is not None else OUT_DIR).resolve()
     netlist_dir = out_dir / "netlist"
     reports_dir = out_dir / "reports"
     records_dir = out_dir / "records"

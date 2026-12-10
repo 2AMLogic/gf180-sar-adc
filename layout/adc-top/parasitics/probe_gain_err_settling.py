@@ -51,7 +51,6 @@ sys.path.insert(0, str(REPO / "sim"))
 
 from harness import corners as C  # noqa: E402
 from harness import pdk as PDK  # noqa: E402
-from harness import runner as RUN  # noqa: E402
 
 import gen_extracted_core_tb as G  # noqa: E402 (same directory)
 import measure_extracted_gain_err as M  # noqa: E402 (same directory)
@@ -72,7 +71,8 @@ def compose_deck(top: str, pdk: PDK.Pdk, corner: C.Corner, temp_c: float,
     diagnostic needs: without it, "the deck reads an unsettled value one
     conversion after a full-scale step" and "the EXTRACTED core settles more
     slowly than the schematic one" are indistinguishable, and only the second
-    would be a post-layout finding.
+    would be a post-layout finding. Any other value raises `ValueError`
+    rather than wiring either core.
     """
     gtop = G.gtop
     tag = G.TAG
@@ -85,45 +85,6 @@ def compose_deck(top: str, pdk: PDK.Pdk, corner: C.Corner, temp_c: float,
     t_hi = (gtop.INL_WARMUP_CONV + gtop.INL_CONV_PER_POINT) * conv
     end_ns = t_hi + hold * conv
 
-    lines = [
-        f"* {core}-core gain-error SETTLING probe -- issue #89, diagnostic only",
-        f"* corner={corner.name} temp={temp_c}C vdd={vdd}V pdk={pdk.variant}",
-        f"* transition {hi} held for {hold} conversion(s) after a {hi - lo} LSB step",
-    ]
-    lines += G.pvt_includes(pdk, corner, vdd)
-    # The schematic core instantiates the stable `mim_cap_2f0` alias the
-    # harness binds per PDK variant; this deck composes its own preamble, so
-    # it has to bind it too. Reused from the harness rather than restated:
-    # a second hand-written binding is a second place to get the metal stack
-    # wrong.
-    lines += RUN.mim_wrapper_subckts(pdk)
-    lines.append(G.pvt_temp_line(temp_c))
-    lines.append("")
-    lines += gtop._preamble("{vdd_val/1024}")
-    lines.append("")
-    lines.append("* ---- input: transition 1, then a full-scale step to 1023 ----")
-    lines += G.stair_pwl(
-        f"v{tag}vinp", f"{tag}_vinp",
-        [f"{{({lo}+0.25)*lsb}}", f"{{({hi}+0.25)*lsb}}"], [0.0, t_hi], end_ns)
-    lines.append(f"v{tag}vinn {tag}_vinn 0 dc {{vcm}}")
-    lines.append("")
-
-    # Both branches get the same three inlined libraries `gen_adc_top._deck()`
-    # appends to every one of its testbenches; only the ARRAY differs.
-    lines.append(gtop.comparator_block())
-    lines.append(gtop.sar.library())
-    if core == "schematic":
-        # `gen_adc_top.library()` (the adc_top.spice copy) + `_core()`: the
-        # very body `inl_netlist()` emits, including its own ideal shadow DAC
-        # and `{tag}_err` node.
-        lines.append(gtop.library())
-        lines += gtop._core(tag, "0")
-    else:
-        pins, core_text = G.core_pins(top)
-        lines.append(core_text)
-        lines += G._core_extracted(tag, "0", pins, top)
-        lines += G.shadow_dac_and_error(tag)
-
     trial_lo = gtop._inl_trial(lo)
     trial_hi = gtop._inl_trial(hi)
     t_dec_lo = t_lo + gtop.trial_decision_ns(trial_lo) - 0.05
@@ -132,15 +93,35 @@ def compose_deck(top: str, pdk: PDK.Pdk, corner: C.Corner, temp_c: float,
         for j in range(hold)
     ]
 
-    lines += ["", ".control", "set numdgt=10", "set noaskquit"]
-    if num_threads:
-        lines.append(f"set num_threads={num_threads}")
-    lines.append(f"tran 1n {end_ns / 1000:.3f}u 0 2n")
-    lines.append(f"meas tran elo FIND v({tag}_err) AT={t_dec_lo:.3f}n")
-    for j, t in enumerate(t_dec):
-        lines.append(f"meas tran ehi{j} FIND v({tag}_err) AT={t:.3f}n")
-    lines += [".endc", ".end"]
-    return "\n".join(lines) + "\n", t_dec
+    # Both arms get the same comparator + controller libraries
+    # `gen_adc_top._deck()` appends to every one of its testbenches; only the
+    # ARRAY differs. `shadow=True` appends the ideal-shadow reference on the
+    # extracted arm only -- `_core()` already carries it -- and the chain
+    # helper binds the MiM alias wrapper the schematic library needs.
+    deck = G.compose_transient_deck(
+        top, pdk, corner, temp_c, vdd,
+        header_lines=[
+            f"* {core}-core gain-error SETTLING probe -- issue #89, "
+            "diagnostic only",
+        ],
+        extra_header_lines=[
+            f"* transition {hi} held for {hold} conversion(s) "
+            f"after a {hi - lo} LSB step",
+        ],
+        stimulus_comment=(
+            "* ---- input: transition 1, then a full-scale step to 1023 ----"
+        ),
+        levels=[f"{{({lo}+0.25)*lsb}}", f"{{({hi}+0.25)*lsb}}"],
+        starts_ns=[0.0, t_hi],
+        end_ns=end_ns,
+        meas_lines=[
+            f"meas tran elo FIND v({tag}_err) AT={t_dec_lo:.3f}n",
+            *[f"meas tran ehi{j} FIND v({tag}_err) AT={t:.3f}n"
+              for j, t in enumerate(t_dec)],
+        ],
+        core=core, shadow=True, numdgt=10, num_threads=num_threads,
+    )
+    return deck, t_dec
 
 
 def main(argv: list[str] | None = None) -> int:

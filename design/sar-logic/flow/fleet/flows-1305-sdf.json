@@ -1,0 +1,23 @@
+[
+  {
+    "name": "no_net_prover",
+    "script": "design/sar-logic/flow/prove_no_net_sar_ctrl.py",
+    "args": ["--supersedes", "20261208-195220-4fb91900.mcu7t5v0.no_net_prover"]
+  },
+  {
+    "name": "sdf",
+    "script": "design/sar-logic/flow/sdf_sar_ctrl.py",
+    "args": []
+  },
+  {
+    "name": "fv_gate",
+    "script": "design/sar-logic/tb/run_functional_gate.py",
+    "args": ["--sta-rid", "@record:sdf"],
+    "pip": ["klayout-tools[functional-verification]==0.10.0"]
+  },
+  {
+    "name": "spef_reader_probe",
+    "script": "design/sar-logic/flow/spef_reader_probe.py",
+    "args": ["--receipt", "20261208-210641-7c1e260f"]
+  }
+]

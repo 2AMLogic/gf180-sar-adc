@@ -156,7 +156,8 @@ append-only.
 from __future__ import annotations
 
 import argparse
-import json
+import datetime as _dt
+import functools
 import sys
 from pathlib import Path
 
@@ -165,7 +166,6 @@ sys.path.insert(0, str(REPO_ROOT))
 sys.path.insert(0, str(REPO_ROOT / "design" / "sar-logic" / "flow"))
 
 from sim.harness.pdk import Pdk, PdkNotFound, find_pdk  # noqa: E402
-import synth_sar_ctrl as synth  # noqa: E402  (reuses working_tree_dirty)
 
 #: The git/`klt` provenance plumbing every driver in this directory
 #: shares (issue #352) -- imported from the module that owns it rather
@@ -174,7 +174,6 @@ from flow_env import (  # noqa: E402
     CELL_LIBRARY,
     CLOCK_PERIOD_NS,
     CLOCK_PORT,
-    CORNERS,
     LIB_TAG,
     OUT_DIR,
     RECORDS_DIR,
@@ -182,12 +181,10 @@ from flow_env import (  # noqa: E402
     TOP,
     CornerResult as _BaseCornerResult,
     StaError,
-    git,
-    klt_version,
     record_id,
-    run_klt_json,
+    run_klt_request,
+    run_sta_corner_sweep,
     verdict_table,
-    working_tree_dirty,
 )
 
 #: This driver's own output tree, excluded from the dirty-working-tree check
@@ -263,16 +260,16 @@ def build_pnr_request(corner: str) -> dict:
 
 def run_pnr(pdk: Pdk, request: dict, request_path: Path) -> dict:
     """Invoke `klt place-and-route` for one corner, returning the parsed
-    response. `run_klt_json` sets PDK_ROOT/PDK in the subprocess environment
-    (see module docstring's "Cold-start invocation") so the openroad Docker
-    wrapper mounts the right install regardless of the caller's own shell.
-    """
-    request_path.write_text(json.dumps(request, indent=2) + "\n")
-    return run_klt_json(
+    response. `run_klt_request` -> `run_klt_json` sets PDK_ROOT/PDK in the
+    subprocess environment (see module docstring's "Cold-start invocation")
+    so the openroad Docker wrapper mounts the right install regardless of
+    the caller's own shell."""
+    return run_klt_request(
         REPO_ROOT,
         pdk,
-        ["place-and-route", str(request_path)],
-        error_cls=StaError,
+        "place-and-route",
+        request,
+        request_path,
         label=f"klt place-and-route (corner {request['pdk']['corner']})",
     )
 
@@ -393,7 +390,7 @@ tool gap generically, not this design): {friction_issue}
    footprint is entirely #274's own finding.
 - **Tool versions**:
   - `klt`: `{klt_v}`
-  - gf180mcu PDK: variant `{pdk.variant}`, open_pdks `{pdk.version}` (via {pdk.source})
+  - gf180mcu PDK: variant `{pdk.variant}`, open_pdks `{pdk.version}` (via {pdk.discovery})
 - **Constraints applied** (`{SDC.relative_to(REPO_ROOT)}`, documentation copy;
   the tool input is the inline JSON `constraints` field in each per-corner
   request below): `create_clock -period {CLOCK_PERIOD_NS:.4f}` on port `{CLOCK_PORT}`
@@ -436,62 +433,25 @@ def main() -> int:
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     SDC.write_text(build_sdc())
 
-    when = synth._dt.datetime.now(synth._dt.timezone.utc)
+    when = _dt.datetime.now(_dt.timezone.utc)
     rid = record_id(REPO_ROOT, when)
 
-    results: list[CornerResult] = []
-    for corner, desc in CORNERS:
-        request = build_pnr_request(corner)
-        request_path = REPORTS_DIR / f"{rid}.{LIB_TAG}.sta_{corner}.pnr_request.json"
-        response_path = REPORTS_DIR / f"{rid}.{LIB_TAG}.sta_{corner}.pnr_response.json"
-        print(f"STA (pre-route, target_stage={TARGET_STAGE}): corner {corner} ...")
-        try:
-            response = run_pnr(pdk, request, request_path)
-        except StaError as exc:
-            print(f"ERROR: {exc}", file=sys.stderr)
-            return 1
-        response_path.write_text(json.dumps(response, indent=2) + "\n")
-        try:
-            result = CornerResult(corner, desc, response)
-        except StaError as exc:
-            print(f"ERROR: {exc}", file=sys.stderr)
-            return 1
-        results.append(result)
-        print(
-            f"  setup {'PASS' if result.setup_pass else 'FAIL'} "
-            f"(worst {result.setup_slack_ns:+.4f} ns, {result.setup_violations} violating endpoints), "
-            f"hold {'PASS' if result.hold_pass else 'FAIL'} ({result.hold_violations} violating endpoints), "
-            f"Fmax {result.fmax_mhz:.2f} MHz"
-        )
-
-    if not args.no_record:
-        RECORDS_DIR.mkdir(parents=True, exist_ok=True)
-        record_path = RECORDS_DIR / f"{rid}.{LIB_TAG}.sta.md"
-        if record_path.exists():
-            print(f"ERROR: record {record_path} already exists -- refusing to overwrite", file=sys.stderr)
-            return 1
-        sha = git(REPO_ROOT, "rev-parse", "HEAD") or "unknown"
-        dirty = working_tree_dirty(REPO_ROOT, OWN_OUTPUT_PREFIXES)
-        record_path.write_text(
-            render_record(
-                rid=rid,
-                when=when,
-                pdk=pdk,
-                klt_v=klt_version(REPO_ROOT),
-                results=results,
-                dirty=dirty,
-                sha=sha,
-                friction_issue=args.friction_issue,
-            )
-        )
-        print(f"Evidence record written to {record_path}")
-
-    bad = [r for r in results if not (r.setup_pass and r.hold_pass)]
-    if bad:
-        print(f"FAIL at corner(s): {', '.join(r.corner for r in bad)}", file=sys.stderr)
-        return 1
-    print("All corners: setup and hold met (pre-route -- see evidence record's Known Limitations).")
-    return 0
+    return run_sta_corner_sweep(
+        repo_root=REPO_ROOT,
+        pdk=pdk,
+        own_prefixes=OWN_OUTPUT_PREFIXES,
+        stage_label=f"pre-route, target_stage={TARGET_STAGE}",
+        build_request=build_pnr_request,
+        run_corner=run_pnr,
+        result_cls=CornerResult,
+        corner_paths=lambda corner: (
+            REPORTS_DIR / f"{rid}.{LIB_TAG}.sta_{corner}.pnr_request.json",
+            REPORTS_DIR / f"{rid}.{LIB_TAG}.sta_{corner}.pnr_response.json",
+        ),
+        render_record=functools.partial(render_record, rid=rid, when=when, pdk=pdk, friction_issue=args.friction_issue),
+        record_path=None if args.no_record else RECORDS_DIR / f"{rid}.{LIB_TAG}.sta.md",
+        pass_message="All corners: setup and hold met (pre-route -- see evidence record's Known Limitations).",
+    )
 
 
 if __name__ == "__main__":

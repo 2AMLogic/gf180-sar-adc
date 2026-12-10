@@ -94,8 +94,8 @@ the committed routed DEF, 62.5 ns clock, no SPEF (the extracted-SPEF case is
 `--spef`'s, #486). Request `def` is relative to the request file, so the
 committed JSON re-runs from any checkout. The record cites the response for
 the manifest's `5.digital` row; a corner whose `timing_status` is not
-`constrained`, or whose setup or hold slack is negative, is recorded as
-failing and the driver exits 1. Writes
+`constrained`, or whose setup or hold slack is negative or was not reported
+(it renders as `n/a`), is recorded as failing and the driver exits 1. Writes
 `<rid>.mcu7t5v0.sta_postroute_multicorner.sta_{request,response}.json` and
 `records/<rid>.mcu7t5v0.sta_postroute_multicorner.md`.
 
@@ -137,8 +137,9 @@ per-corner `sta_postroute_ref_*`/`sta_postroute_spef_*` and
 from __future__ import annotations
 
 import argparse
+import datetime as _dt
+import functools
 import json
-import os
 import sys
 from pathlib import Path
 
@@ -147,7 +148,6 @@ sys.path.insert(0, str(REPO_ROOT))
 sys.path.insert(0, str(REPO_ROOT / "design" / "sar-logic" / "flow"))
 
 from sim.harness.pdk import Pdk, PdkNotFound, find_pdk  # noqa: E402
-import synth_sar_ctrl as synth  # noqa: E402  (reuses working_tree_dirty)
 
 #: The git/`klt` provenance plumbing every driver in this directory
 #: shares (issue #352) -- imported from the module that owns it rather
@@ -158,18 +158,25 @@ from flow_env import (  # noqa: E402
     CLOCK_PORT,
     CORNERS,
     LIB_TAG,
-    OUT_DIR,
     RECORDS_DIR,
     REPORTS_DIR,
-    TOP,
     CornerResult as _BaseCornerResult,
     StaError,
+    add_supersedes_argument,
+    corner_timing_ok,
+    fleet_run_lines,
+    fmt_slack,
     git,
     klt_version,
     record_id,
-    run_klt_json,
+    run_klt_request,
+    run_sta_corner_sweep,
+    sta_request,
+    supersedes_line,
     verdict_table,
     working_tree_dirty,
+    # `run_multicorner_mode`'s `write_record: bool` parameter shadows the bare name inside it.
+    write_record as _write_record,
 )
 
 #: This driver's own output tree, excluded from the dirty-working-tree check
@@ -189,26 +196,19 @@ TARGET = "postroute"
 
 
 def build_sta_request(corner: str) -> dict:
-    return {
-        "schema": "klt.sta.request/1",
-        "def": str(ROUTED_DEF),
-        "hdl_toplevel": TOP,
-        "pdk": {"cell_library": CELL_LIBRARY, "corner": corner},
-        "constraints": {"clock_port": CLOCK_PORT, "clock_period_ns": CLOCK_PERIOD_NS},
-        "geometry_source": "routed",
-    }
+    return sta_request(ROUTED_DEF, corner=corner)
 
 
 def run_sta(pdk: Pdk, request: dict, request_path: Path) -> dict:
     """Invoke `klt sta` for one corner, returning the parsed response.
-    `run_klt_json` sets PDK_ROOT/PDK in the subprocess environment (same
-    rationale as `sta_sar_ctrl.py`'s `run_pnr`)."""
-    request_path.write_text(json.dumps(request, indent=2) + "\n")
-    return run_klt_json(
+    `run_klt_request` -> `run_klt_json` sets PDK_ROOT/PDK in the subprocess
+    environment (same rationale as `sta_sar_ctrl.py`'s `run_pnr`)."""
+    return run_klt_request(
         REPO_ROOT,
         pdk,
-        ["sta", str(request_path)],
-        error_cls=StaError,
+        "sta",
+        request,
+        request_path,
         label=f"klt sta (corner {request['pdk']['corner']})",
     )
 
@@ -239,6 +239,7 @@ def render_record(
     results: list[CornerResult],
     dirty: bool,
     sha: str,
+    supersedes: str = "",
 ) -> str:
     named = [r for r in results if r.corner in ("tt_025C_3v30", "ss_125C_3v00", "ff_n40C_3v60")]
     setup_fail = [r for r in results if not r.setup_pass]
@@ -247,11 +248,24 @@ def render_record(
     worst_setup = min(results, key=lambda r: r.setup_slack_ns)
     worst_hold = min(results, key=lambda r: r.hold_slack_ns)
     fmax_worst = min(r.fmax_mhz for r in results)
+    sup = (
+        f"- **Supersedes**: `{supersedes}`"
+        if supersedes
+        else "- **Supersedes**: `20260914-235615-7022eab.mcu7t5v0.sta` (a post-route,\n"
+        "  routed-DEF re-run of that record's own claim -- DR-0003 timing closure\n"
+        "  for `sar_ctrl_a` -- now that #279 has produced the routed DEF that record\n"
+        "  itself explains was unavailable at the time it was written; see\n"
+        '  "Relationship to the pre-route record" below for the delta. Per\n'
+        "  `sim/README.md`'s append-only rule, that record is left exactly as\n"
+        "  originally written, not edited.)"
+    )
+    fleet = "".join(f"{line}\n" for line in fleet_run_lines())
 
     return f"""\
 # Record {rid} ({LIB_TAG})
 
 - **Record ID**: {rid}.{LIB_TAG}.sta_postroute
+{sup}
 - **Claim**: The `sar_ctrl_a` gate-level netlist, as routed by #274/#279
   (`layout/adc-top/sar_ctrl/sar_ctrl.def`, DRC clean, 0 route/antenna
   violations), meets DR-0003's 62.5 ns bit-cycle clock period
@@ -319,8 +333,8 @@ convention and is not edited or deleted.
    is an ideal SDC clock, not a propagated one.
 - **Tool versions**:
   - `klt`: `{klt_v}`
-  - gf180mcu PDK: variant `{pdk.variant}`, open_pdks `{pdk.version}` (via {pdk.source})
-- **Constraints applied**: `create_clock -period {CLOCK_PERIOD_NS:.4f}` on port
+  - gf180mcu PDK: variant `{pdk.variant}`, open_pdks `{pdk.version}` (via {pdk.discovery})
+{fleet}- **Constraints applied**: `create_clock -period {CLOCK_PERIOD_NS:.4f}` on port
   `{CLOCK_PORT}` (DR-0003: 16 MHz external clock, M = 16 at 1 MS/s), inline JSON
   `constraints` field in each per-corner request below (`klt sta` does not
   parse a raw `.sdc` file -- see `sta_sar_ctrl.py`'s "SDC is documentation,
@@ -337,35 +351,17 @@ convention and is not edited or deleted.
   - Per-corner `klt sta` requests/responses:
     `design/sar-logic/flow/sar_ctrl/reports/{rid}.{LIB_TAG}.sta_{TARGET}_<corner>.sta_request.json` / `.sta_response.json`
 - **Timestamp / author**: {when.strftime("%Y-%m-%d %H:%M:%S UTC")}, `design/sar-logic/flow/sta_sar_ctrl_postroute.py` (agent-run)
-- **Supersedes**: `20260914-235615-7022eab.mcu7t5v0.sta` (a post-route,
-  routed-DEF re-run of that record's own claim -- DR-0003 timing closure
-  for `sar_ctrl_a` -- now that #279 has produced the routed DEF that record
-  itself explains was unavailable at the time it was written; see
-  "Relationship to the pre-route record" above for the delta. Per
-  `sim/README.md`'s append-only rule, that record is left exactly as
-  originally written, not edited.)
 """
 
 
 def build_multicorner_request(request_dir: Path) -> dict:
     """One `pdk.corners` request over every CORNERS entry; `def` is relative
     to the request file's directory (what `klt sta` resolves it against)."""
-    return {
-        "schema": "klt.sta.request/1",
-        "def": os.path.relpath(ROUTED_DEF, request_dir),
-        "hdl_toplevel": TOP,
-        "pdk": {"cell_library": CELL_LIBRARY, "corners": [c for c, _ in CORNERS]},
-        "constraints": {"clock_port": CLOCK_PORT, "clock_period_ns": CLOCK_PERIOD_NS},
-        "geometry_source": "routed",
-    }
+    return sta_request(ROUTED_DEF, request_dir=request_dir)
 
 
 def _corner_ok(entry: dict) -> bool:
-    return (
-        entry.get("timing_status") == "constrained"
-        and entry["worst_slack_ns"] >= 0
-        and entry["worst_hold_slack_ns"] >= 0
-    )
+    return corner_timing_ok(entry)
 
 
 def render_multicorner_record(*, rid: str, when, pdk: Pdk, klt_v: str, response: dict, dirty: bool, sha: str) -> str:
@@ -373,10 +369,10 @@ def render_multicorner_record(*, rid: str, when, pdk: Pdk, klt_v: str, response:
     failing = [e["corner"] for e in response["corners"] if not _corner_ok(e)]
     for entry in response["corners"]:
         status = entry.get("timing_status")
-        setup, hold = entry["worst_slack_ns"], entry["worst_hold_slack_ns"]
+        setup, hold = entry.get("worst_slack_ns"), entry.get("worst_hold_slack_ns")
         ok = _corner_ok(entry)
         rows.append(
-            f"| `{entry['corner']}` | {status} | {setup:+.4f} | {hold:+.4f} | "
+            f"| `{entry['corner']}` | {status} | {fmt_slack(setup)} | {fmt_slack(hold)} | "
             f"{entry['setup_violation_count']} / {entry['hold_violation_count']} | {'PASS' if ok else 'FAIL'} |"
         )
     verdict = "FAIL" if failing else "PASS"
@@ -397,7 +393,7 @@ def render_multicorner_record(*, rid: str, when, pdk: Pdk, klt_v: str, response:
 | --- | --- | --- | --- | --- | --- |
 {chr(10).join(rows)}
 
-- **Tool versions**: `klt` `{klt_v}`; gf180mcu PDK variant `{pdk.variant}`, open_pdks `{pdk.version}` (via {pdk.source}); engine `{response.get("engine")}` `{response.get("engine_version")}`
+- **Tool versions**: `klt` `{klt_v}`; gf180mcu PDK variant `{pdk.variant}`, open_pdks `{pdk.version}` (via {pdk.discovery}); engine `{response.get("engine")}` `{response.get("engine_version")}`
 - **Reproducibility**: working tree {"DIRTY at run time -- re-run against a clean checkout before trusting this record" if dirty else "clean"} at commit `{sha}`.
 - **Links**: `design/sar-logic/flow/sar_ctrl/reports/{stem}.sta_request.json` / `.sta_response.json`
 - **Timestamp / author**: {when.strftime("%Y-%m-%d %H:%M:%S UTC")}, `design/sar-logic/flow/sta_sar_ctrl_postroute.py --multicorner` (agent-run)
@@ -408,10 +404,9 @@ def run_multicorner_mode(*, pdk: Pdk, rid: str, when, write_record: bool) -> int
     request_path = REPORTS_DIR / f"{rid}.{LIB_TAG}.sta_{TARGET}_multicorner.sta_request.json"
     response_path = REPORTS_DIR / f"{rid}.{LIB_TAG}.sta_{TARGET}_multicorner.sta_response.json"
     request = build_multicorner_request(REPORTS_DIR)
-    request_path.write_text(json.dumps(request, indent=2) + "\n")
     try:
-        response = run_klt_json(
-            REPO_ROOT, pdk, ["sta", str(request_path)], error_cls=StaError, label="klt sta (pdk.corners)"
+        response = run_klt_request(
+            REPO_ROOT, pdk, "sta", request, request_path, label="klt sta (pdk.corners)"
         )
     except StaError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
@@ -428,12 +423,12 @@ def run_multicorner_mode(*, pdk: Pdk, rid: str, when, write_record: bool) -> int
         sha=sha,
     )
     if write_record:
-        RECORDS_DIR.mkdir(parents=True, exist_ok=True)
         record_path = RECORDS_DIR / f"{rid}.{LIB_TAG}.sta_{TARGET}_multicorner.md"
-        if record_path.exists():
-            print(f"ERROR: record {record_path} already exists -- refusing to overwrite", file=sys.stderr)
+        try:
+            _write_record(record_path, text)
+        except FileExistsError as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
             return 1
-        record_path.write_text(text)
         print(f"Evidence record written to {record_path}")
     bad = [c["corner"] for c in response["corners"] if not _corner_ok(c)]
     if bad:
@@ -456,7 +451,26 @@ def main() -> int:
         action="store_true",
         help="one `pdk.corners` klt sta request over all five corners (issue #642, manifest 5.digital)",
     )
+    add_supersedes_argument(parser)
+    parser.add_argument(
+        "--baseline-rid",
+        default="",
+        metavar="RECORD-ID",
+        help="--spef only: the no-SPEF post-route record the reference run is compared against "
+             "(default: the #481 receipt's baseline)",
+    )
+    parser.add_argument(
+        "--drc-report",
+        default="",
+        metavar="REPORT.json",
+        help="--spef only: the P&R run's klt drc report (repo-relative) this receipt's GDS was graded by; "
+             "the driver checks its input hash is this GDS and the record says so",
+    )
     args = parser.parse_args()
+    if args.supersedes and (args.multicorner or args.spef):
+        parser.error("--supersedes applies to the per-corner record only, not --multicorner or --spef")
+    if (args.baseline_rid or args.drc_report) and not args.spef:
+        parser.error("--baseline-rid and --drc-report apply to --spef only")
 
     try:
         pdk = find_pdk()
@@ -470,7 +484,7 @@ def main() -> int:
 
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
 
-    when = synth._dt.datetime.now(synth._dt.timezone.utc)
+    when = _dt.datetime.now(_dt.timezone.utc)
     rid = record_id(REPO_ROOT, when)
 
     if args.multicorner:
@@ -479,61 +493,28 @@ def main() -> int:
     if args.spef:
         import sta_postroute_spef  # the --spef mode lives beside this driver (issue #481)
 
-        return sta_postroute_spef.run_spef_mode(pdk=pdk, rid=rid, when=when, write_record=not args.no_record)
-
-    results: list[CornerResult] = []
-    for corner, desc in CORNERS:
-        request = build_sta_request(corner)
-        request_path = REPORTS_DIR / f"{rid}.{LIB_TAG}.sta_{TARGET}_{corner}.sta_request.json"
-        response_path = REPORTS_DIR / f"{rid}.{LIB_TAG}.sta_{TARGET}_{corner}.sta_response.json"
-        print(f"STA (post-route, routed DEF): corner {corner} ...")
-        try:
-            response = run_sta(pdk, request, request_path)
-        except StaError as exc:
-            print(f"ERROR: {exc}", file=sys.stderr)
-            return 1
-        response_path.write_text(json.dumps(response, indent=2) + "\n")
-        try:
-            result = CornerResult(corner, desc, response)
-        except KeyError as exc:
-            print(f"ERROR: corner {corner}: response missing field {exc}", file=sys.stderr)
-            return 1
-        results.append(result)
-        print(
-            f"  setup {'PASS' if result.setup_pass else 'FAIL'} "
-            f"(worst {result.setup_slack_ns:+.4f} ns, {result.setup_violations} violating endpoints), "
-            f"hold {'PASS' if result.hold_pass else 'FAIL'} "
-            f"(worst {result.hold_slack_ns:+.4f} ns, {result.hold_violations} violating endpoints), "
-            f"Fmax {result.fmax_mhz:.2f} MHz"
+        return sta_postroute_spef.run_spef_mode(
+            pdk=pdk, rid=rid, when=when, write_record=not args.no_record,
+            baseline_rid=args.baseline_rid or sta_postroute_spef.BASELINE_RID,
+            drc_report=args.drc_report or None,
         )
 
-    if not args.no_record:
-        RECORDS_DIR.mkdir(parents=True, exist_ok=True)
-        record_path = RECORDS_DIR / f"{rid}.{LIB_TAG}.sta_{TARGET}.md"
-        if record_path.exists():
-            print(f"ERROR: record {record_path} already exists -- refusing to overwrite", file=sys.stderr)
-            return 1
-        sha = git(REPO_ROOT, "rev-parse", "HEAD") or "unknown"
-        dirty = working_tree_dirty(REPO_ROOT, OWN_OUTPUT_PREFIXES)
-        record_path.write_text(
-            render_record(
-                rid=rid,
-                when=when,
-                pdk=pdk,
-                klt_v=klt_version(REPO_ROOT),
-                results=results,
-                dirty=dirty,
-                sha=sha,
-            )
-        )
-        print(f"Evidence record written to {record_path}")
-
-    bad = [r for r in results if not (r.setup_pass and r.hold_pass)]
-    if bad:
-        print(f"FAIL at corner(s): {', '.join(r.corner for r in bad)}", file=sys.stderr)
-        return 1
-    print("All corners: setup and hold met (post-route, no extracted SPEF -- see evidence record's Known Limitations).")
-    return 0
+    return run_sta_corner_sweep(
+        repo_root=REPO_ROOT,
+        pdk=pdk,
+        own_prefixes=OWN_OUTPUT_PREFIXES,
+        stage_label="post-route, routed DEF",
+        build_request=build_sta_request,
+        run_corner=run_sta,
+        result_cls=CornerResult,
+        corner_paths=lambda corner: (
+            REPORTS_DIR / f"{rid}.{LIB_TAG}.sta_{TARGET}_{corner}.sta_request.json",
+            REPORTS_DIR / f"{rid}.{LIB_TAG}.sta_{TARGET}_{corner}.sta_response.json",
+        ),
+        render_record=functools.partial(render_record, rid=rid, when=when, pdk=pdk, supersedes=args.supersedes),
+        record_path=None if args.no_record else RECORDS_DIR / f"{rid}.{LIB_TAG}.sta_{TARGET}.md",
+        pass_message="All corners: setup and hold met (post-route, no extracted SPEF -- see evidence record's Known Limitations).",
+    )
 
 
 if __name__ == "__main__":

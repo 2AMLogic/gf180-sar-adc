@@ -1,0 +1,327 @@
+{
+  "schema_version": 1,
+  "file": "/var/tmp/eda-job-rs-20261208T210336Z-7c1e260f-s00/src/layout/adc-top/sar_ctrl/sar_ctrl.gds",
+  "input_hash": "sha256:6463fa6be608980981e6d4a0ca1391106f0022d0bea36a9f0d7e26a59d6bc168",
+  "cell": "sar_ctrl_a",
+  "subject": "22/0 & 21/0",
+  "taps": "32/0 & 21/0",
+  "island": "21/0",
+  "tap_nets": [],
+  "net_spec": null,
+  "max_distance_um": 15.0,
+  "region_um": null,
+  "dbu_um": 0.0005,
+  "reason": null,
+  "reason_detail": null,
+  "status": "pass",
+  "violation_count": 0,
+  "violations": [],
+  "islands": [
+    {
+      "index": 0,
+      "bbox": {
+        "left": 0.36,
+        "bottom": 1.92,
+        "right": 199.56,
+        "top": 5.92,
+        "width": 199.20000000000002,
+        "height": 4.0
+      },
+      "subject_area_um2": 150.678,
+      "tap_count": 23,
+      "status": "pass",
+      "measured_max_distance_um": 7.0365,
+      "lower_bound_um": 7.026525432131491,
+      "worst_locations": [
+        {
+          "left": 95.3155,
+          "bottom": 5.4755,
+          "right": 95.3165,
+          "top": 5.48,
+          "width": 0.001,
+          "height": 0.0045000000000000005
+        },
+        {
+          "left": 153.5555,
+          "bottom": 5.4755,
+          "right": 153.5565,
+          "top": 5.48,
+          "width": 0.001,
+          "height": 0.0045000000000000005
+        },
+        {
+          "left": 182.6755,
+          "bottom": 5.4755,
+          "right": 182.6765,
+          "top": 5.48,
+          "width": 0.001,
+          "height": 0.0045000000000000005
+        }
+      ]
+    },
+    {
+      "index": 1,
+      "bbox": {
+        "left": 0.36,
+        "bottom": 9.76,
+        "right": 199.56,
+        "top": 13.76,
+        "width": 199.20000000000002,
+        "height": 4.0
+      },
+      "subject_area_um2": 196.02630000000002,
+      "tap_count": 17,
+      "status": "pass",
+      "measured_max_distance_um": 7.0365,
+      "lower_bound_um": 7.026525432131491,
+      "worst_locations": [
+        {
+          "left": 65.9635,
+          "bottom": 10.200000000000001,
+          "right": 65.9645,
+          "top": 10.2045,
+          "width": 0.001,
+          "height": 0.0045000000000000005
+        },
+        {
+          "left": 168.1155,
+          "bottom": 10.200000000000001,
+          "right": 168.1165,
+          "top": 10.2045,
+          "width": 0.001,
+          "height": 0.0045000000000000005
+        },
+        {
+          "left": 95.3155,
+          "bottom": 13.3155,
+          "right": 95.3165,
+          "top": 13.32,
+          "width": 0.001,
+          "height": 0.0045000000000000005
+        },
+        {
+          "left": 109.6435,
+          "bottom": 13.3155,
+          "right": 109.64450000000001,
+          "top": 13.32,
+          "width": 0.001,
+          "height": 0.0045000000000000005
+        },
+        {
+          "left": 153.5555,
+          "bottom": 13.3155,
+          "right": 153.5565,
+          "top": 13.32,
+          "width": 0.001,
+          "height": 0.0045000000000000005
+        },
+        {
+          "left": 182.6755,
+          "bottom": 13.3155,
+          "right": 182.6765,
+          "top": 13.32,
+          "width": 0.001,
+          "height": 0.0045000000000000005
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "bbox": {
+        "left": 0.36,
+        "bottom": 17.6,
+        "right": 199.56,
+        "top": 21.6,
+        "width": 199.20000000000002,
+        "height": 4.0
+      },
+      "subject_area_um2": 192.3581,
+      "tap_count": 17,
+      "status": "pass",
+      "measured_max_distance_um": 7.0365,
+      "lower_bound_um": 7.026525432131491,
+      "worst_locations": [
+        {
+          "left": 153.3235,
+          "bottom": 18.04,
+          "right": 153.3245,
+          "top": 18.0445,
+          "width": 0.001,
+          "height": 0.0045000000000000005
+        },
+        {
+          "left": 37.0755,
+          "bottom": 21.1555,
+          "right": 37.0765,
+          "top": 21.16,
+          "width": 0.001,
+          "height": 0.0045000000000000005
+        },
+        {
+          "left": 95.3155,
+          "bottom": 21.1555,
+          "right": 95.3165,
+          "top": 21.16,
+          "width": 0.001,
+          "height": 0.0045000000000000005
+        },
+        {
+          "left": 153.5555,
+          "bottom": 21.1555,
+          "right": 153.5565,
+          "top": 21.16,
+          "width": 0.001,
+          "height": 0.0045000000000000005
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "bbox": {
+        "left": 0.36,
+        "bottom": 25.44,
+        "right": 199.56,
+        "top": 29.44,
+        "width": 199.20000000000002,
+        "height": 4.0
+      },
+      "subject_area_um2": 212.59910000000002,
+      "tap_count": 17,
+      "status": "pass",
+      "measured_max_distance_um": 7.0365,
+      "lower_bound_um": 7.026525432131491,
+      "worst_locations": [
+        {
+          "left": 36.8435,
+          "bottom": 25.88,
+          "right": 36.844500000000004,
+          "top": 25.8845,
+          "width": 0.001,
+          "height": 0.0045000000000000005
+        },
+        {
+          "left": 65.9635,
+          "bottom": 25.88,
+          "right": 65.9645,
+          "top": 25.8845,
+          "width": 0.001,
+          "height": 0.0045000000000000005
+        },
+        {
+          "left": 80.7555,
+          "bottom": 25.88,
+          "right": 80.7565,
+          "top": 25.8845,
+          "width": 0.001,
+          "height": 0.0045000000000000005
+        },
+        {
+          "left": 168.1155,
+          "bottom": 25.88,
+          "right": 168.1165,
+          "top": 25.8845,
+          "width": 0.001,
+          "height": 0.0045000000000000005
+        },
+        {
+          "left": 182.4435,
+          "bottom": 25.88,
+          "right": 182.4445,
+          "top": 25.8845,
+          "width": 0.001,
+          "height": 0.0045000000000000005
+        },
+        {
+          "left": 95.3155,
+          "bottom": 28.9955,
+          "right": 95.3165,
+          "top": 29.0,
+          "width": 0.001,
+          "height": 0.0045000000000000005
+        },
+        {
+          "left": 182.6755,
+          "bottom": 28.9955,
+          "right": 182.6765,
+          "top": 29.0,
+          "width": 0.001,
+          "height": 0.0045000000000000005
+        }
+      ]
+    },
+    {
+      "index": 4,
+      "bbox": {
+        "left": 0.36,
+        "bottom": 33.28,
+        "right": 199.56,
+        "top": 37.28,
+        "width": 199.20000000000002,
+        "height": 4.0
+      },
+      "subject_area_um2": 195.8513,
+      "tap_count": 24,
+      "status": "pass",
+      "measured_max_distance_um": 7.0365,
+      "lower_bound_um": 7.026525432131491,
+      "worst_locations": [
+        {
+          "left": 65.9635,
+          "bottom": 33.72,
+          "right": 65.9645,
+          "top": 33.7245,
+          "width": 0.001,
+          "height": 0.0045000000000000005
+        },
+        {
+          "left": 80.7555,
+          "bottom": 33.72,
+          "right": 80.7565,
+          "top": 33.7245,
+          "width": 0.001,
+          "height": 0.0045000000000000005
+        },
+        {
+          "left": 109.8755,
+          "bottom": 33.72,
+          "right": 109.87650000000001,
+          "top": 33.7245,
+          "width": 0.001,
+          "height": 0.0045000000000000005
+        },
+        {
+          "left": 124.2035,
+          "bottom": 33.72,
+          "right": 124.2045,
+          "top": 33.7245,
+          "width": 0.001,
+          "height": 0.0045000000000000005
+        },
+        {
+          "left": 138.9955,
+          "bottom": 33.72,
+          "right": 138.9965,
+          "top": 33.7245,
+          "width": 0.001,
+          "height": 0.0045000000000000005
+        },
+        {
+          "left": 153.3235,
+          "bottom": 33.72,
+          "right": 153.3245,
+          "top": 33.7245,
+          "width": 0.001,
+          "height": 0.0045000000000000005
+        }
+      ]
+    }
+  ],
+  "measurement": {
+    "method": "minkowski_inscribed_polygon",
+    "polygon_sides": 64,
+    "resolution_um": 0.0005,
+    "measured_max_distance_um": 7.0365,
+    "lower_bound_um": 7.026525432131491,
+    "error_bound_um": 0.009974567868509254
+  }
+}

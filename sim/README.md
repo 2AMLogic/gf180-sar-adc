@@ -43,6 +43,14 @@ here:
    extracted-vs-schematic / `Supersedes` semantics) is unchanged from
    upstream, so that #2 (this repo's corner runner, bootstrapped from the
    same upstream repo) does not have to reconcile gratuitous drift.
+4. **Environment provenance is public (issue #1252).** Upstream's writer
+   still records the launcher's hostname, OS login and absolute PDK install
+   path (its default branch at `0649379`, 2026-12-03). This repo's record
+   identifies the environment and never the author
+   or the machine, through `klt env-provenance` — see "Environment
+   provenance" below. The base field list is unchanged; only what the
+   **Timestamp / author** slot and the Environment section may carry is
+   narrower.
 
 ## Directory / naming convention
 
@@ -80,6 +88,12 @@ sim/
   records, note that in the new record's summary (e.g. under Claim or a
   free-text note).
 
+An experiment directory may carry its own `README.md` where cross-record
+context a reader needs lives — e.g.
+[`mc-cdac-mismatch/README.md`](mc-cdac-mismatch/README.md) indexes that
+campaign's three `yield-evidence*/` bundles and the run their negative
+controls share (decision #814).
+
 ## Summary record format
 
 Each run produces one `records/<record-id>.md` file. All records carry the
@@ -107,16 +121,42 @@ matching ADC-specific extension fields.
   fields this carries in addition to upstream's base N-samples-and-sigma.
 - **Result** — per-corner pass/fail, plus an overall pass/fail against the
   ratified spec value. (Characterization records use "Measured value(s)"
-  instead — see the Characterization-record variant below.)
+  instead — see the Characterization-record variant below.) A point that
+  did not complete (`ERROR — …`) prints `n/a` in every measurement column,
+  never a value ngspice happened to parse over truncated data (issue #1291);
+  the logs keep what was parsed.
 - **Links** — paths to the testbench file(s), the frozen netlist snapshot,
   and the raw per-corner logs used to produce this record.
 - **Timestamp / author** — when the record was created and who (human or
-  agent) created it.
+  agent) created it. The corner runner fills the author slot with its entry
+  point, `sim/run_corners.py`, and nothing else — no OS login, no hostname.
+  Authorship is in the commit that adds the record, once. See "Environment
+  provenance" below.
 - **Supersedes** (optional) — the prior `<record-id>` this record
   supersedes, for corrections or for a post-layout extracted re-run that
   reports a schematic-vs-extracted delta against the schematic-level
   record. Mirrors the status/supersession language used for `spec/`
   decision records (see #6), so both conventions read as one house style.
+
+  **A record with no `ok` point supersedes nothing.** A run in which every
+  point errored (fleet timeout, Spot reclamation, a broken deck) measured
+  nothing, so it cannot replace a record that did measure the deck — and
+  because `sim/` is append-only, a measurement-free chain tip is permanent
+  once committed. `run_corners.py` therefore **withholds** a requested
+  `--supersedes` pointer when `points_ok` is 0: the record is still written
+  as evidence of the attempt, but its field reads
+  `(none — no point reached ok, so this record supersedes nothing; requested
+  <id> withheld)`, which the chain checker reads as "no edge". The run also
+  prints a note to stderr saying so; the exit code is unchanged. A run with
+  **at least one** `ok` point keeps its pointer, partial or not.
+
+  One record predates this rule and is wrong:
+  `sim/sar-logic-functional-gates/records/20261113-080712-3eed6a0.md` has
+  0/45 points `ok` yet declares `Supersedes: 20260917-044312-c7ff0ff`. It
+  cannot be edited (append-only) and no measurement-free record can undo a
+  `Supersedes` edge — only a measured successor can move the tip. The repair
+  is therefore the next measured `sar-logic-functional-gates` record naming
+  `20261113-080712-3eed6a0` as its own `Supersedes` target (owned by #753).
 
 #### Subset-corner justification
 
@@ -211,6 +251,38 @@ modifications:
   - Free text after the tag should identify the specific source (model
     card revision, document title/section, or literature citation) and any
     derating factor applied.
+
+### Environment provenance
+
+Every record ends in an `## Environment` section, and that section is
+published with the record: it is permanent, it is public, and its record id
+embeds a commit sha, so it cannot be corrected later. A record therefore
+**identifies the environment and never the author or the machine** (issue
+#1252, adopting klayout-tools' rule for evidence records —
+[`klt env-provenance`](https://github.com/2AMLogic/klayout-tools/blob/5b4b2659/docs/cli/env-provenance.md)):
+
+- **Host** — a pseudonymous `host-<8hex>` id and the OS (`system`,
+  `machine`, `release`), from `klt env-provenance emit` on the host that ran
+  the harness, with the `klt`, klayout and python versions of the block that
+  carries them. Two runs on one machine correlate; the machine is not named.
+  On a `--backend batch` record these describe the *launcher* and the record
+  says so; the worker's id is unavailable unless klt reported it under
+  *Executed via*.
+- **PDK** — identified by variant, open_pdks revision and pin status, and,
+  when the PDK store placed it, by the installer's bundle sha256; a batch
+  record also carries the models-library sha256 the runner reported. The
+  install location is reduced to a repo-relative path or `<outside repo>`.
+  **No absolute install path is written**, and `found via` names the
+  mechanism (`GF180_PDK_PATH`, `PDK_ROOT`, `search_root`) without the root it
+  was found under. The PDK-store marker is named by where it sits relative to
+  the variant directory, never by its path.
+- **Never written** — a hostname, an OS login, an absolute path outside the
+  repo, or a path-bearing store-marker location. If `klt env-provenance`
+  cannot run, the record says `not collected` with the reason and loses the
+  host id; nothing falls back to the raw values.
+
+Records written before this change keep what they say (append-only); the
+rule binds new records only.
 
 ## Extracted vs schematic semantics
 
@@ -337,7 +409,9 @@ python3 sim/run_corners.py <experiment> --backend local      # on THIS host (sin
   toolchain pins and their check. A batch record adds an *Executed via*
   line in the Environment section: backend, runner PDK, the models-library
   hash, and per supply request its fleet job id, instance, the runner's klt
-  version and compatibility, and the generated-body / request hashes.
+  version and compatibility, and the generated-body / request hashes. Its
+  host line is the **launcher's** (see "Environment provenance"): the worker
+  is named only by what *Executed via* reports.
 - **Pins are checked on the fleet's values.** The open_pdks hash and ngspice
   major are compared against `sim/toolchain.json` using what `klt` reports
   the *runner* used (not this host's tools); a drift is refused unless
@@ -347,7 +421,12 @@ python3 sim/run_corners.py <experiment> --backend local      # on THIS host (sin
   text the local runner writes); a corner whose ngspice log shows an aborted
   analysis (`Timestep too small`, issue #341) or whose log could not be
   retrieved is `failed`, never `ok`; a point missing from the report is an
-  `error`, never dropped.
+  `error`, never dropped. So is a transient that stopped short of its
+  declared stop time without announcing it (issue #1291): every `tran`
+  request reports its final solver timepoint. The harness compares that
+  value with the declared stop time and marks a missing or short endpoint
+  `failed` regardless of the corner's `klt` grade. `h_end_<n>` is
+  reserved and may not be a measurement name.
 - **Runner/client version skew.** The fleet image's `klt` must equal the
   submitting client's (`--runner-version-check enforce`, default; use
   `--klt-cmd 'uvx --from klayout-tools==X.Y.Z klt'` for a throwaway matching
@@ -420,6 +499,23 @@ python3 sim/run_store_evidence.py <bench> <run-id> <staged-dir> --summary <summa
 which commits the manifest plus `<home>/<kind>/<run-id>.md` (the summary with
 the "Stored evidence" table appended) and refuses a staged directory inside the
 tracked tree. Older evidence stays committed where it is; nothing is rewritten.
+
+**Signoff publication (`run_pex_adc_block.py --signoff`, issue #927).** A
+block-PEX run whose report will back signoff checklist item 7 must decide the
+report's destination BEFORE its record is minted: the checker above refuses
+bytes that are both stored and committed, so re-pointing a minted record's
+citation at a later committed copy means dropping a manifest entry the record
+still lists — the drift that over-counted the 20261106 and 20261119
+`sim/adc-block-pex/` records. With `--signoff` the runner commits the report
+at `signoff/evidence/adc-block-pex-<record-id>.pex-report.json` (the path the
+signoff manifest's `7.analog` citation names), cites that git path with its
+sha256 in the per-corner results, and passes only the remaining objects
+(stderr, netlist snapshot) to the artifact store — so the record's
+Stored-evidence table always matches its final manifest, and every name it
+presents for `klt artifact get` resolves. A store-only run (the default,
+without `--signoff`) keeps publishing the report through its manifest. A
+failed store removes the committed copy with everything else: a failed
+publication leaves no partial signoff evidence.
 
 **Enforced in CI.** `scripts/check_artifact_manifests.py check` (stdlib only)
 validates every manifest, requires `artifact:` URIs, fails if a stored object's
@@ -525,7 +621,7 @@ values exist yet, see #1):
   - Testbench: `sim/inl-dnl/testbench/tb_inl_dnl_ramp.spice`
   - Netlist snapshot: `sim/inl-dnl/netlist-snapshots/20260730-143000-9f2a1cd.spice`
   - Raw logs: `sim/inl-dnl/corners/20260730-143000-9f2a1cd/`
-- **Timestamp / author**: 2026-07-30T14:30:00Z, agent-builder
+- **Timestamp / author**: 2026-07-30T14:30:00Z, `sim/run_corners.py`
 - **Supersedes**: (none — first record for this claim)
 ```
 
@@ -560,7 +656,7 @@ above, not a correction of it, so it does not use Supersedes):
   - Testbench: `sim/inl-dnl/testbench/tb_inl_dnl_mc.spice`
   - Netlist snapshot: `sim/inl-dnl/netlist-snapshots/20260731-101500-2b6e0f1.spice`
   - Raw logs: `sim/inl-dnl/corners/20260731-101500-2b6e0f1/`
-- **Timestamp / author**: 2026-07-31T10:15:00Z, agent-builder
+- **Timestamp / author**: 2026-07-31T10:15:00Z, `sim/run_corners.py`
 - **Supersedes**: (none — distinct claim from 20260730-143000-9f2a1cd, not a
   correction of it)
 ```

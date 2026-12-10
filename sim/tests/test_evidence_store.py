@@ -133,13 +133,25 @@ class Writer(Base):
                     self.store_files(uri=uri)
                 self.assert_nothing_committed()
 
-    def test_existing_manifest_or_summary_is_never_overwritten(self):
+    def test_existing_manifest_refuses_upload(self):
         self.mpath.parent.mkdir(parents=True)
-        self.mpath.write_text("{}")
+        original = b'{"entries": []}\n'
+        self.mpath.write_bytes(original)
         with self.assertRaises(es.StoreError):
             self.store_files()
-        self.assertEqual(self.mpath.read_text(), "{}")
-        self.assertEqual(self.store, {})  # refused before any put
+        self.assertEqual(self.mpath.read_bytes(), original)
+        self.assertFalse(self.summary.exists())
+        self.assertEqual(self.store, {})
+
+    def test_existing_summary_refuses_upload(self):
+        self.summary.parent.mkdir(parents=True)
+        original = b"# Original summary\n"
+        self.summary.write_bytes(original)
+        with self.assertRaises(es.StoreError):
+            self.store_files()
+        self.assertEqual(self.summary.read_bytes(), original)
+        self.assertFalse(self.mpath.exists())
+        self.assertEqual(self.store, {})
 
     def test_nothing_but_empty_files_is_refused(self):
         self.files = [(self.stage / "corners/r1/empty.log", "sim/b/corners/r1/empty.log")]
@@ -156,6 +168,27 @@ class Writer(Base):
         (self.stage / "corners/r1/link.log").symlink_to(self.stage / "r1.json")
         with self.assertRaises(es.StoreError):
             es.stage_files(self.stage / "corners/r1", "sim/b/corners/r1")
+
+    def test_summary_traces_dropped_duplicates(self):
+        # A dropped duplicate must leave a trace in the minted record, not
+        # only on stderr: a reader comparing two arms of a pair sees an
+        # entry-count asymmetry otherwise (#884).
+        dropped = [("sim/b/netlist-snapshots/new.spice",
+                    "sim/b/netlist-snapshots/old.spice")]
+        es.store_files(self.files[:1], repo_root=self.root, bench="b", rid="r1",
+                       summary_text="# record\n", summary_path=self.summary,
+                       put=self.put(), dropped=dropped)
+        m = json.loads(self.mpath.read_text())
+        self.assertNotIn("sim/b/netlist-snapshots/new.spice",
+                         [e["name"] for e in m["entries"]])
+        text = self.summary.read_text()
+        self.assertIn("| `sim/b/netlist-snapshots/new.spice` | — | "
+                      "byte-identical to `sim/b/netlist-snapshots/old.spice` "
+                      "(not re-stored) |", text)
+
+    def test_summary_without_dropped_duplicates_has_no_trace_row(self):
+        self.store_files()
+        self.assertNotIn("not re-stored", self.summary.read_text())
 
 
 def klt_probe_answer(cmd, *, current=True):
@@ -443,7 +476,7 @@ class CornerRunnerStores(unittest.TestCase):
         return {"log": str(d / "ngspice.log"), "deck": str(d / "corner.cir"),
                 "raw": None, "waveform": None}
 
-    def submit(self, members, request_dir, outdir, requested, klt_cmd="klt"):
+    def submit(self, members, request_dir, outdir, requested, klt_cmd="klt", max_in_flight=None, capacity_retries=0):
         tbm = self.tbm
         return [tbm.batch.SupplyOutcome(3.3, members[0].request_name, report={
             "status": "not_checked",
@@ -463,6 +496,8 @@ class CornerRunnerStores(unittest.TestCase):
         patches = [
             mock.patch.object(cli, "find_pdk", return_value=self.pdk),
             mock.patch.object(cli.runner, "ngspice_version", return_value="ngspice-46"),
+            mock.patch.object(cli, "installer_tools", return_value={}),
+            mock.patch.object(cli.report, "klt_env_provenance", return_value=(None, "unit test")),
             mock.patch.object(cli.toolchain_mod, "load_pins", return_value=tbm.PINS),
             mock.patch.object(cli.batch_mod, "klt_available", return_value=["klt"]),
             mock.patch.object(cli.batch_mod, "submit_set", side_effect=self.submit),
@@ -520,6 +555,89 @@ class CornerRunnerStores(unittest.TestCase):
         self.assertEqual(self.tree(), ["exp/testbench/tb.json", "exp/testbench/x.spice"])
         staged = [p for p in (self.root / "work/.stage").rglob("*.log")]
         self.assertTrue(staged)  # the run is not lost
+
+    def test_every_staged_byte_already_committed_exits_not_stored(self):
+        # The `if not files and staged_count:` leg of cli.run: a manifest
+        # must list at least one object, so a re-run whose every staged byte
+        # is already committed stores nothing and commits nothing (#884).
+        from unittest import mock
+        real_drop = es.drop_committed_duplicates
+
+        def all_committed(files, *, repo_root):
+            keep, skip = real_drop(files, repo_root=repo_root)
+            self.assertEqual(len(keep), len(files),
+                             "precondition: this tree has no committed bytes")
+            return [], skip + [(name, "sim/exp/netlist-snapshots/prior.spice")
+                               for _, name in keep]
+
+        with mock.patch.object(es, "drop_committed_duplicates", all_committed):
+            code = self.run_cli()
+        self.assertEqual(code, self.cli.EXIT_NOT_STORED)
+        # Both minters exit the same for this condition (issue #884).
+        self.assertEqual(self.cli.EXIT_NOT_STORED, es.EXIT_NOT_STORED)
+        self.assertEqual(self.tree(), ["exp/testbench/tb.json", "exp/testbench/x.spice"])
+        staged = [p for p in (self.root / "work/.stage").rglob("*") if p.is_file()]
+        self.assertTrue(staged)  # the run is not lost
+
+
+class CommittedDuplicates(unittest.TestCase):
+    """``drop_committed_duplicates``: bytes already committed are not re-stored.
+
+    The manifest checker refuses a stored object whose sha256+size also exists
+    as a committed blob; any re-run of an unchanged deck stages snapshots
+    byte-identical to a prior run's committed ones, so the writer must drop
+    those before storing (#617).
+    """
+
+    def git(self, *args: str) -> None:
+        subprocess.run(["git", *args], cwd=self.root, check=True,
+                       capture_output=True)
+
+    def setUp(self):
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        self.root = Path(td.name).resolve()
+        self.git("init", "-q")
+        self.git("config", "user.email", "t@t")
+        self.git("config", "user.name", "t")
+        committed = self.root / "sim/b/netlist-snapshots/old.spice"
+        committed.parent.mkdir(parents=True)
+        committed.write_text("* same bytes\ntran 1n 17u\n")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "old evidence")
+        self.fresh = self.root / "stage/fresh.spice"
+        self.fresh.parent.mkdir(parents=True)
+        self.fresh.write_text("* new bytes\n")
+        self.dup = self.root / "stage/dup.spice"
+        self.dup.write_text(committed.read_text())
+
+    def test_committed_bytes_are_dropped_and_named(self):
+        files = [(self.dup, "sim/b/netlist-snapshots/new.spice"),
+                 (self.fresh, "sim/b/corners/r1/tt.log")]
+        keep, skip = es.drop_committed_duplicates(files, repo_root=self.root)
+        self.assertEqual(keep, [(self.fresh, "sim/b/corners/r1/tt.log")])
+        self.assertEqual(skip, [("sim/b/netlist-snapshots/new.spice",
+                                 "sim/b/netlist-snapshots/old.spice")])
+
+    def test_nothing_committed_keeps_everything(self):
+        files = [(self.fresh, "sim/b/corners/r1/tt.log")]
+        keep, skip = es.drop_committed_duplicates(files, repo_root=self.root)
+        self.assertEqual((keep, skip), (files, []))
+
+    def test_outside_a_git_repo_everything_is_kept(self):
+        # A sibling of the repo, not a subdirectory of it: `git ls-files` run
+        # from a repo subdirectory exits 0 (with the repo's index filtered to
+        # that subtree), which is the "repo with no committed blobs here"
+        # path, not the git-absent early return this test is named for.
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        outside = Path(td.name).resolve()
+        probe = subprocess.run(["git", "ls-files", "-s", "-z"], cwd=outside,
+                               capture_output=True)
+        self.assertNotEqual(probe.returncode, 0)  # 128: not inside any repo
+        files = [(self.dup, "sim/b/netlist-snapshots/new.spice")]
+        keep, skip = es.drop_committed_duplicates(files, repo_root=outside)
+        self.assertEqual((keep, skip), (files, []))
 
 
 if __name__ == "__main__":

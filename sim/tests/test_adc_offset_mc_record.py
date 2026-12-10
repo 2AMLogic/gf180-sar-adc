@@ -267,6 +267,37 @@ class RecordWriterNegativeControls(unittest.TestCase):
             self.assertEqual(list(Path(d).iterdir()), [])
 
 
+class ShardedProvenance(unittest.TestCase):
+    """A request the fleet split into shards (README 6.7 item 3) reports a `fleet[]` array and no single
+    `job_id`; the record must state every shard's job id, never `None` (issue #655 AC). An unsharded
+    report's provenance is untouched: the committed fixture reproduces from it byte for byte."""
+
+    def test_sharded_report_states_every_shard_job_id(self):
+        rep = json.loads((CORNERS / "pilot-warn-report.json").read_text())
+        fleet = [{"job_id": j, "instance_type": "c7i.4xlarge", "state": "done", "exit_code": "0", "elapsed_seconds": 1,
+                  "runner_compatibility": "match", "runner_klt_version": "0.9.0"}
+                 for j in ("klt-sim-aaaaaaaaaaaa", "klt-sim-bbbbbbbbbbbb", "klt-sim-cccccccccccc")]
+        rep["environment"]["remote"] = {"job_ids": [f["job_id"] for f in fleet], "runner_compatibility": "match", "fleet": fleet}
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "report.json"
+            p.write_text(json.dumps(rep))
+            pop = W.load_population("sharded", p)
+        prov = pop["provenance"]
+        self.assertIsNone(prov["job_id"])
+        self.assertEqual(prov["job_ids"], [f["job_id"] for f in fleet])
+        rec = W.build_record([pop], "rid")
+        self.assertEqual(W.validate_record(rec), [])
+        md = W.render_markdown(rec)
+        self.assertIn("job `klt-sim-aaaaaaaaaaaa, klt-sim-bbbbbbbbbbbb, klt-sim-cccccccccccc`", md)
+        self.assertNotIn("job `None`", md)
+
+    def test_unsharded_report_is_unchanged(self):
+        pop = W.load_population("pilot-enabled", CORNERS / "pilot-warn-report.json")
+        self.assertEqual(pop["provenance"]["job_id"], "klt-sim-1b1c9893bf86")
+        self.assertNotIn("job_ids", pop["provenance"])
+        self.assertIn("job `klt-sim-1b1c9893bf86`", W.render_markdown(W.build_record([pop], "rid")))
+
+
 class ProbeEvidence(unittest.TestCase):
     def test_probe_reproduces_pilot_sample0_and_reports_hysteresis(self):
         rep = json.loads((TB.parent / "corners" / "20261009-080236-c53a9b17" / "run3" / "screen-probe-report.json").read_text())

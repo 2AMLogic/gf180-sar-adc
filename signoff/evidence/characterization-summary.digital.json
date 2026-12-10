@@ -289,6 +289,36 @@
         "changed": "Two citations of the wrapped document: the ENOB @ Nyquist and SFDR @ Nyquist rows now also cite sim/adc-enob-fft/records/20261105-125230-b281aa8.md (extracted, full 27-point grid, governing for temperature coverage), with the worst-point figures (cold ss_-40c_2.97v: 8.734 bits composed ENOB, 57.96 dB SFDR). No existing value, verdict or figure was edited; both rows stay FAIL.",
         "verdicts_moved": "none, on either partition.",
         "gap_declared_not_closed": "Unchanged from the previous entry."
+      },
+      {
+        "issue": 596,
+        "commit": "feature/issue-596 (PR #747 review follow-up)",
+        "date": "2026-11-13",
+        "by": "Loom Doctor agent, PR #747 review follow-up",
+        "scope": "NOT a re-read; reread_commit/reread_date are NOT bumped. provenance.input.content_hash was re-pinned to the new bytes.",
+        "changed": "Three governing-evidence citations of the wrapped document (Resolution and Interface rows of the per-spec-row table, and the digital-partition rung-1 pointer) were repointed from sim/sar-logic-functional/records/20260802-110241-131989b.md to its re-qualification 20261113-080421-3eed6a0 (open_pdks f6eeac7, which supersedes it). No figure was edited.",
+        "verdicts_moved": "none, on either partition.",
+        "gap_declared_not_closed": "Unchanged from the previous entry."
+      },
+      {
+        "issue": 939,
+        "commit": "feature/issue-939 (PR #942 review follow-up)",
+        "date": "2026-11-21",
+        "by": "Loom Doctor agent, PR #942 review follow-up",
+        "scope": "NOT a re-read; reread_commit/reread_date are NOT bumped. provenance.input.content_hash was re-pinned to the new bytes.",
+        "changed": "The Supply row's governing-evidence citation of the wrapped document (and the companion citation near line 116) now cite the re-minted adc-rail-current record 20261120-212216-ab75702, which supersedes 20260923-002945-1cefe83. The row's same-corner average moved 39.5421 -> 39.5423 uA (5 ppm; factor 869 unchanged); the peak instant is stated as carried from the superseded record. No verdict was edited.",
+        "verdicts_moved": "none, on either partition.",
+        "gap_declared_not_closed": "Unchanged from the previous entry."
+      },
+      {
+        "issue": 594,
+        "commit": "feature/issue-594",
+        "date": "2026-11-22",
+        "by": "Loom Builder agent, #594 adc-power schematic variant slice",
+        "scope": "NOT a re-read; reread_commit/reread_date are NOT bumped. provenance.input.content_hash was re-pinned to the new bytes.",
+        "changed": "The V_CM row's governing-evidence citation of the wrapped document now cites the re-qualified adc-power V_cm-network record 20261122-065245-908b343 (open_pdks f6eeac7, batch fleet ngspice 47; same deck bytes, sha256 bf52736c..., and the same 27-point tt/ss/ff grid), which supersedes 20260924-041435-cda7de5, retained as historical. The row's quoted figures are unchanged: worst p_total 203.608 uW at ff_125c_3.63v, f025, margin 4.91x against 1 mW. A second adc-power record minted in the same slice, 20261122-071523-908b343 (DR-0025 acquisition-leg x2.068 candidate deck, supersedes 20260825-044700-9229d0d), is classified by exact entries in sim/tools/characterization_citation_exceptions.json and is not cited by any row. Review follow-up: the same row now names 20260923-112459-836a876 as the original September campaign's ideal-V_cm arm (commit 836a876, open_pdks c6d73a3, ngspice 46) and 20261105-050939-bca53f9 as its later open_pdks f6eeac7 re-qualification on ngspice 46 (not a matched control for the ngspice-47 network record 20261122-065245-908b343); no figure changed.",
+        "verdicts_moved": "none, on either partition.",
+        "gap_declared_not_closed": "Unchanged from the previous entry."
       }
     ]
   },
@@ -296,7 +326,29 @@
     "input": {
       "role": "record",
       "path": "sim/characterization-summary.md",
-      "content_hash": "sha256:e54c28127b0be1e6355a03d577b0de40ae8328648ec374e179a662c957da3de5"
+      "content_hash": "sha256:9730f97ad7966c0e0a5d491c5e1a1e17d47446c6322e80d0b830f5d1e3ec2fe8"
     }
-  }
+  },
+  "partial_updates": [
+    {
+      "issue": 940,
+      "commit": "feature/issue-940",
+      "date": "2026-11-23",
+      "by": "Loom Builder agent, #940 fold-adoption campaign re-takes",
+      "scope": "NOT a re-read; reread_commit/reread_date are NOT bumped. provenance.input.content_hash was re-pinned to the new bytes.",
+      "changed": "The ENOB, SFDR, INL/DNL, Input structure, Reference and V_CM rows now also cite the issue #940 fold-adoption re-takes on the DR-0050 extracted stream as governing (adc-enob-fft 20261123-074332-78a2985: worst composed ENOB 8.925 bits at tt_125c_3.63v, 2 of 27 at or below 9.0, worst SFDR 60.28 dB at ff_27c_3.63v, 7 of 27 below 62 dB; adc-inl-dnl ideal arm 20261123-071742-3703e3a: worst |INL| 0.2668 / |DNL| 0.2162 LSB, now inside the 0.5 LSB stretch; adc-inl-dnl V_cm-network arm 20261123-081333-78a2985: worst |INL| 0.6686 / |DNL| 0.6708 LSB; device-switch-ron 20261123-072950-78a2985: worst ron_t_max 647.278 ohm, -0.08%; cdac-bit-settling 20261123-071939-3703e3a: exact null). The superseded governing citations stay in their columns as historical, and the retirement of ten now-unused exact citation exceptions plus one new one (the V_cm-network arm against the INL row) is part of the same edit. No verdict was edited.",
+      "verdicts_moved": "none, on either partition.",
+      "gap_declared_not_closed": "Unchanged from the previous entry."
+    },
+    {
+      "issue": 1066,
+      "commit": "feature/issue-1066",
+      "date": "2026-11-27",
+      "by": "Loom Builder agent, #1066 clean-tree re-take of the governing extracted switch R_on record",
+      "scope": "NOT a re-read; reread_commit/reread_date are NOT bumped. provenance.input.content_hash was re-pinned to the new bytes.",
+      "changed": "The Input structure row's governing extracted citation moves from device-switch-ron 20261123-072950-78a2985 (taken against a dirty tree, no PDK-installer provenance) to its clean-tree re-take 20261127-000612-fcd059f (open_pdks f6eeac7, `PDK installer:` recorded, `Supersedes: 20261123-072950-78a2985`). The re-take is an exact null: all 24 measurements identical at each of 45 corners, max delta 0, so every quoted value in the row is unchanged -- worst ron_t_max 647.278 ohm (ss_125c_2.97v) stands. The superseded record stays in the column as historical. The row also records that the ron_t_max supply-axis sanity floor stays at 10 %: its witness fired on every in-path-resistance extraction (the series starting at 20260806-194322-68ad582) that reached a verdict, at both PDK revisions (9.71502 % on the five runs at c6d73a3, 9.73745 % on the two at f6eeac7), so it tracks the deck, not the tree state or the PDK. Only that one row changed; no other row, verdict or target was touched.",
+      "verdicts_moved": "none, on either partition.",
+      "gap_declared_not_closed": "Unchanged from the previous entry."
+    }
+  ]
 }

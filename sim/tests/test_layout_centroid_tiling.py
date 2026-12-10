@@ -33,18 +33,17 @@ So this module asserts, for the array `draw_cdac_array()` really tiles:
 Needs neither ngspice nor the PDK, so it runs on the PDK-free CI path with
 the rest of `sim/tests`. It does not need KLayout either: `centroid_tiling`
 is pure integer arithmetic, and the `klayout.db` import its module makes at
-top level is stubbed below when the package is absent (as it is in CI).
+top level is stubbed by `_loadmod.stub_klayout()` when the package is absent
+(as it is in CI).
 """
 
 from __future__ import annotations
 
-import sys
-import types
 import unittest
 from collections import defaultdict
 from fractions import Fraction
 from pathlib import Path
-from _loadmod import load_module
+from _loadmod import load_module, stub_klayout
 
 REPO = Path(__file__).resolve().parents[2]
 GEN = REPO / "layout" / "adc-top" / "gen_adc_top.py"
@@ -55,20 +54,12 @@ def _load_generator():
 
     The generator (and its `lib.geometry` / `lib.place` helpers) do
     `import klayout.db as kdb` at module scope. `centroid_tiling` never
-    touches it, so an empty placeholder module is enough to get the import
-    through on a machine -- or a CI runner -- with no `klayout` wheel. The
-    real package is preferred whenever it *is* installed, so this never
-    shadows a working install.
+    touches it, so the empty placeholder `_loadmod.stub_klayout()` registers
+    is enough to get the import through on a machine -- or a CI runner --
+    with no `klayout` wheel. The real package is preferred whenever it *is*
+    installed, so this never shadows a working install.
     """
-    try:
-        import klayout.db  # noqa: F401, PLC0415
-    except ImportError:
-        klayout = types.ModuleType("klayout")
-        klayout.__path__ = []  # mark as a package so `klayout.db` resolves
-        db = types.ModuleType("klayout.db")
-        klayout.db = db
-        sys.modules.setdefault("klayout", klayout)
-        sys.modules.setdefault("klayout.db", db)
+    stub_klayout()
 
     # Distinct module name: `sim/tests/test_adc_top_netlist.py` loads the
     # *design*-side `gen_adc_top.py` as "gen_adc_top" in the same process.

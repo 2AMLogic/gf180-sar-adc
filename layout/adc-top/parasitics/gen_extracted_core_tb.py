@@ -56,7 +56,8 @@ comparator analog node to the block boundary for testability), so the ideal
 shadow-DAC error node (`shadow_dac_and_error`) reads exactly the same nets
 either way -- no separate formula for the two `--top` choices.
 
-Issue #118 adds two more `ADC_BLOCK`-only pins, `XCMP.pop` / `XCMP.pon` --
+Issue #118 adds two more `ADC_BLOCK`-only pins, `XCMP.pop` / `XCMP.pon`
+(spelled `XCMP_pop` / `XCMP_pon` by the newest extractions, issue #1044) --
 the comparator's two load-resistor terminals, promoted to top-level pins
 purely because they now carry a Metal1 label (an LVS-disambiguation device
 for `klt lvs`'s `NetlistComparer`, not a real hierarchical port -- see
@@ -81,9 +82,11 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+import json
 import re
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from typing import Callable
 
@@ -102,6 +105,7 @@ _spec.loader.exec_module(gtop)  # type: ignore[union-attr]
 import remediate_extracted as R  # noqa: E402  (same directory)
 from harness import corners as C  # noqa: E402
 from harness import pdk as PDK  # noqa: E402
+from harness import runner as RUN  # noqa: E402
 
 #: The tag every net this module emits carries, matching `_core()`'s own
 #: convention (`design/adc-top/gen_adc_top.py`).
@@ -110,29 +114,36 @@ TAG = "ex"
 _LEG_PIN = re.compile(r"^(hi|lo|rel)_(\d+)_([pn])$")
 _LEG_PORT = {"hi": "sel_hi_n", "lo": "sel_lo_n", "rel": "rel_n"}
 
-#: Every SINGLE-NODE `v(<node>)` / `i(<source>)` reference in a manifest's
-#: `analyses` or `measure` text. Used by :func:`saved_vectors_lines` to derive
-#: the exact `.save` set a deck needs -- deliberately derived, not hand-listed,
-#: so a manifest that grows a measurement cannot leave the deck saving too
-#: little.
+#: A current-probe reference in a manifest's `analyses` or `measure` text:
+#: `i(<source>)`. This is the half of the derived `.save` set that is this
+#: module's own -- the harness's save list refuses `i(...)` outright. The
+#: single-node `v(<node>)` half is NOT retyped here: it is
+#: `harness.runner.NODE_REF_RE`, imported, so the two save lists cannot
+#: disagree about what a node voltage looks like again. A private copy once
+#: did (issue #1027): it required a leading letter or underscore, and an
+#: extracted netlist's digit-leading `v(12)` fell out of the `.save` set
+#: without a word. Used by :func:`saved_vectors_lines` to derive the exact
+#: `.save` set a deck needs -- deliberately derived, not hand-listed, so a
+#: manifest that grows a measurement cannot leave the deck saving too little.
 #:
 #: **Single-node only, on purpose, and guarded** -- see
 #: `_VECTOR_REF_UNSUPPORTED` below. ngspice also accepts a differential
 #: `v(a,b)` and a `par('<expr>')` wrapper; neither shape matches here, so
-#: extending this pattern is the only correct way to support them. Adding one
-#: to a manifest without extending it would drop the vector out of the derived
-#: `.save` set SILENTLY at generation time, and the deck would then fail at run
-#: time with ngspice's "no such vector" and a missing measurement -- a
-#: confusing failure a long way from its cause. `measured_vectors()` raises
-#: instead (issue #131).
-_VECTOR_REF = re.compile(r"\b([vi])\s*\(\s*([A-Za-z_][\w.$#\[\]]*)\s*\)", re.I)
+#: extending these patterns is the only correct way to support them. Adding
+#: one to a manifest without extending them would drop the vector out of the
+#: derived `.save` set SILENTLY at generation time, and the deck would then
+#: fail at run time with ngspice's "no such vector" and a missing measurement
+#: -- a confusing failure a long way from its cause. `measured_vectors()`
+#: raises instead (issue #131).
+_CURRENT_REF = re.compile(r"\bi\s*\(\s*([A-Za-z_][\w.$#\[\]]*)\s*\)", re.I)
 
-#: The two vector forms `_VECTOR_REF` deliberately cannot express: ngspice's
-#: differential `v(a,b)` and its `par('<expr>')` expression wrapper. Matched
-#: only to REFUSE, never to parse -- see `measured_vectors()`.
+#: The two vector forms the derived `.save` set cannot express: ngspice's
+#: differential `v(a,b)` -- `harness.runner.DIFF_NODE_REF_RE`, the harness's
+#: own refusal, so both save lists refuse the same references -- and its
+#: `par('<expr>')` expression wrapper. Matched only to REFUSE, never to
+#: parse -- see `measured_vectors()`.
 _VECTOR_REF_UNSUPPORTED = re.compile(
-    r"\bv\s*\(\s*[A-Za-z_][\w.$#\[\]]*\s*,"  # differential v(a,b)
-    r"|\bpar\s*\(",  # par('<expr>')
+    RUN.DIFF_NODE_REF_RE.pattern + r"|\bpar\s*\(",  # par('<expr>')
     re.I,
 )
 
@@ -145,11 +156,11 @@ def measured_vectors(manifest: dict) -> list[str]:
     committed `tb.json` loaded verbatim (`gen_extracted_dr0014_sampling_tb.py`),
     so this cannot drift from the manifest the run uses.
 
-    Raises `ValueError` if the manifest uses a vector form `_VECTOR_REF` cannot
-    express (differential `v(a,b)`, `par('<expr>')`). Failing loudly HERE, at
-    generation time, is the point: the alternative is a `.save` set that is
-    silently missing a vector the run needs, which only surfaces later as
-    ngspice's "no such vector" and a measurement that never lands.
+    Raises `ValueError` if the manifest uses a vector form the derived set
+    cannot express (differential `v(a,b)`, `par('<expr>')`). Failing loudly
+    HERE, at generation time, is the point: the alternative is a `.save` set
+    that is silently missing a vector the run needs, which only surfaces
+    later as ngspice's "no such vector" and a measurement that never lands.
     """
     text = "\n".join(
         list(manifest.get("analyses", ()))
@@ -159,13 +170,14 @@ def measured_vectors(manifest: dict) -> list[str]:
     if bad:
         raise ValueError(
             f"manifest uses the vector form {bad.group(0).strip()!r}, which "
-            "_VECTOR_REF does not match -- a differential v(a,b) or a "
-            "par('<expr>') reference would fall out of the derived .save set "
-            "silently and the measurement would then fail at run time with "
-            "ngspice's 'no such vector'. Extend _VECTOR_REF (and this guard) "
-            "to cover the new form rather than letting the vector drop."
+            "the derived .save set does not cover -- a differential v(a,b) or "
+            "a par('<expr>') reference would fall out of it silently and the "
+            "measurement would then fail at run time with ngspice's 'no such "
+            "vector'. Extend the matcher (and this guard) to cover the new "
+            "form rather than letting the vector drop."
         )
-    seen = {f"{kind.lower()}({name})" for kind, name in _VECTOR_REF.findall(text)}
+    seen = {f"v({node})" for node in RUN.NODE_REF_RE.findall(text)}
+    seen |= {f"i({name})" for name in _CURRENT_REF.findall(text)}
     return sorted(seen)
 
 
@@ -264,11 +276,10 @@ def pvt_includes(pdk: PDK.Pdk, corner: C.Corner, vdd: float) -> list[str]:
     need to emit their OWN content between the `.lib` loop and `.temp` --
     `mc_extracted_core.py`'s statistical-switch `.param`s (which must come
     after the model include, per that file's own comment) and
-    `probe_gain_err_settling.py` / `probe_power_cmp_anomaly.py`'s
-    `harness.runner.mim_wrapper_subckts()` bind. Splitting here lets those
-    sites keep their extra lines in the exact same position without
-    reordering anything -- see :func:`pvt_preamble` for the common case with
-    nothing to interleave.
+    `probe_power_cmp_anomaly.py`'s `harness.runner.mim_wrapper_subckts()`
+    bind. Splitting here lets those sites keep their extra lines in the
+    exact same position without reordering anything -- see
+    :func:`pvt_preamble` for the common case with nothing to interleave.
     """
     lines = [f".param vdd_val={vdd!r}", f'.include "{pdk.design_include}"']
     lines += [f'.lib "{pdk.model_lib}" {section}' for section in corner.sections]
@@ -301,25 +312,8 @@ def pvt_preamble(pdk: PDK.Pdk, corner: C.Corner, temp_c: float, vdd: float) -> l
     return pvt_includes(pdk, corner, vdd) + [pvt_temp_line(temp_c)]
 
 
-def stair_pwl(source: str, node: str, levels: list[str],
-              starts_ns: list[float], end_ns: float) -> list[str]:
-    """The piecewise-constant "stair" input source every extracted-core deck
-    drives `vinp` with: `levels[i]` (a ready-to-emit SPICE value) is held from
-    `starts_ns[i]`, reached by a 10 ns edge from the previous level; the first
-    level is applied from t=0 (`starts_ns[0]` is unused) and the last is held
-    to `end_ns`. Returns the wrapped `<source> <node> 0 pwl(...)` lines.
-    """
-    pts: list[str] = []
-    prev = ""
-    for idx, (lvl, t0) in enumerate(zip(levels, starts_ns)):
-        if idx == 0:
-            pts.append(f"0 {lvl}")
-        else:
-            pts.append(f"{t0 - 10:.1f}n {prev}")
-            pts.append(f"{t0:.1f}n {lvl}")
-        prev = lvl
-    pts.append(f"{end_ns:.1f}n {prev}")
-    return gtop.sar._wrap(f"{source} {node} 0 pwl(", [" ".join(pts) + ")"])
+# Extracted-core probes import the staircase formatter through this module.
+stair_pwl = gtop.stair_pwl
 
 
 #: `ngspice` binary name -- shared by :func:`run_op` and any caller that
@@ -409,6 +403,76 @@ def meas(out: str, name: str) -> float:
     return float(m.group(1)) if m else float("nan")
 
 
+def _repo_rel(path: Path) -> str:
+    """`path` rendered repo-relative for a human-readable message, falling
+    back to the absolute path when it sits outside the repository (a tmpdir
+    in a unit test) -- a status line must never raise instead of printing.
+    """
+    try:
+        return str(path.relative_to(REPO))
+    except ValueError:
+        return str(path)
+
+
+def emit_generated(text: str, out_path: Path, *, check: bool = False,
+                   stdout: bool = False) -> int:
+    """Dispose of one generated deck `text` the way every
+    `gen_extracted_*_tb.py` in this directory disposes of its own, and return
+    the exit status that generator's `main()` should return:
+
+    | mode | behaviour | status |
+    |---|---|---|
+    | `stdout=True` | write `text` to stdout, touch no file | 0 |
+    | `check=True` | `STALE: <repo-relative path>` on stderr when `out_path` is absent or differs; silent when it matches | 1 / 0 |
+    | neither | write only when the bytes would change, printing `wrote` / `unchanged` | 0 |
+
+    De-duplicated out of `gen_extracted_enob_fft_tb.py`,
+    `gen_extracted_inl_dnl_tb.py`, `gen_extracted_power_tb.py`,
+    `gen_extracted_switch_ron_tb.py`, `gen_extracted_dr0014_sampling_tb.py`
+    and `gen_extracted_timing_budget_tb.py` (issue #780) -- the first three
+    carried this as a byte-identical 15-line tail, the fourth the same tail
+    plus an `OK:` print on the `--check` success path, and the last two
+    hand-rolled variants of the same job. Same consolidation this directory
+    already made for `meas()` (issue #176) and `run_op()` (issue #180).
+
+    The six copies had drifted, which is the practical cost this removes:
+    `--check` against a missing deck said `STALE:` in four of them and
+    `MISSING` in the other two (one absolute path, one repo-relative), the
+    `--check` success path was silent in three and printed three different
+    sentences in the rest, and two rewrote their deck unconditionally rather
+    than only when it changed. Nothing read any of that --
+    `sim/tests/test_extracted_decks_current.py`, the only automated consumer,
+    runs each generator with `--check` and asserts on the return code alone
+    -- so this adopts the majority behaviour, which is also exactly what
+    `design/adc-top/gen_adc_top.py --check` (guarded byte-for-byte by
+    `sim/tests/test_adc_top_netlist.py`) established for this repository.
+
+    Writing only when the bytes change is the load-bearing half of that
+    choice: a plain run of any of the six now leaves `git status` clean when
+    the committed deck is already current, so a regeneration cannot mint a
+    no-op diff in `sim/`, which is append-only evidence.
+
+    The generated text is never touched -- the caller has already built it;
+    this only decides whether to print it, compare it, or write it.
+    """
+    if stdout:
+        sys.stdout.write(text)
+        return 0
+    rel = _repo_rel(out_path)
+    if check:
+        if not out_path.is_file() or out_path.read_text() != text:
+            print(f"STALE: {rel}", file=sys.stderr)
+            return 1
+        return 0
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    if out_path.is_file() and out_path.read_text() == text:
+        print(f"  unchanged  {rel}")
+        return 0
+    out_path.write_text(text)
+    print(f"  wrote      {rel}")
+    return 0
+
+
 def compose_dc_op_deck(
     core_path: Path,
     pins: list[str],
@@ -462,6 +526,313 @@ def compose_dc_op_deck(
     return "\n".join(lines) + "\n"
 
 
+def run_dc_op_sweep(
+    core_text: str,
+    core_filename: str,
+    corner_set: str,
+    compose_fn: Callable[[Path, C.PvtPoint, int], str],
+    *,
+    on_point: Callable[[int, C.PvtPoint, bool, Path], None] | None = None,
+) -> tuple[list[dict], bool]:
+    """One DC `op` per point of the requested PVT grid against a core written
+    to disk: the temp directory, the core file, the grid, the :func:`run_op`
+    loop and the per-point result rows that `verify_layout_pin_dc.verify()`
+    and `verify_remediation_dc.verify()` each hand-rolled identically apart
+    from which deck they composed (issue #1214) -- the loop left around
+    :func:`run_op` (#180) and :func:`compose_dc_op_deck` (#183) once those
+    were shared.
+
+    `core_text` is written to `<tempdir>/<core_filename>`, and that path is
+    what `compose_fn(core_path, pt, index)` receives once per grid point --
+    `index` is the point's position in the grid, which is how the layout-pin
+    verifier makes the first deck alone the one that carries `write
+    probe.raw`. Each returned deck goes through :func:`run_op` under its
+    point's `corner_id`, in `C.build_grid`'s stable order over
+    `C.resolve_corners([corner_set])` x `C.DEFAULT_TEMPERATURES_C` x
+    `C.supply_points()`.
+
+    Returns `(points, all_ok)`: one `{"corner_id", "converged", "isupply_a"}`
+    row per point in grid order, `isupply_a` being `None` where `run_op`
+    returned `nan` (a point that did not converge prints no `isupply`), and
+    the conjunction of every point's `converged`. Every point runs even after
+    one has failed, because the record lists them all.
+
+    `on_point(index, pt, ok, work)` runs after each point, while `work` (the
+    directory `run_op` ran in) still exists -- the only window in which a
+    caller can read a file its own deck wrote back, which is what the
+    layout-pin verifier's binary-rawfile bottom-plate probe needs. The temp
+    directory is gone by the time this returns.
+    """
+    with tempfile.TemporaryDirectory() as td:
+        work = Path(td)
+        core_path = work / core_filename
+        core_path.write_text(core_text)
+
+        corners = C.resolve_corners([corner_set])
+        temps = C.DEFAULT_TEMPERATURES_C
+        supplies = C.supply_points()
+        grid = C.build_grid(corners, temps, supplies)
+
+        points = []
+        all_ok = True
+        for index, pt in enumerate(grid):
+            deck = compose_fn(core_path, pt, index)
+            ok, isup, _log = run_op(deck, work, pt.corner_id)
+            all_ok = all_ok and ok
+            points.append({"corner_id": pt.corner_id, "converged": ok,
+                           "isupply_a": None if isup != isup else isup})
+            if on_point is not None:
+                on_point(index, pt, ok, work)
+    return points, all_ok
+
+
+def compose_transient_deck(
+    top: str,
+    pdk: PDK.Pdk,
+    corner: C.Corner,
+    temp_c: float,
+    vdd: float,
+    *,
+    header_lines: list[str],
+    stimulus_comment: str,
+    levels: list[str],
+    starts_ns: list[float],
+    end_ns: float,
+    meas_lines: list[str],
+    extra_header_lines: list[str] | None = None,
+    tag: str = TAG,
+    core: str = "extracted",
+    shadow: bool = False,
+    numdgt: int = 8,
+    num_threads: int = 0,
+) -> str:
+    """A transient staircase-conversion deck: the header and shared
+    `* corner=...` provenance line, the PVT preamble, `gtop._preamble()`, a
+    single-ended staircase on `v{tag}vinp` against a `vcm`-tied `v{tag}vinn`,
+    one conversion chain, and the common `.control` block (`tran` plus the
+    caller's `meas tran` lines) -- the shape
+    `verify_extracted_core_conversion.compose_deck()`,
+    `measure_extracted_gain_err.compose_deck()` and
+    `probe_gain_err_settling.compose_deck()` each hand-rolled byte-for-byte
+    identically apart from the things that are all parameters here (issue
+    #1196): the header comment lines (before, and with `extra_header_lines`
+    after, the provenance line), the stimulus comment and the staircase
+    itself (`levels` / `starts_ns` / `end_ns`, forwarded to
+    :func:`stair_pwl`), the `meas` lines, which analog core to wire and
+    whether the ideal-shadow reference is appended (`core` / `shadow`,
+    forwarded to :func:`conversion_chain_lines`), and the three `.control`
+    knobs -- `numdgt` (8 on the smoke and gain-error decks, 10 on the
+    settling probe), an optional `set num_threads=` (emitted only when
+    non-zero) and the `tran` ceiling, which is `end_ns` in microseconds: the
+    same `end_ns` the staircase's last level is held to.
+
+    The transient counterpart of :func:`compose_dc_op_deck` (#183), and for
+    the same reason: the three copies agreed because someone kept them in
+    step by hand, which is the drift `pvt_preamble()` (#162) and
+    `conversion_chain_lines()` (#1134) each already fixed once inside these
+    same three scripts. A deck-level change -- a new `set` option, the
+    `tran` step, how the single-ended input is wired -- is now made once.
+
+    Raises whatever :func:`conversion_chain_lines` raises (an unrecognised
+    `core`, or `core="schematic"` without a `pdk`); nothing is caught on the
+    way through, so a typo in `core` still refuses to wire either core.
+    """
+    lines = list(header_lines)
+    lines.append(f"* corner={corner.name} temp={temp_c}C vdd={vdd}V pdk={pdk.variant}")
+    lines += extra_header_lines or []
+    lines += pvt_preamble(pdk, corner, temp_c, vdd)
+    lines.append("")
+    lines += gtop._preamble("{vdd_val/1024}")
+    lines.append("")
+    lines.append(stimulus_comment)
+    lines += stair_pwl(f"v{tag}vinp", f"{tag}_vinp", levels, starts_ns, end_ns)
+    lines.append(f"v{tag}vinn {tag}_vinn 0 dc {{vcm}}")
+    lines.append("")
+    lines += conversion_chain_lines(top, tag=tag, core=core, pdk=pdk, shadow=shadow)
+    lines.append("")
+    lines.append(".control")
+    lines.append(f"set numdgt={numdgt}")
+    lines.append("set noaskquit")
+    if num_threads:
+        lines.append(f"set num_threads={num_threads}")
+    lines.append(f"tran 1n {end_ns / 1000:.3f}u 0 2n")
+    lines += meas_lines
+    lines.append(".endc")
+    lines.append(".end")
+    return "\n".join(lines) + "\n"
+
+
+def compose_se_deck(
+    top: str,
+    manifest: dict,
+    *,
+    header_lines: list[str],
+    stimulus_lines: list[str],
+    tag: str = "se",
+    shadow_gated: bool = False,
+    trailing_lines: list[str] | None = None,
+) -> str:
+    """A #13 `se`-tagged deck against the extracted core: the header, the
+    manifest-derived `.save` block, `gtop._preamble()`, the caller's
+    single-ended stimulus on `v{tag}vinp` against a `vcm`-tied `v{tag}vinn`,
+    the library banner and the chain, the strobe-gated ideal-shadow
+    reference when the deck's manifest reads it, and the caller's trailing
+    lines -- the shape `gen_extracted_inl_dnl_tb.py`,
+    `gen_extracted_enob_fft_tb.py` and `gen_extracted_power_tb.py` each
+    hand-rolled byte-for-byte identically apart from the things that are
+    all parameters here (issue #1202): the header comment lines, the
+    stimulus (which stays each generator's own -- the input ladder, the
+    coherent sine and the five-level staircase are `gen_adc_top`'s, and are
+    not this module's to re-derive), whether the shadow reference follows
+    the chain (`shadow_gated`, forwarded as `gated=True` to
+    :func:`shadow_dac_and_error` -- on for the two decks whose manifest
+    measures converter error against the ideal, off for the power deck,
+    whose manifest reads supply currents only), and what closes the deck
+    (a comment the INL/DNL deck carries, the `b{tag}ph` sample-and-hold the
+    FFT deck keeps for parity, and the `vddt` topology tie the power deck
+    needs -- none of them this module's to know about).
+
+    The `se`-tagged counterpart of :func:`compose_transient_deck` (#1196),
+    and for the same reason: the three copies agreed because someone kept
+    them in step by hand, which is the drift `saved_vectors_lines()` (the
+    `.save` block every extracted deck needs -- see its docstring for the
+    out-of-memory failure it prevents), `library_and_core()` (#1091) and
+    `emit_generated()` (#780) each already fixed once inside these same
+    three generators. A deck-level change -- the `.save` rationale, the
+    LSB scale the preamble is asked for, how the single-ended input is
+    wired, where the shadow reference sits -- is now made once.
+
+    No `.control` block: a `se` deck is a fragment run under its
+    experiment's own `tb.json` manifest, which owns the analysis, the
+    measurements and the checks (`sim/run_corners.py --netlist ...`), and
+    the manifest is byte-for-byte guarded against `gen_adc_top.py`, so this
+    skeleton must stay exactly what those committed decks were built from.
+
+    Raises whatever :func:`library_and_core` and :func:`saved_vectors_lines`
+    raise (an unrecognised top, or a manifest that reads no vector); nothing
+    is caught on the way through.
+    """
+    lines = list(header_lines)
+    lines.append("")
+    lines += saved_vectors_lines(manifest)
+    lines.append("")
+    lines += gtop._preamble("{vdd_val/1024}")
+    lines.append("")
+    lines += stimulus_lines
+    lines.append(f"v{tag}vinn {tag}_vinn 0 dc {{vcm}}")
+    lines.append("")
+    lines.append("* ---- library: comparator + SAR controller + extracted core -------")
+    lines.append(library_and_core(top, tag=tag)[0])
+    if shadow_gated:
+        lines += shadow_dac_and_error(tag=tag, gated=True)
+    lines += trailing_lines or []
+    return "\n".join(lines) + "\n"
+
+
+def se_deck_main(
+    build_fn: Callable[[str], str],
+    out_path: Path,
+    description: str,
+    argv: list[str] | None = None,
+) -> int:
+    """The `main()` of a `se`-tagged generator: parse the three flags every
+    one of them has always had, build the deck for the requested `--top`
+    through `build_fn`, and dispose of it through :func:`emit_generated`
+    against the generator's own `out_path` -- the 14 lines
+    `gen_extracted_inl_dnl_tb.py`, `gen_extracted_enob_fft_tb.py` and
+    `gen_extracted_power_tb.py` carried character-for-character identically
+    apart from which deck builder they called (issue #1202), which is what
+    `build_fn` is here.
+
+    | flag | behaviour |
+    |---|---|
+    | `--check` | `emit_generated(check=True)`: exit 1 if `out_path` is absent or stale, writing nothing |
+    | `--stdout` | `emit_generated(stdout=True)`: the deck on stdout, no file touched |
+    | `--top` | `ADC_TOP` only (`choices`), so a `--top` the `se` manifests were never written for is a usage error rather than a deck wired against it |
+
+    `description` is the generator's own `__doc__`, printed verbatim by
+    `--help` (`RawDescriptionHelpFormatter`) so each generator's help reads
+    as it did before the tail was shared. `argv` defaults to `sys.argv`
+    the way `argparse` does.
+
+    The CLI counterpart of the deck skeleton, and for the same reason: the
+    `emit_generated()` call at the end was the one line of the tail
+    :func:`emit_generated` (#780) could not own for these three, so a
+    generator that re-typed the parser could still route around the shared
+    disposition. `--check` on a current deck is silent and exits 0; that is
+    the contract `ExtractedDecksCurrentTests` gates on.
+    """
+    ap = argparse.ArgumentParser(
+        description=description, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    ap.add_argument("--check", action="store_true", help="exit 1 if the file is stale")
+    ap.add_argument(
+        "--top", default="ADC_TOP", choices=["ADC_TOP"],
+        help="ADC_TOP only -- see gen_extracted_core_tb.py's --top help",
+    )
+    ap.add_argument("--stdout", action="store_true", help="write to stdout instead")
+    args = ap.parse_args(argv)
+
+    text = build_fn(args.top)
+    return emit_generated(text, out_path, check=args.check, stdout=args.stdout)
+
+
+def dc_verify_main(
+    description: str,
+    verify_fn: Callable[..., dict],
+    report_fn: Callable[[dict], bool],
+    argv: list[str] | None = None,
+) -> int:
+    """The `main()` of a DC-op verifier: the `--corners` / `--top` / `--json`
+    parser, the no-PDK skip, the `verify()` call and the `--json` write that
+    `verify_layout_pin_dc.main()` and `verify_remediation_dc.main()` carried
+    byte-identically (issue #1214) -- the CLI counterpart of
+    :func:`run_dc_op_sweep`, and for the verifiers what :func:`se_deck_main`
+    is for the `se` generators (#1202).
+
+    | flag | behaviour |
+    |---|---|
+    | `--corners` | corner set from `sim/harness/corners.py`, `cdac` by default |
+    | `--top` | `ADC_TOP` (default) or `ADC_BLOCK`, the extracted top cell to verify |
+    | `--json` | write the full result JSON here |
+
+    With no PDK found the script skips -- the `SKIP:` line on stderr and a
+    `0` exit, so a PDK-less run is clean without fabricating a result -- and
+    `verify_fn` is never called. Otherwise `verify_fn(args.corners,
+    top=args.top)` runs, the `--json` file (if asked for) is written before
+    `report_fn(result)` is invoked, and `report_fn` owns the rest of the
+    script's stdout: its own summary and its own `RESULT` line, which the two
+    verifiers pad differently. What it returns is the verdict, and the exit
+    code: `0` passed, `1` failed.
+
+    `description` is the verifier's own `__doc__`, printed verbatim by
+    `--help` (`RawDescriptionHelpFormatter`) so each verifier's help reads as
+    it did before the tail was shared. `argv` defaults to `sys.argv` the way
+    `argparse` does.
+    """
+    ap = argparse.ArgumentParser(
+        description=description, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    ap.add_argument("--corners", default="cdac",
+                    help="corner set from sim/harness/corners.py (default: cdac)")
+    ap.add_argument("--top", default="ADC_TOP", choices=["ADC_TOP", "ADC_BLOCK"],
+                    help="extracted top cell to verify (default: ADC_TOP)")
+    ap.add_argument("--json", help="write the full result JSON here")
+    args = ap.parse_args(argv)
+
+    if not PDK.pdk_available():
+        print("SKIP: no gf180mcu PDK found (see sim/harness/pdk.py). "
+              "This verification needs the PDK to run ngspice.", file=sys.stderr)
+        return 0
+
+    result = verify_fn(args.corners, top=args.top)
+    if args.json:
+        Path(args.json).write_text(json.dumps(result, indent=2) + "\n")
+
+    ok = report_fn(result)
+    return 0 if ok else 1
+
+
 def _wire_pin(pin: str, tag: str = TAG) -> str:
     """The net one extracted-core `.SUBCKT` pin connects to in this deck.
 
@@ -499,7 +870,7 @@ def _wire_pin(pin: str, tag: str = TAG) -> str:
         # schematic comparator's own unused `{tag}_cmpb` net at the ADC_TOP
         # wiring site.
         return f"{tag}_cmpb"
-    if pin in ("XCMP.pop", "XCMP.pon"):
+    if pin in ("XCMP.pop", "XCMP.pon", "XCMP_pop", "XCMP_pon"):
         # ADC_BLOCK-only, issue #118: the comparator's two load-resistor
         # terminals (`pop`/`pon`) now carry a Metal1 label purely to give
         # `klt lvs`'s NetlistComparer a same-named net to pair -- see
@@ -509,6 +880,11 @@ def _wire_pin(pin: str, tag: str = TAG) -> str:
         # it gets its own dedicated, otherwise-unused net here rather than
         # a case that maps it onto some OTHER wire (which would silently
         # create a connection this design does not have).
+        #
+        # Both spellings are matched, exactly: one generation of committed
+        # extraction declares these pins `XCMP.pop`/`XCMP.pon` and the newest
+        # declares them `XCMP_pop`/`XCMP_pon` (issue #1044). The `.lower()`
+        # below puts either spelling on the same net.
         return f"{tag}_{pin.replace('.', '_').lower()}"
     if pin == "ibias":
         # ADC_BLOCK-only: the extracted comparator's own bias-current pin,
@@ -544,22 +920,31 @@ def shadow_dac_and_error(tag: str = TAG, gated: bool = False) -> list[str]:
     """Ideal shadow DAC, input-referred error node, and (optionally) the
     strobe-gated |err| node the #13 static-linearity manifest reads.
 
-    Copied verbatim (same variable names, same formula) from the shadow-DAC
-    block inside `gen_adc_top._core()` -- see that function's own comments
-    for the full charge-conservation derivation. Not re-derived here: the
-    only reason this is possible at all is that `_wire_pin()` above already
-    drives the extracted core's `.SUBCKT` pins onto THE SAME net names
-    `_core()`'s formula expects (`{tag}_rel_n_<w><s>`,
-    `{tag}_sel_hi_n_<w><s>`, `{tag}_sel_in_n`, `{tag}_vin<s>`,
-    `{tag}_topp`/`{tag}_topn`).
+    The SPICE expressions are `gen_adc_top`'s own, called here through this
+    module's existing import rather than retyped: `gtop.shadow_dac()`,
+    `gtop.shadow_residue()`, `gtop.shadow_error()` and
+    `gtop.shadow_gated_error()` -- the four emitters `_core()` builds its own
+    "ideal shadow" block from, so the schematic and the extracted benches
+    measure against ONE definition. See `_core()`'s own comments for the full
+    charge-conservation derivation. Not re-derived here: the only reason this
+    works is that `_wire_pin()` above already drives the extracted core's
+    `.SUBCKT` pins onto THE SAME net names those expressions expect
+    (`{tag}_rel_n_<w><s>`, `{tag}_sel_hi_n_<w><s>`, `{tag}_sel_in_n`,
+    `{tag}_topp`/`{tag}_topn`). The inputs are the exception: `shadow_dac()`
+    and `shadow_residue()` read the source-side voltages `{tag}_vinp` and
+    `{tag}_vinn`, while `_wire_pin()` connects the extracted `vinp` and
+    `vinn` pins to `{tag}_pinp` and `{tag}_pinn`, across the respective
+    25 Ω `R{tag}s<s>` series resistors of the DR-0013 input drive network
+    (`_core_extracted()`).
 
     `_core_extracted()` deliberately omits this block: a "the extracted core
     converts" smoke test does not need it. Anything making an INL/DNL or
     gain-error CLAIM does, because the claim is defined as a difference
     against this ideal shadow -- so it lives here, next to the wiring it
     depends on, and is emitted by the callers that make such a claim
-    (`measure_extracted_gain_err.py`, `probe_gain_err_settling.py`,
-    `mc_extracted_core.py`).
+    (`measure_extracted_gain_err.py` and `probe_gain_err_settling.py`
+    through :func:`conversion_chain_lines` with `shadow=True`;
+    `mc_extracted_core.py` directly).
 
     `gen_extracted_inl_dnl_tb.py` (PR #97) used to carry its own
     `_shadow_dac_lines()` copy of the same block; issue #181 collapsed the two
@@ -570,9 +955,16 @@ def shadow_dac_and_error(tag: str = TAG, gated: bool = False) -> list[str]:
     previous bytes (`20260807-081223-6bd9d80`, the record pinned to the deck as
     it stood before #181, and the earlier `20260805-203322-3b6d7b7`) remain
     valid evidence for the same formula, with each run's exact bytes preserved
-    in its own `sim/adc-inl-dnl/netlist-snapshots/*.spice`. This is now the
-    ONLY in-tree emitter of the block: keep it that way rather than re-copying
-    the formula into the next bench that needs it.
+    in its own `sim/adc-inl-dnl/netlist-snapshots/*.spice`. This remains the
+    ONLY extracted-side emitter of the block: keep it that way rather than
+    re-copying the formula into the next bench that needs it.
+
+    Issue #1043 removed the verbatim copy of all five sources this function
+    used to carry. The copy agreed with `_core()` byte for byte, but only
+    because someone kept it in step by hand, so a change to the DAC weights,
+    the residue sign or the strobe gate took two matching edits that nothing
+    tied together. The emitted lines are unchanged, comments and whitespace
+    included.
 
     `gated=True` emits the strobe-gated `|err|` node the #13 static-linearity
     manifest reads (`gen_extracted_inl_dnl_tb.py`); the smoke-test/gain-error
@@ -584,30 +976,15 @@ def shadow_dac_and_error(tag: str = TAG, gated: bool = False) -> list[str]:
     a("* Verbatim formula from gen_adc_top._core() -- see that function for")
     a("* the charge-conservation derivation. Wired onto the SAME per-weight")
     a("* nets gen_extracted_core_tb._wire_pin() already drives.")
-    for s in ("p", "n"):
-        terms = [
-            f"{w}*((v({tag}_rel_n_{w}{s})*vcm+v({tag}_sel_hi_n_{w}{s})*vref"
-            f"+v({tag}_sel_in_n)*v({tag}_vin{s}))/vdd_val-vcm)"
-            for w in gtop.WEIGHTS
-        ]
-        L += gtop.sar._wrap(
-            f"b{tag}dac{s} {tag}_dac{s} 0 V = (1.0/512)*(",
-            [" + ".join(terms) + " )"],
-        )
-    a(
-        f"b{tag}di {tag}_di 0 V = v({tag}_vinn)-v({tag}_vinp)"
-        f"+v({tag}_dacp)-v({tag}_dacn)"
-    )
-    a(
-        f"b{tag}e {tag}_err 0 V = (v({tag}_di)-(v({tag}_topp)-v({tag}_topn)))"
-        f"/lsb"
-    )
+    L += gtop.shadow_dac(tag)
+    L += gtop.shadow_residue(tag)
+    L += gtop.shadow_error(tag)
     if gated:
         a("* |err| gated to the ten comparator-strobe windows -- verbatim from")
         a("* gen_adc_top._core(); MAX over a trial window is that conversion's")
         a("* WORST DECISION ERROR. Gating, not holding: see _core()'s own note")
         a("* on why a track-and-hold reported the settling transient instead.")
-        a(f"b{tag}ea {tag}_aerrh 0 V = abs(v({tag}_err))*(v(cmpclk)>vth ? 1 : 0)")
+        L += gtop.shadow_gated_error(tag)
     return L
 
 
@@ -674,11 +1051,7 @@ def _core_extracted(tag: str, mode: str, pins: list[str], top: str) -> list[str]
     a(f"v{tag}mode {tag}_mode 0 dc {mode}")
 
     # --- controller (rung 1) -- identical wiring to gen_adc_top._core() -----
-    ports = [f"{tag}_{p}" for p in gtop.sar._ports_ctrl_analog()]
-    ports[0] = "clk"
-    ports[1] = f"{tag}_start"
-    ports[2] = f"{tag}_mode"
-    ports[3] = f"{tag}_cmp"
+    ports = gtop.sar.ctrl_instance_nets(tag, clk_net="clk", cmp_net=f"{tag}_cmp")
     L += gtop.sar._wrap(f"x{tag}ctrl", ports + ["sar_ctrl_a"])
 
     # --- input drive network, DR-0013 -- identical to gen_adc_top._core() ---
@@ -720,13 +1093,19 @@ def _core_extracted(tag: str, mode: str, pins: list[str], top: str) -> list[str]
     return L
 
 
-def library_and_core(top: str = "ADC_TOP") -> tuple[str, list[str]]:
+def library_and_core(top: str = "ADC_TOP", tag: str = TAG) -> tuple[str, list[str]]:
     """`(text, pins)`: the comparator + SAR-controller library, the extracted
     core's own `.SUBCKT`, and one wired conversion chain, ready to append
     after `gtop._preamble(...)` and a stimulus source.
+
+    `tag` names the chain's nets (`_core_extracted`) and defaults to this
+    module's own; a deck whose manifest reads `se_*` nets passes `tag="se"`.
+    The text ends with a single newline, so a deck that appends it to a list
+    of lines and joins with newlines has one blank line between the chain
+    and whatever follows it.
     """
     pins, core_text = core_pins(top)
-    body = "\n".join(_core_extracted(TAG, "0", pins, top)) + "\n"
+    body = "\n".join(_core_extracted(tag, "0", pins, top)) + "\n"
     lib = (
         gtop.comparator_block()
         + "\n"
@@ -736,6 +1115,75 @@ def library_and_core(top: str = "ADC_TOP") -> tuple[str, list[str]]:
         + "\n"
     )
     return lib + "\n" + body, pins
+
+
+def conversion_chain_lines(top: str = "ADC_TOP", *, tag: str = TAG,
+                           core: str = "extracted",
+                           pdk: PDK.Pdk | None = None,
+                           shadow: bool = False) -> list[str]:
+    """The comparator + SAR-controller library and one wired conversion
+    chain, as the lines a hand-rolled `compose_deck()` in this directory
+    appends after `gtop._preamble(...)` and its stimulus -- the line-list
+    counterpart of :func:`library_and_core` (issue #1091), for the decks
+    that helper cannot serve (issue #1134).
+
+    `library_and_core()` returns one text block for the three `se`-tagged
+    #13 decks. `verify_extracted_core_conversion.py`,
+    `measure_extracted_gain_err.py` and `probe_gain_err_settling.py` build
+    their decks from a list of lines -- through
+    :func:`compose_transient_deck` since #1196, which forwards their
+    `core` / `pdk` / `shadow` here -- the latter two add issue #98's
+    `--core schematic` control arm, and both gain-error decks append the
+    ideal-shadow reference. Each assembled all of that itself, and the
+    copies drifted: the settling probe bound the MiM wrapper into extracted
+    decks that never reference it, and both schematic arms fell through a
+    silent `else:` to the extracted core on an unrecognised `core`.
+
+    `core="extracted"` (the default) emits `gtop.comparator_block()`,
+    `gtop.sar.library()`, the remediated `.SUBCKT` and `_core_extracted()`
+    -- exactly :func:`library_and_core`'s SPICE lines -- plus
+    `shadow_dac_and_error(tag)` when `shadow=True`, which is what a deck
+    whose claim is defined against the ideal reference needs.
+
+    `core="schematic"` (issue #98's control) emits the same two libraries,
+    then `harness.runner.mim_wrapper_subckts(pdk)` immediately ahead of
+    `gtop.library()` and `gtop._core(tag, "0")` -- the very body the
+    schematic bench's `inl_netlist()` emits. The wrapper goes there because
+    `gtop.library()`'s `adc_cdac_cell` instantiates the stable alias
+    `mim_cap_2f0`, which the harness binds per PDK variant, and ngspice
+    needs the definition before the instance. The extracted `.SUBCKT` calls
+    the native PDK subckt directly (`remediate_extracted.py`'s `MIM_SUBCKT`),
+    so the extracted arm emits no wrapper at all. `shadow` is a no-op on
+    this arm: `_core()` already carries the ideal-shadow reference, and
+    emitting it again would double-define the same b-sources.
+
+    Raises `ValueError` on any `core` but those two, and on
+    `core="schematic"` without a `pdk` to bind the alias from.
+    """
+    if core not in ("extracted", "schematic"):
+        raise ValueError(
+            f"unrecognised core {core!r} -- expected 'extracted' or "
+            "'schematic'; refusing to guess which analog core to wire"
+        )
+    lines = [gtop.comparator_block(), gtop.sar.library()]
+    if core == "schematic":
+        if pdk is None:
+            raise ValueError(
+                "core='schematic' instantiates the mim_cap_* aliases, which "
+                "the harness binds per PDK variant -- pass pdk="
+            )
+        return [
+            *lines,
+            "",
+            *RUN.mim_wrapper_subckts(pdk),
+            gtop.library(),
+            *gtop._core(tag, "0"),
+        ]
+    pins, core_text = core_pins(top)
+    lines += [core_text, *_core_extracted(tag, "0", pins, top)]
+    if shadow:
+        lines += shadow_dac_and_error(tag)
+    return lines
 
 
 def main(argv: list[str] | None = None) -> int:

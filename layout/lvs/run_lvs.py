@@ -46,6 +46,11 @@ Usage
                                               # rewrite cells.json's expect
                                               # blocks from a live run
                                               # (deliberate pin bump only)
+    python3 layout/lvs/run_lvs.py --verify-generators
+                                              # prove the control-cell
+                                              # generator still reproduces
+                                              # the committed GDS (writes
+                                              # nothing; issue #821)
 
 Exit codes
 ----------
@@ -63,9 +68,10 @@ mirroring `run_drc.py`'s own exit-code discipline.
 Requirements
 ------------
 `klt` (2AMLogic/klayout-tools) on PATH with `extract`/`lvs` (see
-../toolchain.json), and -- only for `--regen` -- an interpreter with the pip
-`klayout` package. Both are headless; neither the KLayout GUI application
-nor the gf180mcu PDK install is needed. See ../README.md.
+../toolchain.json), and -- only for `--regen` and `--verify-generators` --
+an interpreter with the pip `klayout` package. `--verify-generators`
+additionally needs no `klt` at all. Both are headless; neither the KLayout
+GUI application nor the gf180mcu PDK install is needed. See ../README.md.
 """
 
 from __future__ import annotations
@@ -73,11 +79,9 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import platform
 import subprocess
 import sys
 import tempfile
-import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CELLS_DIR = os.path.join(HERE, "cells")
@@ -93,21 +97,29 @@ LAYOUT_DIR = os.path.abspath(os.path.join(HERE, os.pardir))
 if LAYOUT_DIR not in sys.path:
     sys.path.insert(0, LAYOUT_DIR)
 
-import toolchain_pin  # noqa: E402  (import follows the sys.path setup above)
 from klt_env import (  # noqa: E402  (import follows the sys.path setup above)
     EXIT_MISMATCH,
     EXIT_OK,
     EXIT_TOOLING,
     ToolingError,
-    check_klt_capabilities,
+    add_issue_argument,
+    author_line,
     find_klayout_python,
-    find_klt,
-    git,
-    klayout_version,
+    klt_version,
     load_manifest,
+    published_extract_summary,
     record_id,
+    require_klt,
     reserve_record_slot,
+    run_generator_once,
+    run_klt_report,
+    run_verify_generators,
     sha256,
+    timestamp_line,
+    toolchain_record,
+    toolchain_section,
+    write_case_reports,
+    write_record_text,
 )
 
 
@@ -117,48 +129,22 @@ from klt_env import (  # noqa: E402  (import follows the sys.path setup above)
 
 
 def regenerate(manifest: dict, klt: str, python: str) -> None:
+    deck = manifest["deck"]
+    launched: set[str] = set()
     for block in manifest.get("block_extractions", []):
-        script = os.path.join(CELLS_DIR, block["generator"])
-        proc = subprocess.run([python, script], capture_output=True, text=True)
-        if proc.returncode != 0:
-            raise ToolingError(
-                f"{block['generator']} failed:\n{proc.stdout}{proc.stderr}"
-            )
+        run_generator_once(block, CELLS_DIR, python, launched)
         gds_path = os.path.join(CELLS_DIR, block["gds"])
         netlist_path = os.path.join(CELLS_DIR, block["netlist"])
-        extract_proc = subprocess.run(
-            [klt, "extract", gds_path, "--deck", manifest["deck"], "-o",
-             netlist_path, "--format", "json"],
-            capture_output=True,
-            text=True,
-        )
-        if extract_proc.returncode != 0:
-            raise ToolingError(
-                f"klt extract failed while regenerating {block['netlist']} "
-                f"(exit {extract_proc.returncode}):\n{extract_proc.stderr}"
-            )
+        _run_extract_json(klt, gds_path, deck, netlist_path)
         print(f"  regenerated {block['gds']} + {block['netlist']}")
 
     extract_cell = manifest["extract"]
-    script = os.path.join(CELLS_DIR, extract_cell["generator"])
-    proc = subprocess.run([python, script], capture_output=True, text=True)
-    if proc.returncode != 0:
-        raise ToolingError(f"{extract_cell['generator']} failed:\n{proc.stdout}{proc.stderr}")
+    run_generator_once(extract_cell, CELLS_DIR, python, launched)
     print(f"  regenerated {extract_cell['gds']}")
 
     gds_path = os.path.join(CELLS_DIR, extract_cell["gds"])
     netlist_path = os.path.join(CELLS_DIR, extract_cell["netlist"])
-    deck = manifest["deck"]
-    extract_proc = subprocess.run(
-        [klt, "extract", gds_path, "--deck", deck, "-o", netlist_path, "--format", "json"],
-        capture_output=True,
-        text=True,
-    )
-    if extract_proc.returncode != 0:
-        raise ToolingError(
-            f"klt extract failed while regenerating {extract_cell['netlist']} "
-            f"(exit {extract_proc.returncode}):\n{extract_proc.stderr}"
-        )
+    _run_extract_json(klt, gds_path, deck, netlist_path)
     print(f"  regenerated {extract_cell['netlist']}")
 
 
@@ -187,21 +173,34 @@ def _warning_prefix(text: str, max_len: int = 90) -> str:
     return text[:max_len].rsplit(" ", 1)[0]
 
 
+def _run_extract_json(klt: str, gds_path: str, deck: str, netlist_path: str) -> dict:
+    """Run `klt extract` (no `--pdk`) writing the SPICE netlist to
+    `netlist_path`; return the decoded JSON report.
+
+    Regeneration, manifest refresh, and proof-cell and block checks all
+    require a valid JSON summary. On failure, identify the input GDS.
+    """
+    proc = subprocess.run(
+        [klt, "extract", gds_path, "--deck", deck, "-o", netlist_path, "--format", "json"],
+        capture_output=True,
+        text=True,
+    )
+    if proc.returncode != 0:
+        raise ToolingError(
+            f"klt extract failed on {gds_path} (exit {proc.returncode}):\n{proc.stderr}"
+        )
+    try:
+        return json.loads(proc.stdout)
+    except json.JSONDecodeError as exc:
+        raise ToolingError(f"klt extract emitted non-JSON for {gds_path}: {exc}") from exc
+
+
 def _regen_extract(klt: str, deck: str, gds_path: str) -> dict:
     """Run `klt extract` (no `--pdk`) into a scratch file; return the JSON
     summary. Shared by both halves of `regen_manifest()` below."""
     with tempfile.TemporaryDirectory(prefix="klt-regen-") as scratch:
         scratch_netlist = os.path.join(scratch, "regen.spice")
-        proc = subprocess.run(
-            [klt, "extract", gds_path, "--deck", deck, "-o", scratch_netlist, "--format", "json"],
-            capture_output=True,
-            text=True,
-        )
-        if proc.returncode != 0:
-            raise ToolingError(
-                f"klt extract failed on {gds_path} (exit {proc.returncode}):\n{proc.stderr}"
-            )
-        return json.loads(proc.stdout)
+        return _run_extract_json(klt, gds_path, deck, scratch_netlist)
 
 
 def regen_manifest() -> int:
@@ -232,9 +231,7 @@ def regen_manifest() -> int:
     about.
     """
     try:
-        klt = find_klt()
-        pin = toolchain_pin.load_toolchain_pin()
-        check_klt_capabilities(klt, pin)
+        klt, _pin = require_klt()
     except ToolingError as exc:
         print(f"ERROR (tooling): {exc}", file=sys.stderr)
         return 1
@@ -294,6 +291,75 @@ def check_file_hash(label: str, path: str, expected_sha256: str, failures: list[
         )
 
 
+def _extract_and_check_scalars(klt: str, deck: str, entry: dict) -> tuple[dict, str, list[str]]:
+    """The core shared by `run_extract` (the proof cell) and
+    `run_block_extract` (every block-level cell): run `klt extract` live on
+    `entry["gds"]` into a scratch directory, assert the report's scalar
+    shape (`top`/`dbu_um`/device/net/pin counts and the per-class
+    `device_counts`) plus `status == "extracted"` against `entry["expect"]`,
+    and compare the fresh netlist byte-for-byte with the committed
+    `entry["netlist"]`.
+
+    The scratch copy is only the comparison target -- the report's own
+    artifacts are written from the in-memory result afterward (see `main()`).
+    Every failure is reported; none short-circuits another.
+
+    Returns `(report, netlist_text, failures)`.
+    """
+    name = entry["name"]
+    gds_path = os.path.join(CELLS_DIR, entry["gds"])
+    failures: list[str] = []
+
+    with tempfile.TemporaryDirectory(prefix="klt-extract-") as scratch:
+        scratch_netlist = os.path.join(scratch, f"{name}.spice")
+        report = _run_extract_json(klt, gds_path, deck, scratch_netlist)
+
+        with open(scratch_netlist, "rb") as fh:
+            netlist_bytes = fh.read()
+
+    expected = entry["expect"]
+    for field in ("top", "dbu_um", "device_count", "net_count", "pin_count",
+                  "device_counts"):
+        if report.get(field) != expected[field]:
+            failures.append(
+                f"{name} extract {field}: expected {expected[field]}, "
+                f"got {report.get(field)}"
+            )
+    if report.get("status") != "extracted":
+        failures.append(
+            f"{name} extract status: expected 'extracted', got "
+            f"{report.get('status')!r}"
+        )
+
+    # The freshly-extracted netlist should reproduce the committed one
+    # byte-for-byte -- extraction has no wall-clock/random content (verified
+    # while implementing this bring-up). A drift here means either the
+    # committed netlist is stale (needs --regen) or the tool's output
+    # changed upstream -- OR, per toolchain.json's PR #195 caveat, this
+    # machine's `klt extract` assigned different anonymous net labels
+    # ($NNN) to an unlabeled promoted net than the committed environment
+    # did. If the only diff is a self-consistent $NNN swap and `klt lvs`
+    # still reports mismatches=0 for the same extraction, that is known
+    # cross-platform net-numbering drift (klayout-tools#1063), not a real
+    # regression -- see toolchain.json before treating this as one.
+    committed = os.path.join(CELLS_DIR, entry["netlist"])
+    if not os.path.exists(committed):
+        failures.append(f"committed netlist missing -- run --regen: {committed}")
+    else:
+        with open(committed, "rb") as fh:
+            if fh.read() != netlist_bytes:
+                failures.append(
+                    f"{name}: fresh `klt extract` output does not match "
+                    f"the committed {entry['netlist']} byte-for-byte (if only "
+                    "anonymous $NNN net labels differ and `klt lvs` mismatches=0, "
+                    "see toolchain.json's PR #195 caveat -- known cross-platform "
+                    "net-numbering drift, klayout-tools#1063)"
+                )
+    # Callers receive UTF-8 text with universal newlines, as with a text-mode read.
+    netlist_text = netlist_bytes.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
+    return report, netlist_text, failures
+
+
 def run_extract(klt: str, manifest: dict) -> tuple[dict, str, list[str]]:
     """Run `klt extract` live against the committed GDS, into a scratch
     directory (the report's own artifacts are written from the in-memory
@@ -302,42 +368,13 @@ def run_extract(klt: str, manifest: dict) -> tuple[dict, str, list[str]]:
     Returns `(report, netlist_text, failures)`.
     """
     extract_cell = manifest["extract"]
-    gds_path = os.path.join(CELLS_DIR, extract_cell["gds"])
-    deck = manifest["deck"]
-    failures: list[str] = []
+    report, netlist_text, failures = _extract_and_check_scalars(
+        klt, manifest["deck"], extract_cell
+    )
 
-    with tempfile.TemporaryDirectory(prefix="klt-extract-") as scratch:
-        scratch_netlist = os.path.join(scratch, f"{extract_cell['name']}.spice")
-        proc = subprocess.run(
-            [klt, "extract", gds_path, "--deck", deck, "-o", scratch_netlist, "--format", "json"],
-            capture_output=True,
-            text=True,
-        )
-        if proc.returncode != 0:
-            raise ToolingError(
-                f"klt extract failed on {gds_path} (exit {proc.returncode}):\n{proc.stderr}"
-            )
-        try:
-            report = json.loads(proc.stdout)
-        except json.JSONDecodeError as exc:
-            raise ToolingError(f"klt extract emitted non-JSON: {exc}") from exc
-
-        with open(scratch_netlist, encoding="utf-8") as fh:
-            netlist_text = fh.read()
-
+    # On top of that shared core the proof cell pins its whole per-device
+    # and per-net shape, and tolerates no warning at all.
     expected = extract_cell["expect"]
-    for field in ("dbu_um", "device_count", "net_count", "pin_count"):
-        if report.get(field) != expected[field]:
-            failures.append(
-                f"extract {field} mismatch: expected {expected[field]}, got {report.get(field)}"
-            )
-    if report.get("device_counts") != expected["device_counts"]:
-        failures.append(
-            "extract device_counts mismatch: expected "
-            f"{expected['device_counts']}, got {report.get('device_counts')}"
-        )
-    if report.get("top") != expected["top"]:
-        failures.append(f"extract top mismatch: expected {expected['top']!r}, got {report.get('top')!r}")
     if report.get("devices") != expected["devices"]:
         failures.append(
             "extract devices[] mismatch (this is the Metal1 pin-label proof): "
@@ -345,8 +382,6 @@ def run_extract(klt: str, manifest: dict) -> tuple[dict, str, list[str]]:
         )
     if report.get("nets") != expected["nets"]:
         failures.append(f"extract nets[] mismatch: expected {expected['nets']}, got {report.get('nets')}")
-    if report.get("status") != "extracted":
-        failures.append(f"extract status mismatch: expected 'extracted', got {report.get('status')!r}")
     if report.get("warnings"):
         failures.append(f"extract reported unexpected warnings: {report['warnings']}")
     # The deck's own declared device-class list. Pinned here because
@@ -362,33 +397,6 @@ def run_extract(klt: str, manifest: dict) -> tuple[dict, str, list[str]]:
                 "extract device_classes mismatch -- the installed deck is not "
                 f"the pinned one: expected {expected['device_classes']}, got "
                 f"{report.get('device_classes')}"
-            )
-
-    # The freshly-extracted netlist should reproduce the committed one
-    # byte-for-byte -- extraction has no wall-clock/random content (verified
-    # while implementing this bring-up). A drift here means either the
-    # committed netlist is stale (needs --regen) or the tool's output
-    # changed upstream -- OR, per toolchain.json's PR #195 caveat, this
-    # machine's `klt extract` assigned different anonymous net labels
-    # ($NNN) to an unlabeled promoted net than the committed environment
-    # did. If the only diff is a self-consistent $NNN swap and `klt lvs`
-    # still reports mismatches=0 for the same extraction, that is known
-    # cross-platform net-numbering drift (klayout-tools#1063), not a real
-    # regression -- see toolchain.json before treating this as one.
-    committed_netlist_path = os.path.join(CELLS_DIR, extract_cell["netlist"])
-    if not os.path.exists(committed_netlist_path):
-        failures.append(f"committed netlist missing -- run with --regen: {committed_netlist_path}")
-    else:
-        with open(committed_netlist_path, encoding="utf-8") as fh:
-            committed_text = fh.read()
-        if committed_text != netlist_text:
-            failures.append(
-                "fresh `klt extract` output does not match the committed "
-                f"{extract_cell['netlist']} byte-for-byte -- run --regen if this "
-                "is an intentional deck/tool change (if only anonymous $NNN net "
-                "labels differ and `klt lvs` mismatches=0, see toolchain.json's "
-                "PR #195 caveat -- known cross-platform net-numbering drift, "
-                "klayout-tools#1063)"
             )
 
     return report, netlist_text, failures
@@ -477,52 +485,8 @@ def run_block_extract(klt: str, deck: str, block: dict) -> tuple[dict, str, list
     matching `klt lvs` case below performs, against a reference generated
     from `design/`.
     """
-    gds_path = os.path.join(CELLS_DIR, block["gds"])
-    failures: list[str] = []
-    with tempfile.TemporaryDirectory(prefix="klt-extract-") as scratch:
-        scratch_netlist = os.path.join(scratch, f"{block['name']}.spice")
-        proc = subprocess.run(
-            [klt, "extract", gds_path, "--deck", deck, "-o", scratch_netlist,
-             "--format", "json"],
-            capture_output=True,
-            text=True,
-        )
-        if proc.returncode != 0:
-            raise ToolingError(
-                f"klt extract failed on {gds_path} (exit {proc.returncode}):\n{proc.stderr}"
-            )
-        report = json.loads(proc.stdout)
-        with open(scratch_netlist, encoding="utf-8") as fh:
-            netlist_text = fh.read()
-
-    expected = block["expect"]
-    for field in ("top", "dbu_um", "device_count", "net_count", "pin_count",
-                  "device_counts"):
-        if report.get(field) != expected[field]:
-            failures.append(
-                f"{block['name']} extract {field}: expected {expected[field]}, "
-                f"got {report.get(field)}"
-            )
-    if report.get("status") != "extracted":
-        failures.append(
-            f"{block['name']} extract status: expected 'extracted', got "
-            f"{report.get('status')!r}"
-        )
-    failures += _check_warnings(block["name"], report, expected.get("warnings", []))
-
-    committed = os.path.join(CELLS_DIR, block["netlist"])
-    if not os.path.exists(committed):
-        failures.append(f"committed netlist missing -- run --regen: {committed}")
-    else:
-        with open(committed, encoding="utf-8") as fh:
-            if fh.read() != netlist_text:
-                failures.append(
-                    f"{block['name']}: fresh `klt extract` output does not match "
-                    f"the committed {block['netlist']} byte-for-byte (if only "
-                    "anonymous $NNN net labels differ and `klt lvs` mismatches=0, "
-                    "see toolchain.json's PR #195 caveat -- known cross-platform "
-                    "net-numbering drift, klayout-tools#1063)"
-                )
+    report, netlist_text, failures = _extract_and_check_scalars(klt, deck, block)
+    failures += _check_warnings(block["name"], report, block["expect"].get("warnings", []))
     return report, netlist_text, failures
 
 
@@ -532,27 +496,9 @@ def run_lvs_case(klt: str, case: dict) -> tuple[dict, str, int, list[str]]:
     Returns `(report, text, exit_code, failures)`.
     """
     request_path = os.path.join(CELLS_DIR, case["request"])
-    json_proc = subprocess.run(
-        [klt, "lvs", request_path, "--format", "json"],
-        capture_output=True,
-        text=True,
-    )
-    # klt's documented exit codes for `lvs`: 0 match, 3 mismatch found, 1 an
-    # actual error. Only the last one means the tool could not answer.
-    if json_proc.returncode not in (0, 3):
-        raise ToolingError(
-            f"klt lvs failed on {request_path} (exit {json_proc.returncode}):\n"
-            f"{json_proc.stderr}"
-        )
-    try:
-        report = json.loads(json_proc.stdout)
-    except json.JSONDecodeError as exc:
-        raise ToolingError(f"klt lvs emitted non-JSON for {request_path}: {exc}") from exc
-
-    text_proc = subprocess.run(
-        [klt, "lvs", request_path, "--format", "text"],
-        capture_output=True,
-        text=True,
+    # Exit 3 is a valid report with a mismatch.
+    report, text, exit_code = run_klt_report(
+        klt, "lvs", (request_path,), (0, 3), label=request_path
     )
 
     failures: list[str] = []
@@ -576,12 +522,12 @@ def run_lvs_case(klt: str, case: dict) -> tuple[dict, str, int, list[str]]:
     # assertion is deliberately a second, independent read of the same
     # field rather than a re-computation.
     expected_exit = 0 if case["expect_status"] == "match" else 3
-    if json_proc.returncode != expected_exit:
+    if exit_code != expected_exit:
         failures.append(
-            f"klt lvs exit code mismatch: expected {expected_exit}, got {json_proc.returncode}"
+            f"klt lvs exit code mismatch: expected {expected_exit}, got {exit_code}"
         )
 
-    return report, text_proc.stdout, json_proc.returncode, failures
+    return report, text, exit_code, failures
 
 
 def write_record(
@@ -594,36 +540,48 @@ def write_record(
     toolchain: dict,
     overall_ok: bool,
     block_results: list[dict] | None = None,
+    issue: str | None = None,
 ) -> str:
     report_dir = reserve_record_slot(rec_id, REPORTS_DIR, RECORDS_DIR)
     record_path = os.path.join(RECORDS_DIR, f"{rec_id}.md")
 
     extract_cell = manifest["extract"]
-    with open(os.path.join(report_dir, f"{extract_cell['name']}.extract.json"), "w", encoding="utf-8") as fh:
-        json.dump(extract_report, fh, indent=2)
+    base = os.path.join(report_dir, extract_cell["name"])
+    netlist_out = f"{base}.extract.spice"
+    with open(f"{base}.extract.json", "w", encoding="utf-8") as fh:
+        json.dump(
+            published_extract_summary(
+                extract_report,
+                REPO_ROOT,
+                os.path.join(CELLS_DIR, extract_cell["gds"]),
+                netlist_out,
+            ),
+            fh,
+            indent=2,
+        )
         fh.write("\n")
-    with open(os.path.join(report_dir, f"{extract_cell['name']}.extract.spice"), "w", encoding="utf-8") as fh:
+    with open(netlist_out, "w", encoding="utf-8") as fh:
         fh.write(extract_netlist_text)
 
     for result in block_results or []:
         base = os.path.join(report_dir, result["name"])
+        netlist_out = f"{base}.extract.spice"
         with open(f"{base}.extract.json", "w", encoding="utf-8") as fh:
-            json.dump(result["report"], fh, indent=2)
+            json.dump(
+                published_extract_summary(
+                    result["report"],
+                    REPO_ROOT,
+                    os.path.join(CELLS_DIR, result["block"]["gds"]),
+                    netlist_out,
+                ),
+                fh,
+                indent=2,
+            )
             fh.write("\n")
-        with open(f"{base}.extract.spice", "w", encoding="utf-8") as fh:
+        with open(netlist_out, "w", encoding="utf-8") as fh:
             fh.write(result["netlist"])
 
-    for result in lvs_results:
-        base = os.path.join(report_dir, result["name"])
-        with open(f"{base}.lvs.json", "w", encoding="utf-8") as fh:
-            json.dump(result["report"], fh, indent=2)
-            fh.write("\n")
-        with open(f"{base}.lvs.txt", "w", encoding="utf-8") as fh:
-            fh.write(result["text"])
-
-    with open(os.path.join(report_dir, "toolchain.json"), "w", encoding="utf-8") as fh:
-        json.dump(toolchain, fh, indent=2)
-        fh.write("\n")
+    write_case_reports(report_dir, "lvs", lvs_results, toolchain)
 
     lines = [
         f"# LVS record {rec_id}",
@@ -650,14 +608,8 @@ def write_record(
             if overall_ok
             else "FAIL (at least one assertion did not match)"
         ),
-        "",
-        "## Toolchain",
-        "",
-        "| Component | Value |",
-        "|---|---|",
     ]
-    for key, value in toolchain.items():
-        lines.append(f"| `{key}` | `{value}` |")
+    lines += toolchain_section(toolchain)
 
     lines += [
         "",
@@ -788,15 +740,12 @@ def write_record(
         "`klt lvs` request document under `cells/` also states its own "
         "stand-alone command in its header comment.",
         "",
-        f"- **Timestamp** — {time.strftime('%Y-%m-%dT%H:%M:%S%z')}",
-        "- **Author** — Loom Builder agent (issue #51)",
+        timestamp_line(),
+        author_line(issue),
         "",
     ]
 
-    with open(record_path, "w", encoding="utf-8") as fh:
-        fh.write("\n".join(lines))
-
-    return record_path
+    return write_record_text(record_path, lines)
 
 
 def main() -> int:
@@ -822,6 +771,14 @@ def main() -> int:
         "(counts, devices[]/nets[], warnings[] prefixes) from a live run "
         "(deliberate toolchain-pin re-baseline only)",
     )
+    parser.add_argument(
+        "--verify-generators",
+        action="store_true",
+        help="regenerate each control cell into a temp dir and byte-compare "
+        "against the committed GDS (issue #821; needs the pip `klayout` "
+        "package but no `klt`, and writes nothing in the repo)",
+    )
+    add_issue_argument(parser)
     args = parser.parse_args()
 
     if args.regen_manifest:
@@ -829,37 +786,25 @@ def main() -> int:
 
     try:
         manifest = load_manifest(MANIFEST)
-        pin = toolchain_pin.load_toolchain_pin()
-        klt = find_klt()
-        check_klt_capabilities(klt, pin)
-        klt_version = subprocess.run(
-            [klt, "--version"], capture_output=True, text=True
-        ).stdout.strip()
+
+        if args.verify_generators:
+            return run_verify_generators(
+                [manifest["extract"], *manifest.get("block_extractions", [])],
+                CELLS_DIR,
+            )
+
+        klt, pin = require_klt()
+        version = klt_version(klt)
 
         if args.regen:
             print("regenerating proof cell:")
             regenerate(manifest, klt, find_klayout_python())
 
-        klayout_py = None
-        try:
-            klayout_py = find_klayout_python()
-        except ToolingError:
-            pass  # only needed for --regen; recorded as unknown otherwise
+        toolchain = (
+            None if args.check else toolchain_record(klt, pin, REPO_ROOT, version)
+        )
 
-        toolchain = {
-            "klt_version": klt_version or "unknown",
-            "klt_path": os.path.realpath(klt),
-            "klt_required_commands": pin.get("klt_required_commands", []),
-            "klayout_package": (
-                klayout_version(klayout_py) if klayout_py else "not installed"
-            ),
-            "python": platform.python_version(),
-            "platform": f"{platform.system()} {platform.machine()}",
-            "repo_git_sha": git(REPO_ROOT, "rev-parse", "HEAD") or "unknown",
-            "repo_dirty": bool(git(REPO_ROOT, "status", "--porcelain")),
-        }
-
-        print(f"deck: {manifest['deck']}   klt: {toolchain['klt_version']}")
+        print(f"deck: {manifest['deck']}   klt: {version}")
 
         extract_cell = manifest["extract"]
         gds_path = os.path.join(CELLS_DIR, extract_cell["gds"])
@@ -961,6 +906,7 @@ def main() -> int:
                 toolchain,
                 overall_ok,
                 block_results,
+                args.issue,
             )
             print(f"wrote {os.path.relpath(path, REPO_ROOT)}")
 

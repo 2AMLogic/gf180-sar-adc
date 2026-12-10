@@ -1,0 +1,763 @@
+{
+  "schema_version": 2,
+  "engine": "openroad",
+  "engine_version": "26Q4-1310-g98c6045c72",
+  "hdl_toplevel": "sar_ctrl_a",
+  "status": "ok",
+  "def_path": {
+    "path": "layout/adc-top/sar_ctrl/sar_ctrl.def",
+    "scope": "repo"
+  },
+  "verilog_path": null,
+  "geometry_source": "routed",
+  "wire_load_model": null,
+  "wire_load_mode": null,
+  "macros": [],
+  "clock_mode": "ideal",
+  "clock_targets": {
+    "clocks": [
+      {
+        "port": "clk",
+        "period_ns": 62.5
+      }
+    ],
+    "clock_groups": []
+  },
+  "clock_uncertainty": {
+    "applied": false
+  },
+  "spef_path": null,
+  "provenance": {
+    "klt_version": "0.9.0",
+    "klt_git_commit": "5dbbad05ff42265c92a6f3d2f20d1bbcd2957d49",
+    "klt_reinstall_spec": "klayout-tools==0.9.0",
+    "klayout_version": "0.30.13",
+    "pdk": {
+      "name": "gf180mcuD",
+      "source": "PDK_ROOT environment variable",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+    },
+    "deck": null,
+    "input": {
+      "content_hash": "sha256:7887ab644bcac4ebe81d544ca7831f64d0e510ee7e98fb0603bd5d9adb73c772",
+      "role": "layout"
+    }
+  },
+  "corners": [
+    {
+      "corner": "tt_025C_3v30",
+      "engine_log": {
+        "invocation_id": "82460ddf718d4acc8454bcc4907caf2d",
+        "script_name": "sta_sar_ctrl__tt_025C_3v30.tcl",
+        "script_path": {
+          "path": "design/sar-logic/flow/sar_ctrl/reports/.klt/sta/sta_sar_ctrl__tt_025C_3v30.tcl",
+          "scope": "repo"
+        },
+        "script_sha256": "449a01a3a97a1acafa73209a7d0b41050a08bd56ed1bb3075d55e727a5fcfed3",
+        "metrics_path": {
+          "path": "design/sar-logic/flow/sar_ctrl/reports/.klt/sta/sar_ctrl__tt_025C_3v30_metrics.json",
+          "scope": "repo"
+        },
+        "outcome": "exited",
+        "returncode": 0,
+        "directory": {
+          "path": "design/sar-logic/flow/sar_ctrl/reports/.klt/sta/openroad-logs/82460ddf718d4acc8454bcc4907caf2d",
+          "scope": "repo"
+        },
+        "stdout_path": {
+          "path": "design/sar-logic/flow/sar_ctrl/reports/.klt/sta/openroad-logs/82460ddf718d4acc8454bcc4907caf2d/stdout.log",
+          "scope": "repo"
+        },
+        "stderr_path": {
+          "path": "design/sar-logic/flow/sar_ctrl/reports/.klt/sta/openroad-logs/82460ddf718d4acc8454bcc4907caf2d/stderr.log",
+          "scope": "repo"
+        },
+        "metadata_path": {
+          "path": "design/sar-logic/flow/sar_ctrl/reports/.klt/sta/openroad-logs/82460ddf718d4acc8454bcc4907caf2d/invocation.json",
+          "scope": "repo"
+        },
+        "retention_errors": []
+      },
+      "worst_slack_ns": 59.4791,
+      "total_negative_slack_ns": 0,
+      "worst_hold_slack_ns": 1.14644,
+      "total_negative_hold_slack_ns": 0,
+      "fmax_mhz": 331.024,
+      "timing_status": "constrained",
+      "constraint_completeness": {
+        "status": "incomplete",
+        "unconstrained_endpoints": {
+          "status": "ok",
+          "count": 67,
+          "sample": [
+            "c0",
+            "c1",
+            "c2",
+            "c3",
+            "c4",
+            "c5",
+            "c6",
+            "c7",
+            "c8",
+            "c9",
+            "drdy",
+            "rel_n_128n",
+            "rel_n_128p",
+            "rel_n_16n",
+            "rel_n_16p",
+            "rel_n_1n",
+            "rel_n_1p",
+            "rel_n_256n",
+            "rel_n_256p",
+            "rel_n_2n"
+          ],
+          "truncated": true,
+          "reason": null
+        },
+        "unclocked_registers": {
+          "status": "ok",
+          "count": 0,
+          "sample": [],
+          "truncated": false,
+          "reason": null
+        },
+        "sample_limit": 20
+      },
+      "setup_violation_count": 0,
+      "hold_violation_count": 0,
+      "worst_setup_path": {
+        "status": "ok",
+        "check_type": "setup",
+        "engine_check_role": "setup",
+        "startpoint": "_244_/Q",
+        "endpoint": "_211_/D",
+        "slack_ns": 59.47907,
+        "consistent_with_aggregate": true,
+        "reason": null
+      },
+      "worst_hold_path": {
+        "status": "ok",
+        "check_type": "hold",
+        "engine_check_role": "hold",
+        "startpoint": "_233_/Q",
+        "endpoint": "_234_/D",
+        "slack_ns": 1.14644,
+        "consistent_with_aggregate": true,
+        "reason": null
+      },
+      "clock_skew_ns": 0.00498,
+      "estimated_power_mw": 0.2595,
+      "power_basis": {
+        "activity_source": "engine_default",
+        "activity": null,
+        "duty": null,
+        "parasitics": "estimate_only"
+      },
+      "spef_annotation": null,
+      "electrical_checks": {
+        "parasitics_source": "none",
+        "max_transition": {
+          "coverage": "checked",
+          "limit_source": "liberty",
+          "unit": "ns",
+          "violation_count": 0,
+          "net_count": 0,
+          "worst_excess": null,
+          "worst_pin": null
+        },
+        "max_capacitance": {
+          "coverage": "checked",
+          "limit_source": "liberty",
+          "unit": "pF",
+          "violation_count": 0,
+          "net_count": 0,
+          "worst_excess": null,
+          "worst_pin": null
+        }
+      },
+      "clock_propagation": null,
+      "sdf": null,
+      "deck": {
+        "name": "gf180mcu_fd_sc_mcu7t5v0__tt_025C_3v30",
+        "content_hash": "sha256:f9dee07cf158324934b0c59144d970a2e8313f43533ede6283ec3c136f82fe53",
+        "released": false,
+        "path": {
+          "path": "pdk/gf180mcuD/libs.ref/gf180mcu_fd_sc_mcu7t5v0/lib/gf180mcu_fd_sc_mcu7t5v0__tt_025C_3v30.lib",
+          "scope": "repo"
+        }
+      }
+    },
+    {
+      "corner": "ss_125C_3v00",
+      "engine_log": {
+        "invocation_id": "2c6b34c2c702403c858fa57b041e1cd9",
+        "script_name": "sta_sar_ctrl__ss_125C_3v00.tcl",
+        "script_path": {
+          "path": "design/sar-logic/flow/sar_ctrl/reports/.klt/sta/sta_sar_ctrl__ss_125C_3v00.tcl",
+          "scope": "repo"
+        },
+        "script_sha256": "cbf68c6d53b1ba50c903259c80bfb8a3ad14a27657bc5ea24d5e668cae0c4c4a",
+        "metrics_path": {
+          "path": "design/sar-logic/flow/sar_ctrl/reports/.klt/sta/sar_ctrl__ss_125C_3v00_metrics.json",
+          "scope": "repo"
+        },
+        "outcome": "exited",
+        "returncode": 0,
+        "directory": {
+          "path": "design/sar-logic/flow/sar_ctrl/reports/.klt/sta/openroad-logs/2c6b34c2c702403c858fa57b041e1cd9",
+          "scope": "repo"
+        },
+        "stdout_path": {
+          "path": "design/sar-logic/flow/sar_ctrl/reports/.klt/sta/openroad-logs/2c6b34c2c702403c858fa57b041e1cd9/stdout.log",
+          "scope": "repo"
+        },
+        "stderr_path": {
+          "path": "design/sar-logic/flow/sar_ctrl/reports/.klt/sta/openroad-logs/2c6b34c2c702403c858fa57b041e1cd9/stderr.log",
+          "scope": "repo"
+        },
+        "metadata_path": {
+          "path": "design/sar-logic/flow/sar_ctrl/reports/.klt/sta/openroad-logs/2c6b34c2c702403c858fa57b041e1cd9/invocation.json",
+          "scope": "repo"
+        },
+        "retention_errors": []
+      },
+      "worst_slack_ns": 56.365,
+      "total_negative_slack_ns": 0,
+      "worst_hold_slack_ns": 2.31948,
+      "total_negative_hold_slack_ns": 0,
+      "fmax_mhz": 162.999,
+      "timing_status": "constrained",
+      "constraint_completeness": {
+        "status": "incomplete",
+        "unconstrained_endpoints": {
+          "status": "ok",
+          "count": 67,
+          "sample": [
+            "c0",
+            "c1",
+            "c2",
+            "c3",
+            "c4",
+            "c5",
+            "c6",
+            "c7",
+            "c8",
+            "c9",
+            "drdy",
+            "rel_n_128n",
+            "rel_n_128p",
+            "rel_n_16n",
+            "rel_n_16p",
+            "rel_n_1n",
+            "rel_n_1p",
+            "rel_n_256n",
+            "rel_n_256p",
+            "rel_n_2n"
+          ],
+          "truncated": true,
+          "reason": null
+        },
+        "unclocked_registers": {
+          "status": "ok",
+          "count": 0,
+          "sample": [],
+          "truncated": false,
+          "reason": null
+        },
+        "sample_limit": 20
+      },
+      "setup_violation_count": 0,
+      "hold_violation_count": 0,
+      "worst_setup_path": {
+        "status": "ok",
+        "check_type": "setup",
+        "engine_check_role": "setup",
+        "startpoint": "_244_/Q",
+        "endpoint": "_211_/D",
+        "slack_ns": 56.36499,
+        "consistent_with_aggregate": true,
+        "reason": null
+      },
+      "worst_hold_path": {
+        "status": "ok",
+        "check_type": "hold",
+        "engine_check_role": "hold",
+        "startpoint": "_233_/Q",
+        "endpoint": "_234_/D",
+        "slack_ns": 2.31948,
+        "consistent_with_aggregate": true,
+        "reason": null
+      },
+      "clock_skew_ns": 0.00967,
+      "estimated_power_mw": 0.2202,
+      "power_basis": {
+        "activity_source": "engine_default",
+        "activity": null,
+        "duty": null,
+        "parasitics": "estimate_only"
+      },
+      "spef_annotation": null,
+      "electrical_checks": {
+        "parasitics_source": "none",
+        "max_transition": {
+          "coverage": "checked",
+          "limit_source": "liberty",
+          "unit": "ns",
+          "violation_count": 0,
+          "net_count": 0,
+          "worst_excess": null,
+          "worst_pin": null
+        },
+        "max_capacitance": {
+          "coverage": "checked",
+          "limit_source": "liberty",
+          "unit": "pF",
+          "violation_count": 0,
+          "net_count": 0,
+          "worst_excess": null,
+          "worst_pin": null
+        }
+      },
+      "clock_propagation": null,
+      "sdf": null,
+      "deck": {
+        "name": "gf180mcu_fd_sc_mcu7t5v0__ss_125C_3v00",
+        "content_hash": "sha256:5d2f37ba6f43e33aeba26dc1da55c96394a862eeec4148043f1d48bdf65ccea6",
+        "released": false,
+        "path": {
+          "path": "pdk/gf180mcuD/libs.ref/gf180mcu_fd_sc_mcu7t5v0/lib/gf180mcu_fd_sc_mcu7t5v0__ss_125C_3v00.lib",
+          "scope": "repo"
+        }
+      }
+    },
+    {
+      "corner": "ff_n40C_3v60",
+      "engine_log": {
+        "invocation_id": "c3d3f49c33bf43a38d76f2639a0873c6",
+        "script_name": "sta_sar_ctrl__ff_n40C_3v60.tcl",
+        "script_path": {
+          "path": "design/sar-logic/flow/sar_ctrl/reports/.klt/sta/sta_sar_ctrl__ff_n40C_3v60.tcl",
+          "scope": "repo"
+        },
+        "script_sha256": "b5cb1fb9ec4caa2a3c5b0fe0af2979aa1a59459dc4138731344e6af41ac88ef5",
+        "metrics_path": {
+          "path": "design/sar-logic/flow/sar_ctrl/reports/.klt/sta/sar_ctrl__ff_n40C_3v60_metrics.json",
+          "scope": "repo"
+        },
+        "outcome": "exited",
+        "returncode": 0,
+        "directory": {
+          "path": "design/sar-logic/flow/sar_ctrl/reports/.klt/sta/openroad-logs/c3d3f49c33bf43a38d76f2639a0873c6",
+          "scope": "repo"
+        },
+        "stdout_path": {
+          "path": "design/sar-logic/flow/sar_ctrl/reports/.klt/sta/openroad-logs/c3d3f49c33bf43a38d76f2639a0873c6/stdout.log",
+          "scope": "repo"
+        },
+        "stderr_path": {
+          "path": "design/sar-logic/flow/sar_ctrl/reports/.klt/sta/openroad-logs/c3d3f49c33bf43a38d76f2639a0873c6/stderr.log",
+          "scope": "repo"
+        },
+        "metadata_path": {
+          "path": "design/sar-logic/flow/sar_ctrl/reports/.klt/sta/openroad-logs/c3d3f49c33bf43a38d76f2639a0873c6/invocation.json",
+          "scope": "repo"
+        },
+        "retention_errors": []
+      },
+      "worst_slack_ns": 60.7878,
+      "total_negative_slack_ns": 0,
+      "worst_hold_slack_ns": 0.65121,
+      "total_negative_hold_slack_ns": 0,
+      "fmax_mhz": 584.029,
+      "timing_status": "constrained",
+      "constraint_completeness": {
+        "status": "incomplete",
+        "unconstrained_endpoints": {
+          "status": "ok",
+          "count": 67,
+          "sample": [
+            "c0",
+            "c1",
+            "c2",
+            "c3",
+            "c4",
+            "c5",
+            "c6",
+            "c7",
+            "c8",
+            "c9",
+            "drdy",
+            "rel_n_128n",
+            "rel_n_128p",
+            "rel_n_16n",
+            "rel_n_16p",
+            "rel_n_1n",
+            "rel_n_1p",
+            "rel_n_256n",
+            "rel_n_256p",
+            "rel_n_2n"
+          ],
+          "truncated": true,
+          "reason": null
+        },
+        "unclocked_registers": {
+          "status": "ok",
+          "count": 0,
+          "sample": [],
+          "truncated": false,
+          "reason": null
+        },
+        "sample_limit": 20
+      },
+      "setup_violation_count": 0,
+      "hold_violation_count": 0,
+      "worst_setup_path": {
+        "status": "ok",
+        "check_type": "setup",
+        "engine_check_role": "setup",
+        "startpoint": "_244_/Q",
+        "endpoint": "_211_/D",
+        "slack_ns": 60.78776,
+        "consistent_with_aggregate": true,
+        "reason": null
+      },
+      "worst_hold_path": {
+        "status": "ok",
+        "check_type": "hold",
+        "engine_check_role": "hold",
+        "startpoint": "_233_/Q",
+        "endpoint": "_234_/D",
+        "slack_ns": 0.65121,
+        "consistent_with_aggregate": true,
+        "reason": null
+      },
+      "clock_skew_ns": 0.00302,
+      "estimated_power_mw": 0.3073,
+      "power_basis": {
+        "activity_source": "engine_default",
+        "activity": null,
+        "duty": null,
+        "parasitics": "estimate_only"
+      },
+      "spef_annotation": null,
+      "electrical_checks": {
+        "parasitics_source": "none",
+        "max_transition": {
+          "coverage": "checked",
+          "limit_source": "liberty",
+          "unit": "ns",
+          "violation_count": 0,
+          "net_count": 0,
+          "worst_excess": null,
+          "worst_pin": null
+        },
+        "max_capacitance": {
+          "coverage": "checked",
+          "limit_source": "liberty",
+          "unit": "pF",
+          "violation_count": 0,
+          "net_count": 0,
+          "worst_excess": null,
+          "worst_pin": null
+        }
+      },
+      "clock_propagation": null,
+      "sdf": null,
+      "deck": {
+        "name": "gf180mcu_fd_sc_mcu7t5v0__ff_n40C_3v60",
+        "content_hash": "sha256:a222740b574d0699c8a416400bd9746ecb8556bc87a515ab7fb80f911e2cd74b",
+        "released": false,
+        "path": {
+          "path": "pdk/gf180mcuD/libs.ref/gf180mcu_fd_sc_mcu7t5v0/lib/gf180mcu_fd_sc_mcu7t5v0__ff_n40C_3v60.lib",
+          "scope": "repo"
+        }
+      }
+    },
+    {
+      "corner": "ss_n40C_3v00",
+      "engine_log": {
+        "invocation_id": "f7e73623e7944fde92548a97d196fe21",
+        "script_name": "sta_sar_ctrl__ss_n40C_3v00.tcl",
+        "script_path": {
+          "path": "design/sar-logic/flow/sar_ctrl/reports/.klt/sta/sta_sar_ctrl__ss_n40C_3v00.tcl",
+          "scope": "repo"
+        },
+        "script_sha256": "e298404e414149ebb47b036b84f74012974bf169f1d6f11e7f48731241bb5034",
+        "metrics_path": {
+          "path": "design/sar-logic/flow/sar_ctrl/reports/.klt/sta/sar_ctrl__ss_n40C_3v00_metrics.json",
+          "scope": "repo"
+        },
+        "outcome": "exited",
+        "returncode": 0,
+        "directory": {
+          "path": "design/sar-logic/flow/sar_ctrl/reports/.klt/sta/openroad-logs/f7e73623e7944fde92548a97d196fe21",
+          "scope": "repo"
+        },
+        "stdout_path": {
+          "path": "design/sar-logic/flow/sar_ctrl/reports/.klt/sta/openroad-logs/f7e73623e7944fde92548a97d196fe21/stdout.log",
+          "scope": "repo"
+        },
+        "stderr_path": {
+          "path": "design/sar-logic/flow/sar_ctrl/reports/.klt/sta/openroad-logs/f7e73623e7944fde92548a97d196fe21/stderr.log",
+          "scope": "repo"
+        },
+        "metadata_path": {
+          "path": "design/sar-logic/flow/sar_ctrl/reports/.klt/sta/openroad-logs/f7e73623e7944fde92548a97d196fe21/invocation.json",
+          "scope": "repo"
+        },
+        "retention_errors": []
+      },
+      "worst_slack_ns": 58.1701,
+      "total_negative_slack_ns": 0,
+      "worst_hold_slack_ns": 1.63106,
+      "total_negative_hold_slack_ns": 0,
+      "fmax_mhz": 230.952,
+      "timing_status": "constrained",
+      "constraint_completeness": {
+        "status": "incomplete",
+        "unconstrained_endpoints": {
+          "status": "ok",
+          "count": 67,
+          "sample": [
+            "c0",
+            "c1",
+            "c2",
+            "c3",
+            "c4",
+            "c5",
+            "c6",
+            "c7",
+            "c8",
+            "c9",
+            "drdy",
+            "rel_n_128n",
+            "rel_n_128p",
+            "rel_n_16n",
+            "rel_n_16p",
+            "rel_n_1n",
+            "rel_n_1p",
+            "rel_n_256n",
+            "rel_n_256p",
+            "rel_n_2n"
+          ],
+          "truncated": true,
+          "reason": null
+        },
+        "unclocked_registers": {
+          "status": "ok",
+          "count": 0,
+          "sample": [],
+          "truncated": false,
+          "reason": null
+        },
+        "sample_limit": 20
+      },
+      "setup_violation_count": 0,
+      "hold_violation_count": 0,
+      "worst_setup_path": {
+        "status": "ok",
+        "check_type": "setup",
+        "engine_check_role": "setup",
+        "startpoint": "_244_/Q",
+        "endpoint": "_211_/D",
+        "slack_ns": 58.17009,
+        "consistent_with_aggregate": true,
+        "reason": null
+      },
+      "worst_hold_path": {
+        "status": "ok",
+        "check_type": "hold",
+        "engine_check_role": "hold",
+        "startpoint": "_233_/Q",
+        "endpoint": "_234_/D",
+        "slack_ns": 1.63106,
+        "consistent_with_aggregate": true,
+        "reason": null
+      },
+      "clock_skew_ns": 0.0066,
+      "estimated_power_mw": 0.2114,
+      "power_basis": {
+        "activity_source": "engine_default",
+        "activity": null,
+        "duty": null,
+        "parasitics": "estimate_only"
+      },
+      "spef_annotation": null,
+      "electrical_checks": {
+        "parasitics_source": "none",
+        "max_transition": {
+          "coverage": "checked",
+          "limit_source": "liberty",
+          "unit": "ns",
+          "violation_count": 0,
+          "net_count": 0,
+          "worst_excess": null,
+          "worst_pin": null
+        },
+        "max_capacitance": {
+          "coverage": "checked",
+          "limit_source": "liberty",
+          "unit": "pF",
+          "violation_count": 0,
+          "net_count": 0,
+          "worst_excess": null,
+          "worst_pin": null
+        }
+      },
+      "clock_propagation": null,
+      "sdf": null,
+      "deck": {
+        "name": "gf180mcu_fd_sc_mcu7t5v0__ss_n40C_3v00",
+        "content_hash": "sha256:08847da4bb78d75ba004e79bb1540dd43fa8d4ed694b84ed5c182d0809520a93",
+        "released": false,
+        "path": {
+          "path": "pdk/gf180mcuD/libs.ref/gf180mcu_fd_sc_mcu7t5v0/lib/gf180mcu_fd_sc_mcu7t5v0__ss_n40C_3v00.lib",
+          "scope": "repo"
+        }
+      }
+    },
+    {
+      "corner": "ff_125C_3v60",
+      "engine_log": {
+        "invocation_id": "1735160da75842f2a2ba1e543dfee1de",
+        "script_name": "sta_sar_ctrl__ff_125C_3v60.tcl",
+        "script_path": {
+          "path": "design/sar-logic/flow/sar_ctrl/reports/.klt/sta/sta_sar_ctrl__ff_125C_3v60.tcl",
+          "scope": "repo"
+        },
+        "script_sha256": "4e4da2cbf8c37acd3499777269a9860f38aa281e9fa71673e66f0f1785e54770",
+        "metrics_path": {
+          "path": "design/sar-logic/flow/sar_ctrl/reports/.klt/sta/sar_ctrl__ff_125C_3v60_metrics.json",
+          "scope": "repo"
+        },
+        "outcome": "exited",
+        "returncode": 0,
+        "directory": {
+          "path": "design/sar-logic/flow/sar_ctrl/reports/.klt/sta/openroad-logs/1735160da75842f2a2ba1e543dfee1de",
+          "scope": "repo"
+        },
+        "stdout_path": {
+          "path": "design/sar-logic/flow/sar_ctrl/reports/.klt/sta/openroad-logs/1735160da75842f2a2ba1e543dfee1de/stdout.log",
+          "scope": "repo"
+        },
+        "stderr_path": {
+          "path": "design/sar-logic/flow/sar_ctrl/reports/.klt/sta/openroad-logs/1735160da75842f2a2ba1e543dfee1de/stderr.log",
+          "scope": "repo"
+        },
+        "metadata_path": {
+          "path": "design/sar-logic/flow/sar_ctrl/reports/.klt/sta/openroad-logs/1735160da75842f2a2ba1e543dfee1de/invocation.json",
+          "scope": "repo"
+        },
+        "retention_errors": []
+      },
+      "worst_slack_ns": 60.0932,
+      "total_negative_slack_ns": 0,
+      "worst_hold_slack_ns": 0.90959,
+      "total_negative_hold_slack_ns": 0,
+      "fmax_mhz": 415.489,
+      "timing_status": "constrained",
+      "constraint_completeness": {
+        "status": "incomplete",
+        "unconstrained_endpoints": {
+          "status": "ok",
+          "count": 67,
+          "sample": [
+            "c0",
+            "c1",
+            "c2",
+            "c3",
+            "c4",
+            "c5",
+            "c6",
+            "c7",
+            "c8",
+            "c9",
+            "drdy",
+            "rel_n_128n",
+            "rel_n_128p",
+            "rel_n_16n",
+            "rel_n_16p",
+            "rel_n_1n",
+            "rel_n_1p",
+            "rel_n_256n",
+            "rel_n_256p",
+            "rel_n_2n"
+          ],
+          "truncated": true,
+          "reason": null
+        },
+        "unclocked_registers": {
+          "status": "ok",
+          "count": 0,
+          "sample": [],
+          "truncated": false,
+          "reason": null
+        },
+        "sample_limit": 20
+      },
+      "setup_violation_count": 0,
+      "hold_violation_count": 0,
+      "worst_setup_path": {
+        "status": "ok",
+        "check_type": "setup",
+        "engine_check_role": "setup",
+        "startpoint": "_244_/Q",
+        "endpoint": "_211_/D",
+        "slack_ns": 60.0932,
+        "consistent_with_aggregate": true,
+        "reason": null
+      },
+      "worst_hold_path": {
+        "status": "ok",
+        "check_type": "hold",
+        "engine_check_role": "hold",
+        "startpoint": "_233_/Q",
+        "endpoint": "_234_/D",
+        "slack_ns": 0.90959,
+        "consistent_with_aggregate": true,
+        "reason": null
+      },
+      "clock_skew_ns": 0.00412,
+      "estimated_power_mw": 0.3218,
+      "power_basis": {
+        "activity_source": "engine_default",
+        "activity": null,
+        "duty": null,
+        "parasitics": "estimate_only"
+      },
+      "spef_annotation": null,
+      "electrical_checks": {
+        "parasitics_source": "none",
+        "max_transition": {
+          "coverage": "checked",
+          "limit_source": "liberty",
+          "unit": "ns",
+          "violation_count": 0,
+          "net_count": 0,
+          "worst_excess": null,
+          "worst_pin": null
+        },
+        "max_capacitance": {
+          "coverage": "checked",
+          "limit_source": "liberty",
+          "unit": "pF",
+          "violation_count": 0,
+          "net_count": 0,
+          "worst_excess": null,
+          "worst_pin": null
+        }
+      },
+      "clock_propagation": null,
+      "sdf": null,
+      "deck": {
+        "name": "gf180mcu_fd_sc_mcu7t5v0__ff_125C_3v60",
+        "content_hash": "sha256:f7d93ac4452c3388e27e8f88149c4f6a4ed1aaed344e93cec095914d374ed945",
+        "released": false,
+        "path": {
+          "path": "pdk/gf180mcuD/libs.ref/gf180mcu_fd_sc_mcu7t5v0/lib/gf180mcu_fd_sc_mcu7t5v0__ff_125C_3v60.lib",
+          "scope": "repo"
+        }
+      }
+    }
+  ]
+}

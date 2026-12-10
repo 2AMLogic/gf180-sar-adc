@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -129,7 +130,29 @@ class Testbench:
     #: request vocabulary. The local runner ignores it; the batch export uses
     #: it in place of `analyses` (harness/batch.py `check_exportable`).
     klt_sim: dict | None = None
+    #: sha256 attesting the reviewed pair of the local `analyses`/`measure`
+    #: cards and the `klt_sim` block (issue #948). Required by the batch
+    #: export whenever `klt_sim` is present: the block duplicates the local
+    #: deck in `klt sim`'s vocabulary, and this pin is what makes an edit to
+    #: either side alone loud instead of silent. Computed by
+    #: `harness.batch.klt_sim_pin_digest`; without a `klt_sim` block it is
+    #: carried but ignored.
+    klt_sim_pin: str | None = None
+    #: Run the grid through `klt sim`'s deck transport (`decks[]`) instead of
+    #: exporting it as a corner request: every PVT point's deck is the one
+    #: `runner.compose_deck` renders for the local runner, run verbatim off
+    #: host. For a manifest whose `analyses` the corner engine cannot express
+    #: faithfully -- a `setseed` loop, an `alterparam` + `reset` between
+    #: analyses, a `.param` the harness rebinds per point (harness/batch.py
+    #: "Deck transport"). The local runner ignores it. Mutually exclusive
+    #: with `klt_sim`.
+    klt_decks: bool = False
     evidence: evidence_mod.Extensions = field(default_factory=evidence_mod.Extensions)
+
+    @property
+    def analysis_lines(self) -> tuple[str, ...]:
+        """Physical control lines in deck order. The klt_sim pin hashes the original entries."""
+        return tuple(line for entry in self.analyses for line in entry.splitlines())
 
     @property
     def experiment(self) -> str:
@@ -182,6 +205,31 @@ def _klt_sim(manifest: dict, path: Path) -> dict | None:
     if not isinstance(spec["measurements"], list):
         raise ValueError(f"{path}: klt_sim.measurements must be a list")
     return spec
+
+
+def _klt_sim_pin(manifest: dict, path: Path) -> str | None:
+    pin = manifest.get("klt_sim_pin")
+    if pin is None:
+        return None
+    if not isinstance(pin, str) or not re.fullmatch(r"[0-9a-f]{64}", pin):
+        raise ValueError(
+            f"{path}: 'klt_sim_pin' must be a 64-character lowercase hex sha256 "
+            "digest as printed by the klt_sim pin refusal in harness/batch.py "
+            f"(got {pin!r})"
+        )
+    return pin
+
+
+def _klt_decks(manifest: dict, path: Path, klt_sim: dict | None) -> bool:
+    value = manifest.get("klt_decks", False)
+    if not isinstance(value, bool):
+        raise ValueError(f"{path}: 'klt_decks' must be true or false (got {value!r})")
+    if value and klt_sim is not None:
+        raise ValueError(
+            f"{path}: 'klt_decks' and 'klt_sim' each choose a different `klt sim` route "
+            "for the batch backend (verbatim decks against a corner request); declare one"
+        )
+    return value
 
 
 def _require(manifest: dict, key: str, path: Path):
@@ -273,6 +321,7 @@ def load(directory: str | Path) -> Testbench:
             f"{manifest_path}: {PROVENANCE_RULE}; got {netlist_provenance!r}"
         )
 
+    klt_sim = _klt_sim(manifest, manifest_path)
     tb = Testbench(
         directory=directory,
         name=manifest.get("name", directory.parent.name),
@@ -291,7 +340,9 @@ def load(directory: str | Path) -> Testbench:
         params={k: v for k, v in manifest.get("params", {}).items()},
         checks=checks,
         options=tuple(manifest.get("options", ())),
-        klt_sim=_klt_sim(manifest, manifest_path),
+        klt_sim=klt_sim,
+        klt_sim_pin=_klt_sim_pin(manifest, manifest_path),
+        klt_decks=_klt_decks(manifest, manifest_path, klt_sim),
         evidence=extensions,
     )
     validate_netlist(tb)

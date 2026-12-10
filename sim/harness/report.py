@@ -22,27 +22,37 @@ only asserts that a measurement moved *somewhere* across the grid -- it
 passes happily when the temperature axis moves and the process axis is stuck
 on typical, which is precisely the silent failure this repo cannot afford.
 Per-axis sensitivity pins each of process / temperature / supply separately.
+
+A record is public and permanent, so it identifies the environment and never
+the author or the machine (#1252, ``sim/README.md`` "Environment
+provenance"): the host is a pseudonymous id from ``klt env-provenance``, the
+author slot names the entry point, and a PDK is known by variant, revision
+and installer bundle -- never by where it is installed. The writers outside
+the harness render from the same block through :func:`klt_env_provenance`,
+:func:`host_id_text`, :func:`pdk_location_text` and :func:`provenance_line`
+(#1255).
 """
 
 from __future__ import annotations
 
 import datetime as _dt
-import getpass
-import platform
-import socket
+import json
+import shlex
+import shutil
 import subprocess
 import sys
 from collections import defaultdict
 from pathlib import Path
 
 from . import HARNESS_VERSION, UPSTREAM_PATTERN
+from . import batch as batch_mod
 from .corners import (
     DEFAULT_SUPPLY_TOLERANCE,
     DEFAULT_TEMPERATURES_C,
     PvtPoint,
 )
 from .evidence import Extensions
-from .pdk import Pdk
+from .pdk import STORE_MARKER, Pdk, discovery_method, marker_place
 from .runner import PointResult
 from .testbench import AXES, Testbench
 
@@ -51,6 +61,21 @@ TESTBENCH_DIR = "testbench"
 SNAPSHOT_DIR = "netlist-snapshots"
 CORNERS_DIR = "corners"
 RECORDS_DIR = "records"
+
+#: What the **Timestamp / author** field names as the record's author: the
+#: entry point that wrote it. Never the OS login of the account that ran it
+#: (#1252) -- the commit that adds the record carries authorship once.
+RECORD_AUTHOR = "sim/run_corners.py"
+
+#: The ``klt`` verb a record's public environment provenance comes from
+#: (klayout-tools ``docs/cli/env-provenance.md``): a pseudonymous host id,
+#: the OS, the tool versions, and every path normalised to ``{path, scope}``
+#: so an external one is ``null``. It refuses to emit a payload carrying a
+#: local identifier, which is what makes the hygiene rule a mechanism.
+ENV_PROVENANCE_VERB = ("env-provenance", "emit", "--format", "json")
+
+#: Bounds a hung ``klt env-provenance emit``; the verb takes well under a second.
+ENV_PROVENANCE_TIMEOUT_S = 60
 
 #: Minimum number of distinct process corners for the matrix to count as
 #: "full" without a written justification.
@@ -89,6 +114,68 @@ def git_provenance(repo_root: Path) -> dict:
         "branch": _git("rev-parse", "--abbrev-ref", "HEAD", cwd=repo_root) or "unknown",
         "dirty": dirty,
     }
+
+
+def _is_env_provenance(payload) -> bool:
+    return (
+        isinstance(payload, dict)
+        and isinstance(payload.get("host_id"), str)
+        and isinstance(payload.get("os"), dict)
+        and isinstance(payload.get("paths"), dict)
+    )
+
+
+def klt_env_provenance(
+    klt_cmd: str = batch_mod.KLT,
+    repo_root: Path | None = None,
+    paths: dict[str, Path] | None = None,
+    run=subprocess.run,
+    which=shutil.which,
+) -> tuple[dict | None, str]:
+    """The public environment block for a record, from ``klt env-provenance emit``.
+
+    This is the one source of a record's host identity (#1252). The harness
+    reads no hostname, login or home directory itself; it asks ``klt`` for
+    the block it is documented to emit -- a pseudonymous ``host-<8hex>``, the
+    OS, the ``klt`` / klayout / python versions and, per ``paths`` entry, a
+    ``{path, scope}`` with an external path as ``null``. ``paths`` maps a
+    label to a path the record should locate (``{"pdk": pdk.path}``); the
+    repo root is ``repo_root``, the one the record's git provenance uses.
+
+    ``klt_cmd`` is ``--klt-cmd`` and may be several words. Returns
+    ``(payload, "")``, or ``(None, reason)`` when the block could not be
+    collected: no ``klt`` on PATH, a ``klt`` without the verb, a refusal, a
+    hang, or output that is not the block. The caller records the reason; it
+    never falls back to the local identifiers -- the failure mode is losing
+    the host id, never leaking the host.
+    """
+    verb = "`klt env-provenance emit`"
+    argv = shlex.split(klt_cmd)
+    if not argv or not which(argv[0]):
+        return None, "`klt` is not on PATH"
+    cmd = [*argv, *ENV_PROVENANCE_VERB]
+    for label, path in (paths or {}).items():
+        cmd += ["--path", f"{label}={path}"]
+    try:
+        proc = run(
+            cmd,
+            cwd=None if repo_root is None else str(repo_root),
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=ENV_PROVENANCE_TIMEOUT_S,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        return None, f"{verb} did not run ({type(exc).__name__})"
+    if proc.returncode != 0:
+        return None, f"{verb} exited {proc.returncode}"
+    try:
+        payload = json.loads(proc.stdout)
+    except ValueError:
+        payload = None
+    if not _is_env_provenance(payload):
+        return None, f"{verb} printed no environment-provenance object"
+    return payload, ""
 
 
 def format_record_id(short_sha: str, when: _dt.datetime) -> str:
@@ -344,6 +431,10 @@ def environment(
     repo_root: Path,
     git: dict | None = None,
     toolchain: dict | None = None,
+    ngspice_banner: str = "",
+    installer_tools: dict | None = None,
+    env_provenance: dict | None = None,
+    env_provenance_error: str = "",
 ) -> dict:
     """Reproducibility provenance for the record.
 
@@ -355,23 +446,228 @@ def environment(
     that produced this record satisfied the repo's pins. Recording only what
     was *found* would leave a reader unable to tell a pinned run from a
     deliberately-drifted one.
+
+    ``installer_tools`` is :func:`harness.pdk.installer_tools`, collected by
+    the caller on the host that composed the decks; ``None`` when it was not
+    collected, which is not the same as "nothing is on PATH".
+
+    ``env_provenance`` is :func:`klt_env_provenance`'s payload, likewise
+    collected by the caller on that host, with ``env_provenance_error`` the
+    reason when it is ``None``. It is the only host identity a record
+    carries (#1252): nothing here reads the hostname, the login or the
+    platform string, and :meth:`Pdk.provenance` carries no path.
     """
-    try:
-        user = getpass.getuser()
-    except Exception:  # pragma: no cover - unusual environments
-        user = "unknown"
     return {
         "harness_version": HARNESS_VERSION,
         "harness_upstream": UPSTREAM_PATTERN,
         "ngspice": ngspice,
+        # Full `ngspice --version` output of the process that launched the run;
+        # "" when not collected (batch route, or a failed version command).
+        "ngspice_banner": ngspice_banner,
         "python": sys.version.split()[0],
-        "platform": platform.platform(),
-        "host": socket.gethostname(),
-        "user": user,
         "pdk": pdk.provenance(),
+        "installer_tools": installer_tools,
+        "env_provenance": env_provenance,
+        "env_provenance_error": env_provenance_error,
         "git": git if git is not None else git_provenance(repo_root),
         "toolchain": toolchain or {},
     }
+
+
+def front_end_mode(results: list[PointResult]) -> dict:
+    """What the points' own output says about ngspice's front-end mode.
+
+    Observed, never assumed: a point with no note (timeout, batch point with no
+    log, or a log lacking the line) contributes nothing, and a missing note is
+    never read as "no compatibility mode". ``status`` is ``uniform`` (one note
+    across every observed point), ``inconsistent`` (more than one), or
+    ``unavailable`` (none observed). ``notes`` maps each note to the corner ids
+    that printed it. The init file that supplied the mode is not identified.
+    """
+    notes: dict[str, list[str]] = {}
+    for r in results:
+        note = getattr(r, "compat_note", "")
+        if note:
+            notes.setdefault(note, []).append(r.point.corner_id)
+    unobserved = sum(1 for r in results if not getattr(r, "compat_note", ""))
+    status = "unavailable" if not notes else ("uniform" if len(notes) == 1 else "inconsistent")
+    return {"status": status, "notes": notes, "points_without_note": unobserved}
+
+
+def _front_end_mode_lines(env: dict) -> list[str]:
+    fem = env.get("front_end_mode")
+    if not fem:  # older record, or built before this field existed
+        return ["- ngspice front-end mode: not recorded (record predates this field)"]
+    notes = fem.get("notes") or {}
+    missing = fem.get("points_without_note", 0)
+    if fem.get("status") == "unavailable":
+        return [
+            "- ngspice front-end mode: **unavailable** — no point's output carried a "
+            "compatibility note (timeout, batch point without a log, or note absent); "
+            "this is not evidence of \"no compatibility mode\""
+        ]
+    lines = []
+    if fem.get("status") == "uniform":
+        ((note, corners),) = notes.items()
+        lines.append(
+            f"- ngspice front-end mode (observed in point output): `{note}` "
+            f"({len(corners)} point(s); first: `{corners[0]}`)"
+        )
+    else:
+        lines.append("- ngspice front-end mode: **inconsistent across points**:")
+        for note, corners in notes.items():
+            lines.append(f"  - `{note}`: {', '.join(f'`{c}`' for c in corners)}")
+    if missing:
+        lines.append(f"  - {missing} point(s) printed no note (not counted above)")
+    lines.append("  - the init file (spinit / .spiceinit) supplying it is not identified")
+    return lines
+
+
+def path_text(entry) -> str:
+    """One ``{path, scope}`` entry of ``klt env-provenance`` as a record spells it.
+
+    The same three outcomes as klt's own text rendering: the repo-relative
+    path; ``<outside repo>`` (an external path is ``null`` in the payload, so
+    the absolute path does not exist to be printed); ``<unresolved>``.
+    """
+    if not isinstance(entry, dict):
+        return "<unresolved>"
+    if entry.get("scope") == "repo" and entry.get("path") is not None:
+        return str(entry["path"])
+    if entry.get("scope") == "external":
+        return "<outside repo>"
+    return "<unresolved>"
+
+
+def os_text(prov: dict) -> str:
+    """The block's ``os`` as a record spells it: ``Linux x86_64, release …``."""
+    os_block = prov.get("os") or {}
+    parts = [str(os_block[key]) for key in ("system", "machine") if os_block.get(key) is not None]
+    text = " ".join(parts) or "unknown OS"
+    if os_block.get("release") is not None:
+        text += f", release {os_block['release']}"
+    return text
+
+
+def host_id_text(prov: dict | None, error: str = "") -> str:
+    """The ``host id`` value: the klt block's, or why there is none.
+
+    ``prov`` is :func:`klt_env_provenance`'s payload and ``error`` the reason
+    it is ``None``. The record writers outside the harness render their host
+    from these same two arguments (#1255), so one wording serves every record.
+    """
+    if prov:
+        return f"`{prov['host_id']}` ({os_text(prov)})"
+    return f"not collected ({error})" if error else "not collected"
+
+
+def pdk_location_text(prov: dict | None, error: str = "") -> str:
+    """Where the PDK install sits, per the klt block -- never its path."""
+    if not prov:
+        return f"not collected ({error})" if error else "not collected"
+    return f"`{path_text((prov.get('paths') or {}).get('pdk'))}`"
+
+
+def provenance_line(prov: dict) -> str:
+    """The ``Environment provenance`` line: the block's schema and the tool
+    versions it carries."""
+    return (
+        "- Environment provenance: `klt env-provenance` schema "
+        f"{prov.get('schema_version', 'unknown')} — python "
+        f"{prov.get('python_version', 'unknown')}, klt "
+        f"`{prov.get('klt_version', 'unknown')}` "
+        f"(klayout {prov.get('klayout_version') or 'unknown'})"
+    )
+
+
+def _host_id_text(env: dict) -> str:
+    """The ``host id`` value of a harness record's Environment section."""
+    if "env_provenance" not in env:
+        return "not recorded (record predates this field)"
+    return host_id_text(env.get("env_provenance"), env.get("env_provenance_error") or "")
+
+
+def _pdk_location_text(env: dict) -> str:
+    prov = env.get("env_provenance")
+    if not prov:
+        return "not collected" if "env_provenance" in env else "not recorded"
+    return pdk_location_text(prov)
+
+
+def _launcher_lines(env: dict) -> list[str]:
+    """Who ran the harness: a pseudonymous host id, never a hostname (#1252).
+
+    The id and the OS come from ``klt env-provenance emit`` on the host that
+    ran the harness, which for a batch run is the *launcher* -- the line
+    under it says so, because the points ran on a worker whose identity klt
+    does not report here. Nothing is collected locally.
+    """
+    execution = env.get("execution")
+    label = "launcher host id" if execution else "host id"
+    lines = [f"- {label}: {_host_id_text(env)}"]
+    if execution:
+        lines.append(
+            "  - the above describes the launching host, not the batch worker; "
+            "the worker's host id is unavailable unless listed under 'Executed via'"
+        )
+    prov = env.get("env_provenance")
+    if prov:
+        lines.append(provenance_line(prov))
+    banner = env.get("ngspice_banner") or ""
+    if not execution:
+        if banner:
+            safe = banner.replace("```", "` ` `")
+            lines += ["- ngspice `--version` output (verbatim):", "", "  ```text"]
+            lines += [f"  {ln}" if ln else "" for ln in safe.splitlines()]
+            lines += ["  ```", ""]
+        else:
+            lines.append("- ngspice `--version` full output: unavailable")
+    return lines
+
+
+def _installer_lines(pdk: dict, env: dict) -> list[str]:
+    installer = pdk.get("installer")
+    if not installer:
+        return ["- PDK installer: not recorded (record predates this field)"]
+    lines: list[str] = []
+    if installer.get("kind") == "pdk-store":
+        # A record built before #1252 carries the marker's absolute path in
+        # `marker`; it is left out, never printed. Today the value is the
+        # marker's place relative to the variant directory.
+        place = marker_place(str(installer.get("marker")))
+        marker = f"store marker `{STORE_MARKER}`" + (f" {place}" if place else "")
+        lines.append(
+            "- PDK installer: PDK store "
+            f"(via `{installer.get('via')}`), bundle sha256 `{installer.get('bundle_sha256')}`, "
+            f"synced `{installer.get('synced')}`; {marker}"
+        )
+        lines.append(
+            "  - the tree was placed by the store's sync, "
+            "so no installer-tool version applies to it"
+        )
+    else:
+        # Before #1252, even an unreadable marker's absolute path was in the reason.
+        reason = installer.get("reason") if "env_provenance" in env else None
+        lines.append("- PDK installer: **unrecorded**" + (f" — {reason}" if reason else ""))
+    who = "launcher" if env.get("execution") else "host"
+    tools = env.get("installer_tools")
+    if tools is None:
+        lines.append(f"- `ciel` on the {who} PATH: not collected")
+        return lines
+    version = tools.get("ciel")
+    if version is None:
+        lines.append(f"- `ciel` on the {who} PATH: not found")
+    elif version == "unavailable":
+        lines.append(
+            f"- `ciel` on the {who} PATH: on PATH, but `ciel --version` gave no version"
+        )
+    else:
+        shown = str(version).replace("`", "'")
+        lines.append(
+            f"- `ciel` on the {who} PATH: `{shown}` (present now; "
+            "it is not proof that it placed the tree)"
+        )
+    return lines
 
 
 def matrix_conformance(tb: Testbench, points: list[PvtPoint]) -> dict:
@@ -427,13 +723,16 @@ def build_record(
     wall_seconds: float,
     claim: str = "",
     supersedes: str = "",
-    statistical_convention: str = "",
     subset_reason: str = "",
     git: dict | None = None,
     extensions: Extensions | None = None,
     allow_unswept_axes: bool = False,
     toolchain: dict | None = None,
     execution: dict | None = None,
+    ngspice_banner: str = "",
+    installer_tools: dict | None = None,
+    env_provenance: dict | None = None,
+    env_provenance_error: str = "",
 ) -> dict:
     measure_names = list(tb.measure)
     summary = summarize(results, measure_names)
@@ -443,6 +742,15 @@ def build_record(
     )
     n_ok = sum(1 for r in results if r.status == "ok")
     extensions = extensions if extensions is not None else tb.evidence
+
+    # A record in which no point reached `ok` measured nothing, so it cannot
+    # replace a record that did -- `sim/` is append-only, and a measurement-free
+    # chain tip is permanent once committed (#755). Withhold the pointer and
+    # keep the requested id in its own field so the attempt stays auditable.
+    supersedes_withheld = ""
+    if supersedes and n_ok == 0:
+        supersedes_withheld = supersedes
+        supersedes = ""
 
     if n_ok != len(results):
         status = "error"
@@ -464,7 +772,18 @@ def build_record(
                 }
             )
 
-    environ = environment(pdk, ngspice, repo_root, git, toolchain)
+    environ = environment(
+        pdk,
+        ngspice,
+        repo_root,
+        git,
+        toolchain,
+        ngspice_banner,
+        installer_tools,
+        env_provenance,
+        env_provenance_error,
+    )
+    environ["front_end_mode"] = front_end_mode(results)
     if execution:
         # Only present for a grid that ran through `klt sim` (sim/README.md
         # 'Batch backend'); a locally-run record has no such key.
@@ -478,7 +797,8 @@ def build_record(
         "wall_seconds": round(wall_seconds, 2),
         "claim": claim or tb.claim,
         "supersedes": supersedes,
-        "statistical_convention": statistical_convention,
+        "supersedes_withheld": supersedes_withheld,
+        "statistical_convention": extensions.statistical_convention,
         "subset_reason": subset_reason,
         "matrix": matrix_conformance(tb, points),
         "testbench": tb.provenance(),
@@ -668,14 +988,21 @@ def _result_lines(record: dict) -> list[str]:
     lines.append("  | corner-id | " + " | ".join(measure_names) + " | pass/fail |")
     lines.append("  |---|" + "---|" * (len(measure_names) + 1))
     for point in record["points"]:
-        cells = [_fmt(point["measurements"].get(name)) for name in measure_names]
         problems = failures_at.get(point["corner_id"], [])
         if point["status"] != "ok":
+            # A point that did not complete prints no value. Whatever ngspice
+            # parsed before it stopped was measured over truncated data, and a
+            # number in a measurement column reads as a result (issue #1291);
+            # the parsed values stay in the record's `points` data for a reader
+            # who wants them, and in the log.
+            cells = ["n/a"] * len(measure_names)
             verdict = f"ERROR — {point.get('message', point['status'])}"
-        elif problems:
-            verdict = "FAIL — " + "; ".join(problems)
         else:
-            verdict = "PASS"
+            cells = [_fmt(point["measurements"].get(name)) for name in measure_names]
+            if problems:
+                verdict = "FAIL — " + "; ".join(problems)
+            else:
+                verdict = "PASS"
         lines.append(f"  | `{point['corner_id']}` | " + " | ".join(cells) + f" | {verdict} |")
 
     grid_failures = failures_at.get("grid", [])
@@ -734,19 +1061,29 @@ def _result_lines(record: dict) -> list[str]:
     return lines
 
 
-def _fleet_job_line(remote: dict, prefix: str) -> str:
-    return (
-        f"{prefix}fleet job `{remote.get('job_id')}` on {remote.get('instance_type')} "
-        f"({remote.get('availability_zone')}, {remote.get('lifecycle')}), "
-        f"runner klt {remote.get('runner_klt_version')} "
-        f"[{remote.get('runner_compatibility')}], state {remote.get('state')}"
-    )
+def _fleet_job_lines(remote, prefix: str) -> list[str]:
+    """One line per batch job behind this request.
+
+    A request klt split into shard jobs reports ``remote.fleet`` as a list and
+    carries no job identity at the top level; a single job is reported flat.
+    :func:`harness.batch.fleet_blocks` normalises both, so a split run names
+    every job it ran on instead of printing ``None``.
+    """
+    return [
+        f"{prefix}fleet job `{block.get('job_id')}` on {block.get('instance_type')} "
+        f"({block.get('availability_zone')}, {block.get('lifecycle')}), "
+        f"runner klt {block.get('runner_klt_version')} "
+        f"[{block.get('runner_compatibility')}], state {block.get('state')}"
+        for block in batch_mod.fleet_blocks(remote)
+    ]
 
 
 def _execution_lines(execution: dict | None) -> list[str]:
     """Where the points actually ran, for a grid executed through ``klt sim``."""
     if not execution:
         return []
+    if execution.get("transport") == "decks":
+        return _deck_execution_lines(execution)
     remote = execution.get("remote") or {}
     pdk = execution.get("pdk") or {}
     lines = [
@@ -757,10 +1094,10 @@ def _execution_lines(execution: dict | None) -> list[str]:
     ]
     requests = execution.get("requests")
     if remote and not requests:
-        lines.append(_fleet_job_line(remote, "  - "))
+        lines += _fleet_job_lines(remote, "  - ")
     lines.append(
         f"  - runner PDK as reported by klt: {pdk.get('name')} {pdk.get('version')} "
-        f"(source {pdk.get('source')}); models library sha256 "
+        f"(source {discovery_method(pdk.get('source'))}); models library sha256 "
         f"`{execution.get('models_lib_sha256')}`"
     )
     if not requests:
@@ -781,12 +1118,79 @@ def _execution_lines(execution: dict | None) -> list[str]:
                 f"`{entry.get('request_sha256')}`"
             )
             if entry.get("remote"):
-                lines.append(_fleet_job_line(entry["remote"], "      - "))
+                lines += _fleet_job_lines(entry["remote"], "      - ")
             if entry.get("error"):
                 lines.append(f"      - **NO REPORT**: {entry['error']}")
     for caveat in execution.get("caveats") or []:
         lines.append(f"  - **CAVEAT**: {caveat}")
     return lines
+
+
+def _deck_execution_lines(execution: dict) -> list[str]:
+    """Deck transport: what ran is the composed decks and the staged PDK files.
+
+    A deck report names neither a runner PDK nor a request set, so the two
+    lines the corner path prints ("runner PDK as reported by klt", one entry
+    per supply) would both read ``None`` here. What a deck record can state
+    is stronger: the model bytes were shipped with the decks, and the
+    worker's own ``unit.json`` says what it staged.
+    """
+    pdk = execution.get("pdk") or {}
+    units = execution.get("units") or {}
+    remote = execution.get("remote") or {}
+    lines = [
+        f"- Executed via: `klt sim` deck transport (`decks[]`) on backend "
+        f"`{execution.get('backend')}` (requested: {execution.get('requested_backend')}), "
+        f"klt {execution.get('klt_version')}, engine {execution.get('engine')} "
+        f"{execution.get('engine_version')}; klt status `{execution.get('klt_status')}`",
+    ]
+    if remote:
+        lines += _fleet_job_lines(remote, "  - ")
+    lines += [
+        f"  - PDK: {pdk.get('name')} `{pdk.get('version')}` "
+        f"(source {discovery_method(pdk.get('source'))}) — "
+        "the launcher's pinned install, staged with the decks: the fleet image's own "
+        "PDK is not read. Staged files (sha256):",
+    ]
+    lines += [
+        f"    - `{entry.get('name')}` `{entry.get('sha256')}`"
+        for entry in execution.get("staged_models") or []
+    ]
+    lines += [
+        f"  - one deck per PVT point ({units.get('decks')}), each the deck the local "
+        "runner composes with its file references spelled relative to the staged "
+        f"files; request sha256 `{execution.get('request_sha256')}`",
+        f"  - {units.get('reported')} of {units.get('decks')} decks reported; "
+        f"{units.get('with_transcript')} returned their engine streams, and the deck "
+        f"sha256 the runner executed equals the composed one for "
+        f"{units.get('deck_sha256_match')}",
+        f"  - the worker's `unit.json` came back for {units.get('worker_record')} "
+        "decks and confirms every staged byte for "
+        f"{units.get('worker_record_match')}",
+    ]
+    for caveat in execution.get("caveats") or []:
+        lines.append(f"  - **CAVEAT**: {caveat}")
+    return lines
+
+
+def _supersedes_value(record: dict) -> str:
+    """The rendered `- **Supersedes**:` value.
+
+    When `build_record` withheld the requested pointer (no point reached `ok`,
+    #755) the value names the withheld id but starts with the literal
+    ``(none`` -- `parse_supersedes_value` in
+    `sim/tools/check_characterization_summary.py` reads that prefix as "no
+    edge", so the chain tip stays on the record that actually measured the
+    deck. Older records carry no `supersedes_withheld` key; `.get` keeps them
+    rendering unchanged.
+    """
+    withheld = record.get("supersedes_withheld") or ""
+    if withheld:
+        return (
+            "(none — no point reached ok, so this record supersedes nothing; "
+            f"requested {withheld} withheld)"
+        )
+    return record["supersedes"] or "(none)"
 
 
 def render_record(record: dict, experiment: str, manifest_rel: str | None = None) -> str:
@@ -800,6 +1204,14 @@ def render_record(record: dict, experiment: str, manifest_rel: str | None = None
     ``manifest_rel`` is set for a record whose snapshot and raw logs were
     stored in the artifact store (issue #636): the Links then say so and name
     the manifest instead of pointing at committed bytes.
+
+    What the Environment section may say about the machine is fixed by
+    ``sim/README.md`` ("Environment provenance", #1252): a pseudonymous host
+    id and the OS from ``klt env-provenance``, and the PDK by identity, its
+    location reduced to inside/outside the repo. No hostname, no login and no
+    absolute path is rendered; a record built before the rule renders without
+    the keys it lacks and never from the ``host`` / ``user`` / ``pdk.path``
+    it may still carry.
     """
     record_id = record["record_id"]
     env = record["environment"]
@@ -828,11 +1240,19 @@ def render_record(record: dict, experiment: str, manifest_rel: str | None = None
         f"- **Netlist provenance**: {provenance}",
     ]
     lines += _corner_matrix_lines(record)
-    lines.append(
-        "- **Statistical convention**: "
-        + (record["statistical_convention"]
-           or "N/A (corner-matrix claim, not a distribution claim)")
-    )
+    # The base field enters via the manifest's evidence block (`Extensions.
+    # statistical_convention`, #810). Unstated, its fall-through must not
+    # contradict the Monte Carlo sub-bullets rendered directly beneath it
+    # (sim/README.md "Monte Carlo convention" extends this field).
+    convention = record["statistical_convention"]
+    if not convention:
+        convention = (
+            "Monte Carlo distribution claim (N samples not stated; "
+            "seed handling / scope / sigma level below)"
+            if extensions.has_mc
+            else "N/A (corner-matrix claim, not a distribution claim)"
+        )
+    lines.append("- **Statistical convention**: " + convention)
     lines += extensions.render_statistical_sublines()
     lines += extensions.render_lines()
     lines += _result_lines(record)
@@ -843,18 +1263,22 @@ def render_record(record: dict, experiment: str, manifest_rel: str | None = None
         f"  - Netlist snapshot: `sim/{experiment}/{SNAPSHOT_DIR}/{record_id}.spice`"
         + stored_note,
         f"  - Raw logs: `sim/{experiment}/{CORNERS_DIR}/{record_id}/`" + stored_note,
-        f"- **Timestamp / author**: {record['started_utc']}, {env['user']}",
-        f"- **Supersedes**: {record['supersedes'] or '(none)'}",
+        f"- **Timestamp / author**: {record['started_utc']}, {RECORD_AUTHOR}",
+        f"- **Supersedes**: {_supersedes_value(record)}",
         "",
         "## Environment",
         "",
         "Everything needed to re-run this record:",
         "",
         f"- PDK: {pdk.get('variant')} @ open_pdks `{pdk.get('open_pdks_version')}`"
-        f" ({pdk.get('path')}, found via {pdk.get('discovered_via')})",
+        f" (found via {discovery_method(pdk.get('discovered_via'))}; install location "
+        f"{_pdk_location_text(env)})",
+        *_installer_lines(pdk, env),
         f"- MIM metal stack for this variant: `{pdk.get('mim_stack')}` "
         "(binds the `mim_cap_*` CDAC unit-cap aliases)",
         f"- ngspice: {env['ngspice']}",
+        *_launcher_lines(env),
+        *_front_end_mode_lines(env),
         *_execution_lines(env.get("execution")),
         *_toolchain_lines(env.get("toolchain") or {}),
         f"- Harness: sim/harness {env['harness_version']} "
@@ -880,16 +1304,3 @@ def render_record(record: dict, experiment: str, manifest_rel: str | None = None
         "",
     ]
     return "\n".join(lines)
-
-
-def write_record(record: dict, experiment_dir: Path) -> Path:
-    """Write ``records/<record-id>.md``; never overwrite an existing record."""
-    out_dir = experiment_dir / RECORDS_DIR
-    out_dir.mkdir(parents=True, exist_ok=True)
-    path = out_dir / f"{record['record_id']}.md"
-    if path.exists():
-        raise RecordExists(
-            f"{path} already exists; records are append-only -- mint a new record-id"
-        )
-    path.write_text(render_record(record, experiment_dir.name))
-    return path

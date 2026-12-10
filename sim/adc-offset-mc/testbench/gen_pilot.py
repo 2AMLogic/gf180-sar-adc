@@ -10,6 +10,10 @@ sim/adc-offset-mc/README.md for the estimator this implements and why.
 Screening stage (issue #454): also emits the 45 per-corner requests (request_screen_<point>.json, beside the netlist)
 (`--check` covers them and the unique seed schedule); never run by this script.
 
+Decision stage (issue #655): emits the 45 decision requests (request_decision_<point>.json) once DEC_N is fixed
+from the screening stage (README 6.3 reference per corner, 6.5 size, 6.4 fresh seeds); `--check` verifies that no
+draw seed is shared across corners or stages before any decision draw is collected. Never run by this script.
+
 Nothing here invents a `klt sim` field: the request uses the documented
 `monte_carlo` object {n, seed, vary} of the pinned klt (see README.md).
 """
@@ -210,6 +214,18 @@ SCR_PROCESS = ["tt", "ff", "ss", "fs", "sf"]
 SCR_VDD = [2.97, 3.3, 3.63]
 SCR_TEMP_C = [-40, 27, 125]
 SCREEN_NETLIST = "tb_adc_offset_screen.spice"
+#: Worker pool per fleet job (options.max_workers). The runner image's default pool on a c7i.4xlarge is 8
+#: workers (8 x 4.84 GB = 39 GB on a 32 GiB instance) and the OOM killer SIGKILLed 2-5 draws per job in the
+#: first two #655 screening submissions (2026-11-30). One draw peaks at 4.84 GB RSS, so 5 workers is 24 GB
+#: worst case and fits the smallest fleet instance. NOTE: on the `batch` backend the client DROPS this
+#: field (klt's `_build_remote_request` pops `options.max_workers`; klayout-tools#8348), so the pool is
+#: bounded in practice by submitting 5-unit shards: `--max-units-per-job 5 --max-concurrent-jobs 1`.
+MAX_WORKERS = 5
+#: Per-draw engine kill budget for the screening and decision requests. A completed draw takes 250-390 s;
+#: 600 s is 1.8x the slowest observed. It also has to satisfy the fleet's whole-job ceiling arithmetic on
+#: the sharded path, which refuses (batch_job_ceiling_exceeded) when timeout_s x shard units + 120 exceeds
+#: 3600 s: 5 x 600 + 120 = 3120 s fits, the previous 36000 s did not (a single unit's bound exceeded it).
+SCREEN_TIMEOUT_S = 600
 SCREEN_NULL_NETLIST = "tb_adc_offset_screen_null.spice"
 PROCESS_SECTIONS = {
     "tt": TT,
@@ -277,7 +293,7 @@ def screen_request(proc: str, vdd: float, temp: int, netlist_name: str = SCREEN_
         "monte_carlo": {"n": n, "seed": point_seed(name), "vary": "mismatch"},
         "analysis": {"kind": "tran", "args": f"100p {ns(len(seq) * T_CYC)[:-1]}n 0 100p"},
         "measurements": meas,
-        "options": {"keep_artifacts": True, "timeout_s": 36000, "ngspice_init": ["set numdgt=10"]},
+        "options": {"keep_artifacts": True, "timeout_s": SCREEN_TIMEOUT_S, "ngspice_init": ["set numdgt=10"], "max_workers": MAX_WORKERS},
     }
     if warn:
         req["batch"] = {"runner_version_check": "warn"}
@@ -303,6 +319,107 @@ def qual_request(null: bool) -> dict:
     req["_comment"][2] = "monte_carlo seed = the pilot base seed %d (not the sha256 point seed), so seeds pair with the pilot." % MC_SEED
     req["_comment"][3] = "n=%d draws (%s)." % (NULL_N if null else MC_N, "mismatch-off null control" if null else "mismatch enabled")
     return req
+
+
+# ---- decision stage (issue #655; README 6.3, 6.4, 6.5, 6.7 item 7) --------
+DEC_BASE_SEED = 20261457   # fresh base seed for the decision stage (not the screening's 20261454 nor the pilot's
+                           # 20261009), fixed before any screening draw was read: the first base above the screening
+                           # one whose full 45 x N schedule has no draw-seed collision at either candidate N (150, 490)
+DEC_N: int | None = 490   # draws per corner, fixed from the screening r_max (README 6.5) BEFORE any decision draw:
+                         # the completed 45-screen stage (records/20261201-041316-8fc7dc36.md) found r_max > 0.90, and every
+                         # r_max > 0.90 takes the largest size in the table
+DECISION_PREFIX = "request_decision_"
+MC_SEED_MODULUS = 2 ** 31 - 1
+
+
+def decision_supplies(vdd: float) -> dict:
+    """README 6.3 / DR-0038: V_DD = vdd; V_REF = 2.97 V at V_DD = 2.97 V, otherwise 3.30 V; V_CM = V_REF / 2.
+    The high-supply decision bound is therefore 6.445 mV, not the 7.090 mV screening-only limit."""
+    vref = 2.97 if vdd == SCR_VDD[0] else 3.30
+    return {"Vdd": [vdd], "Vref": [vref], "Vcm": [round(vref / 2, 4)]}
+
+
+def decision_request(proc: str, vdd: float, temp: int, n: int | None = None) -> dict:
+    """One PVT point's decision-stage request: the screening deck (widened range, up+down staircase) at the
+    decision-run reference of 6.3, DEC_N fresh draws from a request seed derived from DEC_BASE_SEED.
+    Built on `screen_request`, which owns the netlist, measurements, analysis and runner options both
+    stages share; only the supply map, the seed schedule and the comments are the decision stage's own."""
+    if n is None:
+        n = DEC_N
+    if not n:
+        raise ValueError("DEC_N is not fixed yet: grade the 45 screens first (README 6.5)")
+    name = point_name(proc, vdd, temp)
+    supplies = decision_supplies(vdd)
+    req = screen_request(proc, vdd, temp, n=n)
+    req["_comment"] = [
+        "Decision-stage request for ONE PVT point, issue #655 (README 6.3, 6.5, 6.7 item 7).",
+        "point %s: process %s, V_DD=%.2f V, V_REF=%.2f V, V_CM=%.2f V, T=%d C (the decision-run reference:" % (
+            name, proc, vdd, supplies["Vref"][0], supplies["Vcm"][0], temp),
+        "V_REF = 2.97 V at V_DD = 2.97 V, else 3.30 V, so the 2 LSB bound is 2 * V_REF/1024 per corner).",
+        "monte_carlo seed = sha256('%d:%s') & 0x7fffffff (gen_pilot.point_seed on DEC_BASE_SEED %d), a fresh" % (DEC_BASE_SEED, name, DEC_BASE_SEED),
+        "schedule: no draw seed is shared with the screening stage or the pilot (check_campaign_seed_schedule).",
+        "n=%d draws: the ONE decision size fixed from the largest screening ratio r_max before any decision" % n,
+        "draw was collected (README 6.5). Grade 3*sigma_U about the mean in this corner's own LSB (DR-0038).",
+        "options.timeout_s = %d s is the per-draw engine kill budget (1.8x the slowest observed draw); with" % SCREEN_TIMEOUT_S,
+        "the runner's 8-worker default pool and 4.84 GB per draw, submit as 5-unit shards (--max-units-per-job 5,",
+        "--max-concurrent-jobs 1): 5 x 600 + 120 = 3120 s fits the fleet's 3600 s whole-job ceiling.",
+    ]
+    req["corners"]["supply_v"] = supplies
+    req["monte_carlo"]["seed"] = point_seed(name, DEC_BASE_SEED)
+    return req
+
+
+def decision_outputs() -> dict[str, str]:
+    """The 45 decision requests; empty until DEC_N is fixed from the screening stage."""
+    if not DEC_N:
+        return {}
+    return {f"{DECISION_PREFIX}{point_name(p, v, t)}.json": json.dumps(decision_request(p, v, t), indent=2) + "\n"
+            for p, v, t in screen_points()}
+
+
+def mc_sample_seeds(request_seed: int, n: int) -> list[tuple[int, int, int]]:
+    """klt's per-sample derivation for a one-corner `vary: "mismatch"` request (klayout_tools
+    `sim_monte_carlo.derive_mc_seed`): process = D(seed, 'process', 0, 'fixed') is the same for every
+    sample, mismatch = D(seed, 'mismatch', 0, i), rndseed = D(seed, 'rndseed', process, mismatch), with
+    D = int(sha256(':'.join(parts))[:4]) mod 2**31-1. Reproduces every seed in the committed reports."""
+    import hashlib
+
+    def d(*parts):
+        return int.from_bytes(hashlib.sha256(":".join(str(p) for p in parts).encode()).digest()[:4], "big") % MC_SEED_MODULUS
+
+    process = d(request_seed, "process", 0, "fixed")
+    out = []
+    for i in range(n):
+        mismatch = d(request_seed, "mismatch", 0, i)
+        out.append((process, mismatch, d(request_seed, "rndseed", process, mismatch)))
+    return out
+
+
+def check_campaign_seed_schedule() -> list[str]:
+    """README 6.4, checked BEFORE any decision draw: every draw's `seed` and `mismatch_seed` across the
+    45 x 30 screening and 45 x DEC_N decision schedules is unique (a duplicated draw is not an independent
+    sample), and no decision request seed equals a screening or the pilot request seed."""
+    bad = []
+    seen: dict[int, str] = {}
+    stages = [("screen", SCR_BASE_SEED, SCR_N, screen_request)]
+    if DEC_N:
+        stages.append(("decision", DEC_BASE_SEED, DEC_N, decision_request))
+    req_seeds = {}
+    for stage, base, n, builder in stages:
+        for p, v, t in screen_points():
+            req = builder(p, v, t)
+            rs = req["monte_carlo"]["seed"]
+            if rs == MC_SEED:
+                bad.append(f"{stage} {point_name(p, v, t)} reuses the pilot seed")
+            if rs in req_seeds and req_seeds[rs][0] != stage:
+                bad.append(f"request seed {rs} shared by {req_seeds[rs][1]} and {stage} {point_name(p, v, t)}")
+            req_seeds[rs] = (stage, point_name(p, v, t))
+            for i, (_, mismatch, rndseed) in enumerate(mc_sample_seeds(rs, n)):
+                for kind, s in (("seed", rndseed), ("mismatch_seed", mismatch)):
+                    if s in seen:
+                        bad.append(f"{kind} {s} used by {seen[s]} and {stage} {point_name(p, v, t)}[{i}]")
+                    seen[s] = f"{stage} {point_name(p, v, t)}[{i}]"
+    return bad
 
 
 def screening_outputs() -> dict[str, str]:
@@ -365,10 +482,10 @@ def main(argv=None) -> int:
     ap.add_argument("--out", type=Path, default=HERE)
     args = ap.parse_args(argv)
     bad = 0
-    for msg in check_screening_schedule():
+    for msg in check_screening_schedule() + check_campaign_seed_schedule():
         print(f"SCHEDULE: {msg}")
         bad = 1
-    for name, text in {**outputs(), **screening_outputs()}.items():
+    for name, text in {**outputs(), **screening_outputs(), **decision_outputs()}.items():
         p = args.out / name
         if args.check:
             if not p.exists() or p.read_text() != text:

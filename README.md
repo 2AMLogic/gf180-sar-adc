@@ -20,8 +20,8 @@ Pre-tapeout, and not a converged design: no silicon, and several ratified
 spec rows are failing or unmeasured (table below). The block is graded against
 the [design-evidence ladder](signoff/README.md) by `klt signoff`; as of record
 <!-- signoff:current-record -->
-`20261105-131702-43020bf7` the verdict is <!-- status:summary-begin -->
-**`tier: none`**, **18 of 22 T1 evidence-checklist items met**
+`20261210-031309-40a979d7` the verdict is <!-- status:summary-begin -->
+**`tier: none`**, **20 of 22 T1 evidence-checklist items met**
 <!-- status:summary-end -->, plus one recorded not applicable (6, digital)
 ([`signoff/README.md`](signoff/README.md)). Those counts grade whether
 evidence exists and is fresh; they are **not** a count of passing
@@ -42,7 +42,7 @@ or whose verdict says its stretch target is still missed):
 |---|---|---|---|
 | ENOB @ Nyquist | FAIL | 8.734 bits extracted (`ss_-40c_2.97v`, composed) against `> 9.0`; at or below target at 8 of 27 corners (hot-only subset worst was 8.855, `tt_125c_3.63v`; schematic: 8.5064 bits) | 27-point extracted FFT grid (3 process x 3 temperature x 3 supply), 27/27 completed (#430); cold governs. Worst composed ENOB: -40 C 8.734, 27 C 8.873, 125 C 8.856; [record](sim/adc-enob-fft/records/20261105-125230-b281aa8.md), [analysis](sim/adc-enob-fft/investigations/20261105-issue-430-27pt-temperature-coverage-result.md) |
 | SFDR @ Nyquist | FAIL | 57.96 dB extracted (`ss_-40c_2.97v`) against `>= 62 dB`; short at 13 of 27 corners (hot-only subset worst was 60.41 dB, `ff_125c_2.97v`; schematic: 56.41 dB) | Same 27-point grid (see ENOB row); candidate fix not adopted ([DR-0025](spec/decision-records/DR-0025-acquisition-leg-widening-not-adopted.md)) |
-| Area | FAIL | 0.151827 mm^2 against the ratified `< 0.1 mm^2` (`layout/adc-top/area.json`); a `< 0.16 mm^2` revision is proposed, not ratified ([DR-0024](spec/decision-records/DR-0024-adc-top-area-budget-reconciliation.md)); area-limit analysis: [`layout/adc-top/economy/records/20261030-210500-be1c350.md`](layout/adc-top/economy/records/20261030-210500-be1c350.md) | Single as-built layout figure, not a corner sweep |
+| Area | FAIL | 0.117414 mm^2 against the ratified `< 0.1 mm^2` (`layout/adc-top/area.json`); a `< 0.16 mm^2` revision is proposed, not ratified ([DR-0024](spec/decision-records/DR-0024-adc-top-area-budget-reconciliation.md)); area-limit analysis: [`layout/adc-top/economy/records/20261030-210500-be1c350.md`](layout/adc-top/economy/records/20261030-210500-be1c350.md) | Single as-built layout figure, not a corner sweep |
 | Offset error | Unmeasured | No comparator-inclusive (`ADC_BLOCK`) 3-sigma statistical population; comparator-only and deterministic extracted-core results clear the bound | Comparator-only `klt yield` at N = 150 is a sample-size artifact, not a 3-sigma claim |
 | INL / DNL | PASS, stretch missed | Extracted worst \|INL\| 0.5175 LSB / \|DNL\| 0.6812 LSB: inside `< 1 LSB`, outside the `< 0.5 LSB` stretch | 27-point extracted grid; schematic 63/63 PASS |
 <!-- status:spec-rows-end -->
@@ -59,10 +59,15 @@ is a dated snapshot, not a current claim.
 | Simulation harness | Working — PVT corner runner over gf180mcu, with a self-test |
 | Device characterization | Done — CDAC caps, sampling switches, comparator input devices |
 | Full-ADC characterization (aggregated) | Current as of 2026-08-17, re-taken at DR-0019's resized `C_u` on **both** sides — all six `C_u`-dependent schematic campaigns (#197 and sub-issues #203/#204/#205) and, against a re-extraction of the #202 layout, all five extracted campaigns (#218) — [`sim/characterization-summary.md`](sim/characterization-summary.md), one row per ratified spec line with a dated citation; the consolidated before/after adjudication of the resize is [`spec/testbench-suite-memo.md`](spec/testbench-suite-memo.md) §11.9 (§11.9.8 for the extracted half) |
-| Schematics | Captured and assembled: CDAC, comparator and track switch in a transistor-level analog-core netlist (`design/adc-top/`). SAR logic: DR-0023 RTL synthesized, equivalence-checked; standalone routed macro (`layout/adc-top/sar_ctrl/`), STA setup/hold PASS at 5 corners ([record](design/sar-logic/flow/sar_ctrl/records/20260915-093934-7ab8971.mcu7t5v0.sta_postroute.md): no SPEF, ideal clock). Not done: LVS, integration, gate-level replay (`design/sar-logic/rtl/README.md`). Dated history: [`docs/status-history-2026-10-08-state-table.md`](docs/status-history-2026-10-08-state-table.md) |
-| Layout | Drawn, DRC-clean, LVS-matched: 323-device `adc_block` at 0.151827 mm² (`layout/adc-top/area.json`, machine-checked), over the ratified `< 0.1 mm²` budget; a `< 0.16 mm²` revision is proposed, not ratified ([DR-0024](spec/decision-records/DR-0024-adc-top-area-budget-reconciliation.md)). Details: [`layout/adc-top/README.md`](layout/adc-top/README.md); dated history: [`docs/status-history-2026-10-08-state-table.md`](docs/status-history-2026-10-08-state-table.md) |
+| Schematics | The analog core combines the CDAC, comparator and track switch (`design/adc-top/`). The DR-0023 RTL passed synthesis and equivalence checks. The standalone routed SAR macro matched [gate-level LVS][sar-lvs]. [Post-route STA][sar-sta] passed setup and hold at five corners (ideal clock, no SPEF). [SDF functional replay][sar-sdf] passed at all five corners. Icarus omits setup/hold checks during replay. Integration into the analog layout is pending. [Dated history][sar-history]. |
+| Layout | Drawn, DRC-clean, LVS-matched: 395-device `adc_block` at 0.117414 mm² (`layout/adc-top/area.json`, machine-checked), over the ratified `< 0.1 mm²` budget; `< 0.16 mm²` revision proposed, not ratified ([DR-0024](spec/decision-records/DR-0024-adc-top-area-budget-reconciliation.md)); the decode-bank fold ([DR-0050](spec/decision-records/DR-0050-decode-bank-tgate-pmos-shared-sd-fold.md)) took −10.26 %. Details: [`layout/adc-top/README.md`](layout/adc-top/README.md) |
 | Verification suite | Post-resize (DR-0019) re-takes are done; two rows fail: ENOB 8.734 bits worst against `> 9.0` and SFDR 57.96 dB worst against `>= 62 dB` (extracted, 27-corner grid, both at `ss_-40c_2.97v`); other rows per [`sim/characterization-summary.md`](sim/characterization-summary.md), the dated per-spec-row status. Pre-resize and issue-by-issue narrative is retained, not current: [`docs/status-history-2026-10-08-state-table.md`](docs/status-history-2026-10-08-state-table.md) |
 | Silicon | None |
+
+[sar-lvs]: layout/lvs/sar_ctrl/reports/20261208-195154-4fb91900/gatelevel.lvs.json
+[sar-sta]: design/sar-logic/flow/sar_ctrl/records/20261208-195212-4fb91900.mcu7t5v0.sta_postroute.md
+[sar-sdf]: design/sar-logic/tb/reports/20261123-084213-2e9fed0e/record.md
+[sar-history]: docs/status-history-2026-10-08-state-table.md
 
 ## Target specification
 
@@ -75,7 +80,7 @@ Ratified 2026-07-31 ([DR-0006](spec/decision-records/DR-0006-spec-ratification.m
 | ENOB @ Nyquist | > 9.0 (non-quantization budget σ_total ≤ 1.61 mV rms) | > 9.5 (≤ 0.930 mV rms) | Settling at `ss_125c_2.97v`; mismatch tail at 3σ Monte Carlo. Reference noise is **user-supplied** — allocated, not guaranteed by this block: note **[b]** |
 | SFDR @ Nyquist | ≥ 62 dB | ≥ 65 dB | `ff_125c_3.63v` (extracted): **60.40 dB at the resized `C_u`** (re-taken post-layout, #218) — governing, and a **FAIL**; schematic `ss_125c_2.97v`: 56.41 dB. Worst of the 125 °C-only nine-point FFT grid; the full 27-point grid (#430) is worse, 57.96 dB at `ss_-40c_2.97v`. Margin: note **[a]**. Fix not adopted: [DR-0025](spec/decision-records/DR-0025-acquisition-leg-widening-not-adopted.md). Diagnosis history: [memo §14.1](spec/testbench-suite-memo.md) |
 | INL / DNL | < 1 LSB | < 0.5 LSB | 3σ Monte Carlo mismatch (**not** a PVT corner); **untrimmed and uncalibrated** — note **[d]** |
-| Offset error | ≤ 2 LSB, untrimmed | — | 3σ mismatch (not a PVT corner); no analog trim, digitally removable — note **[e]** |
+| Offset error | ≤ 2 LSB, untrimmed | — | 3σ of the offset about its population mean, per PVT corner, at the worst corner; mean published per corner (DR-0038); no analog trim, digitally removable — note **[e]** |
 | Gain error, mismatch | ≤ 0.5 LSB, untrimmed, **excluding** V_REF error | — | 3σ mismatch (**not** a PVT corner); ratiometric to V_REF — note **[e]**. **Measured 3.13σ** as built (`C_u = 35.6528 fF`, `klt yield` status `pass`), after [DR-0019](spec/decision-records/DR-0019-cdac-unit-cap-resize-for-gain-error-margin.md); the superseded pre-resize figure was 2.12σ. Details: [memo §14.2](spec/testbench-suite-memo.md), [`sim/characterization-summary.md`](sim/characterization-summary.md) |
 | Gain error, systematic | ≤ 0.5 LSB, untrimmed, **excluding** V_REF error | — | Full PVT grid, zero mismatch, at the specified input drive network ([DR-0013](spec/decision-records/DR-0013-input-pin-charge-split.md)); adds to the row above — note **[g]** |
 | CMRR (differential mode) | ≥ 60 dB, DC–Nyquist, over V_CM = V_REF/2 ± 100 mV | ≥ 65 dB | 3σ mismatch; margin derivation in note **[a]** |
@@ -291,9 +296,20 @@ grid at the [DR-0013](spec/decision-records/DR-0013-input-pin-charge-split.md)
 drive network, across both ends of the permitted `C_pin` range and the whole
 permitted source impedance: **+0.082 … +0.370 LSB** (worst `ff_125c_3.63v`,
 `sim/track-switch-sampling/records/20260817-142951-72d15de.md`), re-measured at
-DR-0019's resized array (`C_in` = 18.254 pF). It was **−0.293 … +0.421 LSB** at
-the pre-resize 8.827 pF array: a turn-off pedestal is `Q_inj/C_hold`, so
-doubling the array divides this contribution by the same factor
+DR-0019's resized array (`C_in` = 18.254 pF). That figure is measured on the
+**superseded dedicated-switch deck** —
+[DR-0007](spec/decision-records/DR-0007-track-switch-topology.md)'s
+4×+dummy-compensated sampling T-gate, which
+[DR-0014](spec/decision-records/DR-0014-bottom-plate-sampling.md) removed from
+the converter (the input now reaches the array through the nine parallel cell
+T-gates of each side's fourth leg). Evidence stale, value unchanged
+([DR-0045](spec/decision-records/DR-0045-track-switch-topology-superseded-by-bottom-plate-sampling.md)):
+the figure stays as measured on the removed topology and is retained for
+provenance, not as evidence about the built path; the row's governing
+measurements on the built path are the `sim/dr0014-sampling/` records the
+`Gain error, systematic` row of `sim/characterization-summary.md` cites. It was
+**−0.293 … +0.421 LSB** at the pre-resize 8.827 pF array: a turn-off pedestal
+is `Q_inj/C_hold`, so doubling the array divides this contribution by the same factor
 (`spec/testbench-suite-memo.md` §11.9.12). This row is only verifiable with that drive
 network specified — the same switch on a bare source measures −0.14 to
 +2.80 LSB depending on nothing but the user's source impedance (it was −0.49 to
@@ -431,8 +447,8 @@ is **graded, not asserted**: [`signoff/`](signoff/) holds the block manifest
 `klt signoff --manifest` reads, the grader's own committed output, and a
 repo-side check that re-derives every input behind it on each pull request. As
 of record <!-- signoff:current-record -->
-`20261105-131702-43020bf7` the verdict is `kind: mixed-signal`,
-`tier: none`, **18 of 22 T1 rows met** (plus one not applicable) — read
+`20261210-031309-40a979d7` the verdict is `kind: mixed-signal`,
+`tier: none`, **20 of 22 T1 rows met** (plus one not applicable) — read
 [`signoff/README.md`](signoff/README.md) for what each unmet row does and does
 not mean, since several are structural rather than missing work.
 
@@ -501,7 +517,7 @@ produce for it.
 | `ngspice` | ≥ 46 (`sim/toolchain.json`'s `ngspice_min_major` — newer is accepted and recorded) | `apt-get install ngspice` / `brew install ngspice`, or build from the upstream release tarball if your distribution ships an older one (Ubuntu `noble` ships 42; `.github/workflows/nightly-pdk.yml` builds from source for exactly this reason) |
 | gf180mcu PDK | open_pdks commit `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7` (`sim/toolchain.json`'s `open_pdks` pin — an **exact** match, not a floor) | [ciel](https://github.com/fossi-foundation/ciel) 2.6.1 `enable`, or any environment exporting a compatible `PDK_ROOT`/`PDK` for this hash; commands in [`docs/environment-setup.md`](docs/environment-setup.md) §4 |
 | `python3` | ≥ 3.9 (`sim/toolchain.json`'s `python_min`) | stdlib only for the harness itself (`sim/run_corners.py`) — no venv, no `requirements.txt` |
-| `scipy` | any recent release (unpinned) | `pip install scipy` — needed only by `sim/mc-cdac-mismatch/testbench/mc_cdac_mismatch.py` (the Gain error, mismatch row's Monte Carlo model) and `sim/comparator-offset-gof/testbench/analyze_gof.py`; the `run_corners.py` harness itself has no third-party dependency. **This pin is not yet recorded in `docs/environment-setup.md`/`sim/toolchain.json` — a real gap this section surfaces rather than papers over; see the follow-up filed alongside this section.** |
+| `scipy` | ≥ 1.17.0 (`sim/toolchain.json`'s `scipy_min`) — minimum documented in [`docs/environment-setup.md`](docs/environment-setup.md) §1 | `pip install scipy` — needed only by `sim/mc-cdac-mismatch/testbench/mc_cdac_mismatch.py` (the Gain error, mismatch row's Monte Carlo model) and `sim/comparator-offset-gof/testbench/analyze_gof.py`; the `run_corners.py` harness itself has no third-party dependency |
 
 **Not required for `make check` / `make smoke` / `make characterize`**:
 `xschem` (only needed to regenerate a `.spice` netlist from a `.sch`
@@ -689,7 +705,7 @@ unit tests), the T1 signoff-verdict freshness check
 checks. It installs no PDK.
 
 ```bash
-npm run check:ci    # exactly what CI runs — no ngspice, no PDK, seconds
+npm run check:ci    # exactly what CI runs (CI calls this same script) — no ngspice, no PDK, seconds
 npm run check:all   # the full sim/selftest.sh — needs ngspice + gf180mcu
 npm run check:pdk   # what the nightly PDK workflow runs (--require-pdk: a
                     # missing PDK fails instead of skipping the sim stages)

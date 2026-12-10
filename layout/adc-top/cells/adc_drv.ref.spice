@@ -6,20 +6,15 @@
 * reference are derived from the same parsed design netlist, and what
 * that does and does not let LVS prove.
 *
-* Deliberate, documented differences from the schematic, each forced by
-* `klt extract`'s gf180mcu ExtractionDeck and restated in
-* layout/adc-top/README.md:
-*   - every NMOS body is on the deck's `vsubs` global, not on the
-*     schematic's `0`/`vss`: the curated deck has no tap layer, so a
-*     drawn substrate tie cannot name that net;
-*   - every PMOS body is on the Nwell island's own (unnamed) net, not
-*     on `vdd`: the deck never connects `nwell` to `contact`;
-*   - the MiM capacitors are absent: they are drawn without the
-*     CAP_MK/MIM_L_MK marker layers the deck recognises a device
-*     by, so `klt extract` reports none (layout/adc-top/README.md).
+* Deliberate, documented choices behind the statements below -- made by
+* the generator (`build`) and `klt extract`'s gf180mcu ExtractionDeck,
+* and explained in layout/adc-top/README.md:
+*   - the substrate: DR-0049's `Pplus`-marked substrate-tie strip is
+*     routed to the labelled `vss` trunk, so the deck's `vsubs` global
+*     merges into `vss` and no `vsubs` pin appears;
 *
 * Runnable by hand:  klt lvs layout/adc-top/cells/adc_drv.lvs.json --format json
-.SUBCKT ADC_DRV a vdd vss vsubs y
+.SUBCKT ADC_DRV a vdd vss y
 MXp y a vdd vdd pfet L=0.35U W=8U
-MXn y a vss vsubs nfet L=0.35U W=4U
+MXn y a vss vss nfet L=0.35U W=4U
 .ENDS ADC_DRV

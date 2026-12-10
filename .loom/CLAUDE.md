@@ -2,8 +2,6 @@
 
 This repository uses **Loom** for development orchestration.
 
-**Installation Date**: 2026-07-29
-
 > **Operating core:** dispatch instructions here; reference details in `.loom/docs/*`.
 
 <!-- agents-md:include:start -->
@@ -24,7 +22,7 @@ AI development workers using git worktrees and a forge (GitHub or Gitea) as the
 coordination layer, via manual roles, continuous autonomous orchestration (the
 Rust `loom-daemon` binary), and a local tmux agent pool.
 
-**Loom Repository**: https://github.com/rjwalters/loom
+**Loom Repository**: https://github.com/2AMLogic/loom
 
 > **Forge note**: The `gh` commands shown below are for GitHub. For Gitea
 > repositories, Loom's scripts handle API calls internally — the label-based
@@ -61,7 +59,7 @@ Spawn and manage a background pool of autonomous agents (tmux sessions) from
 ./.loom/bin/loom stop     # Graceful shutdown of the pool
 ```
 
-Full command reference (including `attach`/`logs`/`health`/`scale`) and the
+Full command reference (including `attach`/`logs`/`health`) and the
 legacy-wrapper/session-safety notes: [`.loom/docs/agent-pool-cli.md`](docs/agent-pool-cli.md).
 
 > For single-issue lifecycle orchestration prefer `/loom:sweep <issue>` (Tier 1),
@@ -233,6 +231,21 @@ Curator → Builder → Judge → Doctor (if needed) → Merge
 `loom:review-requested` is only the Builder stage. **`/loom:sweep` runs all
 stages automatically** — prefer it to avoid skipping any.
 
+**Spawning a role subagent with its configured model (attended path,
+#13956)**: before `Task(subagent_type="loom-<role>")`, resolve the role's
+model from the config chain — `./.loom/scripts/resolve-role-model.sh <role>
+--json` (explicit `--model` > `terminals[].roleConfig.model` >
+`.loom/roles/<role>.json` `suggestedModel` > inherit, with the supplying tier
+reported as `source`) — and pass the record's `task_model` field (the
+alias-only form of `model`; a pinned ID is rejected there) as the Task tool's
+`model` parameter. `task_model: null` / `"source": "inherit"` ⇒
+omit the parameter; the subagent inherits the parent session's model, so an
+unconfigured workspace behaves exactly as before. Per-role models are set in
+`.loom/config.json` or the per-host `.loom-local/local.json` (never in the
+shipped agent files — see [`.loom/docs/model-selection.md`](docs/model-selection.md)
+§ "Attended subagents"); the Task tool has no effort knob, so `roleEfforts`
+stays a daemon-path setting.
+
 **Operator-session lane (the one Curator-skip exemption)**: an operator driving
 the session tools may skip Curator and label a new issue `loom:building`
 at filing time — but **only** when *both* hold: (1) the acceptance criterion is
@@ -250,11 +263,12 @@ readily as a dispatched one; only Curator may be skipped.
    `BRANCH_EXISTS …`): do NOT claim**; 1 = safe; else = unanswered, not an
    all-clear (`--help` has it). A hand-claim is not exempt.
 1. Find issue: `gh issue list --label="loom:issue"`
-2. Claim: `gh issue edit 42 --remove-label "loom:issue" --add-label "loom:building"`, then
-   lease it: `loom-daemon lease ensure 42 --watch-pid "${LOOM_AGENT_SESSION_PID:-${CLAUDE_PID:-$PPID}}"` (the process doing the work, never a subagent's inherited `$PPID`).
-   Step 3's `worktree.sh` does this itself; a lane NOT using it MUST call `lease ensure`
-   directly — a leaseless claim is invisible to other lanes and gets reclaimed (#9453); `lease release 42` hands it back (#12103)
-3. Create worktree: `./.loom/scripts/worktree.sh 42 && cd .loom/worktrees/issue-42`
+2. Claim: `gh issue edit 42 --remove-label "loom:issue" --add-label "loom:building"`.
+   Step 3's helper acquires ownership after checking peers; do not pre-publish a lease.
+   A lane without worktrees MUST use `loom-daemon lease ensure 42 --require-ownership --watch-pid "${LOOM_AGENT_SESSION_PID:-${CLAUDE_PID:-$PPID}}"`
+   and proceed only on exit 0 with exact stdout `OWNED` — a leaseless claim is invisible
+   to other lanes and gets reclaimed (#9453); `lease release 42` hands it back (#12103).
+3. Create worktree: `./.loom/scripts/worktree.sh 42 --require-ownership && cd .loom/worktrees/issue-42`
 4. Implement, test, commit
 5. Create PR: `git push -u origin feature/issue-42 &&
    ./.loom/scripts/create-pr.sh --label "loom:review-requested" --body "Closes #42"` (#9453).
@@ -298,8 +312,11 @@ Configuration lives in `.loom/config.json` (committed for team sharing): a
 - **Post-Builder quality gate (`buildGate`)** — an optional deterministic check
   that runs after the builder agent exits, before PR creation:
   [`.loom/docs/build-gate.md`](docs/build-gate.md).
-- **Custom roles** — add `.loom/roles/<name>.md` (and optional `<name>.json`)
-  with `You are a specialist in {{workspace}}.` style content.
+- **Custom roles** — add `.loom-project/roles/<name>.md` (and optional
+  `<name>.json`) with `You are a specialist in {{workspace}}.` style content.
+  `.loom-project/` is yours: Loom never rewrites it, and a linked install
+  never replaces it. (`.loom/roles/` also still resolves, for a repo that has
+  not moved its roles yet; `.loom-project/roles/` wins when both have one.)
 - **Branch rulesets & repository settings** — set at install, or re-run from the
   Loom source repo: `./scripts/install/setup-{branch-protection,repository-settings}.sh
   /path/to/repo` (squash-only merges, auto-delete branches, auto-merge).
@@ -365,7 +382,7 @@ concurrency errors are covered in
 
 ## Resources
 
-- **Main Repository**: https://github.com/rjwalters/loom
+- **Main Repository**: https://github.com/2AMLogic/loom
 - **Role Definitions**: `.loom/roles/*.md`
 - **Configuration**: `.loom/config.json` (committed, team-shared) ·
   `.loom-local/local.json` (gitignored — settings true of THIS host only, e.g.
@@ -390,8 +407,8 @@ concurrency errors are covered in
 ## Support
 
 For issues with Loom itself:
-- **GitHub Issues**: https://github.com/rjwalters/loom/issues
-- **Documentation**: https://github.com/rjwalters/loom/blob/main/CLAUDE.md
+- **GitHub Issues**: https://github.com/2AMLogic/loom/issues
+- **Documentation**: https://github.com/2AMLogic/loom/blob/main/CLAUDE.md
 
 For issues specific to this repository, use the repository's normal issue
 tracker; tag issues with Loom-related labels when applicable.
@@ -399,4 +416,3 @@ tracker; tag issues with Loom-related labels when applicable.
 ---
 
 **Generated by Loom Installation Process**
-Last updated: 2026-07-29

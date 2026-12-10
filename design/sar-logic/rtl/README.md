@@ -2,11 +2,14 @@
 
 DR-0023 (`../../spec/decision-records/DR-0023-digital-interface-device-flavor.md`)
 resolved the blocking device-flavor conflict `../README.md`'s "What rung 1
-does and does not establish" section records: the open gf180mcu PDK ships no
-3.3 V-device standard-cell library, so DR-0023 adopted the PDK-shipped
+does and does not establish" section records: DR-0023 adopted the PDK-shipped
 `gf180mcu_fd_sc_mcu7t5v0` / `gf180mcu_fd_sc_mcu9t5v0` libraries (both built
-from 6 V-oxide devices, both characterized at the block's 3.3 V corner
-family) for the digital partition instead. DR-0023 explicitly left **which**
+from the PDK's thick-oxide devices -- `nfet_05v0`/`pfet_05v0` at the pinned
+open_pdks `f6eeac7`, subcircuit wrappers on the same `*fet_06v0` model cards
+DR-0023 named,
+`../../../spec/decision-records/DR-0044-standard-cell-device-under-f6eeac7.md`
+-- both characterized at the block's 3.3 V corner family) for the digital
+partition instead. DR-0023 explicitly left **which**
 of the two libraries this design is actually built against to a follow-on
 issue — this directory, and issue #272, is that follow-on.
 
@@ -407,6 +410,10 @@ needs to prove:
     **#322 — the chatter is settled as a recorded model property, with no
     change to any deck:
     [DR-0029](../../../spec/decision-records/DR-0029-tie-loop-decision-chatter.md).**
+    DR-0029 has since been **superseded by
+    [DR-0033](../../../spec/decision-records/DR-0033-tie-loop-nonconvergence-coverage-hole.md)**
+    (ratified 2026-12-07): the no-change disposition below stands, its account
+    of the chatter regime does not — see the `#332` / `#345` entry below.
     **This is the note to read before quoting any `tie` cost figure, including
     the 3.3x above.** The `tie` loop's input is pinned *exactly* on the
     decision threshold, so its differential is below the comparator model's own
@@ -436,7 +443,8 @@ needs to prove:
     **The ratified bounds pass with the chatter fully present**, checked at
     `tt`/27&nbsp;°C/3.30&nbsp;V via `sim/run_corners.py … --no-write`:
     `tie_code_deviation` = 1 (max 1.0), `tie_conv_period_ns` = 1000
-    (999.9…1000.1), 1 of 1 points ok. **Cost, measured rather than assumed —
+    (999.9…1000.1; a five-interval mean — see the `#332` / `#345` entry
+    below), 1 of 1 points ok. **Cost, measured rather than assumed —
     this is the part to carry away**: over the manifest's own full
     8.5&nbsp;µs window, suppressing the chatter (the 0.3&nbsp;LSB offset) takes
     this deck from 9216 to 7183 accepted timepoints but from **209.07 to
@@ -478,7 +486,9 @@ needs to prove:
     clock edge. (That gate is historical — `design/sar-logic/gen_sar_logic.py`'s
     `_code_gate()` now returns `min(v(tie_drdy),v(tie_drdyg))>vth`; see the
     `#337` entry's last bullet for what landed and when.) All 29 scored
-    points therefore remain consistent with DR-0029 as recorded.
+    points therefore remain consistent with DR-0029 as recorded — since
+    superseded by DR-0033, which scopes this grid's `tie` claims to these
+    29 of 45 points (see the `#332` / `#345` entry below).
 
     **#337 — the six `tie_code_deviation = 512` points are the output
     register read mid-carry; no conversion saturated, and the design is not
@@ -561,7 +571,10 @@ needs to prove:
       passes the grid with dev = 1) — and no settled code ever failed, so
       DR-0029's own condition for being superseded ("a corner where
       `tie_code_deviation` actually fails") is not met by this grid. The
-      chatter model, the stimulus and every bound stand.
+      chatter model, the stimulus and every bound stand. (DR-0033 agrees that
+      this grid's `tie_code_deviation` readings do not fire the trigger, and
+      records that #332's `sf_27c_2.97v` abort does — see the `#332` / `#345`
+      entry below.)
 
     **#303 (continued) — `lt` and `xl` ran their 45-point grids, and NOT ONE
     POINT of either reached the end of the ratified `tran 5n 8.5u 0 5n`.**
@@ -629,6 +642,103 @@ needs to prove:
     dispatch host; and any future cap must be derived from a full-length
     point, since 7200&nbsp;s was justified from a 0.5&nbsp;µs truncated probe
     and is wrong by more than an order of magnitude.
+
+    **#332 / #345 — DR-0033 is ratified and supersedes DR-0029: the chatter
+    regime is corrected, its exposure moves from the DUT's `cmp` port to the
+    solver's supply row, and every `tie` claim now carries its scored
+    coverage
+    ([DR-0033](../../../spec/decision-records/DR-0033-tie-loop-nonconvergence-coverage-hole.md),
+    two-key ratification PR #413, merged 2026-12-07).** Read this after `#322`,
+    `#303 (continued)` and `#337` above, which all cite DR-0029 as the record
+    in force; it no longer is. DR-0033 is not a relaxation. It carries
+    DR-0029's disposition forward item for item — the `tie` stimulus is still
+    `dc {vcm}` pinned *exactly* on the threshold, the comparator is still the
+    continuous-time hard ternary, `CMP_OUT_RC` is still 100&nbsp;ps, and no
+    `tb.json` bound, measurement expression or solver `.options` entry moved —
+    and replaces only the account of the chatter and the rule for citing the
+    grid.
+    - **The differential reaches the floating-point floor, not `vntol`.**
+      `#322`'s account above — the differential "below the comparator model's
+      own resolution", DR-0029's "~1e-7&nbsp;V — the solver's own noise floor"
+      — is the account DR-0033 replaces on
+      [#332](../../../sim/sar-logic-timing-gates-tie/investigations/20260921-issue-332-quiescent-supply-row-nonconvergence.md)'s
+      measurement. At the `sf_27c_2.97v` abort on the pre-#327 deck
+      `cd57d203…` (`ngspice-46`, `open_pdks c6d73a3`, default integration
+      method and tolerances; 2446 accepted timepoints, 481 reversals,
+      8.416&nbsp;ns of mid-rail dwell, `Timestep too small` at 399.655&nbsp;ns
+      on `vvdd_gate#branch`), `probe_cmp_convergence.py --probe --numdgt 17`
+      resolves `v(tie_topp) − v(tie_topn)` at **0&nbsp;…&nbsp;3.8e-13&nbsp;V
+      (0&nbsp;…&nbsp;1690&nbsp;ulp of a 1.485&nbsp;V node)** over the last 25
+      accepted timepoints, median 3.4e-14&nbsp;V over the 97-point terminal
+      window with two timepoints at which the two nodes are bit-identical —
+      about seven orders of magnitude below `vntol` (1e-6&nbsp;V). No
+      tolerance is involved at that scale; rounding in the last LU update can
+      change the sign the comparator sees.
+    - **The chatter reaches the solver, not the DUT's `cmp` port.** DR-0029
+      located the exposure in the DUT's `cmp` port dwelling mid-rail. At the
+      abort the DUT-facing `v(tie_cmpo)` stayed at 2.96980&nbsp;V through the
+      terminal window — about 200&nbsp;µV below the 2.970&nbsp;V rail, well
+      above the standard cells' switching band — while the upstream hard
+      decision `v(tie_cmpd)` switched between 0 and 2.970&nbsp;V. What reached
+      the solver instead was a real circuit current: each restarting
+      `cmp_out_rc` edge drove **197.8&nbsp;µA** into `vvdd_gate` through the
+      DUT's input cells, on a row drawing 4.8&nbsp;nA quiescent, invariant to a
+      2× change in the timestep and set by `cmp_out_rc` (826 / 197.8 /
+      78&nbsp;µA at `1k,10f` / `1k,100f` / `10k,10f`). #332 **infers** —
+      per-iteration residuals are not instrumented — that this excursion is
+      what the `vvdd_gate#branch` `reltol·|I| + abstol` test could not retire;
+      DR-0033 keeps it flagged as an inference, bound to that one run.
+    - **The attribution is per run, and there is no predictive rule.** The
+      same corner ran to 410&nbsp;ns without aborting on deck `9a9405e6…`
+      (DR-0031 part 2's five measurement-only lines) and reached the
+      8.5&nbsp;µs endpoint and passed on the current deck `2a6bfef4…`
+      (`sim/sar-logic-timing-gates-tie/records/20261125-193834-c361768.md`).
+      DR-0033 decision item 5 therefore
+      binds every abort attribution to its corner, deck hash, executed body,
+      PDK, simulator version and settings; a new deck hash or a change in
+      those conditions needs fresh evidence, and an unscored point stays in
+      the grid denominator as an open item until a committed investigation
+      attributes it or a documented retry scores it. The record licenses
+      nothing outside the `tie` loop — in particular it says nothing about
+      `lt`/`xl`'s aborts (#343).
+    - **Every `tie` claim now carries its scored coverage (decision item 6).**
+      On the historical record `20260920-020802-2043286` (deck `cd57d203…`)
+      `tie_conv_period_ns` is substantiated at **29 of 45** points (29/29
+      PASS) and unknown at 16: the `sf_27c_2.97v` abort above, and **15
+      wall-clock timeouts** that are *undischarged* — a timeout establishes
+      only that the run exceeded its budget, and is discharged by a retry
+      with a documented budget and job configuration, never by an
+      attribution. On the current governing grid `20261117-094722-0185db3`
+      (deck `2a6bfef4…`, `open_pdks f6eeac7`, `ngspice-47`) both claims are
+      substantiated at **39 of 45** points (39/39 PASS, 0 FAIL) and unknown at
+      6 (three 900&nbsp;s timeouts, three lost to one Spot interruption); the
+      single-corner record `20261125-193834-c361768` scores `sf_27c_2.97v`
+      PASS without changing the grid's 39 of 45. **Neither grid is full-PVT
+      coverage**, and no full-PVT phrasing is licensed until a re-run scores
+      the remaining corners — that recovery is #303's, on the batch fleet,
+      `ss_125c_2.97v` first.
+    - **What this changes in the tree: wording only.** #363 Part B reworded
+      `../../../sim/sar-logic-timing-gates-tie/testbench/tb.json`'s `claim`,
+      both measurement descriptions and its chatter `Note` together, and
+      refreshed `../../../sim/sar-logic-timing-gates-tie/README.md`. The
+      append-only records `20260920-020802-2043286`,
+      `20261117-094722-0185db3` and `20261125-193834-c361768` are untouched
+      and keep the superseded `Claim`/`Note` text they copied, which that
+      README's errata correct. Two qualifications apply to the `tie` figures
+      quoted in the entries above. Every `tie_conv_period_ns` value —
+      including `#322`'s 1000&nbsp;ns at `tt`/27&nbsp;°C/3.30&nbsp;V — is the
+      **five-interval mean** of `drdy`'s spacing over rising edges 2 to 7,
+      `(tie_b − tie_a)/5`, so it is evidence for DR-0008's per-conversion
+      16-clock requirement rather than a per-conversion check (to claim each
+      conversion met it, report every consecutive edge pair); and the
+      0–1&nbsp;LSB `tie_code_deviation` result holds for the reported solver
+      settings only (`ngspice-47`, defaults) — a claim across solver settings
+      needs the controlled comparison tracked in #1270. The evidence rung is
+      pre-layout gate-level schematic simulation throughout (synthesized
+      `gf180mcu_fd_sc_mcu7t5v0` netlist wrapped in SPICE, no place-and-route,
+      no extracted parasitics, no STA), and `tie_code_deviation`'s inclusive
+      `max 1.0` bound admits codes 511, 512 and 513 — it is not a datasheet
+      DNL/INL or no-missing-codes measurement.
 
   Both new findings are genuine, measured, and recorded rather than
   tightened away (CLAUDE.md: "no claim without a testbench", "Verification

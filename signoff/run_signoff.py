@@ -26,6 +26,14 @@ input the committed verdict rests on.
     in `signoff/freshness.json` -- so editing `layout/adc-top/adc_block.gds`
     without re-running DRC turns CI red on the next pull request, which is
     the whole point;
+  * every file a `klt signoff --attest` envelope hashes in its own
+    `attestation.checks[]` still hashes to what that envelope recorded.
+    This is a DIFFERENT claim from the pin above: `--regen` rewrites the
+    `freshness.json` pins from the tree, but re-mints only the item 1 and 2
+    envelopes -- so without this, "edit an inventoried file, `--regen`, skip
+    the hand re-attest" left the committed item 9/10 envelopes describing
+    bytes that were no longer committed, with every other check green
+    (issue #764). `--regen` refuses to mint a report in that state;
   * the committed report agrees with the manifest (same block/kind, and --
     row by row -- the same cited file and the same pinned hash the grader
     actually read) and with the toolchain pin (same `klt` build, same
@@ -117,6 +125,13 @@ FRESHNESS_REL = "signoff/freshness.json"
 TOOLCHAIN_REL = "signoff/toolchain.json"
 REPORTS_REL = "signoff/reports"
 RECORDS_REL = "signoff/records"
+RUN_SIGNOFF_REL = "signoff/run_signoff.py"
+
+#: `attestation.producer` of an envelope minted by `klt signoff --attest`
+#: (klayout-tools#2844). Such an envelope records a `content_hash` for every
+#: file its inventory named, which is what `_stale_attestation_paths()`
+#: re-derives (issue #764).
+ATTEST_PRODUCER = "klt signoff --attest"
 
 #: T1 items 1 and 2 accept only an artifact-anchored `generic` envelope
 #: (klayout-tools#2718; item 1 only from `klt signoff --attest`, #2844), so
@@ -345,6 +360,57 @@ def _manifest_citation_part(key: str, entry) -> tuple:
     )
 
 
+def _iter_citation_specs(citations: dict):
+    """`(key, label, part_spec)` for every leaf citation in a freshness-style
+    `{key: spec}` mapping, in sorted key order.
+
+    A compound item yields once per entry of its `parts` list, labelled
+    `item <key> part <idx> (<role>)`; an ordinary item yields once, labelled
+    `item <key>`, with the spec itself as the leaf. Every loop over the
+    citations -- `check()`'s steps 1-3, `preflight_attestations`, `_overlay`
+    and `_edit_and_repin` -- goes through here, so there is one place that
+    knows what a compound citation looks like (issue #1149). The `part_spec`
+    yielded is the dict in `citations` itself, so a caller may update it.
+    """
+    for key in sorted(citations):
+        spec = citations[key]
+        parts_spec = spec.get("parts")
+        if isinstance(parts_spec, list):
+            for idx, part_spec in enumerate(parts_spec):
+                yield key, f"item {key} part {idx} ({part_spec.get('role', '?')})", part_spec
+        else:
+            yield key, f"item {key}", spec
+
+
+def _citation_shape_mismatch(key: str, spec: dict, entry) -> str | None:
+    """`None` when freshness's `spec` and the manifest's `entry` (one value of
+    `manifest_citations()`) have the same shape; otherwise one line saying how
+    they disagree.
+
+    Symmetric on purpose (issue #1149). `check()` used to look only at the
+    manifest side and `regen()` only at the freshness side, so a compound
+    citation hand-edited to an ordinary one crashed `check()` with
+    `KeyError: 'file'`, and an ordinary one hand-edited to a list crashed
+    `regen()` with a `TypeError`/`ValueError`.
+    """
+    parts_spec = spec.get("parts")
+    want_n = len(parts_spec) if isinstance(parts_spec, list) else None
+    got_n = len(entry) if isinstance(entry, list) else None
+    if want_n == got_n:
+        return None
+    manifest_side = (
+        f"manifest cites {got_n} compound parts"
+        if got_n is not None
+        else "manifest cites a single entry"
+    )
+    freshness_side = (
+        f"freshness declares {want_n} parts"
+        if want_n is not None
+        else "freshness declares no parts"
+    )
+    return f"item {key}: {manifest_side}, {freshness_side}"
+
+
 def _check_citation_agreement(
     label: str, path: str, pin: str | None, spec: dict, fail, ok
 ) -> None:
@@ -381,18 +447,107 @@ def _check_citation_agreement(
     ok(f"{label}: manifest and freshness agree on {path}")
 
 
+def _is_attestation(envelope: dict) -> bool:
+    """True for an envelope minted by `klt signoff --attest` -- the only
+    shape that carries `attestation.checks[]` with a per-file
+    `content_hash`. Keyed on the producer rather than on a list of item
+    numbers so a future attested item is covered the day it is cited."""
+    attestation = envelope.get("attestation")
+    return (
+        isinstance(attestation, dict)
+        and attestation.get("producer") == ATTEST_PRODUCER
+    )
+
+
+def _attested_hashes(envelope: dict) -> list:
+    """Every `(path, content_hash)` an attestation envelope records.
+
+    Skips `README_CURRENT_RECORD_FILES`. The item-10 envelope attests the
+    repo-root `README.md`, which carries the `signoff:current-record`
+    pointer that `--regen` re-points after every re-grade -- so its recorded
+    hash is stale on `main` BY DESIGN, and `signoff/freshness.json` does not
+    pin it under `artifacts` for exactly that reason (see the `10.analog`
+    note there). Re-hashing it would make the check below fail on an
+    untouched tree. Step 6 of `check()` is what keeps that file honest.
+    """
+    out = []
+    for entry in envelope["attestation"].get("checks") or []:
+        if not isinstance(entry, dict):
+            continue
+        path, recorded = entry.get("path"), entry.get("content_hash")
+        if not path or not recorded or path in README_CURRENT_RECORD_FILES:
+            continue
+        out.append((path, recorded))
+    return out
+
+
+def _stale_attestation_paths(root: str, envelope: dict) -> list:
+    """`(path, recorded, actual)` for every file an attestation envelope
+    attests whose committed bytes no longer hash to what it recorded.
+    `actual` is `None` when the path is gone.
+
+    Issue #764. `--regen` re-mints only the item 1 and 2 envelopes
+    (`mint_attestations()`); the item 9/10 inventories are attested by hand.
+    It DOES rewrite `freshness.json`'s `artifacts` pins from the tree, so
+    "edit an inventoried file, `--regen`, skip the hand re-attest" left both
+    of `_check_envelope_and_artifacts`'s other comparisons green while the
+    committed envelope described bytes that were no longer committed. The
+    envelopes hash raw bytes with sha256 (`attestation.hash_algorithm:
+    sha256-raw-bytes`) in the same `sha256:<hex>` form `sha256()` emits, so
+    the two are directly comparable.
+    """
+    stale = []
+    for path, recorded in _attested_hashes(envelope):
+        target = os.path.join(root, path)
+        actual = sha256(target) if os.path.exists(target) else None
+        if actual != recorded:
+            stale.append((path, recorded, actual))
+    return stale
+
+
+def _reattest_command(envelope_rel: str, envelope: dict) -> str:
+    """The `klt signoff --attest` invocation that re-mints `envelope_rel`
+    from the inventory it names as its own input."""
+    return (
+        f"klt signoff --attest {envelope.get('t1_item')} "
+        f"--inventory {envelope.get('source')} "
+        f"--format json -o {envelope_rel}"
+    )
+
+
+def _stale_attestation_messages(
+    root: str, label: str, envelope_rel: str, envelope: dict
+) -> list:
+    """One operator-facing line per stale attested path, naming the citation,
+    the envelope and the path, and ending in the two commands that fix it."""
+    cmd = _reattest_command(envelope_rel, envelope)
+    messages = []
+    for path, recorded, actual in _stale_attestation_paths(root, envelope):
+        seen = actual if actual is not None else "<the file is missing>"
+        messages.append(
+            f"{label}: {envelope_rel} attests {path} as {recorded}, but the "
+            f"committed bytes hash to {seen} -- that envelope is stale, and "
+            "`--regen` does not re-mint it. Re-attest, then `--regen`: "
+            f"`{cmd}` && `python3 {RUN_SIGNOFF_REL} --regen`"
+        )
+    return messages
+
+
 def _check_envelope_and_artifacts(root: str, label: str, spec: dict, fail, ok) -> None:
-    """Steps 2-3 of `check()` for one citation spec: the cited envelope still
-    says what it said, and every repo artifact behind it still hashes the
-    same. Shared between an ordinary item's single spec and one part of a
-    compound item's list, for the same reason `_check_citation_agreement` is.
+    """Steps 2-4 of `check()` for one citation spec: the cited envelope still
+    says what it said, every repo artifact behind it still hashes the same,
+    and -- for a `klt signoff --attest` envelope -- the hashes the envelope
+    ITSELF records still describe the committed tree. Shared between an
+    ordinary item's single spec and one part of a compound item's list, for
+    the same reason `_check_citation_agreement` is.
     """
     envelope_path = os.path.join(root, spec["file"])
     if not os.path.exists(envelope_path):
         fail(f"{label}: cited envelope is missing: {spec['file']}")
         return
     try:
-        envelope = json.load(open(envelope_path, encoding="utf-8"))
+        with open(envelope_path, encoding="utf-8") as fh:
+            envelope = json.load(fh)
     except (OSError, ValueError) as exc:
         fail(f"{label}: cited envelope is unreadable: {spec['file']} ({exc})")
         return
@@ -424,6 +579,50 @@ def _check_envelope_and_artifacts(root: str, label: str, spec: dict, fail, ok) -
             )
         else:
             ok(f"{label}: {artifact} unchanged")
+
+    # 4. ...and, for an attested envelope, the hashes it records ITSELF.
+    #    `artifacts` above is a pin `--regen` rewrites from the tree; these
+    #    are the bytes the attestation actually read, which only a re-attest
+    #    moves. Without this the two can disagree silently (issue #764).
+    if _is_attestation(envelope):
+        messages = _stale_attestation_messages(root, label, spec["file"], envelope)
+        for message in messages:
+            fail(message)
+        if not messages:
+            ok(
+                f"{label}: {len(_attested_hashes(envelope))} attested file "
+                "hashes match the tree"
+            )
+
+
+def _check_report_citation_part(
+    label: str, cit: dict, want_file: str, want_pin: str | None, fail
+) -> bool:
+    """Step 4b of `check()` for one leaf citation: does the report's own
+    `citation` (`cit`) say the grader read `want_file` pinned at `want_pin`?
+    Returns `False` after recording a failure.
+
+    Shared between a compound item's parts and an ordinary item's single
+    citation -- the two used to carry the same two failure blocks word for
+    word (issue #1149). It records rather than returns messages, and the
+    caller prints the `[ok]`, because a compound row is summarised once for
+    all its parts rather than once per part.
+    """
+    if cit.get("file") != want_file:
+        fail(
+            f"{label}: report was graded on {cit.get('file')}, manifest now "
+            f"cites {want_file} -- a citation was re-pointed without "
+            "`--regen`, so the committed verdict describes a different file"
+        )
+        return False
+    if cit.get("content_hash") != want_pin:
+        fail(
+            f"{label}: report's citation pins "
+            f"{cit.get('content_hash')!r}, manifest pins {want_pin!r} for "
+            "the same file"
+        )
+        return False
+    return True
 
 
 def _check_spec_projection(root: str, manifest: dict, fail, ok) -> None:
@@ -646,46 +845,21 @@ def check(root: str, verbose: bool = True) -> list:
         )
     for key in sorted(set(declared) & set(cites)):
         entry = cites[key]
-        spec = declared[key]
-        if isinstance(entry, list):
-            parts_spec = spec.get("parts")
-            if not isinstance(parts_spec, list) or len(parts_spec) != len(entry):
-                fail(
-                    f"item {key}: manifest cites {len(entry)} compound parts, "
-                    "freshness declares "
-                    f"{len(parts_spec) if isinstance(parts_spec, list) else 'no'} "
-                    "parts"
-                )
-                continue
-            for idx, (path, pin) in enumerate(entry):
-                _check_citation_agreement(
-                    f"item {key} part {idx} ({parts_spec[idx].get('role', '?')})",
-                    path,
-                    pin,
-                    parts_spec[idx],
-                    fail,
-                    ok,
-                )
-        else:
-            path, pin = entry
-            _check_citation_agreement(f"item {key}", path, pin, spec, fail, ok)
+        mismatch = _citation_shape_mismatch(key, declared[key], entry)
+        if mismatch:
+            fail(mismatch)
+            continue
+        # The shapes agree, so leaf i of the manifest is leaf i of freshness.
+        leaves = entry if isinstance(entry, list) else [entry]
+        for (_key, label, part_spec), (path, pin) in zip(
+            _iter_citation_specs({key: declared[key]}), leaves
+        ):
+            _check_citation_agreement(label, path, pin, part_spec, fail, ok)
 
     # 2. every cited envelope still says what it said, and (3.) the repo
     #    artifacts behind it still hash the same ---------------------------
-    for key in sorted(declared):
-        spec = declared[key]
-        parts_spec = spec.get("parts")
-        if isinstance(parts_spec, list):
-            for idx, part_spec in enumerate(parts_spec):
-                _check_envelope_and_artifacts(
-                    root,
-                    f"item {key} part {idx} ({part_spec.get('role', '?')})",
-                    part_spec,
-                    fail,
-                    ok,
-                )
-        else:
-            _check_envelope_and_artifacts(root, f"item {key}", spec, fail, ok)
+    for _key, label, part_spec in _iter_citation_specs(declared):
+        _check_envelope_and_artifacts(root, label, part_spec, fail, ok)
 
     # 4. the committed report agrees with manifest + toolchain -----------
     report_spec = freshness["report"]
@@ -699,7 +873,7 @@ def check(root: str, verbose: bool = True) -> list:
             "(sha256 mismatch) -- a tier report is `--regen` output, never "
             "hand-edited"
         )
-    report = json.load(open(report_path, encoding="utf-8"))
+    report = load_json(root, report_spec["json"])
 
     # The text rendering beside it is committed for humans to read as a diff,
     # so it is pinned for the same reason the JSON is: an edited `signoff.txt`
@@ -813,42 +987,20 @@ def check(root: str, verbose: bool = True) -> list:
                     f"compound parts, manifest names {len(want)} for {key}"
                 )
                 continue
-            mismatched = False
-            for idx, (want_file, want_pin) in enumerate(want):
-                part_cit = cit_parts[idx]
-                if part_cit.get("file") != want_file:
-                    fail(
-                        f"row {row} part {idx}: report was graded on "
-                        f"{part_cit.get('file')}, manifest now cites "
-                        f"{want_file} -- a citation was re-pointed without "
-                        "`--regen`, so the committed verdict describes a "
-                        "different file"
-                    )
-                    mismatched = True
-                elif part_cit.get("content_hash") != want_pin:
-                    fail(
-                        f"row {row} part {idx}: report's citation pins "
-                        f"{part_cit.get('content_hash')!r}, manifest pins "
-                        f"{want_pin!r} for the same file"
-                    )
-                    mismatched = True
-            if not mismatched:
+            # A list, not a generator under `all()`: every mismatched part
+            # is reported, not only the first.
+            agreed = [
+                _check_report_citation_part(
+                    f"row {row} part {idx}", part_cit, want_file, want_pin, fail
+                )
+                for idx, (part_cit, (want_file, want_pin))
+                in enumerate(zip(cit_parts, want))
+            ]
+            if all(agreed):
                 ok(f"row {row}: report and manifest cite the same {len(want)} compound parts")
             continue
         want_file, want_pin = want
-        if cit["file"] != want_file:
-            fail(
-                f"row {row}: report was graded on {cit['file']}, manifest now "
-                f"cites {want_file} -- a citation was re-pointed without "
-                "`--regen`, so the committed verdict describes a different file"
-            )
-        elif cit.get("content_hash") != want_pin:
-            fail(
-                f"row {row}: report's citation pins "
-                f"{cit.get('content_hash')!r}, manifest pins {want_pin!r} for "
-                "the same file"
-            )
-        else:
+        if _check_report_citation_part(f"row {row}", cit, want_file, want_pin, fail):
             ok(f"row {row}: report and manifest cite the same {want_file}")
 
     # A manifest citation whose row renders NO citation cannot be compared
@@ -1099,8 +1251,7 @@ def mint_attestations(root: str, klt_bin: str) -> None:
     for key in ITEM2_LAYOUT:
         problems[key] = _mint_item2(root, klt_bin, key)
 
-    manifest_path = os.path.join(root, MANIFEST_REL)
-    manifest = json.load(open(manifest_path, encoding="utf-8"))
+    manifest = load_json(root, MANIFEST_REL)
     envelopes = {k: v[1] for k, v in ITEM1_ATTESTATIONS.items()}
     envelopes.update({k: v["envelope"] for k, v in ITEM2_LAYOUT.items()})
     for key, rel in envelopes.items():
@@ -1110,14 +1261,97 @@ def mint_attestations(root: str, klt_bin: str) -> None:
         # of the envelope file.
         bound = dotted(load_json(root, rel), "provenance.input.content_hash")
         manifest["evidence"][key] = {"file": rel, "content_hash": bound}
-    with open(manifest_path, "w", encoding="utf-8") as fh:
-        json.dump(manifest, fh, indent=2)
-        fh.write("\n")
+    _write_json(root, MANIFEST_REL, manifest)
     for key, failed in problems.items():
         print(f"{key}: {'FAILED -- ' + '; '.join(failed) if failed else 'attested'}")
 
 
+def _preflight_citation_structure(root: str) -> None:
+    """Refuse to `--regen` while the manifest and `signoff/freshness.json`
+    disagree on which citations exist, or on whether each is ordinary or
+    compound (issue #1149).
+
+    `regen()`'s refresh walks `freshness.json`'s citations and reads the
+    manifest's entry of the same key, so a key present on one side only, or
+    a `parts` list on one side and a single entry on the other, is a shape
+    it cannot refresh. Before this check that died with `KeyError`,
+    `TypeError` or `ValueError` after the report directory had already been
+    written, or silently dropped an added key. Raised before anything is
+    written, like `preflight_attestations`, so no `signoff/reports/
+    <record-id>/` is left behind; every disagreement is named in the one
+    refusal.
+    """
+    declared = load_json(root, FRESHNESS_REL)["citations"]
+    cites = manifest_citations(load_json(root, MANIFEST_REL))
+    problems = []
+    if set(declared) != set(cites):
+        problems.append(
+            f"signoff/freshness.json declares citations {sorted(declared)} "
+            f"but the manifest cites {sorted(cites)}"
+        )
+    for key in sorted(set(declared) & set(cites)):
+        mismatch = _citation_shape_mismatch(key, declared[key], cites[key])
+        if mismatch:
+            problems.append(mismatch)
+    if problems:
+        raise ToolingError(
+            "--regen refuses to mint a report: the manifest and "
+            "signoff/freshness.json disagree on the citation structure -- "
+            "they must agree (by hand) before --regen can refresh their "
+            "hashes\n  " + "\n  ".join(problems)
+        )
+
+
+def preflight_attestations(root: str) -> None:
+    """Refuse to mint a report while a cited attestation envelope `--regen`
+    does NOT re-mint disagrees with the committed tree (issue #764).
+
+    `mint_attestations()` re-mints the item 1 and 2 envelopes, so those are
+    skipped -- they are about to be rewritten from the tree anyway. What is
+    left is the item 9/10 inventories, attested by hand. Grading the
+    manifest against one of those while it is stale mints a report, a
+    `freshness.json` and ultimately a record that all cite an envelope
+    describing bytes that are no longer committed; the refusal makes the
+    hand re-attest an explicit, un-skippable step instead of one documented
+    only in `signoff/README.md`. Raises before anything is written, so no
+    `signoff/reports/<record-id>/` is left behind.
+    """
+    freshness = load_json(root, FRESHNESS_REL)
+    # One envelope can back several citations (`10.analog` and `10.digital`
+    # cite the same file), so report per envelope and name every key.
+    keys_by_envelope: dict = {}
+    for key, _label, part in _iter_citation_specs(freshness["citations"]):
+        if key in ITEM1_ATTESTATIONS:
+            continue
+        rel = part.get("file")
+        if rel and os.path.exists(os.path.join(root, rel)):
+            keys_by_envelope.setdefault(rel, []).append(key)
+
+    problems = []
+    for rel, keys in sorted(keys_by_envelope.items()):
+        envelope = load_json(root, rel)
+        if not _is_attestation(envelope):
+            continue
+        problems.extend(
+            _stale_attestation_messages(
+                root, f"item {'/'.join(keys)}", rel, envelope
+            )
+        )
+    if problems:
+        raise ToolingError(
+            "--regen refuses to mint a report: "
+            f"{len(problems)} attested file hash(es) no longer describe the "
+            "committed tree, and `--regen` does not re-mint the envelope(s) "
+            "that record them.\n  " + "\n  ".join(problems)
+        )
+
+
 def regen(root: str, klt: str | None) -> int:
+    # Before `resolve_klt`: an author who owes a hand re-attest, or whose
+    # manifest and freshness.json have drifted apart, should be told so
+    # whether or not the pinned `klt` is installed.
+    _preflight_citation_structure(root)
+    preflight_attestations(root)
     klt_bin = resolve_klt(root, klt)
     rec_id = record_id(root)
     report_dir_rel = os.path.join(REPORTS_REL, rec_id)
@@ -1167,44 +1401,29 @@ def regen(root: str, klt: str | None) -> int:
 
     # Re-derive freshness.json's values in place, preserving every hand-written
     # `_comment`/`note` -- same shape as layout/lvs/run_lvs.py --regen-manifest.
+    # `mint_attestations()` rewrote the manifest since the preflight at the
+    # top of `regen()`, so the structure is checked again against the very
+    # document the refresh is about to walk.
+    _preflight_citation_structure(root)
     freshness = load_json(root, FRESHNESS_REL)
     cites = manifest_citations(load_json(root, MANIFEST_REL))
     for key, spec in freshness["citations"].items():
+        # A compound spec refreshes once per part, against the manifest's
+        # list of the same length; an ordinary spec is its own single leaf.
         entry = cites[key]
-        parts_spec = spec.get("parts")
-        if isinstance(parts_spec, list):
-            if not isinstance(entry, list) or len(entry) != len(parts_spec):
-                raise ToolingError(
-                    f"signoff/freshness.json citation {key!r} declares "
-                    f"{len(parts_spec)} parts, but the manifest now cites "
-                    f"{len(entry) if isinstance(entry, list) else 'a single'} "
-                    "-- the manifest and freshness.json structures must "
-                    "agree (by hand) before --regen can refresh their hashes"
-                )
-            for part_spec, (path, pin) in zip(parts_spec, entry):
-                part_spec["file"] = path
-                part_spec["manifest_pins"] = pin
-                envelope = json.load(open(os.path.join(root, path), encoding="utf-8"))
-                part_spec["envelope_asserts"] = {
-                    field: dotted(envelope, field)
-                    for field in part_spec.get("envelope_asserts", {})
-                }
-                part_spec["artifacts"] = {
-                    artifact: sha256(os.path.join(root, artifact))
-                    for artifact in part_spec.get("artifacts", {})
-                }
-            continue
-        path, pin = entry
-        spec["file"] = path
-        spec["manifest_pins"] = pin
-        envelope = json.load(open(os.path.join(root, path), encoding="utf-8"))
-        spec["envelope_asserts"] = {
-            field: dotted(envelope, field) for field in spec.get("envelope_asserts", {})
-        }
-        spec["artifacts"] = {
-            artifact: sha256(os.path.join(root, artifact))
-            for artifact in spec.get("artifacts", {})
-        }
+        pairs = zip(spec["parts"], entry) if isinstance(spec.get("parts"), list) else ((spec, entry),)
+        for part_spec, (path, pin) in pairs:
+            part_spec["file"] = path
+            part_spec["manifest_pins"] = pin
+            envelope = load_json(root, path)
+            part_spec["envelope_asserts"] = {
+                field: dotted(envelope, field)
+                for field in part_spec.get("envelope_asserts", {})
+            }
+            part_spec["artifacts"] = {
+                artifact: sha256(os.path.join(root, artifact))
+                for artifact in part_spec.get("artifacts", {})
+            }
     freshness["expected_rows"] = {
         row_key(item): {"status": item.get("status"), "reason": item.get("reason")}
         for item in report["items"]
@@ -1221,9 +1440,7 @@ def regen(root: str, klt: str | None) -> int:
         "t1_not_applicable_count": report.get("t1_not_applicable_count", 0),
         "graded_by": report.get("build", {}).get("version"),
     }
-    with open(os.path.join(root, FRESHNESS_REL), "w", encoding="utf-8") as fh:
-        json.dump(freshness, fh, indent=2)
-        fh.write("\n")
+    _write_json(root, FRESHNESS_REL, freshness)
 
     print(f"wrote {json_rel}")
     print(f"wrote {text_rel}")
@@ -1265,15 +1482,9 @@ def _overlay(root: str, dest: str) -> None:
         for name in os.listdir(os.path.join(root, RECORDS_REL))
         if name.endswith(".md")
     )
-    for spec in freshness["citations"].values():
-        parts_spec = spec.get("parts")
-        if isinstance(parts_spec, list):
-            for part_spec in parts_spec:
-                wanted.append(part_spec["file"])
-                wanted.extend(part_spec.get("artifacts", {}))
-        else:
-            wanted.append(spec["file"])
-            wanted.extend(spec.get("artifacts", {}))
+    for _key, _label, part in _iter_citation_specs(freshness["citations"]):
+        wanted.append(part["file"])
+        wanted.extend(part.get("artifacts", {}))
     for entry in manifest_citations(manifest).values():
         if isinstance(entry, list):
             wanted.extend(path for path, _ in entry)
@@ -1296,10 +1507,45 @@ def _rewrite_readme(root: str, readme_rel: str, transform) -> None:
 
 
 def _mutate_json(path: str, mutate) -> None:
-    doc = json.load(open(path, encoding="utf-8"))
+    with open(path, encoding="utf-8") as fh:
+        doc = json.load(fh)
     mutate(doc)
     with open(path, "w", encoding="utf-8") as fh:
         json.dump(doc, fh, indent=2)
+
+
+def _append_bytes(path: str, data: bytes) -> None:
+    with open(path, "ab") as fh:
+        fh.write(data)
+
+
+def _append_text(path: str, text: str) -> None:
+    with open(path, "a", encoding="utf-8") as fh:
+        fh.write(text)
+
+
+def _edit_and_repin(root: str, rel: str) -> None:
+    """Edit an inventoried file in a scratch overlay, then refresh EVERY
+    `artifacts` pin that names it -- which is exactly what `regen()`'s
+    freshness refresh does, and exactly what a hand re-attest does not.
+
+    Every attestation envelope is left as committed, so the overlay is the
+    state issue #764 reported: the pins agree with the tree and only the
+    envelope still remembers the pre-edit bytes. One path can be pinned by
+    more than one citation (`10.analog` and `10.digital` pin the same
+    files), so all of them are repinned -- a half-refreshed overlay would be
+    caught by the `artifacts` check and prove nothing about this one.
+    """
+    with open(os.path.join(root, rel), "a", encoding="utf-8") as fh:
+        fh.write("\n# tampered by --selftest\n")
+    fresh = sha256(os.path.join(root, rel))
+
+    def repin(doc) -> None:
+        for _key, _label, part in _iter_citation_specs(doc["citations"]):
+            if rel in (part.get("artifacts") or {}):
+                part["artifacts"][rel] = fresh
+
+    _mutate_json(os.path.join(root, FRESHNESS_REL), repin)
 
 
 def _tamper_part_hash(entry, index: int) -> None:
@@ -1338,7 +1584,7 @@ def selftest(root: str) -> int:
 
     case(
         "a cited artifact's bytes changed (the DRC/LVS-rot case)",
-        lambda d: open(os.path.join(d, first_artifact), "ab").write(b"\x00"),
+        lambda d: _append_bytes(os.path.join(d, first_artifact), b"\x00"),
     )
     case(
         "a cited envelope's own status changed",
@@ -1355,9 +1601,9 @@ def selftest(root: str) -> int:
     )
     case(
         "the committed text rendering was hand-edited (signoff.txt)",
-        lambda d: open(
-            os.path.join(d, freshness["report"]["text"]), "a", encoding="utf-8"
-        ).write("T1: 22/22 items met\n"),
+        lambda d: _append_text(
+            os.path.join(d, freshness["report"]["text"]), "T1: 22/22 items met\n"
+        ),
     )
     case(
         "the manifest grew a citation freshness.json does not declare",
@@ -1405,9 +1651,9 @@ def selftest(root: str) -> int:
     # declared freshness check to make a row pass), must turn --check red.
     case(
         "an inventoried design source changed (item 1, digital RTL)",
-        lambda d: open(
-            os.path.join(d, "design/sar-logic/rtl/sar_ctrl.v"), "ab"
-        ).write(b"\n// tampered\n"),
+        lambda d: _append_bytes(
+            os.path.join(d, "design/sar-logic/rtl/sar_ctrl.v"), b"\n// tampered\n"
+        ),
     )
     case(
         "an item-1 inventory was edited (a declared check dropped)",
@@ -1425,9 +1671,9 @@ def selftest(root: str) -> int:
     )
     case(
         "the not_applicable statement was edited after its hash was pinned",
-        lambda d: open(
-            os.path.join(d, "signoff/evidence/digital-partition-na-statement.json"), "a"
-        ).write(" "),
+        lambda d: _append_text(
+            os.path.join(d, "signoff/evidence/digital-partition-na-statement.json"), " "
+        ),
     )
     case(
         "upstream's T1 checklist text moved (source_doc_content_hash)",
@@ -1478,8 +1724,8 @@ def selftest(root: str) -> int:
         case(
             f"the record behind generic citation {gkey} ({gdoc[0]}) was "
             "edited without `--regen`",
-            lambda d, _p=gdoc[0]: open(os.path.join(d, _p), "a", encoding="utf-8").write(
-                "\n<!-- tampered by --selftest -->\n"
+            lambda d, _p=gdoc[0]: _append_text(
+                os.path.join(d, _p), "\n<!-- tampered by --selftest -->\n"
             ),
         )
 
@@ -1510,10 +1756,23 @@ def selftest(root: str) -> int:
             case(
                 f"{what} behind attestation citation {ikey} ({target}) was edited "
                 "without re-attesting",
-                lambda d, _p=target: open(
-                    os.path.join(d, _p), "a", encoding="utf-8"
-                ).write("\n# tampered by --selftest\n"),
+                lambda d, _p=target: _append_text(
+                    os.path.join(d, _p), "\n# tampered by --selftest\n"
+                ),
             )
+        # The case above is caught by the `artifacts` pin, which is NOT the
+        # hole issue #764 reported: `--regen` rewrites those pins from the
+        # tree, so the real sequence -- edit an inventoried file, `--regen`,
+        # skip the hand re-attest -- leaves the pin fresh and only the
+        # ENVELOPE stale. This reproduces that sequence (the repin is
+        # literally what `regen()` does) and is the control for the
+        # attested-hash comparison; without that comparison it passes.
+        case(
+            f"an inventoried file behind attestation citation {ikey} "
+            f"({bench}) was edited and `--regen`'d, leaving its envelope "
+            "attesting the pre-edit bytes",
+            lambda d, _p=bench: _edit_and_repin(d, _p),
+        )
 
     # Item 11's compound (list-shaped) citation control (issue #347). Every
     # tamper case above corrupts a single-artifact citation; none of them
@@ -1612,15 +1871,18 @@ def selftest(root: str) -> int:
     )
 
     failures = []
-    with tempfile.TemporaryDirectory(prefix="signoff-selftest-") as tmp:
-        clean = os.path.join(tmp, "clean")
+    # Each overlay gets its own temporary directory, released as soon as its
+    # verdict is recorded: the checks run one after another and nothing looks
+    # at an earlier overlay again, so one copy alive at a time is all the
+    # self-test needs (issue #1121 -- 39 live copies came to 517 MB).
+    with tempfile.TemporaryDirectory(prefix="signoff-selftest-control-") as clean:
         _overlay(root, clean)
         if check(clean, verbose=False):
             failures.append("control: an untampered overlay must PASS --check, and did not")
         else:
             print("  [ok] control: untampered overlay passes --check")
-        for name, apply in cases:
-            sandbox = os.path.join(tmp, f"case{len(failures)}-{abs(hash(name)) % 10**6}")
+    for name, apply in cases:
+        with tempfile.TemporaryDirectory(prefix="signoff-selftest-case-") as sandbox:
             _overlay(root, sandbox)
             apply(sandbox)
             if not check(sandbox, verbose=False):
