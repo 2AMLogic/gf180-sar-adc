@@ -1131,7 +1131,7 @@
       "artifacts": {
         "design/sar-logic/flow/sar_ctrl/netlist/sar_ctrl.mcu7t5v0.synth.v": "sha256:69d5e68d54947621d734c75a17e23d20905a869fee5c41d0967a34776bacad2a",
         "design/sar-logic/flow/sar_ctrl/netlist/sar_ctrl.mcu9t5v0.synth.v": "sha256:9ddf42ae7eec87e0ab36ef531a692a77d27f92fb060783841b44781a0d27eec8",
-        "design/sar-logic/flow/synth_sar_ctrl.py": "sha256:6f5b2e9b1c43e665407cd58735cff19489658d8aada71b6255181d28a9901739",
+        "design/sar-logic/flow/synth_sar_ctrl.py": "sha256:17a57c7270a71c1df7651dfe84bfdd320be9d202c3cada59f4c3bedcc196b350",
         "design/sar-logic/gen_sar_logic.py": "sha256:5ccac9454852040ddc10c90db5ffaf1142f1d16578f068a56f39c66c33d2ba56",
         "design/sar-logic/rtl/sar_ctrl.v": "sha256:3b6f34fe70cc2fd70d953125f2428a194e8ef8aed4e5f2ff9eeb6bd4fda83287",
         "design/sar-logic/sar_ctrl.spice": "sha256:ca7406eb3d4d43d4b9dda94a3a1109adde3b7e8250c4ed8c5b2e11cf48044681",
@@ -1284,9 +1284,9 @@
     }
   },
   "report": {
-    "record_id": "20261208-214429-eac08ee0",
-    "json": "signoff/reports/20261208-214429-eac08ee0/signoff.json",
-    "text": "signoff/reports/20261208-214429-eac08ee0/signoff.txt",
+    "record_id": "20261210-004302-efdff61a",
+    "json": "signoff/reports/20261210-004302-efdff61a/signoff.json",
+    "text": "signoff/reports/20261210-004302-efdff61a/signoff.txt",
     "sha256": "sha256:c3782b74d3669268f416a1b417f0eaf70fbc9000eff3601f0309de7550b684bc",
     "text_sha256": "sha256:81c236e95cef3a74d655c91189135cd003f3f4b74c770c85987ed69f8f138cef",
     "tier": null,
