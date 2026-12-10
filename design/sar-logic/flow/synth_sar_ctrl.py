@@ -525,7 +525,10 @@ def main() -> int:
     when = _dt.datetime.now(_dt.timezone.utc)
     rid = record_id(REPO_ROOT, when)
 
-    out_dir = args.out_dir if args.out_dir is not None else OUT_DIR
+    # Resolve once: `klt equiv` resolves request-file paths against the request
+    # file's own directory, not the process cwd, so a relative --out-dir must be
+    # made absolute before any path derived from it enters a request JSON.
+    out_dir = (args.out_dir if args.out_dir is not None else OUT_DIR).resolve()
     netlist_dir = out_dir / "netlist"
     reports_dir = out_dir / "reports"
     records_dir = out_dir / "records"

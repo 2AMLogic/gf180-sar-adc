@@ -487,5 +487,63 @@ class GateNetlistDriftTests(unittest.TestCase):
                     )
 
 
+class RelativeOutDirTests(unittest.TestCase):
+    """`--out-dir <relative>` must reach `klt equiv` as absolute paths (#1314).
+
+    `klt equiv` resolves request-file paths against the request file's own
+    directory, not the process cwd, so a relative gate source named a file
+    that was plainly present ("gate source not found"). Needs no toolchain:
+    every `klt` call is stood in.
+    """
+
+    def test_relative_out_dir_writes_absolute_equiv_sources(self):
+        import json
+        import os
+        from unittest import mock
+
+        flow = _load_flow()
+        equiv_requests = []
+
+        def fake_klt_json(_root, _pdk, args, **_kw):
+            if args[0] == "equiv":
+                equiv_requests.append(json.loads(Path(args[1]).read_text()))
+            return {"status": "equivalent"}
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp).resolve()
+            gen = tmp_path / "gen.v"
+            gen.write_text("module sar_ctrl; endmodule\n")
+            cwd = os.getcwd()
+            os.chdir(tmp_path)
+            try:
+                with mock.patch.multiple(
+                    flow,
+                    find_pdk=mock.Mock(return_value=object()),
+                    _liberty_path=mock.Mock(return_value=tmp_path / "lib.lib"),
+                    run_synthesize=mock.Mock(return_value={"run_id": "r"}),
+                    synthesize_artifacts=mock.Mock(return_value=(gen, gen)),
+                    cell_types=mock.Mock(return_value={"x": 1}),
+                    assert_fully_mapped=mock.Mock(),
+                    run_klt_json=fake_klt_json,
+                ), mock.patch.object(
+                    sys, "argv",
+                    ["synth_sar_ctrl.py", "--library", "mcu7t5v0", "--no-record",
+                     "--out-dir", "rel/out"],
+                ):
+                    rc = flow.main()
+            finally:
+                os.chdir(cwd)
+            self.assertEqual(rc, 0)
+            self.assertEqual(len(equiv_requests), 1)
+            req = equiv_requests[0]
+            for side in ("gold", "gate"):
+                for src in req[side]["sources"]:
+                    self.assertTrue(Path(src).is_absolute(), f"{side} source {src!r} not absolute")
+            self.assertEqual(
+                Path(req["gate"]["sources"][0]),
+                tmp_path / "rel" / "out" / "netlist" / "sar_ctrl.mcu7t5v0.synth.v",
+            )
+
+
 if __name__ == "__main__":
     unittest.main()
