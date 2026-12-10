@@ -386,6 +386,60 @@ def _extra_report(tables: dict[str, list[tuple[float, ...]]],
     return lines, unresolved
 
 
+def _ring_report(tables: dict[str, list[tuple[float, ...]]],
+                 core_rows: list[tuple[float, ...]], first: int,
+                 vth: float) -> list[str]:
+    """Ring popcount from the 15 `--ring` node tables plus the drdy column
+    of the core table (ph[15]). Each table is a separate ngspice `print`, so
+    rows are paired by index (same accepted-timepoint grid for every print).
+    """
+    cols = [tables[f"extra{first + k}"] for k in range(15)]
+    n = min([len(c) for c in cols] + [len(core_rows)])
+    counts = [sum(1 for c in cols if c[i][1] > vth)
+              + (1 if core_rows[i][1] > vth else 0) for i in range(n)]
+    # score from the first conversion's drdy rise on: before that the
+    # power-up `start` pulse is still seeding an arbitrary initial state
+    seen = next((i for i in range(n) if core_rows[i][1] > vth), None)
+    if seen is None:
+        return ["ring: drdy never rose -- no conversion completed (ring "
+                "dead or stalled before the first drdy)"]
+    tail = counts[seen:]
+    bad = [i for i, c in enumerate(tail) if c != 1]
+    # ignore sub-clock transition glitches: a state is "bad" only if it holds
+    # for >= 0.25 of a clock period at the sampled grid; report both raw
+    # counts and the longest bad run in seconds.
+    longest = 0.0
+    run0 = None
+    runs: list[tuple[float, float, int]] = []   # (start s, length s, peak)
+    peak = 0
+    for i, c in enumerate(tail):
+        t = core_rows[seen + i][0]
+        if c != 1 and run0 is None:
+            run0, peak = t, c
+        if c != 1:
+            peak = max(peak, c)
+        if c == 1 and run0 is not None:
+            longest = max(longest, t - run0)
+            runs.append((run0, t - run0, peak))
+            run0 = None
+    if run0 is not None:
+        t = core_rows[seen + len(tail) - 1][0]
+        longest = max(longest, t - run0)
+        runs.append((run0, t - run0, peak))
+    long_runs = [r for r in runs if r[1] > 5e-9]
+    hist: dict[int, int] = {}
+    for c in tail:
+        hist[c] = hist.get(c, 0) + 1
+    return [f"ring popcount (ph[15:0], {len(tail)} timepoints after first "
+            f"drdy rise): min {min(tail)} max {max(tail)}; timepoints with "
+            f"popcount != 1: {len(bad)}; longest != 1 run "
+            f"{longest * 1e9:.2f} ns; histogram "
+            f"{dict(sorted(hist.items()))}",
+            f"ring popcount != 1 runs longer than 5 ns: {len(long_runs)}"
+            + "".join(f"\n  t={a*1e9:.1f} ns len={b*1e9:.1f} ns peak={c}"
+                      for a, b, c in long_runs[:12])]
+
+
 def _windows(rows: list[tuple[float, ...]], vth: float
              ) -> list[tuple[int, int]]:
     """Index ranges [i0, i1] of each contiguous run of `drdy > vth`."""
@@ -443,6 +497,15 @@ def main(argv: list[str] | None = None) -> int:
                         "any bound changes; this only answers whether the "
                         "power-up value of those flags is what corrupts the "
                         "first conversion")
+    p.add_argument("--ring", action="store_true",
+                   help="read out the sequencer's 16 one-hot phase nets "
+                        "(ph[15:0], issue #854) and report the ring's "
+                        "popcount: min/max over the run and the number of "
+                        "sampled timepoints after the first drdy at which "
+                        "it is not exactly 1. ph[4..12] are the arm9..arm1 "
+                        "nets, ph[13] is endconv, ph[15] is the deck's "
+                        "<tag>_drdy; ph[14], ph[0..3] are their own nets. "
+                        "Probe-only readout; writes nothing")
     p.add_argument("--tgate-load", default=None, metavar="PARA.SPICE",
                    help="A/B knob (issue #910's E1, issue #913): append one "
                         "extracted ADC_TGATE per CDAC-array control leg "
@@ -486,6 +549,7 @@ def main(argv: list[str] | None = None) -> int:
 
     tb = T.load(REPO / "sim" / args.experiment)
     nodes = [n.strip() for n in args.nodes.split(",")] if args.nodes else []
+    n_user_nodes = len(nodes)
     point = C.PvtPoint(corner=C.CORNERS[args.corner], temp_c=args.temp,
                        vdd=args.vdd)
     netlist_text = Path(tb.netlist).read_text()
@@ -494,6 +558,17 @@ def main(argv: list[str] | None = None) -> int:
     tag = args.tag or tags[0]
     if tag not in tags:
         raise SystemExit(f"--tag {tag!r} not in this deck's loops: {tags}")
+    if args.ring:
+        # ph[4..12] = arm9..arm1, ph[13] = endconv when the synthesizer
+        # aliased them; otherwise the flop net is its own `ph_<k>`.
+        alias = {4: "arm9", 5: "arm8", 6: "arm7", 7: "arm6", 8: "arm5",
+                 9: "arm4", 10: "arm3", 11: "arm2", 12: "arm1",
+                 13: "endconv"}
+        for k in range(15):
+            nm = f"ph_{k}"
+            if k in alias and not re.search(rf"\b{nm}\b", netlist_text):
+                nm = alias[k]
+            nodes.append(f"x{tag}.{nm}")
     vth = args.vdd / 2.0
     tol = args.tol if args.tol is not None else TOL_BY_TAG.get(tag,
                                                                DEFAULT_TOL)
@@ -596,6 +671,9 @@ def main(argv: list[str] | None = None) -> int:
             report, unresolved = _extra_report(tables, nodes, out)
             for line in report:
                 print(line)
+            if args.ring and not unresolved:
+                for line in _ring_report(tables, rows, n_user_nodes, vth):
+                    print(line)
 
         print()
         print(f"conversions read out on v({tag}_drdy) > {vth:g} V; "
