@@ -154,6 +154,27 @@ slower than a single loop's own per-ns cost
 (`sim/sar-logic-timing-gates/investigations/
 20260917-issue-303-five-loop-composition-cost.md`).
 
+## Expected-code reference (issue #1320)
+
+`gen_sar_logic._loop`'s default expected-code reference is a SECOND
+sample-and-hold on an RC-delayed copy of `samp_tp_n`, delayed so the
+reference outlives the `drdy` window instead of re-acquiring as that
+window closes. Its bias is the input ramp rate times that delay, and the
+delay was sized against a deck that converts 1024 times in 1024 us: at
+1 LSB/us the reference reads 0.007 LSB above the real sample. Reducing
+`FUNCTIONAL_NCONV` to 64 raised the ramp to 16 LSB/us without touching the
+reference, so on THIS deck the same instrument read +0.19 LSB, and
+`err_se_min`/`err_df_min` failed with -1 at `ss_125c_2.97v`, where every
+held sample lands 0.15 LSB below a code boundary.
+
+`EXPECTED_REF` therefore selects the retained copy instead: it tracks the
+loop's own hold node from the sampling aperture until `drdy` rises and
+holds through the scored window, so the expected code is the ideal code of
+the sample the CDAC actually converted. The +/-0.5 LSB bound, the scored
+window and every other check are unchanged, and no other deck is affected.
+The derivation, the alternatives that were rejected and the measurements
+are in `spec/decision-records/DR-0055-functional-deck-expected-code-reference.md`.
+
 ## Per-loop timing decomposition (issue #311)
 
 Nothing in the five loops' measurement definitions requires them to share
@@ -245,6 +266,11 @@ FUNCTIONAL_NCONV = 64
 #: 0.35 % of the 62.5 ns bit cycle these decks measure margins in.
 CMP_OUT_RC = ("1k", "100f")
 
+#: How the functional deck's expected-code reference is acquired (issue
+#: #1320) -- `gen_sar_logic._loop`'s `expected_ref`. See "Expected-code
+#: reference" in the module docstring.
+EXPECTED_REF = "captured"
+
 GENERATOR_PATH = "design/sar-logic/flow/gen_sar_ctrl_gates_tb.py"
 
 
@@ -314,7 +340,12 @@ def _assert_supply_is_globally_scoped(text: str) -> None:
     )
 
 
-def functional_gates(pdk: Pdk | None = None) -> str:
+def functional_gates(pdk: Pdk | None = None, *,
+                     expected_ref: str = EXPECTED_REF) -> str:
+    """The gate-level functional replay deck. `expected_ref` (issue #1320)
+    defaults to `EXPECTED_REF`; passing `"delayed"` regenerates the deck as
+    it was before that issue, which is the baseline arm of its A/B.
+    """
     pdk = pdk or find_pdk()
     subckt_text, used = _gate_subckt_text(pdk)
     body = gen._functional_body(
@@ -323,6 +354,7 @@ def functional_gates(pdk: Pdk | None = None) -> str:
         start_pulse_clocks=START_PULSE_CLOCKS,
         generator_path=GENERATOR_PATH,
         cmp_out_rc=CMP_OUT_RC,
+        expected_ref=expected_ref,
     )
     return _assemble(body, subckt_text, used)
 

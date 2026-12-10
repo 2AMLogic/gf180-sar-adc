@@ -24,6 +24,14 @@
 * A wrong code observed in a settled window within that interval makes
 * the MAX at least 1 LSB or the MIN at most -1 LSB.
 *
+* The ideal code of the held sample is read from a RETAINED COPY of
+* each loop's own hold node (issue #1320), not from a second, delayed
+* sampler: the copy tracks the hold node from the sampling aperture
+* (the DUT's samp_tp_n falling) until drdy rises and then holds
+* through the scored window, so it is the sample the CDAC converted.
+* At this deck's ramp rate the delayed sampler read 0.19 LSB above
+* the real sample. The +/-0.5 LSB bound on err_* is unchanged.
+*
 * DR-0014 (bottom-plate sampling) changes three things in this deck
 * and they are stated here rather than left to be inferred from the
 * netlist: (1) the behavioural top plate is now
@@ -80,8 +88,11 @@ csep se_shp 0 1p
 csen se_shn 0 1p
 rsesd se_samp_tp_n se_sampd 10k
 csesd se_sampd 0 1p
-ssexp se_vinp se_shxp se_sampd 0 sarl_sw
-ssexn se_vinn se_shxn se_sampd 0 sarl_sw
+bseshpb se_shpb 0 V = v(se_shp)
+bseshnb se_shnb 0 V = v(se_shn)
+bserefc se_refc 0 V = vdd_val-max(v(se_samp_tp_n),v(se_drdy))
+ssexp se_shpb se_shxp se_refc 0 sarl_sw
+ssexn se_shnb se_shxn se_refc 0 sarl_sw
 csexp se_shxp 0 1p
 csexn se_shxn 0 1p
 bsetopp se_topip 0 V = 2*vcm-v(se_shp)+(1.0/512)*(
@@ -137,8 +148,11 @@ cdfp df_shp 0 1p
 cdfn df_shn 0 1p
 rdfsd df_samp_tp_n df_sampd 10k
 cdfsd df_sampd 0 1p
-sdfxp df_vinp df_shxp df_sampd 0 sarl_sw
-sdfxn df_vinn df_shxn df_sampd 0 sarl_sw
+bdfshpb df_shpb 0 V = v(df_shp)
+bdfshnb df_shnb 0 V = v(df_shn)
+bdfrefc df_refc 0 V = vdd_val-max(v(df_samp_tp_n),v(df_drdy))
+sdfxp df_shpb df_shxp df_refc 0 sarl_sw
+sdfxn df_shnb df_shxn df_refc 0 sarl_sw
 cdfxp df_shxp 0 1p
 cdfxn df_shxn 0 1p
 bdftopp df_topip 0 V = 2*vcm-v(df_shp)+(1.0/512)*(

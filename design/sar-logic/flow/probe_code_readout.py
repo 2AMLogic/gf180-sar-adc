@@ -65,8 +65,15 @@ it is a debugging instrument, not an evidence writer. Only
         --vdd 3.30 --until 4.2u \
         --tgate-load layout/adc-top/parasitics/reports/20261117-165510-3a3d361/adc_tgate.para.spice
 
-`--until` shortens the transient stop time only; it never touches the
-committed testbench, the manifest, or any bound. `--tag` selects the loop
+    # issue #1320's accepted-timepoint sensitivity A/B: the same point at a
+    # finer transient maximum step (the step is the only change)
+    python3 design/sar-logic/flow/probe_code_readout.py \
+        sar-logic-functional-gates --tag se --corner ss --temp 125 \
+        --vdd 2.97 --until 2.15u --max-step 1n --nodes se_shp,se_shxp
+
+`--until` shortens the transient stop time only and `--max-step` rewrites the
+transient's maximum step only; neither touches the committed testbench, the
+manifest, or any bound. `--tag` selects the loop
 when a deck carries more than one (the five-loop parent, or the functional
 deck's `se`/`df`).
 
@@ -246,7 +253,8 @@ def _vwrap(node: str) -> str:
 
 def _control(tb: T.Testbench, tag: str, until: str | None,
              bits: bool, analog: bool,
-             extra_nodes: list[str] | None = None) -> list[str]:
+             extra_nodes: list[str] | None = None,
+             max_step: str | None = None) -> list[str]:
     """Our own control block: the manifest's `meas` lines are replaced by a
     raw print of the readout nodes, so nothing here can be mistaken for a
     scored measurement.
@@ -256,7 +264,8 @@ def _control(tb: T.Testbench, tag: str, until: str | None,
     unresolvable (issue #911), so grouping them would let one bad name
     silently empty every extra table. The `.control` shell itself is
     `probe_common.build_control_block` (issue #973), byte-identical to the
-    convergence probe's.
+    convergence probe's. `max_step` rewrites the transient's maximum step
+    and nothing else (issue #1320's accepted-timepoint sensitivity A/B).
     """
     core = [f"v({tag}_drdy)", f"v({tag}_code)", f"v({tag}_exp)"]
     bitv = [f"v({tag}_{b})" for b in BITS]
@@ -271,7 +280,7 @@ def _control(tb: T.Testbench, tag: str, until: str | None,
         prints.append(("analog", " ".join(anav)))
     prints += [(f"extra{k}", node) for k, node in enumerate(xtra)]
     return build_control_block(tb, until=until, section=_SECTION,
-                               prints=prints, save=save)
+                               prints=prints, save=save, max_step=max_step)
 
 
 def _has_exp_node(netlist_text: str, tag: str) -> bool:
@@ -568,6 +577,14 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--rows", type=int, default=0, metavar="N",
                    help="print the N raw timepoints around each conversion's "
                         "worst instant (0 = none, the default)")
+    p.add_argument("--max-step", default=None, metavar="T",
+                   help="rewrite the transient's MAXIMUM step (the last "
+                         "field of the manifest's `tran` line), e.g. 1n for "
+                         "the default 20n -- the accepted-timepoint "
+                         "sensitivity A/B of issue #1320. `--until` still "
+                         "sets the stop time; the print step, the start time "
+                         "and every device, source and bound are untouched. "
+                         "Writes nothing")
     add_workspace_args(p, timeout=86400)
     args = p.parse_args(argv)
 
@@ -660,13 +677,15 @@ def main(argv: list[str] | None = None) -> int:
                   f"{tag} control legs, leaf {tgate_para} (writes nothing)")
 
         deck = head + "\n".join(
-            _control(tb, tag, args.until, args.bits, args.analog, nodes)
+            _control(tb, tag, args.until, args.bits, args.analog, nodes,
+                     args.max_step)
         )
         deck_path = work / f"readout_{point.corner_id}.spice"
         deck_path.write_text(deck)
         print(f"deck    : {deck_path}")
         print(f"point   : {point.corner_id}  loop={tag}  (stop="
-              f"{args.until or 'manifest default'})")
+              f"{args.until or 'manifest default'})"
+              + (f"  max step={args.max_step}" if args.max_step else ""))
         out, timed_out = run_deck(R.NGSPICE, deck_path, work, args.timeout)
         if timed_out:
             print(f"RESULT  : TIMEOUT after {args.timeout}s")

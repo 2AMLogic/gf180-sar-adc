@@ -79,6 +79,11 @@ run_corners() {
 }
 
 echo "== 1/4 harness unit tests (no PDK required) =="
+# The opt-in sim regressions (issue #1320: the expected-code reference A/B in
+# sim/tests/test_probe_code_readout.py) skip in under a second without ngspice
+# and the PDK, so this stage stays "no PDK required"; with both present they
+# run here, not in `make check`'s seconds-tier discovery.
+export SAR_LOGIC_SIM_AB="${SAR_LOGIC_SIM_AB:-1}"
 if ! python3 -m unittest discover -s "${SIM_DIR}/tests" -t "${SIM_DIR}/tests"; then
   echo "FAIL: harness unit tests"
   exit 1
