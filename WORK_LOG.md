@@ -9,8 +9,16 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 
 ## Entries
 
+### 2026-12-10
+
+- **Issue #641** (closed): T1 item 3 (DRC clean, digital): clear the 208 endcap/filltie markers on the sar_ctrl macro and re-mint a clean klt drc envelope
+
 ### 2026-12-08
 
+- **PR #1308**: fix(sar-logic): re-route the sar_ctrl macro at the deck's 15 um tap pitch -- 0 DRC violations, 3.digital to met (#1305)
+- **PR #1306**: feat(sar-logic): re-qualify P&R, LVS, baseline STA and the no-net proof under open_pdks f6eeac7 on the heavy fleet, and re-pin signoff (#754)
+- **Issue #1305** (closed): sar_ctrl: the digital macro fails the 0.9.0 deck's MV tap-distance rules (DF.13/DF.14, 15 µm) — 365 markers on the committed GDS, 391 on the re-route; 3.digital stays unmet (from #754)
+- **Issue #754** (closed): Re-qualify the SAR-logic P&R/STA, parasitics and LVS reports under open_pdks f6eeac7 (part of #596)
 - **PR #1302**: feat(sar-logic): fleet-job provenance and --supersedes for the flow drivers, with a repo-script payload
 
 ### 2026-12-07
