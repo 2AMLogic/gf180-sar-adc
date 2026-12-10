@@ -386,6 +386,19 @@ def _extra_report(tables: dict[str, list[tuple[float, ...]]],
     return lines, unresolved
 
 
+#: `--ring`: a != 1 popcount run must exceed this to be listed (a sub-ns
+#: transition glitch is not a ring fault); the printed label says "5 ns".
+RING_RUN_MIN_S = 5e-9
+#: `--ring`: at most this many long runs are listed (the count is complete).
+RING_RUNS_SHOWN = 12
+
+#: `--ring` ph[k] -> synthesizer alias, when the flop net is not `ph_<k>`.
+#: Mirrors design/sar-logic/rtl/sar_ctrl.v (arm9..arm1 = ph[4]..ph[12],
+#: endconv = ph[13]); a structural test pins it to the RTL.
+RING_ALIAS = {4: "arm9", 5: "arm8", 6: "arm7", 7: "arm6", 8: "arm5",
+              9: "arm4", 10: "arm3", 11: "arm2", 12: "arm1", 13: "endconv"}
+
+
 def _ring_report(tables: dict[str, list[tuple[float, ...]]],
                  core_rows: list[tuple[float, ...]], first: int,
                  vth: float) -> list[str]:
@@ -397,17 +410,22 @@ def _ring_report(tables: dict[str, list[tuple[float, ...]]],
     n = min([len(c) for c in cols] + [len(core_rows)])
     counts = [sum(1 for c in cols if c[i][1] > vth)
               + (1 if core_rows[i][1] > vth else 0) for i in range(n)]
-    # score from the first conversion's drdy rise on: before that the
-    # power-up `start` pulse is still seeding an arbitrary initial state
-    seen = next((i for i in range(n) if core_rows[i][1] > vth), None)
+    # score from the first conversion's drdy RISE on (a low -> high edge, not
+    # merely the first sample that is high): before that the power-up `start`
+    # pulse is still seeding an arbitrary initial state. A deck that comes up
+    # with drdy already above vth at t=0 has no rise at index 0, so that
+    # leading high stretch is excluded too and every corner is scored from
+    # the same kind of anchor.
+    seen = next((i for i in range(1, n)
+                 if core_rows[i][1] > vth >= core_rows[i - 1][1]), None)
     if seen is None:
         return ["ring: drdy never rose -- no conversion completed (ring "
                 "dead or stalled before the first drdy)"]
     tail = counts[seen:]
     bad = [i for i, c in enumerate(tail) if c != 1]
-    # ignore sub-clock transition glitches: a state is "bad" only if it holds
-    # for >= 0.25 of a clock period at the sampled grid; report both raw
-    # counts and the longest bad run in seconds.
+    # ignore sub-clock transition glitches: a run counts as long only if it
+    # exceeds RING_RUN_MIN_S (5 ns, ~0.08 of the 62.5 ns clock period);
+    # report both the raw counts and the longest bad run in seconds.
     longest = 0.0
     run0 = None
     runs: list[tuple[float, float, int]] = []   # (start s, length s, peak)
@@ -426,18 +444,21 @@ def _ring_report(tables: dict[str, list[tuple[float, ...]]],
         t = core_rows[seen + len(tail) - 1][0]
         longest = max(longest, t - run0)
         runs.append((run0, t - run0, peak))
-    long_runs = [r for r in runs if r[1] > 5e-9]
+    long_runs = [r for r in runs if r[1] > RING_RUN_MIN_S]
     hist: dict[int, int] = {}
     for c in tail:
         hist[c] = hist.get(c, 0) + 1
-    return [f"ring popcount (ph[15:0], {len(tail)} timepoints after first "
-            f"drdy rise): min {min(tail)} max {max(tail)}; timepoints with "
+    return [f"ring popcount (ph[15:0], {len(tail)} timepoints scored from "
+            f"first drdy rise at index {seen}, t={core_rows[seen][0]*1e9:.1f}"
+            f" ns, of {n} accepted): min {min(tail)} max {max(tail)}; timepoints with "
             f"popcount != 1: {len(bad)}; longest != 1 run "
             f"{longest * 1e9:.2f} ns; histogram "
             f"{dict(sorted(hist.items()))}",
             f"ring popcount != 1 runs longer than 5 ns: {len(long_runs)}"
             + "".join(f"\n  t={a*1e9:.1f} ns len={b*1e9:.1f} ns peak={c}"
-                      for a, b, c in long_runs[:12])]
+                      for a, b, c in long_runs[:RING_RUNS_SHOWN])
+            + (f"\n  (first {RING_RUNS_SHOWN} of {len(long_runs)} shown)"
+               if len(long_runs) > RING_RUNS_SHOWN else "")]
 
 
 def _windows(rows: list[tuple[float, ...]], vth: float
@@ -561,9 +582,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.ring:
         # ph[4..12] = arm9..arm1, ph[13] = endconv when the synthesizer
         # aliased them; otherwise the flop net is its own `ph_<k>`.
-        alias = {4: "arm9", 5: "arm8", 6: "arm7", 7: "arm6", 8: "arm5",
-                 9: "arm4", 10: "arm3", 11: "arm2", 12: "arm1",
-                 13: "endconv"}
+        alias = RING_ALIAS
         for k in range(15):
             nm = f"ph_{k}"
             if k in alias and not re.search(rf"\b{nm}\b", netlist_text):

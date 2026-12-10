@@ -717,6 +717,103 @@ class ExtraNodesTests(unittest.TestCase):
                           "the rule must stay in the help and docstring")
 
 
+class RingReportTests(unittest.TestCase):
+    """`--ring` (issue #854): `_ring_report` scores ph[15:0] popcount from
+    the first drdy RISE; it is the instrument behind the committed A/B."""
+
+    VTH = 1.65
+    HI, LO = 3.3, 0.0
+
+    def _run(self, ph_at, drdy, dt=1e-9):
+        """ph_at[i] = set of ring indices high at timepoint i (0..14; 15 is
+        taken from `drdy`). Returns the _ring_report lines."""
+        n = len(drdy)
+        tables = {}
+        for k in range(15):
+            tables[f"extra{k}"] = [
+                (i * dt, self.HI if k in ph_at[i] else self.LO)
+                for i in range(n)]
+        core = [(i * dt, self.HI if drdy[i] else self.LO, 0.0, 0.0)
+                for i in range(n)]
+        return probe._ring_report(tables, core, 0, self.VTH)
+
+    def test_clean_one_hot_walk_is_popcount_one_everywhere(self):
+        drdy = [0, 0, 1, 1, 0, 0]
+        ph = [{3}, {3}, set(), set(), {5}, {6}]
+        out = self._run(ph, drdy)
+        self.assertIn("min 1 max 1", out[0])
+        self.assertIn("timepoints with popcount != 1: 0", out[0])
+        self.assertIn("runs longer than 5 ns: 0", out[1])
+
+    def test_an_all_zero_stretch_reports_min_zero(self):
+        drdy = [0, 1, 0, 0, 0]
+        ph = [{1}, set(), set(), set(), {2}]
+        out = self._run(ph, drdy)
+        self.assertIn("min 0", out[0])
+        self.assertIn("timepoints with popcount != 1: 2", out[0])
+
+    def test_an_injected_adjacent_token_is_one_run_of_its_length(self):
+        # 20 timepoints at 1 ns; ph[2] doubled for 8 ns -> one long run
+        n = 20
+        drdy = [0] * n
+        drdy[1] = 1          # first rise at index 1
+        drdy[2] = 0
+        ph = [{2} for _ in range(n)]
+        for i in range(6, 14):
+            ph[i] = {2, 3}
+        out = self._run(ph, drdy)
+        self.assertIn("max 2", out[0])
+        self.assertIn("runs longer than 5 ns: 1", out[1])
+        self.assertIn("len=8.0 ns peak=2", out[1])
+
+    def test_drdy_never_rising_is_the_early_return_line(self):
+        out = self._run([{1}] * 4, [0, 0, 0, 0])
+        self.assertEqual(len(out), 1)
+        self.assertIn("drdy never rose", out[0])
+
+    def test_drdy_high_only_at_index_zero_is_not_a_rise(self):
+        out = self._run([{1}] * 4, [1, 0, 0, 0])
+        self.assertEqual(len(out), 1)
+        self.assertIn("drdy never rose", out[0])
+
+    def test_drdy_already_high_at_index_zero_is_scored_from_the_real_rise(
+            self):
+        # Regression for the guard that was a no-op when drdy is high at
+        # t=0: the power-up stretch (indices 0..3, popcount 3) must NOT be
+        # scored; scoring starts at the first low->high edge (index 5).
+        drdy = [1, 1, 0, 0, 0, 1, 0, 0]
+        ph = [{1, 2}, {1, 2}, {1, 2}, {1, 2}, {1}, set(), {3}, {4}]
+        out = self._run(ph, drdy)
+        self.assertIn("scored from first drdy rise at index 5", out[0])
+        self.assertIn("3 timepoints scored", out[0])
+        self.assertIn("min 1 max 1", out[0])
+        self.assertIn("timepoints with popcount != 1: 0", out[0])
+
+    def test_printed_window_start_makes_every_row_comparable(self):
+        out = self._run([{1}] * 6, [0, 0, 0, 1, 0, 0])
+        self.assertIn("index 3, t=3.0 ns, of 6 accepted", out[0])
+
+    def test_long_run_list_is_marked_when_truncated(self):
+        n = 2 + 2 * 14 * 8
+        drdy = [0, 1] + [0] * (n - 2)
+        ph = [{1}] * n
+        for r in range(14):          # 14 separate 8 ns doubled runs
+            for i in range(8):
+                ph[2 + r * 16 + i] = {1, 2}
+        out = self._run(ph, drdy)
+        self.assertIn("runs longer than 5 ns: 14", out[1])
+        self.assertIn(f"(first {probe.RING_RUNS_SHOWN} of 14 shown)", out[1])
+
+    def test_alias_map_matches_the_rtl(self):
+        rtl = RTL.read_text()
+        for k, name in probe.RING_ALIAS.items():
+            if name == "endconv":
+                self.assertIn(f"wire endconv = ph[{k}];", rtl)
+            else:
+                self.assertIn(f"wire {name} = ph[{k}];", rtl)
+        self.assertIn("assign drdy = ph[15];", rtl)
+
+
 class ResetStructureTests(unittest.TestCase):
     """The facts DR-0031 is built on, read off the committed sources."""
 

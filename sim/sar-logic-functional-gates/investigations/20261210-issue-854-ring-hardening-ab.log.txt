@@ -1,5 +1,14 @@
 === A_tt
-ring popcount (ph[15:0], 8186 timepoints after first drdy rise): min 0 max 16; timepoints with popcount != 1: 5402; longest != 1 run 5874.39 ns; histogram {0: 55, 1: 2784, 2: 548, 3: 1029, 4: 1437, 5: 324, 6: 1993, 12: 1, 16: 15}
+ring popcount (ph[15:0], 7302 timepoints scored from first drdy rise at index 884, t=1063.0 ns, of 8186 accepted): min 0 max 6; timepoints with popcount != 1: 5368; longest != 1 run 5874.39 ns; histogram {0: 38, 1: 1934, 2: 548, 3: 1028, 4: 1437, 5: 324, 6: 1993}
+ring popcount != 1 runs longer than 5 ns: 8
+  t=3500.9 ns len=62.1 ns peak=2
+  t=3563.1 ns len=62.3 ns peak=2
+  t=3625.7 ns len=62.3 ns peak=2
+  t=3688.1 ns len=62.4 ns peak=2
+  t=3750.6 ns len=124.9 ns peak=2
+  t=3875.9 ns len=62.1 ns peak=2
+  t=3938.4 ns len=187.1 ns peak=3
+  t=4125.6 ns len=5874.4 ns peak=6
 
 conversions read out on v(se_drdy) > 1.65 V; 8186 accepted timepoints
 
@@ -29,8 +38,9 @@ for a settling guard after each drdy rise (0 ns = the committed bseerr gate):
         2.00                    523                        8
         5.00                    523                        8
 RESULT  : completed
+
 === B_tt
-ring popcount (ph[15:0], 7524 timepoints after first drdy rise): min 0 max 2; timepoints with popcount != 1: 268; longest != 1 run 62.34 ns; histogram {0: 116, 1: 7256, 2: 152}
+ring popcount (ph[15:0], 7524 timepoints scored from first drdy rise at index 910, t=1063.0 ns, of 8434 accepted): min 0 max 2; timepoints with popcount != 1: 268; longest != 1 run 62.34 ns; histogram {0: 116, 1: 7256, 2: 152}
 ring popcount != 1 runs longer than 5 ns: 3
   t=2751.0 ns len=62.0 ns peak=2
   t=2876.0 ns len=62.0 ns peak=2
@@ -62,8 +72,9 @@ for a settling guard after each drdy rise (0 ns = the committed bseerr gate):
         2.00                     59                        3
         5.00                     59                        3
 RESULT  : completed
+
 === B_sf
-ring popcount (ph[15:0], 7427 timepoints after first drdy rise): min 0 max 1; timepoints with popcount != 1: 79; longest != 1 run 62.88 ns; histogram {0: 79, 1: 7348}
+ring popcount (ph[15:0], 7427 timepoints scored from first drdy rise at index 903, t=1063.1 ns, of 8330 accepted): min 0 max 1; timepoints with popcount != 1: 79; longest != 1 run 62.88 ns; histogram {0: 79, 1: 7348}
 ring popcount != 1 runs longer than 5 ns: 1
   t=3500.3 ns len=62.9 ns peak=0
 
@@ -93,8 +104,9 @@ for a settling guard after each drdy rise (0 ns = the committed bseerr gate):
         2.00                      1                        1
         5.00                      1                        1
 RESULT  : completed
+
 === A_ss
-ring popcount (ph[15:0], 7153 timepoints after first drdy rise): min 0 max 2; timepoints with popcount != 1: 69; longest != 1 run 0.87 ns; histogram {0: 60, 1: 7084, 2: 9}
+ring popcount (ph[15:0], 7153 timepoints scored from first drdy rise at index 868, t=1063.2 ns, of 8021 accepted): min 0 max 2; timepoints with popcount != 1: 69; longest != 1 run 0.87 ns; histogram {0: 60, 1: 7084, 2: 9}
 ring popcount != 1 runs longer than 5 ns: 0
 
 conversions read out on v(se_drdy) > 1.65 V; 8021 accepted timepoints
@@ -123,8 +135,9 @@ for a settling guard after each drdy rise (0 ns = the committed bseerr gate):
         2.00                     15                        2
         5.00                     15                        2
 RESULT  : completed
+
 === B_ss
-ring popcount (ph[15:0], 8302 timepoints after first drdy rise): min 0 max 3; timepoints with popcount != 1: 74; longest != 1 run 0.86 ns; histogram {0: 58, 1: 8228, 3: 16}
+ring popcount (ph[15:0], 7410 timepoints scored from first drdy rise at index 892, t=1063.2 ns, of 8302 accepted): min 0 max 1; timepoints with popcount != 1: 54; longest != 1 run 0.57 ns; histogram {0: 54, 1: 7356}
 ring popcount != 1 runs longer than 5 ns: 0
 
 conversions read out on v(se_drdy) > 1.65 V; 8302 accepted timepoints
@@ -154,3 +167,4 @@ for a settling guard after each drdy rise (0 ns = the committed bseerr gate):
         2.00                      0                        0
         5.00                      0                        0
 RESULT  : completed
+
