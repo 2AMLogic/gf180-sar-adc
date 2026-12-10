@@ -44,10 +44,8 @@ instrument is worth 0.19 LSB. Measured on the pinned toolchain at
 | arm | maximum step | real hold (LSB) | reference (LSB) | reference − real | expected | converted | `err` |
 |---|---|---|---|---|---|---|---|
 | baseline | 20 ns (manifest) | 21.8516 | 22.0406 | +0.1890 | 22 | 21 | **−1** |
-| baseline | 5 ns | 21.8536 | 22.0406 | +0.1870 | 22 | 21 | **−1** |
 | baseline | 1 ns | 21.8640 | 22.0406 | +0.1767 | 22 | 21 | **−1** |
 | candidate | 20 ns (manifest) | 21.5183 | 21.5183 | −8e-7 | 21 | 21 | 0 |
-| candidate | 5 ns | 21.5183 | 21.5183 | −8e-7 | 21 | 21 | 0 |
 | candidate | 1 ns | 21.5183 | 21.5183 | −8e-7 | 21 | 21 | 0 |
 
 Single-ended and differential read the same normalized sample (the
@@ -122,9 +120,11 @@ is the ramp rate times an effective delay, and the ramp rate of this deck
 is 16 LSB/µs. For the retained copy the effective delay is zero by
 construction, whatever the ramp rate; what remains is:
 
-- *Tracking residual* — `ΔV·e^(−T/τ)` with `τ = ron·C = 1 ps` and
-  `T ≥ 656 ns` from the sampling instant (`ph2 → ph3`) to the `drdy` rise
-  (`ph14 → ph15`): `e^(−656000)`, below double precision.
+- *Tracking residual* — `ΔV·e^(−T/τ)` with `τ = ron·C = 1 ps` and `T` the
+  span from the sampling instant (`ph2 → ph3`) to the `drdy` rise
+  (`ph14 → ph15`): 729 ns measured at the pinned corner (2063.5 − 1334.5 ns;
+  twelve clocks less the DUT's output delays), so `e^(−729000)`, below
+  double precision.
 - *Droop while open* — the copy's only paths are `roff = 1e12 Ω` to a buffer
   sitting at the same voltage (no current) and `gmin`, under which the hold
   node droops at the same rate, so the difference does not move.
@@ -145,11 +145,11 @@ ramp offset that parks the sample at **21.9990 LSB, 0.0010 below code 22**,
 still reads expected 21, converted 21 in both loops.
 
 **Solver timepoint variation.** The candidate's sample is 21.5183 LSB and
-its bias 7.8e-7 LSB at the manifest's 20 ns maximum step, at 5 ns and at
-1 ns; the 1 ns grid is materially different (3207 and 3208 accepted
-timepoints to 2.15 µs on the two arms, against 1739 and 1721 at the
-default). The baseline's bias, by contrast, is 0.1890 / 0.1870 / 0.1767 LSB
-at the same three steps.
+its bias 7.8e-7 LSB at the manifest's 20 ns maximum step and again at 1 ns,
+where the grid is materially different (3207 and 3208 accepted timepoints
+to 2.15 µs on the two arms, against 1739 and 1721 at the default). The
+baseline's bias, by contrast, moves from 0.1890 to 0.1767 LSB between the
+same two steps.
 
 ## Alternatives considered
 
