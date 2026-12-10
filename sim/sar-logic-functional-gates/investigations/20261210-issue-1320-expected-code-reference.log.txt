@@ -1,0 +1,75 @@
+# Issue #1320 -- matched local A/B of the functional gate deck's expected-code reference at ss_125c_2.97v.
+# Evidence extract for 20261210-issue-1320-expected-code-reference.md (DR-0055). It is an extract, not the
+# full per-timestep dump: one block per probe run, both loops' drdy windows through conversion 2.
+#
+# Toolchain: ngspice-47 (local, single thread: the probe's control block sets num_threads=1), gf180mcuD
+# open_pdks f6eeac7. Point ss_125c_2.97v, stop 2.15 us, ONE save list for every run (issue #309: the save
+# list perturbs the accepted-timepoint sequence on gate-level decks):
+#   --tag se --nodes df_drdy,df_code,df_exp,se_shp,se_shxp,df_shp,df_shn,df_shxp,df_shxn
+#
+# Arms (both clocked by the pinned explicit-edge card,
+# sim/sar-logic-functional-gates/investigations/20261210-issue-854-explicit-clock.py):
+#   baseline  = gen_sar_ctrl_gates_tb.functional_gates(pdk, expected_ref="delayed") + explicit clock
+#               sha256 3a386afecccf3c537f18bfff5e6681341ceeac3d4ff1e24fbd66a2bc2a1a914c
+#               (the deck committed at 0804c112 with that clock card -- the fragment issue #1320 pins)
+#   candidate = the committed functional-gate deck at 129b5a20 (sha256
+#               86643bd5b1d3c52458e0eb251349906826e668d6ddb9fa29a5f1defe712b3ee0) + explicit clock
+#               sha256 2735e93c70fb96a205e917a5476f9f2d1659ae148d6607291ea2893879f3b570
+#   candoff   = candidate with a PROBE-ONLY ramp offset of +0.4807 LSB on se_vinp and (+/-) 0.24035 lsbdf
+#               on df_vinp / df_vinn at both pwl ends, which parks this corner's conversion-2 sample next
+#               to code 22. Not a committed stimulus; it touches no device, bound or window.
+#
+# Column notes. "hold" is the loop's own hold node at the settled end of the drdy window, in LSB of the
+# loop's mode (SE: v(se_shp)/lsbse; DF: 512 + (v(df_shp) - v(df_shn))/lsbdf, the deck's own bseexp/bdfexp
+# normalization). "reference" is the node the deck's expected code is computed from (se_shxp / df_shxp-df_shxn).
+# "ideal(hold)" is min(max(floor(hold), 0), 1023). "one code throughout": reference and hold quantize to the
+# same code at every accepted timepoint of the drdy window. Conversion 1 is the discarded power-up conversion
+# (DR-0031); conversion 2 is the first the manifest scores (FROM=1.5u).
+## base-default: point   : ss_125c_2.97v  loop=se  (stop=2.15u); 1739 accepted timepoints
+  per drdy window, both loops:
+     loop conv  window start..end (ns)      pts  hold(LSB)   reference(LSB)  max|bias|   ideal(hold)  exp  code  one code throughout
+       se    1     1063.5..   1125.7   47      5.8541        6.0406     1.87e-01         5    6     5  False
+       se    2     2063.5..   2125.7   47     21.8516       22.0406     1.89e-01        21   22    21  False
+       df    1     1063.5..   1125.7   47      5.8541        6.0406     1.87e-01         5    6     5  False
+       df    2     2063.5..   2125.7   47     21.8516       22.0406     1.89e-01        21   22    21  False
+
+## cand-default: point   : ss_125c_2.97v  loop=se  (stop=2.15u); 1721 accepted timepoints
+  per drdy window, both loops:
+     loop conv  window start..end (ns)      pts  hold(LSB)   reference(LSB)  max|bias|   ideal(hold)  exp  code  one code throughout
+       se    1     1063.5..   1125.7   47      5.5183        5.5183     7.79e-07         5    5     5  True
+       se    2     2063.5..   2125.7   47     21.5183       21.5183     7.80e-07        21   21    21  True
+       df    1     1063.5..   1125.7   47      5.5183        5.5183     7.86e-07         5    5     5  True
+       df    2     2063.5..   2125.7   47     21.5183       21.5183     7.86e-07        21   21    21  True
+
+## base-1n: point   : ss_125c_2.97v  loop=se  (stop=2.15u)  max step=1n; 3207 accepted timepoints
+  per drdy window, both loops:
+     loop conv  window start..end (ns)      pts  hold(LSB)   reference(LSB)  max|bias|   ideal(hold)  exp  code  one code throughout
+       se    1     1063.5..   1125.7   91      5.8640        6.0406     1.77e-01         5    6     5  False
+       se    2     2063.5..   2125.7   91     21.8640       22.0406     1.77e-01        21   22    21  False
+       df    1     1063.5..   1125.7   91      5.8640        6.0406     1.77e-01         5    6     5  False
+       df    2     2063.5..   2125.7   91     21.8640       22.0406     1.77e-01        21   22    21  False
+
+## cand-1n: point   : ss_125c_2.97v  loop=se  (stop=2.15u)  max step=1n; 3208 accepted timepoints
+  per drdy window, both loops:
+     loop conv  window start..end (ns)      pts  hold(LSB)   reference(LSB)  max|bias|   ideal(hold)  exp  code  one code throughout
+       se    1     1063.5..   1125.7   91      5.5183        5.5183     7.80e-07         5    5     5  True
+       se    2     2063.5..   2125.7   91     21.5183       21.5183     7.79e-07        21   21    21  True
+       df    1     1063.5..   1125.7   91      5.5183        5.5183     7.86e-07         5    5     5  True
+       df    2     2063.5..   2125.7   91     21.5183       21.5183     7.86e-07        21   21    21  True
+
+## candoff-default: point   : ss_125c_2.97v  loop=se  (stop=2.15u); 1711 accepted timepoints
+  per drdy window, both loops:
+     loop conv  window start..end (ns)      pts  hold(LSB)   reference(LSB)  max|bias|   ideal(hold)  exp  code  one code throughout
+       se    1     1063.5..   1125.7   47      5.9990        5.9990     7.80e-07         5    5     5  True
+       se    2     2063.5..   2125.7   47     21.9990       21.9990     7.79e-07        21   21    21  True
+       df    1     1063.5..   1125.7   47      5.9990        5.9990     7.69e-07         5    5     5  True
+       df    2     2063.5..   2125.7   47     21.9990       21.9990     7.86e-07        21   21    21  True
+
+## candoff-1n: point   : ss_125c_2.97v  loop=se  (stop=2.15u)  max step=1n; 3213 accepted timepoints
+  per drdy window, both loops:
+     loop conv  window start..end (ns)      pts  hold(LSB)   reference(LSB)  max|bias|   ideal(hold)  exp  code  one code throughout
+       se    1     1063.5..   1125.7   91      5.9990        5.9990     7.79e-07         5    5     5  True
+       se    2     2063.5..   2125.7   91     21.9990       21.9990     7.79e-07        21   21    21  True
+       df    1     1063.5..   1125.7   91      5.9990        5.9990     7.69e-07         5    5     5  True
+       df    2     2063.5..   2125.7   91     21.9990       21.9990     7.69e-07        21   21    21  True
+
