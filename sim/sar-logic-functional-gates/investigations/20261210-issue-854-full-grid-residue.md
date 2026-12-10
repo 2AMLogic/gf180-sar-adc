@@ -113,6 +113,12 @@ rc=0 wall=261.878441601
 
 #### B. `nside_cells_df` residue replays — each point's own fleet deck, shortened window
 
+Reading note: the count maximum (9) and the per-leg voltage peaks are measured
+over ±0.4 ns around the rounded instant. The `nside` value and per-leg
+voltages printed "at" that instant are samples at the rounded time, not at the
+full-precision peak (at `ss_27c_3p63v`: 8.93853 against a maximum of 9.14065;
+at `sf_125c_2p97v`: 9.11459 against 9.12987). No exact-instant claim is made.
+
 ```
 == ss_-40c_2p97v: vdd0-2p97v .temp -40.0 stop=2.6u wall=21s
    probe  (tran to 2.6u): nside_df = ('9.16026e+00', '2.00084e-06')

@@ -651,7 +651,7 @@ and filed outside #854:
 
 | point | failing check | attribution | tracked in |
 |---|---|---|---|
-| `ss_-40c_2.97v` (9.16026), `ss_-40c_3.30v` (9.15974), `ss_27c_3.63v` (9.14065), `sf_125c_2.97v` (9.12987) | `nside_cells_df` max 9.1 | DR-0048's above-rail select-driver overshoot into the zero-load witness: the thresholded select-leg count is exactly 9 at the maximum instant, unchanged in size by the clock card | #1319 |
+| `ss_-40c_2.97v` (9.16026), `ss_-40c_3.30v` (9.15974), `ss_27c_3.63v` (9.14065), `sf_125c_2.97v` (9.12987) | `nside_cells_df` max 9.1 | DR-0048's above-rail select-driver overshoot into the zero-load witness: the thresholded select-leg count reaches 9 within ±0.4 ns of the maximum (window measurement; the raw sum and leg voltages were not extracted at one full-precision peak sample), unchanged in size by the clock card | #1319 |
 | `ss_125c_2.97v` | `err_se_min` = `err_df_min` = −1 | the expected-code reference sampler is biased +0.19 LSB by this deck's 16 LSB/µs ramp; the conversion itself is clean | #1320 |
 
 ## Not re-qualified, with reason

@@ -169,20 +169,32 @@ the first accepted point is 1.6721 ns versus 0.0100 ns.
 
 ### Reproduce the clock comparison
 
-From the repository root, generate B and run the baseline probe commands above
-a second time, adding `--netlist "$clock_b"` and a fresh `--keep` directory to
-each command. `--netlist` selects a testbench fragment for both loop discovery
-and ngspice deck composition. For example, this is the stall check:
+From the repository root, generate both arms and run the baseline probe
+commands above against each. The script prints a complete deck and refuses to
+print one whose SHA-256 is not the recorded value. Arm A is the original
+`PULSE` deck (merge base `0a5d969b`, `dc0bfdfd…`); arm B is the committed PWL
+deck (`3a386afe…`). `--netlist` selects a testbench fragment for both loop
+discovery and ngspice deck composition. Without it the probe reads the live
+deck, which is arm B. Add `--netlist "$clock_a"` or `--netlist "$clock_b"` and
+a fresh `--keep` directory to each command. For example, this is the stall
+check:
 
 ```sh
 scratch=$(mktemp -d)
+clock_a="$scratch/pulse-clock.spice"
 clock_b="$scratch/explicit-clock.spice"
-python3 sim/sar-logic-functional-gates/investigations/20261210-issue-854-explicit-clock.py > "$clock_b"
-sha256sum "$clock_b"
-# 3a386afecccf3c537f18bfff5e6681341ceeac3d4ff1e24fbd66a2bc2a1a914c
-python3 design/sar-logic/flow/probe_code_readout.py sar-logic-functional-gates \
-  --corner sf --temp -40 --vdd 3.30 --tag se --until 8.2u --analog --ring \
-  --nodes se_start,xse._009__7,xse.x_237_.net4 --netlist "$clock_b" --keep "$scratch/sf-b"
+script=sim/sar-logic-functional-gates/investigations/20261210-issue-854-explicit-clock.py
+python3 -I "$script" pulse > "$clock_a"
+python3 -I "$script" pwl > "$clock_b"
+sha256sum "$clock_a" "$clock_b"
+# dc0bfdfddfb1ece7d2de696a9f1e85c6acabf65b58ab41275ce9a2e77ed4eedb  .../pulse-clock.spice
+# 3a386afecccf3c537f18bfff5e6681341ceeac3d4ff1e24fbd66a2bc2a1a914c  .../explicit-clock.spice
+for arm in a b; do
+  deck="$scratch/pulse-clock.spice"; [ "$arm" = b ] && deck="$clock_b"
+  python3 design/sar-logic/flow/probe_code_readout.py sar-logic-functional-gates \
+    --corner sf --temp -40 --vdd 3.30 --tag se --until 8.2u --analog --ring \
+    --nodes se_start,xse._009__7,xse.x_237_.net4 --netlist "$deck" --keep "$scratch/sf-$arm"
+done
 ```
 
 To repeat the step-size control, copy the kept TT or SS baseline

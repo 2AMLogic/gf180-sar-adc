@@ -115,9 +115,12 @@ the batch fleet, 45 of 45 points completed.
   instrument, and record `20261210-110820-cc9f63b` shows the unmodified
   controller converting exactly at every −40 °C point.
 - **Write every deck's clock with explicit edges now.** Not chosen for this
-  record: the six gate-level timing decks pass their committed 45-point
-  grids on `pulse(...)` and have not been qualified with the explicit card;
-  changing them would retire those records without replacing them. It is a
+  record: the six gate-level timing decks keep `pulse(...)` clocks and have
+  not been qualified with the explicit card. Their most recent records do
+  not all cover a grid: the combined deck and `-bad` completed 0 of 45
+  points, `-lt` 10 of 45, `-xl` 6 of 45, and the latest `-tie` record is a
+  single point (1 of 1); only `-ok` records 45 of 45 PASS. Changing the
+  clocks would retire those records without replacing them. It is a
   follow-up with its own evidence pass (see Consequences).
 
 ## Consequences
@@ -166,9 +169,12 @@ families, and neither is a sequencing failure:
   deck, unchanged in size by the clock card (`ss_-40c_3.30v`: 9.16096 →
   9.15974). It was re-measured on the new deck by replaying each point's own
   fleet deck for a shortened window: the maximum reproduces to six digits,
-  and at that instant the thresholded count of asserted n-side select legs
-  is exactly 9 — the boolean one-hot pattern is intact — while seven rising
-  `sel_hi_n` drivers sit above the supply rail (at `ss_-40c_3.30v`: 3.343 V
+  and within ±0.4 ns of that instant the thresholded count of asserted
+  n-side select legs reaches 9 — the boolean one-hot pattern is intact. These
+  are window measurements, not a same-sample extraction: at the rounded
+  instant the raw sum reads 8.93853 against a maximum of 9.14065 at
+  `ss_27c_3.63v`, and 9.11459 against 9.12987 at `sf_125c_2.97v`. Over that
+  window seven rising `sel_hi_n` drivers peak above the supply rail (at `ss_-40c_3.30v`: 3.343 V
   on five weights, 3.482 V on weight 4, 3.398 V on weight 1, against a
   3.300 V rail). The raw-voltage sum carries that overshoot; DR-0048 measured
   it shrinking to 9.0463, inside the bound, into the real extracted T-gate
@@ -226,8 +232,10 @@ instance and 12 instances in flight: 331–512 s of ngspice per point (median
   than 64.5 µs on this deck would silently stop clocking. The test named in
   Decision 1 fails if the manifest's `tran` outgrows the card.
 - The six gate-level timing decks still clock the same standard cells from
-  `pulse(...)` under a 5 ns maximum step. They pass, and are not shown to be
-  affected; they are also not shown to be free of it. Qualifying them with
+  `pulse(...)` under a 5 ns maximum step. Their latest records cover the grid only
+  for `-ok` (45 of 45 PASS); the others are partial or single-point (see
+  the alternatives above). They are not shown to be affected, and not
+  shown to be free of it. Qualifying them with
   explicit edges is a separate evidence pass.
 - This record fixes what the simulator was asked to solve; it is not
   evidence of silicon hold margin. That remains the STA and post-route
