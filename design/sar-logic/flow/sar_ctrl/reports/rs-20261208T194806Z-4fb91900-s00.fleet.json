@@ -1,0 +1,358 @@
+{
+  "job_id": "rs-20261208T194806Z-4fb91900-s00",
+  "rs_commit": "4fb91900d8615f15d1427742b5651e27a0552bd0",
+  "rs_src_sha256": "3d7e33c372d9711139a29ac93c23dbbf463718671f3d3edcd7278e7a4a544280",
+  "rs_synthetic_head": "1",
+  "job_tree_base": "e2a92a62d9ad7e996e9ddfacac55e4ef90fd59c9",
+  "image": {
+    "manifest": {
+      "schema": "eda-batch-image/1",
+      "profile": "heavy",
+      "issue": "2am-3632",
+      "built_at": "2026-11-11T19:14:18Z",
+      "pin_digest": "82dfbbbf638f934eb74099e1faff5eeca4de66352daf4cf2f89229e9f18d829f",
+      "base_ami": "ami-08b275ac6cc5dbefb",
+      "source_commit": "1329fd0b9",
+      "security": {
+        "ca_certificates": "20260816ubuntu0.24.04.2",
+        "libnss3": "2:3.98-1ubuntu0.3",
+        "distrusted_root": "emSign ECC Root CA - G3|AAA Certificate Services",
+        "eda_certifi": "2026.10.19",
+        "awscli_certifi": "2026.10.19",
+        "awscli_botocore": "1.43.62 /opt/aws-cli/lib/python3.12/site-packages/awscli/botocore/__init__.py",
+        "awscli_pyvenv_cfg": "include-system-site-packages=false",
+        "bundles": {
+          "system": {
+            "path": "/etc/ssl/certs/ca-certificates.crt",
+            "certs": 120,
+            "sha256": "e05a523d99de77c6b1f2c7b7c3af502c8378f29e6e8484358ec55f96b0972ad6"
+          },
+          "system_python": {
+            "path": "/etc/ssl/certs/ca-certificates.crt",
+            "certs": 120,
+            "sha256": "e05a523d99de77c6b1f2c7b7c3af502c8378f29e6e8484358ec55f96b0972ad6"
+          },
+          "eda_venv": {
+            "path": "/opt/eda/venv/lib/python3.12/site-packages/certifi/cacert.pem",
+            "certs": 120,
+            "sha256": "50f79f98dac192b20dbf73f35c56f0b0c557ab267ff5199d1117cc1180b70785"
+          },
+          "awscli_botocore": {
+            "path": "/opt/aws-cli/lib/python3.12/site-packages/certifi/cacert.pem",
+            "certs": 120,
+            "sha256": "50f79f98dac192b20dbf73f35c56f0b0c557ab267ff5199d1117cc1180b70785"
+          }
+        }
+      },
+      "tools": {
+        "awscli": "1.46.3",
+        "klt": "0.9.0",
+        "klt_build": "0.9.0",
+        "yosys": "0.68",
+        "openroad": "26Q4-1310-g98c6045c72",
+        "sby": "v0.70",
+        "z3": "4.8.12-3.1build1",
+        "orfs_commit": "7bf5a814e47c54ec6c64692b464d398184d99891",
+        "tool_bytes": "4209819730"
+      }
+    },
+    "ami-id": "ami-08688417b66e0c74d",
+    "instance-type": "m7i.4xlarge"
+  },
+  "tools": {
+    "klt": "klt 0.9.0",
+    "openroad": "26Q4-1310-g98c6045c72",
+    "yosys": "Yosys 0.68+ (git sha1 a5af9d690, Release, GNU /usr/bin/c++ 13.3.0) [github.com/The-OpenROAD-Project/yosys at HEAD]",
+    "python": "/opt/eda/venv/bin/python3",
+    "klayout": "0.30.13"
+  },
+  "pdk_root": "pdk (relative to the source root)",
+  "pdk_find": {
+    "variant": "gf180mcuD",
+    "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "resolved_via": "PDK_ROOT environment variable",
+    "compatibility": {
+      "status": "match",
+      "package": "open_pdks-gf180mcu",
+      "variant": "gf180mcuD",
+      "expected": {
+        "namespace": "open_pdks-sources",
+        "value": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+      },
+      "installed": {
+        "namespace": "open_pdks-sources",
+        "value": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+      },
+      "source": "docker/eda-sim/pdk-versions.json pdks.families.gf180mcu.open_pdks_commit",
+      "installed_source": "SOURCES"
+    },
+    "install": null
+  },
+  "flows": [
+    {
+      "name": "lvs",
+      "script": "layout/lvs/run_sar_ctrl_lvs.py",
+      "args": [
+        "--issue",
+        "754",
+        "--supersedes",
+        "20261015-222058-0a0ab20b"
+      ],
+      "exit_code": 0,
+      "verdict": "met",
+      "records": [
+        "layout/lvs/sar_ctrl/records/20261208-195154-4fb91900.md"
+      ],
+      "files": [
+        "layout/lvs/sar_ctrl/records/20261208-195154-4fb91900.md",
+        "layout/lvs/sar_ctrl/reports/20261208-195154-4fb91900/committed.lvs.json",
+        "layout/lvs/sar_ctrl/reports/20261208-195154-4fb91900/committed.lvs_request.json",
+        "layout/lvs/sar_ctrl/reports/20261208-195154-4fb91900/gatelevel.extract.json",
+        "layout/lvs/sar_ctrl/reports/20261208-195154-4fb91900/gatelevel.extract.spice",
+        "layout/lvs/sar_ctrl/reports/20261208-195154-4fb91900/gatelevel.lvs.json",
+        "layout/lvs/sar_ctrl/reports/20261208-195154-4fb91900/gatelevel.lvs_request.json",
+        "layout/lvs/sar_ctrl/reports/20261208-195154-4fb91900/negctrl_supply.lvs.json",
+        "layout/lvs/sar_ctrl/reports/20261208-195154-4fb91900/negctrl_supply.lvs_request.json",
+        "layout/lvs/sar_ctrl/reports/20261208-195154-4fb91900/negctrl_supply_gatelevel.extract.json",
+        "layout/lvs/sar_ctrl/reports/20261208-195154-4fb91900/negctrl_supply_gatelevel.extract.spice",
+        "layout/lvs/sar_ctrl/reports/20261208-195154-4fb91900/negctrl_supply_gatelevel.lvs.json",
+        "layout/lvs/sar_ctrl/reports/20261208-195154-4fb91900/negctrl_supply_gatelevel.lvs_request.json",
+        "layout/lvs/sar_ctrl/reports/20261208-195154-4fb91900/negctrl_width.lvs.json",
+        "layout/lvs/sar_ctrl/reports/20261208-195154-4fb91900/negctrl_width.lvs_request.json",
+        "layout/lvs/sar_ctrl/reports/20261208-195154-4fb91900/negctrl_wire.lvs.json",
+        "layout/lvs/sar_ctrl/reports/20261208-195154-4fb91900/negctrl_wire.lvs_request.json",
+        "layout/lvs/sar_ctrl/reports/20261208-195154-4fb91900/sar_ctrl.extract.json",
+        "layout/lvs/sar_ctrl/reports/20261208-195154-4fb91900/sar_ctrl.extract.spice",
+        "layout/lvs/sar_ctrl/reports/20261208-195154-4fb91900/sar_ctrl.golden.spice",
+        "layout/lvs/sar_ctrl/reports/20261208-195154-4fb91900/sar_ctrl.golden.wrongwidth.spice",
+        "layout/lvs/sar_ctrl/reports/20261208-195154-4fb91900/sar_ctrl.golden.wrongwire.spice",
+        "layout/lvs/sar_ctrl/reports/20261208-195154-4fb91900/sar_ctrl.nosupplystrap.extract.json",
+        "layout/lvs/sar_ctrl/reports/20261208-195154-4fb91900/sar_ctrl.nosupplystrap.extract.spice",
+        "layout/lvs/sar_ctrl/reports/20261208-195154-4fb91900/sar_ctrl.nosupplystrap.gds"
+      ],
+      "stderr_tail": ""
+    },
+    {
+      "name": "sta_postroute",
+      "script": "design/sar-logic/flow/sta_sar_ctrl_postroute.py",
+      "args": [
+        "--supersedes",
+        "20260915-093934-7ab8971.mcu7t5v0.sta_postroute"
+      ],
+      "exit_code": 0,
+      "verdict": "met",
+      "records": [
+        "design/sar-logic/flow/sar_ctrl/records/20261208-195212-4fb91900.mcu7t5v0.sta_postroute.md"
+      ],
+      "files": [
+        "design/sar-logic/flow/sar_ctrl/records/20261208-195212-4fb91900.mcu7t5v0.sta_postroute.md",
+        "design/sar-logic/flow/sar_ctrl/reports/20261208-195212-4fb91900.mcu7t5v0.sta_postroute_ff_125C_3v60.sta_request.json",
+        "design/sar-logic/flow/sar_ctrl/reports/20261208-195212-4fb91900.mcu7t5v0.sta_postroute_ff_125C_3v60.sta_response.json",
+        "design/sar-logic/flow/sar_ctrl/reports/20261208-195212-4fb91900.mcu7t5v0.sta_postroute_ff_n40C_3v60.sta_request.json",
+        "design/sar-logic/flow/sar_ctrl/reports/20261208-195212-4fb91900.mcu7t5v0.sta_postroute_ff_n40C_3v60.sta_response.json",
+        "design/sar-logic/flow/sar_ctrl/reports/20261208-195212-4fb91900.mcu7t5v0.sta_postroute_ss_125C_3v00.sta_request.json",
+        "design/sar-logic/flow/sar_ctrl/reports/20261208-195212-4fb91900.mcu7t5v0.sta_postroute_ss_125C_3v00.sta_response.json",
+        "design/sar-logic/flow/sar_ctrl/reports/20261208-195212-4fb91900.mcu7t5v0.sta_postroute_ss_n40C_3v00.sta_request.json",
+        "design/sar-logic/flow/sar_ctrl/reports/20261208-195212-4fb91900.mcu7t5v0.sta_postroute_ss_n40C_3v00.sta_response.json",
+        "design/sar-logic/flow/sar_ctrl/reports/20261208-195212-4fb91900.mcu7t5v0.sta_postroute_tt_025C_3v30.sta_request.json",
+        "design/sar-logic/flow/sar_ctrl/reports/20261208-195212-4fb91900.mcu7t5v0.sta_postroute_tt_025C_3v30.sta_response.json"
+      ],
+      "stderr_tail": ""
+    },
+    {
+      "name": "no_net_prover",
+      "script": "design/sar-logic/flow/prove_no_net_sar_ctrl.py",
+      "args": [
+        "--supersedes",
+        "20261016-182101-819b15b3.mcu7t5v0.no_net_prover"
+      ],
+      "exit_code": 0,
+      "verdict": "met",
+      "records": [
+        "design/sar-logic/flow/sar_ctrl/records/20261208-195220-4fb91900.mcu7t5v0.no_net_prover.md"
+      ],
+      "files": [
+        "design/sar-logic/flow/sar_ctrl/records/20261208-195220-4fb91900.mcu7t5v0.no_net_prover.md"
+      ],
+      "stderr_tail": ""
+    },
+    {
+      "name": "pnr",
+      "script": "design/sar-logic/flow/pnr_sar_ctrl.py",
+      "args": [
+        "--supersedes",
+        "20261015-221946-0a0ab20b.mcu7t5v0.pnr"
+      ],
+      "exit_code": 0,
+      "verdict": "met",
+      "records": [
+        "design/sar-logic/flow/sar_ctrl/records/20261208-195221-4fb91900.mcu7t5v0.pnr.md"
+      ],
+      "files": [
+        "design/sar-logic/flow/sar_ctrl/records/20261208-195221-4fb91900.mcu7t5v0.pnr.md",
+        "design/sar-logic/flow/sar_ctrl/reports/20261208-195221-4fb91900.mcu7t5v0.pnr_drc.json",
+        "design/sar-logic/flow/sar_ctrl/reports/20261208-195221-4fb91900.mcu7t5v0.pnr_request.json",
+        "design/sar-logic/flow/sar_ctrl/reports/20261208-195221-4fb91900.mcu7t5v0.pnr_response.json",
+        "layout/adc-top/sar_ctrl/sar_ctrl.def",
+        "layout/adc-top/sar_ctrl/sar_ctrl.gds",
+        "layout/adc-top/sar_ctrl/sar_ctrl.v"
+      ],
+      "stderr_tail": "WARNING: klt drc reported 391 violation(s)\n"
+    }
+  ],
+  "committed_drc": {
+    "exit_code": 3,
+    "command": [
+      "klt",
+      "drc",
+      "layout/adc-top/sar_ctrl/sar_ctrl.gds",
+      "--deck",
+      "gf180mcu"
+    ],
+    "status": "violations",
+    "violation_count": 365,
+    "rule_counts": {
+      "comp.tap_distance.nwell.mv.1": 183,
+      "comp.tap_distance.psub.mv.1": 182
+    },
+    "source_cell_rollup": [
+      {
+        "source_cell": "gf180mcu_fd_sc_mcu7t5v0__and2_1",
+        "rule": "comp.tap_distance.nwell.mv.1",
+        "count": 10,
+        "waived_count": 0
+      },
+      {
+        "source_cell": "gf180mcu_fd_sc_mcu7t5v0__and2_1",
+        "rule": "comp.tap_distance.psub.mv.1",
+        "count": 10,
+        "waived_count": 0
+      },
+      {
+        "source_cell": "gf180mcu_fd_sc_mcu7t5v0__aoi21_1",
+        "rule": "comp.tap_distance.nwell.mv.1",
+        "count": 22,
+        "waived_count": 0
+      },
+      {
+        "source_cell": "gf180mcu_fd_sc_mcu7t5v0__aoi21_1",
+        "rule": "comp.tap_distance.psub.mv.1",
+        "count": 21,
+        "waived_count": 0
+      },
+      {
+        "source_cell": "gf180mcu_fd_sc_mcu7t5v0__buf_4",
+        "rule": "comp.tap_distance.nwell.mv.1",
+        "count": 5,
+        "waived_count": 0
+      },
+      {
+        "source_cell": "gf180mcu_fd_sc_mcu7t5v0__buf_4",
+        "rule": "comp.tap_distance.psub.mv.1",
+        "count": 5,
+        "waived_count": 0
+      },
+      {
+        "source_cell": "gf180mcu_fd_sc_mcu7t5v0__clkinv_1",
+        "rule": "comp.tap_distance.nwell.mv.1",
+        "count": 20,
+        "waived_count": 0
+      },
+      {
+        "source_cell": "gf180mcu_fd_sc_mcu7t5v0__clkinv_1",
+        "rule": "comp.tap_distance.psub.mv.1",
+        "count": 20,
+        "waived_count": 0
+      },
+      {
+        "source_cell": "gf180mcu_fd_sc_mcu7t5v0__dffq_1",
+        "rule": "comp.tap_distance.nwell.mv.1",
+        "count": 85,
+        "waived_count": 0
+      },
+      {
+        "source_cell": "gf180mcu_fd_sc_mcu7t5v0__dffq_1",
+        "rule": "comp.tap_distance.psub.mv.1",
+        "count": 85,
+        "waived_count": 0
+      },
+      {
+        "source_cell": "gf180mcu_fd_sc_mcu7t5v0__inv_3",
+        "rule": "comp.tap_distance.nwell.mv.1",
+        "count": 1,
+        "waived_count": 0
+      },
+      {
+        "source_cell": "gf180mcu_fd_sc_mcu7t5v0__inv_3",
+        "rule": "comp.tap_distance.psub.mv.1",
+        "count": 1,
+        "waived_count": 0
+      },
+      {
+        "source_cell": "gf180mcu_fd_sc_mcu7t5v0__mux2_1",
+        "rule": "comp.tap_distance.nwell.mv.1",
+        "count": 4,
+        "waived_count": 0
+      },
+      {
+        "source_cell": "gf180mcu_fd_sc_mcu7t5v0__mux2_1",
+        "rule": "comp.tap_distance.psub.mv.1",
+        "count": 4,
+        "waived_count": 0
+      },
+      {
+        "source_cell": "gf180mcu_fd_sc_mcu7t5v0__nor2_1",
+        "rule": "comp.tap_distance.nwell.mv.1",
+        "count": 29,
+        "waived_count": 0
+      },
+      {
+        "source_cell": "gf180mcu_fd_sc_mcu7t5v0__nor2_1",
+        "rule": "comp.tap_distance.psub.mv.1",
+        "count": 29,
+        "waived_count": 0
+      },
+      {
+        "source_cell": "gf180mcu_fd_sc_mcu7t5v0__nor3_1",
+        "rule": "comp.tap_distance.nwell.mv.1",
+        "count": 6,
+        "waived_count": 0
+      },
+      {
+        "source_cell": "gf180mcu_fd_sc_mcu7t5v0__nor3_1",
+        "rule": "comp.tap_distance.psub.mv.1",
+        "count": 6,
+        "waived_count": 0
+      },
+      {
+        "source_cell": "gf180mcu_fd_sc_mcu7t5v0__or2_1",
+        "rule": "comp.tap_distance.nwell.mv.1",
+        "count": 1,
+        "waived_count": 0
+      },
+      {
+        "source_cell": "gf180mcu_fd_sc_mcu7t5v0__or2_1",
+        "rule": "comp.tap_distance.psub.mv.1",
+        "count": 1,
+        "waived_count": 0
+      }
+    ]
+  },
+  "routed_trio_sha256": {
+    "committed": {
+      "layout/adc-top/sar_ctrl/sar_ctrl.def": "96c8e30acde436cbcbf6f700f057f3eba68983b16acce69611ccc970cd87e53f",
+      "layout/adc-top/sar_ctrl/sar_ctrl.gds": "b261719520ff0c769bd76c0851718ee4269e2ca27834dd263d4b0ebed205081a",
+      "layout/adc-top/sar_ctrl/sar_ctrl.v": "6d32ab0ed1cd1ccb4b1d2c953060afbe3e5947bf634398661c2a04423023304b"
+    },
+    "regenerated": {
+      "layout/adc-top/sar_ctrl/sar_ctrl.def": "2bcf9d6ec4c0205fcdc95cad30f82870d204d47a78f0542a9a39befb14691859",
+      "layout/adc-top/sar_ctrl/sar_ctrl.gds": "e225bf81786d0e259c467819de3c070c32c29ce1652146a90c7d69f0a01299e4",
+      "layout/adc-top/sar_ctrl/sar_ctrl.v": "e2fa406da2bf5c3d1e888dc9281bcf75b558717ed5b583eb790c26057f9d2016"
+    },
+    "identical": {
+      "layout/adc-top/sar_ctrl/sar_ctrl.def": false,
+      "layout/adc-top/sar_ctrl/sar_ctrl.gds": false,
+      "layout/adc-top/sar_ctrl/sar_ctrl.v": false
+    }
+  }
+}

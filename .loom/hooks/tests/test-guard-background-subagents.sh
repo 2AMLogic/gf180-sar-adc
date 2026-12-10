@@ -101,17 +101,21 @@
 # The hook under test is the canonical source at defaults/ (the version-
 # controlled source of truth), copied into an isolated temp git tree so the
 # hook's MAIN_ROOT (used only for the config-toggle lookup) resolves there.
+# MAIN_ROOT comes from lib/repo-root.sh (#16397), which a real install ships
+# beside the hook at .loom/scripts/lib/, so that lib is copied alongside.
 # Exit 0 = all pass, 1 = fail.
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
+REPO_ROOT="$(CDPATH='' cd -- "$SCRIPT_DIR/../../.." && pwd)"
 # Prefer the installed hook (a Loom-installed consumer repo has no defaults/
 # directory at all); fall back to defaults/ for Loom's own source tree. See
 # issue #6496.
 SRC_HOOK="$REPO_ROOT/.loom/hooks/guard-background-subagents.sh"
 [[ -r "$SRC_HOOK" ]] || SRC_HOOK="$REPO_ROOT/defaults/hooks/guard-background-subagents.sh"
+SRC_LIB="$REPO_ROOT/.loom/scripts/lib/repo-root.sh"
+[[ -r "$SRC_LIB" ]] || SRC_LIB="$REPO_ROOT/defaults/scripts/lib/repo-root.sh"
 
 PASS=0
 FAIL=0
@@ -132,9 +136,10 @@ cleanup() {
 }
 trap cleanup EXIT
 git init -q "$TMPROOT"
-mkdir -p "$TMPROOT/.loom/hooks"
+mkdir -p "$TMPROOT/.loom/hooks" "$TMPROOT/.loom/scripts/lib"
 cp "$SRC_HOOK" "$TMPROOT/.loom/hooks/guard-background-subagents.sh"
 chmod +x "$TMPROOT/.loom/hooks/guard-background-subagents.sh"
+cp "$SRC_LIB" "$TMPROOT/.loom/scripts/lib/repo-root.sh"
 HOOK="$TMPROOT/.loom/hooks/guard-background-subagents.sh"
 
 pass() { PASS=$((PASS + 1)); TOTAL=$((TOTAL + 1)); printf "${GREEN}PASS${NC} %s\n" "$1"; }
@@ -1350,6 +1355,40 @@ fi
 # in interactive mode too (no advisory leaks out of a disabled guard).
 result=$(run_hook_detect "$T1" false LOOM_GUARD_BACKGROUND_SUBAGENTS=0 LOOM_SESSION_MODE=interactive)
 assert_allow "(m6645p) guard disabled + interactive -> allow, silent" "$result"
+
+# --- subagent-started background Bash (issue #9081) ---------------------------
+# The orchestrator transcript is clean; the background Bash lives in
+# <session>/subagents/agent-*.jsonl (a foreground subagent started it, returned).
+S_ROOT="$TMPROOT/s9081"
+mkdir -p "$S_ROOT/sess/subagents"
+S_ORCH="$S_ROOT/sess.jsonl"
+write_transcript "$S_ORCH" "$FG_FINAL_TURN"
+write_transcript "$S_ROOT/sess/subagents/agent-x.jsonl" "$BG_USE_UNRESOLVED" "$BG_ACK_UNRESOLVED"
+
+result=$(run_hook "$S_ORCH" false)
+assert_block "(s9081a) unresolved subagent background Bash, headless -> block" "$result"
+reason=$(echo "${result#*|}" | jq -r '.reason // empty')
+if [[ "$reason" == *toolu_bg01* && "$reason" == *"Wait on or read"* && "$reason" != *"re-dispatch it"*"must"* ]]; then
+    pass "(s9081a2) block message names the id and says wait/read"
+else
+    fail "(s9081a2) block message missing id or wait/read guidance: $reason"
+fi
+
+result=$(run_hook "$S_ORCH" true)
+assert_allow "(s9081a3) subagent background Bash + stop_hook_active -> allow" "$result"
+
+write_transcript "$S_ROOT/sess/subagents/agent-x.jsonl" "$BG_USE_RESOLVED" "$BG_ACK_RESOLVED" "$BG_NOTIFICATION_QUEUEOP"
+result=$(run_hook "$S_ORCH" false)
+assert_allow "(s9081b) subagent background Bash with completion notification -> allow" "$result"
+
+write_transcript "$S_ROOT/sess/subagents/agent-x.jsonl" "$BG_USE_UNRESOLVED" "$BG_ACK_UNRESOLVED"
+result=$(run_hook_detect "$S_ORCH" false LOOM_SESSION_MODE=interactive)
+assert_advisory "(s9081c) unresolved subagent background Bash, interactive -> not blocked" "$result"
+
+S_ORCH2="$S_ROOT/nodir.jsonl"
+write_transcript "$S_ORCH2" "$FG_FINAL_TURN"
+result=$(run_hook "$S_ORCH2" false)
+assert_allow "(s9081d) no subagents dir -> allow (fail open)" "$result"
 
 # --- jq absent -> allow (fail-open) -----------------------------------------
 NOJQ_DIR="$(mktemp -d)"

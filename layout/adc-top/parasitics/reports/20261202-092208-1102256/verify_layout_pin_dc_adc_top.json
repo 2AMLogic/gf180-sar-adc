@@ -1,0 +1,394 @@
+{
+  "top": "ADC_TOP",
+  "claim": "issue #91: the RAW (unremediated) `klt extract` of ADC_TOP already declares `pinp`/`pinn` as .SUBCKT pins, both are reachable and well-posed in a DC op across PVT, and each drives its side's nine weighted cells' fourth-leg T-gate source (bottom plate) to the exact voltage forced on the pin -- not floating, not shorted to vss/vcm/vref or the opposite side's pin.",
+  "netlist_provenance": "extracted (RAW klt extract output -- remediate_extracted.py NOT applied)",
+  "source_extraction": "layout/adc-top/parasitics/reports/20261121-133413-c352cac/adc_top.para.spice",
+  "pdk": {
+    "path": "/home/loom/.ciel/gf180mcuD",
+    "variant": "gf180mcuD",
+    "open_pdks_version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "pin_status": "match",
+    "discovered_via": "search_root:~/.ciel",
+    "installer": {
+      "kind": "pdk-store",
+      "via": "artifact-broker",
+      "bundle_sha256": "307fa030469edc6d1f7b3b8fa42d10dc41d19525bad49cb26a8572bf45fa4918",
+      "synced": "2026-11-23T06:49:35Z",
+      "marker": "/home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/.pdk-store.json"
+    },
+    "mim_stack": "m4m5"
+  },
+  "pin_declared_in_raw_extraction": true,
+  "bottom_plates_reached_by_pinp": [
+    "\\$11",
+    "\\$14",
+    "\\$17",
+    "\\$20",
+    "\\$23",
+    "\\$26",
+    "\\$29",
+    "\\$32",
+    "\\$8"
+  ],
+  "bottom_plates_reached_by_pinn": [
+    "\\$103",
+    "\\$111",
+    "\\$119",
+    "\\$127",
+    "\\$135",
+    "\\$143",
+    "\\$151",
+    "\\$86",
+    "\\$95"
+  ],
+  "corner_set": "cdac",
+  "grid_points": 63,
+  "all_converged": true,
+  "points": [
+    {
+      "corner_id": "tt_-40c_2.97v",
+      "converged": true,
+      "isupply_a": 1.32643457e-10
+    },
+    {
+      "corner_id": "tt_-40c_3.30v",
+      "converged": true,
+      "isupply_a": 1.62684069e-10
+    },
+    {
+      "corner_id": "tt_-40c_3.63v",
+      "converged": true,
+      "isupply_a": 1.93938681e-10
+    },
+    {
+      "corner_id": "tt_27c_2.97v",
+      "converged": true,
+      "isupply_a": 1.2210196e-10
+    },
+    {
+      "corner_id": "tt_27c_3.30v",
+      "converged": true,
+      "isupply_a": 1.52295723e-10
+    },
+    {
+      "corner_id": "tt_27c_3.63v",
+      "converged": true,
+      "isupply_a": 1.83740993e-10
+    },
+    {
+      "corner_id": "tt_125c_2.97v",
+      "converged": true,
+      "isupply_a": -3.5357576e-09
+    },
+    {
+      "corner_id": "tt_125c_3.30v",
+      "converged": true,
+      "isupply_a": -3.4045961e-09
+    },
+    {
+      "corner_id": "tt_125c_3.63v",
+      "converged": true,
+      "isupply_a": -3.2620795e-09
+    },
+    {
+      "corner_id": "cap_ff_-40c_2.97v",
+      "converged": true,
+      "isupply_a": 1.32643457e-10
+    },
+    {
+      "corner_id": "cap_ff_-40c_3.30v",
+      "converged": true,
+      "isupply_a": 1.62684069e-10
+    },
+    {
+      "corner_id": "cap_ff_-40c_3.63v",
+      "converged": true,
+      "isupply_a": 1.93938681e-10
+    },
+    {
+      "corner_id": "cap_ff_27c_2.97v",
+      "converged": true,
+      "isupply_a": 1.2210196e-10
+    },
+    {
+      "corner_id": "cap_ff_27c_3.30v",
+      "converged": true,
+      "isupply_a": 1.52295723e-10
+    },
+    {
+      "corner_id": "cap_ff_27c_3.63v",
+      "converged": true,
+      "isupply_a": 1.83740993e-10
+    },
+    {
+      "corner_id": "cap_ff_125c_2.97v",
+      "converged": true,
+      "isupply_a": -3.5357576e-09
+    },
+    {
+      "corner_id": "cap_ff_125c_3.30v",
+      "converged": true,
+      "isupply_a": -3.4045961e-09
+    },
+    {
+      "corner_id": "cap_ff_125c_3.63v",
+      "converged": true,
+      "isupply_a": -3.2620795e-09
+    },
+    {
+      "corner_id": "cap_ss_-40c_2.97v",
+      "converged": true,
+      "isupply_a": 1.32643457e-10
+    },
+    {
+      "corner_id": "cap_ss_-40c_3.30v",
+      "converged": true,
+      "isupply_a": 1.62684069e-10
+    },
+    {
+      "corner_id": "cap_ss_-40c_3.63v",
+      "converged": true,
+      "isupply_a": 1.93938681e-10
+    },
+    {
+      "corner_id": "cap_ss_27c_2.97v",
+      "converged": true,
+      "isupply_a": 1.2210196e-10
+    },
+    {
+      "corner_id": "cap_ss_27c_3.30v",
+      "converged": true,
+      "isupply_a": 1.52295723e-10
+    },
+    {
+      "corner_id": "cap_ss_27c_3.63v",
+      "converged": true,
+      "isupply_a": 1.83740993e-10
+    },
+    {
+      "corner_id": "cap_ss_125c_2.97v",
+      "converged": true,
+      "isupply_a": -3.5357576e-09
+    },
+    {
+      "corner_id": "cap_ss_125c_3.30v",
+      "converged": true,
+      "isupply_a": -3.4045961e-09
+    },
+    {
+      "corner_id": "cap_ss_125c_3.63v",
+      "converged": true,
+      "isupply_a": -3.2620795e-09
+    },
+    {
+      "corner_id": "mim_ff_-40c_2.97v",
+      "converged": true,
+      "isupply_a": 1.32643457e-10
+    },
+    {
+      "corner_id": "mim_ff_-40c_3.30v",
+      "converged": true,
+      "isupply_a": 1.62684069e-10
+    },
+    {
+      "corner_id": "mim_ff_-40c_3.63v",
+      "converged": true,
+      "isupply_a": 1.93938681e-10
+    },
+    {
+      "corner_id": "mim_ff_27c_2.97v",
+      "converged": true,
+      "isupply_a": 1.2210196e-10
+    },
+    {
+      "corner_id": "mim_ff_27c_3.30v",
+      "converged": true,
+      "isupply_a": 1.52295723e-10
+    },
+    {
+      "corner_id": "mim_ff_27c_3.63v",
+      "converged": true,
+      "isupply_a": 1.83740993e-10
+    },
+    {
+      "corner_id": "mim_ff_125c_2.97v",
+      "converged": true,
+      "isupply_a": -3.5357576e-09
+    },
+    {
+      "corner_id": "mim_ff_125c_3.30v",
+      "converged": true,
+      "isupply_a": -3.4045961e-09
+    },
+    {
+      "corner_id": "mim_ff_125c_3.63v",
+      "converged": true,
+      "isupply_a": -3.2620795e-09
+    },
+    {
+      "corner_id": "mim_ss_-40c_2.97v",
+      "converged": true,
+      "isupply_a": 1.32643457e-10
+    },
+    {
+      "corner_id": "mim_ss_-40c_3.30v",
+      "converged": true,
+      "isupply_a": 1.62684069e-10
+    },
+    {
+      "corner_id": "mim_ss_-40c_3.63v",
+      "converged": true,
+      "isupply_a": 1.93938681e-10
+    },
+    {
+      "corner_id": "mim_ss_27c_2.97v",
+      "converged": true,
+      "isupply_a": 1.2210196e-10
+    },
+    {
+      "corner_id": "mim_ss_27c_3.30v",
+      "converged": true,
+      "isupply_a": 1.52295723e-10
+    },
+    {
+      "corner_id": "mim_ss_27c_3.63v",
+      "converged": true,
+      "isupply_a": 1.83740993e-10
+    },
+    {
+      "corner_id": "mim_ss_125c_2.97v",
+      "converged": true,
+      "isupply_a": -3.5357576e-09
+    },
+    {
+      "corner_id": "mim_ss_125c_3.30v",
+      "converged": true,
+      "isupply_a": -3.4045961e-09
+    },
+    {
+      "corner_id": "mim_ss_125c_3.63v",
+      "converged": true,
+      "isupply_a": -3.2620795e-09
+    },
+    {
+      "corner_id": "moscap_ff_-40c_2.97v",
+      "converged": true,
+      "isupply_a": 1.32643457e-10
+    },
+    {
+      "corner_id": "moscap_ff_-40c_3.30v",
+      "converged": true,
+      "isupply_a": 1.62684069e-10
+    },
+    {
+      "corner_id": "moscap_ff_-40c_3.63v",
+      "converged": true,
+      "isupply_a": 1.93938681e-10
+    },
+    {
+      "corner_id": "moscap_ff_27c_2.97v",
+      "converged": true,
+      "isupply_a": 1.2210196e-10
+    },
+    {
+      "corner_id": "moscap_ff_27c_3.30v",
+      "converged": true,
+      "isupply_a": 1.52295723e-10
+    },
+    {
+      "corner_id": "moscap_ff_27c_3.63v",
+      "converged": true,
+      "isupply_a": 1.83740993e-10
+    },
+    {
+      "corner_id": "moscap_ff_125c_2.97v",
+      "converged": true,
+      "isupply_a": -3.5357576e-09
+    },
+    {
+      "corner_id": "moscap_ff_125c_3.30v",
+      "converged": true,
+      "isupply_a": -3.4045961e-09
+    },
+    {
+      "corner_id": "moscap_ff_125c_3.63v",
+      "converged": true,
+      "isupply_a": -3.2620795e-09
+    },
+    {
+      "corner_id": "moscap_ss_-40c_2.97v",
+      "converged": true,
+      "isupply_a": 1.32643457e-10
+    },
+    {
+      "corner_id": "moscap_ss_-40c_3.30v",
+      "converged": true,
+      "isupply_a": 1.62684069e-10
+    },
+    {
+      "corner_id": "moscap_ss_-40c_3.63v",
+      "converged": true,
+      "isupply_a": 1.93938681e-10
+    },
+    {
+      "corner_id": "moscap_ss_27c_2.97v",
+      "converged": true,
+      "isupply_a": 1.2210196e-10
+    },
+    {
+      "corner_id": "moscap_ss_27c_3.30v",
+      "converged": true,
+      "isupply_a": 1.52295723e-10
+    },
+    {
+      "corner_id": "moscap_ss_27c_3.63v",
+      "converged": true,
+      "isupply_a": 1.83740993e-10
+    },
+    {
+      "corner_id": "moscap_ss_125c_2.97v",
+      "converged": true,
+      "isupply_a": -3.5357576e-09
+    },
+    {
+      "corner_id": "moscap_ss_125c_3.30v",
+      "converged": true,
+      "isupply_a": -3.4045961e-09
+    },
+    {
+      "corner_id": "moscap_ss_125c_3.63v",
+      "converged": true,
+      "isupply_a": -3.2620795e-09
+    }
+  ],
+  "probe": {
+    "corner_id": "tt_-40c_2.97v",
+    "pinp_driven_v": 1.0,
+    "pinn_driven_v": 2.3,
+    "bottom_plates_p": {
+      "\\$11": 1.000000005067223,
+      "\\$14": 1.0000000044081414,
+      "\\$17": 1.0000000038639867,
+      "\\$20": 1.0000000032876595,
+      "\\$23": 1.0000000035861678,
+      "\\$26": 1.000000004286008,
+      "\\$29": 1.0000000048707314,
+      "\\$32": 1.0000000053497407,
+      "\\$8": 1.0000000057963674
+    },
+    "bottom_plates_n": {
+      "\\$103": 2.2999999986038393,
+      "\\$111": 2.299999998686128,
+      "\\$119": 2.299999998712725,
+      "\\$127": 2.2999999986588366,
+      "\\$135": 2.2999999985438886,
+      "\\$143": 2.2999999984438624,
+      "\\$151": 2.2999999983778494,
+      "\\$86": 2.299999998458569,
+      "\\$95": 2.299999998528618
+    },
+    "p_side_all_within_tolerance": true,
+    "n_side_all_within_tolerance": true
+  },
+  "reaches_fourth_leg_t_gate_source": true
+}

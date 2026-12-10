@@ -40,13 +40,13 @@ difference is closable without a per-pin rewiring layer:
 Like the retired `run_pex_comparator.py`, this runner pins its OWN `klt` rather than
 moving `layout/toolchain.json`'s production pin (whose blast radius that
 module's docstring explains, and which #426 owns). The pin is the PyPI
-release `klayout-tools==0.7.0` (tag `v0.7.0`, commit `PEX_KLT_COMMIT`),
+release `klayout-tools==0.9.0` (tag `v0.9.0`, commit `PEX_KLT_COMMIT`),
 verified through `klt version --format json` -- `is_release` must be true,
-so a dev build that merely calls itself 0.7.0 is refused. Run it from a
+so a dev build that merely calls itself 0.9.0 is refused. Run it from a
 throwaway environment, never a host-wide install:
 
-    uv venv /tmp/klt-0.7.0 && uv pip install --python /tmp/klt-0.7.0/bin/python klayout-tools==0.7.0
-    python3 layout/adc-top/parasitics/run_pex_adc_block.py --klt /tmp/klt-0.7.0/bin/klt
+    uv venv /tmp/klt-0.9.0 && uv pip install --python /tmp/klt-0.9.0/bin/python klayout-tools==0.9.0
+    python3 layout/adc-top/parasitics/run_pex_adc_block.py --klt /tmp/klt-0.9.0/bin/klt
 
 ## What this script does
 
@@ -79,15 +79,40 @@ throwaway environment, never a host-wide install:
    own report does not carry the underlying `klt sim` diagnostic -- run the
    staged request through `klt sim` directly (`--keep-scratch`) to see it.
 5. Verifies the extracted netlist's `.SUBCKT ADC_BLOCK` header equals the
-   schematic wrapper's, then writes the raw report, the extracted netlist
-   and a record. Whatever `status` comes back is the evidence.
+   schematic wrapper's, then stores the raw report, the extracted netlist
+   and stderr in the fleet artifact store (`klt artifact put`; DR-0041,
+   issue #636) and commits only the manifest
+   (`manifests/artifacts/adc-block-pex-<record-id>.manifest.json`) and the
+   record. Nothing is written under `sim/adc-block-pex/corners/` or
+   `netlist-snapshots/`. The store is preflighted BEFORE `klt pex` runs
+   (no broker -> exit 10, nothing simulated); a store failure after the run
+   commits nothing and keeps the bytes under `sim/.work/.stage/`. Whatever
+   `status` comes back is the evidence.
+
+   By default the raw report is one of the stored objects, and the record's
+   per-corner citation reads it from the manifest. `--signoff` changes the
+   report's destination BEFORE the record is minted (issue #927): the report
+   bytes are committed at `signoff/evidence/adc-block-pex-<record-id>.pex-report.json`
+   -- the path the signoff manifest's `7.analog` citation names -- the record
+   cites that git path (with its sha256), and only the remaining objects
+   (stderr, netlist snapshot) go through the store. `scripts/check_artifact_manifests.py`
+   refuses bytes that are both stored and committed, so the two destinations
+   are exclusive by construction and the record can never point at a
+   manifest entry a later signoff step dropped (that manual re-point is what
+   over-counted the 20261106 and 20261119 records).
 
 Usage
 -----
     python3 layout/adc-top/parasitics/run_pex_adc_block.py --klt K --backend batch   # full grid, mint a record
+    python3 layout/adc-top/parasitics/run_pex_adc_block.py --klt K --backend batch --signoff
     python3 layout/adc-top/parasitics/run_pex_adc_block.py --klt K --nominal    # one local corner, mint a subset record
     python3 layout/adc-top/parasitics/run_pex_adc_block.py --klt K --probe      # one local corner, write nothing
     python3 layout/adc-top/parasitics/run_pex_adc_block.py --klt K --check      # reachability only
+
+`--signoff` publishes the per-corner report for signoff checklist item 7:
+committed under `signoff/evidence/` (which the signoff manifest cites), not
+stored -- see `sim/README.md`, "Stored evidence", and the step-5 note above.
+It composes with any run shape (`--backend batch`, `--nominal`).
 
 Exit codes
 ----------
@@ -95,7 +120,9 @@ Exit codes
        the record's Result.
     1  tooling problem (wrong klt, PDK unresolved, `klt pex` refused to run,
        header mismatch, nothing simulated on either side, record already
-       exists)
+       exists, --signoff destination already exists)
+   10  evidence store unavailable or the store step failed; nothing committed
+       (and under --signoff, the committed report copy is removed with them)
 """
 
 from __future__ import annotations
@@ -104,6 +131,7 @@ import argparse
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -118,25 +146,35 @@ REPO_ROOT = os.path.abspath(os.path.join(LAYOUT_DIR, os.pardir))
 
 sys.path.insert(0, LAYOUT_DIR)
 sys.path.insert(0, os.path.join(REPO_ROOT, "sim"))
+from harness import evidence_store as store_mod  # noqa: E402
 from klt_env import (  # noqa: E402
     ToolingError,
     git,
     klt_identity,
     record_id,
-    reserve_record_slot,
     resolve_pdk,
     sha256,
 )
 
-#: The released `klt` this run pins (PyPI `klayout-tools==0.7.0`, tag v0.7.0).
-PEX_KLT_VERSION = "0.7.0"
-PEX_KLT_COMMIT = "0e2362bda7309829398a35d54efaa989d5806065"
+#: The released `klt` this run pins (PyPI `klayout-tools==0.9.0`, tag v0.9.0).
+#: Bumped from 0.7.0: the batch runner image is baked to 0.9.0 and a client
+#: whose version differs is refused (`runner_compatibility`).
+PEX_KLT_VERSION = "0.9.0"
+PEX_KLT_COMMIT = "5dbbad05ff42265c92a6f3d2f20d1bbcd2957d49"
 
 EXPERIMENT_DIR = os.path.join(REPO_ROOT, "sim", "adc-block-pex")
 TESTBENCH_DIR = os.path.join(EXPERIMENT_DIR, "testbench")
 RECORDS_DIR = os.path.join(EXPERIMENT_DIR, "records")
-CORNERS_DIR = os.path.join(EXPERIMENT_DIR, "corners")
-NETLIST_SNAPSHOTS_DIR = os.path.join(EXPERIMENT_DIR, "netlist-snapshots")
+BENCH = "adc-block-pex"
+#: Logical (manifest `name`) layout of a run's stored bytes, relative to the
+#: repo root; nothing is ever written there (DR-0041 / issue #636).
+CORNERS_NAME = f"sim/{BENCH}/corners"
+SNAPSHOTS_NAME = f"sim/{BENCH}/netlist-snapshots"
+#: Git-ignored staging area (`sim/.work/`), shared with the sim harness.
+STAGE_DIR = os.path.join(REPO_ROOT, "sim", ".work", ".stage", BENCH)
+#: Aliased from the store module so this minter exits identically to the sim
+#: harness when evidence is not stored (issue #891).
+EXIT_NOT_STORED = store_mod.EXIT_NOT_STORED
 
 TB_NAME = "tb_adc_block_pex.spice"
 WRAPPER = os.path.join(TESTBENCH_DIR, "adc_block_schematic.spice")
@@ -229,7 +267,8 @@ def write_schematic_dut(pdk: dict, out_path: str) -> None:
             out.write(fh.read())
 
 
-def stage(work_dir: str, pdk: dict, nominal: bool, backend: str | None = None) -> str:
+def stage(work_dir: str, pdk: dict, nominal: bool, backend: str | None = None,
+          capacity_wait_s: int = 0) -> str:
     shutil.copyfile(os.path.join(TESTBENCH_DIR, TB_NAME), os.path.join(work_dir, TB_NAME))
     with open(os.path.join(TESTBENCH_DIR, "request.json"), encoding="utf-8") as fh:
         request = json.load(fh)
@@ -241,6 +280,14 @@ def stage(work_dir: str, pdk: dict, nominal: bool, backend: str | None = None) -
         # issue #439 probe). Keep the committed PDK-relative form, with the
         # variant this run resolved.
         request["models"] = {"pdk": pdk["variant"], "lib": "libs.tech/ngspice/sm141064.ngspice"}
+        if capacity_wait_s > 0:
+            # The shared-fleet capacity backoff (`klt sim --wait-for-capacity`
+            # and `request.batch.capacity_wait_s` are the same knob, issue
+            # #2721): a burst of submissions gets `batch_no_capacity`, and a
+            # wait here makes the submit block with doubling backoff instead
+            # of failing the whole grid. Staged-copy only -- the committed
+            # fixture is untouched.
+            request.setdefault("batch", {})["capacity_wait_s"] = capacity_wait_s
     else:
         request["models"] = {"lib": os.path.join(pdk["assets"]["ngspice"], "sm141064.ngspice")}
     if nominal:
@@ -255,8 +302,10 @@ def stage(work_dir: str, pdk: dict, nominal: bool, backend: str | None = None) -
     return path
 
 
-def run_pex(klt: str, pdk: dict, work_dir: str, backend: str | None, nominal: bool):
-    request_path = stage(work_dir, pdk, nominal, backend)
+def run_pex(klt: str, pdk: dict, work_dir: str, backend: str | None, nominal: bool,
+            capacity_wait_s: int = 0):
+    request_path = stage(work_dir, pdk, nominal, backend,
+                         capacity_wait_s=capacity_wait_s)
     pins = schematic_pins()
     extracted = os.path.join(work_dir, "adc_block.pex.spice")
     artifacts = os.path.join(work_dir, "klt-artifacts")
@@ -380,7 +429,8 @@ def _delta_summary(report: dict) -> list[str]:
 
 
 def record_body(rec_id, ident, pdk, report, exit_code, cmd, wall_s, backend, sources,
-                nominal=False, subset_reason=None, remote=None) -> str:
+                nominal=False, subset_reason=None, remote=None, manifest_rel=None, supersedes=None,
+                capacity_wait_s: int = 0, signoff_report: tuple[str, str] | None = None) -> str:
     L: list[str] = []
     a = L.append
     status = report.get("status", "unknown")
@@ -427,7 +477,10 @@ def record_body(rec_id, ident, pdk, report, exit_code, cmd, wall_s, backend, sou
         + "A separate, investigative pin -- `layout/toolchain.json` is unchanged."
     )
     a(f"- **PDK**: `{pdk['variant']}` ({pdk['version']}), resolved via `klt pdk find`.")
-    a(f"- **Backend**: `{backend or 'klt default (KLT_SIM_BACKEND)'}`; wall time {wall_s} s.")
+    a(f"- **Backend**: `{backend or 'klt default (KLT_SIM_BACKEND)'}`; wall time {wall_s} s."
+      + (f" Capacity wait {capacity_wait_s} s (staged request's"
+         " `batch.capacity_wait_s`, the shared-fleet `batch_no_capacity`"
+         " backoff)." if capacity_wait_s > 0 else ""))
     if remote:
         a("- **Batch-fleet jobs** (scraped from the kept per-corner decks; `klt pex` does not surface "
           "its `klt sim` sub-runs' `environment.remote`):")
@@ -444,6 +497,7 @@ def record_body(rec_id, ident, pdk, report, exit_code, cmd, wall_s, backend, sou
     a(f"- **body_bias**: `{bb.get('status')}` ({bb.get('unbiased_device_count')} unbiased devices)")
     deck = ((report.get("provenance") or {}).get("deck")) or {}
     a(f"- **Deck options (resolved)**: `{json.dumps(deck.get('options'), sort_keys=True)}`")
+    a(f"- **Supersedes**: {supersedes or '(none)'}")
     a("")
     a("## Reproduce")
     a("")
@@ -451,9 +505,19 @@ def record_body(rec_id, ident, pdk, report, exit_code, cmd, wall_s, backend, sou
     a(f"uv venv /tmp/klt-{PEX_KLT_VERSION} && uv pip install --python /tmp/klt-{PEX_KLT_VERSION}/bin/python klayout-tools=={PEX_KLT_VERSION}")
     a(f"python3 layout/adc-top/parasitics/run_pex_adc_block.py --klt /tmp/klt-{PEX_KLT_VERSION}/bin/klt --probe   # 1 local corner, writes nothing")
     a(f"python3 layout/adc-top/parasitics/run_pex_adc_block.py --klt /tmp/klt-{PEX_KLT_VERSION}/bin/klt --nominal       # one local corner"
-      + (" (this record's shape)" if nominal else ""))
+      + (" (this record's shape)" if nominal and not signoff_report else ""))
     a(f"python3 layout/adc-top/parasitics/run_pex_adc_block.py --klt /tmp/klt-{PEX_KLT_VERSION}/bin/klt --backend batch # the full grid"
-      + ("" if nominal else " (this record's shape)"))
+      + ("" if nominal or signoff_report else " (this record's shape)"))
+    if signoff_report:
+        # The shape line must name the grid this record actually ran --
+        # exactly one "(this record's shape)" line in the block (issue #927
+        # review): a stored-duplicate claim on a --signoff record, or a
+        # batch command standing in for a nominal run, contradicts the
+        # record's own Stored-evidence table.
+        grid = (f"--nominal --subset-reason {shlex.quote(subset_reason or 'not stated')}"
+                if nominal else "--backend batch")
+        a(f"python3 layout/adc-top/parasitics/run_pex_adc_block.py --klt /tmp/klt-{PEX_KLT_VERSION}/bin/klt {grid} --signoff "
+          " # this record's shape: the report is committed for signoff item 7, not stored")
     a("```")
     a("")
     a("The `klt pex` command line this record ran (scratch paths abbreviated, repo paths relative):")
@@ -482,7 +546,14 @@ def record_body(rec_id, ident, pdk, report, exit_code, cmd, wall_s, backend, sou
     for key in ("pin_count_mismatch", "flat_dut_mismatch", "model_mismatch"):
         a(f"- `{key}`: `{json.dumps(report.get(key))}`")
     a("")
-    a("Per-corner rows: `corners/" + rec_id + "/pex-report.json` (`delta[]`).")
+    if signoff_report:
+        srel, ssha = signoff_report
+        a(f"Per-corner rows: `{srel}` (`delta[]`; committed in git, sha256 `{ssha}` -- "
+          f"the copy the signoff manifest's `7.analog` cites; the manifest `{manifest_rel}` "
+          "holds this run's remaining stored objects).")
+    else:
+        a("Per-corner rows: `corners/" + rec_id + "/pex-report.json` (`delta[]`)"
+          + (f" (stored, not in git; manifest `{manifest_rel}`)." if manifest_rel else "."))
     a("")
     a("## Reading the rows")
     a("")
@@ -530,6 +601,70 @@ def record_body(rec_id, ident, pdk, report, exit_code, cmd, wall_s, backend, sou
     return "\n".join(L)
 
 
+def stage_evidence(rec_id: str, report: dict, stderr: str, extracted: str,
+                   stage_root: str | None = None,
+                   store_report: bool = True) -> list[tuple[Path, str]]:
+    """Write this run's bytes under the git-ignored stage dir and return the
+    `(path, logical name)` list for the artifact store. An empty/blank
+    stderr is not staged, as before. With `store_report=False` (--signoff)
+    the report is left out of the staged set entirely: its bytes are
+    committed under `signoff/evidence/` by `publish_signoff_report`, and
+    committing AND storing them is what `scripts/check_artifact_manifests.py`
+    refuses (issue #927)."""
+    root = Path(stage_root or STAGE_DIR) / rec_id
+    corner = root / "corners" / rec_id
+    corner.mkdir(parents=True, exist_ok=True)
+    if store_report:
+        (corner / "pex-report.json").write_text(report_text(report), encoding="utf-8")
+    if stderr.strip():
+        (corner / "klt-pex.stderr.txt").write_text(stderr, encoding="utf-8")
+    if os.path.isfile(extracted):
+        snap = root / "netlist-snapshots"
+        snap.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(extracted, snap / f"{rec_id}.spice")
+    return store_mod.stage_files(root, f"sim/{BENCH}")
+
+
+def report_text(report: dict) -> str:
+    """The exact staged form of the per-corner report (both destinations
+    write these bytes, so the committed copy and the would-be stored object
+    can never disagree)."""
+    return json.dumps(report, indent=2, sort_keys=True) + "\n"
+
+
+def signoff_report_rel(rec_id: str) -> str:
+    """Repo-relative git path of the committed per-corner report copy a
+    `--signoff` run publishes -- the path the signoff manifest's `7.analog`
+    citation names."""
+    return f"signoff/evidence/{BENCH}-{rec_id}.pex-report.json"
+
+
+def publish_signoff_report(rec_id: str, report: dict,
+                           repo_root: str | None = None) -> tuple[str, str]:
+    """Write the report bytes at the committed signoff path (exclusively) and
+    return `(repo-relative path, sha256)` for the record's citation.
+
+    The write happens BEFORE the artifact store is touched; `run()` removes
+    the copy again if the store then fails, so a failed publication leaves no
+    partial signoff evidence. Refuses to overwrite: the destination belongs
+    to this record id and is new evidence, never a regeneration.
+    """
+    rel = signoff_report_rel(rec_id)
+    dest = Path(repo_root or REPO_ROOT) / rel
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        fd = os.open(dest, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+    except FileExistsError as exc:
+        raise ToolingError(
+            f"{rel} already exists; refusing to overwrite signoff evidence "
+            f"(record id {rec_id})") from exc
+    except OSError as exc:
+        raise ToolingError(f"cannot write {rel}: {exc}") from exc
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        fh.write(report_text(report))
+    return rel, sha256(str(dest))
+
+
 def run(args) -> int:
     klt = args.klt or shutil.which("klt")
     try:
@@ -544,15 +679,31 @@ def run(args) -> int:
         print("ERROR: --nominal mints a subset record, which sim/README.md requires to say "
               "why the rest of the grid was omitted -- pass --subset-reason", file=sys.stderr)
         return 1
+    if args.signoff and args.probe:
+        print("ERROR: --probe writes nothing; --signoff publishes the report into "
+              "signoff/evidence/. Pick one.", file=sys.stderr)
+        return 1
     if args.check:
         print(f"OK: klt {ident['version']} @ {ident['git_commit'][:12]}, PDK {pdk['variant']} resolved.")
         return 0
+
+    # Issue #708 / DR-0041: a recording run must be storable before any
+    # simulation time is spent. --probe writes nothing and needs no store.
+    if not args.probe:
+        try:
+            store_mod.preflight(Path(REPO_ROOT), klt=args.artifact_klt)
+        except store_mod.StoreError as exc:
+            print(f"EVIDENCE STORE UNAVAILABLE -- refusing to run `klt pex`: {exc}. "
+                  "Evidence bytes go to the artifact store only (sim/README.md, "
+                  "\"Stored evidence\").", file=sys.stderr)
+            return EXIT_NOT_STORED
 
     work_dir = tempfile.mkdtemp(prefix="adc-block-pex-")
     try:
         nominal = args.probe or args.nominal
         backend = "local" if nominal else args.backend
-        report, exit_code, cmd, stderr, wall_s, extracted = run_pex(klt, pdk, work_dir, backend, nominal)
+        report, exit_code, cmd, stderr, wall_s, extracted = run_pex(
+            klt, pdk, work_dir, backend, nominal, capacity_wait_s=args.capacity_wait)
         remote = remote_provenance(os.path.join(work_dir, "klt-artifacts")) if backend == "batch" else None
         if args.probe:
             print(f"probe: klt pex exit {exit_code}, status {report.get('status')}, {wall_s} s")
@@ -561,27 +712,50 @@ def run(args) -> int:
                       f"ext={_fmt(r['extracted_value']):>12} d%={_fmt(r['delta_pct']):>9} {r['status']}")
             return 0
         rec_id = record_id(REPO_ROOT)
-        corner_dir = reserve_record_slot(rec_id, CORNERS_DIR, RECORDS_DIR)
-        os.makedirs(NETLIST_SNAPSHOTS_DIR, exist_ok=True)
-        if os.path.isfile(extracted):
-            shutil.copyfile(extracted, os.path.join(NETLIST_SNAPSHOTS_DIR, f"{rec_id}.spice"))
-        with open(os.path.join(corner_dir, "pex-report.json"), "w", encoding="utf-8") as fh:
-            json.dump(report, fh, indent=2, sort_keys=True)
-            fh.write("\n")
-        if stderr.strip():
-            with open(os.path.join(corner_dir, "klt-pex.stderr.txt"), "w", encoding="utf-8") as fh:
-                fh.write(stderr)
+        signoff_cite = None
+        if args.signoff:
+            # Issue #927: the report's destination is decided BEFORE the
+            # record is minted. The copy is written first and removed again
+            # if the store below fails, so a failed publication leaves no
+            # partial signoff evidence.
+            signoff_cite = publish_signoff_report(rec_id, report)
+        files = stage_evidence(rec_id, report, stderr, extracted,
+                               store_report=not args.signoff)
         sources = [
             (os.path.relpath(p, REPO_ROOT), sha256(p))
             for p in (LAYOUT_GDS, *SCHEMATIC_SOURCES, WRAPPER,
                       os.path.join(TESTBENCH_DIR, TB_NAME),
                       os.path.join(TESTBENCH_DIR, "request.json"))
         ]
-        with open(os.path.join(RECORDS_DIR, f"{rec_id}.md"), "w", encoding="utf-8") as fh:
-            fh.write(record_body(rec_id, ident, pdk, report, exit_code, cmd, wall_s, backend, sources,
-                                 nominal=nominal, subset_reason=args.subset_reason, remote=remote))
+        manifest_rel = store_mod.manifest_path(
+            Path(REPO_ROOT), BENCH, rec_id).relative_to(REPO_ROOT).as_posix()
+        try:
+            store_mod.store_files(
+                files, repo_root=Path(REPO_ROOT), bench=BENCH, rid=rec_id,
+                summary_text=record_body(
+                    rec_id, ident, pdk, report, exit_code, cmd, wall_s, backend, sources,
+                    nominal=nominal, subset_reason=args.subset_reason, remote=remote,
+                    manifest_rel=manifest_rel, supersedes=args.supersedes,
+                    capacity_wait_s=args.capacity_wait,
+                    signoff_report=signoff_cite),
+                summary_path=Path(RECORDS_DIR) / f"{rec_id}.md",
+                put=lambda f, r: store_mod.put_files(f, r, klt=args.artifact_klt))
+        except store_mod.StoreError as exc:
+            if signoff_cite:
+                os.unlink(os.path.join(REPO_ROOT, signoff_cite[0]))
+            msg = (f"EVIDENCE NOT STORED -- nothing committed (fail closed): {exc}. "
+                   f"The staged bytes are kept, uncommitted, under "
+                   f"{os.path.relpath(os.path.join(STAGE_DIR, rec_id), REPO_ROOT)}/ "
+                   f"(record id {rec_id}).")
+            if signoff_cite:
+                msg += f" The committed copy {signoff_cite[0]} was removed with them."
+            print(msg, file=sys.stderr)
+            return EXIT_NOT_STORED
+        shutil.rmtree(os.path.join(STAGE_DIR, rec_id), ignore_errors=True)
         print(f"OK: minted record {rec_id} (klt pex exit {exit_code}, status {report.get('status')})")
         print(f"  record: sim/adc-block-pex/records/{rec_id}.md")
+        if signoff_cite:
+            print(f"  signoff report (committed, item-7 citation): {signoff_cite[0]}")
         return 0
     except ToolingError as exc:
         print(f"ERROR (tooling): {exc}", file=sys.stderr)
@@ -597,12 +771,25 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--klt", help=f"path to a klt {PEX_KLT_VERSION} release build (default: klt on PATH)")
     ap.add_argument("--backend", help="klt sim backend for every corner (e.g. batch); default: klt's own")
+    ap.add_argument("--capacity-wait", type=int, default=0, metavar="SECONDS",
+                    help="with --backend batch: pass --wait-for-capacity SECONDS to `klt pex` so a "
+                         "capacity-refused submit waits with backoff instead of failing the run "
+                         "(shared-fleet rule; 0 = off)")
     mode = ap.add_mutually_exclusive_group()
     mode.add_argument("--probe", action="store_true", help="one typical corner, local backend, write nothing")
     mode.add_argument("--nominal", action="store_true",
                       help="one typical corner, local backend, mint a record that states it is a subset")
     mode.add_argument("--check", action="store_true", help="klt/PDK reachability only, write nothing")
     ap.add_argument("--subset-reason", help="with --nominal: why the full grid was not run (goes into the record verbatim; required)")
+    ap.add_argument("--supersedes", metavar="RECORD_ID", help="id of the earlier sim/adc-block-pex record this one supersedes (written to the record)")
+    ap.add_argument("--signoff", action="store_true",
+                    help="publish the per-corner report for signoff item 7: committed at "
+                         "signoff/evidence/" + BENCH + "-<record-id>.pex-report.json (the path the "
+                         "signoff manifest cites), NOT stored -- only the remaining objects go "
+                         "through the artifact store, so the record's Stored-evidence table "
+                         "matches its final manifest (issue #927; sim/README.md, 'Stored evidence')")
+    ap.add_argument("--artifact-klt", default="klt",
+                    help="klt used for `klt artifact put` (needs the artifact verb; default: klt on PATH)")
     ap.add_argument("--keep-scratch", action="store_true", help="keep the scratch directory for debugging")
     return run(ap.parse_args())
 

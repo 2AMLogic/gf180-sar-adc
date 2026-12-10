@@ -69,7 +69,9 @@ set -euo pipefail
 
 # --- Configuration ---
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-WORKSPACE_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+# shellcheck source=lib/repo-root.sh
+source "$SCRIPT_DIR/lib/repo-root.sh"
+WORKSPACE_ROOT="$(_find_repo_root 2>/dev/null || echo "$PWD")"
 
 # Source forge helpers for multi-forge support
 source "$SCRIPT_DIR/lib/forge-helpers.sh"
@@ -285,9 +287,8 @@ analyze_status() {
     # Fail closed (#9879): an unreadable workflow-runs feed is PENDING, never
     # resolved. A definitive failure still dominates — "some CI failed" plus
     # "the rest is unreadable" must not soften to pending. (Statement-level
-    # `&&` for the shell-budget ratchet: safe mid-function — a failing LEFT
-    # side of `&&` is exempt from `set -e` (line 68), and the jq -n that
-    # follows consumes the status anyway.)
+    # `&&`: safe mid-function — a failing LEFT side of `&&` is exempt from
+    # `set -e` (line 68), and the jq -n that follows consumes the status anyway.)
     [[ "$workflow_runs_state" == "unknown" && "$overall_status" != "failure" ]] && overall_status="pending"
 
     # Output JSON results

@@ -5,130 +5,27 @@ toolchain -- and (b) be byte-reproducible from a fresh `klt synthesize` run,
 on the one pinned toolchain that produced them (issue #272, DR-0023 follow-on
 (a); pinning and the split into two checks: issue #316).
 
-    python3 -m unittest discover -s sim/tests -v
+    python3 -m unittest discover -s sim/tests -p test_sar_ctrl_gate_netlist.py -v
 
-This is the same "generator is the source of truth, diff a fresh run against
-the committed artifact" discipline `test_sar_logic_netlist.py` already
-enforces for the rung-1 ideal-XSPICE model, applied to the rung-3 gate-level
-netlist `design/sar-logic/flow/synth_sar_ctrl.py` produces -- with one
-correction this generator needs and the rung-1 one does not: its output is
-not a pure function of the repo's own sources. See "Two checks, not one"
-below.
+Which classes run where follows from what each check needs:
 
-## Why this test SKIPS on the headless CI path, unlike its rung-1 sibling
-
-Unlike `gen_sar_logic.py` (stdlib Python, no external tool), regenerating the
-gate netlist needs `klt synthesize` (Yosys + bundled ABC) resolving a real
-gf180mcu standard-cell liberty file -- i.e. `klt` on `$PATH` *and* an
-installed PDK. `.github/workflows/ci.yml`'s own header is explicit that the
-default PR path installs neither (`klt` has no PyPI release yet, same
-constraint that already excludes `layout/drc/run_drc.py` and
-`layout/lvs/run_lvs.py` from execution there), so the tool-dependent classes
-below skip cleanly (not a failure) when either tool or the PDK is
-unavailable, rather than either hanging the headless run or producing a false
-failure that carries no signal about whether the netlist actually drifted.
-
-Where they DO run: any environment with `klt`, `yosys`, and the gf180mcu PDK
-on `$PATH` / resolvable (a contributor's machine per
-`docs/environment-setup.md`, or a future CI job that installs `klt` --
-tracked by the same follow-on issue that owns the gate-level corner-grid
-replay `design/sar-logic/rtl/README.md`'s "Verification performed" section
-points at). `sim/selftest.sh`'s stage 1 (this discovery command) already runs
-in both places, so no new wiring is needed once `klt` becomes CI-installable.
-
-`PinnedToolchainProvenanceTests` needs no tools at all and therefore runs
-*everywhere*, including that headless path.
-
-## Two checks, not one (issue #316)
-
-`klt synthesize`'s output is a function of the RTL **and** of the exact
-Yosys/ABC build that maps it. Two Yosys releases produce two different --
-both correct, both fully mapped, both equivalent -- netlists from identical
-RTL: measured on `sar_ctrl.v` with no RTL change at all, `mcu7t5v0` came out
-as 181 cells / `area_um2` 4961.152 on Yosys 0.69+post and 189 cells /
-`area_um2` 5051.1552 on Yosys 0.33. So "fresh bytes == committed bytes" is a
-*reproducibility* claim about one pinned toolchain, and cannot be the *drift*
-guard on its own: on any other build it reports a difference that has nothing
-to do with the RTL, under remediation text ("run `synth_sar_ctrl.py`") whose
-effect would be to overwrite correct goldens with version-skewed ones and
-silently re-baseline every downstream artifact built on them (the STA / P&R
-records under `design/sar-logic/flow/sar_ctrl/records/`). Issue #316 is that
-failure mode.
-
-So the two claims are tested separately, by what each one actually needs:
-
-| Class | Claim | Runs when |
+| Class | Claim | Needs |
 |---|---|---|
-| `PinnedToolchainProvenanceTests` | the committed netlists name one pinned toolchain, and it is documented | always (no tools needed) |
-| `GateNetlistEquivalenceTests` | the committed netlists still implement the current RTL (`klt equiv`, `yosys-sequential`) | `klt` + `yosys` + PDK, **any** versions |
-| `GateNetlistDriftTests` | a fresh synthesis reproduces the committed bytes exactly | `klt` + `yosys` + PDK, **pinned** versions only |
+| `YosysBuildParsingTests` | the version gate's own banner parsing | nothing -- runs everywhere |
+| `PinnedToolchainProvenanceTests` | the committed netlists name one pinned toolchain, and the setup guide documents it | nothing -- runs everywhere |
+| `GateNetlistEquivalenceTests` | the committed netlists still implement the current RTL (`klt equiv`) | `klt` + `yosys` + the gf180mcu PDK, **any** versions |
+| `GateNetlistDriftTests` | a fresh synthesis reproduces the committed bytes exactly | the same three, at the **pinned** versions only |
 
-`GateNetlistEquivalenceTests` is the version-independent drift guard: a
-genuine RTL-vs-netlist drift (RTL edited without re-running the flow) breaks
-the equivalence proof that was the committed netlist's whole warrant, and
-`klt equiv` says so on whatever Yosys the host happens to have. Only
-`"equivalent"` passes. Measured on the two drift injections in issue #316's
-PR (a sequential one, `drdy = ph[15]` -> `ph[14]`, and a purely
-combinational one, `samp_tp_n = ph[0]|ph[1]|ph[2]` -> `ph[0]|ph[1]`), both
-libraries came back `"inconclusive"` rather than `"counterexample"` on `klt
-0.4.0` / Yosys 0.67 -- the induction bound could not refute equivalence
-either. That is still a failure here, and the failure text says which of the
-two it was rather than overclaiming: losing a proof this netlist *had* when
-it was committed is the signal, whether or not the engine can also exhibit
-the divergence (the same distinction `synth_sar_ctrl.py`'s record renderer
-draws between `counterexample` and `inconclusive`).
+The two tool-dependent classes SKIP, rather than fail, wherever the
+toolchain is missing: on `.github/workflows/ci.yml`'s default PR path, which
+installs none of the three, and, for the byte comparison, on any host whose
+`klt`/`yosys` are not the pinned builds (a byte difference across two Yosys
+releases measures mapping, not RTL drift).
 
-`GateNetlistDriftTests` adds, on the pinned toolchain only, the stronger
-bit-exactness property -- and *skips* (with an explicit "do not regenerate"
-warning) everywhere else, instead of failing dishonestly.
-
-The pin itself is not written down twice: it is parsed out of the committed
-netlist's own `/* Generated by Yosys <version> (git sha1 <sha>...) */`
-preamble, which is the artifact's own provenance, so it cannot drift from the
-artifact it describes. `PINNED_KLT_VERSION` below is the one value that has
-no such in-artifact witness (`klt --version` is recorded only in the evidence
-records), and `PinnedToolchainProvenanceTests` asserts both of them against
-`docs/environment-setup.md` so the documented pin cannot drift either.
-
-## Why re-running the driver IS the (bit-exactness) check
-
-`design/sar-logic/flow/synth_sar_ctrl.py` normally writes its netlist to the
-committed path (`design/sar-logic/flow/sar_ctrl/netlist/sar_ctrl.<lib>.
-synth.v`). So on the pinned toolchain the reproducibility check is exactly:
-re-run the driver against a fresh RTL read and diff the result against the
-committed file. A real drift shows up as a changed file; a clean run
-reproduces the committed bytes exactly, because `klt synthesize`'s Yosys/ABC
-recipe and the PDK's liberty file are then both pinned inputs (see the
-committed records under `design/sar-logic/flow/sar_ctrl/records/` for the
-exact tool/PDK versions this was last generated against).
-
-## Isolation from the committed tree (issue #287)
-
-`GateNetlistDriftTests` invokes the driver with `--out-dir <tmp>` (a
-`tempfile.TemporaryDirectory` outside the repo) and `--no-record`, so the
-fresh synthesis run its comparison depends on never writes through the
-driver's real, tracked `netlist/`/`reports/` output paths -- running this
-test (or `npm run check:ci`, which includes it) cannot leave the working
-tree dirty, regardless of whether the comparison passes or fails.
-
-`GateNetlistEquivalenceTests` needs the same isolation, but cannot use
-`/tmp`: `klt equiv` drops its Yosys scripts/logs in a `.klt/equiv/`
-directory *next to the request file* (`docs/cli/equiv.md`), and a
-WASI-sandboxed `yosys` (e.g. `yowasp-yosys`, a perfectly normal way to have
-Yosys on Linux) cannot read a script under `/tmp` because its sandbox does
-not preopen that path. So its scratch dir goes under `sim/.work/` -- already
-gitignored as "derived artifacts: regenerated on every run, never evidence"
--- and is deleted on the way out. The working tree stays clean either way.
-
-## Yosys-version-preamble tolerance (issue #287, AC #3, option (a))
-
-The committed netlists embed the exact `yosys -V` string that produced them
-as their first line (`/* Generated by Yosys <version> ... */`). The
-bit-exactness comparison normalizes (strips) that one preamble line from both
-sides before comparing, so it asserts the synthesized logic itself rather
-than the banner. Note what this tolerance is *not*: it absorbs the banner
-line only, never a mapping difference, which is why the version gate above it
-exists at all (issue #316).
+The pin values, the measured mapping differences between Yosys builds and the
+regeneration guidance are recorded once, in `docs/environment-setup.md` §8
+("Digital synthesis toolchain"); `PinnedToolchainProvenanceTests` asserts that
+section against the committed artifacts so the two cannot drift apart.
 """
 
 from __future__ import annotations
@@ -155,10 +52,15 @@ NETLISTS = {
     "mcu9t5v0": NETLIST_DIR / "sar_ctrl.mcu9t5v0.synth.v",
 }
 
-#: Scratch root for `klt equiv`'s own `.klt/equiv/` artifacts -- inside the
-#: repo (a WASI-sandboxed `yosys` cannot read scripts under `/tmp`), but
-#: gitignored, so the working tree stays clean. See the module docstring's
-#: "Isolation from the committed tree" section.
+#: Scratch root for `klt equiv`'s own `.klt/equiv/` artifacts, as used by
+#: `GateNetlistEquivalenceTests`. `klt equiv` writes its Yosys scripts next
+#: to the request file, and a WASI-sandboxed `yosys` (e.g. `yowasp-yosys`, a
+#: perfectly normal way to have Yosys on Linux) cannot read a script under
+#: `/tmp` -- its sandbox does not preopen that path -- so the request has to
+#: live somewhere `yosys` *can* read. Hence inside the repo, under
+#: `sim/.work/`: gitignored ("derived artifacts: regenerated on every run,
+#: never evidence"), and removed on the way out, so the working tree stays
+#: clean (issue #287).
 SCRATCH_ROOT = REPO / "sim" / ".work"
 
 #: The `klt` version the committed netlists were synthesized with, from
@@ -200,8 +102,9 @@ class YosysBuild(NamedTuple):
 
 
 def _normalize_yosys_preamble(text: str) -> str:
-    """Strip the `/* Generated by Yosys <version> ... */` preamble line --
-    see this module's "Yosys-version-preamble tolerance" docstring section."""
+    """Strip the `/* Generated by Yosys <version> ... */` preamble line, and
+    nothing else: only the generated banner is removed, so any difference in
+    the mapped logic remains visible to the byte comparison (issue #287)."""
     return _YOSYS_PREAMBLE_RE.sub("", text, count=1)
 
 
@@ -582,6 +485,64 @@ class GateNetlistDriftTests(unittest.TestCase):
                         "docs/environment-setup.md §8 -- so a difference here is a real "
                         "drift, not a mapping difference.)",
                     )
+
+
+class RelativeOutDirTests(unittest.TestCase):
+    """`--out-dir <relative>` must reach `klt equiv` as absolute paths (#1314).
+
+    `klt equiv` resolves request-file paths against the request file's own
+    directory, not the process cwd, so a relative gate source named a file
+    that was plainly present ("gate source not found"). Needs no toolchain:
+    every `klt` call is stood in.
+    """
+
+    def test_relative_out_dir_writes_absolute_equiv_sources(self):
+        import json
+        import os
+        from unittest import mock
+
+        flow = _load_flow()
+        equiv_requests = []
+
+        def fake_klt_json(_root, _pdk, args, **_kw):
+            if args[0] == "equiv":
+                equiv_requests.append(json.loads(Path(args[1]).read_text()))
+            return {"status": "equivalent"}
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp).resolve()
+            gen = tmp_path / "gen.v"
+            gen.write_text("module sar_ctrl; endmodule\n")
+            cwd = os.getcwd()
+            os.chdir(tmp_path)
+            try:
+                with mock.patch.multiple(
+                    flow,
+                    find_pdk=mock.Mock(return_value=object()),
+                    _liberty_path=mock.Mock(return_value=tmp_path / "lib.lib"),
+                    run_synthesize=mock.Mock(return_value={"run_id": "r"}),
+                    synthesize_artifacts=mock.Mock(return_value=(gen, gen)),
+                    cell_types=mock.Mock(return_value={"x": 1}),
+                    assert_fully_mapped=mock.Mock(),
+                    run_klt_json=fake_klt_json,
+                ), mock.patch.object(
+                    sys, "argv",
+                    ["synth_sar_ctrl.py", "--library", "mcu7t5v0", "--no-record",
+                     "--out-dir", "rel/out"],
+                ):
+                    rc = flow.main()
+            finally:
+                os.chdir(cwd)
+            self.assertEqual(rc, 0)
+            self.assertEqual(len(equiv_requests), 1)
+            req = equiv_requests[0]
+            for side in ("gold", "gate"):
+                for src in req[side]["sources"]:
+                    self.assertTrue(Path(src).is_absolute(), f"{side} source {src!r} not absolute")
+            self.assertEqual(
+                Path(req["gate"]["sources"][0]),
+                tmp_path / "rel" / "out" / "netlist" / "sar_ctrl.mcu7t5v0.synth.v",
+            )
 
 
 if __name__ == "__main__":

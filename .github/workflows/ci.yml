@@ -16,14 +16,17 @@
 #                             -s sim/tests -t sim/tests`)
 #       -> RUNS HERE, on every push and pull request. The script's own banner
 #          calls stage 1 "no PDK required"; it is the headless half of the
-#          acceptance test. One test in this discovery,
+#          acceptance test. sim/tests/test_notched_guard_ring.py skips here
+#          because the KLayout Python package is absent. The `klt-layout` job
+#          in nightly-pdk.yml requires the full guard-ring module to pass.
 #          sim/tests/test_sar_ctrl_gate_netlist.py (issue #272's SAR-sequencer
-#          gate-netlist drift check), SKIPS itself here rather than running:
+#          gate-netlist drift check) also skips here:
 #          it needs `klt`+`yosys`+the PDK, none of which this job installs.
 #          It runs for real wherever those are present -- a contributor's
 #          machine today, and this same discovery command in nightly-pdk.yml
 #          once the synthesis klt/yosys pin is CI-installable (the layout/
-#          runners below are already nightly: the `klt-layout` job).
+#          runners below are already nightly: the `klt-layout` job, plus
+#          `klt-parasitics` for the one runner that needs the PDK).
 #
 #   sim/selftest.sh stage 2  (`run_corners.py --check-env`)
 #       -> NOT HERE, but covered: runs in nightly-pdk.yml, which installs the
@@ -120,6 +123,23 @@
 #       -> RUNS HERE, on every push and pull request, for exactly the reason the
 #          ERC --verify lane above does.
 #
+#   layout/adc-top/parasitics/run_extract_parasitics.py
+#                                     (parasitic extraction, issue #17 Scope
+#                                     item 1: `klt extract --parasitics` on the
+#                                     adc-top blocks and leaf cells, every
+#                                     summary asserted against
+#                                     layout/adc-top/parasitics/cells.json)
+#       -> EXCLUDED from execution on the PR path, same reason as the runners
+#          above -- and, unlike them, it cannot run PDK-free either, so it is
+#          not in the PDK-free `klt-layout` job: even under `--check` it calls
+#          `klt pdk find --pdk gf180mcuD` to bind every extracted MOS device
+#          to the real PDK subcircuit, and that exits 1 when gf180mcuD is
+#          absent at the pinned open_pdks hash (measured). It runs nightly in
+#          nightly-pdk.yml's own `klt-parasitics` job instead, which restores
+#          the same cached gf180mcuD PDK as `selftest` and runs `--check`
+#          under the pinned klt. Byte-compiled here via the "python syntax"
+#          step.
+#
 #   signoff/run_signoff.py --check   (T1 verdict freshness: re-derives every
 #                                     input behind the committed
 #                                     `klt signoff --manifest` report -- cited
@@ -180,6 +200,23 @@
 #          history, hence `fetch-depth: 0` on checkout. Escape hatch:
 #          sim/tools/append_only_allowlist.txt (justification mandatory).
 #
+#   sim/tools/check_lvs_request_invocations.py  (LVS request-document
+#                                      provenance, issue #804: every committed
+#                                      `*.lvs.json` request document's
+#                                      `_comment` must document a `klt lvs`
+#                                      invocation that resolves to that same
+#                                      file, and every committed `*.ref.spice`
+#                                      header must name its sibling request
+#                                      document, so a copy-pasted re-run
+#                                      re-runs THAT request -- not, as the
+#                                      candidate generators once emitted, the
+#                                      production one)
+#       -> RUNS HERE, on every push and pull request. Stdlib-only, no PDK.
+#          `klt lvs --format json` output reports share the *.lvs.json suffix
+#          but carry report-only keys (`schema_version`/`status`/`engine`);
+#          they are skipped, while a *.lvs.json that is neither request nor
+#          recognizable report fails.
+#
 # Nothing here installs ngspice, xschem, or the gf180mcu PDK. Keep it that way:
 # if a check needs the PDK it belongs in nightly-pdk.yml, listed above with a
 # reason, not on the default PR path.
@@ -221,104 +258,13 @@ jobs:
           # so a runner-image bump cannot silently change what "green" means.
           python-version: '3.12'
 
-      - name: Shell script syntax (bash -n)
-        # Parse-only check for the shell entry points. The PDK-dependent ones
-        # cannot be executed here, but a syntax error in them should still not
-        # reach main.
-        run: |
-          status=0
-          for script in sim/selftest.sh sim/env.sh sim/smoke_test/run_smoke_test.sh \
-                       sim/dr0019-cu-sweep/run_sweep.sh; do
-            if bash -n "$script"; then
-              echo "ok: $script"
-            else
-              echo "::error file=$script::bash syntax error"
-              status=1
-            fi
-          done
-          exit "$status"
-
-      - name: Python syntax (compileall)
-        # Covers the modules the unit tests do not import, notably
-        # sim/tools/pdk_mismatch_audit.py, which needs an installed PDK to run,
-        # and all of layout/, whose DRC and LVS runners and cell generators
-        # need `klt` and the pip `klayout` package respectively -- neither
-        # installed here. `design` is included for the same reason:
-        # design/sar-logic/flow/synth_sar_ctrl.py needs `klt`+`yosys`+the PDK,
-        # which sim/tests/test_sar_ctrl_gate_netlist.py's own setUpClass skips
-        # (not fails) without here -- byte-compiling it is the only syntax
-        # check that survives on this headless path.
-        run: python3 -m compileall -q sim layout design signoff
-
-      - name: Harness unit tests (sim/selftest.sh stage 1)
-        # Kept byte-identical to the invocation in sim/selftest.sh so local and
-        # CI runs cannot diverge.
-        run: python3 -m unittest discover -s sim/tests -t sim/tests
-
-      - name: README Status-table freshness (issue #71)
-        run: python3 sim/tools/check_readme_status.py
-
-      - name: Relative markdown links resolve (issue #472)
-        # Stdlib-only, hermetic (no network): every inline relative link in a
-        # tracked *.md must point at an existing path. Exceptions, each with a
-        # reason, live in sim/tools/markdown_links_allowlist.txt.
-        run: python3 sim/tools/check_markdown_links.py
-
-      - name: Characterization-summary evidence citations (issue #437)
-        # signoff --check proves the summary's bytes are the graded bytes; this
-        # proves the records its per-spec-row table cites are still current
-        # (or are explicitly marked historical, or carry an exact, reasoned
-        # exception). No PDK, no ngspice, no network.
-        run: python3 sim/tools/check_characterization_summary.py
-
-      - name: Append-only records (issue #414)
-        # No file under a `records/` directory may be modified, renamed or
-        # deleted relative to the merge base; corrections are new records that
-        # cite the old one via `Supersedes:`. On push to main there is no PR
-        # base, so diff the pushed commit against its first parent.
-        run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            python3 sim/tools/check_append_only_records.py --base "origin/${{ github.base_ref }}"
-          else
-            python3 sim/tools/check_append_only_records.py --base HEAD^
-          fi
-
-      - name: ERC evidence freshness (issue #330)
-        # Re-reads the committed `klt erc` reports under layout/erc/reports/
-        # and re-asserts every expectation in layout/erc/cases.json against
-        # them, plus the sha256 of the committed GDS and of every spec a
-        # report was run with. No `klt`, no PDK. A committed report that has
-        # drifted from the geometry (or from the declarations) it claims to
-        # describe fails HERE rather than standing as stale evidence.
-        run: python3 layout/erc/run_erc.py --verify
-
-      - name: Power (IR drop / EM) evidence freshness (issue #346)
-        # The same argument as the ERC lane above, one flow along. Re-composes
-        # every case's `klt power` spec from the committed base spec +
-        # layout/power/cases.json, checks it against the composed spec
-        # committed beside each report, then re-reads the committed reports and
-        # re-asserts every expectation: island/node/edge counts, droop at each
-        # of the four labelled sub-block sites, the EM roll-up, the Poly2 riser
-        # current density, and the DR-0034 budget verdict -- plus the sha256 of
-        # the committed GDS. No `klt`, no PDK. Edit the geometry, the base
-        # spec, a resistance corner or the measured current model and this job
-        # goes red instead of leaving a droop verdict on file that describes
-        # none of them.
-        run: python3 layout/power/run_power.py --verify
-
-      - name: T1 signoff verdict freshness (issue #331)
-        # Re-derives the committed `klt signoff --manifest` verdict's inputs:
-        # cited envelopes, the sha256 of every repo artifact they rest on, and
-        # every rendered row's status/reason. No `klt`, no PDK. A manifest
-        # citing an artifact that has since changed fails HERE rather than
-        # going stale unnoticed.
-        run: python3 signoff/run_signoff.py --check
-
-      - name: T1 signoff freshness check — negative control (issue #331)
-        # The check above is only worth its green tick if it can go red: this
-        # tampers with ten copies of its own inputs and asserts each is
-        # caught -- including a citation re-pointed at the other partition's
-        # envelope with every repo-side pin updated to match, which only the
-        # committed report's own record of what it was graded on can catch.
-        # Same argument sim/selftest.sh stage 4 makes for the corner sweeps.
-        run: python3 signoff/run_signoff.py --selftest
+      - name: Headless checks (npm run check:ci)
+        # The command list lives ONLY in package.json (`check:ci`), which is
+        # also what `make check` runs, so local and CI cannot drift (issue
+        # #734). Each gate and its rationale is in the INVENTORY comment above.
+        # The two base-ref-dependent gates (append-only records, stored-evidence
+        # manifests) read CHECK_BASE: the PR's base branch on a pull request,
+        # the pushed commit's first parent on push to main (no PR base there).
+        env:
+          CHECK_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'HEAD^' }}
+        run: npm run check:ci

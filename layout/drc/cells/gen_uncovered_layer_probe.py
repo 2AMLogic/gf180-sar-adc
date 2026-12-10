@@ -1,46 +1,43 @@
 #!/usr/bin/env python3
-"""Generate `uncovered_layer_probe.gds` -- a negative control for the
-gf180mcu DRC bring-up (issue #15).
+"""Generate `uncovered_layer_probe.gds` -- the MiM-stack and upper-metal DRC coverage probe.
 
 WHAT THIS IS
 ------------
 A deliberately, grossly illegal layout drawn **entirely on gf180mcu layers
-the `klt drc` gf180mcu deck has no rules for**: the MiM capacitor stack
-(Metal4 46/0 bottom plate, FuseTop 75/0 top plate, Via4 41/0, Metal5 81/0
-strap) and two intermediate routing metals (Metal2 36/0, Metal3 42/0).
+the `klt drc` gf180mcu deck had no rules for at the issue #15 bring-up**:
+the MiM capacitor stack (Metal4 bottom plate, FuseTop top plate, Via4,
+Metal5 strap) and two intermediate routing metals (Metal2, Metal3). By the
+DRM's own account it breaks:
 
-Running `klt drc --deck gf180mcu` against it reports **`"status": "clean",
-"violation_count": 0`**. That "clean" is the finding, not a pass: the deck
-is a curated starter subset (Comp 22/0, Poly2 30/0, Contact 33/0, Metal1
-34/0 in the release this bring-up ran against), and a stream drawn only on
-layers outside that subset is indistinguishable, in the report, from a
-stream that genuinely has no errors.
+  * MIMTM.1 (bottom-plate spacing to bottom-plate metal, 1.2 um): drawn at
+    0.3 um.
+  * MIMTM.2 (bottom-plate overlap of Via(n-1), 0.4 um): the via straddles
+    the bottom-plate edge.
+  * MIMTM.3 (bottom-plate overlap of top plate): the top plate hangs 1.0 um
+    clear off the bottom plate.
+  * Metal2/Metal3 width (0.23 um class minimum): drawn at 0.05 um.
 
-This cell exists so that fact is *evidence* rather than an assertion, per
-CLAUDE.md's "no claim without a testbench". `run_drc.py` asserts the clean
-result and fails the run if it ever changes -- which is the useful failure
-mode: the day upstream adds MiM/upper-metal coverage, this control goes red
-and tells us the gap closed.
+Each defect is annotated where it is drawn, in `build()`.
 
-The gap is filed generically on the public tracker (tool gap only, no
-design content) -- see ../../README.md for the issue links.
+WHY A CLEAN REPORT MATTERED AT BRING-UP
+---------------------------------------
+The deck then was a curated starter subset (Comp, Poly2, Contact, Metal1),
+so `klt drc --deck gf180mcu` reported `"status": "clean"` and
+`"violation_count": 0` here -- and that "clean" was the finding, not a pass:
+a stream drawn only on layers outside the subset is indistinguishable, in
+the report, from one that genuinely has no errors. The cell made that
+coverage gap *evidence* rather than an assertion (CLAUDE.md: "no claim
+without a testbench"), built to go red the day upstream added MiM/upper-metal
+coverage. It did: the issue #70 pin bump brought rules for every layer drawn
+here, the issue #116 bump caught still more of its defects, and the cell now
+reports violations by rule id. The gap was filed generically on the public
+tracker -- see ../../README.md for the links.
 
-WHAT WOULD ACTUALLY BE FLAGGED
-------------------------------
-Against the gf180mcu PDK's own shipped KLayout deck
-(`libs.tech/klayout/drc/rule_decks/mim_b.drc`, MIM option B) the geometry
-below breaks at least:
-
-  * MIMTM.1 -- min MiM bottom-plate spacing to bottom-plate metal, 1.2 um:
-    drawn at 0.3 um.
-  * MIMTM.2 -- min MiM bottom-plate overlap of Via(n-1), 0.4 um: the via
-    straddles the bottom-plate edge (negative overlap).
-  * MIMTM.3 -- min MiM bottom-plate overlap of top plate: the top plate
-    hangs 1.0 um off the bottom plate entirely.
-
-plus sub-minimum Metal2/Metal3 widths (0.05 um drawn against a 0.23 um
-class minimum). None of that is reachable through `klt drc`'s gf180mcu
-deck today.
+ACTIVE EXPECTATIONS
+-------------------
+Not declared here. `cells.json` beside this script is the sole source of
+what `run_drc.py` asserts for this cell -- its `expect` / `expect_status`
+for `uncovered_layer_probe`, and its `role` for the re-baselining history.
 
 Run:
 
@@ -52,7 +49,6 @@ resolves an interpreter that has it automatically.
 
 from __future__ import annotations
 
-import argparse
 import os
 import sys
 
@@ -69,15 +65,16 @@ _LAYOUT_DIR = os.path.abspath(
 if _LAYOUT_DIR not in sys.path:
     sys.path.insert(0, _LAYOUT_DIR)
 
-from klt_env import save_options  # noqa: E402  (import follows the sys.path setup above)
+from klt_env import write_cell_gds_main  # noqa: E402  (import follows the sys.path setup above)
 
 DBU_UM = 0.001  # 1 nm; every coordinate below is in nanometres.
 
 CELL_NAME = "UNCOVERED_LAYER_PROBE"
 
-# gf180mcu drawn layers, all of them outside the curated `klt drc` deck.
-# Numbers cross-checked against the PDK's own KLayout layer properties file
-# (libs.tech/klayout/tech/gf180mcu.lyp).
+# gf180mcu drawn layers -- all of them outside the curated `klt drc` deck at
+# the issue #15 bring-up, and all covered by it since the issue #70/#116 pin
+# bumps. Numbers cross-checked against the PDK's own KLayout layer
+# properties file (libs.tech/klayout/tech/gf180mcu.lyp).
 L_VIA4 = (41, 0)
 L_METAL4 = (46, 0)
 L_FUSETOP = (75, 0)
@@ -93,11 +90,6 @@ LAYER_NAMES = {
     L_METAL2: "Metal2",
     L_METAL3: "Metal3",
 }
-
-# What `klt drc --deck gf180mcu` is expected to report. Zero, on purpose:
-# see the module docstring. `run_drc.py` enforces this. Keep in sync with
-# cells.json.
-SEEDED_VIOLATIONS: dict[str, int] = {}
 
 
 def build() -> kdb.Layout:
@@ -139,20 +131,7 @@ def build() -> kdb.Layout:
 
 
 def main() -> None:
-    here = os.path.dirname(os.path.abspath(__file__))
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument(
-        "-o",
-        "--output",
-        default=os.path.join(here, "uncovered_layer_probe.gds"),
-        help="output GDSII path (default: beside this script)",
-    )
-    args = parser.parse_args()
-
-    layout = build()
-    assert layout.dbu == DBU_UM, f"dbu drifted to {layout.dbu}"
-    layout.write(args.output, save_options())
-    print(f"wrote {args.output} (dbu={layout.dbu} um, cell={CELL_NAME})")
+    write_cell_gds_main(build, CELL_NAME, __file__, __doc__, DBU_UM)
 
 
 if __name__ == "__main__":

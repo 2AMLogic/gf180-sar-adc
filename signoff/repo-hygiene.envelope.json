@@ -17,7 +17,7 @@
         "role": "hygiene",
         "path": ".github/workflows/ci.yml",
         "passed": true,
-        "content_hash": "sha256:44a7269df0f323a7947d62f865cd724409f1cc6a81b7cc419621a050bcb09864"
+        "content_hash": "sha256:a4eec5b8bb01aef8aed55d3beb788ab05c596b43b4f1afd50c0349acff3c2155"
       },
       {
         "check": "present",
@@ -31,21 +31,21 @@
         "role": "hygiene",
         "path": "README.md",
         "passed": true,
-        "content_hash": "sha256:a81582057e5c9a4971c92cbb9f24c9098fe5926f3c0027428bd83ff6d5aae27e"
+        "content_hash": "sha256:c95d45df7837bab8553ceffd4078195556c015f69ff431336e608bb616692651"
       },
       {
         "check": "present",
         "role": "hygiene",
         "path": "docs/environment-setup.md",
         "passed": true,
-        "content_hash": "sha256:db0e5cd8388ddcb3d7ca00d9ecebd35dd34d77d0f4ff7821b36999a913a5f21a"
+        "content_hash": "sha256:f368ea13fb827008806cb645f6cc8678c2b266655440c25cfc50dcba599baf67"
       },
       {
         "check": "present",
         "role": "hygiene",
         "path": "sim/README.md",
         "passed": true,
-        "content_hash": "sha256:a110ca398a1d67a9731b2676a3fc1c103620d18a702bb3bcbf216dfd47122b40"
+        "content_hash": "sha256:088cda189908aa45b74617fff6e63a1b8fde565dd8d254c229f7049de30b3bdd"
       },
       {
         "check": "command",
@@ -79,7 +79,8 @@
           "sim",
           "layout",
           "design",
-          "signoff"
+          "signoff",
+          "scripts"
         ],
         "cwd": ".",
         "exit_status": 0,
@@ -121,7 +122,7 @@
         "path": "signoff/repo-hygiene-inventory.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:a1ae31716db48fe1e08bb58d13b28d0f81034e2083ba5b69f5e70bc85209deba"
+      "content_hash": "sha256:f9f9c49e450d934c94b9ae8a6e3b9abbffb3d4fd2e3a8a864513b6d9675b9b0d"
     }
   }
 }

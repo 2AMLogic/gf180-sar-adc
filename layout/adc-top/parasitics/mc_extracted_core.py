@@ -60,16 +60,12 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
 sys.path.insert(0, str(REPO / "sim"))
+sys.path.insert(0, str(HERE))
 
 from harness import corners as C  # noqa: E402
 from harness import pdk as PDK  # noqa: E402
 
-_spec = importlib.util.spec_from_file_location(
-    "gen_extracted_core_tb", HERE / "gen_extracted_core_tb.py"
-)
-G = importlib.util.module_from_spec(_spec)
-sys.modules.setdefault("gen_extracted_core_tb", G)
-_spec.loader.exec_module(G)  # type: ignore[union-attr]
+import gen_extracted_core_tb as G  # noqa: E402  (same directory)
 
 gtop = G.gtop
 
@@ -152,12 +148,7 @@ def compose_deck(top: str, pdk: PDK.Pdk, corner: C.Corner, temp_c: float,
     lines.append(f"v{tag}vinn {tag}_vinn 0 dc {{vcm}}")
     lines.append("")
 
-    pins, core_text = G.core_pins(top)
-    lines.append(gtop.comparator_block())
-    lines.append(gtop.sar.library())
-    lines.append(core_text)
-    lines += G._core_extracted(tag, "0", pins, top)
-    lines += G.shadow_dac_and_error(tag)
+    lines += G.conversion_chain_lines(top, tag=tag, shadow=True)
 
     lines += [
         "",
@@ -222,11 +213,21 @@ def population_stats(values: list[float]) -> tuple[float, float]:
     means, and it happened on the first full 120-draw population. Python's
     two-pass form returns a clean 0.0, which is both correct and the value the
     null-control assertion is written against.
+
+    That clean 0.0 is returned explicitly for bit-identical draws rather than
+    left to the two-pass arithmetic (issue #1029). The arithmetic produces it
+    only when the common draw averages back to itself exactly -- true of that
+    first control -- and otherwise leaves the one-ulp offset of `mean` behind
+    as a "spread" of ~1e-17. The verdict asks `sigma > 0` of the mismatch-on
+    population, so a collapsed Monte Carlo frozen on such a draw would read
+    as varying over its frozen control.
     """
     n = len(values)
     if n == 0:
         return float("nan"), float("nan")
     mean = sum(values) / n
+    if min(values) == max(values):
+        return mean, 0.0
     var = sum((v - mean) ** 2 for v in values) / n
     return mean, math.sqrt(max(var, 0.0))
 
@@ -373,8 +374,23 @@ def main(argv: list[str] | None = None) -> int:
 
     on, off = populations
     ok = on["n_parsed"] == on["n_requested"] and off["n_parsed"] == off["n_requested"]
-    ratio = (on["sigma_lsb"] / off["sigma_lsb"]) if off["sigma_lsb"] else float("inf")
-    varying = ratio >= args.min_sigma_ratio
+    on_sigma, off_sigma = on["sigma_lsb"], off["sigma_lsb"]
+    # Decided by the two measured spreads, never by their ratio alone: the
+    # mismatch-on population has to vary in its own right before its spread
+    # is held against the control's (issue #1029 -- two frozen populations
+    # used to pass, because a frozen control made the ratio unbounded for any
+    # mismatch-on sigma).
+    on_varies = on_sigma > 0.0
+    insufficient_control = off["n_parsed"] < 2
+    if insufficient_control:
+        # A single draw has zero spread by construction.
+        ratio = float("nan")
+    elif off_sigma == 0.0:
+        # Positive spread over a measured zero is unbounded. 0/0 is undefined.
+        ratio = float("inf") if on_varies else float("nan")
+    else:
+        ratio = on_sigma / off_sigma
+    varying = on_varies and ratio >= args.min_sigma_ratio
     print()
     print(f"sigma ratio on/off : {ratio:.3g} (must be >= {args.min_sigma_ratio:g})")
     print(f"population complete: {ok}")
@@ -403,6 +419,17 @@ def main(argv: list[str] | None = None) -> int:
     if args.json:
         Path(args.json).write_text(json.dumps(result, indent=2) + "\n")
 
+    if insufficient_control:
+        reason = (
+            "no null-control samples were parsed"
+            if off["n_parsed"] == 0
+            else "only one null-control sample was parsed"
+        )
+        print(
+            f"FAIL: {reason}, but at least two are required to measure spread.",
+            file=sys.stderr,
+        )
+        return 1
     if not ok:
         print("FAIL: a population did not return every requested sample.",
               file=sys.stderr)

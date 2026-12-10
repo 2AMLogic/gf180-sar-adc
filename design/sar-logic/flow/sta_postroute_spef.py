@@ -10,20 +10,31 @@ Import-only: nothing runs at import time.
 from __future__ import annotations
 
 import json
-import os
-import subprocess
 import sys
 from pathlib import Path
 
 import spef_audit as audit
 import sta_sar_ctrl_postroute as base
-import synth_sar_ctrl as synth
-from flow_env import git, klt_version, pdk_env
+import sta_toolchain_pin as toolchain_pin
+from flow_env import (
+    CLOCK_PORT,
+    CORNERS,
+    LIB_TAG,
+    RECORDS_DIR,
+    REPORTS_DIR,
+    TOP,
+    git,
+    klt_version,
+    liberty_path,
+    run_klt_json,
+    sha256,
+    sta_request,
+    working_tree_dirty,
+    # `run_spef_mode`'s `write_record: bool` parameter shadows the bare name inside it.
+    write_record as _write_record,
+)
 
 REPO_ROOT = base.REPO_ROOT
-REPORTS_DIR = base.REPORTS_DIR
-RECORDS_DIR = base.RECORDS_DIR
-LIB_TAG = base.LIB_TAG
 ROUTED_DEF = base.ROUTED_DEF
 ROUTED_GDS = REPO_ROOT / "layout" / "adc-top" / "sar_ctrl" / "sar_ctrl.gds"
 ROUTED_V = REPO_ROOT / "layout" / "adc-top" / "sar_ctrl" / "sar_ctrl.v"
@@ -33,7 +44,10 @@ ROUTED_V = REPO_ROOT / "layout" / "adc-top" / "sar_ctrl" / "sar_ctrl.v"
 #: under the request directory, which the `openroad` Docker wrapper mounts.
 SCRATCH = REPORTS_DIR / ".klt" / "spef_481"
 
-#: The committed estimated-RC/ideal-clock baseline this run is compared to.
+#: The no-SPEF post-route baseline the reference run is compared against, by
+#: default: the per-corner record the #481 receipt read (`--baseline-rid`
+#: names another -- a re-route's own baseline, minted on the same DEF). The
+#: record states which, and the klt it ran on, from the responses themselves.
 BASELINE_RID = "20260915-093934-7ab8971"
 
 #: The negative-control net. In the routed DEF, `_010_` is `( _219_ D ) (
@@ -42,10 +56,6 @@ BASELINE_RID = "20260915-093934-7ab8971"
 #: rather than trusting this comment.
 NEGCTL_NET = "_010_"
 NEGCTL_CORNER = "tt_025C_3v30"
-
-#: `klt extract` flags this mode depends on. Checked against `klt extract
-#: --help` first, so an install without them fails loudly up front.
-REQUIRED_EXTRACT_FLAGS = ("--parasitics", "--spef", "--def-net-names", "--def-net-connections", "--def-pins")
 
 #: Lists in the `klt extract` response longer than this are replaced by their
 #: length in the committed copy (`devices`/`nets` are ~4 MB). The extraction
@@ -61,28 +71,10 @@ def _rel(p: Path) -> str:
     return str(p.relative_to(REPO_ROOT))
 
 
-def check_capabilities() -> list[str]:
-    """Missing capabilities, as human-readable strings (empty == all present)."""
-    missing = []
-    top = subprocess.run(["klt", "--help"], capture_output=True, text=True, check=False)
-    for verb in ("extract", "sta"):
-        if verb not in (top.stdout + top.stderr):
-            missing.append(f"klt verb `{verb}`")
-    ext = subprocess.run(["klt", "extract", "--help"], capture_output=True, text=True, check=False)
-    for flag in REQUIRED_EXTRACT_FLAGS:
-        if flag not in ext.stdout:
-            missing.append(f"klt extract {flag}")
-    return missing
-
-
-def liberty_path(pdk, corner: str) -> Path:
-    return pdk.path / "libs.ref" / base.CELL_LIBRARY / "lib" / f"{base.CELL_LIBRARY}__{corner}.lib"
-
-
 def extract_argv(spef: Path, netlist: Path, *, def_pins: bool) -> list[str]:
     argv = [
         "klt", "extract", _rel(ROUTED_GDS),
-        "--deck", "gf180mcu", "--top", base.TOP,
+        "--deck", "gf180mcu", "--top", TOP,
         "--parasitics", "--spef", _rel(spef),
         "--def-net-names", "--def-net-connections", _rel(ROUTED_DEF),
     ]
@@ -92,13 +84,9 @@ def extract_argv(spef: Path, netlist: Path, *, def_pins: bool) -> list[str]:
 
 
 def run_extract(pdk, argv: list[str]) -> dict:
-    result = subprocess.run(argv, cwd=REPO_ROOT, capture_output=True, text=True, env=pdk_env(pdk), check=False)
-    try:
-        resp = json.loads(result.stdout)
-    except json.JSONDecodeError as exc:
-        raise SpefModeError(f"klt extract printed no JSON (exit {result.returncode}): {result.stderr[-2000:]}") from exc
-    if "error" in resp or result.returncode != 0:
-        raise SpefModeError(f"klt extract failed (exit {result.returncode}): {resp.get('error')}")
+    # `argv` is the full recorded command line; run_klt_json re-adds `klt` and `--format json`.
+    assert argv[0] == "klt" and argv[-2:] == ["--format", "json"], argv
+    resp = run_klt_json(REPO_ROOT, pdk, argv[1:-2], error_cls=SpefModeError, label="klt extract", pass_pdk=False)
     for w in resp.get("warnings") or []:
         if "found no DEF net-name" in w:
             raise SpefModeError(f"klt extract --def-net-names recovered no DEF net names: {w}")
@@ -126,17 +114,7 @@ def build_request(corner: str, spef: Path | None) -> dict:
     """Same request as the baseline mode, but with paths relative to the
     request file's own directory (`docs/cli/sta.md`), so the committed JSON
     re-runs from any checkout rather than naming this host's paths."""
-    req = {
-        "schema": "klt.sta.request/1",
-        "def": os.path.relpath(ROUTED_DEF, REPORTS_DIR),
-        "hdl_toplevel": base.TOP,
-        "pdk": {"cell_library": base.CELL_LIBRARY, "corner": corner},
-        "constraints": {"clock_port": base.CLOCK_PORT, "clock_period_ns": base.CLOCK_PERIOD_NS},
-        "geometry_source": "routed",
-    }
-    if spef is not None:
-        req["spef"] = os.path.relpath(spef, REPORTS_DIR)
-    return req
+    return sta_request(ROUTED_DEF, corner=corner, request_dir=REPORTS_DIR, spef=spef)
 
 
 def engine_evidence(response: dict) -> tuple[str | None, str]:
@@ -154,7 +132,7 @@ def engine_evidence(response: dict) -> tuple[str | None, str]:
             log = "\n".join(p.read_text(errors="replace") for p in parts)
     clock = "unverified (generated script not retained or hash mismatch)"
     script = klt_dir / (el.get("script_name") or "")
-    if el.get("script_name") and script.is_file() and audit.sha256_file(script) == el.get("script_sha256"):
+    if el.get("script_name") and script.is_file() and sha256(script) == el.get("script_sha256"):
         text = script.read_text()
         if "create_clock" not in text:
             clock = "none (no create_clock in generated script)"
@@ -197,17 +175,63 @@ def _check_negctl_net(def_: audit.Def, real_resp: dict) -> None:
         raise SpefModeError(f"negative-control net {NEGCTL_NET} is already missing from the real SPEF")
 
 
-def run_spef_mode(*, pdk, rid: str, when, write_record: bool) -> int:
-    missing = check_capabilities()
-    if missing:
-        print("ERROR: this klt install lacks: " + ", ".join(missing), file=sys.stderr)
+def check_pnr_drc(report: str, gds_hash: str) -> dict:
+    """The P&R run's `klt drc` report this receipt is bound to, and the one
+    fact the record states about it: that its `provenance.input.content_hash`
+    is this run's GDS. Checked here, never asserted -- a report naming
+    another stream is refused (`--drc-report` named the wrong file)."""
+    doc = json.loads((REPO_ROOT / report).read_text())
+    got = ((doc.get("provenance") or {}).get("input") or {}).get("content_hash")
+    if got != gds_hash:
+        raise SpefModeError(
+            f"--drc-report {report} read {got}, not this run's GDS {gds_hash}: it grades another stream"
+        )
+    return {"report": report, "input_content_hash": got, "matches_gds": True}
+
+
+def record_toolchain(pdk, ext: dict, openroad_version) -> dict:
+    """The evidence's `toolchain` block: the tools, and the PDK by identity.
+
+    The block enters the committed audit JSON and, through
+    `sta_postroute_spef_record.render`, the record. `Pdk.discovery` names how
+    the install was found (`search_root`, `PDK_ROOT`, ...) and never the
+    search root it was found under, which is machine-local configuration
+    (#1255).
+    """
+    return {
+        "klt": klt_version(REPO_ROOT),
+        "klayout": ext.get("provenance", {}).get("klayout_version"),
+        "openroad": openroad_version,
+        "pdk": {"variant": pdk.variant, "open_pdks": pdk.version, "source": pdk.discovery},
+        "extract_deck": ext.get("provenance", {}).get("deck"),
+    }
+
+
+def run_spef_mode(
+    *, pdk, rid: str, when, write_record: bool, baseline_rid: str = BASELINE_RID,
+    drc_report: str | None = None,
+) -> int:
+    pin_err = toolchain_pin.pin_error()
+    if pin_err:
+        print(f"ERROR: {pin_err}", file=sys.stderr)
         return 1
     SCRATCH.mkdir(parents=True, exist_ok=True)
     prefix = f"{rid}.{LIB_TAG}"
 
-    inputs = {_rel(p): audit.sha256_file(p) for p in (ROUTED_DEF, ROUTED_GDS, ROUTED_V)}
-    libs = {c: liberty_path(pdk, c) for c, _ in base.CORNERS}
-    lib_hashes = {c: audit.sha256_file(p) for c, p in libs.items()}
+    inputs = {_rel(p): sha256(p) for p in (ROUTED_DEF, ROUTED_GDS, ROUTED_V)}
+    libs = {c: liberty_path(pdk, c) for c, _ in CORNERS}
+    lib_hashes = {c: sha256(p) for c, p in libs.items()}
+    pnr_drc = None
+    if drc_report:
+        try:
+            pnr_drc = check_pnr_drc(drc_report, "sha256:" + inputs[_rel(ROUTED_GDS)])
+        except (SpefModeError, OSError, ValueError) as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
+            return 1
+    #: What the record says of its baseline, read from the baseline responses
+    #: themselves: the record id, the klt that minted them and the DEF they
+    #: read -- so a baseline from another geometry is visible, not implied.
+    baseline = {"record": f"{baseline_rid}.{LIB_TAG}.sta_postroute", "klt": None, "input_content_hash": None}
 
     # 1. Extraction (the real SPEF, committed) ---------------------------------
     spef = REPORTS_DIR / f"{prefix}.sar_ctrl.spef"
@@ -223,7 +247,7 @@ def run_spef_mode(*, pdk, rid: str, when, write_record: bool) -> int:
     (REPORTS_DIR / f"{prefix}.sar_ctrl.extract_response.json").write_text(
         json.dumps({"_trimmed_lists": trimmed, **slim}, indent=2) + "\n"
     )
-    spef_sha = audit.sha256_file(spef)
+    spef_sha = sha256(spef)
     if ext.get("provenance", {}).get("input", {}).get("content_hash") != "sha256:" + inputs[_rel(ROUTED_GDS)]:
         print("ERROR: klt extract's input content_hash does not match the committed GDS", file=sys.stderr)
         return 1
@@ -234,18 +258,18 @@ def run_spef_mode(*, pdk, rid: str, when, write_record: bool) -> int:
     cells = set(def_.components.values())
     lib_pins = {c: audit.parse_liberty_pins(p.read_text(), cells) for c, p in libs.items()}
     pinsets = {c: {k: sorted(v) for k, v in lp.items()} for c, lp in lib_pins.items()}
-    lib_pins_agree = all(pinsets[c] == pinsets[base.CORNERS[0][0]] for c in pinsets)
+    lib_pins_agree = all(pinsets[c] == pinsets[CORNERS[0][0]] for c in pinsets)
     real_spef = audit.parse_spef(spef.read_text())
-    static = audit.audit_agreement(real_spef, def_, ver, lib_pins[base.CORNERS[0][0]])
+    static = audit.audit_agreement(real_spef, def_, ver, lib_pins[CORNERS[0][0]])
     # DR-0040: independent no-net proof, valid only if every corner's Liberty
     # agrees on signal pins (it is computed once, from the first corner's).
     proof_inputs = {
         "def_sha256": inputs[_rel(ROUTED_DEF)],
         "verilog_sha256": inputs[_rel(ROUTED_V)],
-        "liberty_sha256": lib_hashes[base.CORNERS[0][0]],
+        "liberty_sha256": lib_hashes[CORNERS[0][0]],
     }
     no_net_proof = (
-        audit.prove_no_net_outputs(def_, ver, lib_pins[base.CORNERS[0][0]], proof_inputs) if lib_pins_agree else None
+        audit.prove_no_net_outputs(def_, ver, lib_pins[CORNERS[0][0]], proof_inputs) if lib_pins_agree else None
     )
     design_nets = set(def_.nets) | set(def_.special_nets)
     design_insts = set(def_.components)
@@ -253,7 +277,7 @@ def run_spef_mode(*, pdk, rid: str, when, write_record: bool) -> int:
 
     # 3. Per-corner reference (no SPEF) and SPEF runs ---------------------------
     corners = []
-    for corner, desc in base.CORNERS:
+    for corner, desc in CORNERS:
         print(f"STA corner {corner}: reference (no spef) ...")
         ref = sta(pdk, f"{prefix}.sta_postroute_ref_{corner}", build_request(corner, None))
         print(f"STA corner {corner}: extracted SPEF ...")
@@ -265,8 +289,11 @@ def run_spef_mode(*, pdk, rid: str, when, write_record: bool) -> int:
             reasons.append(f"klt sta resolved Liberty {deck_hash}, not the hashed {libs[corner].name}")
         if sp["clock_mode"] != "ideal" or ref["clock_mode"] != "ideal":
             reasons.append(f"clock mode not verified ideal (spef: {sp['clock_mode']}, ref: {ref['clock_mode']})")
-        bl_path = REPORTS_DIR / f"{BASELINE_RID}.{LIB_TAG}.sta_postroute_{corner}.sta_response.json"
+        bl_path = REPORTS_DIR / f"{baseline_rid}.{LIB_TAG}.sta_postroute_{corner}.sta_response.json"
         bl = json.loads(bl_path.read_text())
+        bl_prov = bl.get("provenance") or {}
+        baseline["klt"] = bl_prov.get("klt_version")
+        baseline["input_content_hash"] = (bl_prov.get("input") or {}).get("content_hash")
         corners.append({
             "corner": corner,
             "desc": desc,
@@ -333,7 +360,7 @@ def run_spef_mode(*, pdk, rid: str, when, write_record: bool) -> int:
         else:
             specific = ann.get("delay_changed") is False and real_ann.get("delay_changed") is True
         ctl.update({
-            "spef_sha256": audit.sha256_file(ctl["spef"]),
+            "spef_sha256": sha256(ctl["spef"]),
             "spef": _rel(ctl["spef"]),
             "spef_annotation": ann,
             "static_errors_on": ctl_static["nets_with_errors"],
@@ -348,19 +375,13 @@ def run_spef_mode(*, pdk, rid: str, when, write_record: bool) -> int:
 
     # 5. Evidence ---------------------------------------------------------------
     sha = git(REPO_ROOT, "rev-parse", "HEAD") or "unknown"
-    dirty = synth.working_tree_dirty()
+    dirty = working_tree_dirty(REPO_ROOT, base.OWN_OUTPUT_PREFIXES)
     ev = {
         "record_id": f"{prefix}.sta_postroute_spef",
         "issue": 481,
         "commit": sha,
         "working_tree_dirty": dirty,
-        "toolchain": {
-            "klt": klt_version(REPO_ROOT),
-            "klayout": ext.get("provenance", {}).get("klayout_version"),
-            "openroad": corners[0]["engine_version"],
-            "pdk": {"variant": pdk.variant, "open_pdks": pdk.version, "source": pdk.source},
-            "extract_deck": ext.get("provenance", {}).get("deck"),
-        },
+        "toolchain": record_toolchain(pdk, ext, corners[0]["engine_version"]),
         "inputs_sha256": inputs,
         "liberty_sha256": {libs[c].name: h for c, h in lib_hashes.items()},
         "liberty_signal_pins_identical_across_corners": lib_pins_agree,
@@ -378,11 +399,16 @@ def run_spef_mode(*, pdk, rid: str, when, write_record: bool) -> int:
         },
         "static_audit": static,
         "no_net_proof": no_net_proof,
+        "baseline": {
+            **baseline,
+            "same_def": baseline["input_content_hash"] == "sha256:" + inputs[_rel(ROUTED_DEF)],
+        },
+        "pnr_drc": pnr_drc,
         "corners": corners,
         "negative_controls": controls,
         "output_ports_without_output_delay": sorted(p for p, d in def_.pin_dirs.items() if d == "OUTPUT"),
         "input_ports_without_input_delay": sorted(
-            p for p, d in def_.pin_dirs.items() if d == "INPUT" and p != base.CLOCK_PORT),
+            p for p, d in def_.pin_dirs.items() if d == "INPUT" and p != CLOCK_PORT),
     }
     all_ok = all(c["accepted"] for c in corners)
     controls_ok = all(c["meaningful"] for c in controls)
@@ -391,14 +417,14 @@ def run_spef_mode(*, pdk, rid: str, when, write_record: bool) -> int:
     (REPORTS_DIR / f"{prefix}.sta_postroute_spef.audit.json").write_text(json.dumps(ev, indent=2, default=str) + "\n")
 
     if write_record:
-        RECORDS_DIR.mkdir(parents=True, exist_ok=True)
         rec = RECORDS_DIR / f"{prefix}.sta_postroute_spef.md"
-        if rec.exists():
-            print(f"ERROR: record {rec} already exists -- refusing to overwrite", file=sys.stderr)
-            return 1
         import sta_postroute_spef_record as render
 
-        rec.write_text(render.render(ev, when))
+        try:
+            _write_record(rec, render.render(ev, when))
+        except FileExistsError as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
+            return 1
         print(f"Evidence record written to {rec}")
 
     if not controls_ok:

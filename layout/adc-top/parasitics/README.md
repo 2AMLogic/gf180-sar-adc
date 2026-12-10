@@ -13,32 +13,41 @@ first-order lumped RC the schematic-equivalent LVS extraction deliberately
 omits.
 
 ## Reproduce
-> **✅ RE-EXTRACTED AND RE-RUN AS OF ISSUE #381 — the staleness disclosed
-> below for #356/#378 is closed, by measurement rather than by argument.**
-> The two geometry moves this directory was behind —
-> [DR-0035](../../../spec/decision-records/DR-0035-well-taps-and-tie-straps.md)
-> (#356 / PR #384: an n+ tap inside all 25 `Nwell` islands routed to `vdd`,
-> both substrate-tie rings closed and strapped to `vss`) and
-> [DR-0037](../../../spec/decision-records/DR-0037-block-level-supply-straps-on-metal2.md)
-> (#378 / PR #388: the block-level `vdd`/`vss` straps moved onto Metal2) —
-> are both absorbed here. `cells.json` pins the current `adc_top.gds`
-> (`f5bce13a…`) / `adc_block.gds` (`501f3985…`) / `adc_tgate.gds` bytes, the
-> current extraction is
-> [`records/20260923-094816-904af96.md`](records/20260923-094816-904af96.md),
-> and the five extracted campaigns built on it were re-run over the same
-> PVT grids they already covered (table in
-> ["The body-tie step after DR-0035"](#the-body-tie-step-after-dr-0035-issue-381)
-> below, per-campaign deltas in `sim/extracted-delta-summary.md` §4.14).
-> **#383 was closed as a duplicate of #381** — that pointer, which the
-> pre-#381 wording of this banner carried, is retired with it.
+> **⚠️ EXTRACTION CURRENT, CAMPAIGNS STALE AS OF ISSUES #836 AND #885 —
+> read this before citing a post-layout sim number.** Two layout moves have
+> landed since the fleet campaigns last ran, and this directory's
+> extraction was re-taken after each. The current extraction is
+> [`records/20261117-203842-0986aeb.md`](records/20261117-203842-0986aeb.md),
+> taken on the DR-0049 tap-lattice stream (`cells.json` pins `adc_top`
+> `f90a7523…` / `adc_block` `01588e5d…`); it superseded
+> [`records/20261117-165510-3a3d361.md`](records/20261117-165510-3a3d361.md)
+> (the #836 / DR-0047 implanted stream, whose re-extraction moved
+> parasitics ~0.0003 % — the implants are not conductors). The lattice
+> move is not electrically void the way the implants were: the tie strips
+> and extra well taps add real diffusion and metal, and the re-extracted
+> parasitics moved total R +383 Ω of 13 798 Ω (+0.28 %) and total C
+> +99.3 fF of 6 388.9 fF (+1.55 %) on `adc_block` — while the LVS
+> extraction stayed byte-invariant (`adc_block.spice` still hashes
+> `ff1648df…`), so the *netlists* the decks are built from did not change
+> shape, only the parasitics behind them did. The five extracted sim
+> campaigns (and the 117-corner block PEX) built on the PREVIOUS
+> extraction are **deliberately not re-run here** — that grid belongs on
+> the batch fleet and is tracked in
+> [#886](https://github.com/2AMLogic/gf180-sar-adc/issues/886). Until it
+> lands, every extracted-campaign result in `sim/` describes the
+> pre-lattice geometry, and the expectation of reproduction within noise
+> is now weaker than it was after #836: the strips add substrate-contact
+> capacitance the campaigns never saw. That expectation is unverified.
 >
-> What the earlier disclosure said, kept because it is the reason these
-> records read the way they do: `run_extract_parasitics.py` fails loudly on
-> a `gds_sha256` mismatch rather than minting evidence over different bytes,
-> so the interval between a layout move and its re-extraction is a visible
-> refusal, not a silent rot. Every record under `records/` dated before
-> 2026-09-23 describes the **untapped, Metal1-strap** geometry and is kept,
-> unedited, as the append-only evidence of it.
+> The #381 banner this one replaces said the #356/#378 staleness was closed
+> by measurement; that closure was true until #836 moved the geometry
+> again, and #885 moved it once more. What stays true from it: `run_extract_parasitics.py` fails loudly
+> on a `gds_sha256` mismatch rather than minting evidence over different
+> bytes, so the interval between a layout move and its re-extraction is a
+> visible refusal, not a silent rot. Every record under `records/` dated
+> before 2026-11-17 describes the **pre-implant** geometry and is kept,
+> unedited, as the append-only evidence of it; the 2026-11-17 records are
+> the per-move re-extractions, newest last.
 
 
 ```
@@ -46,17 +55,20 @@ python3 layout/adc-top/parasitics/run_extract_parasitics.py            # run + m
 python3 layout/adc-top/parasitics/run_extract_parasitics.py --check    # run + assert, write nothing
 ```
 
-The runner probes `klt`'s capabilities against the pin, resolves the
+The runner probes `klt`'s capabilities against the pin and resolves the
 fleet-ratified `gf180mcuD` PDK install via `klt pdk find --pdk gf180mcuD`
 (the same resolver `sim/harness/pdk.py` uses for its own `PDK_ROOT`/`PDK`,
-now pinned to the same `DEFAULT_VARIANT` — see DR-0022), and runs
+now pinned to the same `DEFAULT_VARIANT` — see DR-0022). To reproduce the
+extraction, run these commands from `layout/adc-top/parasitics/`.
 
-```
-klt extract ../adc_top.gds   --deck gf180mcu --parasitics --top ADC_TOP   --pdk gf180mcuD --pdk-root <resolved> -o adc_top.para.spice   --format json
-klt extract ../adc_block.gds --deck gf180mcu --parasitics --top ADC_BLOCK --pdk gf180mcuD --pdk-root <resolved> -o adc_block.para.spice --format json
+```sh
+pdk_root=$(klt pdk find --pdk gf180mcuD --format json | python3 -c 'import json, sys; print(json.load(sys.stdin)["root"])')
+klt extract ../adc_top.gds   --deck gf180mcu --parasitics --top ADC_TOP   --pdk gf180mcuD --pdk-root "${pdk_root:?}" -o adc_top.para.spice   --format json
+klt extract ../adc_block.gds --deck gf180mcu --parasitics --top ADC_BLOCK --pdk gf180mcuD --pdk-root "${pdk_root:?}" -o adc_block.para.spice --format json
+klt extract ../cells/adc_tgate.gds --deck gf180mcu --parasitics --top ADC_TGATE --pdk gf180mcuD --pdk-root "${pdk_root:?}" -o adc_tgate.para.spice --format json
 ```
 
-live on every invocation, asserts each block's structured summary against
+On every invocation the runner checks each block's structured summary against
 `cells.json` (device/net/pin counts, the per-class device tally, and that the
 `parasitics` block populated with the expected R/C counts), verifies each
 source GDS's sha256 belongs to the committed geometry, and writes an
@@ -70,6 +82,17 @@ hosts without a `gf180mcuD` install silently resolved `gf180mcuA` instead
 without anyone noticing. Install `gf180mcuD` (volare or ciel) or set
 `PDK_ROOT`/`GF180_PDK_PATH` to a `gf180mcuD` install to unblock a failing
 run; there is no more silent bare-device-card fallback.
+
+A minted record identifies the environment and never the machine
+([#1255](https://github.com/2AMLogic/gf180-sar-adc/issues/1255), the rule
+`sim/README.md` states under "Environment provenance"). Its host is the
+pseudonymous id `klt env-provenance` reports. Its PDK line names the variant,
+the open_pdks revision and how the install was found (`search root`,
+`PDK_ROOT`, ...), with the install located only relative to the repo. The
+record omits the `klt` executable path, platform string and absolute PDK root.
+The reproduction commands read `root` from the local `klt pdk find` JSON once
+and pass it as a quoted argument to each extraction. Records minted before
+#1255 keep what they say (append-only).
 
 `klt extract --parasitics` landed upstream in `2AMLogic/klayout-tools#216`/
 `#217` and is available because `../../toolchain.json` is pinned past it
@@ -282,6 +305,16 @@ The three items above are now **closed as pre-work** by
 `remediate_extracted.py` + `verify_remediation_dc.py` (record
 [`records/20260805-remediation-dc.md`](records/20260805-remediation-dc.md)),
 which turn this extraction into a well-posed, simulatable core:
+
+> **Era note (#784).** This section describes the **pre-DR-0035** extraction the
+> 20260805 record was minted from, and stays true for it. On a tapped
+> extraction there is no anonymous PMOS-body net left, so
+> `verify_remediation_dc.py` no longer runs its RAW-core floating-body probe
+> and checks the body tie through `remediate_extracted.py`'s rewritten /
+> already-tied partition instead — see
+> ["The body-tie step after DR-0035"](#the-body-tie-step-after-dr-0035-issue-381)
+> above. The floating-body voltages themselves remain on record in
+> `reports/20260805-remediation-dc/verify_remediation_dc.json`.
 
 1. **PMOS-body gap — done, local remediation.** #555 re-checked, still OPEN, so
    the local path was taken: every anonymous PMOS-body net is rewritten to
@@ -835,7 +868,8 @@ comparator-inclusive Monte Carlo item named in `sim/extracted-delta-summary.md`
 
 The first real spec-line quantity is now measured against the extracted core:
 `measure_extracted_gain_err.py` adds the ideal shadow DAC + input-referred
-error node (copied verbatim from `gen_adc_top._core()`) onto the harness above
+error node (`gen_extracted_core_tb.shadow_dac_and_error()`, which calls the
+same `shadow_*` emitters as `gen_adc_top._core()`) onto the harness above
 and reports **`gain_err_lsb`**, per corner, by the SAME endpoint-extrapolation
 (transitions 1 and 1023) `sim/adc-inl-dnl/`'s schematic bench uses -- so the
 number is directly comparable to that bench's own column. Over the full

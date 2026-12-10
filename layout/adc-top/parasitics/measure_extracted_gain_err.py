@@ -5,7 +5,7 @@ term (`gain_err_lsb`, per corner, per #53's measurement methodology in
 `sim/adc-inl-dnl/`)".
 
 Issue #98's decisive control lives here too: `--core schematic` wires the
-SAME 2-endpoint stimulus and the SAME `_shadow_dac_and_error()`-equivalent
+SAME 2-endpoint stimulus and the SAME `G.shadow_dac_and_error()`-equivalent
 instrumentation onto `design/adc-top/gen_adc_top.py`'s own `_core()` (a core
 with zero layout parasitics at all) instead of the extracted `.SUBCKT`. If
 that reports a `gain_err_lsb` near the extracted-core reading (record
@@ -15,10 +15,10 @@ gap against the schematic-manifest baseline (`20260805-203322-3b6d7b7`,
 mean +0.0052 LSB delta). If it instead reproduces the manifest baseline, the
 extracted-core disagreement between those two records needs its own
 follow-up. `_core()` already emits its own ideal-shadow-DAC / error node
-internally (the same formula `_shadow_dac_and_error()` below copies for the
-extracted path), so the schematic path does not call
-`_shadow_dac_and_error()` again -- doing so would double-define the same
-b-source names.
+internally (built from the shared `gen_adc_top.shadow_*` emitters, the ones
+`G.shadow_dac_and_error()` calls for the extracted path), so the schematic
+path does not call `G.shadow_dac_and_error()` again -- doing so would
+double-define the same b-source names.
 
 `gen_extracted_core_tb.py` deliberately OMITS the ideal shadow DAC / error
 node its own docstring calls out: "Those exist to support an INL/DNL CLAIM
@@ -32,13 +32,19 @@ grid, the "material multi-hour simulation campaign" `parasitics/README.md`'s
 Compute note warns about).
 
 Why only two transitions can be added without re-deriving anything: the
-shadow-DAC formula below is copied VERBATIM from `gen_adc_top._core()`
-(design/adc-top/gen_adc_top.py) -- not re-derived -- because it references
+shadow-DAC formula `G.shadow_dac_and_error()` emits is `gen_adc_top._core()`'s
+own (design/adc-top/gen_adc_top.py) -- both paths call the same `shadow_*`
+emitters, so nothing is re-derived -- and it references
 nets `_wire_pin()` (`gen_extracted_core_tb.py`) ALREADY drives onto the
 extracted core's own `.SUBCKT` pins: `{tag}_rel_n_<w><s>`,
-`{tag}_sel_hi_n_<w><s>`, `{tag}_sel_in_n`, `{tag}_vin<s>`. No new wiring
-convention is introduced; this only reconnects a formula that was already
-true of the wires already present.
+`{tag}_sel_hi_n_<w><s>`, `{tag}_sel_in_n`. The inputs are the exception:
+`shadow_dac()` and `shadow_residue()` read the source-side voltages
+`{tag}_vinp` and `{tag}_vinn`, while `_wire_pin()` connects the extracted
+`vinp` and `vinn` pins to `{tag}_pinp` and `{tag}_pinn`, across the
+respective 25 Ω `R{tag}s<s>` series resistors of the DR-0013 input drive
+network (`_core_extracted()`). No new wiring convention is introduced; this
+only reconnects a formula that was already true of the wires already
+present.
 
     python3 layout/adc-top/parasitics/measure_extracted_gain_err.py
     python3 layout/adc-top/parasitics/measure_extracted_gain_err.py \
@@ -72,7 +78,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
 import sys
 import tempfile
 import time
@@ -84,7 +89,6 @@ sys.path.insert(0, str(REPO / "sim"))
 
 from harness import corners as C  # noqa: E402
 from harness import pdk as PDK  # noqa: E402
-from harness.runner import mim_wrapper_subckts  # noqa: E402
 
 import gen_extracted_core_tb as G  # noqa: E402 (same directory)
 
@@ -100,14 +104,6 @@ assert G.gtop.INL_TRANSITIONS[0] == 1 and G.gtop.INL_TRANSITIONS[-1] == 1023, (
 )
 GAIN_LO = G.gtop.INL_TRANSITIONS[0]
 GAIN_HI = G.gtop.INL_TRANSITIONS[-1]
-
-
-#: Ideal shadow DAC + input-referred error node. Moved to
-#: `gen_extracted_core_tb.py` (the module that owns the wiring the formula
-#: depends on) when the full 18-transition INL/DNL deck needed the same block
-#: plus the strobe-gated node -- one emitter, not two copies of a formula
-#: that is only correct because it matches `gen_adc_top._core()` verbatim.
-_shadow_dac_and_error = G.shadow_dac_and_error
 
 
 def _end_ns() -> float:
@@ -126,22 +122,9 @@ def compose_deck(top: str, pdk: PDK.Pdk, corner: C.Corner, temp_c: float,
     error-node instrumentation, wired onto `gen_adc_top._core()` instead of
     the extracted `.SUBCKT`, so a `core="extracted"` vs `core="schematic"`
     delta isolates the deck's own methodology from the layout parasitics).
+    Any other value raises `ValueError` rather than wiring either core.
     """
     tag = G.TAG
-    lines = [
-        f"* {core}-core gain-error measurement -- issue #89 Scope items 3/8"
-        f"{' / #98 decisive control' if core == 'schematic' else ''}",
-        f"* corner={corner.name} temp={temp_c}C vdd={vdd}V pdk={pdk.variant}",
-    ]
-    lines += G.pvt_preamble(pdk, corner, temp_c, vdd)
-    lines.append("")
-
-    lines += G.gtop._preamble("{vdd_val/1024}")
-    lines.append("")
-    lines.append(
-        "* ---- input: the two endpoint transitions gain_err_lsb "
-        "extrapolates from ------"
-    )
     transitions = [GAIN_LO, GAIN_HI]
     starts_ns = [
         (G.gtop.INL_WARMUP_CONV + G.gtop.INL_CONV_PER_POINT * i) * G.gtop.CONV_NS
@@ -151,62 +134,39 @@ def compose_deck(top: str, pdk: PDK.Pdk, corner: C.Corner, temp_c: float,
         k: t0 + G.gtop.trial_decision_ns(G.gtop._inl_trial(k)) - 0.05
         for k, t0 in zip(transitions, starts_ns)
     }
-    lines += G.stair_pwl(
-        f"v{tag}vinp", f"{tag}_vinp",
-        [f"{{({k}+0.25)*lsb}}" for k in transitions], starts_ns, _end_ns())
-    lines.append(f"v{tag}vinn {tag}_vinn 0 dc {{vcm}}")
-    lines.append("")
 
-    lines.append(G.gtop.comparator_block())
-    lines.append(G.gtop.sar.library())
-    if core == "schematic":
-        # issue #98's decisive control: the SAME 2-endpoint stimulus above,
-        # wired onto gen_adc_top._core() -- schematic everything, zero
-        # layout parasitics. _core() already emits its own ideal-shadow-DAC
-        # / error node internally (the formula _shadow_dac_and_error()
-        # below copies verbatim for the extracted path), so it is NOT
-        # called again here -- doing so would double-define b{tag}dac{s} /
-        # b{tag}di / b{tag}e.
-        #
-        # gen_adc_top.library()'s adc_cdac_cell instantiates the STABLE
-        # alias mim_cap_2f0 (design/adc-top/gen_adc_top.py's own comment:
-        # "Areas from the measured MiM density law"), not the PDK's native
-        # subckt name -- the extracted core's .SUBCKT calls that native name
-        # directly (remediate_extracted.py's MIM_SUBCKT), so only the
-        # schematic path needs this variant-bound wrapper
-        # (sim/harness/runner.py's mim_wrapper_subckts()).
-        lines += ["", *mim_wrapper_subckts(pdk)]
-        lines.append(G.gtop.library())
-        lines += G.gtop._core(tag, "0")
-    else:
-        pins, core_text = G.core_pins(top)
-        lines.append(core_text)
-        lines += G._core_extracted(tag, "0", pins, top)
-        lines += _shadow_dac_and_error(tag)
-
-    lines.append("")
-    lines.append(".control")
-    lines.append("set numdgt=8")
-    lines.append("set noaskquit")
-    lines.append(f"tran 1n {_end_ns() / 1000:.3f}u 0 2n")
-    for k, t_ns in tdec_ns.items():
-        lines.append(f"meas tran e{k} FIND v({tag}_err) AT={t_ns:.3f}n")
-    lines.append(".endc")
-    lines.append(".end")
-    return "\n".join(lines) + "\n", tdec_ns
-
-
-_MEAS_RE_TMPL = r"\be{k}\s*=\s*([-\d.eE+]+)"
+    # issue #98's decisive control: `--core schematic` swaps in
+    # `gen_adc_top._core()` under the SAME 2-endpoint stimulus above.
+    # `shadow=True` appends the ideal-shadow reference on the extracted arm
+    # only -- `_core()` already carries it -- and the chain helper binds the
+    # MiM alias wrapper the schematic library needs (see its docstring).
+    deck = G.compose_transient_deck(
+        top, pdk, corner, temp_c, vdd,
+        header_lines=[
+            f"* {core}-core gain-error measurement -- issue #89 Scope items 3/8"
+            f"{' / #98 decisive control' if core == 'schematic' else ''}",
+        ],
+        stimulus_comment=(
+            "* ---- input: the two endpoint transitions gain_err_lsb "
+            "extrapolates from ------"
+        ),
+        levels=[f"{{({k}+0.25)*lsb}}" for k in transitions],
+        starts_ns=starts_ns,
+        end_ns=_end_ns(),
+        meas_lines=[
+            f"meas tran e{k} FIND v({tag}_err) AT={t_ns:.3f}n"
+            for k, t_ns in tdec_ns.items()
+        ],
+        core=core, shadow=True,
+    )
+    return deck, tdec_ns
 
 
 def run(deck: str, workdir: Path) -> tuple[dict[int, float], str]:
     path = workdir / "extracted_core_gain_err.spice"
     path.write_text(deck)
     out = G.run_ngspice(path, workdir, 900)
-    errs: dict[int, float] = {}
-    for k in (GAIN_LO, GAIN_HI):
-        m = re.search(_MEAS_RE_TMPL.format(k=k), out)
-        errs[k] = float(m.group(1)) if m else float("nan")
+    errs = {k: G.meas(out, f"e{k}") for k in (GAIN_LO, GAIN_HI)}
     return errs, out
 
 

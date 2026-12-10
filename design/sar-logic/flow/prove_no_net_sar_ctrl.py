@@ -4,7 +4,7 @@
 Runs `spef_audit.prove_no_net_outputs` (DR-0040's independent no-net proof)
 on the committed routed `layout/adc-top/sar_ctrl/sar_ctrl.def` / `.v` against
 the Liberty of each of the five library corners `sta_postroute_spef.py` uses
-(`base.CORNERS`), and writes a dated, append-only evidence record under
+(`flow_env.CORNERS`), and writes a dated, append-only evidence record under
 `design/sar-logic/flow/sar_ctrl/records/`.
 
 Offline only: no `klt`, no extraction, no STA, no timing numbers, no closure
@@ -30,42 +30,55 @@ sys.path.insert(0, str(REPO_ROOT))
 sys.path.insert(0, str(REPO_ROOT / "design" / "sar-logic" / "flow"))
 
 import spef_audit as audit  # noqa: E402
-import sta_sar_ctrl_postroute as base  # noqa: E402
-from flow_env import git, klt_version, record_id  # noqa: E402,F401
+from flow_env import (  # noqa: E402
+    CELL_LIBRARY,
+    CORNERS,
+    LIB_TAG,
+    RECORDS_DIR,
+    add_supersedes_argument,
+    fleet_run_lines,
+    liberty_path,
+    record_id,
+    sha256,
+    source_commit,
+    supersedes_line,
+    write_record,
+)
 from sim.harness.pdk import PdkNotFound, find_pdk  # noqa: E402
 
-ROUTED_DEF = base.ROUTED_DEF
+ROUTED_DEF = REPO_ROOT / "layout" / "adc-top" / "sar_ctrl" / "sar_ctrl.def"
 ROUTED_V = REPO_ROOT / "layout" / "adc-top" / "sar_ctrl" / "sar_ctrl.v"
 
-#: The exempt set the prover is expected to return at every corner: the two
-#: `clkload` dummy-load cells whose outputs are unconnected in both views.
-EXPECTED_NO_NET = ["clkload0/Z", "clkload1/ZN"]
-
-
-def liberty_path(pdk, corner: str) -> Path:
-    return pdk.path / "libs.ref" / base.CELL_LIBRARY / "lib" / f"{base.CELL_LIBRARY}__{corner}.lib"
+#: The exempt set the prover is expected to return at every corner: the
+#: `clkload` dummy-load cells CTS leaves in the committed route, whose outputs
+#: are unconnected in both views. Three since the #1305 re-route (issue
+#: #1305: `clkload0` is an `inv_3`, so `ZN`; `clkload1` and `clkload2` are
+#: `clkinv_2` / `clkinv_1`); two, `clkload0/Z` and `clkload1/ZN`, in every
+#: route before it (#485's). The set is pinned so a route that floats anything
+#: else is a divergence, never a silent new exemption.
+EXPECTED_NO_NET = ["clkload0/ZN", "clkload1/ZN", "clkload2/ZN"]
 
 
 def prove_all_corners(pdk) -> dict:
-    """Prove no-net outputs at every `base.CORNERS` Liberty. Reports, and
+    """Prove no-net outputs at every `flow_env.CORNERS` Liberty. Reports, and
     does not tune: `signal_pins_agree` and `exempt_set_equal` are computed,
     never assumed."""
     def_ = audit.parse_def(ROUTED_DEF.read_text())
     ver = audit.parse_verilog(ROUTED_V.read_text())
     cells = set(def_.components.values())
     inputs = {
-        "def_sha256": audit.sha256_file(ROUTED_DEF),
-        "verilog_sha256": audit.sha256_file(ROUTED_V),
+        "def_sha256": sha256(ROUTED_DEF),
+        "verilog_sha256": sha256(ROUTED_V),
     }
     corners = []
     pinsets = {}
-    for corner, _desc in base.CORNERS:
+    for corner, _desc in CORNERS:
         lib = liberty_path(pdk, corner)
         pins = audit.parse_liberty_pins(lib.read_text(), cells)
         pinsets[corner] = {c: dict(p) for c, p in pins.items()}
-        proof = audit.prove_no_net_outputs(def_, ver, pins, {**inputs, "liberty_sha256": audit.sha256_file(lib)})
+        proof = audit.prove_no_net_outputs(def_, ver, pins, {**inputs, "liberty_sha256": sha256(lib)})
         corners.append({"corner": corner, "liberty": lib.name, "proof": proof})
-    first = base.CORNERS[0][0]
+    first = CORNERS[0][0]
     return {
         "inputs": inputs,
         "corners": corners,
@@ -74,7 +87,7 @@ def prove_all_corners(pdk) -> dict:
     }
 
 
-def render(result: dict, rid: str, pdk) -> str:
+def render(result: dict, rid: str, pdk, supersedes: str = "") -> str:
     rows = "\n".join(
         f"| `{c['corner']}` | {c['proof']['outputs_examined']} | `{', '.join(c['proof']['no_net'])}` "
         f"| {sum(1 for s in c['proof']['outputs'].values() if s != 'has_net' and s != 'no_net')} "
@@ -87,10 +100,12 @@ def render(result: dict, rid: str, pdk) -> str:
         if equal
         else "**DIVERGENCE**: the exempt set differs from the expected set at one or more corners (see table)"
     )
-    return f"""# Record {rid}.{base.LIB_TAG}.no_net_prover
+    sup = "".join(f"{line}\n" for line in supersedes_line(supersedes))
+    fleet = "".join(f"{line}\n" for line in fleet_run_lines())
+    return f"""# Record {rid}.{LIB_TAG}.no_net_prover
 
-- **Record ID**: {rid}.{base.LIB_TAG}.no_net_prover
-- **Claim under test**: `spef_audit.prove_no_net_outputs` (DR-0040), run on the
+- **Record ID**: {rid}.{LIB_TAG}.no_net_prover
+{sup}- **Claim under test**: `spef_audit.prove_no_net_outputs` (DR-0040), run on the
   committed routed `sar_ctrl` DEF/Verilog, proves exactly {{{', '.join(EXPECTED_NO_NET)}}} to have
   no net, at every one of the five library corners. Issue #548 (part of #486).
 - **Verdict**: {verdict}. Liberty signal pins {'agree' if agree else '**DISAGREE**'} across corners
@@ -100,11 +115,11 @@ def render(result: dict, rid: str, pdk) -> str:
 
 ## Provenance
 
-- **Commit**: `{git(REPO_ROOT, 'rev-parse', 'HEAD') or 'unknown'}`
-- **Inputs (sha256)**:
+- **Commit**: `{source_commit(REPO_ROOT) or 'unknown'}`
+{fleet}- **Inputs (sha256)**:
   - `layout/adc-top/sar_ctrl/sar_ctrl.def`: `{result['inputs']['def_sha256']}`
   - `layout/adc-top/sar_ctrl/sar_ctrl.v`: `{result['inputs']['verilog_sha256']}`
-- **PDK**: variant `{pdk.variant}`, open_pdks `{pdk.version}`, cell library `{base.CELL_LIBRARY}`
+- **PDK**: variant `{pdk.variant}`, open_pdks `{pdk.version}`, cell library `{CELL_LIBRARY}`
 - **Command** (from the repo root, PDK discoverable):
   `python3 design/sar-logic/flow/prove_no_net_sar_ctrl.py`
 
@@ -122,6 +137,7 @@ def render(result: dict, rid: str, pdk) -> str:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--no-record", action="store_true", help="print the record instead of writing it")
+    add_supersedes_argument(ap)
     args = ap.parse_args()
     try:
         pdk = find_pdk()
@@ -129,13 +145,17 @@ def main() -> int:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
     result = prove_all_corners(pdk)
-    rid = record_id(REPO_ROOT, _dt.datetime.now())
-    text = render(result, rid, pdk)
+    rid = record_id(REPO_ROOT, _dt.datetime.now(_dt.timezone.utc))
+    text = render(result, rid, pdk, supersedes=args.supersedes)
     if args.no_record:
         print(text)
     else:
-        path = base.RECORDS_DIR / f"{rid}.{base.LIB_TAG}.no_net_prover.md"
-        path.write_text(text)
+        path = RECORDS_DIR / f"{rid}.{LIB_TAG}.no_net_prover.md"
+        try:
+            write_record(path, text)
+        except FileExistsError as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
+            return 1
         print(f"wrote {path.relative_to(REPO_ROOT)}")
     return 0 if result["signal_pins_agree"] and result["exempt_set_equal"] else 2
 

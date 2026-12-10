@@ -34,7 +34,7 @@
 # checkout-local build above it would be a silent behaviour change of exactly
 # the kind #8134 rejected.
 #
-# This is the native replacement for `lib/loom-tools.sh`'s `run_loom_tool` on
+# This is the native replacement for `lib/repo-root.sh`'s `run_loom_tool` on
 # the six script-helper entry points (`strip-ansi.sh`, `resolve-model.sh`,
 # `check-usage.sh`, `checkpoint.sh`, `sweep-experiment.sh`,
 # `validate-phase.sh`). It exists for the same reason `run_loom_tool` did:
@@ -54,17 +54,15 @@
 # provisioning path and exits 1 (there is no Python fallback any more — the
 # Python modules these subcommands replaced were deleted in #4275).
 
-# Find the repository root from a starting directory.
+# The project-root resolver. `_lsh_find_repo_root` is a thin delegate to
+# lib/repo-root.sh so the rule lives in ONE place (#16397): $LOOM_PROJECT_ROOT,
+# else the cwd's git root — never derived from the stub's own location, which
+# in a linked install is the Loom payload, not the caller's repo.
+# shellcheck source=repo-root.sh
+source "$(dirname "${BASH_SOURCE[0]}")/repo-root.sh"
+
 _lsh_find_repo_root() {
-    local dir="${1:-$(pwd)}"
-    while [[ "$dir" != "/" ]]; do
-        if [[ -d "$dir/.git" ]] || [[ -d "$dir/.loom" ]]; then
-            echo "$dir"
-            return 0
-        fi
-        dir="$(dirname "$dir")"
-    done
-    return 1
+    _find_repo_root
 }
 
 # LOOM_SCRIPT_HELPER_MISSING_RC — the exit code used when no loom-daemon can be
@@ -84,9 +82,8 @@ loom_exec_script_helper() {
     # ${BASH_SOURCE[1]:-$0} hardens the caller-frame lookup the same way
     # run_loom_tool did (#3680): every call site is a bash-shebang'd script, so
     # BASH_SOURCE is populated, but the bare bashism would break if that changed.
-    local script_dir repo_root bin
-    script_dir="$(cd "$(dirname "${BASH_SOURCE[1]:-$0}")" && pwd)"
-    repo_root="$(_lsh_find_repo_root "$script_dir")" || repo_root=""
+    local repo_root bin tools
+    repo_root="$(_lsh_find_repo_root)" || repo_root=""
 
     # LOOM_DAEMON_SELF_BIN: which binary IMPLEMENTS this stub, as distinct from
     # LOOM_DAEMON_BIN, which means "the loom-daemon binary a script should
@@ -113,6 +110,29 @@ loom_exec_script_helper() {
         loom_daemon_exec_checked "${BASH_SOURCE[1]:-$0}" "${LOOM_DAEMON_SELF_BIN}" "$subcommand" "$@"
     fi
 
+    # The loom-tools slice (#12939): `strip-ansi` and `checkpoint` resolve
+    # `loom-tools` first and fall back to `loom-daemon` explicitly marked
+    # transitional (see "TOOLS-FIRST RESOLUTION" in locate-daemon-bin.sh). The
+    # tools binary is exec'd directly: the `# requires-daemon:` floors name a
+    # DAEMON version and loom-tools has no daemon to be too old for. exec keeps
+    # the exit code unmodified, and nothing resolvable is a non-zero exit.
+    if loom_tools_serves "$subcommand"; then
+        if loom_locate_slice_bin "$repo_root" "$subcommand"; then
+            if [[ "$LOOM_SLICE_KIND" == "tools" ]]; then
+                exec "$LOOM_SLICE_BIN" "$subcommand" "$@"
+            fi
+            loom_daemon_exec_checked "${BASH_SOURCE[1]:-$0}" "$LOOM_SLICE_BIN" "$subcommand" "$@"
+        fi
+        printf '%s\n\n' "[ERROR] neither loom-tools nor loom-daemon found (needed for '$subcommand')." >&2
+        echo "Provide loom-tools (LOOM_TOOLS_BIN=/path/to/loom-tools, on PATH, or in \${LOOM_DAEMON_BIN_DIR:-\$HOME/.local/bin})" >&2
+        if loom_tools_daemon_fallback_allowed; then
+            echo "or a loom-daemon (LOOM_DAEMON_BIN / LOOM_DAEMON_SELF_BIN; transitional fallback)." >&2
+        else
+            echo "(the loom-daemon fallback is disabled: LOOM_TOOLS_DAEMON_FALLBACK=0 or LOOM_MODE=session)." >&2
+        fi
+        exit "${LOOM_SCRIPT_HELPER_MISSING_RC:-1}"
+    fi
+
     # $LOOM_DAEMON_SELF_BIN first (the implementation), then the normal
     # resolution completely unchanged — see "WHICH BINARY A STUB EXECS" above.
     # Both tiers are defined in the resolver library, not here: this file stays
@@ -129,10 +149,24 @@ loom_exec_script_helper() {
         loom_daemon_exec_checked "${BASH_SOURCE[1]:-$0}" "$bin" "$subcommand" "$@"
     fi
 
+    # No loom-daemon resolved. A subcommand loom-tools backstops (the worktree
+    # family, #14476) runs on loom-tools instead of refusing: the same handler,
+    # on a tools-only install. Like the slice path above it is exec'd directly —
+    # the caller's `# requires-daemon:` floor names a DAEMON version, and
+    # loom-tools has no daemon to be too old for — so the subcommand's own exit
+    # code still reaches the caller unmodified.
+    if loom_tools_backstops "$subcommand" \
+        && tools="$(loom_tools_backstop_bin "$subcommand" "$repo_root")"; then
+        exec "$tools" "$subcommand" "$@"
+    fi
+
     printf '%s\n\n' "[ERROR] loom-daemon not found (needed for '$subcommand')." >&2
     echo "This script is a thin stub over the native \`loom-daemon $subcommand\`" >&2
     echo "subcommand (issue #4275). Provide a binary by either:" >&2
     echo "  - setting LOOM_DAEMON_SELF_BIN=/path/to/loom-daemon (the binary that IMPLEMENTS this subcommand, checked first) or LOOM_DAEMON_BIN=/path/to/loom-daemon, or" >&2
+    if loom_tools_backstops "$subcommand"; then
+        echo "  - installing loom-tools, which serves it too (LOOM_TOOLS_BIN=/path/to/loom-tools, on PATH, or in \${LOOM_DAEMON_BIN_DIR:-\$HOME/.local/bin})," >&2
+    fi
     if [[ -n "$repo_root" && -d "$repo_root/loom-daemon" ]]; then
         echo "  - building it: cargo build --release --manifest-path $repo_root/loom-daemon/Cargo.toml" >&2
     else

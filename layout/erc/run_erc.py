@@ -68,12 +68,9 @@ install is needed. See ./README.md.
 
 from __future__ import annotations
 
-import argparse
 import json
 import os
-import platform
 import sys
-import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CASES = os.path.join(HERE, "cases.json")
@@ -95,14 +92,21 @@ from klt_env import (  # noqa: E402  (import follows the sys.path setup above)
     EXIT_OK,
     EXIT_TOOLING,
     ToolingError,
-    git,
-    latest_record,
+    author_line,
+    case_failures_section,
     load_manifest,
+    prepare_report_run,
     record_id,
+    report_runner_parser,
     reserve_record_slot,
     resolve_klt as _resolve_klt,
     run_klt_report,
     sha256,
+    timestamp_line,
+    toolchain_section,
+    verify_committed_reports,
+    write_case_reports,
+    write_record_text,
 )
 
 # `klt erc`'s documented exit codes: 0 clean / clean_partial, 3 violations,
@@ -147,7 +151,12 @@ def run_case(klt: str, layout_rel: str, spec_rel: str) -> tuple[dict, str, int]:
     machine's checkout location into committed evidence.
     """
     return run_klt_report(
-        klt, "erc", layout_rel, spec_rel, ERC_REPORT_EXITS, repo_root=REPO_ROOT
+        klt,
+        "erc",
+        (layout_rel, spec_rel),
+        ERC_REPORT_EXITS,
+        label=spec_rel,
+        repo_root=REPO_ROOT,
     )
 
 
@@ -161,6 +170,52 @@ def finding_counts(report: dict) -> dict:
 def skipped_reasons(report: dict) -> dict:
     counts: dict = {}
     for entry in (report.get("erc_coverage") or {}).get("skipped") or []:
+        counts[entry["reason"]] = counts.get(entry["reason"], 0) + 1
+    return counts
+
+
+def checked_rule_counts(report: dict) -> dict:
+    """`erc_coverage.checked` ids (`<rule>:[<scope>]`), counted per rule.
+
+    A rule that fired zero times and a rule that never ran produce the SAME
+    empty `finding_counts`; which rules `klt erc` actually evaluated lives
+    only in this list, so the record reads it from here rather than stating
+    it from the template (issue #1239).
+    """
+    counts: dict = {}
+    for entry in (report.get("erc_coverage") or {}).get("checked") or []:
+        rule = entry.split(":", 1)[0]
+        counts[rule] = counts.get(rule, 0) + 1
+    return counts
+
+
+def finding_nets(report: dict) -> dict:
+    """The distinct nets each rule's findings name, in first-seen order.
+
+    A count says a rule fired; the nets say where. Findings with no net
+    (`erc.floating_gate` names a gate, not a net) contribute nothing.
+    """
+    nets: dict = {}
+    for finding in report.get("erc_findings") or []:
+        net = finding.get("net")
+        if net is None:
+            continue
+        named = nets.setdefault(finding["rule"], [])
+        if net not in named:
+            named.append(net)
+    return nets
+
+
+def antenna_skip_reasons(report: dict) -> dict:
+    """The antenna half's `coverage.skipped`, counted per reason.
+
+    This is the observed reason behind a `status` of `not_checked`. The
+    record used to assert that every gf180mcu run exits 4 for this cause;
+    reporting the list is the same information, and it is true whatever
+    this particular run did.
+    """
+    counts: dict = {}
+    for entry in (report.get("coverage") or {}).get("skipped") or []:
         counts[entry["reason"]] = counts.get(entry["reason"], 0) + 1
     return counts
 
@@ -251,35 +306,27 @@ def check_case(
 
 
 def verify(manifest: dict, rec_id: str | None) -> int:
-    rec_id = rec_id or latest_record(REPORTS_DIR)
-    report_dir = os.path.join(REPORTS_DIR, rec_id)
-    layout_path = os.path.join(REPO_ROOT, manifest["layout"])
-    expected_sha = manifest["layout_sha256"]
+    """Re-assert the committed ERC reports; the loop itself is
+    `klt_env.verify_committed_reports`.
 
-    print(f"verifying committed reports in reports/{rec_id} (no klt needed)")
-    failures: list[str] = []
+    What stays here is the ERC half: read `<name>.erc.json` and the spec
+    on disk, run `check_case`, and insist the spec on disk is still the one
+    the report was run against.
+    """
 
-    actual_sha = sha256(layout_path)
-    if actual_sha != expected_sha:
-        failures.append(
-            f"{manifest['layout']}: sha256 {actual_sha} != cases.json "
-            f"{expected_sha} -- re-run layout/erc/run_erc.py"
-        )
-    else:
-        print(f"  [ok] {manifest['layout']} sha256 matches cases.json")
-
-    for case in manifest["cases"]:
+    def check_committed_case(case: dict, report_dir: str) -> list[str] | str:
         path = os.path.join(report_dir, f"{case['name']}.erc.json")
         if not os.path.exists(path):
-            failures.append(f"{case['name']}: no committed report at {path}")
-            continue
+            return f"{case['name']}: no committed report at {path}"
         with open(path, encoding="utf-8") as fh:
             report = json.load(fh)
         spec_path = os.path.join(HERE, case["spec"])
         with open(spec_path, encoding="utf-8") as fh:
             spec = json.load(fh)
         exit_code = report.pop("_klt_exit_code", None)
-        case_failures = check_case(case, report, exit_code, spec, expected_sha)
+        case_failures = check_case(
+            case, report, exit_code, spec, manifest["layout_sha256"]
+        )
         # The spec on disk must still be the one the report was run against.
         spec_hash = ((report.get("provenance") or {}).get("spec") or {}).get(
             "content_hash"
@@ -290,25 +337,105 @@ def verify(manifest: dict, rec_id: str | None) -> int:
                 f"spec {case['spec']} has changed since the report was minted "
                 f"({actual_spec_hash} != {spec_hash})"
             )
-        if case_failures:
-            failures.extend(f"{case['name']}: {f}" for f in case_failures)
-            print(f"  [FAIL] {case['name']}")
-            for failure in case_failures:
-                print(f"      - {failure}")
-        else:
-            print(f"  [ok] {case['name']}")
+        return case_failures
 
-    if failures:
-        print(f"\n{len(failures)} failure(s)", file=sys.stderr)
-        return EXIT_MISMATCH
-    print("\nall committed ERC reports still describe the committed geometry "
-          "and match cases.json")
-    return EXIT_OK
+    return verify_committed_reports(
+        manifest,
+        rec_id,
+        reports_dir=REPORTS_DIR,
+        repo_root=REPO_ROOT,
+        runner_rel="layout/erc/run_erc.py",
+        check_committed_case=check_committed_case,
+        ok_message=(
+            "\nall committed ERC reports still describe the committed geometry "
+            "and match cases.json"
+        ),
+    )
 
 
 # --------------------------------------------------------------------------- #
 # the record
 # --------------------------------------------------------------------------- #
+
+
+def expected_section(results: list[dict]) -> list[str]:
+    """`## Expected (cases.json)`: each case's claim and the `expect` block
+    `check_case` asserts, copied from `cases.json`.
+
+    The record used to carry its own prose description of what the supply
+    case and its controls were expected to show. It drifted: the template
+    still described the discrimination control as narrowed on `Pplus` after
+    #836 had moved it to `Poly2`, which `cases.json` recorded. The
+    expectation has exactly one home, so the record quotes that.
+    """
+    lines = [
+        "",
+        "## Expected (cases.json)",
+        "",
+        "What `check_case` asserts each case against; the **Match** column "
+        "above is that comparison's verdict.",
+        "",
+    ]
+    for result in results:
+        case = result["case"]
+        claim = case.get("claim") or "(no claim in cases.json)"
+        lines.append(f"- `{result['name']}` — {case['role']}: {claim}")
+        lines.append(f"  - `expect`: `{json.dumps(case['expect'])}`")
+    lines += [
+        "",
+        "A check that reports nothing is evidence only if it could have "
+        "reported something: the controls above are what make the supply "
+        "case's result mean something, and each is asserted against its own "
+        "expected outcome in `cases.json`. `layout/erc/README.md` carries "
+        "the reasoning behind each one.",
+    ]
+    return lines
+
+
+def supply_observation_section(supply: dict) -> list[str]:
+    """`## Supply case: observed`: what the supply report retains, and
+    nothing else.
+
+    Every value here is read from `supply['report']` (issue #1239). The
+    template used to restate the expected outcome as an observation --
+    "`erc_status`: `clean` -- no connectivity rule fired", "`erc.missing_tie`:
+    zero", "`vdd`: one island" -- so a failing supply case minted a record
+    whose table said `violations`, `{"erc.missing_tie": 1}`, `FAIL` and
+    whose prose said nothing fired. The JSON report carries no per-net
+    island or label data, so island counts are not stated at all: they
+    belong to the claim, which `## Expected` labels as an expectation.
+    """
+    report = supply["report"]
+    coverage = report.get("erc_coverage") or {}
+    antenna = report.get("coverage") or {}
+    findings = finding_counts(report)
+    checked = coverage.get("checked") or []
+    skipped = coverage.get("skipped") or []
+    return [
+        "",
+        "## Supply case: observed",
+        "",
+        f"- `klt erc` exit `{supply['exit_code']}`; `status`: "
+        f"`{report.get('status')}` -- the antenna half of the envelope: "
+        f"`coverage` lists {len(antenna.get('checked') or [])} checked and "
+        f"{len(antenna.get('skipped') or [])} skipped, by reason "
+        f"`{json.dumps(antenna_skip_reasons(report))}`.",
+        f"- `erc_status`: `{report.get('erc_status')}` -- the connectivity "
+        "half of the envelope.",
+        f"- `erc_findings`: {sum(findings.values())} -- by rule "
+        f"`{json.dumps(findings)}`; nets `{json.dumps(finding_nets(report))}`.",
+        f"- `erc_coverage.checked`: {len(checked)} -- by rule "
+        f"`{json.dumps(checked_rule_counts(report))}`.",
+        f"- `erc_coverage.skipped`: {len(skipped)} -- by reason "
+        f"`{json.dumps(skipped_reasons(report))}`.",
+        f"- `gate_count`: {report.get('gate_count')} gate nets.",
+        "- **Match** — "
+        + (
+            "yes, the report matched `cases.json`."
+            if not supply["failures"]
+            else "**NO**, see the failure list below."
+        ),
+    ]
 
 
 def write_record(
@@ -322,21 +449,10 @@ def write_record(
     report_dir = reserve_record_slot(rec_id, REPORTS_DIR, RECORDS_DIR)
     record_path = os.path.join(RECORDS_DIR, f"{rec_id}.md")
 
-    for result in results:
-        base = os.path.join(report_dir, result["name"])
-        payload = dict(result["report"])
-        payload["_klt_exit_code"] = result["exit_code"]
-        with open(f"{base}.erc.json", "w", encoding="utf-8") as fh:
-            json.dump(payload, fh, indent=2)
-            fh.write("\n")
-        with open(f"{base}.erc.txt", "w", encoding="utf-8") as fh:
-            fh.write(result["text"])
-
-    with open(os.path.join(report_dir, "toolchain.json"), "w", encoding="utf-8") as fh:
-        json.dump(toolchain, fh, indent=2)
-        fh.write("\n")
+    write_case_reports(report_dir, "erc", results, toolchain, stamp_exit_code=True)
 
     supply = next(r for r in results if r["name"] == "adc_block.supply")
+    supply_claim = supply["case"].get("claim") or "(no claim in cases.json)"
     lines = [
         f"# ERC record {rec_id}",
         "",
@@ -346,50 +462,30 @@ def write_record(
         "new record.",
         "",
         f"- **Record ID** — `{rec_id}`",
-        "- **Claim** — every supply `layout/erc/adc_block.supply-spec.json` "
-        "declares resolves to exactly one electrical island in "
-        f"`{manifest['layout']}`: zero `erc.unconnected_net`, zero "
-        "`erc.supply_short`. **And** every one of the block's 25 drawn "
-        "`Nwell` islands carries an `Nplus`-marked tap that reaches `vdd`: "
-        "zero `erc.missing_tie`, from a rule that was **checked**, not "
-        "skipped (`erc_coverage.checked` carries "
-        "`erc.missing_tie:[\"nwell_tap\"]`, asserted by `cases.json`).",
-        "- **Why that zero is not vacuous** — a check that reports nothing "
-        "is evidence only if it could have reported something. "
-        "`adc_block.tie-wrong-implant.control` below is the same tie "
-        "declaration narrowed on `Pplus` 31/0 instead of `Nplus` 32/0 -- a "
-        "non-empty implant this stream really draws, on the substrate ties "
-        "outside every well -- and it reports all 25 wells untapped. Issue "
-        "#356; `spec/decision-records/DR-0035-well-taps-and-tie-straps.md`.",
-        "- **Not claimed** — the substrate tie. `klt erc`'s `ties[]` needs "
-        "a drawn `well_layer` and the p-substrate is not drawn, so the two "
-        "`Pplus`-marked guard rings are graded here only as part of the "
-        "`vss` island (they carry `vss` labels and are routed into it, "
-        "which is what zero `erc.unconnected_net` on `vss` asserts) -- not "
-        "by `erc.missing_tie`. `layout/erc/well_tap_audit.py` measures the "
-        "rings' geometry directly.",
-        "- **Cross-checked from geometry** — `layout/erc/well_tap_audit.py` "
-        "(`layout/erc/well-tap-audit.json`) re-derives the same answer from "
-        "the drawn layers alone, with no extraction deck and no net model: "
-        "25 well-tap candidates in 25 wells, and both substrate-tie rings "
-        "closed and carrying `Metal1` labels.",
-        f"- **Geometry** — `{manifest['layout']}` "
-        f"(sha256 `{manifest['layout_sha256']}`), top cell "
-        f"`{manifest['layout_top']}`.",
+        "- **Expected claim** — what `layout/erc/cases.json` expects of the "
+        f"supply case, not what this run observed: {supply_claim}",
         "- **Overall** — "
         + (
             "PASS (every case reported exactly what it was expected to)"
             if overall_ok
             else "FAIL (at least one case did not match its expectation)"
         ),
-        "",
-        "## Toolchain",
-        "",
-        "| Component | Value |",
-        "|---|---|",
+        "- **Not claimed** — the substrate tie. `klt erc`'s `ties[]` needs "
+        "a drawn `well_layer` and the p-substrate is not drawn, so the two "
+        "`Pplus`-marked guard rings are graded by `erc.unconnected_net` "
+        "only, as part of the `vss` net -- never by `erc.missing_tie`. "
+        "`layout/erc/well_tap_audit.py` measures the rings' geometry "
+        "directly.",
+        "- **Separate geometry audit** — `layout/erc/well_tap_audit.py` "
+        "(`layout/erc/well-tap-audit.json`) re-derives the well-tap and "
+        "substrate-tie picture from the drawn layers alone, with no "
+        "extraction deck and no net model. Its findings are that record's "
+        "and are not restated here.",
+        f"- **Geometry** — `{manifest['layout']}` "
+        f"(sha256 `{manifest['layout_sha256']}`), top cell "
+        f"`{manifest['layout_top']}`.",
     ]
-    for key, value in toolchain.items():
-        lines.append(f"| `{key}` | `{value}` |")
+    lines += toolchain_section(toolchain)
 
     lines += [
         "",
@@ -416,30 +512,18 @@ def write_record(
 
     lines += [
         "",
-        "`klt erc` exit codes: `0` clean/clean_partial, `3` violations, `4` "
-        "no antenna level could be graded (`status: \"not_checked\"`). Exit "
-        "`4` is the expected code for **every** gf180mcu run: `klt erc` "
-        "ships an antenna-ratio table for sky130 only, so no level on this "
-        "PDK is ever compared against a limit. That is a statement about "
-        "the antenna half of the envelope and says nothing about the "
-        "connectivity half, whose verdict is `erc_status`. Item 11 grades "
-        "the supply-continuity rules directly, not this `status`.",
-        "",
-        "## What the supply case actually says",
-        "",
-        f"- `erc_status`: `{supply['report'].get('erc_status')}` — no "
-        "connectivity rule fired and no connectivity work was skipped.",
-        f"- `gate_count`: {supply['report'].get('gate_count')} gate nets, "
-        "identified as `poly ∩ diff` (`stackup[0].active_layer`).",
-        "- `vdd`: one island, carrying all four `vdd` labels "
-        "(`ADC_DECODE_BANK_N`, `ADC_DECODE_BANK_P`, `ADC_TOP_SW`, "
-        "`COMPARATOR`) — and, since #356, the 25 n-well taps routed into "
-        "it.",
-        "- `vss`: one island, carrying all six `vss` labels — the same four "
-        "sub-blocks plus both `Pplus`-marked substrate-tie guard rings — "
-        "and **not** the same island as `vdd`.",
-        "- `erc.missing_tie`: zero, over 25 wells, with the rule in "
-        "`erc_coverage.checked`.",
+        "`status` is the antenna half of `klt erc`'s envelope and "
+        "`erc_status` is the connectivity half; Item 11 grades the "
+        "connectivity rules -- `erc_status`, `erc_findings` and "
+        "`erc_coverage` -- not `status`. `klt erc`'s own exit code (`0` "
+        "clean/clean_partial, `3` violations, `4` no antenna level could be "
+        "graded) is recorded per case above and is not this runner's exit "
+        "code.",
+    ]
+    lines += expected_section(results)
+    lines += supply_observation_section(supply)
+
+    lines += [
         "",
         "## Artifacts",
         "",
@@ -455,12 +539,7 @@ def write_record(
             )
         )
 
-    failed = [r for r in results if r["failures"]]
-    if failed:
-        lines += ["", "## Failures", ""]
-        for result in failed:
-            for failure in result["failures"]:
-                lines.append(f"- `{result['name']}`: {failure}")
+    lines += case_failures_section(results)
 
     lines += [
         "",
@@ -478,19 +557,12 @@ def write_record(
         "runner's record of the process exit status rather than part of "
         "`klt erc`'s own envelope — `--verify` strips it before asserting.",
         "",
-        f"- **Timestamp** — {time.strftime('%Y-%m-%dT%H:%M:%S%z')}",
-        # The issue this run was minted FOR, not the issue that stood the
-        # flow up: #330 built it, and every later re-run has its own reason.
-        # Hard-coding #330 here made each new record misattribute itself.
-        "- **Author** — Loom Builder agent"
-        + (f" (issue {issue})" if issue else ""),
+        timestamp_line(),
+        author_line(issue),
         "",
     ]
 
-    with open(record_path, "w", encoding="utf-8") as fh:
-        fh.write("\n".join(lines))
-
-    return record_path
+    return write_record_text(record_path, lines)
 
 
 # --------------------------------------------------------------------------- #
@@ -499,31 +571,7 @@ def write_record(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(
-        description=__doc__.splitlines()[0],
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-    )
-    parser.add_argument(
-        "--check",
-        action="store_true",
-        help="run the cases and assert expectations, but write no record",
-    )
-    parser.add_argument(
-        "--verify",
-        action="store_true",
-        help="re-derive the committed reports with the stdlib only (no klt)",
-    )
-    parser.add_argument(
-        "--record",
-        help="with --verify: the reports/<record-id> to verify (default: latest)",
-    )
-    parser.add_argument("--klt", help="path to the pinned klt binary")
-    parser.add_argument(
-        "--issue",
-        help="issue this run is minted for, stamped into the record's "
-        "Author line (e.g. '#340'); omitted from the record when unset",
-    )
-    args = parser.parse_args()
+    args = report_runner_parser(__doc__.splitlines()[0]).parse_args()
 
     try:
         manifest = load_manifest(CASES)
@@ -531,33 +579,10 @@ def main() -> int:
         if args.verify:
             return verify(manifest, args.record)
 
-        pin = load_manifest(TOOLCHAIN)
-        klt, identity = resolve_klt(pin, args.klt)
-
+        klt, _identity, layout_sha, toolchain = prepare_report_run(
+            manifest, TOOLCHAIN, resolve_klt, args, REPO_ROOT
+        )
         layout_rel = manifest["layout"]
-        layout_path = os.path.join(REPO_ROOT, layout_rel)
-        layout_sha = sha256(layout_path)
-        if layout_sha != manifest["layout_sha256"]:
-            raise ToolingError(
-                f"{layout_rel} sha256 {layout_sha} != cases.json "
-                f"{manifest['layout_sha256']}. The geometry moved; update "
-                "cases.json deliberately and mint a new record -- do not "
-                "leave a report describing a GDS this repo no longer holds."
-            )
-
-        toolchain = {
-            "klt_version": identity.get("version", "unknown"),
-            "klt_git_commit": identity.get("git_commit", "unknown"),
-            "klt_install": pin["klt_install"],
-            "klt_path": os.path.realpath(klt),
-            "klayout_package": identity.get("klayout_version", "unknown"),
-            "python": platform.python_version(),
-            "platform": f"{platform.system()} {platform.machine()}",
-            "repo_git_sha": git(REPO_ROOT, "rev-parse", "HEAD") or "unknown",
-            "repo_dirty": bool(git(REPO_ROOT, "status", "--porcelain")),
-        }
-
-        print(f"layout: {layout_rel}   klt: {toolchain['klt_version']}")
         results = []
         overall_ok = True
         for case in manifest["cases"]:

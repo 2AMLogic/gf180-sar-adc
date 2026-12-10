@@ -18,7 +18,9 @@ GOLDEN  the committed routed gate netlist `layout/adc-top/sar_ctrl/sar_ctrl.v`
         flat `.subckt sar_ctrl_a`, whose cells are the VERBATIM PDK
         `gf180mcu_fd_sc_mcu7t5v0.spice` `.SUBCKT` definitions (transistor
         level), converted by `klt lvs` (`reference.form: "subckt-call"`,
-        `reference.deck: "gf180mcu"`) and flattened on both sides.
+        `reference.deck: "gf180mcu"`, `reference.device_map` binding the
+        cells' `nfet_05v0`/`pfet_05v0` wrappers; see `REFERENCE_DEVICE_MAP`)
+        and flattened on both sides.
 
 Port / supply mapping (explicit; nothing is left to name guessing)
 ------------------------------------------------------------------
@@ -64,6 +66,10 @@ Usage
 -----
     python3 layout/lvs/run_sar_ctrl_lvs.py           # run, mint a new record
     python3 layout/lvs/run_sar_ctrl_lvs.py --check   # run + assert, write nothing
+    python3 layout/lvs/run_sar_ctrl_lvs.py --supersedes 20261015-222058-0a0ab20b
+
+`--supersedes` (issue #754) names the record this run replaces; a record
+minted under a Spot `repo-script` job also names that job.
 
 Exit codes: 0 `committed` matched and the controls behaved; 1 tooling problem;
 2 `committed` did not match or a control misbehaved.
@@ -79,6 +85,7 @@ import re
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -87,6 +94,8 @@ sys.path.insert(0, os.path.join(REPO_ROOT, "design", "sar-logic", "flow"))
 
 import gate_netlist_to_spice as g  # noqa: E402
 import klt_env  # noqa: E402
+from flow_env import add_supersedes_argument, fleet_run_lines, supersedes_line  # noqa: E402
+from klt_env import author_line, timestamp_line, write_record_text  # noqa: E402
 
 MACRO_DIR = "layout/adc-top/sar_ctrl"
 GDS = f"{MACRO_DIR}/sar_ctrl.gds"
@@ -111,9 +120,13 @@ LVS_OPTIONS = {
     "anchor_top_level_pins": True,
 }
 
-
-def run(cmd: list[str], cwd: str) -> subprocess.CompletedProcess:
-    return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True)
+#: The golden's cells are the verbatim PDK `.SUBCKT`s, whose devices are the
+#: 5 V wrappers `nfet_05v0` / `pfet_05v0` (same four terminals and W/L as
+#: the 6 V devices). klt resolves those wrappers itself only since
+#: klayout-tools#9070 (v0.10.0); the heavy fleet image carries klt 0.9.0,
+#: whose `gf180mcu` table refuses them as unknown devices, so the request
+#: states the binding a bare-string `device_map` has always meant.
+REFERENCE_DEVICE_MAP = {"nfet_05v0": "nfet", "pfet_05v0": "pfet"}
 
 
 def build_golden(pdk_spice: str) -> tuple[str, dict]:
@@ -168,10 +181,23 @@ def wrong_wire(golden: str) -> tuple[str, str]:
     raise RuntimeError("no nor2_1 instance to perturb")
 
 
+#: The PDK device name the std-cell netlists bind is NOT stable across
+#: open_pdks revisions: `gf180mcu_fd_sc_mcu7t5v0.spice` wrote `pfet_06v0` at
+#: `c6d73a3` and writes `pfet_05v0` at the pinned `f6eeac7`, with every `W`/`L`
+#: unchanged (both names are subcircuit wrappers on the same `pfet_06v0` model
+#: card -- DR-0044). `wrong_width()` perturbs a WIDTH, not a device flavor, so
+#: it anchors on whichever flavor name the INSTALLED library uses instead of
+#: hard-coding one and crashing on the next re-pin. The surrounding anchors
+#: (the `__nor2_1` subckt header, the `X_i_3 net_0 A2 VDD VNW` instance line
+#: and the exact `W=1.22e-06`) are what make the match specific.
+FET_FLAVOR_RE = r"pfet_[0-9a-z_]+"
+
+
 def wrong_width(golden: str) -> tuple[str, str]:
     """Narrow the first pfet of the PDK nor2_1 definition (1.22u -> 1.00u)."""
     out, k = re.subn(
-        rf"(\.SUBCKT {LIBRARY}__nor2_1 [^\n]*\n(?:[^\n]*\n)*?X_i_3 net_0 A2 VDD VNW pfet_06v0 W=)1\.22e-06",
+        rf"(\.SUBCKT {LIBRARY}__nor2_1 [^\n]*\n(?:[^\n]*\n)*?"
+        rf"X_i_3 net_0 A2 VDD VNW {FET_FLAVOR_RE} W=)1\.22e-06",
         r"\g<1>1.00e-06",
         golden,
         count=1,
@@ -211,30 +237,44 @@ def lvs_request(layout: str, reference: str) -> dict:
             "top": TOP,
             "form": "subckt-call",
             "deck": "gf180mcu",
+            "device_map": dict(REFERENCE_DEVICE_MAP),
         },
         "options": dict(LVS_OPTIONS),
     }
 
 
-def run_lvs(klt: str, wd: str, name: str, layout: str, reference: str) -> dict:
+def _run_report(
+    cmd: list[str], wd: str, filename: str, *, accepted_exits: tuple[int, ...], pdk: dict | None
+) -> dict:
+    """Validate klt stdout before saving it. Only the stored copy is scrubbed."""
+    proc = subprocess.run(cmd, cwd=wd, capture_output=True, text=True, check=False)
+    step = f"klt {cmd[1]} {cmd[2]}"
+    if proc.returncode not in accepted_exits:
+        raise klt_env.ToolingError(f"{step} failed (exit {proc.returncode}): {proc.stderr.strip()}")
+    try:
+        report = json.loads(proc.stdout)
+    except json.JSONDecodeError as exc:
+        raise klt_env.ToolingError(f"{step} emitted invalid JSON: {exc}") from exc
+    text = proc.stdout if pdk is None else proc.stdout.replace(pdk["root"], "<PDK_ROOT>")
+    Path(wd, filename).write_text(text, encoding="utf-8")
+    return report
+
+
+def _run_extract(
+    klt: str, wd: str, gds: str, def_path: str, name: str, *, pdk: dict | None = None
+) -> dict:
+    cmd = [klt, "extract", gds, "--deck", "gf180mcu"]
+    if pdk is not None:
+        cmd.extend(["--pdk", klt_env.PDK_VARIANT, "--abstract-cells", f"{LIBRARY}__*"])
+    cmd.extend(["--def-net-names", "--def-pins", def_path, "-o", f"{name}.extract.spice", "--format", "json"])
+    return _run_report(cmd, wd, f"{name}.extract.json", accepted_exits=(0,), pdk=pdk)
+
+
+def run_lvs(klt: str, wd: str, name: str, request: dict, *, pdk: dict | None = None) -> dict:
     req = f"{name}.lvs_request.json"
-    with open(os.path.join(wd, req), "w") as fh:
-        json.dump(lvs_request(layout, reference), fh, indent=2)
-        fh.write("\n")
-    proc = run([klt, "lvs", req, "--format", "json"], wd)
-    if proc.returncode not in (0, 3):
-        raise klt_env.ToolingError(f"klt lvs {name} failed ({proc.returncode}): {proc.stderr.strip()}")
-    with open(os.path.join(wd, f"{name}.lvs.json"), "w") as fh:
-        fh.write(proc.stdout)
-    rep = json.loads(proc.stdout)
-    rep["_exit"] = proc.returncode
-    return rep
-
-
-def _scrub(text: str, pdk: dict) -> str:
-    """Replace the host PDK install root with `<PDK_ROOT>` (a descriptive
-    path klt echoes; the hash of the file it names is in the record)."""
-    return text.replace(pdk["root"], "<PDK_ROOT>")
+    Path(wd, req).write_text(json.dumps(request, indent=2) + "\n", encoding="utf-8")
+    cmd = [klt, "lvs", req, "--format", "json"]
+    return _run_report(cmd, wd, f"{name}.lvs.json", accepted_exits=(0, 3), pdk=pdk)
 
 
 def summarize(rep: dict) -> dict:
@@ -251,86 +291,56 @@ def summarize(rep: dict) -> dict:
 def gatelevel_compare(klt: str, pdk: dict, wd: str, rel: str, name: str, gds: str) -> dict:
     """`--abstract-cells` extract of `gds` and signal/`power_connectivity`
     compare against the routed gate-level Verilog."""
-    ex_spice = f"{name}.extract.spice"
-    gx = run(
-        [klt, "extract", gds, "--deck", "gf180mcu", "--pdk", klt_env.PDK_VARIANT,
-         "--abstract-cells", f"{LIBRARY}__*", "--def-net-names", "--def-pins",
-         os.path.join(rel, DEF), "-o", ex_spice, "--format", "json"],
-        wd,
-    )
-    if gx.returncode != 0:
-        raise klt_env.ToolingError(f"klt extract --abstract-cells ({name}) failed: {gx.stderr.strip()}")
-    open(os.path.join(wd, f"{name}.extract.json"), "w").write(_scrub(gx.stdout, pdk))
+    _run_extract(klt, wd, gds, os.path.join(rel, DEF), name, pdk=pdk)
     greq = {
-        "layout": {"netlist": ex_spice, "top": TOP},
+        "layout": {"netlist": f"{name}.extract.spice", "top": TOP},
         "reference": {"netlist": os.path.join(rel, VERILOG), "top": TOP, "form": "gate-level-verilog",
                       "library": LIBRARY, "pdk": klt_env.PDK_VARIANT},
     }
-    with open(os.path.join(wd, f"{name}.lvs_request.json"), "w") as fh:
-        json.dump(greq, fh, indent=2)
-        fh.write("\n")
-    gp = run([klt, "lvs", f"{name}.lvs_request.json", "--format", "json"], wd)
-    if gp.returncode not in (0, 3):
-        raise klt_env.ToolingError(f"klt lvs {name} failed ({gp.returncode}): {gp.stderr.strip()}")
-    open(os.path.join(wd, f"{name}.lvs.json"), "w").write(_scrub(gp.stdout, pdk))
-    return json.loads(gp.stdout)
+    return run_lvs(klt, wd, name, greq, pdk=pdk)
 
 
 def execute(wd: str) -> dict:
-    klt = klt_env.find_klt()
-    pin = klt_env.load_manifest(os.path.join(REPO_ROOT, "layout", "toolchain.json"))
-    klt_env.check_klt_capabilities(klt, pin)
+    klt, _pin = klt_env.require_klt()
     pdk = klt_env.resolve_pdk(klt)
     pdk_spice = os.path.join(pdk["assets"]["libs_ref"], LIBRARY, "spice", f"{LIBRARY}.spice")
     if not os.path.isfile(pdk_spice):
         raise klt_env.ToolingError(f"PDK std-cell spice not found: {LIBRARY}")
 
     golden, facts = build_golden(pdk_spice)
-    open(os.path.join(wd, "sar_ctrl.golden.spice"), "w").write(golden)
+    Path(wd, "sar_ctrl.golden.spice").write_text(golden, encoding="utf-8")
 
     rel = os.path.relpath(REPO_ROOT, wd)
-    ext = run(
-        [klt, "extract", os.path.join(rel, GDS), "--deck", "gf180mcu", "--def-net-names",
-         "--def-pins", os.path.join(rel, DEF), "-o", "sar_ctrl.extract.spice", "--format", "json"],
-        wd,
-    )
-    if ext.returncode != 0:
-        raise klt_env.ToolingError(f"klt extract failed: {ext.stderr.strip()}")
-    open(os.path.join(wd, "sar_ctrl.extract.json"), "w").write(ext.stdout)
-    extract = json.loads(ext.stdout)
-    layout_spice = open(os.path.join(wd, "sar_ctrl.extract.spice")).read()
+    gds = os.path.join(rel, GDS)
+    def_path = os.path.join(rel, DEF)
+    extract = _run_extract(klt, wd, gds, def_path, "sar_ctrl")
 
     res = {"klt": klt, "pdk": pdk, "pdk_spice": pdk_spice, "golden_facts": facts, "extract": extract}
-    res["committed"] = run_lvs(klt, wd, "committed", "sar_ctrl.extract.spice", "sar_ctrl.golden.spice")
-    res["gatelevel"] = gatelevel_compare(klt, pdk, wd, rel, "gatelevel", os.path.join(rel, GDS))
+    res["committed"] = run_lvs(
+        klt, wd, "committed", lvs_request("sar_ctrl.extract.spice", "sar_ctrl.golden.spice")
+    )
+    res["gatelevel"] = gatelevel_compare(klt, pdk, wd, rel, "gatelevel", gds)
 
     stripped = os.path.join(wd, "sar_ctrl.nosupplystrap.gds")
     res["negctrl_supply_desc"] = strip_supply_straps(os.path.join(REPO_ROOT, GDS), stripped)
-    sx = run(
-        [klt, "extract", "sar_ctrl.nosupplystrap.gds", "--deck", "gf180mcu", "--def-net-names",
-         "--def-pins", os.path.join(rel, DEF), "-o", "sar_ctrl.nosupplystrap.extract.spice",
-         "--format", "json"],
-        wd,
+    res["negctrl_supply_extract"] = _run_extract(
+        klt, wd, "sar_ctrl.nosupplystrap.gds", def_path, "sar_ctrl.nosupplystrap"
     )
-    if sx.returncode != 0:
-        raise klt_env.ToolingError(f"klt extract (no-strap control) failed: {sx.stderr.strip()}")
-    open(os.path.join(wd, "sar_ctrl.nosupplystrap.extract.json"), "w").write(sx.stdout)
     res["negctrl_supply"] = run_lvs(
-        klt, wd, "negctrl_supply", "sar_ctrl.nosupplystrap.extract.spice", "sar_ctrl.golden.spice"
+        klt, wd, "negctrl_supply", lvs_request("sar_ctrl.nosupplystrap.extract.spice", "sar_ctrl.golden.spice")
     )
-    res["negctrl_supply_extract"] = json.loads(sx.stdout)
     res["negctrl_supply_gatelevel"] = gatelevel_compare(
         klt, pdk, wd, rel, "negctrl_supply_gatelevel", "sar_ctrl.nosupplystrap.gds")
     w, w_desc = wrong_wire(golden)
-    open(os.path.join(wd, "sar_ctrl.golden.wrongwire.spice"), "w").write(w)
+    Path(wd, "sar_ctrl.golden.wrongwire.spice").write_text(w, encoding="utf-8")
     res["negctrl_wire"] = run_lvs(
-        klt, wd, "negctrl_wire", "sar_ctrl.extract.spice", "sar_ctrl.golden.wrongwire.spice"
+        klt, wd, "negctrl_wire", lvs_request("sar_ctrl.extract.spice", "sar_ctrl.golden.wrongwire.spice")
     )
     res["negctrl_wire_desc"] = w_desc
     ww, ww_desc = wrong_width(golden)
-    open(os.path.join(wd, "sar_ctrl.golden.wrongwidth.spice"), "w").write(ww)
+    Path(wd, "sar_ctrl.golden.wrongwidth.spice").write_text(ww, encoding="utf-8")
     res["negctrl_width"] = run_lvs(
-        klt, wd, "negctrl_width", "sar_ctrl.extract.spice", "sar_ctrl.golden.wrongwidth.spice"
+        klt, wd, "negctrl_width", lvs_request("sar_ctrl.extract.spice", "sar_ctrl.golden.wrongwidth.spice")
     )
     res["negctrl_width_desc"] = ww_desc
     return res
@@ -372,12 +382,14 @@ def sha(path: str) -> str:
     return klt_env.sha256(os.path.join(REPO_ROOT, path))
 
 
-def write_record(res: dict, rec_id: str, wd: str, dirty: bool) -> str:
+def write_record(
+    res: dict, rec_id: str, wd: str, dirty: bool, issue: str | None = None, supersedes: str = ""
+) -> str:
     ident = klt_env.klt_identity(res["klt"])
     ex, c = res["extract"], res["committed"]
     f = res["golden_facts"]
     pdk_spice_sha = klt_env.sha256(res["pdk_spice"])
-    sha_head = klt_env.git(REPO_ROOT, "rev-parse", "HEAD")
+    sha_head = klt_env.source_commit(REPO_ROOT) or "unknown"
     vdd_nets = [n for n in ex["nets"] if n["name"] == "VDD" and n.get("pin")]
     vss_nets = [n for n in ex["nets"] if n["name"] == "VSS" and n.get("pin")]
     L = []
@@ -387,8 +399,10 @@ def write_record(res: dict, rec_id: str, wd: str, dirty: bool) -> str:
              f"`{json.dumps(c['category_counts'])}` (all severity warning when `match`). Transistor-level "
              "compare of the actual GDS, no netlist edits. Signoff status: see \"What this does and does "
              "not establish\".")
+    L += supersedes_line(supersedes)
     L.append(f"- **Repo commit**: `{sha_head}`{' (working tree had uncommitted changes)' if dirty else ''}")
     L.append(f"- **Runner**: `python3 layout/lvs/run_sar_ctrl_lvs.py`")
+    L += fleet_run_lines()
     L.append(f"- **klt**: `{ident.get('klt_version', ident)}` (`klt version`: {json.dumps(ident, sort_keys=True)})")
     L.append(f"- **KLayout**: `{c['environment']['engine_version']}`; engine `{c['engine']}`")
     L.append(f"- **PDK**: `{res['pdk']['variant']}`, {res['pdk']['version']}; deck `gf180mcu` "
@@ -421,6 +435,9 @@ def write_record(res: dict, rec_id: str, wd: str, dirty: bool) -> str:
     L.append(f"- Open output pins given private nets: {f['open_output_pins']}.")
     L.append("- `options`: " + json.dumps(LVS_OPTIONS) + "; parameters compared are the klayout "
              "MOS defaults (W, L); AS/AD/PS/PD are not compared.")
+    L.append("- Reference `device_map`: " + json.dumps(REFERENCE_DEVICE_MAP) + " -- the PDK cells' 5 V "
+             "wrapper devices bound to the plain `nfet`/`pfet` classes the layout side extracts as "
+             "(klayout-tools#9070 resolves them implicitly from klt 0.10.0; this build names them).")
     L.append("\n## Non-warning entries in the committed compare (first 12; full list in `committed.lvs.json`)\n")
     um = unmatched_summary(c)
     for s_ in um:
@@ -476,13 +493,17 @@ def write_record(res: dict, rec_id: str, wd: str, dirty: bool) -> str:
     L.append("- Established: the committed GDS is `" + c["status"] + "` against its transistor-level golden "
              "(" + str(cc["devices"]["matched"]) + " devices, " + str(cc["nets"]["matched"]) + " nets) with "
              "one `VDD` and one `VSS` pin net, and deleting the Metal4 straps from the same GDS is detected.")
-    L.append("- NOT established: signoff LVS. This is a standalone-macro compare against a golden derived "
-             "from the macro's own routed netlist; no LVS citation is added to "
-             "`signoff/gf180-sar-adc.manifest.json` (item 4.digital / 11.digital stay uncited), and the "
-             "analog block's LVS is not substituted.")
-    L.append("- Stale downstream evidence: the STA / SPEF records under "
-             "`design/sar-logic/flow/sar_ctrl/records/` describe the PRE-repair geometry. Re-timing the "
-             "regenerated DEF/GDS is separate work.")
+    L.append("- NOT established: signoff LVS. This is a standalone-macro compare against a golden "
+             "derived from the macro's own routed netlist, and the analog block's LVS is not "
+             "substituted. Which reports each tier item cites is "
+             "`signoff/gf180-sar-adc.manifest.json`'s to say, not this record's.")
+    L.append("- Anonymous net numbering (2AMLogic/klayout-tools#1063): `klt extract`'s `$NNN` labels "
+             "for unlabeled promoted nets are assigned inside KLayout with no cross-platform "
+             "stability guarantee. #1063 was closed by klayout-tools#1072, a documentation-only change "
+             "that records the non-guarantee, so no build -- the one above included -- repairs it. "
+             "`klt lvs` pairs nets and devices by connectivity, never by label, so a label swap moves "
+             "no verdict here; the generated `.spice` hashes above are this run's, not a cross-host "
+             "byte-for-byte contract.")
     L.append("- The comparison is topological plus W/L; it does not check LVS of fill/tap physical-only "
              "cells beyond their extracted well/substrate connectivity, nor rail continuity/IR.")
     L.append("\n## Artifacts\n")
@@ -491,22 +512,24 @@ def write_record(res: dict, rec_id: str, wd: str, dirty: bool) -> str:
              "`committed`, `gatelevel`, `negctrl_supply`, `negctrl_supply_gatelevel`, `negctrl_wire`, `negctrl_width`. Re-verify inputs/verdict with "
              f"`cd layout/lvs/sar_ctrl/reports/{rec_id} && klt lvs --check committed.lvs.json` (relative paths "
              "resolve against the current directory).")
+    L.append("")
+    L.append(timestamp_line())
+    L.append(author_line(issue))
+    L.append("")
     path = os.path.join(RECORDS_DIR, f"{rec_id}.md")
-    with open(path, "w") as fh:
-        fh.write("\n".join(L) + "\n")
-    return path
+    return write_record_text(path, L)
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--check", action="store_true", help="run and assert; write nothing")
+    klt_env.add_issue_argument(ap)
+    add_supersedes_argument(ap)
     args = ap.parse_args()
     try:
         if args.check:
             with tempfile.TemporaryDirectory() as td:
                 res = execute(td)
-                for k in ("committed", "gatelevel", "negctrl_supply", "negctrl_supply_gatelevel", "negctrl_wire", "negctrl_width"):
-                    print(k, json.dumps(summarize(res[k])))
                 bad = assertions(res)
         else:
             rec_id = klt_env.record_id(REPO_ROOT)
@@ -514,10 +537,11 @@ def main() -> int:
             dirty = bool(klt_env.git(REPO_ROOT, "status", "--porcelain"))
             res = execute(wd)
             bad = assertions(res)
-            path = write_record(res, rec_id, wd, dirty)
+            path = write_record(res, rec_id, wd, dirty, args.issue, supersedes=args.supersedes)
             print(f"wrote {os.path.relpath(path, REPO_ROOT)}")
-            for k in ("committed", "gatelevel", "negctrl_supply", "negctrl_supply_gatelevel", "negctrl_wire", "negctrl_width"):
-                print(k, json.dumps(summarize(res[k])))
+        for name in ("committed", "gatelevel", "negctrl_supply", "negctrl_supply_gatelevel",
+                     "negctrl_wire", "negctrl_width"):
+            print(name, json.dumps(summarize(res[name])))
     except klt_env.ToolingError as exc:
         print(f"tooling error: {exc}", file=sys.stderr)
         return klt_env.EXIT_TOOLING

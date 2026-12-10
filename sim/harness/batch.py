@@ -27,15 +27,44 @@ Fidelity rules (the record must not get weaker)
   ``let`` between analyses, a ``temp_c`` .param that must follow the
   temperature axis) is refused with a named reason by
   :func:`check_exportable` -- it is never approximated.
+* **A chain of derived measurements stays in one scope.** A ``.meas`` card
+  and a control-block ``expr`` cannot read each other's results, so the
+  exporter's card-or-expr decision is transitive (:func:`_resolve_measurements`)
+  and a chain that would mix the two is refused.
+* **Deck transport re-expresses nothing.** A manifest that sets ``klt_decks``
+  is not exported as a corner request at all: each PVT point's deck is the
+  local runner's own, run verbatim off host with its model files staged
+  beside it, and scored by the local runner's own rule once the worker's
+  evidence shows that deck ran (:func:`deck_results`).
 * **A truncated transient is never ``ok``.** The local runner scans the
   ngspice output for ``Timestep too small`` & co. (issue #341). The batch path
   applies the same :func:`runner.analysis_aborted` scan to the per-corner log
   ``klt`` retrieves, and a corner whose log could not be retrieved is
   ``failed`` rather than trusted.
+* **...and neither is one that stopped without announcing it.** An abort line
+  is not the only way a transient ends early, and every measurement can parse
+  over the truncated part (issue #1291). Each ``tran`` the request runs
+  therefore reports its final timepoint. :func:`to_point_results` compares
+  this endpoint to the declared stop before scoring the corner ``ok``. Deck
+  transport uses the probe in ``runner.compose_deck`` and the same
+  :func:`runner.score_output`.
 * **Per-point timeouts stay honest.** ``options.timeout_s`` carries
   ``--timeout``; a corner ``klt`` reports with the ``timeout`` diagnostic
-  becomes an ``error`` point whose message states the budget, and its raw log
-  says ``TIMEOUT after <n>s`` exactly as the local runner writes it.
+  becomes an ``error`` point whose message states the budget. Its log keeps
+  the partial transcript the engine had already written (``ngspice -o``
+  survives the kill) with ``TIMEOUT after <n>s`` prepended -- the same
+  partial-output retention the local runner does; when no log artifact comes
+  back, the message and log say ``no transcript retained`` instead of
+  leaving a stub that reads as a transcript.
+* **No silent drift between the local deck and a ``klt_sim`` block.** The
+  block duplicates ``analyses``/``measure`` in ``klt sim``'s own vocabulary,
+  and an edit to either side alone would mint batch numbers the local runner
+  would not have produced under the same measurement names. A manifest with
+  the block must also carry ``klt_sim_pin`` -- a sha256 over the canonical
+  JSON of the pair -- and :func:`check_exportable` refuses on a missing or
+  stale pin (issue #948). The pin does not *prove* the two spellings
+  equivalent (they may legitimately differ, which is why the block exists);
+  it makes an edit loud by forcing a deliberate re-attestation.
 * **No local fallback.** :func:`resolve_backend` sends any multi-point grid to
   ``klt sim`` when ``KLT_SIM_BACKEND`` names an off-host backend. A failed
   submit is an error, never a quiet retry on this host's cores.
@@ -45,28 +74,69 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import re
 import shlex
 import shutil
 import subprocess
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from decimal import Decimal
 from pathlib import Path
 
 from . import runner, toolchain as toolchain_mod
 from .corners import Corner, PvtPoint
-from .pdk import Pdk
+from .pdk import Pdk, discovery_method
 from .runner import PointResult
-from .testbench import Testbench
+from .testbench import MANIFEST_NAME, Testbench
 
 KLT = "klt"
 
 #: Backends ``klt sim`` runs away from this host.
 OFFHOST_BACKENDS = ("batch", "remote")
 
+# Seconds `klt sim` waits (with backoff) for fleet capacity before a submit
+# fails with batch_no_capacity / batch_concurrency_cap. The fleet is
+# vCPU-budgeted, so a burst of submits is normal; waiting is cheaper than
+# failing the step. Never a licence to fall back to a local grid.
+CAPACITY_WAIT_S = 600
+
 #: Values of ``--backend`` / the resolved route.
 BACKEND_CHOICES = ("auto", "local", "batch", "remote")
+
+
+def batch_block(
+    runner_version_check: str = "enforce",
+    max_units_per_job: int | None = None,
+    max_concurrent_jobs: int | None = None,
+) -> dict | None:
+    """The request's ``batch`` block, or ``None`` when every knob is default.
+
+    Only non-default values are written, so a request that asks for nothing
+    carries no ``batch`` key at all and klt resolves each setting from the
+    fleet config as before.
+
+    ``max_units_per_job`` caps how many corner units one batch job runs. It is
+    the knob that keeps a long grid inside the fleet's whole-job ceiling
+    (``BATCH_MAX_JOB_SECONDS``, 3600 s by default): klt bounds a job at
+    ``timeout_s x units + 120 s``, so a 15-unit per-supply request with a
+    generous per-point ``--timeout`` is over the ceiling and the fleet kills it
+    mid-grid (``batch_job_timeout``). Splitting also bounds what a Spot
+    reclamation costs -- ``klt sim`` does not re-launch a reclaimed job, so an
+    interrupted 15-unit job loses 15 points where a 5-unit one loses 5.
+
+    ``max_concurrent_jobs`` bounds how many of those split jobs are in flight
+    at once, so a split does not itself exhaust the fleet's instance cap.
+    """
+    block: dict = {}
+    if runner_version_check != "enforce":
+        block["runner_version_check"] = runner_version_check
+    if max_units_per_job is not None:
+        block["max_units_per_job"] = int(max_units_per_job)
+    if max_concurrent_jobs is not None:
+        block["max_concurrent_jobs"] = int(max_concurrent_jobs)
+    return block or None
 
 #: The supply ``.param`` the generated netlist body defines -- the same name
 #: ``compose_deck`` uses. It is a ``.param``, not a source, so ``klt sim``'s
@@ -89,6 +159,14 @@ _IDENT_RE = re.compile(r"[A-Za-z_]\w*")
 #: the manifests use. Anything else makes a measurement an ``expr`` one.
 _PARAM_FUNCS = frozenset({"abs", "max", "min", "sqrt", "ln", "log", "exp", "pow"})
 _PARAM_CHARS_RE = re.compile(r"^[\s0-9A-Za-z_.+\-*/(),]*$")
+# Match a vector read as a whole so a scalar substitution cannot rename its
+# node, source or device (including hierarchical device names).
+_VECTOR_READ_RE = re.compile(r"\b[vig]\s*\([^()]*\)|@[\w.]+\[[^\]]*\]", re.IGNORECASE)
+_EXPR_NAME_RE = re.compile(_VECTOR_READ_RE.pattern + r"|\b[A-Za-z_]\w*\b", re.IGNORECASE)
+
+
+def _replace_scalar_names(expr: str, names: dict[str, str]) -> str:
+    return _EXPR_NAME_RE.sub(lambda m: names.get(m[0].lower(), m[0]), expr)
 
 
 def param_expressible(expr: str, meas_names: set[str]) -> bool:
@@ -101,7 +179,7 @@ def param_expressible(expr: str, meas_names: set[str]) -> bool:
     that touches a vector (``v(out)``, ``i(vsrc)``) or an operating point needs
     ``expr`` and a runner that has it.
     """
-    if "'" in expr or not _PARAM_CHARS_RE.match(expr):
+    if "'" in expr or not _PARAM_CHARS_RE.match(expr) or _VECTOR_READ_RE.search(expr):
         return False
     stripped = _NUMBER_RE.sub("0", expr)
     idents = {i.lower() for i in _IDENT_RE.findall(stripped)}
@@ -113,6 +191,16 @@ def param_expressible(expr: str, meas_names: set[str]) -> bool:
             continue
         return False
     return True
+
+
+def _scalar_refs(expr: str) -> set[str]:
+    """Lower-case names ``expr`` reads as scalars: every identifier that is
+    neither a number nor an allowed function, with ``v(...)`` / ``i(...)`` /
+    ``@dev[param]`` reads removed first so a node or source sharing a
+    measurement's name is not mistaken for it."""
+    vectors_removed = _VECTOR_READ_RE.sub(" ", expr)
+    idents = _IDENT_RE.findall(_NUMBER_RE.sub("0", vectors_removed))
+    return {i.lower() for i in idents} - _PARAM_FUNCS
 
 
 class BatchError(RuntimeError):
@@ -198,6 +286,86 @@ class AnalysisPlan:
     meas_cards: tuple[tuple[str, str], ...]
     #: harness measurement name -> klt measurement name that carries its value.
     value_names: dict
+    #: Set when the manifest carries a ``klt_sim`` block: the request's
+    #: ``analysis_steps`` and derived ``measurements`` -- the manifest's block
+    #: with a stop-time probe added to every ``tran`` step. ``kind`` is
+    #: then ``"steps"`` and ``args`` / ``meas_cards`` are unused.
+    steps: dict | None = None
+    #: A bare ``linearize`` line after a ``tran`` analysis -> klt's
+    #: ``analysis.linearize`` (klayout-tools#4014).
+    linearize: bool = False
+    #: ``let name = expr`` lines in manifest order -> klt ``expr`` measurements.
+    #: A ``let`` whose right-hand side reads the bare ``time`` vector is a
+    #: vector, not a scalar result: it is inlined into later expressions
+    #: instead of being emitted as a measurement.
+    lets: tuple[tuple[str, str], ...] = ()
+    #: One ``(stop, name)`` per ``tran`` the request runs, in order: the
+    #: stop it declares (:class:`runner.TransientStop`), and the name ``klt
+    #: sim`` reports its probe's verdict under -- the probe's own name for a
+    #: scalar analysis, ``<step>.<probe>`` inside ``analysis_steps``.
+    stops: tuple[tuple[runner.TransientStop, str], ...] = ()
+
+
+_LET_RE = re.compile(r"^let\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.+)$", re.IGNORECASE)
+
+
+def _inline_vector_lets(lets: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """Drop vector-valued ``let``s (RHS reads bare ``time``), inlining them later."""
+    vectors: dict[str, str] = {}
+    out: list[tuple[str, str]] = []
+    for name, expr in lets:
+        is_vector = "time" in _scalar_refs(expr)
+        expr = _replace_scalar_names(expr, vectors)
+        if is_vector:
+            vectors[name.lower()] = f"({expr})"
+        else:
+            out.append((name, expr))
+    return out
+
+
+def klt_sim_pin_digest(tb: Testbench) -> str:
+    """The ``klt_sim_pin`` value attesting this manifest's local/batch pair.
+
+    sha256 over the canonical JSON (``sort_keys``, compact separators) of
+    ``{"analyses": ..., "measure": ..., "klt_sim": ...}`` -- the reviewed
+    pair as one unit, so an edit to *either* side alone changes the digest.
+    Canonical form means a JSON key-order or whitespace-only edit to the file
+    does not.
+    """
+    material = json.dumps(
+        {"analyses": list(tb.analyses), "measure": tb.measure, "klt_sim": tb.klt_sim},
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    return hashlib.sha256(material.encode("utf-8")).hexdigest()
+
+
+def _check_klt_sim_pin(tb: Testbench) -> None:
+    """Refuse unless the manifest's ``klt_sim_pin`` attests the current pair.
+
+    The pin does not prove the local ``analyses``/``measure`` cards and the
+    ``klt_sim`` block equivalent -- they may legitimately differ in spelling,
+    which is why the block exists -- it only proves the pair on disk is the
+    pair that was last reviewed together. A missing or stale pin is refused
+    rather than warned about: a batch run past a stale pin would mint
+    append-only evidence under the same measurement names the local runner
+    prints, with different numbers (issue #948).
+    """
+    expected = klt_sim_pin_digest(tb)
+    manifest = tb.directory / MANIFEST_NAME
+    if tb.klt_sim_pin is None:
+        raise NotExportable(
+            f"{manifest}: carries a 'klt_sim' block but no 'klt_sim_pin'. Re-verify "
+            "that the local analyses/measure cards and the klt_sim spellings still "
+            f"agree, then add \"klt_sim_pin\": \"{expected}\" to the manifest"
+        )
+    if tb.klt_sim_pin != expected:
+        raise NotExportable(
+            f"{manifest}: 'klt_sim_pin' is stale -- analyses, measure or klt_sim "
+            "changed since the pin was taken. Re-verify the local and klt_sim "
+            f"spellings agree, then update the pin to \"{expected}\" (manifest "
+            f"says {tb.klt_sim_pin!r})"
+        )
 
 
 def check_exportable(tb: Testbench) -> AnalysisPlan:
@@ -206,22 +374,38 @@ def check_exportable(tb: Testbench) -> AnalysisPlan:
     Raises :class:`NotExportable` naming the first thing that cannot be
     expressed. The refusal is the feature: a thinner export would put numbers
     in an evidence record that the local runner would not have produced.
+    A manifest with a ``klt_sim`` block must carry a current ``klt_sim_pin``
+    (:func:`_check_klt_sim_pin`) -- the block bypasses the derivation below,
+    so the pin is what makes an edit to either side of the pair loud.
     """
-    if not tb.analyses:
+    if tb.klt_sim is not None:
+        _check_klt_sim_pin(tb)
+        return _steps_plan(tb)
+    lines = tb.analysis_lines
+    if not lines:
         raise NotExportable("manifest has no analysis")
-    first = tb.analyses[0].split()
+    first = lines[0].split()
     if not first or first[0].lower() not in _ANALYSIS_KINDS:
         raise NotExportable(
-            f"first analysis line {tb.analyses[0]!r} is not one of "
+            f"first analysis line {lines[0]!r} is not one of "
             f"{', '.join(_ANALYSIS_KINDS)}; klt sim runs a single analysis per corner"
         )
     kind = first[0].lower()
     args = " ".join(first[1:])
 
     cards: list[tuple[str, str]] = []
-    for line in tb.analyses[1:]:
+    lets: list[tuple[str, str]] = []
+    linearize = False
+    for line in lines[1:]:
         tokens = line.split()
         head = tokens[0].lower() if tokens else ""
+        if head == "linearize" and len(tokens) == 1 and kind == "tran" and not lets:
+            linearize = True
+            continue
+        let_match = _LET_RE.match(line.strip())
+        if let_match:
+            lets.append((let_match.group(1), let_match.group(2).strip()))
+            continue
         if head != "meas" or len(tokens) < 4 or tokens[1].lower() not in _MEAS_TYPES:
             raise NotExportable(
                 f"analysis line {line!r} is not a 'meas <tran|ac|dc> <name> ...' line; "
@@ -232,33 +416,109 @@ def check_exportable(tb: Testbench) -> AnalysisPlan:
         if not _NAME_RE.match(name):
             raise NotExportable(f"meas name {name!r} is not a plain identifier")
         cards.append((name, "." + line.strip()))
-    meas_names = [n.lower() for n, _ in cards]
+    lets = _inline_vector_lets(lets)
+    meas_names = [n.lower() for n, _ in cards] + [n.lower() for n, _ in lets]
     if len(set(meas_names)) != len(meas_names):
         raise NotExportable("duplicate meas names; klt sim would read back an ambiguous value")
 
-    value_names: dict[str, str] = {}
-    for measure_name, expr in tb.measure.items():
-        if not _NAME_RE.match(measure_name):
+    _, value_names = _resolve_measurements(kind, tuple(cards), tuple(lets), tb.measure)
+    _refuse_probe_clash(meas_names + list(tb.measure), tb)
+    return AnalysisPlan(
+        kind, args, tuple(cards), value_names, linearize=linearize, lets=tuple(lets),
+        stops=tuple((stop, stop.probe) for stop in runner.transient_stops(lines[:1])),
+    )
+
+
+def _refuse_probe_clash(names, tb: Testbench, aliases=()) -> None:
+    """Refuse a manifest measurement spelled like a stop-time probe.
+
+    On this path the probe is a ``klt sim`` measurement read back *by name*
+    (:func:`to_point_results`), so a manifest measurement of the same name --
+    or a step-qualified ``<step>.h_end_<n>`` -- would hand the harness that
+    measurement's value as the verdict on whether the transient finished.
+    Refused here, before anything is submitted, rather than read back as a
+    confident wrong answer after the fleet has run (issue #1291).
+    """
+    clash = sorted({name for name in names if runner.is_stop_probe(name) or name.lower() in aliases})
+    if clash:
+        raise NotExportable(
+            f"{tb.directory / MANIFEST_NAME}: measurement name {clash[0]!r} is reserved "
+            "for the harness's stop-time probe (h_end_<n>, runner.py); rename the measurement"
+        )
+
+
+def _is_tran_step(step) -> bool:
+    analysis = step.get("analysis") if isinstance(step, dict) else None
+    return isinstance(analysis, dict) and str(analysis.get("kind", "")).lower() == "tran"
+
+
+def _step_result_names(step: str, measurement: str) -> tuple[str, str, str]:
+    """Canonical klt name followed by the flattened and unqualified spellings."""
+    return f"{step}.{measurement}", f"{step}__{measurement}", measurement
+
+
+def _steps_plan(tb: Testbench) -> AnalysisPlan:
+    """The plan for a manifest that states its own ``klt_sim`` analysis steps.
+
+    Every harness measurement must be a named derived measurement of the
+    request, so the report is read back by the same names the local runner
+    prints -- a measurement the request does not produce is refused here, not
+    discovered missing after the grid has run.
+
+    Each transient step captures its own solver endpoint in the request's
+    copy of the block. The manifest's own block
+    -- and the ``klt_sim_pin`` attesting it -- is not touched: the probe is
+    the harness's, not a re-spelling of anything the manifest says.
+    """
+    derived = {m.get("name", "").lower() for m in tb.klt_sim["measurements"]}
+    missing = sorted(n for n in tb.measure if n.lower() not in derived)
+    if missing:
+        raise NotExportable(
+            f"klt_sim.measurements does not produce {', '.join(missing)}; every "
+            "measure entry must be a derived measurement of the same name"
+        )
+    # A deep copy: the manifest's own block (and the pin attesting it) is not touched.
+    steps = json.loads(json.dumps(tb.klt_sim["analysis_steps"]))
+    tran_steps = [step for step in steps if _is_tran_step(step)]
+    for step in tran_steps:
+        if not (isinstance(step.get("name"), str) and step["name"]):
             raise NotExportable(
-                f"measurement name {measure_name!r} is not an identifier klt sim can "
-                "emit as a vector name"
+                "klt_sim.analysis_steps: a tran step must carry a name -- the harness "
+                "reads its stop-time probe back as <step name>.h_end_<n>"
             )
-        if "\n" in expr:
-            raise NotExportable(f"measurement {measure_name!r}: expression spans lines")
-        bare = expr.strip().lower()
-        if bare in meas_names and measure_name.lower() != bare:
-            # The measurement IS a .meas result: read that card's value directly.
-            value_names[measure_name] = bare
-        else:
-            value_names[measure_name] = measure_name
-    # An expression-measurement must not shadow a .meas name with another meaning.
-    for measure_name, expr in tb.measure.items():
-        if value_names[measure_name] == measure_name and measure_name.lower() in meas_names:
+        if not isinstance(step.get("measurements", []), list):
             raise NotExportable(
-                f"measurement {measure_name!r} has the same name as a .meas card but "
-                "a different expression"
+                "klt_sim.analysis_steps: a tran step's 'measurements' must be a list -- "
+                f"the harness appends its stop-time probe to it (step {step.get('name')!r})"
             )
-    return AnalysisPlan(kind, args, tuple(cards), value_names)
+    declared = runner.transient_stops(
+        f"tran {step['analysis'].get('args') or ''}" for step in tran_steps
+    )
+    # Check every spelling a report could give a manifest measurement before
+    # inserting our own probes. Step names and measurements are case-insensitive.
+    names = set(derived)
+    for step in steps:
+        if not isinstance(step, dict):
+            continue
+        for measurement in step.get("measurements") or []:
+            if isinstance(measurement, dict) and isinstance(measurement.get("name"), str):
+                names.update(_step_result_names(step.get("name", ""), measurement["name"]))
+
+    reserved = set()
+    stops: list[tuple[runner.TransientStop, str]] = []
+    for step, stop in zip(tran_steps, declared):
+        reserved.update(_step_result_names(step["name"].lower(), stop.probe))
+        if stop.tstop is not None:
+            step.setdefault("measurements", []).insert(0, {
+                "name": stop.probe, "expr": runner.final_time_expr(),
+            })
+        stops.append((stop, f"{step['name']}.{stop.probe}"))
+    _refuse_probe_clash(names, tb, reserved)
+    return AnalysisPlan(
+        "steps", "", (), {name: name for name in tb.measure},
+        steps={"analysis_steps": steps, "measurements": tb.klt_sim["measurements"]},
+        stops=tuple(stops),
+    )
 
 
 def _fragment_text(tb: Testbench) -> str:
@@ -324,6 +584,149 @@ def corner_bundle(corner: Corner) -> dict:
     return {"name": corner.name, "sections": list(corner.sections)}
 
 
+def _refuse_file_scope_read(name: str, expr: str, file_scope: set[str]) -> None:
+    """Refuse a control-block ``expr`` that names a file-scope ``.meas`` result.
+
+    klt sim evaluates a ``spice`` card at file scope, where ngspice prints its
+    scalar but creates no control-block vector, so an ``expr`` over it returns
+    no value at every point ("expr cannot read .meas results"). That is a
+    certain fleet round trip for zero results, so it is refused here, naming
+    both ends of the mixed-scope chain.
+    """
+    reads = sorted(_scalar_refs(expr) & file_scope)
+    if reads:
+        raise NotExportable(
+            f"measurement {name!r} is an expression over "
+            f"{', '.join(repr(r) for r in reads)}, which klt sim evaluates as a "
+            "file-scope .meas card; a control-block expression cannot read a "
+            ".meas result, so it would produce no value at every point. Keep "
+            "each chain of derived measurements in one scope."
+        )
+
+
+@dataclass(frozen=True)
+class _Binding:
+    """Where a scalar name visible at a point in ``.control`` lives in ``klt sim``."""
+
+    klt_name: str
+    scope: str  # "file" (.meas card) or "expr" (.control let)
+
+
+def _resolve_measurements(
+    kind: str,
+    meas_cards: tuple[tuple[str, str], ...],
+    lets: tuple[tuple[str, str], ...],
+    measure: dict[str, str],
+) -> tuple[list[dict], dict[str, str]]:
+    """Resolve ``analyses`` and ``measure`` in execution order.
+
+    ``runner.compose_deck`` runs ``tb.analyses`` and then ``let m_<name> = expr``
+    in manifest order, printing ``m_<name>`` at the end. At each manifest step a
+    reference therefore sees both the value and the file-vs-control scope of
+    whichever binding currently owns that name -- an analysis ``.meas``/``let``
+    until ``let m_<name>`` reassigns it, and that sibling thereafter.
+
+    File scope grows transitively across manifest entries that combine only
+    file-scope bindings (klayout-tools#7659), and shrinks for a name when a
+    control-scope ``let m_<name>`` shadows an earlier file-scope binding. Bare
+    aliases bind directly to the visible target without emitting a duplicate
+    measurement, and ``value_names`` records that target for :func:`to_point_results`.
+    """
+    measurements = [{"name": name, "spice": card} for name, card in meas_cards]
+    bindings = {name.lower(): _Binding(name, "file") for name, _ in meas_cards}
+    emitted_names = {name.lower() for name, _ in meas_cards}
+
+    # Analysis ``let``s execute before ``let m_<name>`` aliases exist. A ``let``
+    # that only combines file-scope results becomes a ``.meas ... param`` card;
+    # otherwise it stays a control-block ``expr``.
+    for name, expr in lets:
+        file_scope = {k for k, b in bindings.items() if b.scope == "file"}
+        if kind in _MEAS_TYPES and param_expressible(expr, file_scope):
+            measurements.append({"name": name, "spice": f".meas {kind} {name} param='{expr}'"})
+            bindings[name.lower()] = _Binding(name, "file")
+        else:
+            _refuse_file_scope_read(name, expr, file_scope)
+            measurements.append({"name": name, "expr": expr})
+            bindings[name.lower()] = _Binding(name, "expr")
+        emitted_names.add(name.lower())
+
+    order = list(measure)
+    seen_measure_names: set[str] = set()
+    for measure_name, expr in measure.items():
+        if not _NAME_RE.match(measure_name):
+            raise NotExportable(
+                f"measurement name {measure_name!r} is not an identifier klt sim can "
+                "emit as a vector name"
+            )
+        if measure_name.lower() in seen_measure_names:
+            raise NotExportable(
+                f"duplicate measurement name {measure_name!r} (ngspice is case-insensitive)"
+            )
+        seen_measure_names.add(measure_name.lower())
+        if "\n" in expr:
+            raise NotExportable(f"measurement {measure_name!r}: expression spans lines")
+
+    value_names: dict[str, str] = {}
+    cards: list[dict] = []
+    exprs: list[dict] = []
+    emitted_expr_names: set[str] = set()
+
+    for i, (name, expr) in enumerate(measure.items()):
+        hidden = {f"m_{n.lower()}" for n in order[i:]}
+        refs = _scalar_refs(expr)
+        unbound = (refs & hidden) - bindings.keys()
+        if unbound:
+            raise NotExportable(
+                f"measurement {name!r} reads {', '.join(repr(r) for r in sorted(unbound))}, "
+                "which is declared at or after it in the manifest; the local runner "
+                "evaluates measurements in manifest order, so that name is unavailable "
+                "there. Declare the dependency first."
+            )
+
+        stripped = expr.strip()
+        bare = stripped.lower() if _NAME_RE.match(stripped) else ""
+        if bare and bare in bindings:
+            target = bindings[bare]
+            value_names[name] = target.klt_name
+            bindings[f"m_{name.lower()}"] = target
+            continue
+
+        if name.lower() in emitted_names:
+            raise NotExportable(
+                f"measurement {name!r} has the same name as a .meas card but "
+                "a different expression"
+            )
+
+        file_scope = {k for k, b in bindings.items() if b.scope == "file"}
+        rewritten = _replace_scalar_names(
+            expr, {k: b.klt_name for k, b in bindings.items() if k != b.klt_name.lower()}
+        )
+        if kind in _MEAS_TYPES and param_expressible(expr, file_scope):
+            cards.append({
+                "name": name,
+                "spice": f".meas {kind} {name} param='{rewritten}'",
+            })
+            scope = "file"
+        else:
+            _refuse_file_scope_read(name, expr, file_scope)
+            clobbered = sorted((refs - bindings.keys()) & emitted_expr_names)
+            if clobbered:
+                raise NotExportable(
+                    f"measurement {name!r} reads {', '.join(repr(r) for r in clobbered)}, "
+                    "which an earlier control-expression measurement of the same name "
+                    "overwrites in klt sim's .control block"
+                )
+            exprs.append({"name": name, "expr": rewritten})
+            emitted_expr_names.add(name.lower())
+            scope = "expr"
+
+        emitted_names.add(name.lower())
+        value_names[name] = name
+        bindings[f"m_{name.lower()}"] = _Binding(name, scope)
+
+    return measurements + cards + exprs, value_names
+
+
 def build_request(
     tb: Testbench,
     pdk: Pdk,
@@ -347,18 +750,16 @@ def build_request(
     irrelevant: results are matched back to points by value, see
     :func:`point_key`.
     """
-    measurements = [{"name": name, "spice": card} for name, card in plan.meas_cards]
-    meas_lower = {n.lower() for n, _ in plan.meas_cards}
-    for name, expr in tb.measure.items():
-        if plan.value_names[name].lower() in meas_lower:
-            continue
-        if plan.kind in _MEAS_TYPES and param_expressible(expr, meas_lower):
-            measurements.append({
-                "name": name,
-                "spice": f".meas {plan.kind} {name} param='{expr}'",
-            })
-        else:
-            measurements.append({"name": name, "expr": expr})
+    measurements: list[dict] = []
+    if plan.steps is None:
+        measurements, _ = _resolve_measurements(plan.kind, plan.meas_cards, plan.lets, tb.measure)
+        # klt evaluates expressions after linearize, which creates a resampled
+        # plot. A scalar request makes exactly one solve, so tran1 still holds
+        # its original timesteps. Capture the endpoint before any manifest let.
+        scale = "tran1.time" if plan.linearize else "time"
+        for stop, _ in plan.stops:
+            if stop.tstop is not None:
+                measurements.insert(0, {"name": stop.probe, "expr": runner.final_time_expr(scale)})
     options: dict = {
         "timeout_s": timeout_s,
         # Per-corner deck + ngspice log come back through klt: they are the raw
@@ -379,10 +780,16 @@ def build_request(
             "process": [corner_bundle(c) for c in corner_list],
             "temperature_c": [float(t) for t in temperatures],
         },
-        "analysis": {"kind": plan.kind, "args": plan.args},
-        "measurements": measurements,
         "options": options,
     }
+    if plan.steps is not None:
+        request["analysis_steps"] = plan.steps["analysis_steps"]
+        request["measurements"] = plan.steps["measurements"]
+    else:
+        request["analysis"] = {"kind": plan.kind, "args": plan.args}
+        if plan.linearize:
+            request["analysis"]["linearize"] = True
+        request["measurements"] = measurements
     if batch:
         request["batch"] = dict(batch)
     return request
@@ -487,6 +894,30 @@ def klt_available(klt_cmd: str = KLT) -> list[str]:
     return argv
 
 
+def _run_klt_sim(
+    request_path: Path, outdir: Path, requested_backend: str, klt_cmd: str
+) -> tuple[subprocess.CompletedProcess[str], object]:
+    """One ``klt sim`` on a single request, refusing an implicit backend: the
+    process and its stdout's JSON payload, or ``None`` when it is not JSON."""
+    if requested_backend not in OFFHOST_BACKENDS:
+        raise BatchError(
+            f"refusing to call `klt sim` without an explicit off-host backend "
+            f"(got {requested_backend!r}); an implicit backend could run the grid here"
+        )
+    cmd = [
+        *klt_available(klt_cmd), "sim", str(request_path),
+        "--outdir", str(outdir), "--format", "json",
+        "--wait-for-capacity", str(CAPACITY_WAIT_S),
+        *klt_backend_flag(requested_backend),
+    ]
+    proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    try:
+        payload = json.loads(proc.stdout) if proc.stdout.strip() else None
+    except json.JSONDecodeError:
+        payload = None
+    return proc, payload
+
+
 def submit(
     request_path: Path, outdir: Path, requested_backend: str, klt_cmd: str = KLT
 ) -> tuple[dict, str]:
@@ -499,21 +930,7 @@ def submit(
     :class:`BatchError` with klt's own message. There is deliberately no
     fallback to a local run here.
     """
-    if requested_backend not in OFFHOST_BACKENDS:
-        raise BatchError(
-            f"refusing to call `klt sim` without an explicit off-host backend "
-            f"(got {requested_backend!r}); an implicit backend could run the grid here"
-        )
-    cmd = [
-        *klt_available(klt_cmd), "sim", str(request_path),
-        "--outdir", str(outdir), "--format", "json",
-        *klt_backend_flag(requested_backend),
-    ]
-    proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
-    try:
-        report = json.loads(proc.stdout) if proc.stdout.strip() else None
-    except json.JSONDecodeError:
-        report = None
+    proc, report = _run_klt_sim(request_path, outdir, requested_backend, klt_cmd)
     if not isinstance(report, dict) or "corners" not in report:
         message = (proc.stderr or proc.stdout or "").strip()
         raise BatchError(
@@ -540,6 +957,7 @@ def submit_set(
     requested_backend: str,
     klt_cmd: str = KLT,
     max_in_flight: int | None = None,
+    capacity_retries: int | None = None,
 ) -> tuple[list[SupplyOutcome], dict | None]:
     """Submit the per-supply request set; return one outcome per member, in order.
 
@@ -573,9 +991,12 @@ def submit_set(
         cmd = [
             *klt_available(klt_cmd), "sim", "--batch-set", *[str(p) for p in paths],
             "--outdir", str(outdir), "--format", "json",
+            "--wait-for-capacity", str(CAPACITY_WAIT_S),
         ]
         if max_in_flight:
             cmd += ["--max-in-flight", str(max_in_flight)]
+        if capacity_retries:
+            cmd += ["--capacity-retries", str(capacity_retries)]
         proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
         try:
             envelope = json.loads(proc.stdout) if proc.stdout.strip() else None
@@ -658,6 +1079,34 @@ def _copy_artifact(source, destination: Path) -> bool:
     return True
 
 
+def _stop_verdicts(
+    plan: AnalysisPlan, by_name: dict[str, dict], log_text: str
+) -> dict[str, list[float | Decimal]]:
+    """Read the reported endpoints, preserving the precision of ngspice's print."""
+    printed = runner.parse_stop_times(log_text) if plan.stops else {}
+    verdicts: dict[str, list[float | Decimal]] = {}
+    for stop, name in plan.stops:
+        name = name.lower()
+        entry = by_name.get(name)
+        if entry is None and name != stop.probe:
+            step = name.rsplit(".", 1)[0]
+            _, flat, bare = _step_result_names(step, stop.probe)
+            matches = [by_name[key] for key in (flat, bare) if key in by_name]
+            if len(matches) == 1:
+                entry = matches[0]
+        if entry is None:
+            continue
+        value = entry.get("value")
+        if not isinstance(value, (int, float)) or isinstance(value, bool) or not math.isfinite(value):
+            continue
+        # JSON drops trailing zeroes. Use the matching print for the local
+        # scorer's precision rule. A conflicting print cannot verify the run.
+        samples = printed.get(entry["name"].lower().replace(".", "__"), [])
+        if all(float(sample) == value for sample in samples):
+            verdicts[stop.probe] = samples or [value]
+    return verdicts
+
+
 def to_point_results(
     tb: Testbench,
     plan: AnalysisPlan,
@@ -720,10 +1169,21 @@ def to_point_results(
         message, timed_out = _diag_text(corner)
 
         if timed_out:
-            log_path.write_text(f"TIMEOUT after {timeout_s}s\n")
-            results.append(PointResult(
-                point=point, status="error", seconds=seconds, deck=deck, log=log_name,
-                message=f"ngspice timed out after {timeout_s}s",
+            # klt's engine writes its own transcript (`ngspice -o`), so a
+            # point it killed on timeout still reports a `log` artifact
+            # carrying the partial output (measured; issue #879). Read it in
+            # place; `TIMEOUT after <n>s` stays the greppable first line,
+            # ahead of the partial transcript. When no log artifact came
+            # back, say so instead of leaving a stub that reads as a
+            # transcript in the record's log column.
+            log_src = Path(artifacts["log"]) if artifacts.get("log") else None
+            partial = (
+                log_src.read_text(errors="replace")
+                if log_src is not None and log_src.is_file() else None
+            )
+            results.append(runner.timeout_result(
+                point, timeout_s, seconds, deck, log_name, log_path, partial,
+                missing_reason="the runner returns no log for a timed-out point",
             ))
             continue
 
@@ -781,6 +1241,22 @@ def to_point_results(
                 ),
             ))
             continue
+        # klt graded the manifest's measurements, not whether the transient
+        # finished: a `MAX` over a truncated window is a value like any other
+        # and grades `pass`. The stop-time probe's verdict is read back by
+        # name (issue #1291); a corner with a missing or short endpoint is never
+        # `ok`, and its cause is named here rather than left as klt's generic
+        # "measurement produced no value" -- whatever klt graded the corner.
+        short = runner.transient_shortfall(
+            [stop for stop, _ in plan.stops], _stop_verdicts(plan, by_name, log_text)
+        )
+        if short:
+            results.append(PointResult(
+                point=point, status="failed", measurements=values, seconds=seconds,
+                deck=deck, log=log_name,
+                message=short + (f"; klt: {message}" if message else ""),
+            ))
+            continue
         if corner.get("status") == "error":
             results.append(PointResult(
                 point=point, status="failed", measurements=values, seconds=seconds,
@@ -795,8 +1271,13 @@ def to_point_results(
     # score ok; keep it next to the committed log (``workdir`` is disposable).
     # ok points keep only the disposable copy: their decks are large and the
     # record's netlist/request hashes already reproduce them.
+    # A no-record run (``--no-write``/``--sabotage-corners``) has no log
+    # directory, so ``cli`` passes ``log_dir or workdir`` and the two are one
+    # directory: the deck is already where it belongs and copying it onto
+    # itself would raise ``shutil.SameFileError`` (issue #783).
+    both_dirs_are_one = log_dir.resolve() == workdir.resolve()
     for result in results:
-        if result.status != "ok" and result.deck:
+        if result.status != "ok" and result.deck and not both_dirs_are_one:
             shutil.copyfile(workdir / result.deck, log_dir / result.deck)
     return results
 
@@ -822,6 +1303,57 @@ def _reports(reports) -> list[dict]:
     return out
 
 
+def _identity_report(reports: list[dict], identity=None) -> dict:
+    """The report whose engine/PDK identity stands for the set.
+
+    The first report that states an ``environment.engine_version``, else the
+    first report. A member that came back without an engine identity -- a Spot
+    reclaim returns ``batch_job_interrupted`` corners and no banner (issue
+    #760) -- must not stamp the whole record ``ngspice-unknown`` merely because
+    its supply sorts first in the set (2.97 V is index 0).
+
+    ``identity`` narrows the candidates to the members whose points are being
+    banked (:func:`scored_outcomes`). Only those are checked against the pins,
+    so only those may name the engine the record claims to have run on: an
+    unscored member that *did* report a banner is exempt from the pin check,
+    and letting it stamp the record would label a conforming set with an
+    engine none of its numbers came from (issue #760). ``sim/`` records are
+    append-only, so that label could never be corrected afterwards. When no
+    member scored -- ``identity`` absent or empty -- the whole set stands in,
+    which is the same unscored-set fallback :func:`scored_outcomes` makes.
+    """
+    candidates = (_reports(identity) if identity is not None else []) or reports
+    for report in candidates:
+        if (report.get("environment") or {}).get("engine_version"):
+            return report
+    return candidates[0] if candidates else {}
+
+
+def scored_outcomes(
+    outcomes: list[SupplyOutcome], results: list[PointResult]
+) -> list[SupplyOutcome]:
+    """The outcomes whose points are actually being banked by this record.
+
+    A member every one of whose points is an ``error`` contributed no number to
+    the record, so what it says -- or fails to say -- about its toolchain
+    cannot make the recorded numbers incomparable. "No banner reported" from a
+    Spot-reclaimed member is *absence*, not drift (issue #760), and scoping
+    :func:`fleet_toolchain_drifts` to this subset is what keeps one interrupted
+    member from discarding every good point in the set.
+
+    When *no* member scored, every outcome is returned: there is nothing to
+    scope to, and the caller's unscored path still wants the full drift list.
+    """
+    scored = {
+        round(float(result.point.vdd), 6)
+        for result in results
+        if result.status in ("ok", "failed")
+    }
+    if not scored:
+        return list(outcomes)
+    return [o for o in outcomes if round(float(o.supply_v), 6) in scored]
+
+
 def _set_status(outcomes: list[SupplyOutcome]) -> str:
     """Roll the per-request klt statuses up; a request with no report is ``error``."""
     if any(o.report is None for o in outcomes):
@@ -832,20 +1364,38 @@ def _set_status(outcomes: list[SupplyOutcome]) -> str:
     return "+".join(statuses)
 
 
+def _runner_pdk_provenance(pdk: dict | None) -> dict | None:
+    """Keep klt's PDK identity and discovery methods in the public record."""
+    if pdk is None:
+        return None
+    identity_fields = ("name", "version", "commit", "compatibility", "linked_trees")
+    public = {key: pdk[key] for key in identity_fields if key in pdk}
+    if "source" in pdk:
+        public["source"] = discovery_method(pdk["source"])
+    if "ambiguous_sources" in pdk:
+        public["ambiguous_sources"] = [discovery_method(s) for s in pdk["ambiguous_sources"]]
+    return public
+
+
 def execution_summary(
     outcomes: list[SupplyOutcome],
     members: list[SupplyRequest],
     requested_backend: str,
+    identity=None,
 ) -> dict:
     """What actually ran the points -- the ``environment.execution`` record block.
 
     One ``requests`` entry per supply request (supply, request file, the
     generated body / request hashes, klt status, fleet job, or the error that
-    left it without a report). The top-level engine/PDK/klt fields are the
-    first reporting request's; ``remote`` is kept for single-job readers.
+    left it without a report). The top-level engine/PDK/klt fields are those of
+    the first *banked* request that reported an engine identity
+    (:func:`_identity_report`, narrowed by ``identity`` -- never a member that
+    came back without one, and never one whose points are not in the record,
+    issue #760); ``remote`` is kept for single-job readers. The per-request
+    entries below still report what each member itself said, scored or not.
     """
     reports = _reports(outcomes)
-    first = reports[0] if reports else {}
+    first = _identity_report(reports, identity)
     env = first.get("environment") or {}
     prov = first.get("provenance") or {}
     remote = env.get("remote")
@@ -865,7 +1415,7 @@ def execution_summary(
             "error": outcome.error,
         })
     return {
-        "backend": (remote or {}).get("provider") or requested_backend or "klt-default",
+        "backend": _remote_provider(remote) or requested_backend or "klt-default",
         "requested_backend": requested_backend or "(KLT_SIM_BACKEND)",
         "submission": (
             "klt sim --batch-set" if requested_backend == "batch" else "klt sim per request"
@@ -874,7 +1424,7 @@ def execution_summary(
         "klt_version": prov.get("klt_version"),
         "engine": env.get("engine"),
         "engine_version": env.get("engine_version"),
-        "pdk": prov.get("pdk"),
+        "pdk": _runner_pdk_provenance(prov.get("pdk")),
         "models_lib_sha256": env.get("models_lib_sha256"),
         "remote": remote,
         "requests": per_request,
@@ -890,6 +1440,12 @@ def fleet_toolchain_drifts(reports, pins: dict) -> list:
     unidentifiable local PDK is. ``reports`` is one report or the outcomes of
     a per-supply set; every reporting request is checked (the jobs may have
     landed on different runners) and the drifts are de-duplicated.
+
+    Callers on the set path pass only the members whose points are being banked
+    (:func:`scored_outcomes`). A member that scored nothing is excluded there,
+    not here: this function still reads a missing identity as a drift, so a
+    member whose numbers *do* enter the record and that cannot be identified is
+    refused exactly as before (issue #760).
     """
     drifts: list = []
     seen: set[str] = set()
@@ -899,6 +1455,31 @@ def fleet_toolchain_drifts(reports, pins: dict) -> list:
                 seen.add(str(drift))
                 drifts.append(drift)
     return drifts
+
+
+def fleet_blocks(remote) -> list[dict]:
+    """The per-batch-job blocks of one report's ``environment.remote``.
+
+    ``klt sim`` reports a single batch job flat -- ``remote`` *is* the job
+    block -- but a request split into shard jobs (``batch.max_units_per_job``
+    / ``max_concurrent_jobs``, or ``job_ceiling_check: "split"``) reports
+    ``remote.fleet`` as a **list**, one entry per shard, and carries no job
+    identity at the top level. A reader that only knows the flat shape silently
+    reports a split run's job id, instance and runner compatibility as
+    ``None`` -- the provenance a record exists to carry, and the skew check
+    that protects it. Both shapes normalise here.
+    """
+    if not isinstance(remote, dict):
+        return []
+    fleet = remote.get("fleet")
+    if isinstance(fleet, list):
+        return [entry for entry in fleet if isinstance(entry, dict)]
+    return [remote] if remote else []
+
+
+def _remote_provider(remote) -> str | None:
+    """The provider behind a report's ``environment.remote``, if it named one."""
+    return next((b.get("provider") for b in fleet_blocks(remote) if b.get("provider")), None)
 
 
 def _fleet_drifts_one(report: dict, pins: dict) -> list:
@@ -918,15 +1499,24 @@ def _fleet_drifts_one(report: dict, pins: dict) -> list:
     return toolchain_mod.check(pdk_version, ngspice_banner, sys.version.split()[0], pins=pins)
 
 
-def ngspice_label(reports) -> str:
+def ngspice_label(reports, identity=None, *, engine_version: str | None = None) -> str:
+    """The record's engine label: the identity of the member that stated one.
+
+    ``reports`` is one report or a per-supply set's outcomes. The version and
+    the runner come from :func:`_identity_report`, narrowed by ``identity`` to
+    the members whose points are banked -- the subset the pin check covers
+    (issue #760). Every reported job id is still listed, including an
+    interrupted member's, so the record names every job the set touched.
+    """
     reports = _reports(reports)
-    first = reports[0] if reports else {}
+    first = _identity_report(reports, identity)
     env = first.get("environment") or {}
-    remote = env.get("remote") or {}
-    version = env.get("engine_version") or "unknown"
-    where = remote.get("provider") or "klt sim"
+    version = engine_version or env.get("engine_version") or "unknown"
+    where = _remote_provider(env.get("remote")) or "klt sim"
     jobs = [
-        ((r.get("environment") or {}).get("remote") or {}).get("job_id") for r in reports
+        block.get("job_id")
+        for r in reports
+        for block in fleet_blocks((r.get("environment") or {}).get("remote"))
     ]
     jobs = [j for j in jobs if j]
     label = "job" if len(jobs) == 1 else "jobs"
@@ -956,20 +1546,21 @@ def apply_runner_caveats(
     caveats: list[str] = []
     skewed = None
     for report in _reports(reports):
-        remote = (report.get("environment") or {}).get("remote") or {}
-        compat = remote.get("runner_compatibility")
-        if compat in (None, "match"):
-            continue
-        skewed = remote
-        caveat = (
-            f"runner/client klt skew: runner {remote.get('runner_klt_version')} vs client "
-            f"{remote.get('client_klt_version')} ({compat}); request options newer than the "
-            "runner (options.ngspice_init -> set numdgt=10 print precision) may have been "
-            "silently ignored, so measured values may carry ngspice's default print precision "
-            "rather than the 10 digits the local runner prints"
-        )
-        if caveat not in caveats:
-            caveats.append(caveat)
+        for remote in fleet_blocks((report.get("environment") or {}).get("remote")):
+            compat = remote.get("runner_compatibility")
+            if compat in (None, "match"):
+                continue
+            skewed = remote
+            caveat = (
+                f"runner/client klt skew: runner {remote.get('runner_klt_version')} vs "
+                f"client {remote.get('client_klt_version')} ({compat}); request options "
+                "newer than the runner (options.ngspice_init -> set numdgt=10 print "
+                "precision) may have been silently ignored, so measured values may carry "
+                "ngspice's default print precision rather than the 10 digits the local "
+                "runner prints"
+            )
+            if caveat not in caveats:
+                caveats.append(caveat)
     if not caveats:
         return
     remote = skewed
@@ -982,3 +1573,419 @@ def apply_runner_caveats(
             "older runner silently ignores; the results were NOT recorded. Use a "
             "client matching the runner (--klt-cmd) with --runner-version-check enforce."
         )
+
+
+# --------------------------------------------------------------------------
+# Deck transport: the composed decks themselves, through `klt sim` `decks[]`
+# --------------------------------------------------------------------------
+
+#: Request-relative names for the files staged beside a transported deck:
+#: the PDK's model files under ``pdk/`` and the testbench fragment as
+#: ``tb.spice``. A deck that leaves this host carries none of its paths.
+DECK_PDK_DIR = "pdk"
+DECK_NETLIST_NAME = "tb.spice"
+DECK_REQUEST_NAME = "decks.json"
+
+#: A file a model file references: an ``.include`` / ``.inc`` target, or the
+#: file of a ``.lib <file> <section>`` line. A one-token ``.lib <name>``
+#: opens a section and names no file; a ``*`` comment line is not a card.
+_FILE_REF_RE = re.compile(
+    r"(?im)^[ \t]*\.(?:include|inc)[ \t]+[\"']?([^\"'\s;]+)"
+    r"|^[ \t]*\.lib[ \t]+[\"']?([^\"'\s;]+)[\"']?[ \t]+\S"
+)
+
+
+def _sha256_raw(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def model_closure(pdk: Pdk) -> list[tuple[str, Path]]:
+    """Every model file a composed deck reaches, as ``(staged name, file)``.
+
+    ``pdk.design_include``, ``pdk.model_lib`` and, transitively, every file
+    they reference -- read the way the deck reads them, a relative target
+    resolving against the directory of the file that names it. A target
+    that leaves the PDK's model directory or resolves to no file is refused:
+    on this host ngspice would quietly find it somewhere else, but a deck
+    shipped without it fails on the worker.
+
+    Following the references rather than listing names is what keeps a PDK
+    pin bump from silently shipping a stale set.
+    """
+    root = pdk.ngspice_dir.resolve()
+    staged: list[tuple[str, Path]] = []
+    seen: set[Path] = set()
+    pending = [pdk.design_include.resolve(), pdk.model_lib.resolve()]
+    while pending:
+        path = pending.pop(0)
+        if path in seen:
+            continue
+        if root not in path.parents:
+            raise BatchError(
+                f"model file {path} is outside the PDK model directory {root}; "
+                "a transported deck cannot stage it"
+            )
+        if not path.is_file():
+            raise BatchError(f"model file {path} does not exist; a composed deck references it")
+        seen.add(path)
+        staged.append((f"{DECK_PDK_DIR}/{path.relative_to(root).as_posix()}", path))
+        for target in _FILE_REF_RE.findall(path.read_text(errors="replace")):
+            pending.append((path.parent / (target[0] or target[1])).resolve())
+    return staged
+
+
+@dataclass(frozen=True)
+class DeckRequest:
+    """The grid as one ``klt sim`` deck-list request."""
+
+    request: dict
+    #: corner-id -> the deck text ``ngspice -b`` reads for that point
+    decks: dict[str, str]
+    #: request-relative staged name -> the local file whose bytes it carries
+    staged: dict[str, Path]
+    request_sha256: str
+
+    def deck_sha256(self, corner_id: str) -> str:
+        return _sha256(self.decks[corner_id])
+
+
+def build_deck_request(
+    tb: Testbench,
+    pdk: Pdk,
+    points: list[PvtPoint],
+    timeout_s: int,
+    num_threads: int = 0,
+    save_measured: bool = False,
+    batch: dict | None = None,
+) -> DeckRequest:
+    """One deck per PVT point: the local runner's own deck, run verbatim.
+
+    Nothing about the measurement is re-expressed. ``runner.compose_deck``
+    renders each point exactly as it would for ``ngspice -b`` here; only the
+    spelling of its three file references changes, to the files staged beside
+    it (:class:`runner.DeckRefs`). The PDK model files are staged from the
+    launcher's install, whose ``SOURCES`` revision the pin check has already
+    verified, so the worker executes those bytes and not whatever PDK its
+    image carries.
+    """
+    staged: dict[str, Path] = {DECK_NETLIST_NAME: tb.netlist}
+    staged.update(model_closure(pdk))
+    relative = lambda path: f"{DECK_PDK_DIR}/{path.relative_to(pdk.ngspice_dir).as_posix()}"  # noqa: E731
+    refs = runner.DeckRefs(
+        design_include=relative(pdk.design_include),
+        model_lib=relative(Path(pdk.model_lib)),
+        netlist=DECK_NETLIST_NAME,
+    )
+    inputs = [{"path": name, "name": name} for name in staged]
+    decks = {
+        point.corner_id: runner.compose_deck(
+            tb, pdk, point, num_threads=num_threads,
+            save_measured_only=save_measured, refs=refs,
+        )
+        for point in points
+    }
+    request: dict = {
+        "engine": "ngspice",
+        # Selects the fleet image only: the model files it runs are the
+        # staged ones, not the image's.
+        "models": {"pdk": pdk.variant},
+        "decks": [
+            {"id": point.corner_id, "deck": f"{point.corner_id}.spice",
+             "inputs": [dict(entry) for entry in inputs], "timeout_s": timeout_s}
+            for point in points
+        ],
+        "options": {"timeout_s": timeout_s},
+    }
+    if batch:
+        request["batch"] = dict(batch)
+    return DeckRequest(request, decks, staged, _sha256(request_text(request)))
+
+
+def write_deck_request(build: DeckRequest, directory: Path) -> Path:
+    """Lay the request down: the decks, the files they read, the request."""
+    directory.mkdir(parents=True, exist_ok=True)
+    for corner_id, deck in build.decks.items():
+        (directory / f"{corner_id}.spice").write_text(deck)
+    for name, source in build.staged.items():
+        target = directory / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, target)
+    path = directory / DECK_REQUEST_NAME
+    path.write_text(request_text(build.request))
+    return path
+
+
+def submit_decks(
+    request_path: Path, outdir: Path, requested_backend: str, klt_cmd: str = KLT
+) -> dict:
+    """Run ``klt sim`` on a deck-list request; return its report.
+
+    Like :func:`submit`, gated on the payload: klt's exit is ``4`` whenever a
+    unit errored or timed out, and the report still describes every unit.
+    Anything that is not a deck report -- a rejected request, a submit that
+    failed -- raises :class:`BatchError` with klt's own message. No local
+    fallback.
+    """
+    proc, report = _run_klt_sim(request_path, outdir, requested_backend, klt_cmd)
+    if not isinstance(report, dict) or report.get("mode") != "decks" or "units" not in report:
+        message = (proc.stderr or proc.stdout or "").strip()
+        raise BatchError(
+            f"`klt sim` returned no deck report (exit {proc.returncode}); "
+            f"nothing was simulated locally. klt said:\n{message[-4000:]}"
+        )
+    return report
+
+
+@dataclass(frozen=True)
+class UnitCheck:
+    """What came back for one transported deck, checked against what was sent.
+
+    ``deck_sha256_match`` is ``None`` when the unit's engine streams did not
+    come back, so there is nothing to score whatever the report says.
+    ``worker_key_present`` records whether the worker key was readable. ``worker_error`` is
+    ``None`` only if that key confirms the composed deck and every staged file.
+    """
+
+    transcript: bool
+    deck_sha256_match: bool | None
+    worker_key_present: bool
+    worker_error: str | None
+
+
+def _unit_transcript(outdir: Path, unit: dict) -> str | None:
+    """stdout + newline + stderr, as :func:`runner.run_point` sees them.
+
+    ``None`` when either stream is missing: klt captures each as a separate
+    binary file, and a point without its transcript cannot be scanned for an
+    aborted analysis, so it is never scored on the strength of its values.
+    """
+    parts = []
+    for key in ("stdout", "stderr"):
+        relative = unit.get(key)
+        path = outdir / relative if relative else None
+        if path is None or not path.is_file():
+            return None
+        parts.append(path.read_text(errors="replace"))
+    return f"{parts[0]}\n{parts[1]}"
+
+
+def _worker_record(outdir: Path, unit: dict) -> dict | None:
+    """The worker's own record of what it staged and ran, or ``None``."""
+    path = outdir / str(unit.get("id")) / "unit.json"
+    try:
+        data = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return None
+    key = data.get("key") if isinstance(data, dict) else None
+    return key if isinstance(key, dict) else None
+
+
+def _worker_record_error(key: dict | None, deck_sha256: str, staged: dict[str, str]) -> str | None:
+    if key is None:
+        return "the worker's unit.json is missing, unreadable, or has no usable key"
+    if key.get("deck_sha256") != deck_sha256:
+        return (f"the worker's unit.json reports deck_sha256 {key.get('deck_sha256')!r} "
+                f"for a composed deck with sha256 {deck_sha256}")
+    inputs = key.get("inputs", {})
+    includes = key.get("includes", {})
+    if not isinstance(inputs, dict) or not isinstance(includes, dict):
+        return "the worker's unit.json has malformed inputs or includes"
+    wrong = []
+    for name, digest in staged.items():
+        hashes = [files[name] for files in (inputs, includes) if name in files]
+        if not hashes or any(reported != digest for reported in hashes):
+            wrong.append(name)
+    if wrong:
+        return "the worker's unit.json does not confirm the staged bytes for " + ", ".join(sorted(wrong))
+    return None
+
+
+def check_units(build: DeckRequest, report: dict, outdir: Path) -> dict[str, UnitCheck]:
+    """One :class:`UnitCheck` per deck klt reported, keyed by corner-id."""
+    staged = {name: _sha256_raw(path.read_bytes()) for name, path in build.staged.items()}
+    checks: dict[str, UnitCheck] = {}
+    for unit in report.get("units") or []:
+        if not isinstance(unit, dict) or unit.get("id") not in build.decks:
+            continue
+        transcript = _unit_transcript(outdir, unit) is not None
+        record = _worker_record(outdir, unit) if transcript else None
+        deck_sha256 = build.deck_sha256(unit["id"])
+        checks[unit["id"]] = UnitCheck(
+            transcript=transcript,
+            deck_sha256_match=unit.get("deck_sha256") == deck_sha256 if transcript else None,
+            worker_key_present=record is not None,
+            worker_error=_worker_record_error(record, deck_sha256, staged),
+        )
+    return checks
+
+
+def _diagnostic_text(diags) -> str:
+    """``code: message`` of a unit's first error diagnostic, or ``""``."""
+    for diag in diags or []:
+        if isinstance(diag, dict) and (diag.get("severity") == "error" or diag.get("code")):
+            text = ": ".join(str(p) for p in (diag.get("code"), diag.get("message")) if p)
+            if text:
+                return text
+    return ""
+
+
+def deck_results(
+    tb: Testbench,
+    points: list[PvtPoint],
+    build: DeckRequest,
+    report: dict,
+    outdir: Path,
+    log_dir: Path,
+    timeout_s: int,
+) -> list[PointResult]:
+    """One :class:`PointResult` per grid point, in grid order.
+
+    The grid was not graded by klt -- deck transport runs each deck and
+    returns its streams -- so every point is scored here by the same
+    :func:`runner.score_output` the local runner uses, after the evidence
+    that the right deck ran has been checked: a unit that is absent from the
+    report, timed out, came back without its streams, ran a deck whose
+    sha256 is not the composed one, or whose worker record does not confirm
+    the staged bytes is an ``error`` point, never ``ok``.
+    """
+    log_dir.mkdir(parents=True, exist_ok=True)
+    units = {
+        unit.get("id"): unit
+        for unit in report.get("units") or []
+        if isinstance(unit, dict)
+    }
+    checks = check_units(build, report, outdir)
+    results: list[PointResult] = []
+    for point in points:
+        corner_id = point.corner_id
+        deck_name = f"{corner_id}.spice"
+        log_name = f"{corner_id}.log"
+        log_path = log_dir / log_name
+        unit = units.get(corner_id)
+        if unit is None:
+            log_path.write_text("NO RESULT: klt sim's deck report contains no unit for this point\n")
+            results.append(PointResult(
+                point=point, status="error", deck=deck_name, log=log_name,
+                message="klt sim returned no result for this point",
+            ))
+            continue
+        seconds = float(unit.get("duration_s") or 0.0)
+        message = _diagnostic_text(unit.get("diagnostics")) or _diagnostic_text(report.get("diagnostics"))
+        transcript = _unit_transcript(outdir, unit)
+
+        if unit.get("timed_out") or unit.get("status") == "timeout":
+            results.append(runner.timeout_result(
+                point, timeout_s, seconds, deck_name, log_name, log_path, transcript,
+                missing_reason="the runner returns no streams for a timed-out unit",
+            ))
+            continue
+        if transcript is None:
+            log_path.write_text(
+                f"NO TRANSCRIPT: {message or 'klt sim returned no engine streams for this unit'}\n"
+            )
+            results.append(PointResult(
+                point=point, status="error", seconds=seconds, deck=deck_name, log=log_name,
+                message="no transcript: klt sim returned no engine streams for this unit"
+                        + (f"; {message}" if message else ""),
+            ))
+            continue
+        # From here the streams exist: keep them whatever the checks below say.
+        log_path.write_text(transcript)
+        check = checks.get(corner_id)
+        if check is None or not check.deck_sha256_match:
+            results.append(PointResult(
+                point=point, status="error", seconds=seconds, deck=deck_name, log=log_name,
+                message=(
+                    f"the runner executed deck sha256 {unit.get('deck_sha256')}, not the deck "
+                    f"the harness composed ({build.deck_sha256(corner_id)})"
+                ),
+            ))
+            continue
+        if check.worker_error:
+            results.append(PointResult(
+                point=point, status="error", seconds=seconds, deck=deck_name, log=log_name,
+                message=check.worker_error,
+            ))
+            continue
+        if unit.get("exit_code") is None:
+            results.append(PointResult(
+                point=point, status="error", seconds=seconds, deck=deck_name, log=log_name,
+                message=message or "the engine never launched for this unit",
+            ))
+            continue
+        results.append(runner.score_output(
+            tb, point, transcript, unit.get("exit_code"), seconds, deck_name, log_name, log_path,
+        ))
+    return results
+
+
+def _deck_engine_versions(report: dict, results: list[PointResult] | None) -> dict:
+    """Engine identity per scored corner, falling back to the report for an unscored run."""
+    versions = {
+        unit["id"]: unit.get("engine_version")
+        for unit in report.get("units") or [] if isinstance(unit, dict) and unit.get("id")
+    }
+    if results is not None:
+        versions = {
+            result.point.corner_id: versions.get(result.point.corner_id)
+            for result in results if result.status in ("ok", "failed")
+        }
+    return versions or {"deck report": (report.get("environment") or {}).get("engine_version")}
+
+
+def deck_execution_summary(
+    build: DeckRequest, report: dict, outdir: Path, pdk: Pdk, requested_backend: str,
+    results: list[PointResult] | None = None,
+) -> dict:
+    """What ran the points -- the ``environment.execution`` block, deck transport.
+
+    A deck report states no PDK, so the block names the PDK whose files were
+    staged (the launcher's, already pin-checked) and their sha256, next to
+    the fleet job and the engine versions of its scored units.
+    """
+    env = report.get("environment") or {}
+    remote = env.get("remote")
+    checks = check_units(build, report, outdir)
+    versions = _deck_engine_versions(report, results)
+    return {
+        "transport": "decks",
+        "backend": _remote_provider(remote) or requested_backend or "klt-default",
+        "requested_backend": requested_backend or "(KLT_SIM_BACKEND)",
+        "submission": "klt sim deck-list request, one deck per PVT point",
+        "klt_status": str(report.get("status")),
+        "klt_version": env.get("klt_version"),
+        "engine": env.get("engine"),
+        "engine_version": ", ".join(sorted({str(version or "unknown") for version in versions.values()})),
+        "pdk": {
+            "name": pdk.variant,
+            "version": f"open_pdks {pdk.version}",
+            "source": pdk.discovery,
+        },
+        "staged_models": [
+            {"name": name, "sha256": _sha256_raw(path.read_bytes())}
+            for name, path in build.staged.items()
+        ],
+        "request_sha256": build.request_sha256,
+        "remote": remote,
+        "units": {
+            "decks": len(build.decks),
+            "reported": len(checks),
+            "with_transcript": sum(1 for c in checks.values() if c.transcript),
+            "deck_sha256_match": sum(1 for c in checks.values() if c.deck_sha256_match),
+            "worker_record": sum(c.worker_key_present for c in checks.values()),
+            "worker_record_match": sum(c.worker_error is None for c in checks.values()),
+        },
+    }
+
+
+def deck_toolchain_drifts(
+    report: dict, pins: dict, results: list[PointResult] | None = None,
+) -> list[toolchain_mod.Drift]:
+    """Check each scored corner's engine. klt's report banner describes only one unit."""
+    engine_pin = {"ngspice_min_major": pins.get("ngspice_min_major")}
+    drifts = []
+    for source, version in _deck_engine_versions(report, results).items():
+        banner = f"ngspice-{version}" if version else ""
+        for drift in toolchain_mod.check("", banner, "", pins=engine_pin):
+            drifts.append(replace(drift, detail=f"{source}: {drift.detail}"))
+    return drifts

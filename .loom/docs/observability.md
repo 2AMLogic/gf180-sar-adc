@@ -1,6 +1,6 @@
 # Fleet Observability: end-to-end reference
 
-> Epic [#4702](https://github.com/rjwalters/loom/issues/4702), Phase 4
+> Epic [#4702](https://github.com/2AMLogic/loom/issues/4702), Phase 4
 > (#4860). This is the single entry point tying the whole pipeline together —
 > **daemon config → wire schema → exporter → Cloudflare backend → dashboard
 > views** — matching the map-plus-links pattern `daemon-reference.md` and
@@ -14,16 +14,16 @@
 - [The pipeline, in one picture](#the-pipeline-in-one-picture)
 - [1. Enable telemetry on a daemon](#1-enable-telemetry-on-a-daemon)
 - [2. What gets sent: the wire schema](#2-what-gets-sent-the-wire-schema)
-- [3. Exporters: HTTPS (default) or OTLP (opt-in)](#3-exporters-https-default-or-otlp-opt-in)
+- [3. Exporters: OTLP](#3-exporters-otlp)
 - [3b. Confirming telemetry is actually flowing](#3b-confirming-telemetry-is-actually-flowing)
 - [3b-2. Every daemon must export OTLP: `otlp_export` (Issue #11353)](#3b-2-every-daemon-must-export-otlp-otlp_export-issue-11353)
 - [3c. Operational signals from daemon loops (Issue #8860)](#3c-operational-signals-from-daemon-loops-issue-8860)
 - [3d. Agent telemetry relay (Issue #10964)](#3d-agent-telemetry-relay-issue-10964)
 - [3e. Alerts as `alert.transition` telemetry (Issues #11295, #12806)](#3e-alerts-as-alerttransition-telemetry-issues-11295-12806)
+- [3f. Telemetry kind inventory (Issue #12117)](#3f-telemetry-kind-inventory-issue-12117)
 - [4. The backend: deploy your own Cloudflare Worker](#4-the-backend-deploy-your-own-cloudflare-worker)
 - [5. Authenticated vs. public: two views, one redaction policy](#5-authenticated-vs-public-two-views-one-redaction-policy)
 - [5b. Doc-maintenance throughput (Guide, local-only, issue #6136)](#5b-doc-maintenance-throughput-guide-local-only-issue-6136)
-- [5c. Merge-admission-recheck outcomes (merge-pr.sh, local-only, issue #6978)](#5c-merge-admission-recheck-outcomes-merge-prsh-local-only-issue-6978)
 - [5d. Non-daemon emitters onto the same backend (2am elastic compute, Issue #8304)](#5d-non-daemon-emitters-onto-the-same-backend-2am-elastic-compute-issue-8304)
 - [6. The operator reference instance](#6-the-operator-reference-instance)
 - [Map of every detail doc](#map-of-every-detail-doc)
@@ -39,23 +39,19 @@ loom-daemon (per host)
   durable disk-backed queue (survives sink outage / sleep)
         │  drains via a jittered-retry loop
         ▼
-  exporter: HttpsExporter (default) or OtlpExporter (opt-in, #4858)
+  exporter: OtlpExporter (OTLP/HTTP, the only exporter since #12813)
         │
         ▼
-Cloudflare Worker backend (deploy-your-own, or an operator-run reference instance)
-  D1 (durable history) + Durable Object (live "what's running now")
-        │
-        ├── /api/*     authenticated, full detail   (Cloudflare Access)
-        └── /public/*  unauthenticated, redacted     (always reachable)
-        │
-        ▼
-Dashboard UI (served by the same Worker) — authenticated + public views
+OpenTelemetry backend you run (SigNoz, a Collector, Grafana, Honeycomb, …)
 ```
 
 Nothing here is mandatory: with no `observability` block (or `enabled:
 false`), the daemon does none of the above — no subscription, no queue file,
 no HTTP client, zero extra syscalls. Loom never phones home; every hop in
 this pipeline is infrastructure **you** deploy and point your own daemons at.
+The daemon never talks to a dashboard: the native JSON-over-HTTPS `/ingest`
+exporter was removed in #12813, and a dashboard reads what the daemon exports
+from the OTLP backend like any other consumer.
 
 ## 1. Enable telemetry on a daemon
 
@@ -66,7 +62,8 @@ Add the `observability` block to that host's `.loom/config.json` — **except**
 {
   "observability": {
     "enabled": true,
-    "endpoint": "https://<your-worker>.workers.dev/ingest",
+    "endpoint": "https://<your-otlp-collector>",
+    "exporter": "otlp",
     "batchSize": 50,
     "flushIntervalSecs": 30,
     "queueCapacity": 2000
@@ -85,11 +82,30 @@ Precedence is **env > config > default**, the same rule every other
 | `endpoint` | `LOOM_OBSERVABILITY_ENDPOINT` | unset (disables export) |
 | `ingestKeyFile` | `LOOM_OBSERVABILITY_INGEST_KEY_FILE` | `$HOME/.loom/observability/ingest.key` |
 | `batchSize` | `LOOM_OBSERVABILITY_BATCH_SIZE` | 50 |
+| `maxBatchBytes` | `LOOM_OBSERVABILITY_MAX_BATCH_BYTES` | 4,194,304 bytes (4 MiB) |
 | `flushIntervalSecs` | `LOOM_OBSERVABILITY_FLUSH_INTERVAL_SECS` | 30 |
 | `queueCapacity` | `LOOM_OBSERVABILITY_QUEUE_CAPACITY` | 2000 |
-| `exporter` | `LOOM_OBSERVABILITY_EXPORTER` | `"https"` (or `"otlp"`, §3) |
-| `exporters` | — (config only) | unset ⇒ `exporter` / `"https"` (§3); an `otlp` entry may carry `headers_file` (§3) |
+| `exporter` | `LOOM_OBSERVABILITY_EXPORTER` | unset ⇒ no exporter; `"otlp"` (§3). The retired `"https"` is skipped with a warning (#12813) |
+| `exporters` | — (config only) | unset ⇒ `exporter` (§3); an `otlp` entry may carry `headers_file` (§3) |
 | `claudeCodeTelemetry` | `LOOM_CLAUDE_CODE_TELEMETRY_*` | off — a nested, separately-resolved block (#9215) |
+
+`batchSize` limits the number of queued envelopes considered per flush.
+`maxBatchBytes` limits the **encoded OTLP JSON body** of each HTTP request,
+including its resource and scope wrappers. The first valid positive integer
+wins in this order: `LOOM_OBSERVABILITY_MAX_BATCH_BYTES`, the selected
+`observability.exporters[].maxBatchBytes` object field, the shared
+`observability.maxBatchBytes` field, then 4 MiB. A singular exporter or a
+string entry uses the shared field. For a receiver that caps requests at
+one MiB, set `"maxBatchBytes": 1048576` next to `batchSize` or on its exporter
+object.
+
+The queued exporter splits requests over the configured limit and requests
+explicitly refused for size (HTTP 413 or an explicit HTTP 400 size message).
+It processes the resulting groups in order. An irreducible oversized
+envelope records `request_too_large` in the durable loss ledger. Ordinary
+HTTP 400 responses keep their existing `status_400` behavior. This byte
+setting applies to the queued exporter. Raw worker relay forwarding keeps
+its own request policy.
 
 `claudeCodeTelemetry` is the one sub-block that configures **someone else's**
 exporter: the OTel environment a spawned worker's own Claude Code session needs
@@ -99,8 +115,8 @@ is [tracing](tracing.md) → "Worker-native sub-spans".
 
 **`endpoint` resolution order is env > `.loom-local/local.json` > the committed
 `.loom/config.json`** (`config_resolver.rs`/`config-resolver.sh`), so — like
-`ingestKeyFile` below — the committed file must never carry a live ingest
-endpoint; ship only a placeholder (e.g. `https://dashboard.example.com/ingest`)
+`ingestKeyFile` below — the committed file must never carry a live
+endpoint; ship only a placeholder (e.g. `https://collector.example.com`)
 there and deliver each operator's real endpoint through
 `LOOM_OBSERVABILITY_ENDPOINT` or the gitignored local-config tier (#6650) —
 **not** the private-defaults tier (`LOOM_CONFIG_DEFAULTS_FILE`, else
@@ -116,15 +132,17 @@ committed block must **also** carry `enabled: false` so the placeholder is
 inert; exporting hosts opt in with `LOOM_OBSERVABILITY_ENABLED=true` +
 `LOOM_OBSERVABILITY_ENDPOINT` (or both keys in `.loom-local/local.json`).
 
-The ingest key is **never inline in config** — `ingestKeyFile` is a path the
-daemon reads once at startup and holds only in memory, sent solely as an
-`Authorization: Bearer` header. A misconfigured block (missing *or*
+The bearer credential is **never inline in config** — `ingestKeyFile` (the
+name predates the OTLP-only pipeline; it is the OTLP sink's bearer token file)
+is a path the daemon reads once at startup and holds only in memory, sent
+solely as an `Authorization: Bearer` header. An `otlp` entry with its own
+`headers_file` needs no `ingestKeyFile` at all (§3). A misconfigured block (missing *or*
 placeholder endpoint, unreadable key file) degrades to off; it does not crash
 the daemon. Source of
 truth: `loom-daemon/src/observability/mod.rs`'s module doc (config
 resolution, FLAGS-OFF posture, read-only invariant) and its `collector.rs` /
 `queue.rs` / `exporter.rs` / `sender.rs` siblings (collector, durable queue,
-exporter trait + HTTPS implementation, retry-drain loop).
+exporter trait, retry-drain loop).
 
 **`ingestKeyFile` must never be committed to the shared `.loom/config.json`**
 — unlike every other `observability.*` key above, it is host-specific by
@@ -159,24 +177,27 @@ field-by-field reference, the `visibility` anti-leak contract, and the local
 exporter is configured**):
 [`.loom/docs/telemetry-schema.md`](telemetry-schema.md).
 
-## 3. Exporters: HTTPS (default) or OTLP (opt-in)
+## 3. Exporters: OTLP
 
-The default exporter is `HttpsExporter` — JSON-over-HTTPS `POST /ingest`,
-batched (`batchSize`), retried with jitter, backed by the durable disk queue
-so a sink outage or a sleeping host never silently drops data up to
-`queueCapacity`. The `Exporter` trait (`exporter.rs`) and the drain loop
-(`sender.rs`) are both deliberately generic, so a second sink is a drop-in
-addition rather than a rewrite: `OtlpExporter` (epic Phase 4, issue
-[#4858](https://github.com/rjwalters/loom/issues/4858)) translates the same
+OTLP is the only exporter (#12813 removed the native JSON-over-HTTPS `POST
+/ingest` one). `OtlpExporter` (epic Phase 4, issue
+[#4858](https://github.com/2AMLogic/loom/issues/4858)) translates
 `TelemetryEnvelope` batches into OTLP logs (`/v1/logs`) and metrics
-(`/v1/metrics`) requests for operators with an existing OpenTelemetry stack
-(a self-hosted collector, Grafana, Honeycomb, …), reusing `sender.rs`'s
-durable queue and drain/retry loop.
+(`/v1/metrics`) requests, batched (`batchSize`), retried with jitter, and
+backed by the durable disk queue so a sink outage or a sleeping host never
+silently drops data up to `queueCapacity`. The `Exporter` trait
+(`exporter.rs`) and the drain loop (`sender.rs`) stay generic.
 
-Select it with `observability.exporter = "otlp"`
-(`LOOM_OBSERVABILITY_EXPORTER` env override; **env > config > default**,
-default `"https"`). Published artifacts include OTLP; local default Cargo builds
-still omit the optional feature. Export remains disabled until explicitly enabled.
+Select it with `observability.exporter = "otlp"` or an `observability.exporters`
+entry (`LOOM_OBSERVABILITY_EXPORTER` env override; **env > config**). **There is
+no default exporter**: an `enabled: true` config that names none reports
+`MISCONFIGURED — no exporter configured` in `loom-daemon status` instead of
+exporting anywhere. A config that still names `"https"` (the old default) logs
+one warning, skips the entry, and starts cleanly; its `endpoint` /
+`ingestKeyFile` keys are ignored unless an `otlp` entry uses them (the
+phase-2 shim, `retired_captain_config.rs`, still warns once about a dashboard
+`/ingest` endpoint). Published artifacts include OTLP; export remains disabled
+until explicitly enabled.
 See [execution traces](tracing.md) for persisted trace identity, correlated logs,
 completed-span export, and bounded shutdown.
 
@@ -192,7 +213,7 @@ host-shape attributes in the next table:
 | `host.name` | the envelope's `host_id` (#10977) |
 | `service.version` | the reporting daemon's version (a `host.health` record's `daemon_version`, else the exporting build's) |
 | `loom.daemon.revision` | the exporting build's full git SHA (`unknown` for a tarball build) — the same value every span carries (#11197) |
-| `loom.fleet.config_sha` | the fleet-gitops commit whose rendered config tiers are **on disk on this host right now**: a 40-hex SHA, `unknown` (a fleet host where no applied commit is established yet, e.g. during a startup-pass timeout), or `none` (no fleet store, `fleet.repo` unset). Never empty, never omitted (#11197) |
+| `loom.fleet.config_sha` | the fleet state store commit whose rendered config tiers are **on disk on this host right now**: a 40-hex SHA, `unknown` (a fleet host where no applied commit is established yet, e.g. during a startup-pass timeout), or `none` (no fleet store, `fleet.repo` unset). Never empty, never omitted (#11197) |
 
 **Host shape (#12874).** The emitting host's static shape, so a sweep or phase
 span resolves to its host's size with no join against the
@@ -212,9 +233,8 @@ then `meta-data/instance-type` and `meta-data/placement/region`) spawned at
 telemetry startup on Linux. It bypasses any `HTTP(S)_PROXY`, has a 1 s total
 budget, never retries and is never awaited — so startup is not delayed, and
 batches exported before it lands (or on a host where IMDS is unreachable)
-simply lack `host.type`/`cloud.*`. `eta.stage_outcome` records carry the
-*observing* host's shape, not the executing host's; join through the
-executing `host.id` on `sweep.*` records for that.
+simply lack `host.type`/`cloud.*`. Records carry the *observing* host's shape, not the executing
+host's; join through the executing `host.id` on `sweep.*` records for that.
 
 **Host load on sweep/phase spans (#12884).** `loom.sweep` and every
 `loom.phase` span carry the `lifecycle::host_attributes()` sample, including
@@ -264,29 +284,26 @@ process's exporter coming up.
 
 ### Multi-exporter fan-out (#8756)
 
-`observability.exporters` accepts a **list**, delivering the same envelopes to
-N sinks simultaneously — e.g. the native Cloudflare dashboard *and* an
-OTLP-fed collector:
+`observability.exporters` accepts a **list** of per-kind entries, each a bare
+kind string (`"otlp"`) using the shared `observability.endpoint`, or an object
+`{"kind": "otlp", "endpoint": …}` carrying its own endpoint override:
 
 ```json
 {
   "observability": {
     "enabled": true,
-    "endpoint": "https://dashboard.example.com/ingest",
-    "exporters": ["https", { "kind": "otlp", "endpoint": "http://collector.internal:4318" }]
+    "exporters": [{ "kind": "otlp", "endpoint": "http://collector.internal:4318" }]
   }
 }
 ```
 
-Each entry is either a bare kind string (`"https"`, `"otlp"`) — using the
-shared `observability.endpoint` — or an object `{"kind": …, "endpoint": …}`
-carrying its own endpoint override (required when the two sinks live at
-different URLs, as in the example above). Each configured exporter gets its
+Entries are deduplicated by kind, and `otlp` is the only kind since #12813, so
+the list holds at most one sink today; the per-kind machinery stays for a future
+second transport. Each configured exporter gets its
 **own** durable queue file (`observability-queue.<name>.jsonl` under
 `.loom/logs/`), its own sender task with an independent retry/backoff loop,
 and its own status entry — `loom-daemon status --json`'s
-`observability_exports` map keys `https` / `otlp` independently, so one
-sink's outage (and its queue backlog) never affects the other's delivery.
+`observability_exports` map is keyed by exporter name (`otlp`).
 
 Back-compat and upgrade rules:
 
@@ -299,7 +316,7 @@ Back-compat and upgrade rules:
   (renamed) into the **first** configured exporter's per-name file, exactly
   once — no records are stranded by the upgrade.
 - Entries dedupe by kind (first wins; queues and status are keyed by kind
-  name, so `"https"` can appear once). An unrecognized kind is logged and
+  name, so `"otlp"` can appear once). An unrecognized kind is logged and
   skipped, never a hard error.
 - A policy failure on one entry (bad endpoint, placeholder host, refused
   `headers_file`, or a missing/unreadable ingest key when this entry needs
@@ -377,8 +394,7 @@ like any other per-entry policy failure, and other exporters keep running:
   without it (which may use plain `http` to a collector on a private
   network, as in the fan-out example above) and applies only when
   `headers_file` is set.
-- **`headers_file` on a non-`otlp` entry**, or a value that is not a
-  non-empty string. The native HTTPS exporter does not take extra headers.
+- **A `headers_file` value that is not a non-empty string.**
 
 Header **values never leave the request**: they are not written to any log
 line, error, `loom-daemon status` field or exported record, and the type that
@@ -441,24 +457,13 @@ See [OTLP transport and artifact verification](otlp-transport.md) for response
 classification, per-signal counters, retry/drop policy and the real Collector
 canary. Mapping details remain in `observability/otlp/mapping.rs`.
 
-**The HTTPS exporter verifies its own identity** (issue #4830). Each `/ingest`
-success response echoes the `host_id` the presented key is bound to; the
-exporter compares that against the identity this daemon resolved for itself
-(`$LOOM_HOST_ID` > `$HOSTNAME` > `hostname`). On a disagreement — the wrong
-host's key file installed on a machine, which silently mislabeled a whole
-night of telemetry on 2026-07-31 — it logs a WARN **once per daemon lifetime**
-and `loom-daemon health` reports an `observability DEGRADED` section (exit
-`1`). Nothing else changes: the batch is still acked, and the key's binding
-stays authoritative on the backend. Fix by installing the right key or setting
-`$LOOM_HOST_ID` to match, then restarting the daemon.
-
-This check is specific to the native ingest protocol, which is what defines
-the echo. OTLP/HTTP has no equivalent — a success response carries only
-`partial_success`, and a generic OTLP sink has no notion of a per-host key
-binding to disagree with — so under `exporter = "otlp"` no mismatch is ever
-published and the `observability` health section stays silent. Choosing OTLP
-therefore trades this particular misconfiguration guardrail away; keep the
-default `"https"` sink if you want it.
+**Host-identity echo (retired, #12813).** Until #12813 the native `/ingest`
+exporter compared the `host_id` its success response echoed against this
+daemon's own and reported a mismatch (`host_id_mismatch`, an `observability
+DEGRADED` health section). OTLP/HTTP has no such echo, and the exporter that
+had it is gone, so no current daemon publishes that state or the
+`observability_host_id_mismatch` status field; an older daemon's
+`host_id_mismatch` state reads as `unrecognized` to a current client.
 
 ## 3b. Confirming telemetry is actually flowing
 
@@ -477,7 +482,7 @@ warning.
 how far that answer reaches (issue #9015):
 
 ```
-Observability: OK (first hop only) — last export 12s ago, 3481 record(s) as host_id=studio-host → https://…/ingest
+Observability: OK (first hop only) — last export 12s ago, 3481 record(s) as host_id=studio-host → https://…/v1/logs
 ```
 
 The same facts are machine-readable under `observability_export` in
@@ -491,11 +496,10 @@ loom-daemon status --json | jq -e '.observability_export.state == "healthy"'
 | `state` | Meaning | Rendered as |
 |---|---|---|
 | `disabled` | Exporter deliberately not running: `enabled=false`, or the block is absent. **Never** reported for `enabled: true` — see `misconfigured` below (#5337) | `Observability: disabled …` |
-| `misconfigured` | `enabled: true`, but a required piece of config could not be resolved (no endpoint, no `ingestKeyFile`, or that file is missing/unreadable/empty, or `otlp` without the Cargo feature) — a config error to fix, not a benign off-by-choice state (#5337) | `Observability: MISCONFIGURED …` |
+| `misconfigured` | `enabled: true`, but a required piece of config could not be resolved (no exporter, no endpoint, no `ingestKeyFile` where one is needed, or that file is missing/unreadable/empty) — a config error to fix, not a benign off-by-choice state (#5337) | `Observability: MISCONFIGURED …` |
 | `starting` | Running, nothing acked yet, still inside the grace window (3 × `flushIntervalSecs`, floored at 10 min) — a just-rolled daemon, not a fault | `Observability: starting …` |
 | `never_exported` | Running well past the grace window and **no batch has ever been acked** — the silent failure mode | `Observability: NEVER EXPORTED …` |
-| `healthy` | Batches are being acked **by the configured endpoint** and the ids agree. Says nothing about any hop past that endpoint — see "What `healthy` actually proves" below (#9015) | `Observability: OK (first hop only) …` |
-| `host_id_mismatch` | Batches are being acked, but under a different `host_id` than this daemon reports for itself (the #4830 condition, §3 above) | `Observability: HOST-ID MISMATCH …` |
+| `healthy` | Batches are being acked **by the configured endpoint**. Says nothing about any hop past that endpoint — see "What `healthy` actually proves" below (#9015) | `Observability: OK (first hop only) …` |
 | `failing` | The most recent flush attempt errored; the queue is retrying with backoff | `Observability: FAILING …` |
 
 `observability_export` also carries `host_id`, `endpoint`, `exporter`,
@@ -528,8 +532,7 @@ singular field above already distinguishes those states).
 
 The health section keeps its anomaly-only contract. It now recognizes three
 additional *non-green* conditions — `misconfigured`, `never_exported`, and
-`failing` — which are anomalies by the same rule that already admitted
-`host_id_mismatch`; `healthy`, `starting`, and `disabled` still render nothing
+`failing` — which are anomalies by the same anomaly-only rule; `healthy`, `starting`, and `disabled` still render nothing
 at all. When a section does render, its `detail` payload carries the full
 `observability_export` record, so a machine consumer of `loom-daemon health
 --json` gets the positive facts too.
@@ -636,6 +639,15 @@ tick and get 24h; activity-driven or failure-only kinds are `None` (never flagge
 kind with no row defaults to 24h. A host with no `otlp` exporter reports
 `no_exporter` with no `kinds`, and no error.
 
+Over OTLP (Issue #12905) each kind's `last_export_at` rides the `host.health` gauge
+`loom.host.kind_last_export_seconds{kind}` (unix seconds), so a consumer can refuse an
+`as_of` past a host's coverage. A kind with no export yet has no data point (absent,
+never zero), and a host with no `otlp_export` emits none. Caveats: the value is in
+memory, so after a restart it means "since process start"; and it is a delivery-coverage
+bound ("this host delivered kind K through T"), not proof the producer ran, because
+activity-driven kinds have no silence threshold. `host.health` and `host.export` give the
+host-level bound. `kind` is already on the collector's datapoint allowlist.
+
 ```json
 { "observability": {
     "otlp_required": false,
@@ -646,8 +658,7 @@ kind with no row defaults to 24h. A host with no `otlp` exporter reports
 
 `otlp_required: false` takes effect only with a non-empty `otlp_exempt_reason`;
 without one the daemon warns and treats the host as not exempt. The window
-defaults to 15 minutes. The `host.health` field is carried in the record body
-on the native HTTPS path. Over OTLP, where `host.health` becomes gauges, the
+defaults to 15 minutes. Over OTLP, where `host.health` becomes gauges, the
 state is the `loom.host.otlp_export` gauge (value 1) with a `state` label and,
 when exempt, a `reason` label; both labels are already on the collector's
 datapoint allowlist.
@@ -735,14 +746,11 @@ The fleet-captain gauge producer (`fleet.captainGauges`, `loom.captain.*`) was
 removed in #11406: every host reads the snapshot's `loom:blocked` listing itself.
 Details are in [`telemetry-schema.md`](telemetry-schema.md#metricpoints).
 
-**Merge-chain re-date pressure (#10163).** Three gauges track the #8508
-re-date remedy over a trailing 24 h (retired by #12063; the gauges stay to show
-it reaching zero, #10888): `loom.merge.redate_prs{state}`
-(`landed`, `pending`, `stuck`), `loom.merge.redates_max{state}` and
-`loom.merge.time_to_land_max`. They are read from local `git log` on the
-`host.health` cadence, with no forge call. A non-zero `stuck` series is a
-merge-chain head that `main` keeps moving under. Details are in
-[`telemetry-schema.md`](telemetry-schema.md#metricpoints).
+**Merge-chain re-date pressure (#10163).** The `loom.merge.redate_prs{state}`,
+`loom.merge.redates_max{state}` and `loom.merge.time_to_land_max` gauges that
+tracked the #8508 re-date remedy were removed in #15776: the remedy was retired
+by #12063 and the #10888 before/after measurement is closed, so no host samples
+them any more.
 
 **Retried fleet dispatches (#12875).** When the fleet-dispatch captain
 grants an item and step again after an earlier assignment of the same repo,
@@ -764,16 +772,18 @@ out earlier (`workspace_halted`, `parked`,
 `host_constraint`, a backoff, a cooldown, …) had no per-issue SigNoz record
 at all before this. Every ready-queue row now gets a `loom.dispatch.disposition`
 span on a disposition transition (including first sight), on a periodic
-refresh (`LOOM_DISPATCH_DISPOSITION_REFRESH_SECS`, default 600s = 10 min), or
-once as a terminal `left_queue` record when it leaves a repo whose listing
-succeeded. Sampled from the collector's periodic pass (the same cadence as
-`queue.snapshot`), never the tick loop, so a disposition lasting less than one
-collector interval can be missed; a 10-minute-or-longer lookback still always
-contains the current state of every queued issue. Cardinality is bounded: at
-most 256 rows become spans per sample (`loom.queue.disposition_rows_dropped{reason="truncated"}`
-counts the rest), and a row whose repo root never resolved to a forge slug is
-dropped and counted as `reason="unresolved"` rather than exported with a local
-path. `loom.dispatch.admission` also gained `loom.repo`/`loom.repo.visibility`
+refresh (`LOOM_DISPATCH_DISPOSITION_REFRESH_SECS`, default 150 seconds of
+source time), or once as a terminal `left_queue` record when it leaves a repo
+whose listing succeeded. A 30-second timer checks for a newer completed tick
+using cached identities. It shares the collector loop with host snapshots and
+backfill, whose work can delay the check. The existing five-minute host snapshot
+pass resolves repo identities and counts unresolved rows. The span
+timestamp is the source tick's completion time; the envelope records when
+the collector offered it. Warm repos can refresh while other identities are
+unresolved. Missing rows in failed or incomplete listings keep their last
+observation. The export has no row cap. Rows without a resolved forge slug
+are counted as `reason="unresolved"` and omit any local path from telemetry.
+`loom.dispatch.admission` also gained `loom.repo`/`loom.repo.visibility`
 in the same change, so `loom.issue` is no longer ambiguous on a multi-repo
 host. Full attribute table in
 [`telemetry-schema.md`](telemetry-schema.md#loomdispatchdisposition-issue-9222-per-issue-why-is-it-waiting).
@@ -793,7 +803,7 @@ vocabulary (`loom.queue.disposition`'s wire values):
 | Operator term | Disposition(s) |
 |---|---|
 | "build back-off" / "WIP limit" (PR debt high) | `deferred_build_backoff` (decisions reason `build_backoff`, tick result `build_backoff_held`, #9410) |
-| "dependency blocked" | Loom has no issue-dependency gate. Nearest: `parked` (a `PARK_LABELS`/`SKIP_LABELS` entry, e.g. `loom:blocked`, alongside `loom:issue`) or `labelled_blocked` (`loom:blocked` without `loom:issue` — forge-side only, from `queue.snapshot`, never a tick outcome so it never appears on a `loom.dispatch.disposition` span) |
+| "dependency blocked" | Loom has no issue-dependency gate. Nearest: `parked` (a `PARK_LABELS`/`SKIP_LABELS` entry, e.g. `loom:blocked`, alongside `loom:issue`) or `labelled_blocked` (`loom:blocked` without `loom:issue` — forge-side only, never a tick outcome so it never appears on a `loom.dispatch.disposition` span) |
 | "lower tier" (ranked behind others) | `deferred_capacity` (machine concurrency cap full). `deferred_ramp_cap`, `deferred_saturation` and `deferred_repo_cap` are retired (#12406; old payloads decode as `unknown`), as is `deferred_out_of_slice` (repo sharding, #11682) — `tier:*` labels do not affect dispatch order, only `loom.queue.rank` does |
 | "waiting on overlapping work" (same files) | `deferred_file_overlap` (#9781): its `## Affected Files` share a path with same-repo work admitted earlier this tick or already in flight; the row's `detail` (and the `pick.decision` skip's `detail`) names the shared paths. A one-tick scheduling deferral, never a label or hold — see `daemon-reference.md` §"Same-repo file-overlap deferral" |
 | "repo locked by an open PR" | `open_pr` (the #4123 guard's `pr-open-skip`). Since #9674 the repo's `open_pr` rows carry the repo-level `lockout.frozen_candidates_count` / `lockout.frozen_points_sum` / `lockout.duration_seconds` attributes, so rank which repo's lockout is starving the most ready work by grouping those spans on `loom.repo` |
@@ -802,7 +812,9 @@ A `workspace_halted` row names its cause on `loom.queue.halt_cause` (#9673):
 the closed-vocabulary `work_finder::halt_cause` token (#9017) — `main_red`,
 `gate_pending`, `token_pool`, `preflight_advisory`, `drain`,
 `write_scope` (#9548), `ci_billing`, `install_incompatible`, `daemon_too_old`,
-`maintain_only`, `weight_zero` (`breaker` and `disk_reservation` were removed
+`maintain_only`, `weight_zero`, `link_root_missing` (#16408: the checkout is
+a linked install whose link root is missing on this host) (`breaker` and
+`disk_reservation` were removed
 by #12406) — so
 "which hold is this repo under" is filterable straight from the span, no
 join needed. The attribute is absent on a cause-less legacy row (a
@@ -891,17 +903,17 @@ same facts per call (#10343): `github.http.{status,not_modified,requests,source}
 (`unknown` when `gh` gave no HTTP evidence — never guessed),
 `github.billing` (`ok`|`not_modified`|`rate_limited`|`secondary_limited`|`error`|`not_sent`) and
 the bucket join keys `github.{resource,account,cred_owner,role}`. Since
-#10752 a span also carries `github.repo`, a write carries `github.number`, and
-a call made by a daemon pass inside its caller scope carries `github.caller`
-(for example `stale_blocked_release`, the retired `loom:blocked` release
-pass, #11301). Since #11407
+#10752 a span also carries `github.repo`, and a write carries `github.number`.
+Since #11407
 every span also names the endpoint: `github.route` (a template such as
 `/repos/{owner}/{repo}/pulls/{n}`, from the same finite table as gh-shim's
 `github.api.route`), `http.request.method`, and `github.command` (`pr view`
 for an agent front read), so `api.rest` and `agent_gh_front` spend can be
-ranked by route. That pass also
-emits a `pass.summary` log per pass and a `pass.verdict` per artifact; Champion
-steps add `pass.verdict` rows with `mechanism=step:champion`; see
+ranked by route. Role steps emit a
+`pass.verdict` per artifact; Champion
+steps add `pass.verdict` rows with `mechanism=step:champion` (Judge steps and
+verdict-writing Judge ticks add `mechanism=step:judge`, #12362) and a
+`stage_items{state="pr_refused"}` gauge (#12027); see
 [`telemetry-schema.md`](telemetry-schema.md) and
 `defaults/observability/signoz/pass-queries.sql`.
 
@@ -957,7 +969,19 @@ cadence. Two more per-account gauges ride the same pass:
 `loom.codex_session.record{account,kind,container}` (`hold`, `drift_removal`:
 1 while that on-disk record stands) and
 `loom.codex_session.mount_drift{account,kind,container}` (`missing`, `extra`,
-`denied`: path counts). `loom-daemon status` shows the same per-account view
+`denied`: path counts). Seat signals (#15292) ride the same pass:
+`loom.codex_session.login` (1 signed in, 0 signed out), `hold_age` (seconds,
+`reason` ∈ `operator_stop`, `other`), `hook_trust` (`state` ∈ `recorded`,
+`sealed`, `missing`), and the latest rate limits (`quota_used` as a 0-1
+fraction and `quota_resets_at` by `kind` ∈ `5h`, `7d`, `quota_observed_at`,
+`reset_credits`, and `reset_credit_expires_at`: when the earliest `available`
+reset credit lapses, #16308). Login, live limits and the reset-credit reading
+come from one bounded in-container `codex app-server` round trip per running
+seat; hold, hook trust and the local
+rollout snapshot are files and still export while docker is down. A source that
+cannot be read emits nothing for its field, never a false value, so a held or
+signed-out seat with weekly quota left is a join of `record{kind=hold}` or
+`login=0` with `quota_used{kind=7d}`. `loom-daemon status` shows the same per-account view
 (state, mounts, posture, hold, removal record, the reconciler's last action)
 under `Session containers:`. If docker cannot be queried at all
 (CLI missing, Docker daemon unreachable, timeout), nothing about any container
@@ -1000,9 +1024,13 @@ override for a stopped daemon or an opted-out reconciler.
 
 **Uncovered `gh` callers (#10343, tracked in #10618).** Spend from `safehouse.rs`,
 `auto_update`/`release_resolve`, `credential_preflight`, `sweep-lease-renew.sh`,
-`peer_coord.rs` and `main_health_gate` bypasses the `invoke github` span, so it
-reads as shadow spend. The span-vs-`/rate_limit` hourly reconciliation is an
-operational check on a fleet host (shadow recipe above), not a CI check.
+and `main_health_gate` bypasses the `invoke github` span, so it
+reads as shadow spend. Since #16167 clean successful reads are also
+exported for only ~1 in 10 executions by design, so the span-vs-`/rate_limit`
+hourly reconciliation must scale span-derived read counts by 10 (or use the
+unsampled ledger, `forge calls --by caller|bucket`) before reading a gap as
+shadow spend. It is an operational check on a fleet host (shadow recipe
+above), not a CI check.
 
 **Long-running task liveness and self-update decisions (#10414).** Each
 long-running daemon loop beats a process-global liveness registry
@@ -1056,6 +1084,20 @@ faster than the build completes. A non-zero `panic` count means status
 callers received error frames; the cause is one ERROR line per build in
 `daemon.log`.
 
+**OpenCode start path (#16377).** Every OpenCode start logs `bootstrapping`
+and `init`; the daemon pairs them by `run` id in every `opencode.log` it can
+see and exports `loom.native.opencode_bootstrap_bucket{le}` (cumulative over
+`1|5|20|60|+inf` s), `loom.native.opencode_bootstrap_seconds` and
+`loom.native.opencode_bootstrap_seconds_max` every 60 s. Before the fix a warm
+guarded start waited on a per-launch `npm install` through registry.npmjs.org
+(median ~5 s, p99 in the tens of seconds, no `init` at all with a stalled
+registry); after it ~0.2 s. `bucket{le="1"} / bucket{le="+inf"}` is the share
+of starts that no longer touch the registry; a rising `_seconds_max` means the
+registry is back on the start path. A bootstrap over 20 s is also logged at
+WARN. See [`telemetry-schema.md`](telemetry-schema.md) and
+[`guardrail-parity-native.md`](guardrail-parity-native.md) § "OpenCode start
+path".
+
 To add a signal, add a `MetricName` or `SpanName` variant. If it needs a new
 label or attribute key, extend `OPS_METRIC_LABEL_KEYS` or
 `OPS_SPAN_ATTRIBUTE_KEYS` and the gateway collector's `keep_keys` in
@@ -1063,8 +1105,10 @@ label or attribute key, extend `OPS_METRIC_LABEL_KEYS` or
 test enforces this. The gateway also needs its `config.yaml` refreshed, as
 [execution traces](tracing.md) describes, before new label keys survive it.
 
-**The ready queue (Issue #8852, phase 2)** is exported to both sinks, split by
-cardinality:
+**The ready queue (Issue #8852, phase 2)** is exported to SigNoz (OTLP) only. The
+per-issue rows once travelled as a native `queue.snapshot` record; it was
+removed in #12813 with the `/ingest` exporter, and the dispatch-plan fields now
+ride the `loom.queue.*` span attributes:
 
 - **SigNoz (OTLP):** every work-finder tick emits `loom.queue.issues{state,reason}`
   gauges, one per queue disposition with zeros included, plus
@@ -1072,24 +1116,6 @@ cardinality:
   (#11139, a partial listing). These use the labels already on the
   allowlist, so no gateway change is needed. They never carry an issue number
   or a repo.
-- **Fleet dashboard (native HTTPS):** the per-issue rows travel as the
-  `queue.snapshot` record, sampled on the `host.health` interval whenever the
-  work finder has ticked since the last snapshot. Each row carries its forge
-  `owner/repo` and its own `visibility` tag. The OTLP exporter never receives
-  this record. Since #9288 each row also carries its dispatch-plan fields
-  (`position`, `plan_state`, `gate`, …) and the record carries a `plan` block.
-  That block holds the host's slots, tick interval, shard posture, `scope` and
-  key `ordering`. These are per-host plan data only: no gauge or label is
-  added on the OTLP side, and `loom:curated` / `loom:triage` stay unordered.
-
-Both are derived from the same rows as `loom-daemon queue`. See
-[`telemetry-schema.md` → `queue.snapshot`](telemetry-schema.md#queuesnapshot).
-
-**Phase 3** renders the record on the fleet dashboard: per-host backlog /
-running / ready / blocked counts with a freshness badge (`idle` = recent tick,
-empty queue; `stale` = no new tick for 15 minutes; `no queue data` = the host
-never sent one), and a fleet-wide work queue listing every issue
-with its host, phase, waiting time, blocking reason and issue / PR links.
 
 ### Which host and runtime ran a role tick? (#12342)
 
@@ -1111,6 +1137,73 @@ Each such span carries, at open:
 A host-process run carries no container keys: unknown is absent, never zero.
 A sweep-dispatched Judge or Doctor has no `loom.role_attempt`; read its
 `loom.phase` span, which carries the PR through the sweep.
+
+### Tokens per step, per PR or issue (#13563)
+
+`sweep.completed` no longer carries per-unit tokens under step dispatch. The
+source now is the step's close **log record**, `role_tick.outcome` with
+`loom.role_tick.source = step`. It is built from the step's session
+transcripts by the same decoder `burn.rs` uses (deduped on `message.id`), so
+totals match by construction. `loom.dispatch.step` is an instant span emitted
+at spawn and cannot carry them; `loom.llm.tokens.*` metrics stay unlabelled by
+repo/issue to bound cardinality.
+
+Since #14048 the record also carries the step's **launch identity**, read back
+off the step's own per-item log (`step-<role>-<item>.log`) and anchored to the
+step's `sweep_id=` dispatch header — never the per-role log a role-runner tick
+reads, which a step never writes. A native runtime's token rows are narrowed to
+the **exact session ids that log names** (OpenCode's `--format json` event
+stream `sessionID`, Codex's `session id: <uuid>` banner), which is strictly
+more precise than directory+window: two concurrent same-role steps in one
+workspace overlap in time by construction, so only the id can separate them.
+OpenCode's id is the whole key; the Codex arm still ANDs the ids with the
+workspace directory and window (the window bounds the rollout scan).
+Claude steps keep the transcript scan; a Kimi step has no id source yet and
+keeps directory+window.
+
+| Key | Meaning |
+|---|---|
+| `loom.repo`, `loom.sweep_id`, `loom.role` | the repo, step and role |
+| `loom.stage` | the step-engine stage (`builder`, `judge`, `champion_promote`, `champion_merge`, …) — finer than `loom.role`, which folds Champion's two stages to `champion` (#14048) |
+| `loom.runtime`, `loom.provider`, `loom.profile` | the launch's own `# LOOM_LAUNCH` identity (#14048): absent for a Claude/legacy-adapter spawn, never a guessed `claude` |
+| `loom.issue` / `loom.pr_number` | the step's item: a PR for Judge / Champion-merge-style steps, else an issue |
+| `loom.models_used`, `loom.tokens_by_model` | observed models and per-model rows (never inferred from config) |
+| `loom.tokens.input` / `.output` / `.cache_read` / `.cache_write` | flat sums of the rows (`cache_write` = 5m + 1h) |
+
+A step with no readable transcript or launch record carries no token or
+identity keys: absent, never zero. Each host's daemon emits its own steps'
+records, so a **cross-host per-stage join** is `repo + issue/PR + stage` over
+these rows — the narrating host's completion envelope no longer has to see the
+other hosts' sessions.
+**Known gap:** summing per-step counts undercounts `loom.llm.tokens.*` by the
+tokens used outside steps (role-runner ticks, which have no item). Kimi steps
+key on directory+window, not session id. The hourly comparison against
+`loom.llm.tokens.*` is a post-roll live check and has not been run.
+
+### Resync landings: who, which path, what result (#13674)
+
+Each attempt to land a workspace-resync PR emits one instant
+`workspace_resync.landing` span (its own root). Attributes: `github.repo`,
+`github.number`, `loom.head_sha`, `path` (`queue_handoff` or `waiver`),
+`outcome` (`Queued`, `Waiting`, `Failed`, `Merged`, `NotQueueMode`), `reason`
+(bounded) and `gate_paths_included` (`false` until #13665 lets a gate path
+land). The waiver path's result maps `Landed` to `Merged`, `Lane` to `Failed`
+and `Held` to `Waiting`. A pass whose waiver does not land goes on to the
+queue hand-off, so it can emit one span per path. The `merge_queue.enqueue`
+and `merge_queue.dequeue` `invoke github` spans carry `github.number`. This
+week's landings by path and outcome:
+
+```sql
+SELECT attributes_string['path'] AS path, attributes_string['outcome'] AS outcome, count() AS landings
+FROM signoz_traces.signoz_index_v3
+WHERE name = 'workspace_resync.landing' AND timestamp >= now() - INTERVAL 7 DAY
+GROUP BY path, outcome ORDER BY landings DESC
+```
+
+The daemon's `log::info!` landing lines are **not** exported to the logs
+store: no generic log bridge exists, and exporting them needs a new telemetry
+record kind. The span is the queryable record. Not yet run against a live
+daemon.
 
 ## 3d. Agent telemetry relay (Issue #10964)
 
@@ -1319,7 +1412,6 @@ transition.
 | `fleet.<condition>` (`dispatch-halted`, `roles-persistent`, `output-missing`; `star-backlog` retired by #11510, `capacity-limited` by #12406) | `fleet_alert` | condition started (and each reminder) / cleared |
 | `daemon.down` (critical) | the watchdog, a separate process | recovery exhausted / any tick ending the outage |
 | `watchdog.peer-coord-degraded` (critical) | the watchdog (see note below) | coordination degraded / green |
-| `safehouse.unreachable` (critical) | narration sink state | unreachable over 5 minutes / reconnected |
 | `fleet.floor-unsatisfiable` | `auto_update` | the floor ERROR line / floor met |
 | `fleet.floor-malformed` | fleet-sync pass | `loom_min_version` malformed / a valid (or no) floor |
 | `fleet.sync-error` | fleet-sync pass | 3 erroring passes in a row / a clean pass |
@@ -1358,14 +1450,72 @@ an upgraded daemon finds them), so a restarted daemon resolves one
 the previous process opened once it finds the condition gone, and keeps one
 open (and its heartbeat going) while its failure count (process memory)
 builds up again; a daemon that finds the output off removes those files. The
-single-key watches (safehouse, breaker, llm-monitor) send one `resolved` on
+single-key watches (breaker, llm-monitor) send one `resolved` on
 their first healthy sample instead. Alerts raised before the output starts
 (credential preflight, the fleet-sync startup pass) are held (at most 256) and
 go out once the exporters are up. llm-monitor's quota step-change alert is not
 in `ranking.json` yet, so it is not sent.
 
 `fleet_alert` only runs when `autonomous.fleetAlert.enabled` is on (off by
-default here); the fleet defaults (fleet-gitops) are where to enable it.
+default here); the fleet defaults (the fleet state store) are where to enable it.
+
+## 3f. Telemetry kind inventory (Issue #12117)
+
+Every kind in `TELEMETRY_KINDS` (`loom-daemon/src/telemetry/kinds.rs`). Origin: **daemon** = observed or emitted by the daemon itself; **CLI** = emitted by an agent- or operator-invoked CLI. Signal is the OTLP table the kind lands in. All kinds currently export over OTLP; none is `NotExported`. Producer paths are relative to `loom-daemon/src/` and show the main construction sites, not every one.
+
+Guards: `kind_producer.rs` fails when a kind loses its last producer; `kind_export.rs` fails when a kind has neither an OTLP mapping arm nor an entry on `NOT_EXPORTED_KINDS`, and when this table lacks a row for a registered kind; `kind_silence.rs` holds the per-kind silence thresholds.
+
+| Kind | Producer | Origin | Signal | Notes |
+|---|---|---|---|---|
+| `sweep.started` | observability/collector.rs | daemon | logs |  |
+| `sweep.identity` | observability/collector/identity.rs | daemon | logs |  |
+| `sweep.phase` | observability/collector.rs | daemon | logs |  |
+| `sweep.completed` | observability/collector.rs | daemon | logs |  |
+| `sweep.outcome` | sweep_outcome_summary.rs, observability/collector.rs | daemon | logs |  |
+| `tokens.snapshot` | observability/collector.rs | daemon | metrics (gauges) |  |
+| `host.health` | observability/sender.rs, observability/collector.rs | daemon | metrics (gauges) |  |
+| `role_tick.outcome` | role_tick_telemetry.rs, sweep_outcomes.rs | daemon | logs | Exported (mapped since #11858). The 7-day zero-row window to 2026-10-14 predates that fix; live rows not re-verified here. |
+| `session.summary` | observability/session_summary.rs | daemon | logs |  |
+| `session.analysis` | observability/session_analysis.rs | daemon | logs |  |
+| `daemon.event` | observability/daemon_event.rs, observability/daemon_lifecycle.rs | daemon | logs |  |
+| `trace.span` | ci_telemetry/records.rs, ci_telemetry/nextest.rs | daemon | spans |  |
+| `ci.run` | ci_telemetry/records.rs | daemon | logs |  |
+| `ci.job` | ci_telemetry/records.rs | daemon | logs |  |
+| `ci.duration` | ci_telemetry/records.rs | daemon | metrics (histogram) |  |
+| `ci.job.log` | ci_telemetry/logs.rs | daemon | logs | Gated off by default: `autonomous.ciTelemetry.logCaptureEnabled` (see [ci-observability](ci-observability.md)). Zero rows on a host without it is expected. |
+| `metric.points` | observability/ops.rs | daemon | metrics (grouped points) |  |
+| `session.output` | observability/session_output.rs | daemon | logs | Gated off by default: `observability.liveOutput.enabled` / `LOOM_OBSERVABILITY_LIVE_OUTPUT=1`, and needs an OTLP exporter (see [session-output](session-output.md)). Zero rows on a host without it is expected. |
+| `auto_update.tick` | auto_update/tick_telemetry.rs | daemon | logs |  |
+| `pick.decision` | observability/pick_decision.rs | daemon | logs |  |
+| `pass.verdict` | observability/step_verdict.rs | daemon | logs |  |
+| `token_ranking.refresh` | token_ranking_refresh/telemetry.rs | daemon | logs |  |
+| `host.export` | observability/collector.rs | daemon | logs |  |
+| `checkout.external_change` | fleet_sync/checkout_ff/external_change.rs | daemon | logs |  |
+| `checkout.fast_forward` | fleet_sync/checkout_ff.rs, fleet_sync/checkout_ff/external_change.rs | daemon | logs |  |
+| `checkout.branch_parked` | fleet_sync/checkout_ff/self_heal.rs, fleet_sync/checkout_ff.rs | daemon | logs |  |
+| `roster.change` | fleet_sync/roster_clone.rs | daemon | logs |  |
+| `issue.estimate` | telemetry/kinds/issue_estimate/observe.rs | daemon | logs | Observed from curated issues by the intake pass (#12118). |
+| `stage.work_started` | observability/work_started.rs | daemon | logs |  |
+| `completion.narrated` | *(none: no longer emitted since #13946)* | daemon | logs |  |
+| `write_scope.refused` | write_scope.rs | daemon | logs |  |
+| `daemon.exit` | observability/daemon_exit.rs | daemon | logs |  |
+| `daemon.run_state_request` | observability/run_state_request.rs | daemon | logs |  |
+| `scope.memory` | observability/ops/scope_memory.rs | daemon | logs |  |
+| `host.status` | observability/collector.rs | daemon | metrics (gauges) |  |
+| `checkout.freshness` | fleet_sync/checkout_ff/freshness.rs, daemon_root_freshness.rs | daemon | logs |  |
+| `merge_queue.event` | forge_merge_queue/events.rs | daemon | logs |  |
+| `merge.authorization.evaluated` | forge_merge_queue/group_run.rs | daemon | logs |  |
+| `hold.transition` | observability/hold_transition.rs | daemon | logs |  |
+| `merge.lane_wait` | observability/lane_wait.rs | daemon | logs |  |
+| `champion.run` | observability/step_verdict.rs | daemon | logs |  |
+| `merge.queue.observed` | forge_merge_queue/group_github.rs | daemon | logs |  |
+| `merge.queue.regime` | forge_merge_queue/group_run.rs | daemon | logs |  |
+| `eta.dispatch_eligibility` | observability/dispatch_eligibility.rs | daemon | logs |  |
+| `eta.dispatch_state` | observability/dispatch_state.rs | daemon | logs |  |
+| `alert.transition` | alerts/mod.rs, observability/standalone_ops.rs | daemon | logs |  |
+| `eta.stage_occupancy` | observability/stage_occupancy.rs | daemon | logs |  |
+| `eta.stage_entry` | observability/stage_entry_fact.rs | daemon | logs |  |
+
 
 ## 4. The backend: deploy your own Cloudflare Worker
 
@@ -1418,7 +1568,7 @@ local telemetry surface — deliberately **not** wired into the
 `SweepRegistry` machinery would be a much larger change than this issue's
 visibility-only scope:
 
-- **Emission**: `create_docs_pr()` (Step 5) calls
+- **Emission**: `loom-daemon guide create-docs-pr` (Step 5, #15851) calls
   `./.loom/scripts/guide-docs-telemetry.sh record --pr <N> --duration-sec <N>
   --files <csv>` right before releasing the docs-guide lock, appending one
   JSON line — `{schema_version, emitted_at, emitted_at_epoch, host_id,
@@ -1442,67 +1592,15 @@ visibility-only scope:
   (real per-account token attribution, multi-host aggregation) is a natural
   follow-up, not required by #6136's acceptance criteria.
 
-## 5c. Merge-admission-recheck outcomes (merge-pr.sh, local-only, issue #6978)
-
-`merge-pr.sh`'s synchronous-merge path calls `_recheck_mergeable_before_refusal()`
-(#6104/#6118) whenever the forge's cached `.mergeable` reads `false` — it
-re-queries (uncached) after a short backoff and, if still unresolved,
-corroborates with a local `git merge-tree` check before deciding whether to
-proceed with the merge anyway, refuse a confirmed conflict, or refuse an
-unresolved/stale state. Like Guide's Document Maintenance phase (§5b above),
-`merge-pr.sh` is a bash script invoked directly (by Champion's `--auto`, and
-interactively) — never a tracked `loom-daemon` `SweepRegistry` sweep — so it
-has no attachment point to the `sweep.*`/`tokens.snapshot` pipeline above
-without a much larger change. #6156's efficacy review of that recheck found
-this was the one actionable gap: the decision was only ever `echo`ed to
-stdout/stderr, with nothing durable anywhere to answer (in retrospect) how
-often the forge's cache lied, how often local corroboration confirmed a real
-conflict vs. came back unresolved, or what the backoff cost in aggregate.
-
-This closes that gap with the same small, decoupled local-telemetry pattern
-as §5b, mirroring `guide-docs-telemetry.sh`:
-
-- **Emission**: the mergeability gate calls
-  `./.loom/scripts/merge-admission-telemetry.sh record --repo <owner/repo>
-  --pr <N> --action <merge|refuse-conflict|refuse-stale> --reason <text>
-  --retries-used <N> --backoff-delay-sec <N>` right after
-  `_recheck_mergeable_before_refusal()` returns its decision and BEFORE
-  branching on it with `info`/`error` (the `error` branch exits the script,
-  so telemetry must be emitted first or it would never fire on a refusal).
-  The call is wrapped so a failure here (unwritable log dir, missing `jq`,
-  etc.) can never abort the merge path — this is observability-only, and the
-  recheck's actual decision logic is unchanged. One JSON line —
-  `{schema_version, emitted_at, emitted_at_epoch, host_id, record: {kind:
-  "merge.admission_recheck", repo, pr_number, action, reason, retries_used,
-  backoff_delay_sec}}` — is appended to
-  `.loom/logs/merge-admission-telemetry.jsonl` (gitignored, host-local, same
-  directory `sweep-outcome-telemetry.jsonl` and `guide-docs-telemetry.jsonl`
-  already live in). `retries_used`/`backoff_delay_sec` are `null` when not
-  supplied or non-numeric, never coerced to 0.
-- **Query**: `./.loom/scripts/merge-admission-telemetry.sh report --since 7d`
-  (accepts `7d`/`24h`/`30m`/`90s`/a bare integer of seconds; `--json` for a
-  machine-readable summary) prints the invocation count broken down by
-  `merge`/`refuse-conflict`/`refuse-stale` over the window, from one command
-  — a zero-activity window renders "No merge-admission-recheck invocations in
-  this window." rather than erroring.
-- **What this does NOT do**: it does not add a `merge.*` kind to the wire
-  schema in `.loom/docs/telemetry-schema.md`, does not export anywhere, and
-  does not appear in the Cloudflare-backed dashboard — it is a purely local,
-  single-host-at-a-time journal an operator queries directly on whichever
-  host ran the merge. A fleet-wide, dashboard-integrated version of this
-  (multi-host aggregation) is a natural follow-up, not required by #6978's
-  observability-only scope. It also does not change
-  `_recheck_mergeable_before_refusal()`'s actual decision logic in any way
-  (#6156 recommended keeping that behavior as-is).
-
 ## 5d. Non-daemon emitters onto the same backend (2am elastic compute, Issue #8304)
 
 Sections 1-5 above are all `loom-daemon` hosts pushing their own
 `sweep.*`/`tokens.snapshot`/`host.health` telemetry through the collector →
 queue → exporter pipeline. The same Cloudflare backend also accepts
 telemetry from emitters that are **not** a `loom-daemon` process at all —
-`POST /ingest`'s wire contract (a bare JSON array of `TelemetryEnvelope`s,
-bearer-authenticated) has no dependency on the sender being the daemon,
+the backend's ingest wire contract (a bare JSON array of `TelemetryEnvelope`s,
+bearer-authenticated; the daemon itself no longer sends to it, #12813) has no
+dependency on the sender being the daemon,
 provided the sender speaks the same envelope shape.
 
 The first such emitter (2am's elastic EDA batch runner, tracked in parent
@@ -1601,7 +1699,6 @@ capture, and why) so you can produce the equivalent for your own instance.
 | `defaults/observability/cycle-time-questions.md` | Cycle-time analytics on the OTLP sinks: the canonical question set (CT1–CT8), the rollup-vs-raw-TTL retention decision, and what it deliberately cannot answer |
 | `loom-ui:docs/token-analytics.md` | Burn curves, forecasting, per-repo attribution |
 | `defaults/scripts/guide-docs-telemetry.sh` | Local doc-maintenance throughput telemetry (§5b) — record + report, no daemon/Cloudflare involvement |
-| `defaults/scripts/merge-admission-telemetry.sh` | Local merge-admission-recheck outcome telemetry (§5c) — record + report, no daemon/Cloudflare involvement |
 | `loom-ui:migrations/0003_ephemeral_compute.sql` | `ephemeral_compute` schema decision + hostless-ingest provisioning rationale (§5d) |
 | `loom-ui:docs/reference-deployment.md` | Generic guidance/template for recording your own instance's deployment identity in your own infrastructure repo — carries no operator identity here |
 | `loom-daemon/src/observability/mod.rs` | Config resolution, collector/queue/exporter/sender source of truth |

@@ -22,8 +22,8 @@ sim/
 
   <experiment-slug>/        one per claim under test -- see sim/README.md
     testbench/              tb.json + netlist fragment      <- you write these
-    netlist-snapshots/      frozen netlist per record       <- the harness writes these
-    corners/<record-id>/    raw <corner-id>.log per PVT point
+    netlist-snapshots/      frozen netlist per record       <- pre-#636 records only; newer ones are
+    corners/<record-id>/    raw <corner-id>.log per PVT point   stored (manifests/artifacts/)
     records/<record-id>.md  append-only summary record
 ```
 
@@ -46,7 +46,7 @@ warning it prints: a single point cannot verify corner switching.
 | Tool | Why | Install |
 |---|---|---|
 | `ngspice` | simulation | `brew install ngspice` / `apt-get install ngspice` |
-| gf180mcu PDK | device models | `pip install ciel==2.6.1 && ciel enable --pdk-family gf180mcu -l gf180mcu_fd_pr <hash>` (hash = `open_pdks` in `sim/toolchain.json`) |
+| gf180mcu PDK | device models | `pip install ciel==2.6.1 && ciel enable --pdk-family gf180mcu -l default -l gf180mcu_osu_sc_gp9t3v3 -l gf180mcu_osu_sc_gp12t3v3 <hash>` (hash = `open_pdks` in `sim/toolchain.json`; `-l` *selects* the set, so the two OSU libraries outside ciel's default must be named — [`docs/environment-setup.md` §3](../../docs/environment-setup.md)) |
 | `xschem` | schematic capture (optional for simulation) | build from source, see `docs/environment-setup.md` |
 | python3 ≥ 3.9 | the harness | stdlib only, no packages |
 
@@ -105,6 +105,93 @@ misleading "tools unavailable, skipping".
 The pins and the version table in `docs/environment-setup.md` §1 are kept in
 sync by a unit test; changing one without the other fails the self-test.
 
+### Execution-environment provenance in the record (issues #468, #1252)
+
+A record's Environment section carries, besides the short `ngspice` string the
+pin check uses:
+
+- **Host id and OS** of the process that ran the harness, from
+  `klt env-provenance emit`: a pseudonymous `host-<8hex>` (a salted hash of
+  the hostname — two runs on one machine correlate, the machine is not
+  named) and the OS as `system` / `machine` / `release`. On a `--backend
+  batch` run these describe the *launcher*, not the worker, and the record
+  says so; the worker's id is unavailable unless klt reported it under
+  *Executed via*. The harness reads no hostname itself, and no OS login: the
+  **Timestamp / author** field names `sim/run_corners.py`.
+- **The PDK install location**, from the same block, as a repo-relative path
+  or `<outside repo>` — never an absolute path. The PDK is identified by
+  its variant, its open_pdks revision and (below) its installer; where it
+  sits on one machine reproduces nothing. `found via` names the mechanism
+  (`GF180_PDK_PATH`, `PDK_ROOT`, `search_root`) without the root it was
+  found under, which is machine-local configuration.
+- If `klt env-provenance` cannot run (no `klt` on PATH, a `klt` without the
+  verb, a refusal), the host line and the install location read `not
+  collected` with the reason, and `run_corners.py` says so on stderr.
+  Nothing falls back to the raw values. A record is public and permanent
+  (append-only, and its id embeds a commit sha), so a leaked identifier
+  cannot be withdrawn later; the rule is `sim/README.md` "Environment
+  provenance".
+- **The full `ngspice --version` output**, verbatim, in a fenced block (local
+  runs). Nothing is inferred beyond it: compiler, KLU and OpenMP appear only if
+  the banner prints them. An empty or failed version command renders as
+  "unavailable".
+- **The front-end compatibility note** each point's own output printed
+  (`No compatibility mode selected!` / `Compatibility modes selected: hs a`),
+  as `uniform`, `inconsistent` (more than one note, with the corners that
+  printed each) or `unavailable`. A point with no note (timeout, batch point
+  with no log) contributes nothing; a missing note is **never** read as "no
+  compatibility mode". The init file (`spinit` / `~/.spiceinit`) that supplied
+  the mode is not identified.
+- **Who placed the PDK tree** (issue #599), read from the tree and never
+  inferred. The `~/.ciel` path is a *layout* name: the fleet's PDK store
+  fills it on the evidence hosts, and `ciel enable` fills it on a developer
+  box and in CI. The record's `PDK installer:` line is one of:
+  - `PDK store (via …), bundle sha256 …, synced …` — the store's
+    `.pdk-store.json` marker sits in the tree or in the directory holding it
+    and names this tree's family and the revision in the tree's own
+    `SOURCES`. The bundle sha256 identifies every byte of the install, and
+    the record says that no installer-tool version applies to such a tree.
+    The marker is named by where it sits (`in the variant directory`, `in
+    the directory holding the variant directory`), never by its path.
+  - `**unrecorded**` — anything else. `ciel enable`, volare and a hand copy
+    leave no per-install record, so there is no installer version to report.
+    A marker that names another family or revision is not adopted; the
+    record quotes what it says and why — a marker that cannot be read is
+    described the same way, without its path.
+
+  Beside it, one line for the installer tools on the PATH of the process
+  that ran the harness (`ciel` today): the first line of `--version`, or
+  `not found`, `unavailable` (on PATH, no version printed) or `not
+  collected`. It is what is installed *now*. The record says it is not
+  proof that it placed the tree: an install recipe, or a tool's presence,
+  cannot establish what installed a PDK — only the tree's own marker can.
+  `--check-env` prints the installer line under the PDK.
+
+Records written before #468 and #599 lack these keys and render
+"not recorded"; no existing record is edited. Records written before #1252
+do carry a hostname, an OS login and the absolute PDK install path — they
+are kept as written for the same reason (append-only), and the rule binds
+new records only.
+
+**The same block outside the harness** (issue #1255). `klt_env_provenance()`,
+`host_id_text()`, `pdk_location_text()` and `provenance_line()` are public:
+`layout/adc-top/parasitics/run_extract_parasitics.py` collects the block
+where it mints its record and renders the same host and install-location
+wording, and the `design/sar-logic/` flow drivers carry `Pdk.discovery` —
+the mechanism a PDK was found by, without the search root — where they
+rendered `Pdk.source`. `host id:` and `found via` therefore mean the same
+thing in every record family.
+
+**Front-end-mode policy: left host-controlled.** The harness does not write a
+`.spiceinit` or neutralise host init files. The only controlled one-binary A/B
+on record (`sim/dr0014-sampling/investigations/20261021-issue-623-compat-probe.txt`,
+ngspice-46, `ff_-40c_3.63v`) found that forcing `ngbehavior=hsa` changed the
+compatibility note and nothing else in the ngspice output, so pinning the mode
+would not remove the cross-host difference it was meant to; and changing the
+simulation default would need its own `spec/` decision record and a paired
+before/after. The observed note is now recorded per point instead. That A/B
+was one corner on one worker and is diagnostic, not a PVT result.
+
 ## The PVT grid
 
 `CLAUDE.md` requires PVT corners on every recorded result. The defaults are
@@ -149,6 +236,11 @@ paper over.
 
 Each point becomes one `<corner-id>` — `<process>_<temp>c_<supply>v`, the
 naming `sim/README.md` ratifies — and one raw log under `corners/<record-id>/`.
+
+A recorded run (no `--no-write`) needs the fleet artifact store: the logs and
+the netlist snapshot are stored with `klt artifact put` and only a manifest and
+the record are committed (`evidence_store.py`; `sim/README.md`, "Stored
+evidence"). With no broker the run exits 10 before simulating.
 
 **Friction filed upstream.** The corner bundles above, and the
 variant→metal-stack table in `pdk.py` that binds the `mim_cap_*` aliases, are
@@ -247,15 +339,84 @@ to completion, and those must not disqualify a point whose manifest
 measurements all came back. Only the three markers that mean *the analysis
 stopped* do.
 
-There is no second, stop-time-based check, and the reason is measured rather
-than assumed: ngspice's trailing `Reference value :` progress lines are
-throttled, so on committed evidence a run that genuinely reached its stop
-time can print a last reference value as low as 20 % of it
+### A transient that stopped without announcing it is never `ok` either (issue #1291)
+
+The abort scan reads a stop ngspice *announces*. A transient can also end
+early without printing any of the three markers, and then nothing in the
+measurements shows it: a right-bounded `meas ... MAX ... FROM=1.5u TO=8.5u`
+yields a number over a partial window exactly as it does over a complete one
+(measured on ngspice-47: a harness-composed deck with its `tran` line
+shortened to `tran 50n 0.4u`, under `meas tran aerr_lt MAX v(out) FROM=1.5u
+TO=8.5u`, prints `aerr_lt = 0.00000e+00 at= 0.00000e+00`, exits 0 and writes
+nothing to stderr). Right-bounding the measurement is not a check on the run.
+
+So the deck carries a sentinel. `runner.compose_deck` follows every `tran`
+line with a stop-time probe:
+
+```
+  tran 5n 8.5u 0 5n
+  let h_end_1 = time[length(time)-1]
+  print h_end_1
+```
+
+It prints the transient's final timepoint — `time` is the scale of every
+transient plot, so the probe is there under a `save` list too — and
+`score_output` compares it against the stop time the `tran` line declares
+(`runner.transient_shortfall`) before scoring anything `ok`:
+
+- a transient that stopped short is `failed`, naming where it stopped and
+  what it declared;
+- a transcript with no probe line at all is `failed` as **unverified**, never
+  assumed finished (a stale log, a foreign deck, an engine that printed
+  nothing for the probe all land here);
+- a stop time this harness cannot read (a `{param}` expression) is refused by
+  name the same way, not guessed at.
+
+ngspice clamps its last timestep to land on the stop time. The scorer
+rounds the declared stop time to the significant digits printed by each
+probe. For example, a probe of `8.4999950000e-06` falls short of `8.5u`.
+Stop times can include an explicit seconds unit, as in `1s` or `1e-6s`.
+
+This reads the plot's own `time` vector, not the throttled `Reference
+value :` progress lines, and that distinction is measured rather than
+assumed: on committed evidence a run that genuinely reached its stop time
+prints a last reference value as low as 20 % of it
 (`sim/adc-inl-dnl/corners/20260805-230438-048ff7e/tt_-40c_2.97v.log`,
-3.91 µs of a `tran ... 20u`). Comparing that number against the manifest's
-`tran` stop time would fail completed runs across the tree. Catching a silent
-early stop that prints no marker at all needs a sentinel measurement in the
-deck, not a heuristic on the log.
+3.91 µs of a `tran ... 20u`), which is why no heuristic on the log was ever
+added.
+
+`h_end_<n>` is the harness's own vector and is **reserved**: it is never a
+measurement (the manifest prefix is `m_`, which `_MEAS_RE` reads), and the
+batch exporter refuses a manifest measurement spelled like it, because on
+that path the probe's verdict is read back by name.
+
+For a batch corner, the harness adds an `expr` measurement named
+`h_end_1` that reads `time[length(time)-1]`. A scalar request with
+`linearize` reads `tran1.time[length(tran1.time)-1]` from the original
+solver plot. This matters when the stop falls between resampling points.
+On ngspice 47, querying `FIND time AT=8.55u` can fail on a completed
+8.55 µs run. Reading the final sample avoids that lookup.
+
+Each `klt_sim` transient step captures its endpoint in its own plot.
+The harness checks the reported value against the declared stop time
+using the same scorer as the local runner. For step results it looks up
+`<step>.h_end_<n>`. If that entry is absent, it accepts a single matching
+alias, either `<step>__h_end_<n>` or `h_end_<n>`. The exporter reserves
+these names and adds the probe to the request's copy of the manifest block,
+preserving its `klt_sim_pin`. Deck transport uses the probe that
+`compose_deck` emits.
+
+The guard is a completion check, not a relaxation: no spec bound, no
+`tb.json` limit and no solver option moves, so nothing DR-0033's decision
+holds is touched (#1291, filed from PR #413's review comment F4).
+
+A point that is not `ok` prints no value in the record: its measurement
+cells render `n/a`, not the numbers ngspice happened to parse before it
+stopped. They were measured over truncated data, and a number in a
+measurement column reads as a result (the 399.655 ns `ERROR` row of
+`sim/sar-logic-timing-gates-tie/records/20260920-020802-2043286.md` printed
+`0` in `tie_code_deviation` that way). The parsed values stay in the record's
+`points` data and in the log for a reader who wants them.
 
 ## Where the grid runs: `--backend`
 
@@ -265,6 +426,154 @@ when `$KLT_SIM_BACKEND` names an off-host backend and the grid has more than one
 point). The exporter is `harness/batch.py`; the format of the record it writes,
 what it refuses to export and the version-skew policy are in
 `sim/README.md` section "Running a grid on the batch fleet".
+
+A manifest the corner request cannot carry can instead opt into **deck
+transport** (`"klt_decks": true`, below), which ships the composed decks
+themselves. A run whose export is refused names that route in its error.
+
+### Two scopes for a derived measurement
+
+`klt sim` runs one analysis, then evaluates every measurement in one of two
+places, and a measurement can only read results that live in its own place:
+
+| Scope | What it is | Can read |
+|---|---|---|
+| file scope | a `.meas` card, written into the deck, evaluated by ngspice itself | vectors, and earlier `.meas` results |
+| control scope | an `expr`, a `let` in the generated `.control` block | vectors, and earlier `expr` results |
+
+The exporter puts a harness measurement in file scope — as a
+`.meas <kind> <name> param='...'` card — when it only combines results visible
+in file scope at its position in manifest order, and that decision is
+**transitive**: each card extends file scope for later manifest entries (while
+a control-scope `let m_<name>` shadowing an earlier file-scope name moves
+`m_<name>` to control scope thereafter). Forward or self sibling references
+with no earlier binding, and any `expr` that names a visible file-scope result,
+are refused before submit.
+
+The transitivity is load-bearing. Deciding each measurement against the
+analysis's own `.meas` names alone exported `device-switch-charge-injection`'s
+input-dependent spreads as `expr`s over file-scope pedestals, which cannot
+resolve: all 45 fleet points came back "produced no value" (PR #1005,
+[klayout-tools#7659](https://github.com/2AMLogic/klayout-tools/issues/7659)).
+With the spreads emitted as cards, all 45 corners passed. The largest
+relative difference across the 15 recorded metrics was 0.06657% for
+`chinj_share_n_f50` at `sf_-40c_2.97v`. It rose from 0.238847 in the
+local run to 0.239006 in the fleet run.
+[Local record](../device-switch-charge-injection/records/20260731-195006-5f5288b.md) ·
+[Fleet record](../device-switch-charge-injection/records/20261126-162758-38c5fdd.md)
+
+### Deck transport (`"klt_decks": true`)
+
+Some decks cannot be re-expressed as a corner request at all, only
+approximated: a `setseed` loop with `reset` per draw, an `alterparam` +
+`reset` between analyses, a `.param` the harness rebinds per point. For those
+the manifest sets `"klt_decks": true` and the batch route becomes `klt sim`'s
+deck-list request (`decks[]`) — the route klt documents for "a verification
+harness that already renders its own decks":
+
+- **One deck per PVT point, and it is the local runner's deck.**
+  `runner.compose_deck` renders each point exactly as it would for
+  `ngspice -b` on this host. Only the spelling of its three file references
+  changes, to files staged beside it; measured on the three decks below, 8
+  lines of ~100 differ and all are file references.
+- **The PDK travels with the decks.** `design.ngspice`, the model library and
+  every file they reference (followed from the files, not listed by name) are
+  copied under `pdk/` and staged as unit inputs, so the worker executes the
+  launcher's model bytes — the ones the pin check verified against `SOURCES`
+  — and not whatever PDK its image carries. A reference that leaves the PDK's
+  model directory or resolves nowhere is refused before anything is submit.
+  A deck report states no PDK revision, so this is also the only way a
+  deck-transport record can satisfy the open_pdks pin.
+- **Nothing is re-expressed, so nothing can drift.** The control script, the
+  per-instance `dtemp` arithmetic, the seed and the measurement expressions
+  are the manifest's. On one point of each of the three decks below the
+  transported unit and a local `ngspice -b` of the same point returned every
+  measurement identical — for `device-mismatch-mc` including the 300-draw
+  seeded population.
+- **Scored by the local runner's rule, after the evidence is checked.** klt
+  does not grade a deck; it returns each unit's stdout and stderr.
+  `harness/batch.py` concatenates them as `runner.run_point` does and hands
+  them to the same `runner.score_output` (so an aborted analysis is never
+  `ok`, issue #341, and neither is a transient that stopped short without
+  announcing it — the deck carries the stop-time probe, issue #1291), but
+  only once it has confirmed that the deck the worker executed has the
+  composed deck's sha256 and that the worker's own `unit.json`
+  independently confirms that deck hash and every staged file. Missing or
+  invalid worker evidence makes the point an `error` and its transcript is
+  retained when available. The harness checks the ngspice version of each
+  scored unit against the engine floor. An older or unknown version requires
+  `--allow-toolchain-drift` to record the run, and the drift entry names the
+  affected corner.
+- **Recorded.** The record's *Executed via* block names the fleet job, the
+  engine, the staged PDK revision, each staged file's sha256 and the two
+  counts above. Every deck is stored as a netlist snapshot
+  (`<record-id>.deck.<corner-id>.spice`) beside the request and klt's report.
+
+Deck transport is for decks the corner request cannot carry, and nothing else:
+the corner path's smaller job and its `klt_sim` pin should not be bypassed by
+an exportable manifest. A unit test holds every committed `klt_decks` manifest
+to that. The flag and `klt_sim` are mutually exclusive.
+
+Cost shape: one unit per PVT point, as on the corner path, so the same
+whole-job ceiling applies — pick `--timeout` and `--max-units-per-job` so
+`timeout × units + 120` fits (under "Splitting a long grid across batch
+jobs", above). A deck's worker pool runs a list's units concurrently.
+
+### Splitting a long grid across batch jobs
+
+The fleet kills any single job that outruns its whole-job ceiling
+(`BATCH_MAX_JOB_SECONDS`, 3600 s on 2am's default slice), and `klt sim` bounds
+a job at `--timeout x units + 120 s`. One per-supply request of a 45-point mos
+grid is 15 units, so **any `--timeout` above ~232 s already describes a job
+that cannot finish**: it is accepted, it runs, and it is killed part-way with
+every one of its points reported `batch_job_timeout`.
+
+`--max-units-per-job N` (`batch.max_units_per_job`) splits each per-supply
+request into jobs of at most `N` units so the bound fits. Pick `N` so that
+`--timeout x N + 120 <= 3600`.
+
+Splitting also bounds what a **Spot reclamation** costs. `klt sim` does not
+re-launch a reclaimed job -- after `batch.interrupted_grace_s` its units come
+back `batch_job_interrupted` -- so a reclaimed 15-unit job loses 15 points
+where a 5-unit one loses 5.
+
+Then bound what the run *occupies*. The fleet is vCPU-budgeted
+(`BATCH_MAX_VCPU`), and a job submitted past the budget sits `pending` and is
+reported `not_launched` once `--wait-for-capacity` is spent -- losing whole
+supplies, not just slowing them down. The instance count a run asks for is
+`--max-in-flight` (per-supply requests in flight, klt's default 4) times
+`--max-concurrent-jobs` (shard jobs in flight per request). `--capacity-retries
+N` re-submits a member the fleet refused for capacity after that window is
+spent, with doubling backoff; no other failure is ever retried.
+
+```
+# 45-point grid, ~130 core-s/point measured on a fleet instance.
+# 15 units/supply -> 3 jobs of 5: 600*5+120 = 3120 s, inside the ceiling;
+# 1 x 3 = at most 3 instances occupied, which a busy fleet still launches.
+python3 sim/run_corners.py sar-logic-timing-gates-ok \
+    --timeout 600 --max-units-per-job 5 --max-in-flight 1 \
+    --max-concurrent-jobs 3 --capacity-retries 2 --supersedes <record-id>
+```
+
+**The ceiling is a hard bound on the per-point budget**: a job of one unit
+still has to fit, so no point may be given more than `3600 - 120 = 3480 s` on
+the default slice, however finely the grid is split. A deck that needs more
+than that per point cannot run on this fleet slice at all -- see
+`sim/requalification-596-sar-logic.md`, which names the one experiment this
+currently excludes.
+
+A split request reports its jobs differently: `environment.remote.fleet` is a
+**list**, one entry per shard, with no job identity at the top level (a single
+job is reported flat). `harness.batch.fleet_blocks` normalises both shapes, so
+the record names every job the run touched and the runner/client skew check
+sees every shard.
+
+`sim/README.md`'s "Running a grid on the batch fleet" section does not yet
+carry any of this: that file's bytes are attested by T1 item 10
+(`signoff/repo-hygiene.envelope.json`), so adding it there needs a re-attest
+plus `signoff/run_signoff.py --regen` under the pinned `klt` build
+(`signoff/toolchain.json`) -- a signoff-owning change rather than a harness
+one.
 
 ## Writing a testbench
 
@@ -342,24 +651,21 @@ expressions.
 
 ### The `meas` result-precision floor
 
-**A `meas` result is carried at ~6 significant digits, so a quantity read off a
-node biased near mid-rail is quantized to ~1 µV before any `measure` expression
-sees it.** On a 3.3 V design that floor is ~1 µV at a 1.65–1.7 V node and ~2 µV
-at the rail. It is a property of the `meas` result, not of the solver:
-`.options vntol`, `reltol` and `set numdgt` do **not** move it. Tightening
-`vntol` buys solver accuracy; it buys no reported resolution.
+**The historical local kickback records show a ~1 µV reporting step.**
+In `20260801-042959-dbb3ab5` and the `20260825-*` runs, differences between
+levels near 1.7 V came back in integer µV even with `vntol=1e-9` and
+`reltol=1e-4`. Tighter solver tolerances alone do not establish finer
+resolution in a reported difference.
 
-**The floor has been observed on the local backend only (2026-10-20).** The
+**Comparison on the same deck (2026-10-20).** The
 batch-fleet record `sim/comparator-kickback/records/20261020-180419-bc92f79.md`
 is *not* quantised — it reports sub-µV differences (`kick_diff_small_uv` down to
 4.95e-04) from the same deck, while its corner logs still print
 `bp0 = bp1 = 1.70000e+00`. One local corner of that deck
 (`tt`, 27 °C, 3.30 V, `--backend local`) gave `kick_diff_small_uv = -1`
-against 0.00677055 in the fleet record. It is not `numdgt`: the local runner sets
-`numdgt=10` too and still quantises. **Why the backends differ is not
-identified**, so treat "no floor" as a property of a named record, not of the
-fleet in general, and keep the rules below for any result you cannot show is
-resolved.
+against 0.00677055 in the fleet record. Both backends set `numdgt=10`, so
+that setting alone does not explain the difference. **The cause remains
+unidentified.** Check the resolution of the record you are using.
 
 This matters whenever a deck differences two large levels to extract a small
 displacement — kickback, charge injection, droop, any "before minus after" on a
@@ -398,12 +704,15 @@ Axis names: `process`, `temperature`, `supply`.
 ### Evidence extensions
 
 `sim/README.md` adds five ADC-specific field groups on top of the base record.
-Declare them in the manifest's `evidence` block or pass them per run; both are
-**validated** (`harness/evidence.py`), so a mistyped methodology tag is an
-error rather than free text nobody notices:
+Declare them in the manifest's `evidence` block — the single committed,
+reviewable route every evidence field travels (#810; the never-used per-run
+CLI override flags were withdrawn, since a record cannot show which route
+produced a field). They are **validated** (`harness/evidence.py`), so a
+mistyped methodology tag is an error rather than free text nobody notices:
 
-| Group | Manifest keys / CLI flags |
+| Group | Manifest keys |
 |---|---|
+| Base `Statistical convention` field | `statistical_convention` |
 | Dynamic-test (FFT) | `fft_n`, `fft_input_hz`, `fft_bin`, `fft_window`, `fft_fs_hz` |
 | Linearity methodology | `linearity_method` (one of the four ratified tags) |
 | Monte Carlo convention | `mc_seed`, `mc_scope`, `mc_sigma` |
@@ -416,6 +725,12 @@ must say why coherent sampling was not used; a `transient-noise` record must
 state its seed and justify its duration; a Monte Carlo record must state seed
 handling, scope and sigma level together.
 
+When `statistical_convention` is omitted, the rendered record derives the
+field: `N/A (corner-matrix claim, not a distribution claim)` for a plain
+corner-matrix run, and for a Monte Carlo record a distribution-claim line
+pointing at the seed/scope/sigma sub-bullets — never a contradiction of
+them.
+
 ## What a run writes
 
 One run mints one `<record-id>` (`<YYYYMMDD>-<HHMMSS>-<short-git-sha>`) and
@@ -423,7 +738,7 @@ writes, under `sim/<experiment-slug>/`:
 
 | Path | Contents |
 |---|---|
-| `records/<record-id>.md` | the append-only summary record (the fields from `sim/README.md`, the per-axis sensitivity table, and an Environment section with PDK / MIM stack / ngspice / harness / git provenance) |
+| `records/<record-id>.md` | the append-only summary record (the fields from `sim/README.md`, the per-axis sensitivity table, and an Environment section with PDK / PDK installer / MIM stack / ngspice / host id and OS / full ngspice banner / observed front-end mode / harness / git provenance) |
 | `netlist-snapshots/<record-id>.spice` | verbatim frozen copy of the testbench fragment, with its sha256 |
 | `corners/<record-id>/<corner-id>.log` | raw ngspice output, one file per PVT point |
 
@@ -921,6 +1236,15 @@ silent fork.
    versions it found in each record but does not check them, so a PDK bump
    silently changes every subsequent result. See "Pinned versions are checked"
    above.
+9. **The record names no machine and no account** (issue #1252). Host
+   identity is `klt env-provenance`'s pseudonymous `host-<8hex>`, the author
+   slot is the entry point, and `Pdk.provenance()` carries no install path.
+   Upstream's `report.environment` still writes `socket.gethostname()`,
+   `getpass.getuser()` and `platform.platform()` into its records, and its
+   PDK line the absolute install path (its default branch at `0649379`,
+   2026-12-03). See "Execution-environment provenance in the record" above.
+   The block's collector and line renderers are public because the record
+   writers outside the harness render from the same block (issue #1255).
 
 A formal `spec/` decision record for these divergences is deferred to #6,
 which lands the decision-record template this repo does not yet have; until

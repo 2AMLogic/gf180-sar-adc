@@ -1,0 +1,2 @@
+# .loom/resync-ignore — installed Loom files this repo pins against resync.
+# One .loom/-relative path per line; blank lines and '#' lines are ignored.

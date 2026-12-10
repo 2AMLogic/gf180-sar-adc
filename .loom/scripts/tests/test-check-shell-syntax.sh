@@ -34,25 +34,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 HELPERS_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 SCRIPT="$HELPERS_DIR/check-shell-syntax.sh"
 
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-NC='\033[0m'
-
-TESTS_RUN=0
-TESTS_PASSED=0
-TESTS_FAILED=0
-
-pass() {
-    TESTS_RUN=$((TESTS_RUN + 1))
-    TESTS_PASSED=$((TESTS_PASSED + 1))
-    echo -e "  ${GREEN}PASS${NC}: $1"
-}
-
-fail() {
-    TESTS_RUN=$((TESTS_RUN + 1))
-    TESTS_FAILED=$((TESTS_FAILED + 1))
-    echo -e "  ${RED}FAIL${NC}: $1"
-}
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/assert.sh"
 
 WORKDIR="$(mktemp -d "${TMPDIR:-/tmp}/test-shell-syntax.XXXXXX")"
 # shellcheck disable=SC2329  # invoked indirectly via the EXIT trap below
@@ -235,6 +217,32 @@ if [[ "$RC" -eq 0 && "$out" == *"3 script(s) parse cleanly"* ]]; then
     pass "a broken script under .loom/hooks/<subdir>/ is not scanned (top-level only)"
 else
     fail "expected the subdirectory script to be ignored, got rc=$RC out=$out"
+fi
+
+# -------- Test 15: every tracked defaults/**/*.sh is committed mode 100755 --------
+echo "Test 15: every tracked defaults/**/*.sh is committed mode 100755 (#15757)"
+PAYLOAD_REPO="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || true)"
+PAYLOAD_SH_COUNT=0
+PAYLOAD_BAD=()
+if [[ -n "$PAYLOAD_REPO" && "$(cd "$SCRIPT_DIR" && pwd -P)" == "$PAYLOAD_REPO/defaults/scripts/tests" ]]; then
+    while IFS= read -r -d '' rec; do
+        rec_path="${rec#*$'\t'}"
+        [[ "$rec_path" == *.sh ]] || continue
+        PAYLOAD_SH_COUNT=$((PAYLOAD_SH_COUNT + 1))
+        [[ "${rec%% *}" == "100755" ]] || PAYLOAD_BAD+=("${rec%% *} $rec_path")
+    done < <(git -C "$PAYLOAD_REPO" ls-tree -r -z HEAD -- defaults/)
+    if [[ "$PAYLOAD_SH_COUNT" -eq 0 ]]; then
+        fail "found no tracked defaults/**/*.sh in HEAD; refusing to pass on a mode check that saw nothing"
+    elif [[ "${#PAYLOAD_BAD[@]}" -eq 0 ]]; then
+        pass "all $PAYLOAD_SH_COUNT tracked defaults/**/*.sh are committed mode 100755"
+    else
+        fail "${#PAYLOAD_BAD[@]} of $PAYLOAD_SH_COUNT tracked defaults/**/*.sh are not committed mode 100755 (fix each with: chmod +x <path> && git add <path>)"
+        for bad in "${PAYLOAD_BAD[@]}"; do
+            echo "    $bad"
+        done
+    fi
+else
+    echo "  (not applicable: not running from the tracked defaults/scripts/tests/ tree)"
 fi
 
 # -------- Summary --------

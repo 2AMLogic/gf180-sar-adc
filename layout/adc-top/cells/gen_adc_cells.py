@@ -50,7 +50,6 @@ what it still defines.
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import sys
 
@@ -167,8 +166,24 @@ def build(spec: dict, subckts: dict) -> tuple[object, dict]:
             raise ValueError(f"device_order does not cover {sorted(missing)}")
         devices = [by_name[name] for name in order]
 
+    # DR-0049 (issue #885): every leaf row now draws a routed Pplus
+    # substrate-tie strip. When the cell carries its own labelled `vss`
+    # rail, that strip ties the substrate to the rail -- the deck's
+    # `tap_pplus` derivation claims the strip and `connect_global` merges
+    # its synthesized `vsubs` global into the labelled net, exactly as the
+    # #356 guard rings do at the top level -- so the NMOS bodies report
+    # `vss` and no `vsubs` pin exists. A cell whose design has no `vss`
+    # port (`adc_tgate`, `adc_tgate_dum` -- their switch sources live on
+    # the CDAC bottom plate, not a ground rail) keeps the deck global:
+    # its strip still stitches to the (unlabelled) `vss` track
+    # `draw_devices` reserves for the tie, but with no competing Metal1
+    # label the merged net is named by the global, `vsubs`. Either way the
+    # reference states the net the placer actually routed the ties to
+    # (`block.body_net`), so it cannot drift from the extraction.
+    substrate_net = "vss" if "vss" in spec["pins"] else nl.SUBSTRATE_NET
     block = place.draw_devices(
-        top, layers, [("nw", devices)], spec["pins"], row_y0=0
+        top, layers, [("nw", devices)], spec["pins"], row_y0=0,
+        substrate_net=substrate_net,
     )
 
     if spec.get("draw_cap"):
@@ -216,8 +231,27 @@ def write_reference(path: str, spec: dict, info: dict) -> list[str]:
         d for d in info["devices"] if d.is_mos or (include_caps and d.kind == "cap")
     ]
     pins = sorted(
-        {*spec["pins"], *spec.get("metal5_pins", ()), nl.SUBSTRATE_NET}, key=str.lower
+        {*spec["pins"], *spec.get("metal5_pins", ()), block.substrate_net},
+        key=str.lower,
     )
+    # The substrate bullet states what THIS cell's tie actually produces:
+    # cells with no `vss` port of their own keep the deck's synthesized
+    # `vsubs` global (see `build` above); the rest merge it into their own
+    # labelled rail via the DR-0049 strip. It is the header's only account
+    # of the circuit: the cards below are the reference, and a second
+    # description of them drifts from it (issue #1114).
+    if block.substrate_net == nl.SUBSTRATE_NET:
+        substrate_bullet = [
+            "*   - the substrate: this cell has no `vss` port, so its `Pplus`",
+            "*     substrate-tie strip lands on the deck's `vsubs` global, which",
+            "*     is why `vsubs` is a pin below;",
+        ]
+    else:
+        substrate_bullet = [
+            "*   - the substrate: DR-0049's `Pplus`-marked substrate-tie strip is",
+            "*     routed to the labelled `vss` trunk, so the deck's `vsubs` global",
+            "*     merges into `vss` and no `vsubs` pin appears;",
+        ]
     header = [
         f"* Flat LVS reference for {spec['cell']}.",
         "*",
@@ -227,14 +261,10 @@ def write_reference(path: str, spec: dict, info: dict) -> list[str]:
         "* reference are derived from the same parsed design netlist, and what",
         "* that does and does not let LVS prove.",
         "*",
-        "* Deliberate, documented differences from the schematic, each forced by",
-        "* `klt extract`'s gf180mcu ExtractionDeck and restated in",
-        "* layout/adc-top/README.md:",
-        "*   - every NMOS body is on the deck's `vsubs` global, not on the",
-        "*     schematic's `0`/`vss`: the curated deck has no tap layer, so a",
-        "*     drawn substrate tie cannot name that net;",
-        "*   - every PMOS body is on the Nwell island's own (unnamed) net, not",
-        "*     on `vdd`: the deck never connects `nwell` to `contact`;",
+        "* Deliberate, documented choices behind the statements below -- made by",
+        "* the generator (`build`) and `klt extract`'s gf180mcu ExtractionDeck,",
+        "* and explained in layout/adc-top/README.md:",
+        *substrate_bullet,
     ]
     if include_caps:
         deck_ff = nl.mim_reference_farads(UNIT_CAP_NM, UNIT_CAP_NM) * 1e15
@@ -247,16 +277,13 @@ def write_reference(path: str, spec: dict, info: dict) -> list[str]:
             "*     record: whatever delta the two models carry is reported there,",
             "*     not tuned away by resizing the ratified plate.",
         ]
-    else:
-        header += [
-            "*   - the MiM capacitors are absent: they are drawn without the",
-            "*     CAP_MK/MIM_L_MK marker layers the deck recognises a device",
-            "*     by, so `klt extract` reports none (layout/adc-top/README.md).",
-        ]
+    request_rel = os.path.relpath(
+        os.path.join(os.path.dirname(path), f"{spec['cell'].lower()}.lvs.json"),
+        nl.repo_root(HERE),
+    )
     header += [
         "*",
-        f"* Runnable by hand:  klt lvs layout/adc-top/cells/{spec['cell'].lower()}"
-        ".lvs.json --format json",
+        f"* Runnable by hand:  klt lvs {request_rel} --format json",
     ]
     nl.write_reference(
         path,
@@ -272,8 +299,11 @@ def write_reference(path: str, spec: dict, info: dict) -> list[str]:
 
 def write_request(path: str, spec: dict) -> None:
     name = spec["cell"]
-    request = {
-        "_comment": [
+    nl.write_lvs_request(
+        path,
+        name,
+        name.lower(),
+        [
             f"klt lvs request for {name} -- the extracted layout netlist against",
             "the flat reference generated from design/adc-top/adc_top.spice.",
             "",
@@ -284,15 +314,8 @@ def write_request(path: str, spec: dict) -> None:
             "and a NetlistSpiceReader-parsed one on the other, which splits the",
             "device class names by case and reports a spurious topology",
             "mismatch. Paths resolve against THIS file's directory.",
-            "",
-            f"    klt lvs layout/adc-top/cells/{name.lower()}.lvs.json --format json",
         ],
-        "layout": {"netlist": f"{name.lower()}.spice", "top": name},
-        "reference": {"netlist": f"{name.lower()}.ref.spice", "top": name},
-    }
-    with open(path, "w", encoding="utf-8") as fh:
-        json.dump(request, fh, indent=2)
-        fh.write("\n")
+    )
 
 
 def main() -> None:
@@ -308,6 +331,8 @@ def main() -> None:
     for key, spec in LEAF_CELLS.items():
         layout, info = build(spec, subckts)
         assert layout.dbu == geo.DBU_UM, f"dbu drifted to {layout.dbu}"
+        geo.assert_on_grid(layout)
+        geo.assert_contacts_exact(layout)
         gds = os.path.join(args.outdir, f"{key}.gds")
         layout.write(gds, geo.save_options())
         pins = write_reference(

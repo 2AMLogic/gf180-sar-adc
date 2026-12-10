@@ -33,49 +33,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 HELPERS_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 SCRIPT="$HELPERS_DIR/check-stale-blocked.sh"
 
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-NC='\033[0m'
-
-TESTS_RUN=0
-TESTS_PASSED=0
-TESTS_FAILED=0
-
-pass() {
-    TESTS_RUN=$((TESTS_RUN + 1))
-    TESTS_PASSED=$((TESTS_PASSED + 1))
-    echo -e "  ${GREEN}PASS${NC}: $1"
-}
-
-fail() {
-    TESTS_RUN=$((TESTS_RUN + 1))
-    TESTS_FAILED=$((TESTS_FAILED + 1))
-    echo -e "  ${RED}FAIL${NC}: $1"
-}
-
-assert_contains() { # <haystack> <needle> <msg>
-    if [[ "$1" == *"$2"* ]]; then pass "$3"; else
-        fail "$3"
-        echo "    expected to contain: '$2'"
-        echo "    actual: $(printf '%s' "$1" | head -40)"
-    fi
-}
-
-assert_not_contains() { # <haystack> <needle> <msg>
-    if [[ "$1" != *"$2"* ]]; then pass "$3"; else
-        fail "$3"
-        echo "    expected NOT to contain: '$2'"
-        echo "    actual: $(printf '%s' "$1" | head -40)"
-    fi
-}
-
-assert_eq() { # <expected> <actual> <msg>
-    if [[ "$1" == "$2" ]]; then pass "$3"; else
-        fail "$3"
-        echo "    expected: '$1'"
-        echo "    actual:   '$2'"
-    fi
-}
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/assert.sh"
 
 [[ -x "$SCRIPT" ]] || {
     echo -e "${RED}FATAL${NC}: $SCRIPT missing or not executable"
@@ -117,13 +75,17 @@ assert_contains "$SRC" "LOOM_SCRIPT_HELPER_MISSING_RC=0" \
 # through its repo-relative candidates, so the test would pass for the wrong
 # reason. The stub is copied into a throwaway tree with no build output, no
 # Cargo.toml and no `loom-daemon` on PATH — the only arrangement in which
-# nothing can answer.
+# nothing can answer. The project root resolves from LOOM_PROJECT_ROOT or the
+# cwd, never from the script's location (#16397), so the run pins
+# LOOM_PROJECT_ROOT to the throwaway tree AND runs with it as the cwd: copying
+# the script alone no longer isolates anything.
 ISOLATED="$WORKDIR/iso"
 mkdir -p "$ISOLATED/scripts/lib"
 cp "$SCRIPT" "$ISOLATED/scripts/"
-cp "$HELPERS_DIR/lib/locate-daemon-bin.sh" "$ISOLATED/scripts/lib/"
+cp "$HELPERS_DIR/lib/locate-daemon-bin.sh" "$HELPERS_DIR/lib/repo-root.sh" "$ISOLATED/scripts/lib/"
 rc=0
-out="$(env -u LOOM_DAEMON_SELF_BIN -u LOOM_DAEMON_BIN -u CARGO_TARGET_DIR \
+out="$(cd "$ISOLATED" && env -u LOOM_DAEMON_SELF_BIN -u LOOM_DAEMON_BIN -u CARGO_TARGET_DIR \
+       LOOM_PROJECT_ROOT="$ISOLATED" \
        LOOM_DAEMON_BIN_DIR="$ISOLATED/nowhere" \
        PATH=/usr/bin:/bin \
        "$ISOLATED/scripts/check-stale-blocked.sh" 2>&1)" || rc=$?

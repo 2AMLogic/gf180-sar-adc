@@ -64,25 +64,7 @@ JUDGE_MD="$(resolve_role_md judge)"
 DOCTOR_MD="$(resolve_role_md doctor)"
 CURATOR_MD="$(resolve_role_md curator)"
 
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-NC='\033[0m'
-
-TESTS_RUN=0
-TESTS_PASSED=0
-TESTS_FAILED=0
-
-pass() {
-    TESTS_RUN=$((TESTS_RUN + 1))
-    TESTS_PASSED=$((TESTS_PASSED + 1))
-    echo -e "  ${GREEN}PASS${NC}: $1"
-}
-
-fail() {
-    TESTS_RUN=$((TESTS_RUN + 1))
-    TESTS_FAILED=$((TESTS_FAILED + 1))
-    echo -e "  ${RED}FAIL${NC}: $1"
-}
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/assert.sh"
 
 for f in "$JUDGE_MD" "$DOCTOR_MD" "$CURATOR_MD"; do
     [[ -f "$f" ]] || {
@@ -132,6 +114,18 @@ check_lane() { # <lane> <file> <claim-label>
         "$file" "#4790"
     assert_file_contains "$lane: still credits #5123 for comment de-duplication" \
         "$file" "#5123"
+
+    # #15044: both reclaim recipes (bounded fallback + ordinary stale) must end
+    # their comment with the reclaim marker keyed to the claim being reclaimed,
+    # so claim-staleness.sh can recognize a reclaim the timeline still lags.
+    marker_count="$(grep -cF -- '<!-- loom:reclaim claim=$CLAIMED_AT -->' "$file")"
+    if [[ "$marker_count" -eq 2 ]]; then
+        pass "$lane: both reclaim comments carry the loom:reclaim marker (#15044)"
+    else
+        fail "$lane: expected 2 reclaim comments with the loom:reclaim marker, found $marker_count (#15044)"
+    fi
+    assert_file_contains "$lane: documents why the reclaim marker exists (#15044)" \
+        "$file" "loom:reclaim"
 
     # The defective inline computation must not come back.
     assert_file_lacks "$lane: no hand-rolled COMMENTS_AFTER computation" \

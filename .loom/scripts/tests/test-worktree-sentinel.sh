@@ -25,37 +25,12 @@ MERGE_PR_SH="$SCRIPTS_DIR/merge-pr.sh"
 AGENT_DESTROY_SH="$SCRIPTS_DIR/agent-destroy.sh"
 
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/assert.sh"
-YELLOW='\033[0;33m'   # retired() below
-
-# An assertion that CANNOT survive the port to Rust, retired under the
-# three-part test in defaults/docs/verification-recipes.md §6. Printed, not
-# deleted: a reader must be able to see what was removed, why it could not
-# survive, and what proves the property now. Counted as run so the totals stay
-# honest.
-retired() { # <what> <property> <why-structural> <successor>
-    TESTS_RUN=$((TESTS_RUN + 1)); TESTS_PASSED=$((TESTS_PASSED + 1))
-    echo -e "  ${YELLOW}RETIRED${NC}: $1"
-    echo "      property:   $2"
-    echo "      structural: $3"
-    echo "      successor:  $4"
-}
 
 assert_file_exists() {
     if [[ -f "$1" ]]; then
         pass "$2"
     else
         fail "$2 (expected file: $1)"
-    fi
-}
-
-assert_grep() {
-    local pattern="$1"
-    local file="$2"
-    local msg="$3"
-    if grep -qE "$pattern" "$file"; then
-        pass "$msg"
-    else
-        fail "$msg (pattern not found: $pattern in $file)"
     fi
 }
 
@@ -117,8 +92,8 @@ retired "the grep for the in-shell 'refusing to remove (user-owned)' text" \
     "_remove_loom_worktree refuses an unmarked (no .loom-managed) worktree unless the caller opted in" \
     "the sentinel check and its refusal message left merge-pr.sh in the #8191 remove-gate slice; they are Rust in loom-daemon/src/merge_pr/remove_gate.rs, so no grep of this file can pass" \
     "loom-daemon/tests/merge_pr_remove_gate_differential.rs (frozen retired block vs the verb, sentinel=absent with allow=false and allow=true, message compared byte for byte) and an_unmarked_worktree_is_refused_unless_opted_in in src/merge_pr/remove_gate/tests.rs"
-assert_grep '_mp_worktree remove-gate' "$MERGE_PR_SH" \
-    "_remove_loom_worktree delegates the sentinel/primary gate to 'merge-pr remove-gate'"
+assert_grep 'remove_gate::decide' "$SCRIPTS_DIR/../../loom-daemon/src/merge_pr/post_merge_cleanup.rs" \
+    "the post-merge cleanup (Rust, #8191 orchestrator slice 1) runs the sentinel/primary gate (remove_gate::decide) before any removal"
 
 # --- Test 3: agent-destroy.sh cleanup block enforces the same guards ---
 echo ""

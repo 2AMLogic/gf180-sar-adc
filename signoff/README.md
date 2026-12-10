@@ -7,23 +7,23 @@ signoff --manifest`, with the grader's own output committed under
 [`reports/`](reports/) and re-derived by CI on every pull request.
 
 Current verdict — record <!-- signoff:current-record -->
-[`20261020-175953-bc92f79b`](records/20261020-175953-bc92f79b.md):
+[`20261210-031309-40a979d7`](records/20261210-031309-40a979d7.md):
 
 ```
 block: gf180-sar-adc  kind: mixed-signal
 tier: none
-T1: 17/22 items met, 1 not applicable
+T1: 20/22 items met, 1 not applicable
 ```
 
 | # | T1 item | analog | digital |
 |---|---|---|---|
 | 1 | Design sources | **met** [^item1] | **met** [^item1] |
 | 2 | Layout | **met** [^item2] | **met** [^item2] |
-| 3 | DRC clean | **met** | `unmet` (`check_failed`, 208 violations) |
+| 3 | DRC clean | **met** | **met** [^drcdig] |
 | 4 | LVS clean | **met** | **met** [^lvsdig] |
-| 5 | Full corner verification vs a ratified spec | `no_evidence` | `no_evidence` |
+| 5 | Full corner verification vs a ratified spec | `no_evidence` | **met** [^item5dig] |
 | 6 | Statistical claims carry Monte Carlo evidence | **met** | **`not_applicable`** [^item6] |
-| 7 | Post-layout verification | **met** [^item7] | `no_evidence` |
+| 7 | Post-layout verification | **met** [^item7] | **met** [^item7dig] |
 | 8 | Characterization report | **met** [^item8] | **met** [^item8] |
 | 9 | Testbenches shipped | **met** [^item9] | **met** [^item9] |
 | 10 | Repo hygiene | **met** [^item10] | **met** [^item10] |
@@ -77,6 +77,33 @@ T1: 17/22 items met, 1 not applicable
     rows are in or out, and why:
     [`evidence/README.md`](evidence/README.md).
 
+[^item5dig]: **`met` as of issue #642 — on RTL functional evidence and post-route STA.** Two
+    citations, both required, and both still what the row is graded on. (1) One `klt sta` request with `pdk.corners` over all five
+    `gf180mcu_fd_sc_mcu7t5v0` corners on the committed routed `sar_ctrl.def` (62.5 ns ideal
+    clock, Liberty pin capacitance only, **no extracted SPEF** in the graded request), every corner
+    `constrained` with non-negative setup and hold slack. (2) The cocotb suite
+    `design/sar-logic/tb/test_sar_ctrl.py`: every code 0..1023 in both modes, every output checked
+    each cycle, zero-delay RTL only (the gate-level/SDF re-run is item 7, #645); nine RTL mutants
+    are all killed.
+
+    **SPEF-annotated timing (issue #1028, which closes #486) is later evidence, not a graded
+    input of this row.** The routed macro is *SPEF-annotated, ideal clock, lumped no-R extraction,
+    5 corners met (setup/hold, 0 violators); not propagated-clock or RC closure*: receipt
+    [`20261208-210641-7c1e260f`](../design/sar-logic/flow/sar_ctrl/records/20261208-210641-7c1e260f.mcu7t5v0.sta_postroute_spef.md)
+    on the #1305 re-route (clean tree, pinned klt 0.8.0, 5 of 5 through the gate, every negative
+    control rejected), which supersedes the qualification receipt
+    [`20261104-195336-b4950aa2`](../design/sar-logic/flow/sar_ctrl/records/20261104-195336-b4950aa2.mcu7t5v0.sta_postroute_spef.md)
+    and clean-tree re-run
+    [`20261104-212437-9cde5a64`](../design/sar-logic/flow/sar_ctrl/records/20261104-212437-9cde5a64.mcu7t5v0.sta_postroute_spef.md)
+    on the superseded geometry (those two agree on every number). Worst setup slack +55.6262 ns,
+    worst hold slack +0.7206 ns (+55.6796 / +0.7250 before the re-route).
+    The grade rests on (1) and (2) and does not change. Not claimed: a propagated clock,
+    RC-corner or wire-resistance closure, constrained I/O (the 67 output ports and 3 inputs stay
+    unconstrained), or any analog row. Per-net reconciliation of the eleven aliased timed nets:
+    `layout/adc-top/sar_ctrl/README.md`. The `functional-verification` citation carries no manifest `content_hash`, because that
+    envelope has no `provenance` block and a pin would grade `unverifiable_provenance`; its
+    bytes and inputs are pinned in `freshness.json` instead.
+
 [^item9]: **`met` as of issue #561 — presence, hashes and pins, not a re-run.**
     Each partition cites a `klt signoff --attest 9` envelope over a committed
     inventory
@@ -97,17 +124,45 @@ T1: 17/22 items met, 1 not applicable
 [^item10]: **`met` as of issue #561, and read the limits.** Both partitions
     cite one `klt signoff --attest 10` envelope over
     [`repo-hygiene-inventory.json`](repo-hygiene-inventory.json): the README,
-    `LICENSE`, the CI workflow, `sim/README.md`, `signoff/README.md` and
-    `docs/environment-setup.md` exist, and five hermetic commands the CI
-    workflow also runs exit 0 (harness unit tests, compileall, README status
-    table, markdown links, characterization citations). It does not attest
-    that a CI run is green, and `run_signoff.py --check` is excluded because
-    it re-derives this very envelope.
+    `LICENSE`, the CI workflow, `sim/README.md` and
+    `docs/environment-setup.md` exist, and four hermetic commands the CI
+    workflow also runs exit 0 (harness unit tests, compileall, markdown
+    links, characterization citations). It does not attest that a CI run
+    is green, and `run_signoff.py --check` is excluded because it
+    re-derives this very envelope.
 
-[^lvsdig]: **`met` as of issue #559.** The citation is the routed `sar_ctrl`
-    macro's gate-level LVS,
-    [`layout/lvs/sar_ctrl/reports/20261015-222058-0a0ab20b/gatelevel.lvs.json`](../layout/lvs/sar_ctrl/reports/20261015-222058-0a0ab20b/gatelevel.lvs.json)
-    (`status: match`, engine `klayout`, `error_count` 0). It compares the
+[^drcdig]: **`met` as of issue #1305; read the deck's scope before reading the
+    tick.** The citation is the P&R run's own `klt drc --deck gf180mcu`
+    report on the committed `layout/adc-top/sar_ctrl/sar_ctrl.gds`,
+    [`20261208-210523-7c1e260f.mcu7t5v0.pnr_drc.json`](../design/sar-logic/flow/sar_ctrl/reports/20261208-210523-7c1e260f.mcu7t5v0.pnr_drc.json)
+    (`status: clean`, 0 violations), minted on the Spot batch fleet's heavy
+    image (klt 0.9.0 at `5dbbad05ff42`, KLayout 0.30.13, deck content hash
+    `sha256:cf44de63…`) by the run that wrote the stream (record
+    [`20261208-210523-7c1e260f`](../design/sar-logic/flow/sar_ctrl/records/20261208-210523-7c1e260f.mcu7t5v0.pnr.md)).
+    The macro this replaces failed the foundry's latch-up rules on every
+    logical cell: 365 markers of `comp.tap_distance.nwell.mv.1` /
+    `comp.tap_distance.psub.mv.1` (DRM DF.13 / DF.14, a 15 µm reach for 5 V /
+    6 V devices) under this same deck, because the P&R request took klt's
+    built-in 100 µm tap pitch. The request now sets 15 µm; both rules read 0
+    from a deck that checked them, the P&R driver exits 1 unless they do, and
+    `klt tap-distance` measures every point of the same GDS at most
+    7.04 µm (n-well) / 7.01 µm (p-substrate) from a tap. **What the tick does
+    not say**: the deck is klt's curated starter deck, not the foundry's. On
+    this stream it declares 64 rules checked over 16 drawn layers, 62 rules
+    inapplicable, 210 foundry rules it does not model, and 19 DRM chapters in
+    scope; 6 drawn layers (text and annotation datatypes) carry no rule.
+    Clean against this deck is what item 3 can mean here; a foundry-deck
+    signoff is not claimed. History: 208 markers under klt 0.7.1's deck
+    (`nplus.space.pcomp.1`, `pplus.enclosing.comp.1`; #520), another rule
+    family under another deck.
+
+[^lvsdig]: **`met` as of issue #559; re-pinned at #754 and #1305.** The citation is the
+    routed `sar_ctrl` macro's gate-level LVS,
+    [`layout/lvs/sar_ctrl/reports/20261208-210607-7c1e260f/gatelevel.lvs.json`](../layout/lvs/sar_ctrl/reports/20261208-210607-7c1e260f/gatelevel.lvs.json)
+    (`status: match`, engine `klayout`, `error_count` 0), minted under open_pdks
+    `f6eeac7` with klt 0.9.0 on the Spot batch fleet's heavy image (record
+    [`20261208-210607-7c1e260f`](../layout/lvs/sar_ctrl/records/20261208-210607-7c1e260f.md))
+    on the #1305 re-route, in the same job that routed it. It compares the
     netlist extracted from the routed `layout/adc-top/sar_ctrl/sar_ctrl.gds`
     against the gate-level netlist `layout/adc-top/sar_ctrl/sar_ctrl.v`, not
     the analog block's compare. Its `mismatch_count` is 13, and none is an
@@ -117,10 +172,11 @@ T1: 17/22 items met, 1 not applicable
     (top-level pins anchored to the extracted nets). Single engine, like
     4.analog.
 
-[^ercdig]: **`met` as of issue #559; structural only.** The compound citation
-    is three parts: the `klt erc` supply run on the routed `sar_ctrl` GDS
+[^ercdig]: **`met` as of issue #559; re-pinned at #1305; structural only.**
+    The compound citation is three parts: the `klt erc` supply run on the
+    routed `sar_ctrl` GDS
     ([`layout/erc/sar_ctrl.supply-spec.json`](../layout/erc/sar_ctrl.supply-spec.json),
-    report under `layout/erc/sar_ctrl/reports/20261017-193247-9869b69/`), the P&R
+    report under `layout/erc/sar_ctrl/reports/20261208-211853-6772bace/`), the P&R
     response with the PDN (`power.pdn: true`, tapcell master
     `gf180mcu_fd_sc_mcu7t5v0__filltie`, straps on `Metal1` and `Metal4`), and
     the same gate-level LVS report as 4.digital, whose
@@ -134,6 +190,40 @@ T1: 17/22 items met, 1 not applicable
     This run is not committed through `layout/erc/run_erc.py` and has no
     negative control of its own. It does not grade IR drop or
     electromigration (`klt power`).
+
+[^item7dig]: **`met` as of issue #645; re-pinned at #1305 — SDF-annotated gate-level
+    replay, with the Icarus limits read before the tick.** The citation is one `klt
+    functional-verification` response whose `environment.sdf.annotated` is
+    `true` — the pinned grader's own separator between this row and #642's
+    zero-delay RTL run (5.digital): the same cocotb bench (`test_sar_ctrl.py`,
+    unmodified: every code 0..1023 in both modes, every output checked every
+    cycle) re-ran against the committed post-route netlist
+    `layout/adc-top/sar_ctrl/sar_ctrl.v` (the #1305 re-route's, the one
+    4.digital's LVS compared) with each Liberty corner's post-route SDF
+    back-annotated through `$sdf_annotate`. The SDFs were written by `klt
+    sta` (`sdf: true`) from the **same committed DEF + qualified SPEF** as the
+    #1305 SPEF receipt (which superseded #486's accepted receipt): record
+    [`20261208-213102-f0fd954e`](../design/sar-logic/flow/sar_ctrl/records/20261208-213102-f0fd954e.mcu7t5v0.sta_sdf.md)
+    (minted on the heavy fleet's klt 0.9.0; supersedes
+    [`20261123-084121-ef8cc306`](../design/sar-logic/flow/sar_ctrl/records/20261123-084121-ef8cc306.mcu7t5v0.sta_sdf.md),
+    whose SDFs described the 100 µm-tap macro); the minting driver refuses to
+    run if any of that receipt's four input hashes moves. **All five corners
+    pass 4/4**
+    ([`20261208-213541-55b4d70e`](../design/sar-logic/tb/reports/20261208-213541-55b4d70e/record.md),
+    clean tree, klt 0.10.0 and Icarus 13.0 on the dispatch host — the heavy
+    image carries no Icarus; it supersedes
+    [`20261123-084213-2e9fed0e`](../design/sar-logic/tb/reports/20261123-084213-2e9fed0e/record.md));
+    the manifest cites the setup-binding slowest (`ss_125C_3v00`) because item
+    7 takes a single citation, and the other four responses are pinned under
+    the same citation's `freshness.json` artifacts. **What this does not
+    claim**: no setup/hold violation *checking* (Icarus drops every SDF
+    `TIMINGCHECK`; slack stays the SPEF receipt's OpenSTA evidence — klt
+    machine-reports every dropped class per corner); the SDF inherits the
+    qualified SPEF's extraction-model limits unchanged (lumped-star, 0-ohm
+    legs, no wire resistance — the SDF's `INTERCONNECT` triplets are ~0 and
+    the wire *capacitance* lands in the `IOPATH` delays); no gate-level
+    mutants (`options.sdf` rejects `--mutations`; sensitivity rests on #642's
+    nine-mutant RTL record).
 
 [^item7]: **`met` as of issue #428, across the committed 117-point grid as
     of issue #439. Read the scope before reading the tick.** The citation is a
@@ -189,11 +279,13 @@ T1: 17/22 items met, 1 not applicable
     recorded the hash it produced, equal to the committed stream. `klt
     signoff` grades that hash equality but never runs the generator.
     **Digital:** `layout/adc-top/sar_ctrl/sar_ctrl.gds`, generator named
-    (`design/sar-logic/flow/pnr_sar_ctrl.py`) but **not re-run**: its output
-    depends on the pinned Yosys/OpenROAD/PDK build, so the row rests on the
-    pinned hash and the committed flow, not on a reproduction. Item 2 says
-    nothing about DRC or LVS cleanliness; items 3 and 4 grade that (3.digital
-    is `unmet`, 208 violations).
+    (`design/sar-logic/flow/pnr_sar_ctrl.py`) but **not re-run by the
+    grader**: its output depends on the pinned Yosys/OpenROAD/PDK build, so
+    the row rests on the pinned hash and the committed flow, not on a
+    reproduction the grader makes. (The generator was re-run at #1305, on the
+    Spot fleet's heavy image, and its output is the committed stream; two
+    jobs on two instance types produced the same bytes.) Item 2 says
+    nothing about DRC or LVS cleanliness; items 3 and 4 grade that.
 
 [^item8]: **Read this before reading item 8 as good news.** It means *an
     aggregated, current characterization report exists and a human re-read
@@ -210,69 +302,73 @@ T1: 17/22 items met, 1 not applicable
 **Do not read those rows as a to-do list without reading the record.** Several
 are `unmet` for structural reasons that no amount of work on this block
 changes (items 1 and 2 were in that set until issue #560, items 9 and 10 until
-issue #561), one (6.digital) is a recorded `not_applicable` rather than a `met`,
-and three are `met` on evidence narrower than the item's own text
-(6.analog, 7.analog — one stimulus, not the spec suite — and both halves of item 8; see the
+issue #561, and 3.digital until issue #1305), one (6.digital) is a recorded `not_applicable` rather than a `met`,
+and five are `met` on evidence narrower than the item's own text
+(3.digital — clean against klt's curated deck, not a foundry's; 6.analog,
+7.analog — one stimulus, not the spec suite — 7.digital — no SDF
+timing-check path in Icarus, SPEF extraction-model limits carried over — and
+both halves of item 8; see the
 footnotes above). Each row's
 reasoning — and every coverage disclosure the checklist requires the
 *claimant* to make, which a `met` verdict does not discharge — is not
 in <!-- signoff:current-record -->
-[`records/20261020-175953-bc92f79b.md`](records/20261020-175953-bc92f79b.md)
-alone. That record records 6.digital as `not_applicable` (issue #562) and
-bumps the pinned `klt` to a build that grades that outcome; it moves one row,
-`unmet` -> `not_applicable`. Its predecessor
-[`20261017-195658-8c2da250`](records/20261017-195658-8c2da250.md)
-re-grades the merge of #559, #560 and #561 (the chain had
-forked again) and supersedes
-[`20261017-194455-beb05921`](records/20261017-194455-beb05921.md) (#559 + #560,
-13/22) and
-[`20261017-193929-9869b691`](records/20261017-193929-9869b691.md) (#561 alone:
-attests items 9 and 10 with `klt signoff --attest`, re-pins the grader, 11/22).
-Against `main` it moves four rows, items 9 and 10 in both partitions,
-`no_evidence` -> `met` (issue #561). Its predecessors
-[`20261017-193831-9869b691`](records/20261017-193831-9869b691.md) (#560 alone,
-11/22) and
-[`20261017-193508-9869b691`](records/20261017-193508-9869b691.md) (#559: cites
-the routed `sar_ctrl` gate-level LVS and a `klt erc` supply run, moving
-4.digital and 11.digital `unmet` -> `met`) both descend from
-[`20261015-222800-a90cb5ba`](records/20261015-222800-a90cb5ba.md) re-mints the digital DRC envelope after the Metal4
-supply-strap repair (issue #485) and moves one row, 3.digital `met` ->
-`unmet`; its predecessor
-[`20261015-072035-3ff1153f`](records/20261015-072035-3ff1153f.md) re-points item 7 (analog) at the full 117-point
-`klt pex` grid (issue #439) without moving a row, and its predecessor
-[`20261015-001716-74685b3a`](records/20261015-001716-74685b3a.md)
-(issue #392) only re-anchors an unchanged verdict to the item-8 evidence
-re-minted under it, as do
-[`20261009-170226-b6ca4338`](records/20261009-170226-b6ca4338.md)
-(issue #484, correcting the baseline STA parasitics wording),
-[`20261009-094003-124c2a53`](records/20261009-094003-124c2a53.md)
-(issue #459, PR #469 review follow-up),
-[`20261009-093206-c472fff3`](records/20261009-093206-c472fff3.md)
-(issue #459),
-[`20261009-083433-6dc5cd2e`](records/20261009-083433-6dc5cd2e.md)
-(issue #437, PR #462 review follow-up),
-[`20261009-082407-c53a9b17`](records/20261009-082407-c53a9b17.md)
-(issue #437) and
-[`20261008-202455-4b5693ef`](records/20261008-202455-4b5693ef.md) (issue #432). The reasoning for the one row that last moved
-(item 7, issue #428) is in
-[`20261008-185541-ad38795c`](records/20261008-185541-ad38795c.md); the one before that,
-[`20261007-032748-191e2243`](records/20261007-032748-191e2243.md), like the six
-before that
-([`20260924-044244-cda7de50`](records/20260924-044244-cda7de50.md),
-[`20260923-142807-f58df2b`](records/20260923-142807-f58df2b.md),
-[`20260923-130547-7256414`](records/20260923-130547-7256414.md),
-[`20260923-114030-904af96`](records/20260923-114030-904af96.md),
-[`20260923-084903-5f13cf9`](records/20260923-084903-5f13cf9.md),
-[`20260923-071455-e84ad26`](records/20260923-071455-e84ad26.md)), only
-re-anchors an unchanged verdict to evidence that was re-minted under it, and
-says so. The substantive reasoning is in
-[`records/20260921-175516-93ddfe3.md`](records/20260921-175516-93ddfe3.md)
-(item 8),
-[`records/20260921-175049-93ddfe3.md`](records/20260921-175049-93ddfe3.md)
-(item 4's `content_hash`),
-[`records/20260921-131851-36d405e.md`](records/20260921-131851-36d405e.md)
-(item 11, issue #347) and, for the rows none of them moved,
-[`records/20260921-021722-2422cac.md`](records/20260921-021722-2422cac.md).
+[`records/20261210-031309-40a979d7.md`](records/20261210-031309-40a979d7.md)
+alone. Each record's own title says what it re-pinned or re-pointed and
+whether it moved a row, and its `**Supersedes:**` line links its predecessor,
+so the chain behind the citation above is read by walking it backwards from
+the record itself — one `**Supersedes:**` hop at a time — rather than from a
+narration here that every re-pin would leave one record stale. Most hops are
+re-pins that moved no row: a citation was re-pointed at a re-minted artifact
+and the verdict re-derived to show the rows had not changed, and the record
+says so in its title.
+
+The records that moved a row, or that carry the reasoning a current row still
+rests on, are these — oldest first, each named by its own id, so the list
+stays true whichever record the citation above names:
+
+- [`20260921-021722-2422cac`](records/20260921-021722-2422cac.md) — the first
+  machine-graded read of the manifest (#331), and still the reasoning for the
+  rows no later record moved.
+- [`20260921-131851-36d405e`](records/20260921-131851-36d405e.md) — item 11's
+  compound citation taught to the grader, `11.analog` graded `unmet` /
+  `supply_spec_incomplete` (#347).
+- [`20260921-175049-93ddfe3`](records/20260921-175049-93ddfe3.md) — item 4's
+  citation gains a `content_hash` (#338).
+- [`20260921-175516-93ddfe3`](records/20260921-175516-93ddfe3.md) — item 8
+  cited, on evidence this repo wrote for the grader (#339). Read it with the
+  item 8 footnote above, not as good news.
+- [`20260923-071455-e84ad26`](records/20260923-071455-e84ad26.md) — item 11
+  (analog) flips to `met` on drawn, routed well taps (#356).
+- [`20261008-185541-ad38795c`](records/20261008-185541-ad38795c.md) — item 7
+  (analog) moves to `met`, on one PVT point (#428). The `klt pex` grid behind
+  that row was re-taken at 117 points in
+  [`20261015-072035-3ff1153f`](records/20261015-072035-3ff1153f.md) (#439),
+  which moved no row.
+- [`20261015-222800-a90cb5ba`](records/20261015-222800-a90cb5ba.md) — item 3
+  (digital) re-pointed at the post-repair DRC run after the Metal4
+  supply-strap repair, `met` -> `unmet` (#485).
+- the #559 / #560 / #561 fork, where three branches were graded separately and
+  then re-graded as they landed:
+  [`20261017-193508-9869b691`](records/20261017-193508-9869b691.md) (#559:
+  items 4 and 11 digital cited, `unmet` -> `met`),
+  [`20261017-193831-9869b691`](records/20261017-193831-9869b691.md) (#560:
+  items 1 and 2 attested for both partitions and the grader pin bumped, four
+  rows `unmet` -> `met`) and
+  [`20261017-193929-9869b691`](records/20261017-193929-9869b691.md) (#561:
+  items 9 and 10 attested with `klt signoff --attest`, both partitions `met`),
+  re-graded on the merged chain by
+  [`20261017-194455-beb05921`](records/20261017-194455-beb05921.md) (#559 and
+  #560, 13/22) and then
+  [`20261017-195658-8c2da250`](records/20261017-195658-8c2da250.md) (all
+  three, 17/22).
+- [`20261017-204434-b4588696`](records/20261017-204434-b4588696.md) —
+  `6.digital` recorded `not_applicable` rather than left `unmet` /
+  `no_evidence` (#562), on a newly pinned grader build that grades that
+  outcome.
+- [`20261027-011548-812549af`](records/20261027-011548-812549af.md) —
+  `5.digital` cited on a multi-corner post-route `klt sta` run plus a
+  bit-exact cocotb `klt functional-verification` run (#642), moving that row
+  `no_evidence` -> `met`.
 
 ## What is here
 
@@ -341,9 +437,10 @@ For **three** citations the repo-side check is strictly *stronger* than the
 grader's — each one a case where `klt signoff` reports
 `input: not re-hashed` and `--check` re-hashes the committed artifact anyway:
 
-- **`3.digital`** — the digital DRC envelope names its input by an absolute
-  path from the worktree that produced it, which does not exist anywhere in
-  this repo. `--check` hashes the committed macro GDS and compares.
+- **`3.digital`** — the digital DRC envelope names its input by a path inside
+  the Spot batch job that produced it (a `repo-script` working tree that no
+  longer exists), which does not exist anywhere in this repo. `--check` hashes
+  the committed macro GDS and compares.
 - **`8.analog` / `8.digital`** — a `generic` envelope's author chooses their
   own field names, so the grader cannot know which key names the input and
   reports `input_verified: null` by construction (klayout-tools#2196's table
@@ -389,6 +486,260 @@ Any change to what this block claims goes through the same four steps:
    `python3 signoff/run_signoff.py --regen`. It refuses to run under a `klt`
    that is not the pinned build, mints a new `reports/<record-id>/`, and
    rewrites `freshness.json`'s derived values.
+
+   **`--regen` mints the item 1 and item 2 envelopes, and only those.**
+   `mint_attestations()` re-runs `klt signoff --attest 1` over each
+   `design-source/inventory.*.json` and re-mints `layout/layout.*.json`,
+   then re-pins the manifest to them. The **item 9 and item 10** envelopes
+   are *not* re-minted: you owe each one a hand re-attest, from the inventory
+   it names as its own input, whenever a file that inventory names has
+   changed — **not** only when the inventory itself has. Each attestation
+   runs the commands its own inventory declares, and that is what fixes the
+   order below (issue #1181): digital 9 and item 10 first, analog 9 only
+   after a hand bridge, `--regen` last.
+
+   ```bash
+   # (a) Not cyclic. Digital 9's cold_start is `gen_sar_logic.py --check`
+   #     and item 10's unit-test audit runs `-p test_harness.py`; neither
+   #     runs the citation-structure tests, so these re-attest directly.
+   #     Skip any whose files did not move.
+   klt signoff --attest 9 --inventory signoff/testbench-inventory.digital.json \
+     --format json -o signoff/testbench-inventory.digital.envelope.json
+   klt signoff --attest 10 --inventory signoff/repo-hygiene-inventory.json \
+     --format json -o signoff/repo-hygiene.envelope.json
+
+   # (b) ONLY when an analog item-9 file moved -- the bridge, see below.
+   #     Pass EVERY moved attested file, item 9 and item 10 alike.
+   python3 - <moved path>... <<'EOF'
+   import hashlib, json, pathlib, sys
+   sha = lambda p: "sha256:" + hashlib.sha256(pathlib.Path(p).read_bytes()).hexdigest()
+   fresh = json.loads(pathlib.Path("signoff/freshness.json").read_text())
+   envelope = pathlib.Path(fresh["citations"]["9.analog"]["file"])
+   env = json.loads(envelope.read_text())
+   for p in sys.argv[1:]:
+       h = sha(p)
+       for key in ("9.analog", "9.digital", "10.analog", "10.digital"):
+           pins = fresh["citations"][key].get("artifacts", {})
+           if p in pins:
+               pins[p] = h
+       for check in env["attestation"]["checks"]:
+           if check.get("path") == p:
+               check["content_hash"] = h
+   pathlib.Path("signoff/freshness.json").write_text(json.dumps(fresh, indent=2) + "\n")
+   envelope.write_text(json.dumps(env, indent=2) + "\n")
+   EOF
+
+   # (c) Analog 9's cold_start is the whole sim/tests suite; it can pass only
+   #     once (a) and (b) have made the tree self-consistent.
+   klt signoff --attest 9 --inventory signoff/testbench-inventory.analog.json \
+     --format json -o signoff/testbench-inventory.analog.envelope.json
+
+   python3 signoff/run_signoff.py --regen          # last
+   ```
+
+   Forgetting the hand step is no longer silent (#764): `--check` re-hashes
+   every path an attested envelope records in its own `attestation.checks[]`
+   and fails naming the citation, the envelope and the path, and `--regen`
+   refuses to mint a report at all while one is stale, printing (c) and the
+   `--regen` line. Those are still the right commands in the right order, but
+   for analog 9 they are the destination, not the first step: followed
+   literally on a tree with a moved analog file, (c) exits 3. The repo-root
+   `README.md` is exempt from that comparison and from `freshness.json`'s
+   `artifacts` pins alike, because step 4 below re-points its
+   current-record citation *after* every regen — its recorded hash is meant
+   to lag.
+
+   **Why analog 9 needs the bridge (issue #1181).** Its `cold_start` is
+   `python3 -m unittest discover -s sim/tests -t sim/tests`, and six tests in
+   `sim/tests/test_signoff_citation_structure.py` read the working tree: four
+   run `check()` and assert that exactly their own tamper comes back, two run
+   `regen()` and compare what it derives with the tree's `freshness.json`.
+   Once an attested file has moved and `--regen` has not yet run, every
+   attested citation disagrees with the tree in two places, those six fail,
+   (c) exits 3 writing nothing, and `--regen` refuses — the cycle. Measured
+   on a scratch tree at `3ccb71af` under klt `0.7.1.dev1744+g44cc42323184`:
+   one moved analog file, no bridge → 5 failures + 1 error, all six in that
+   module; (c) exit 3 (`158/159`, only `cold_start` red); `--regen` exit 1.
+   The two places, which are what (b) edits:
+
+   - `signoff/freshness.json`, `citations[<key>].artifacts[<path>]` under
+     **every** attested key that pins the path — `9.analog`, and for a
+     hygiene file both `10.analog` and `10.digital`, since one envelope backs
+     both. Only `--regen` rewrites these, and the suite reads them for every
+     attested key, so a stale item-10 pin keeps (c) red even after (a)
+     (verified: analog bridged alone, 6 failures, every one naming
+     `item 10.analog`). For a digital-9 or item-10 file this is the whole
+     bridge.
+   - `signoff/testbench-inventory.analog.envelope.json`, the one
+     `attestation.checks[]` entry whose `path` is the moved file, its
+     `content_hash` set to the same hash. This is the half that makes it a
+     cycle: `preflight_attestations()` and `check()`'s step 4 compare the
+     envelope's own recorded hashes with the tree, the freshness edit alone
+     leaves 4 failures + 1 error (verified), and the only thing that
+     rewrites that file is (c) — the step that is blocked.
+
+   With both in place the suite is `OK` (1606 tests), (c) exits 0 at
+   `159/159`, and `--regen` exits 0 and rewrites `freshness.json` to the
+   same hashes plus the new `report` block; the envelope (c) writes is
+   byte-identical to the bridged one, and the manifest and the item 1/2
+   envelopes do not move. Because the envelope edit asserts a hash no
+   attestation has computed yet, **never commit the bridge**: run (b)
+   through `--regen` in one sitting, and confirm `git diff` on each envelope
+   shows only the moved files' hashes. The bridge addresses those six tests
+   and nothing else — `cold_start` must exit 0 outright, so any other
+   failure (a regenerated deck whose byte-pins moved elsewhere, as in
+   #1179's `Issue260PinTests`) is fixed first, by its own flow.
+
+   **If the inventory itself changed — a file added to or removed from
+   `testbench-inventory.analog.json` — the bridge above does not cover it
+   (issue #1183); the cycle is a different one.** Every file the old
+   envelope lists still hashes the same, so `preflight_attestations()` passes
+   and nothing forces a re-attest, but the envelope is bound to the *old*
+   inventory and the committed report's `T1#9.analog` row pins the old
+   inventory's hash. Moving the manifest pin first — the obvious edit —
+   fails `check()`'s step 1 inside `cold_start` (`manifest pins … freshness
+   declares …`); leaving everything fails step 3 the moment the inventory's
+   bytes change (`… has changed since this evidence was recorded`); and once
+   the manifest does move, step 4b fails against the append-only report,
+   which only a new `--regen` clears. What breaks the cycle is that
+   `cold_start` reads the tree *during* the attestation: make the tree
+   self-consistent against the **old** envelope first, and re-pin to the
+   **new** one only after the attestation has written it.
+
+   ```bash
+   # (i) Edit signoff/testbench-inventory.analog.json. For an addition, put
+   #     the new file on disk first. For a removal, KEEP the departing file
+   #     on disk through (iii): the old envelope's checks[] still hashes it,
+   #     and a missing attested file fails cold_start exactly like a moved one.
+   (
+   set -e
+   # From the repo root, list every added or removed path, one argument per file.
+   set -- 'path/to/changed/testbench'
+
+   # (ii) The ONE pin that moves before attesting: freshness.json's artifact
+   #     pin for the inventory itself, re-pinned to the edited bytes. Leave
+   #     the manifest pin, freshness.json's manifest_pins and
+   #     envelope_asserts, the artifacts membership, the envelope and the
+   #     report exactly as committed. Working tree only -- never committed.
+   python3 - <<'EOF'
+   import hashlib, json, pathlib
+   sha = lambda p: "sha256:" + hashlib.sha256(pathlib.Path(p).read_bytes()).hexdigest()
+   inventory = "signoff/testbench-inventory.analog.json"
+   path = pathlib.Path("signoff/freshness.json")
+   fresh = json.loads(path.read_text())
+   fresh["citations"]["9.analog"]["artifacts"][inventory] = sha(inventory)
+   path.write_text(json.dumps(fresh, indent=2) + "\n")
+   EOF
+
+   # (iii) Re-attest. Continue ONLY on exit 0.
+   klt signoff --attest 9 --inventory signoff/testbench-inventory.analog.json \
+     --format json -o signoff/testbench-inventory.analog.envelope.json
+
+   # (iv) Now re-pin to the new envelope. An anchored citation pins the
+   #     artifact the envelope is bound to, not the envelope file, so the
+   #     manifest's 9.analog pin becomes the new envelope's
+   #     provenance.input.content_hash; and artifacts membership follows the
+   #     edit -- the new path added, the departing one dropped.
+   python3 - "$@" <<'EOF'
+   import hashlib, json, os.path, pathlib, sys
+   sha = lambda p: "sha256:" + hashlib.sha256(pathlib.Path(p).read_bytes()).hexdigest()
+   fresh_path = pathlib.Path("signoff/freshness.json")
+   manifest_path = pathlib.Path("signoff/gf180-sar-adc.manifest.json")
+   fresh = json.loads(fresh_path.read_text())
+   manifest = json.loads(manifest_path.read_text())
+   inventory = "signoff/testbench-inventory.analog.json"
+   envelope = json.loads(pathlib.Path(fresh["citations"]["9.analog"]["file"]).read_text())
+   bound = envelope["provenance"]["input"]["content_hash"]
+   if bound != sha(inventory):
+       sys.exit(f"new envelope is bound to {bound}, but the inventory hashes to {sha(inventory)}")
+   manifest["evidence"]["9.analog"]["content_hash"] = bound
+   pins = fresh["citations"]["9.analog"]["artifacts"]
+   attested = {c["path"] for c in envelope["attestation"]["checks"] if "path" in c}
+   paths = {os.path.normpath(arg) for arg in sys.argv[1:]}
+   for p in sorted(paths):
+       if p in attested:
+           pins[p] = sha(p)
+       elif p in pins and p != inventory:
+           del pins[p]
+       else:
+           sys.exit(f"{p}: expected an attested path or a previously pinned testbench")
+   if attested != pins.keys() - {inventory}:
+       sys.exit("9.analog membership differs from the envelope. Check the list of changed paths.")
+   manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
+   fresh_path.write_text(json.dumps(fresh, indent=2) + "\n")
+   EOF
+
+   # (v) Finish as for any verdict change: --regen last, then the record,
+   #     then both current-record pointers (step 4 below), then --check.
+   python3 signoff/run_signoff.py --regen
+   )
+   ```
+
+   Why that pin and not the manifest's: `check()`'s step 1 compares
+   `freshness.json`'s `manifest_pins` with the manifest and step 4b compares
+   the committed report's citation with it, so the manifest pin is the one
+   value that must *stay put* until a new report exists; step 3 compares each
+   `artifacts` pin with the tree, so the inventory's artifact pin is the one
+   value that must *move* before `cold_start` runs the suite. With the
+   manifest, `manifest_pins`, `envelope_asserts` and the report all at the
+   old hash and only `artifacts[inventory]` at the new one, every step passes
+   against the old envelope and (iii) runs the suite green. (iv) deliberately
+   does not touch `manifest_pins` or `envelope_asserts` — `--regen`'s
+   refresh rewrites both from the new envelope — but `artifacts` membership
+   *is* a hand edit, because that refresh re-hashes only the keys already
+   present: a path you do not add is never pinned, and a departing path you
+   do not drop makes `--regen`'s refresh raise `FileNotFoundError` on it —
+   after the report directory is written but before `freshness.json` is
+   updated, leaving an orphaned `reports/<record-id>/` (verified).
+
+   **Stop on a failed attestation.** The Bash subshell exits on the first
+   failed command, before any later step can write a report.
+   `klt signoff --attest` exits 3 and
+   writes nothing to `-o` when any check is red, so the tree is left exactly
+   at (ii) — the inventory edit plus one `freshness.json` pin — with the
+   committed envelope, manifest and report untouched. Fix whatever
+   `cold_start` named (for a removal, usually the departing file deleted
+   too early) and re-run the block. If abandoning the edit, discard the
+   temporary freshness pin along with the inventory change.
+   **Never `--regen` before (iii) has exited 0:** in the (ii)
+   state `preflight_attestations()` passes (no attested file moved), so
+   `--regen` is not refused, and it mints an interim report that renders
+   `9.analog` `unmet / stale_evidence` with no citation — `18/22` — and
+   consumes an append-only `reports/<record-id>/` slot doing it. Commit
+   only the completed update, including the inventory and any file changes,
+   the envelope (iii) wrote, the manifest, `freshness.json`, the new
+   `reports/<record-id>/` and `records/<record-id>.md`, and both READMEs'
+   pointers. `--regen` only adds a report directory, so every superseded
+   report keeps its bytes.
+
+   Step (iv) drops a departing path from `9.analog` only. Before deleting
+   the file from disk, check the other citations in `signoff/freshness.json`
+   and retain it if any still needs it. For example, `7.analog` also pins
+   `adc_block_schematic.spice`, `tb_adc_block_pex.spice` and `request.json`
+   in `sim/adc-block-pex/testbench/`.
+
+   Measured on scratch trees at `90db9b4f` under klt `0.7.1.dev1744+g44cc42323184`
+   (`--klt` at a venv built from the pinned commit), following (i)–(v)
+   literally:
+
+   | Inventory edit | (iii) attestation | Final report | `--check` |
+   | --- | --- | --- | --- |
+   | One file added | exit 0, `160/160` | `9.analog` `met`, input verified, `19/22` | exit 0 |
+   | One entry removed, file retained through (iii) | exit 0, `158/158` | `9.analog` `met`, input verified, `19/22` | exit 0 |
+
+   In both, the new envelope's `provenance.input.content_hash`, the manifest
+   pin, the report row's citation and `freshness.json`'s `artifacts` pin for
+   the inventory all equal the edited inventory's raw-byte hash; the added
+   path is in the new envelope's `checks[]` and in `artifacts` (`158` keys),
+   the removed one in neither (`156` keys); and `reports/` and `records/`
+   each grew by exactly one entry. Two controls: with the departing file
+   deleted before (iii), the attestation exits 3 (`157/158`, only
+   `cold_start` red) and the envelope and manifest are byte-identical to
+   their committed selves; with `--regen` run in the (ii) state, it exits 0
+   and mints that `18/22` interim report. `e74cc007` is still not a
+   template (its own committed `--check` fails with 56 problems — the
+   envelope was re-attested, `freshness.json` was caught up only by
+   `04a9303c`'s `--regen`).
 3. Write the new `records/<record-id>.md`: what moved, why, and every
    disclosure the grader does not enforce (item 3's deck-coverage gaps, item
    7's `body_bias`, the scope of anything cited). A `--regen` without a record
@@ -414,7 +765,7 @@ to overwrite an existing record slot.
 | ~~8 (both)~~ | **Done, #339** — `signoff/evidence/characterization-summary.{analog,digital}.json` now wrap `sim/characterization-summary.md`, one envelope per partition, and both rows render `met`. What that does *and does not* mean is the footnote above and [`records/20260921-175516-93ddfe3.md`](records/20260921-175516-93ddfe3.md). Left in this table, struck, rather than deleted: this table is the map of where the block's gap to T1 is, and a row that closed is part of that map. |
 | ~~7 (analog)~~ | **MOVED TO `met` AT ISSUE #428, on one PVT point; grid re-taken at issue #439 (117/117 corners, 468/468 rows pass, `sim/adc-block-pex/records/20261015-071816-0dacd542.md`). This row is closed for corner coverage; it remains one stimulus, not the spec suite (footnote 7).** The history below is kept as written: The citation was re-pointed from the errored, comparator-scoped 2026-08-15 run to a block-scoped `klt pex` 0.7.0 run against the current GDS (`sim/adc-block-pex/`). #1030 closed with diagnostics only. What unblocked the run was #1558's `--pins`/`--deck-option`, plus a pin-matched schematic `ADC_BLOCK`. **What remains** is the committed 117-point grid. It is blocked on the batch fleet's runner image (klt 0.5.0 refuses 0.7.0 clients, `batch_runner_version_mismatch`), which is a worker-spec change, not a repo change: `run_pex_adc_block.py --backend batch` re-runs it. Two generic frictions from the retry are filed as klayout-tools#2871 (the multi-`.include` remedy advice drops a PDK switch-parameter file from the extracted side) and #2872 (`klt pex` drops `klt sim`'s per-corner diagnostics). |
 | 5 (analog) | Three ratified spec rows FAIL on the governing extracted side (ENOB, SFDR, Area), and no `klt sim` envelope exists for the harness's own PVT sweeps. |
-| 5 (digital) | The `klt sta` runs are one-corner-per-response; item 5 grades the corner set the cited run declares. No `klt functional-verification` envelope exists. |
+| ~~5 (digital)~~ | **MOVED TO `met` AT ISSUE #642 — this row is closed** ([`records/20261027-011548-812549af.md`](records/20261027-011548-812549af.md)). One `pdk.corners` `klt sta` request over all five corners plus a bit-exact cocotb suite; footnote 5.digital says what that does and does not cover. Left in this table, struck, like the other closed rows. |
 
 ## Relationship to this repo's earlier T1 reads
 
