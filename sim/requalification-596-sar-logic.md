@@ -612,12 +612,54 @@ point PASS** — against the superseded record's 29/45 (23 PASS, 6 FAIL).
 |---|---|---|---|
 | sar-logic-timing-gates-tie | `20261117-094722-0185db3` | `20260920-020802-2043286` | PASS, 39/45 scored (39 PASS / 0 FAIL / 6 ERROR) vs 29/45 (23 PASS / 6 FAIL). On the 27 points both records score, **every point PASSes now** — including all six of the old record's `tie_code_deviation`=512 FAILs (`tt_-40c_3.63v`, `tt_27c_2.97v`, `ff_27c_3.63v`, `ss_27c_3.30v`, `fs_27c_3.30v`, `fs_27c_3.63v`), which score 0 or 1 here: the `fet_06v0` → `fet_05v0` regeneration is **measurement-changing on the tie axis**, confirming tranche-7's preliminary reading from committed evidence. No overlap point regressed — `tie_code_deviation` stays within 0..1 at every scored corner. 12 points are scored for the first time by this record, including `ss_-40c_2.97v` and `ss_27c_2.97v`, which the old deck lost at 3600 s. The 6 lost points: 3 × `ngspice timed out after 900s` (`ss_27c_3.63v`, `ss_125c_2.97v` — the same slow-ss family the old record timed out on at 3600 s — and `sf_27c_2.97v`, whose old-deck failure was the #332 `Timestep too small` abort; **that abort did not recur** — the point now integrates past the 900 s per-unit budget and is recorded as a timeout, not a convergence abort), and 3 × `batch_job_interrupted` on the single Spot-reclaimed shard `klt-sim-475afca7e317` (`sf_-40c_3.63v`, `sf_27c_3.63v`, `sf_125c_3.63v`; the two the old record scored were PASS there). klt reports the shard possibly still recoverable via `--resume`; recovery was not attempted — the recipe is complete and the floor met. Budget confirmation: worst **completed** unit wall 720.4 s, and 39 of the 42 units that ran finished inside the 900 s per-unit budget (the three that did not are exactly the timeouts above). |
 
+## Tranche 8 (issue #854): `sar-logic-functional-gates` — explicit-edge clock, first complete 45-point grid
+
+The deck differs from tranche 6's in one card: the functional deck's clock
+is the same 62.5 ns, 100 ps-edge waveform written as PWL corner times
+instead of `pulse(...)` (DR-0054; deck sha256 `dc0bfdfd…` → `3a386afe…`).
+No bound, window, corner or `tran` setting moved and the controller netlist
+is unchanged. The 45-point grid ran on the batch fleet on 2026-12-10
+11:08–11:41 UTC (harness wall 1951.35 s, one point per instance, 12
+instances in flight, 45 of 45 points completed, nothing run on the dispatch
+host):
+
+```
+python3 sim/run_corners.py sar-logic-functional-gates --backend batch \
+    --supersedes 20261116-012005-d0b5171 \
+    --timeout 3300 --max-units-per-job 1 --max-in-flight 3 \
+    --max-concurrent-jobs 4 --capacity-retries 2
+```
+
+| experiment | new record | supersedes | old-vs-new |
+|---|---|---|---|
+| sar-logic-functional-gates (45-point full grid, 5 processes × 3 temperatures × 3 supplies) | `20261210-110820-cc9f63b` | `20261116-012005-d0b5171` | **40 PASS / 5 FAIL / 0 ERROR of 45**, against 10 / 4 / 1 of 15. The three −40 °C failures of the chain tip are gone at every supply: `tt_-40c_3.30v` FAIL → PASS (`err_se_max` 523 → 0, `conv_period_ns` 992.045 → 1000), `sf_-40c_3.30v` ERROR → PASS (`tdr_b` fires at 60.063 µs), `ss_-40c_3.30v` `err_*` 15 → 0. Per point 331–512 s of ngspice (median 387 s), 18 035 s summed. |
+
+### Old vs new on the fifteen shared points (3.30 V, vs `20261116-012005-d0b5171`)
+
+- On the ten points both records PASS, `err_*`, `code_*` and `conv_period_ns`
+  are identical; `acq_window_ns` moves +0.022…+0.101 ns and `iso_gap_ns`
+  −0.048…+0.012 ns (a 100 ps ramp now integrated instead of stepped over).
+- `ss_125c_3.30v` and `sf_125c_3.30v`: FAIL → PASS, the DR-0046 window, as
+  `20261116-082605-974d249` already showed.
+- `tt_-40c_3.30v` FAIL → PASS; `sf_-40c_3.30v` ERROR → PASS;
+  `ss_-40c_3.30v` FAIL → FAIL on `nside_cells_df` alone (9.16096 → 9.15974).
+
+### The five failing rows
+
+Neither family is a sequencing failure; each was measured on the new deck
+and filed outside #854:
+
+| point | failing check | attribution | tracked in |
+|---|---|---|---|
+| `ss_-40c_2.97v` (9.16026), `ss_-40c_3.30v` (9.15974), `ss_27c_3.63v` (9.14065), `sf_125c_2.97v` (9.12987) | `nside_cells_df` max 9.1 | DR-0048's above-rail select-driver overshoot into the zero-load witness: the thresholded select-leg count is exactly 9 at the maximum instant, unchanged in size by the clock card | #1319 |
+| `ss_125c_2.97v` | `err_se_min` = `err_df_min` = −1 | the expected-code reference sampler is biased +0.19 LSB by this deck's 16 LSB/µs ramp; the conversion itself is clean | #1320 |
+
 ## Not re-qualified, with reason
 
 | scope | reason | tracked in |
 |---|---|---|
 | `sar-logic-timing-gates` | not attempted in tranche 3 or 4. The deck needs no further change and the job-split recipe above applies unchanged; what is missing is a fleet window. | #753 |
-| `sar-logic-functional-gates` (supply axis: 2.97 V, 3.63 V — 30 points) | **partially re-qualified at 3.30 V in tranche 6 (#779)**: record `20261116-012005-d0b5171` repaired the chain tip (see the tranche-6 section; the 27 °C floor passes, and the first-ever −40/125 °C rows carry four honest bound FAILs and one measure ERROR). The 2.97 V / 3.63 V points are *not attempted* — descoped for fleet capacity per the single-member plan (klt#5849), not attempted-and-failed — and each extension pass needs its own `--subset-reason` and leaves `Supersedes` empty. A 15-point member measured ~3500 s of harness wall at three instances in tranche 6. | #779 / #753 |
+| `sar-logic-functional-gates` (supply axis: 2.97 V, 3.63 V — 30 points) | **re-qualified with the full 45-point grid in tranche 8 (#854)**: record `20261210-110820-cc9f63b` supersedes the tranche-6 tip `20261116-012005-d0b5171`; 40 PASS / 5 FAIL of 45. The 2.97 V and 3.63 V points are first data. The five FAILs are two instrument findings, not sequencing failures: `nside_cells_df` above 9.1 at four slow-NMOS points (#1319) and a −1 LSB expected-code-reference bias at `ss_125c_2.97v` (#1320). | #1319, #1320 |
 | `sar-logic-timing-gates-lt`, `-xl` | attempted in tranche 5 (#778) and **excluded by the fleet's per-point ceiling, like `-bad` below — measured, not inferred.** Single-unit `--no-write` fleet probes at `--timeout 3400` (the largest budget any split can carry) were still integrating when killed on both decks (`klt-sim-17867735ac6a` on `c7i.8xlarge`, `klt-sim-b912dcb9c099` on `m7i.4xlarge`, uncontended, `num_threads=1`), so the per-point cost is **> 3400 core-s** — at least 6x the ~570 core-s/point this row used to extrapolate from a 0.5 µs truncated calibration probe; that figure is retired. No record is reachable at any legal shape for a second reason: both old records' scored rows (10 / 6) are exactly their mid-transient `Timestep too small` aborts (the #303 raw-log audit, `sar-logic-timing-gates/investigations/20260921-issue-303-delay-line-decks-abort-mid-transient.md` §§1, 3.1; seven of `-lt`'s are false passes), the fixed harness (#341) scores an abort `failed`, and a full-window point needs ~15 000–30 000 s (same audit, §4) against the 3480 s ceiling — the old "at least as many points" floor was zero valid points all along. Both decks carry the ideal lossless line (`z0=50`, `td=` 40/50 ns) that `-ok` (~132 core-s, 45/45 grid) and `-tie` (233.7 core-s, its one 45-point attempt 29/45 on a contended host) lack; see the tranche-5 section for all seven probe jobs and outcomes. Re-qualification needs a higher-ceiling fleet slice or a deck-level decision (#303 territory). | #778 |
 | `sar-logic-timing-gates-bad` | **excluded by the fleet's whole-job ceiling, not by effort.** Its last record is 0/45 with every point timed out at `--timeout 3400`, so it needs a per-point budget above 3400 s. `BATCH_MAX_JOB_SECONDS=3600` bounds a *one-unit* job at `3600 - 120 = 3480 s`, so no amount of splitting buys more than 80 s over the budget that already failed. Either the deck's per-point cost on a fleet instance turns out to be well under 3400 s (plausible — that record's host was the contended one, and the fleet is several times faster per point; measure it before assuming), or this grid needs a fleet slice with a higher ceiling (`BATCH_HEAVY_MAX_JOB_SECONDS`/`BATCH_LEAN_MAX_JOB_SECONDS` are 7200 s, but `klt sim` cannot select a slice). Do not widen a bound to make it pass: `-bad` is a negative control and is *expected* to violate its limit — it just has to produce a number to do so. | #753 |
 | `design/sar-logic/flow/**` (STA/synth/P&R), `layout/adc-top/parasitics/**`, `layout/lvs/**` | **The P&R, LVS, baseline STA and no-net proof were re-qualified on the heavy fleet at #754** (section below), and again on the re-routed macro at #1305 (last section), together with the multi-corner and SPEF STA, the SDFs, the gate-level SDF replay and `klt erc`; the extraction records were already under `f6eeac7`, and the synthesis record is deliberately not re-run (its output is the committed netlist the others consume). LVS `--check` records the klayout-tools#1063 net-numbering caveat. | #754, #1305 |
