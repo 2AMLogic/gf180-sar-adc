@@ -11,6 +11,13 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 
 ### 2026-12-10
 
+- **PR #1317**: test(sar-logic): trace cold capture failures to unresolved clock edges
+- **PR #1316**: docs(sar-logic): #854 Part B ss -40C trial-level probe (not ring, not eng init)
+- **PR #1315**: fix(sar-logic): resolve --out-dir once so klt equiv gets absolute gate sources
+- **PR #1313**: fix(sar-logic): resolve klt synth artifacts from the run-id dir first
+- **PR #1311**: evidence(sar-logic): ph-ring hardening candidate A/B and --ring probe readout (Part of #854)
+- **Issue #1314** (closed): synth_sar_ctrl.py: a relative --out-dir makes klt equiv fail with "gate source not found" after a successful synthesis
+- **Issue #1312** (closed): synth_sar_ctrl.py: a stale flat .klt/synthesize artifact shadows this run's nested one, so a previous run's netlist is committed as this run's output
 - **Issue #641** (closed): T1 item 3 (DRC clean, digital): clear the 208 endcap/filltie markers on the sar_ctrl macro and re-mint a clean klt drc envelope
 
 ### 2026-12-08
@@ -731,56 +738,4 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 ### 2026-10-13
 
 - **PR #501**: ci(nightly-pdk): record selftest failures on loom-ui
-
-### 2026-10-10
-
-- **Issue #499** (closed): Check: extracted comparator netlists with bare M model cards bypass the PDK mismatch subckt (zero Monte-Carlo spread)
-
-### 2026-10-09
-
-- **Issue #494** (closed): Guard decision review: keep git clean -fd protected
-- **PR #493**: signoff: correct sar_ctrl baseline STA parasitics wording (#484)
-- **PR #492**: docs(readme): cap line length at 600 and relocate spec-table narrative
-- **Issue #484** (closed): signoff: correct sar_ctrl STA parasitics wording in characterization-summary.digital.json (no RC estimate was applied)
-- **Issue #475** (closed): docs: cap README spec-table cell length and machine-check it (longest line is 5,238 chars)
-- **PR #490**: docs(sim): #430 batch preflight still blocked by runner version mismatch
-- **Issue #480** (closed): Qualify standalone routed SAR macro LVS against its golden circuit
-- **PR #488**: sim: fail characterization on incomplete or aborted V_CM sweeps
-- **PR #487**: sim(adc-enob-fft): #430 preflight re-check 2 -- batch runner mismatch persists (0/27)
-- **PR #483**: feat(sta): extracted-SPEF mode for routed sar_ctrl STA with annotation gate; SPEF rejected, limits retained
-- **PR #482**: LVS qualification for standalone sar_ctrl macro: path works, committed GDS is mismatch (VDD split) (#480)
-- **PR #479**: sim(adc-offset-mc): #478 screening qualification attempt (refused by fleet runner skew)
-- **PR #477**: sim: evidence footprint report + DR-0039 retention proposal (#476)
-- **PR #474**: ci: machine-check relative markdown links (#472)
-- **Issue #481** (closed): Close routed SAR timing evidence gaps with extracted SPEF and propagated clock
-- **Issue #478** (closed): sim(adc-offset-mc): qualify the bidirectional screening null and measured runtime before the population
-- **Issue #476** (closed): sim: measure evidence footprint (~440 MB of tracked logs) and draft a retention decision record
-- **Issue #472** (closed): ci: machine-check relative markdown links (18 currently broken)
-- **Issue #456** (closed): sim: fail characterization on incomplete or aborted V_CM sweeps
-- **PR #470**: Issue #429: second fleet probe of acq-leg width sweep (still blocked on PDK include)
-- **PR #469**: sim(dr0014-sampling): isolate the #393 gain-error control-arm delta (#459)
-- **PR #467**: docs: reconcile SAR routing/STA status and the fixed #266 power-corner warning
-- **PR #466**: Issue #430: preflight re-check, both 0.7.0 and 0.6.0 clients blocked (no points run)
-- **PR #465**: spec: assess input-pair cascode applicability vs ADC kickback evidence (#443)
-- **PR #462**: sim: machine-check characterization-summary evidence citations (#437)
-- **PR #463**: Issue #430: preflight re-check, runner version mismatch persists (partial)
-- **PR #461**: Issue #430: batch preflight refused by fleet concurrency cap (no points run)
-- **PR #458**: Issue #454: campaign-ready offset-MC estimator, per-corner requests, record writer
-- **PR #455**: Issue #453: DR-0038 (proposed) offset-error definition
-- **PR #452**: Issue #427: qualify batch path for ADC_BLOCK offset Monte Carlo (pilot + campaign protocol)
-- **Issue #459** (closed): sim(dr0014-sampling): isolate why the #393 ideal-supply control arm reads 0.001006 LSB vs the governing 0.000981 LSB
-- **Issue #457** (closed): docs: reconcile live SAR routing and STA status and the fixed power-corner reproduction warning
-- **Issue #443** (closed): Assess input-pair cascode applicability against ADC kickback evidence and budget
-- **Issue #437** (closed): sim: machine-check characterization-summary evidence citations against the newest campaign records
-- **Issue #454** (closed): sim(adc-offset-mc): build the campaign-ready estimator, per-corner request split and record writer ahead of the screening population
-- **Issue #453** (closed): Decide the ADC offset-error definition (spread vs. mean-plus-spread) before the comparator-inclusive population runs
-- **Issue #427** (closed): Qualify a faithful batch path for ADC_BLOCK offset Monte Carlo before the full population
-
-- **PR #450**: Issue #438: deterministic decision-record status index
-- **PR #448**: Issue #430: record 0.7.0-client batch preflight version mismatch (no points run)
-- **Issue #438** (closed): spec: generate and CI-check a deterministic decision-record status index
-- **Issue #441** (closed): Auditor guard review: retain git clean -fd protection
-- **PR #447**: Issue #429: fleet re-check of x1.0 control still fails on PDK include (blocker evidence)
-- **PR #446**: Issue #430: fleet re-opened (preflight passes), cold leg refused for capacity
-- **PR #444**: adc-enob-fft: #430 preflight re-check, fleet still blocked (partial increment)
 
