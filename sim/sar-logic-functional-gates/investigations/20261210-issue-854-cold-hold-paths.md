@@ -163,7 +163,7 @@ TT and SS give 37 on conversion 3. TT's longest non-one-hot interval is
 0.37 ns in both runs. SS's is 0.37 and 0.38 ns respectively. A 1 kΩ resistor
 driven by the clock alone reproduces the stepping discrepancy without any ADC
 or PDK. Of the 1,031 complete rising ramps after time zero and before 64.5 µs,
-64 have no accepted point in `(start, start + 100 ps]` with `PULSE` (including
+55 have no accepted point in `(start, start + 100 ps]` with `PULSE` (including
 the three table edges), versus zero with explicit PWL. The largest offset to
 the first accepted point is 1.6721 ns versus 0.0100 ns.
 
