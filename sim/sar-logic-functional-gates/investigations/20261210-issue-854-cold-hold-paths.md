@@ -2,8 +2,15 @@
 
 Evidence increment, not a sign-off record. All times below are measured in the
 transistor-level standard-cell deck at −40 °C and 3.30 V. Output codes refer to
-its single-ended loop (`se`); `clk` is the deck's 62.5 ns clock. No stimulus,
-specification, scored bound or committed netlist was changed.
+its single-ended loop (`se`). The nominal clock period is 62.5 ns. All probe
+arms use the same specified stimulus waveform and scoring bounds.
+
+**Disposition.** The stored waveforms show same-edge captures. The clock
+source comparison below reproduces all three failures on the committed
+controller and clears them in the same windows by resolving the testbench
+clock edges. These traces establish a numerical sensitivity. They do not
+establish a hold-time violation in silicon. The Gray sequencer remains an
+experimental alternative pending full-deck and physical timing evidence.
 
 ## TT — the second token comes from a same-edge capture
 
@@ -101,7 +108,7 @@ a characterized hold fix.
   `69d5e68d54947621d734c75a17e23d20905a869fee5c41d0967a34776bacad2a`.
 * Functional gate testbench SHA-256:
   `dc0bfdfddfb1ece7d2de696a9f1e85c6acabf65b58ab41275ce9a2e77ed4eedb`.
-* ngspice 47 with KLU, gf180mcuD/open_pdks
+* ngspice 47 (KLU compiled in, run logs report the SPARSE 1.3 solver), gf180mcuD/open_pdks
   `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`, default deck options and
   `tran 20n <stop> 0 20n`. The probes are independent single-corner runs.
 
@@ -125,6 +132,80 @@ python3 "$probe" sar-logic-functional-gates --tag se --corner ss \
 
 The tables above use accepted ngspice timepoints, not interpolation. The raw
 log under each `--keep` directory labels each table with the measured node.
+
+## Clock-source control on the committed controller
+
+At the three failing edges, the first accepted point after the clock started
+rising came **after the entire 100 ps rise**. Arm A uses the committed
+`PULSE`. Arm B describes the same voltage as a piecewise-linear source (PWL)
+with the four corner times of each pulse written explicitly. Both use the same
+supply, phase, 62.5 ns period, 100 ps rise and fall, 31.25 ns high plateau,
+initial voltage, two-loop netlist and `tran 20n <stop> 0 20n`. Only the clock
+source card differs. The explicit waveform covers the manifest's 64.5 µs.
+
+| SE loop at −40 °C, 3.30 V | First accepted sample after the implicated edge, A → B | Settled code or last conversion, A → B | Longest phase popcount ≠ 1 after first `drdy` rise, A → B |
+| --- | --- | --- | --- |
+| TT through 4.1 µs, extra token in phase 7 at 3.5000 µs | +314 ps → +10 ps | Conversion 3: 48 → 37 (expected 37). B gives 5, 21, 37, 53 on cadence. | 161.64 ns → 0.37 ns |
+| SF through 8.2 µs, token loss at 7.5625 µs | +278 ps → +10 ps | Seven rises → eight. Rise 8 at 8.062992 µs carries 117 (expected 117). | 637.22 ns through end of trace → 0.27 ns |
+| SS through 4.1 µs, `q4` capture at 2.7500 µs | +281 ps → +10 ps | Conversion 3: 52 → 37 (expected 37). Both arms give 6 vs 5 on the discarded first conversion. | 0.87 ns → 0.37 ns |
+
+In all three B traces the first sample on that edge reads 0.330 V, followed
+by samples along the ramp. In A it already reads 3.300 V. The circuits differ
+in which D input miscaptures, but a change to the representation of their
+common test clock clears every reported failure in these windows. In
+particular, B captures the SS decision with the original ring, trial mux,
+comparator and loading. The RC intervention above is therefore insufficient
+evidence for changing the trial-register hold path.
+
+An independent check kept the original `PULSE` and changed only the maximum
+transient step from 20 ns to 1 ns, then to 500 ps. At **both** finer settings,
+TT and SS give 37 on conversion 3. TT's longest non-one-hot interval is
+0.37 ns in both runs. SS's is 0.37 and 0.38 ns respectively. A 1 kΩ resistor
+driven by the clock alone reproduces the stepping discrepancy without any ADC
+or PDK. Of the 1,031 complete rising ramps after time zero and before 64.5 µs,
+64 have no accepted point in `(start, start + 100 ps]` with `PULSE` (including
+the three table edges), versus zero with explicit PWL. The largest offset to
+the first accepted point is 1.6721 ns versus 0.0100 ns.
+
+### Reproduce the clock comparison
+
+From the repository root, generate B and run the baseline probe commands above
+a second time, adding `--netlist "$clock_b"` and a fresh `--keep` directory to
+each command. `--netlist` selects a testbench fragment for both loop discovery
+and ngspice deck composition. For example, this is the stall check:
+
+```sh
+scratch=$(mktemp -d)
+clock_b="$scratch/explicit-clock.spice"
+python3 sim/sar-logic-functional-gates/investigations/20261210-issue-854-explicit-clock.py > "$clock_b"
+sha256sum "$clock_b"
+# 3a386afecccf3c537f18bfff5e6681341ceeac3d4ff1e24fbd66a2bc2a1a914c
+python3 design/sar-logic/flow/probe_code_readout.py sar-logic-functional-gates \
+  --corner sf --temp -40 --vdd 3.30 --tag se --until 8.2u --analog --ring \
+  --nodes se_start,xse._009__7,xse.x_237_.net4 --netlist "$clock_b" --keep "$scratch/sf-b"
+```
+
+To repeat the step-size control, copy the kept TT or SS baseline
+`readout_*.spice`, change only the last field of `tran 20n 4.1u 0 20n` to
+`1n` or `500p`, and run `ngspice -b` on each copy. The `---READOUT core`
+table carries `drdy`, code and expected code on every accepted timepoint.
+For the clock-only control, use each arm's `vclk` card verbatim in a deck
+with `.param vdd_val=3.3` and `rload clk 0 1k`. Run
+`tran 20n 64.5u 0 20n` and `print v(clk)` with `set numdgt=10`.
+
+The [original cold-corner investigation](20261116-issue-844-cold-corner-sequencing.md)
+and [DR-0046](../../../spec/decision-records/DR-0046-one-hot-checks-power-up-window.md)
+give the baseline and scoring windows. The short probes do not establish
+continuous one-hot overlap or a 60th `drdy` rise. The full 45-point fleet
+submission of B stopped before dispatch because `KLT_ARTIFACT_BROKER` was
+unset. On a provisioned worker the following records the 64.5 µs test with
+the existing checks and the harness's 600-second capacity wait:
+
+```sh
+python3 sim/run_corners.py sar-logic-functional-gates --backend batch \
+  --netlist "$clock_b" --netlist-provenance 'schematic (committed controller, explicit clock edges)' \
+  --ngspice-threads 1 --save-measured-vectors --max-units-per-job 1 --timeout 3300
+```
 
 ## Gray-coded candidate
 
@@ -199,17 +280,15 @@ run also produces the correct first word. Neither these windows nor the
 point-in-cycle state check substitute for the 60-conversion `tdr_b` check
 or continuous select/decode timing verification.
 
-To reproduce a candidate run, apply the patch in a scratch checkout and
-run `synth_sar_ctrl.py --no-record --out-dir <scratch>`. Set
-`gen_sar_ctrl_gates_tb.NETLIST_PATH` to that output's
-`netlist/sar_ctrl.mcu7t5v0.synth.v` and write
-`gen_sar_ctrl_gates_tb.functional_gates()` to a scratch testbench. Run the
-same readout probes against that testbench (`Testbench.netlist` override).
+To reproduce a Gray run, apply the patch in a disposable checkout, then run
+`python3 design/sar-logic/flow/synth_sar_ctrl.py --no-record` there.
+Write `python3 design/sar-logic/flow/gen_sar_ctrl_gates_tb.py --stdout functional-gates`
+to a scratch fragment and pass that file to the readout probe with `--netlist`.
 Use `--nodes xse.phase_0,xse.phase_1,xse.phase_2,xse.phase_3,se_sel_in_n,se_samp_tp_n`
 in place of `--ring` to read the candidate's stored state and sample
 controls. Its four-bit word is not a measurement of analog decoder overlap.
 
-Still open: qualify the candidate on the synthesis baseline, run the full
-functional deck on the batch fleet with the existing limits, and regenerate
+Run the full clock-source control on the batch fleet first. If a design
+change is still indicated, qualify it on the synthesis baseline and regenerate
 equivalence, multicorner STA, post-route and no-net evidence before replacing
-the committed design. This worker has no provisioned batch submit profile.
+the committed design.

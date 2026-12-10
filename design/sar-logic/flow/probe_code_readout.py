@@ -496,6 +496,9 @@ def _settle_time(bit_rows: list[tuple[float, ...]], t0: float, t1: float,
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("experiment", choices=sorted(EXPERIMENTS))
+    p.add_argument("--netlist", type=Path, metavar="FRAGMENT",
+                   help="use this testbench fragment with the selected "
+                        "experiment's manifest for a probe A/B")
     p.add_argument("--tag", default=None,
                    help="loop tag to read out (default: the deck's first)")
     add_pvt_args(p, until_example="1.3u")
@@ -569,6 +572,12 @@ def main(argv: list[str] | None = None) -> int:
     args = p.parse_args(argv)
 
     tb = T.load(REPO / "sim" / args.experiment)
+    if args.netlist is not None:
+        if not args.netlist.is_file():
+            p.error(f"--netlist: no such file: {args.netlist}")
+        tb.netlist = args.netlist.resolve()
+        T.validate_netlist(tb)
+        print(f"netlist : {tb.netlist}")
     nodes = [n.strip() for n in args.nodes.split(",")] if args.nodes else []
     n_user_nodes = len(nodes)
     point = C.PvtPoint(corner=C.CORNERS[args.corner], temp_c=args.temp,

@@ -104,6 +104,25 @@ TRAN = ["tran 5n 8.5u 0 5n", "meas tran aerr_ok MAX v(ok_aerr) FROM=0.1u"]
 
 
 class ReadoutRewriteTests(unittest.TestCase):
+    def test_netlist_override_drives_loop_discovery_and_deck_composition(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fragment = Path(tmp) / "candidate.spice"
+            fragment.write_text("* ---- loop alt ----\nbaltexp alt_exp 0 V = 37\n")
+            with contextlib.redirect_stdout(io.StringIO()), \
+                 mock.patch.object(probe.P, "find_pdk"), \
+                 mock.patch.object(probe.R, "compose_deck", return_value=".control\n") as compose, \
+                 mock.patch.object(probe, "run_deck", return_value=("", True)):
+                probe.main(["sar-logic-functional-gates", "--tag", "alt",
+                            "--netlist", str(fragment)])
+            self.assertEqual(compose.call_args.args[0].netlist, fragment.resolve())
+
+    def test_netlist_override_rejects_a_fragment_that_sets_temperature(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fragment = Path(tmp) / "wrong-corner.spice"
+            fragment.write_text(".temp 27\n")
+            with self.assertRaisesRegex(ValueError, r"line 1: \.temp 27"):
+                probe.main(["sar-logic-functional-gates", "--netlist", str(fragment)])
+
     def test_control_block_replaces_the_manifest_measurements(self):
         lines = probe._control(_Tb(TRAN), "ok", None, False, False)
         text = "\n".join(lines)
