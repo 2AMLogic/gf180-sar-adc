@@ -1,8 +1,8 @@
-# Issue #1320 -- candidate arm on the batch fleet, 45-point grid: 40 of 45 units completed. NOT A sim/ RECORD.
+# Issue #1320 -- earlier candidate without the sampling-control RC loads: 40 of 45 fleet units completed. NOT A sim/ RECORD.
 #
 # The harness exited 3 and wrote nothing under sim/ (5 units did not complete), so this run is not evidence in the
 # records/ sense. It is kept because the 40 completed units -- including the corner the issue was filed on -- are the
-# only fleet-scale measurement of the retained-copy reference taken so far. Values are read from the three per-supply
+# fleet-scale measurements of that earlier deck. The load-matched candidate has local A/B evidence. Values are read from the three per-supply
 # klt reports (sim/.work/sar-logic-functional-gates/20261210-165554-b7b0dc7/klt/out/vdd*/report.json) and reduced with
 # tb.json's own `measure` expressions. One row per corner: the 17 manifest measurements, then the unit's ngspice wall.
 #

@@ -571,8 +571,8 @@ class ExpectedCodeReferenceTests(unittest.TestCase):
     `"captured"` is a retained copy of the loop's own hold node. The default
     must keep every rung-1 and timing deck byte-identical (the anti-drift
     test above holds the committed files to the generator), and the captured
-    form must be a purely administrative change on the loop: the hold node
-    sees no new load, the copy can never track while the real sampler
+    form keeps the loads at the hold nodes and sampling-control outputs.
+    The copy can never track while the real sampler
     acquires, the reference reads no output bit, and the scoring lines do
     not move. No PDK needed: the generator is pure Python."""
 
@@ -653,7 +653,16 @@ class ExpectedCodeReferenceTests(unittest.TestCase):
                 self.assertEqual(
                     self._elt(lines, f"s{tag}xn")[1],
                     [f"{tag}_shnb", f"{tag}_shxn", f"{tag}_refc", "0", "sarl_sw"])
-                self.assertNotIn(f"{tag}_sampd", "\n".join(lines))
+
+    def test_the_sampling_control_keeps_its_rc_load(self):
+        for reference in ("delayed", "captured"):
+            lines = self._body(reference)
+            for tag in self.TAGS:
+                with self.subTest(reference=reference, tag=tag):
+                    self.assertEqual(self._elt(lines, f"r{tag}sd")[1],
+                                     [f"{tag}_samp_tp_n", f"{tag}_sampd", "10k"])
+                    self.assertEqual(self._elt(lines, f"c{tag}sd")[1],
+                                     [f"{tag}_sampd", "0", "1p"])
 
     def test_the_copy_puts_no_load_on_the_hold_node(self):
         """The CDAC converts `<tag>_shp`; an instrument that charged a second

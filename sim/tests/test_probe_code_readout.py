@@ -1041,9 +1041,9 @@ class ExpectedCodeReferenceAbTests(unittest.TestCase):
       retained copy of each loop's own hold node.
 
     One run covers both loops: `--tag se` supplies the `se` core table and
-    `--nodes` carries the `df` readout plus both loops' hold and reference
-    nodes, with ONE save list for every arm (the save list perturbs the
-    accepted-timepoint sequence on gate-level decks, issue #309).
+    `--nodes` carries the `df` readout plus both loops' scoring, sampling
+    control, hold and reference nodes, with one save list for every arm
+    (the save list perturbs accepted timepoints on gate-level decks, #309).
 
     What is asserted, on `ss_125c_2.97v` through conversion 2:
 
@@ -1060,7 +1060,7 @@ class ExpectedCodeReferenceAbTests(unittest.TestCase):
     * the answer does not depend on the accepted timepoints: it holds at the
       manifest's 20 ns maximum step and again at 1 ns, which lands a
       materially different grid;
-    * a sample parked 0.001 LSB below a code boundary -- from a probe-only
+    * a sample parked within 0.05 LSB below a code boundary -- from a probe-only
       ramp offset that touches nothing in either committed stimulus -- still
       quantizes to one code.
 
@@ -1080,10 +1080,10 @@ class ExpectedCodeReferenceAbTests(unittest.TestCase):
     #: is the discarded power-up conversion (DR-0031) and is read too.
     CONVERSIONS = (1, 2)
     LOOPS = ("se", "df")
-    #: ONE save list for every arm: the df loop's own core nodes plus both
-    #: loops' hold and reference nodes.
+    #: One save list for every arm. The core table already saves se_drdy.
     NODES = ("df_drdy", "df_code", "df_exp",
-             "se_shp", "se_shxp", "df_shp", "df_shn", "df_shxp", "df_shxn")
+             "se_shp", "se_shxp", "df_shp", "df_shn", "df_shxp", "df_shxn",
+             "se_samp_tp_n", "se_drdyg", "df_samp_tp_n", "df_drdyg")
     PINNED_BASELINE_SHA256 = (
         "3a386afecccf3c537f18bfff5e6681341ceeac3d4ff1e24fbd66a2bc2a1a914c")
     #: DR-0055: |reference - hold node| inside the scored window. The largest
@@ -1094,8 +1094,8 @@ class ExpectedCodeReferenceAbTests(unittest.TestCase):
     #: plus one 20 ns maximum step of solver timepoint placement.
     DELAYED_BIAS_RANGE_LSB = (0.10, 0.45)
     #: Probe-only ramp offset that parks this corner's conversion-2 sample
-    #: next to code 22 in the candidate arm (measured: 21.9990 LSB).
-    RAMP_OFFSET_LSB = 0.4807
+    #: just below code 22 with the baseline sampling-control load.
+    RAMP_OFFSET_LSB = 0.1190
     NEAR_BOUNDARY_LSB = 0.05
     STIMULUS = (
         ("vsein se_vinp 0 pwl(0 {lsbse/2} 64000.0n {vref+lsbse/2})",
@@ -1125,7 +1125,6 @@ class ExpectedCodeReferenceAbTests(unittest.TestCase):
             raise unittest.SkipTest(str(exc)) from exc
         gates = _load_module_at("gen_sar_ctrl_gates_tb_ab", GATES_GENERATOR)
         cls._clock = _load_module_at("explicit_clock_ab", EXPLICIT_CLOCK)
-        cls.guard_s = gates.gen.CODE_SETTLE_GUARD_NS * 1e-9
 
         tmp = tempfile.TemporaryDirectory()
         cls.addClassCleanup(tmp.cleanup)
@@ -1190,15 +1189,15 @@ class ExpectedCodeReferenceAbTests(unittest.TestCase):
                     for a, b in zip(p, columns[f"v({tag}_{name}n)"])]
 
         return {"time": columns["time"], "drdy": columns[f"v({tag}_drdy)"],
+                "drdyg": columns[f"v({tag}_drdyg)"],
                 "code": columns[f"v({tag}_code)"], "exp": columns[f"v({tag}_exp)"],
                 "real": normalized("sh"), "reference": normalized("shx")}
 
     def _conversion(self, run: dict, tag: str, number: int) -> dict:
         """Conversion `number`'s drdy window and what it reads (DR-0031: a
         stretch on which drdy is already high at t=0 is the power-up state,
-        not a conversion). The scored points are those at least the deck's
-        settle guard after the rise, which is when its `min(drdy, drdyg)`
-        gate opens."""
+        not a conversion). The deck scores every accepted point where both
+        raw `drdy` and its delayed copy `drdyg` exceed `vth`."""
         loop = self._loop(run, tag)
         vth = self.VDD / 2
         rows = list(zip(loop["time"], loop["drdy"]))
@@ -1206,16 +1205,17 @@ class ExpectedCodeReferenceAbTests(unittest.TestCase):
         self.assertGreaterEqual(len(spans), number, "fewer conversions than expected")
         i0, i1 = spans[number - 1]
         scored = [i for i in range(i0, i1 + 1)
-                  if loop["time"][i] - loop["time"][i0] >= self.guard_s]
+                  if min(loop["drdy"][i], loop["drdyg"][i]) > vth]
         self.assertTrue(scored, "no scored timepoint in the window")
-        window = range(i0, i1 + 1)
+        last = scored[-1]
         real, reference = loop["real"], loop["reference"]
+        held_code = self._ideal(real[last])
         return {
-            "real": real[i1], "reference": reference[i1],
-            "code": loop["code"][i1], "exp": loop["exp"][i1],
-            "bias": max(abs(reference[i] - real[i]) for i in window),
-            "one_code": all(self._ideal(reference[i]) == self._ideal(real[i])
-                            for i in window),
+            "real": real[last], "reference": reference[last],
+            "code": loop["code"][last], "exp": loop["exp"][last],
+            "bias": max(abs(reference[i] - real[i]) for i in scored),
+            "one_code": all(self._ideal(reference[i]) == self._ideal(real[i]) == held_code
+                            for i in scored),
             "code_is_ideal": all(loop["code"][i] == self._ideal(real[i])
                                  for i in scored),
             "exp_is_ideal": all(loop["exp"][i] == self._ideal(real[i])
@@ -1234,10 +1234,13 @@ class ExpectedCodeReferenceAbTests(unittest.TestCase):
             "the baseline arm no longer reproduces the deck issue #1320 pinned")
         self.assertEqual(self.fragments["candidate"],
                          self.clock_with(FUNC_DECK.read_text()))
-        self.assertIn("_sampd 10k", self.fragments["baseline"])
         self.assertNotIn("_refc", self.fragments["baseline"])
         self.assertIn("_refc", self.fragments["candidate"])
-        self.assertNotIn("_sampd", self.fragments["candidate"])
+        for tag in self.LOOPS:
+            for line in (f"r{tag}sd {tag}_samp_tp_n {tag}_sampd 10k",
+                         f"c{tag}sd {tag}_sampd 0 1p"):
+                self.assertIn(line, self.fragments["baseline"])
+                self.assertIn(line, self.fragments["candidate"])
 
     @classmethod
     def clock_with(cls, text: str) -> str:
@@ -1287,10 +1290,12 @@ class ExpectedCodeReferenceAbTests(unittest.TestCase):
                         got = self._conversion(self.runs[(arm, step)], tag, number)
                         self.assertLess(got["bias"], self.REFERENCE_BIAS_LIMIT_LSB)
                         self.assertTrue(got["one_code"],
-                                        "reference and hold node quantize to "
-                                        "different codes inside the window")
+                                        "reference and hold node must quantize "
+                                        "to one code throughout the scored window")
                         self.assertTrue(got["exp_is_ideal"])
-                        self.assertEqual(got["exp"], got["code"])
+                        self.assertTrue(got["code_is_ideal"],
+                                        "converter and hold node codes differ "
+                                        "at a scored timepoint")
 
     def test_the_captured_reference_holds_through_the_scored_window(self):
         self._assert_captured_reference_holds("candidate")
@@ -1312,9 +1317,10 @@ class ExpectedCodeReferenceAbTests(unittest.TestCase):
             for tag in self.LOOPS:
                 with self.subTest(step=step, loop=tag):
                     got = self._conversion(self.runs[("candidate-offset", step)], tag, 2)
-                    self.assertLess(abs(got["real"] - round(got["real"])),
-                                    self.NEAR_BOUNDARY_LSB,
-                                    f"a {got['real']:.4f} LSB sample is not at a boundary")
+                    margin = 22 - got["real"]
+                    self.assertGreater(margin, 0, "the sample reached code 22")
+                    self.assertLess(margin, self.NEAR_BOUNDARY_LSB,
+                                    f"a {got['real']:.4f} LSB sample is too far below code 22")
 
 
 if __name__ == "__main__":

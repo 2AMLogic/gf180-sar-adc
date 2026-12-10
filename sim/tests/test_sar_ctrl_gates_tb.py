@@ -796,7 +796,7 @@ RUNG1_TIMING_DECK = "sim/sar-logic-timing/testbench/tb_sar_logic_timing.spice"
 
 #: Issue #1320: the elements of the two expected-code reference forms, as
 #: `gen_sar_logic._loop` names them for loop tag `<t>`.
-DELAYED_REFERENCE = ("r{t}sd", "c{t}sd", "s{t}xp", "s{t}xn")
+DELAYED_REFERENCE = ("s{t}xp", "s{t}xn")
 CAPTURED_REFERENCE = ("b{t}shpb", "b{t}shnb", "b{t}refc", "s{t}xp", "s{t}xn")
 ERR_CHECKS = ("err_se_max", "err_se_min", "err_df_max", "err_df_min")
 
@@ -840,9 +840,12 @@ class ExpectedCodeReferenceDeckTests(unittest.TestCase):
             for line in _captured_reference_lines(tag):
                 with self.subTest(line=line):
                     self.assertIn(line, text)
-        self.assertNotIn("_sampd", text,
-                         "the delayed sampler is gone from the deck whose ramp "
-                         "made its bias a code error")
+            self.assertIn(f"r{tag}sd {tag}_samp_tp_n {tag}_sampd 10k", text)
+            self.assertIn(f"c{tag}sd {tag}_sampd 0 1p", text)
+            for side in ("p", "n"):
+                self.assertNotIn(
+                    f"s{tag}x{side} {tag}_vin{side} {tag}_shx{side} {tag}_sampd 0 sarl_sw",
+                    text)
 
     def test_the_header_tells_a_reader_which_reference_the_deck_uses(self):
         header = (REPO / FUNCTIONAL_GATES_DECK).read_text().split(".param vref")[0]

@@ -617,8 +617,8 @@ def _loop(
     DUT's `samp_tp_n` falling) until `drdy` rises, then holds through the
     scored window, so the reference is the sample the CDAC converted. The
     copy's control is `vdd - max(samp_tp_n, drdy)`: the copy is closed only
-    while BOTH are below the switch threshold, which is exactly while the
-    real sampler is open, so the copy can never see the next acquisition.
+    while BOTH are below the switch threshold, so it can never see the next
+    acquisition. Both forms put the same 10 kΩ / 1 pF load on `samp_tp_n`.
     """
     L: list[str] = []
     a = L.append
@@ -644,6 +644,9 @@ def _loop(
     a(f"s{tag}n {tag}_vinn {tag}_shn {tag}_samp_tp_n 0 sarl_sw")
     a(f"c{tag}p {tag}_shp 0 1p")
     a(f"c{tag}n {tag}_shn 0 1p")
+    # Keep the same load on the real sampler's driver in both reference forms.
+    a(f"r{tag}sd {tag}_samp_tp_n {tag}_sampd 10k")
+    a(f"c{tag}sd {tag}_sampd 0 1p")
     if expected_ref == "delayed":
         # A SECOND sample-and-hold pair on a deliberately late copy of the
         # sampling control, used ONLY to compute the expected code. `samp_tp_n`
@@ -653,8 +656,6 @@ def _loop(
         # conversion. These track ~7 ns longer, which holds the expected code
         # valid across that edge. The input moves ~0.007 LSB in 7 ns at the
         # ramp rate used here, i.e. 70x below the 0.5 LSB the check resolves.
-        a(f"r{tag}sd {tag}_samp_tp_n {tag}_sampd 10k")
-        a(f"c{tag}sd {tag}_sampd 0 1p")
         a(f"s{tag}xp {tag}_vinp {tag}_shxp {tag}_sampd 0 sarl_sw")
         a(f"s{tag}xn {tag}_vinn {tag}_shxn {tag}_sampd 0 sarl_sw")
     elif expected_ref == "captured":
