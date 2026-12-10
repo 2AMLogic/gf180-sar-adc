@@ -18,7 +18,7 @@
   t=4.0625000e-06  clk= 0.0000  topp-topn=+1477.136376 mV  cmpo= 3.3000
 
 # --ic-eng-zero run: conversion table + ring line
-ring popcount (ph[15:0], 2377 timepoints scored from first drdy rise at index 880, t=1063.2 ns, of 3257 accepted): min 0 max 2; timepoints with popcount != 1: 27; longest != 1 run 0.87 ns; histogram {0: 23, 1: 2350, 2: 4
+ring popcount (ph[15:0], 2377 timepoints scored from first drdy rise at index 880, t=1063.2 ns, of 3257 accepted): min 0 max 2; timepoints with popcount != 1: 27; longest != 1 run 0.87 ns; histogram {0: 23, 1: 2350, 2: 4}
 ring popcount != 1 runs longer than 5 ns: 0
 
 conversions read out on v(se_drdy) > 1.65 V; 3257 accepted timepoints
