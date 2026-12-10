@@ -651,19 +651,31 @@ expressions.
 
 ### The `meas` result-precision floor
 
-**A `meas` result is carried at ~6 significant digits, so a quantity read off a
-node biased near mid-rail is quantized to ~1 µV before any `measure` expression
-sees it.** On a 3.3 V design that floor is ~1 µV at a 1.65–1.7 V node and ~2 µV
-at the rail. It is a property of the `meas` result, not of the solver:
-`.options vntol`, `reltol` and `set numdgt` do **not** move it. Tightening
-`vntol` buys solver accuracy; it buys no reported resolution.
+**The historical local kickback records show a ~1 µV reporting step.**
+In `20260801-042959-dbb3ab5` and the `20260825-*` runs, differences between
+levels near 1.7 V came back in integer µV to within numerical roundoff, even
+with `vntol=1e-9` and `reltol=1e-4`. Tighter solver tolerances alone do not
+establish finer resolution in a reported difference.
+
+**Comparison on the same deck (2026-10-20).** The
+batch-fleet record `sim/comparator-kickback/records/20261020-180419-bc92f79.md`
+is *not* quantised — it reports sub-µV differences (`kick_diff_small_uv` down to
+4.95e-04) from the same deck, while its corner logs print the top-plate levels at the
+same 6-digit precision as the local records' (`bp0 = 1.70000e+00`, `bp1 = 1.70000e+00`
+or `1.70001e+00`, exactly as in the local records). One local corner of that deck
+(`tt`, 27 °C, 3.30 V, `--backend local`) gave `kick_diff_small_uv = -1`
+against 0.00677055 in the fleet record. Both backends set `numdgt=10`, so
+that setting alone does not explain the difference. **The cause remains
+unidentified.** Check the resolution of the record you are using.
 
 This matters whenever a deck differences two large levels to extract a small
 displacement — kickback, charge injection, droop, any "before minus after" on a
-biased node. The symptom is unmistakable and worth grepping a record for: every
-point reports an **exact integer** count of the floor step (…, −1, 0, +1, +2 µV
-…) across the whole grid, and the corner log shows the two levels differing in
-their last printed digit (`bp0 = 1.70000e+00`, `bp1 = 1.70001e+00`).
+biased node. To check for a ~1 µV step, compare each completed measurement
+in µV with its nearest integer. In the three local kickback records,
+`kick_diff_small_uv`, `kick_diff_big_uv`, `kick_sigdep_uv` and `peak_dip_uv`
+are all within `2.220446e-10` µV of an integer. For example,
+`kick_sigdep_uv` at `ss_-40c_2.97v` is that far from zero. The fleet record
+reports `0.334365` µV at `tt_27c_3.30v` for the same measurement.
 
 Rules:
 

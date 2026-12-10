@@ -901,7 +901,7 @@
         "sim/cdac-bit-settling/testbench/tb.json": "sha256:103e258a89049905b0e7e2f900047c39d70c56abfc6e1da3a41007768bb921c0",
         "sim/cdac-bit-settling/testbench/tb_cdac_bit_settling.spice": "sha256:f52cbc6ee096faa17e73f3137d6f1a689eddd2773b4ef10fedb45d56ceeea412",
         "sim/characterize.sh": "sha256:d354c61192a84373697e6f5be798b5bd89c508a8e06e53c113447711f9ff89a8",
-        "sim/comparator-kickback/testbench/tb.json": "sha256:f2b2a1a379e6e35c4cebc5365434aa7c7d858350f14703bca116ea17600f90f4",
+        "sim/comparator-kickback/testbench/tb.json": "sha256:49777f6939943ce7327af027814f109744bd00fe82a68c44715dc326e658d386",
         "sim/comparator-kickback/testbench/tb_kickback.spice": "sha256:d298cecec278a1e7ad8261b89be79874db4fd118b90fb54c224acaca1e85e759",
         "sim/comparator-offset-gof/testbench/analyze_gof.py": "sha256:8e95faaeec8ef205134149595420fb7f0ca0ef5e0a701263efbfb0d1f8e4eddc",
         "sim/comparator-offset-gof/testbench/tb.json": "sha256:f242e3176cc7dfbf482b8974015188b35d17bbed17304e11df63a21572a24321",
@@ -1284,9 +1284,9 @@
     }
   },
   "report": {
-    "record_id": "20261210-031309-40a979d7",
-    "json": "signoff/reports/20261210-031309-40a979d7/signoff.json",
-    "text": "signoff/reports/20261210-031309-40a979d7/signoff.txt",
+    "record_id": "20261210-225904-8aeeeacc",
+    "json": "signoff/reports/20261210-225904-8aeeeacc/signoff.json",
+    "text": "signoff/reports/20261210-225904-8aeeeacc/signoff.txt",
     "sha256": "sha256:c3782b74d3669268f416a1b417f0eaf70fbc9000eff3601f0309de7550b684bc",
     "text_sha256": "sha256:81c236e95cef3a74d655c91189135cd003f3f4b74c770c85987ed69f8f138cef",
     "tier": null,
