@@ -1,7 +1,10 @@
 # Issue #854 Part B -- `ss_-40c` conversion 3 (+15 LSB): trial-level probe (PARTIAL)
 
 Status: **evidence, not a fix.** No RTL, netlist, testbench or bound changed.
-Raw output: `20261210-issue-854-ss-cold-trial-probe.log.txt`.
+Evidence extract: `20261210-issue-854-ss-cold-trial-probe.log.txt` -- the 17
+trial-residue samples at `t = 3.0625 us + k x 62.5 ns` (k = 0..16, clk low) from
+the baseline run, the `--ic-eng-zero` ring line and conversion table, and the
+baseline conversion table. It is an extract, not the full per-timestep dump.
 
 ## What was run (single corner, local, main netlist at `aa37ff60`)
 
@@ -21,7 +24,11 @@ probe-tool wart, not fixed here.)
 1. **Reproduces #844:** conversion 3 reads 52 vs expected 37 (+15) on main.
 2. **Not the `eng` power-up state:** with `--ic-eng-zero` the +15 is
    unchanged (52 vs 37), so the power-up value of the nine engaged flags is
-   not the cause.
+   not the cause. The two arms differ only at conversion 1: baseline
+   (`--bits`, 3242 accepted timepoints) reads 6 vs expected 5 (+1 LSB);
+   `--ic-eng-zero` (3257 accepted timepoints) reads 5. That +1 LSB is the
+   `eng` power-up effect the flag isolates; it is a separate, small datum and
+   does not touch the conversion-3 error.
 3. **Not the ring** (confirms the 2026-12-10 A/B): ring popcount over the
    scored window is 0..2 for 27 timepoints, longest 0.87 ns, no run > 5 ns.
 4. **Trial residue (`topp-topn`, sampled at each trial's clk-low edge):**

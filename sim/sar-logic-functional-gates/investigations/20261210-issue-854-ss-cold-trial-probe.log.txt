@@ -1,4 +1,4 @@
-# per-clock (clk low, end of each trial) samples, ss_-40c_3.30v, tag se, main netlist, conversion 3 = 3.0632-4.0632 us
+# per-clock samples at t = 3.0625 us + k x 62.5 ns (clk low, end of each trial), k = 0..16, from the baseline run; ss_-40c_3.30v, tag se, main netlist, conversion 3 = 3.0632-4.0632 us
   t=3.0625000e-06  clk= 0.0000  topp-topn=+1528.717248 mV  cmpo= 3.3000
   t=3.1250000e-06  clk= 0.0000  topp-topn=+1528.717235 mV  cmpo= 3.3000
   t=3.1875000e-06  clk= 0.0000  topp-topn=  +2.902911 mV  cmpo= 3.3000
@@ -31,13 +31,15 @@ conversions read out on v(se_drdy) > 1.65 V; 3257 accepted timepoints
 
 worst INSTANTANEOUS |code-exp| over all windows : 15 LSB   <- what `meas MAX v(se_aerr)` reports
 worst SETTLED       |code-exp| over all windows : 15 LSB   <- what the conversions actually produced
-conversions read out on v(se_drdy) > 1.65 V; 3257 accepted timepoints
 
- #   drdy rise (s)    exp  settled code  settled |err|  inst max |err|          at (s)  dt after rise
- 1    1.063244e-06      5             5              0               0    1.063244e-06      0.000e+00
- 2    2.063244e-06     21            21              0               0    2.063244e-06      0.000e+00
- 3    3.063244e-06     37            52             15              15    3.063244e-06      0.000e+00
- 4    4.063263e-06     53            53              0               0    4.063263e-06      0.000e+00
+# baseline run (--bits --analog --trials 3.06e-6,4.1e-6): conversion table (A arm; note conversion 1 reads 6 vs exp 5, +1 LSB, cleared by --ic-eng-zero)
+conversions read out on v(se_drdy) > 1.65 V; 3242 accepted timepoints
+
+ #   drdy rise (s)    exp  settled code  settled |err|  inst max |err|          at (s)  dt after rise   reg settle
+ 1    1.063244e-06      5             6              1               1    1.063244e-06      0.000e+00    0.000e+00
+ 2    2.063244e-06     21            21              0               0    2.063244e-06      0.000e+00    0.000e+00
+ 3    3.063244e-06     37            52             15              15    3.063244e-06      0.000e+00    0.000e+00
+ 4    4.063263e-06     53            53              0               0    4.063263e-06      0.000e+00    0.000e+00
 
 worst INSTANTANEOUS |code-exp| over all windows : 15 LSB   <- what `meas MAX v(se_aerr)` reports
 worst SETTLED       |code-exp| over all windows : 15 LSB   <- what the conversions actually produced
