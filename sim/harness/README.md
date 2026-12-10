@@ -653,9 +653,9 @@ expressions.
 
 **The historical local kickback records show a ~1 µV reporting step.**
 In `20260801-042959-dbb3ab5` and the `20260825-*` runs, differences between
-levels near 1.7 V came back in integer µV even with `vntol=1e-9` and
-`reltol=1e-4`. Tighter solver tolerances alone do not establish finer
-resolution in a reported difference.
+levels near 1.7 V came back in integer µV to within numerical roundoff, even
+with `vntol=1e-9` and `reltol=1e-4`. Tighter solver tolerances alone do not
+establish finer resolution in a reported difference.
 
 **Comparison on the same deck (2026-10-20).** The
 batch-fleet record `sim/comparator-kickback/records/20261020-180419-bc92f79.md`
@@ -669,10 +669,12 @@ unidentified.** Check the resolution of the record you are using.
 
 This matters whenever a deck differences two large levels to extract a small
 displacement — kickback, charge injection, droop, any "before minus after" on a
-biased node. The symptom is unmistakable and worth grepping a record for: every
-point reports an **exact integer** count of the floor step (…, −1, 0, +1, +2 µV
-…) across the whole grid, and the corner log shows the two levels differing in
-their last printed digit (`bp0 = 1.70000e+00`, `bp1 = 1.70001e+00`).
+biased node. To check for a ~1 µV step, compare each completed measurement
+in µV with its nearest integer. In the three local kickback records,
+`kick_diff_small_uv`, `kick_diff_big_uv`, `kick_sigdep_uv` and `peak_dip_uv`
+are all within `2.220446e-10` µV of an integer. For example,
+`kick_sigdep_uv` at `ss_-40c_2.97v` is that far from zero. The fleet record
+reports `0.334365` µV at `tt_27c_3.30v` for the same measurement.
 
 Rules:
 

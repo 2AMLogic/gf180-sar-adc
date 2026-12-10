@@ -546,8 +546,9 @@ about them was wrong.
 - **Numerical floor in the historical local runs (2026-10-20, #605).** All
   43 completed points of `20260801-042959-dbb3ab5` and the subsequent
   `20260825-*` local records reported `kick_diff_*`, `kick_sigdep_uv` and
-  `peak_dip_uv` in integer µV. Even with `vntol = 1e-9` and `reltol = 1e-4`,
-  the residuals in those records are **resolution-limited bounds**. A ~1 µV
+  `peak_dip_uv` in integer µV to within numerical roundoff. Even with
+  `vntol = 1e-9` and `reltol = 1e-4`, the residuals in those records are
+  **resolution-limited bounds**. A ~1 µV
   bound leaves ≈3 decades of margin to the DNL target for the old two-point
   metric. The fleet record `20261020-180419-bc92f79` reports sub-µV values
   for the same deck. Both backends set `numdgt=10`, and the cause of the
