@@ -17,10 +17,11 @@
   `20261210-110820-cc9f63b`); #1319 (`nside_cells_df` above-rail overshoot,
   a separate failure this record does not touch); #309 (flag measurement
   neutrality — an instrument must not move the node it reads);
-  `sim/sar-logic-functional-gates/records/20261210-165554-b7b0dc7.md` (the
-  candidate's 45-point grid) and
   `sim/sar-logic-functional-gates/investigations/20261210-issue-1320-expected-code-reference.md`
-  (the matched local A/B, its recipe and the per-corner comparison).
+  (the matched local A/B and its recipe),
+  `sim/sar-logic-functional-gates/investigations/20261210-issue-1320-expected-code-reference.fleet-partial.txt`
+  (the candidate on the batch fleet, 40 of 45 units — the 45-point record is
+  still owed).
 
 ## Context
 
@@ -179,15 +180,19 @@ same two steps.
 
 ## Consequences
 
-- `err_se_*` / `err_df_*` on this deck now measure the converter alone. The
-  candidate grid reads all four `err_*` extrema 0 at 45 of 45 points
-  (`20261210-165554-b7b0dc7`), where the matched baseline read −1 at
-  `ss_125c_2.97v`.
-- The other 13 checks are unchanged by construction, and the candidate grid
-  is compared against the baseline per corner in the investigation note.
-  The four `nside_cells_df > 9.1` points of the baseline grid are
-  #1319's and are expected to stand: this record neither fixes nor hides
-  them.
+- `err_se_*` / `err_df_*` on this deck now measure the converter alone. On the
+  batch fleet the candidate reads all four `err_*` extrema 0 at each of the
+  40 units that completed of 45 — including `ss_125c_2.97v`, where the
+  matched baseline read −1. **The 45-point record is not yet taken**: that
+  run lost five units (fleet capacity, a Spot reclaim, a per-unit timeout)
+  and the harness recorded nothing.
+- "No regression on the existing checks" is **not yet established**. The
+  arms do not share an accepted-timepoint sequence, and the peak and
+  duty-cycle checks are instruments of that sequence; one adverse status
+  change is on the table (`nside_cells_df` 9.072 → 9.171 at
+  `ss_125c_3.30v`, bound 9.1, #1319's check). The matched 45-point record
+  owes that comparison; until it exists this record is proposed on the
+  strength of the local A/B.
 - **The reference now follows whatever the ideal sampler froze**, including
   the sampler's timepoint-quantized aperture (up to ±0.16 LSB at the 20 ns
   step). The deck therefore cannot detect "sampled at the wrong instant"
@@ -200,11 +205,12 @@ same two steps.
   instrument and stays committed as written.
 - The node `<t>_sampd` no longer exists in this deck; probes and documents
   that name it must not. `<t>_shxp` / `<t>_shxn` keep their names.
-- The retained copy costs two B-sources and one switch per side; the
-  candidate grid's per-unit runtime is in its record's Environment section.
-- The committed deck still carries the `pulse(...)` clock card; the 45-point
-  evidence here is for the pinned explicit-edge A/B input (issue #854 owns
-  the clock card), and the matched regression builds both arms from the
+- The retained copy costs two B-sources and one switch per side. On the
+  fleet a unit took 883–1428 s (median 1061 s); the 1-unit-per-job,
+  3300 s shape of the baseline grid is the one that fits it.
+- The committed deck still carries the `pulse(...)` clock card; the fleet
+  evidence is for the pinned explicit-edge A/B input (issue #854 owns the
+  clock card), and the matched regression builds both arms from the
   generator at run time.
 
 ## Spec lines affected
