@@ -21,7 +21,9 @@
   (the failing baseline) and
   [`20261210-110820-cc9f63b`](../../sim/sar-logic-functional-gates/records/20261210-110820-cc9f63b.md)
   (the first complete 45-point grid of this deck), #1319 and #1320 (the two
-  instrument findings that grid made, neither a sequencing failure).
+  instrument findings that grid made, neither a sequencing failure), and
+  `sim/sar-logic-functional-gates/investigations/20261210-issue-854-full-grid-residue.md`
+  (the single-corner probe output behind this record's residue paragraphs).
 
 ## Context
 
@@ -151,6 +153,8 @@ showed between two of its own records at `sf_-40c_3.30v`
 `20261116-082605-974d249`.
 
 **The record's verdict is FAIL, and it should be read as 40 PASS / 5 FAIL.**
+The probe output behind the two families below is committed in
+`sim/sar-logic-functional-gates/investigations/20261210-issue-854-full-grid-residue.md`.
 This is the first time the supply axis has been measured at all — the
 earlier 45-point attempt (`20261113-080712-3eed6a0`) completed no point — so
 the 30 points at 2.97 V and 3.63 V are first data. Five fail, in two
