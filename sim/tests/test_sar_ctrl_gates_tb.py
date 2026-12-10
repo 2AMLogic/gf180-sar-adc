@@ -58,8 +58,13 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
+import shutil
+import subprocess
 import sys
+import tempfile
 import unittest
+from decimal import Decimal
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -674,6 +679,218 @@ class SharedSupplyRowTests(unittest.TestCase):
                     "entry. #310's abort is explained, not silenced -- a "
                     "tolerance change here needs its own decision record",
                 )
+
+
+FUNCTIONAL_GATES_SLUG = "sar-logic-functional-gates"
+FUNCTIONAL_GATES_DECK = (
+    f"sim/{FUNCTIONAL_GATES_SLUG}/testbench/tb_sar_logic_functional_gates.spice"
+)
+
+#: The clock card every deck but the gate-level functional one emits, and
+#: the explicit form that deck now carries (issue #854, DR-0054).
+PULSE_CLOCK_CARD = "vclk clk 0 pulse(0 {vdd_val} 0 100p 100p 31.25n 62.5n)"
+PWL_CLOCK_HEAD = "vclk clk 0 PWL("
+_PULSE_RE = re.compile(
+    r"vclk clk 0 pulse\(0 \{vdd_val\} 0 (\d+)p (\d+)p ([\d.]+)n ([\d.]+)n\)"
+)
+_PWL_ROW_RE = re.compile(
+    r"\+ (\d+)p (0|\{vdd_val\}) (\d+)p (0|\{vdd_val\}) "
+    r"(\d+)p (0|\{vdd_val\}) (\d+)p (0|\{vdd_val\})"
+)
+
+
+def _clock_card(lines: list[str]) -> list[str]:
+    """The deck's `vclk` card: its first line and every `+` continuation."""
+    start = next(i for i, line in enumerate(lines) if line.startswith("vclk "))
+    card = [lines[start]]
+    for line in lines[start + 1:]:
+        if not line.startswith("+"):
+            break
+        card.append(line)
+    return card
+
+
+def _tran_stop_ns(manifest: dict) -> Decimal:
+    """The stop time of a manifest's `tran` line, in ns."""
+    stop = next(a for a in manifest["analyses"] if a.startswith("tran ")).split()[2]
+    scale = {"p": Decimal("0.001"), "n": Decimal(1), "u": Decimal(1000), "m": Decimal(1_000_000)}
+    return Decimal(stop[:-1]) * scale[stop[-1]]
+
+
+def _edges_without_a_ramp_sample(log: str, period_ps: int, rise_ps: int, edges: int) -> int:
+    """Rising edges k = 1..`edges` with no accepted timepoint inside the ramp.
+
+    Reads an ngspice `print v(clk)` table exactly as the issue #854 control
+    does: the printed times are exact decimals, and an edge k counts as
+    sampled when some timepoint t satisfies k*period < t <= k*period + rise.
+    """
+    times: list[Decimal] = []
+    lines = log.splitlines()
+    i = 0
+    while i < len(lines):
+        if lines[i].startswith("Index") and "v(clk)" in lines[i]:
+            i += 2
+            while i < len(lines):
+                parts = lines[i].split()
+                if len(parts) != 3 or not parts[0].isdigit():
+                    break
+                times.append(Decimal(parts[1]) * Decimal(10**12))
+                i += 1
+        else:
+            i += 1
+    if not times:
+        raise AssertionError("no `print v(clk)` table in the ngspice log")
+    missed = 0
+    for k in range(1, edges + 1):
+        start = period_ps * k
+        if not any(start < t <= start + rise_ps for t in times):
+            missed += 1
+    return missed
+
+
+class ExplicitClockTests(unittest.TestCase):
+    """Issue #854, DR-0054: the gate-level FUNCTIONAL deck's clock is the
+    same waveform as before, written as explicit PWL edge times.
+
+    Under the functional deck's `tran 20n ... 0 20n` an independent source's
+    edge is not a breakpoint, so ngspice can accept its next timepoint after
+    the whole 100 ps ramp and a real standard-cell flip-flop then samples
+    data that only became valid after the edge that clocked it. At -40 C
+    that reproduced the `tt` extra phase token, the `sf` token loss and the
+    `ss` wrong bit on the UNMODIFIED controller. A PWL corner IS a
+    breakpoint. These tests pin what the change may and may not touch:
+
+    * the explicit card is the `pulse(...)` card's own corner times;
+    * it spans the manifest's transient -- a finite card on a longer run
+      would silently stop clocking;
+    * only the functional gate deck carries it: the rung-1 ideal decks and
+      the six timing gate decks keep `pulse(...)`, so their committed
+      records stay evidence for the decks as recorded;
+    * in ngspice, every explicit edge gets an accepted timepoint inside its
+      ramp where the `pulse(...)` card's edges are stepped over (the
+      negative control: skipped when ngspice is not installed).
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, str(REPO / "design" / "sar-logic"))
+        import gen_sar_logic as gen  # noqa: PLC0415
+
+        cls.gen = gen
+
+    def test_explicit_card_is_the_pulse_card_written_out(self):
+        """Level for level and edge for edge: rise, high plateau, fall and
+        low gap of every period, read off the default card's own numbers."""
+        (pulse,) = [l for l in self.gen._functional_body(64) if l.startswith("vclk ")]
+        self.assertEqual(PULSE_CLOCK_CARD, pulse)
+        match = _PULSE_RE.fullmatch(pulse)
+        self.assertIsNotNone(match, pulse)
+        rise_ps, fall_ps = int(match[1]), int(match[2])
+        width_ps = int(Decimal(match[3]) * 1000)
+        period_ps = int(Decimal(match[4]) * 1000)
+        stop_ns = 64_500
+        stop_ps = stop_ns * 1000
+
+        expected: list[tuple[int, str]] = []
+        for start in range(0, stop_ps, period_ps):
+            high = start + rise_ps
+            low = high + width_ps
+            expected += [
+                (start, "0"), (high, "{vdd_val}"),
+                (low, "{vdd_val}"), (low + fall_ps, "0"),
+            ]
+
+        card = self.gen.explicit_edge_clock(stop_ns)
+        self.assertEqual(PWL_CLOCK_HEAD, card[0])
+        self.assertEqual(f"+ {stop_ps}p 0 )", card[-1])
+        points: list[tuple[int, str]] = []
+        for row in card[1:-1]:
+            match = _PWL_ROW_RE.fullmatch(row)
+            self.assertIsNotNone(match, row)
+            points += [(int(match[2 * n + 1]), match[2 * n + 2]) for n in range(4)]
+        self.assertEqual(expected, points)
+
+    def test_card_length_must_be_whole_clock_periods(self):
+        for stop_ns in (0, -62.5, 64_499, 62.5 / 2):
+            with self.subTest(stop_ns=stop_ns), self.assertRaises(ValueError):
+                self.gen.explicit_edge_clock(stop_ns)
+
+    def test_card_covers_the_manifest_transient(self):
+        manifest = _manifest(FUNCTIONAL_GATES_SLUG)
+        stop_ns = _tran_stop_ns(manifest)
+        last = self.gen.explicit_edge_clock(float(stop_ns))[-1]
+        self.assertEqual(f"+ {int(stop_ns * 1000)}p 0 )", last)
+
+    def test_committed_functional_deck_carries_the_explicit_card(self):
+        card = _clock_card((REPO / FUNCTIONAL_GATES_DECK).read_text().splitlines())
+        self.assertEqual(PWL_CLOCK_HEAD, card[0])
+        self.assertNotIn(PULSE_CLOCK_CARD, card)
+        manifest = _manifest(FUNCTIONAL_GATES_SLUG)
+        self.assertEqual(
+            self.gen.explicit_edge_clock(float(_tran_stop_ns(manifest))), card
+        )
+
+    def test_rung1_ideal_and_timing_gate_decks_keep_the_pulse_clock(self):
+        decks = [
+            "sim/sar-logic-functional/testbench/tb_sar_logic_functional.spice",
+            "sim/sar-logic-timing/testbench/tb_sar_logic_timing.spice",
+            FIVE_LOOP_DECK,
+            *(_per_loop_deck(tag) for tag in TIMING_LOOP_TAGS),
+        ]
+        for rel in decks:
+            with self.subTest(deck=rel):
+                self.assertEqual(
+                    [PULSE_CLOCK_CARD],
+                    _clock_card((REPO / rel).read_text().splitlines()),
+                )
+
+    @unittest.skipUnless(shutil.which("ngspice"), "ngspice not on PATH")
+    def test_every_explicit_edge_gets_an_accepted_timepoint(self):
+        """The clock-only control of PR #1317, as a regression test: the
+        same clock driving only a 1 kohm resistor, under the functional
+        deck's own `tran` line."""
+        edges = 1031
+        period_ps = 62_500
+        decks = {
+            "explicit": self.gen.explicit_edge_clock(64_500),
+            "pulse": [PULSE_CLOCK_CARD],
+        }
+        missed: dict[str, int] = {}
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, card in decks.items():
+                deck = Path(tmp) / f"{name}.spice"
+                deck.write_text(
+                    "\n".join([
+                        f"* issue #854 clock-only control ({name})",
+                        ".param vdd_val=3.3",
+                        *card,
+                        "rload clk 0 1k",
+                        ".tran 20n 64.5u 0 20n",
+                        ".control",
+                        "set numdgt=10",
+                        "run",
+                        "print v(clk)",
+                        "quit",
+                        ".endc",
+                        ".end",
+                    ]) + "\n"
+                )
+                log = Path(tmp) / f"{name}.log"
+                proc = subprocess.run(
+                    ["ngspice", "-b", "-o", str(log), str(deck)],
+                    capture_output=True, text=True, check=False, timeout=300,
+                )
+                self.assertEqual(0, proc.returncode, proc.stderr[-2000:])
+                missed[name] = _edges_without_a_ramp_sample(
+                    log.read_text(), period_ps, self.gen.CLK_EDGE_PS, edges
+                )
+        self.assertEqual(0, missed["explicit"])
+        self.assertGreater(
+            missed["pulse"], 0,
+            "the `pulse(...)` control no longer skips a ramp -- this test no "
+            "longer demonstrates why the functional deck's clock is explicit",
+        )
+        self.assertLess(missed["pulse"], edges)
 
 
 FUNCTIONAL_DECKS = (
