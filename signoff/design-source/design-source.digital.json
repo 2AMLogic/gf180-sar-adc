@@ -17,7 +17,7 @@
         "role": "source",
         "path": "design/sar-logic/flow/synth_sar_ctrl.py",
         "passed": true,
-        "content_hash": "sha256:d45e085ca91dfa0fd957a01b67295603eb3f870d01dfafbe077faeb03c94267a"
+        "content_hash": "sha256:79054ca2ca6c58398dd742a36353e371f85d0d9bab2773716673e18a9a8dd362"
       },
       {
         "check": "present",
