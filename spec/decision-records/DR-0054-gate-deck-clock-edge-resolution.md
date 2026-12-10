@@ -20,8 +20,8 @@
   [`20261116-012005-d0b5171`](../../sim/sar-logic-functional-gates/records/20261116-012005-d0b5171.md)
   (the failing baseline) and
   [`20261210-110820-cc9f63b`](../../sim/sar-logic-functional-gates/records/20261210-110820-cc9f63b.md)
-  (the first complete 45-point grid of this deck), #1319 and #1320 (the two
-  instrument findings that grid made, neither a sequencing failure), and
+  (the first complete 45-point grid of this deck), #1319 and #1320
+  (the remaining select-sum and code-error failures), and
   `sim/sar-logic-functional-gates/investigations/20261210-issue-854-full-grid-residue.md`
   (the single-corner probe output behind this record's residue paragraphs).
 
@@ -168,30 +168,27 @@ The probe output behind the two families below is committed in
 `sim/sar-logic-functional-gates/investigations/20261210-issue-854-full-grid-residue.md`.
 This is the first time the supply axis has been measured at all — the
 earlier 45-point attempt (`20261113-080712-3eed6a0`) completed no point — so
-the 30 points at 2.97 V and 3.63 V are first data. Five fail, in two
-families, and neither is a sequencing failure:
+the 30 points at 2.97 V and 3.63 V are first data. Five points fail in two families.
 
 - **`nside_cells_df` above 9.1 at four slow-NMOS points** (`ss_-40c_2.97v`
   9.16026, `ss_-40c_3.30v` 9.15974, `ss_27c_3.63v` 9.14065,
-  `sf_125c_2.97v` 9.12987). This is the term DR-0048 attributed on the old
-  deck, unchanged in size by the clock card (`ss_-40c_3.30v`: 9.16096 →
-  9.15974). It was re-measured on the new deck by replaying each point's own
-  fleet deck for a shortened window: the maximum reproduces to six digits,
-  and within ±0.4 ns of that instant the thresholded count of asserted
-  n-side select legs reaches 9 — the boolean one-hot pattern is intact. These
-  are window measurements, not a same-sample extraction: at the rounded
-  instant the raw sum reads 8.93853 against a maximum of 9.14065 at
-  `ss_27c_3.63v`, and 9.11459 against 9.12987 at `sf_125c_2.97v`. Over that
-  window seven rising `sel_hi_n` drivers peak above the supply rail (at `ss_-40c_3.30v`: 3.343 V
-  on five weights, 3.482 V on weight 4, 3.398 V on weight 1, against a
-  3.300 V rail). The raw-voltage sum carries that overshoot; DR-0048 measured
-  it shrinking to 9.0463, inside the bound, into the real extracted T-gate
-  load. The bound stays where DR-0027 left it and these rows stay FAIL
-  until the instrument separates the boolean count from the raw sum or the
-  deck carries a realistic load — its own decision, tracked as #1319.
+  `sf_125c_2.97v` 9.12987). The four local replays in part B locate the
+  peak after 1.5 µs and read `sel_hi_n` and `sel_lo_n` separately for each
+  of the nine weights at the accepted samples within ±0.4 ns. The maxima
+  reproduce the fleet results to six significant figures. Each peak has one
+  asserted leg per weight, and no high/low pair exceeds VDD/2 simultaneously
+  on any of the 20 accepted samples in the four windows. For example,
+  at `ss_-40c_3.30v` the peak sample is at 2.0007627995 µs. Weight 4 reads
+  3.485477 V on its high leg and 0.0000036 V on its low leg. Capping
+  each leg at the 3.30 V rail in
+  that sample gives a normalized sum of 9.006413, compared with the measured
+  raw sum of 9.159743. Part B lists the corresponding samples at the other
+  corners and distinguishes them from lookups at the rounded peak time.
+  **DR-0027's 9.1 ceiling applies to the raw voltage sum.** All four points
+  remain FAIL under that check (#1319). DR-0048 separately measured a
+  peak of 9.0463 with an extracted T-gate load on the earlier SS cold deck.
 - **`err_se_min` = `err_df_min` = −1 at `ss_125c_2.97v`**, at 64.1257 µs.
-  Measured, and also not the controller. At that corner the conversion is
-  clean (se loop): for the conversion ending at 2.063 µs the comparator
+  In the single-ended replay of the conversion ending at 2.063 µs the comparator
   input before the ten trial edges reads +490.1485, +234.1485, +106.1485,
   +42.1485, +10.1485, −5.8515, +2.1485, −1.8515, +0.1485 and −0.8516 LSB —
   integers plus a constant — every decision matches its sign, the ring is
@@ -211,16 +208,20 @@ families, and neither is a sequencing failure:
   solver's accepted timepoints (an analog threshold crossing opens the
   reference switch), which is why the fleet run reads 0 in some windows and
   −1 in others, and a 64.3 µs local probe reads −1 on all 64 conversions.
-  The ±0.5 LSB bound stands; the reference is what needs fixing. Tracked as
-  #1320.
+  Part F traces the differential loop's own sampling controls and both
+  pairs of hold nodes for the same conversion. At 2.086668 µs the actual
+  differential voltage is −2.843243465 V and its reference is −2.842147162 V.
+  With a 2.97 V / 512 differential LSB and midscale 512, these quantize to
+  21 and 22. The settled output is 21 and the gated error is −1. This
+  establishes the reference crossing for that scored differential conversion.
+  Both modes retain the ±0.5 LSB bound and the grid point remains FAIL (#1320).
 
 **DR-0048's premise about `ss_-40c` is corrected, its attribution stands.**
 DR-0048 kept that corner FAIL partly because it "also fails `err_*` via the
 trial-flop hold race". With the clock edges resolved, `err_*` is 0 there:
-the hold race was the same clock artifact. What remains is the above-rail
-term DR-0048 itself attributed, so that record's disposition (FAIL until a
-netlist-level or instrument change lands) still describes the corner, for a
-different reason.
+the hold race was the same clock artifact. The explicit-clock replay still measures above-rail
+select voltages at the raw peak. DR-0048's disposition keeps the corner FAIL
+pending a netlist or instrument change.
 
 **What every earlier record of this deck now means.** The deck's bytes
 changed, so `20260915-214338-912a8ec` through `20261118-040726-44bd78d` are
@@ -249,8 +250,9 @@ instance and 12 instances in flight: 331–512 s of ngspice per point (median
 - This record fixes what the simulator was asked to solve; it is not
   evidence of silicon hold margin. That remains the STA and post-route
   records' claim, which this record does not touch.
-- Five points of the grid fail for reasons this record measures but does
-  not close (#1319, #1320); the deck is not a 45/45 pass.
+- The peak checks cover accepted samples in the four local windows. The
+  differential hold comparison covers one scored conversion. The grid
+  verdict remains 40 PASS / 5 FAIL (#1319, #1320).
 
 ## Spec lines affected
 

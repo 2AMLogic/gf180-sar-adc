@@ -12,7 +12,9 @@ Provenance: committed deck sha256
 `sar_ctrl.mcu7t5v0.synth.v` sha256 `69d5e68d…`); ngspice-47 (KLU compiled in,
 run logs report the SPARSE 1.3 solver), gf180mcuD/open_pdks `f6eeac7`, default
 deck options; local single-corner runs on a 22-core worker, one `ngspice -b`
-per probe. All probes are independent runs.
+per probe. The four-corner accepted-sample replay in part B and the differential trace
+in part F used the same deck hash, ngspice-47 (SPARSE 1.3) and PDK revision.
+All probes are independent runs.
 
 ## What was run
 
@@ -21,9 +23,7 @@ probe=design/sar-logic/flow/probe_code_readout.py
 # A: the committed deck before and after the clock card, 12.6 us, se loop
 python3 "$probe" sar-logic-functional-gates --tag se --corner tt --temp -40 --vdd 3.30 \
     --until 12.6u --ring [--netlist <the pulse-card deck>] --keep <dir>
-# B: replay of a fleet point's own deck (its .lib sections, temperature and
-#    per-supply body) for a shortened window, with two probe-only B-sources
-#    (thresholded n-side select-leg count, per-leg peaks) -- see #1319
+# B: the four-point replay command is in part B below.
 # C: the real hold, the expected-code reference hold and the two sampling controls
 python3 "$probe" sar-logic-functional-gates --tag se --corner ss --temp 125 --vdd 2.97 \
     --until 2.3u --nodes se_shp,se_shxp,se_sampd,se_samp_tp_n,se_vinp --keep <dir>
@@ -111,13 +111,56 @@ rc=0 wall=261.878441601
 12    1.206299e-05    181           181              0               0    1.206299e-05      0.000e+00
 ```
 
-#### B. `nside_cells_df` residue replays — each point's own fleet deck, shortened window
+#### B. Differential n-side selects at the raw peak
 
-Reading note: the count maximum (9) and the per-leg voltage peaks are measured
-over ±0.4 ns around the rounded instant. The `nside` value and per-leg
-voltages printed "at" that instant are samples at the rounded time, not at the
-full-precision peak (at `ss_27c_3p63v`: 8.93853 against a maximum of 9.14065;
-at `sf_125c_2p97v`: 9.11459 against 9.12987). No exact-instant claim is made.
+Run from the repository root. This writes each shortened deck and its raw
+ngspice log to a separate scratch directory.
+
+```sh
+out=$(mktemp -d)
+replay=sim/sar-logic-functional-gates/investigations/20261210-issue-854-select-replay.py
+for point in ss_-40c_2.97v ss_-40c_3.30v ss_27c_3.63v sf_125c_2.97v; do
+    python3 "$replay" "$point" "$out/$point" || exit 1
+done
+```
+
+The replay uses the committed functional gate deck and the harness's corner
+libraries, temperature and supply. It saves `df_nside` and
+both select voltages at each weight from 256 down to 1. Starting at the
+manifest's 1.5 µs scoring boundary, the replay finds the accepted row with the
+largest `df_nside` and reads all 18 voltages at that row index. For every
+accepted row within ±0.4 ns it checks each high/low pair for simultaneous
+assertion (both strictly above VDD/2). This also detects a double selection
+on one weight when another weight has neither leg asserted.
+
+The capped sum is a diagnostic computed on the peak row as
+`sum(min(V_leg, VDD) for each of the 18 legs) / VDD`. Subtracting it from
+the raw sum gives the contribution from voltage above the rail. The fleet
+verdict uses the raw sum.
+
+| Corner | Fleet maximum | Replay maximum | Peak time (µs) | Capped sum at peak | Asserted legs at peak | Accepted rows in ±0.4 ns | Rows with a high/low overlap |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `ss_-40c_2.97v` | 9.16026 | 9.16025565 | 2.0008412498 | 9.005510 | 9 | 5 | 0 |
+| `ss_-40c_3.30v` | 9.15974 | 9.15974337 | 2.0007627995 | 9.006413 | 9 | 5 | 0 |
+| `ss_27c_3.63v` | 9.14065 | 9.14065100 | 33.0007808330 | 9.006361 | 9 | 5 | 0 |
+| `sf_125c_2.97v` | 9.12987 | 9.12987078 | 2.0008579219 | 9.007615 | 9 | 5 | 0 |
+
+All four maxima reproduce the fleet values to six significant figures.
+At each peak exactly one of the two legs per weight exceeds VDD/2. No
+weight has both legs above that threshold on any of the 20 accepted rows
+in the four windows. The capped values lie below 9.1 on those peak rows.
+These observations concern the sampled points in the shortened transients.
+
+The original shortened fleet-deck replays below used two additional
+behavioral sources. The committed replay obtains the leg count and voltages
+directly from the saved nodes. In the original transcript, “at that instant”
+uses the six-significant-digit peak **time** printed by ngspice. A lookup
+there interpolates between accepted rows. At `ss_27c_3.63v` the original
+lookup at 33.0008 µs gave 8.93853. Interpolating the new printed trace
+gives 8.93852 there. Both are below the accepted peak of 9.14065 at
+33.0007808330 µs. At `sf_125c_2.97v` both lookups give 9.11459 against
+the peak of 9.12987. The replay prints that interpolated value separately
+from the accepted peak sample and lists the per-weight voltages for both.
 
 ```
 == ss_-40c_2p97v: vdd0-2p97v .temp -40.0 stop=2.6u wall=21s
@@ -146,7 +189,7 @@ at `sf_125c_2p97v`: 9.11459 against 9.12987). No exact-instant claim is made.
    err_df hi/lo = ('0.00000e+00', '3.35000e-05') / ('0.00000e+00', '3.35000e-05'); err_se_hi = ('0.00000e+00', '3.35000e-05')
 ```
 
-#### C. Real hold against expected-code reference hold, conversion ending at the second `drdy` rise
+#### C. Single-ended real hold against reference hold, conversion ending at the second `drdy` rise
 
 ```
 --- ss / 125 / 2.97
@@ -182,7 +225,7 @@ v(se_shxp) held at 1.6 us = 0.070847 V = 21.9839 LSB
 reference minus real hold = +0.1862 LSB
 ```
 
-#### D. Comparator input before each clock edge, conversion ending at 2.063465 µs, `ss_125c_2.97v`
+#### D. Single-ended comparator input before each clock edge, conversion ending at 2.063465 µs, `ss_125c_2.97v`
 
 ```
 edge    1.4376 us: residue before = +1421.6217 mV = +490.148 LSB  (cmpo 2.970)
@@ -215,3 +258,35 @@ rc=0 wall=820s
 64    6.306347e-05    998           997              1               1    6.306347e-05      0.000e+00    0.000e+00
 65    6.406347e-05   1014          1013              1               1    6.406347e-05      0.000e+00    0.000e+00
 ```
+
+#### F. Differential hold and settled code at SS, 125 °C, 2.97 V
+
+Run from the repository root with the same deck and PDK as part B.
+
+```sh
+out=$(mktemp -d)
+python3 design/sar-logic/flow/probe_code_readout.py sar-logic-functional-gates \
+    --tag df --corner ss --temp 125 --vdd 2.97 --until 2.3u \
+    --nodes df_shp,df_shn,df_shxp,df_shxn,df_samp_tp_n,df_sampd,df_err --keep "$out"
+# First accepted sample at or after 2.08 us in each printed table
+awk '/^---READOUT/ {name=$0; shown=0} /^[0-9]+[[:space:]]/ && $2 >= 2.08e-6 && !shown {print name, $0; shown=1}' \
+    "$out/readout_ss_125c_2.97v.log"
+```
+
+The differential loop's `df_samp_tp_n` falls through VDD/2 between 1.332108
+and 1.336847 µs. Its delayed reference control `df_sampd` crosses between
+1.345857 and 1.346722 µs. The second conversion's `df_drdy` rises at
+2.063465 µs. The following values share one accepted sample at
+2.0866676551 µs, inside its settled, scored window.
+
+| Hold | Positive (V) | Negative (V) | Difference (V) | 512 + difference / LSB | Quantized code |
+|---|---:|---:|---:|---:|---:|
+| Actual (`df_shp`, `df_shn`) | 0.063378268 | 2.906621732 | −2.843243465 | 21.85163 | 21 |
+| Reference (`df_shxp`, `df_shxn`) | 0.063926419 | 2.906073581 | −2.842147162 | 22.04062 | 22 |
+
+Here the differential LSB is 2.97 V / 512. The deck floors the normalized
+difference, adds midscale (512), and clips to [0, 1023]. The delayed
+reference moves the differential input by +0.18899 LSB across an integer
+boundary. At this sample `df_code` is 21, `df_exp` is 22 and the gated
+`df_err` is −1. This local replay explains a scored differential conversion.
+The fleet record reports extrema over the full 64.5 µs transient.
