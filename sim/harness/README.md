@@ -660,8 +660,9 @@ establish finer resolution in a reported difference.
 **Comparison on the same deck (2026-10-20).** The
 batch-fleet record `sim/comparator-kickback/records/20261020-180419-bc92f79.md`
 is *not* quantised — it reports sub-µV differences (`kick_diff_small_uv` down to
-4.95e-04) from the same deck, while its corner logs still print
-`bp0 = bp1 = 1.70000e+00`. One local corner of that deck
+4.95e-04) from the same deck, while its corner logs print the top-plate levels at the
+same 6-digit precision as the local records' (`bp0 = 1.70000e+00`, `bp1 = 1.70000e+00`
+or `1.70001e+00`, exactly as in the local records). One local corner of that deck
 (`tt`, 27 °C, 3.30 V, `--backend local`) gave `kick_diff_small_uv = -1`
 against 0.00677055 in the fleet record. Both backends set `numdgt=10`, so
 that setting alone does not explain the difference. **The cause remains
