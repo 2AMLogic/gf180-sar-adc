@@ -543,6 +543,7 @@ def _loop(
     dut_subckt: str = "sar_ctrl_a",
     start_pulse_clocks: int = 0,
     cmp_out_rc: tuple[str, str] | None = None,
+    expected_ref: str = "delayed",
 ) -> list[str]:
     """One closed SAR loop: controller + ideal CDAC + ideal comparator.
 
@@ -601,6 +602,23 @@ def _loop(
     stays the original hard, zero-hysteresis, always-resolves-to-a-rail
     ternary -- this is deliberately NOT a soft/high-gain comparator model,
     see `CMP_OUT_RC` for the measurement that rejected that alternative.
+
+    `expected_ref` selects how the expected-code reference `<tag>_shxp` /
+    `<tag>_shxn` is acquired (issue #1320; the derivation and the measurements
+    are in spec/decision-records/DR-0055-functional-deck-expected-code-reference.md).
+    `"delayed"` (the default) is the original second sample-and-hold on an RC
+    delayed copy of the sampling control. Its bias is the input ramp rate times
+    that delay: 0.007 LSB on the 1 LSB/us decks it was sized for, 0.19 LSB on a
+    deck that converts 64 times in 64 us (16 LSB/us), which fails the +/-0.5 LSB
+    `err_*` bound on any conversion held within 0.19 LSB below a code boundary.
+    `"captured"` is a retained copy of the loop's OWN hold node: a buffer of
+    `<tag>_shp`/`<tag>_shn` (no load on the hold node, which the CDAC reads)
+    tracks it into `<tag>_shxp`/`<tag>_shxn` from the sampling aperture (the
+    DUT's `samp_tp_n` falling) until `drdy` rises, then holds through the
+    scored window, so the reference is the sample the CDAC converted. The
+    copy's control is `vdd - max(samp_tp_n, drdy)`: the copy is closed only
+    while BOTH are below the switch threshold, which is exactly while the
+    real sampler is open, so the copy can never see the next acquisition.
     """
     L: list[str] = []
     a = L.append
@@ -626,18 +644,30 @@ def _loop(
     a(f"s{tag}n {tag}_vinn {tag}_shn {tag}_samp_tp_n 0 sarl_sw")
     a(f"c{tag}p {tag}_shp 0 1p")
     a(f"c{tag}n {tag}_shn 0 1p")
-    # A SECOND sample-and-hold pair on a deliberately late copy of the
-    # sampling control, used ONLY to compute the expected code. `samp_tp_n`
-    # rises at the same instant `drdy` falls, so an expected code derived from
-    # the DUT's own hold node changes while the drdy evaluation window is
-    # still closing, and reports a spurious one-LSB error every conversion.
-    # These track ~7 ns longer, which holds the expected code valid across
-    # that edge. The input moves ~0.007 LSB in 7 ns at the ramp rate used
-    # here, i.e. 70x below the 0.5 LSB the check has to resolve.
-    a(f"r{tag}sd {tag}_samp_tp_n {tag}_sampd 10k")
-    a(f"c{tag}sd {tag}_sampd 0 1p")
-    a(f"s{tag}xp {tag}_vinp {tag}_shxp {tag}_sampd 0 sarl_sw")
-    a(f"s{tag}xn {tag}_vinn {tag}_shxn {tag}_sampd 0 sarl_sw")
+    if expected_ref == "delayed":
+        # A SECOND sample-and-hold pair on a deliberately late copy of the
+        # sampling control, used ONLY to compute the expected code. `samp_tp_n`
+        # rises at the same instant `drdy` falls, so an expected code derived
+        # from the DUT's own hold node changes while the drdy evaluation
+        # window is still closing, and reports a spurious one-LSB error every
+        # conversion. These track ~7 ns longer, which holds the expected code
+        # valid across that edge. The input moves ~0.007 LSB in 7 ns at the
+        # ramp rate used here, i.e. 70x below the 0.5 LSB the check resolves.
+        a(f"r{tag}sd {tag}_samp_tp_n {tag}_sampd 10k")
+        a(f"c{tag}sd {tag}_sampd 0 1p")
+        a(f"s{tag}xp {tag}_vinp {tag}_shxp {tag}_sampd 0 sarl_sw")
+        a(f"s{tag}xn {tag}_vinn {tag}_shxn {tag}_sampd 0 sarl_sw")
+    elif expected_ref == "captured":
+        a(f"b{tag}shpb {tag}_shpb 0 V = v({tag}_shp)")
+        a(f"b{tag}shnb {tag}_shnb 0 V = v({tag}_shn)")
+        a(f"b{tag}refc {tag}_refc 0 V = "
+          f"vdd_val-max(v({tag}_samp_tp_n),v({tag}_drdy))")
+        a(f"s{tag}xp {tag}_shpb {tag}_shxp {tag}_refc 0 sarl_sw")
+        a(f"s{tag}xn {tag}_shnb {tag}_shxn {tag}_refc 0 sarl_sw")
+    else:
+        raise ValueError(
+            f"expected_ref={expected_ref!r} is not 'delayed' or 'captured'"
+        )
     a(f"c{tag}xp {tag}_shxp 0 1p")
     a(f"c{tag}xn {tag}_shxn 0 1p")
     # Behavioural CDAC top plates, driven by the controller's own NMOS gate
@@ -798,6 +828,7 @@ def _functional_body(
     start_pulse_clocks: int = 0,
     generator_path: str = "design/sar-logic/gen_sar_logic.py",
     cmp_out_rc: tuple[str, str] | None = None,
+    expected_ref: str = "delayed",
 ) -> list[str]:
     """Closed-loop code sweep, both input modes, in one deck.
 
@@ -817,6 +848,11 @@ def _functional_body(
     (issue #273) is the caller that overrides them for the gate-level replay,
     and passes its own path as `generator_path` so the emitted "GENERATED
     by..." header names the file that actually produced this fragment.
+
+    `expected_ref` forwards to `_loop` (see its docstring, issue #1320): the
+    default keeps every rung-1 deck byte-identical; only the gate-level caller
+    whose ramp makes the delayed reference's bias significant passes
+    `"captured"`.
     """
     L: list[str] = []
     a = L.append
@@ -847,6 +883,15 @@ def _functional_body(
     a("* measurement interval specified in tb.json.")
     a("* A wrong code observed in a settled window within that interval makes")
     a("* the MAX at least 1 LSB or the MIN at most -1 LSB.")
+    if expected_ref == "captured":
+        a("*")
+        a("* The ideal code of the held sample is read from a RETAINED COPY of")
+        a("* each loop's own hold node (issue #1320), not from a second, delayed")
+        a("* sampler: the copy tracks the hold node from the sampling aperture")
+        a("* (the DUT's samp_tp_n falling) until drdy rises and then holds")
+        a("* through the scored window, so it is the sample the CDAC converted.")
+        a("* At this deck's ramp rate the delayed sampler read 0.19 LSB above")
+        a("* the real sample. The +/-0.5 LSB bound on err_* is unchanged.")
     a("*")
     a("* DR-0014 (bottom-plate sampling) changes three things in this deck")
     a("* and they are stated here rather than left to be inferred from the")
@@ -884,6 +929,7 @@ def _functional_body(
     L += _loop(
         "se", "0", dut_subckt=dut_subckt,
         start_pulse_clocks=start_pulse_clocks, cmp_out_rc=cmp_out_rc,
+        expected_ref=expected_ref,
     )
     a("* single-ended: the p side samples V_in over 0..V_REF, the n side is")
     a("* pinned at V_cm (DR-0011). Full scale = V_REF, LSB = V_REF/1024.")
@@ -896,6 +942,7 @@ def _functional_body(
     L += _loop(
         "df", "{vdd_val}", dut_subckt=dut_subckt,
         start_pulse_clocks=start_pulse_clocks, cmp_out_rc=cmp_out_rc,
+        expected_ref=expected_ref,
     )
     a("* differential: both pins swing +-V_REF/2 about V_cm, so the")
     a("* differential input covers +-V_REF. Full scale = 2*V_REF,")

@@ -125,14 +125,23 @@ def parse_section_tables(out: str,
     return tables
 
 
-def tran_with_stop(tb, until: str | None) -> str:
-    """The manifest's `tran` line, with the stop time rewritten when a probe
-    shortens the window (`--until`). `fields[2]` is `tran <step> <stop>
-    <start> <max>`'s stop time; nothing else on the line moves."""
+def tran_with_stop(tb, until: str | None, max_step: str | None = None) -> str:
+    """The manifest's `tran` line, with the stop time (or maximum step)
+    rewritten when a probe shortens the window (`--until`) or refines the step
+    control (`--max-step`, issue #1320). `fields[2]` is `tran <step> <stop>
+    <start> <max>`'s stop time and `fields[4]` its maximum step; nothing else
+    on the line moves."""
     tran = next(a for a in tb.analyses if a.split()[0] == "tran")
-    if until is not None:
+    if until is not None or max_step is not None:
         fields = tran.split()
-        fields[2] = until               # tran <step> <stop> <start> <max>
+        if until is not None:
+            fields[2] = until               # tran <step> <stop> <start> <max>
+        if max_step is not None:
+            if len(fields) < 5:
+                raise ValueError(
+                    f"--max-step: this manifest's transient declares no maximum "
+                    f"step to rewrite: {tran!r}")
+            fields[4] = max_step
         tran = " ".join(fields)
     return tran
 
@@ -140,7 +149,8 @@ def tran_with_stop(tb, until: str | None) -> str:
 def build_control_block(tb, *, until: str | None, section: str,
                         prints: list[tuple[str, str]],
                         save: list[str] | None = None,
-                        numdgt: int = DEFAULT_NUMDGT) -> list[str]:
+                        numdgt: int = DEFAULT_NUMDGT,
+                        max_step: str | None = None) -> list[str]:
     """The `.control` shell both probes compose in place of the manifest's
     measurement block, so nothing a probe prints can be mistaken for a
     scored measurement.
@@ -151,15 +161,16 @@ def build_control_block(tb, *, until: str | None, section: str,
     `save`, when given, is emitted ahead of the analysis -- ngspice's `save`
     only takes effect for an analysis that has not run yet, and the list is
     what keeps a long transient inside memory (issue #343's `lossy` arm OOM
-    without it). The `let n = length(time)` / `print n` tail is the
-    end-of-control sentinel `_STEPS_RE` classifies on: a log missing it is a
-    run that never finished.
+    without it). `max_step` rewrites the transient's maximum step and nothing
+    else (issue #1320's accepted-timepoint sensitivity A/B). The `let n =
+    length(time)` / `print n` tail is the end-of-control sentinel `_STEPS_RE`
+    classifies on: a log missing it is a run that never finished.
     """
     lines = [".control", f"set numdgt={numdgt}", "set noaskquit",
              "set num_threads=1", "set width=512", "set nobreak"]
     if save is not None:
         lines.append("  save " + " ".join(save))
-    lines.append(f"  {tran_with_stop(tb, until)}")
+    lines.append(f"  {tran_with_stop(tb, until, max_step)}")
     for key, exprs in prints:
         lines.append(f"  echo {section} {key} {exprs}")
         lines.append(f"  print {exprs}")
