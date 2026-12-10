@@ -614,10 +614,15 @@ point PASS** — against the superseded record's 29/45 (23 PASS, 6 FAIL).
 
 ## Tranche 8 (issue #854): `sar-logic-functional-gates` — explicit-edge clock, first complete 45-point grid
 
-The deck differs from tranche 6's in one card: the functional deck's clock
-is the same 62.5 ns, 100 ps-edge waveform written as PWL corner times
-instead of `pulse(...)` (DR-0054; deck sha256 `dc0bfdfd…` → `3a386afe…`).
-No bound, window, corner or `tran` setting moved and the controller netlist
+The deck differs from this PR's base deck (`0804c112`, sha256 `dc0bfdfd…`)
+in one card: the functional deck's clock is the same 62.5 ns, 100 ps-edge
+waveform written as PWL corner times instead of `pulse(...)` (DR-0054;
+`dc0bfdfd…` → `3a386afe…`). Tranche 6's record `20261116-012005-d0b5171`
+ran an earlier deck (`f73d1220…`): DR-0046 moved the start of four one-hot
+measurements (`conf_se`, `conf_df`, `nside_se`, `nside_df`) from 0.1 µs to
+1.5 µs between the two, so a comparison with tranche 6 is not clock-only for
+those four. The clock-only comparison is against the base deck. No bound,
+window, corner or `tran` setting moved in this PR and the controller netlist
 is unchanged. The 45-point grid ran on the batch fleet on 2026-12-10
 11:08–11:41 UTC (harness wall 1951.35 s, one point per instance, 12
 instances in flight, 45 of 45 points completed, nothing run on the dispatch

@@ -117,9 +117,12 @@ the batch fleet, 45 of 45 points completed.
 - **Write every deck's clock with explicit edges now.** Not chosen for this
   record: the six gate-level timing decks keep `pulse(...)` clocks and have
   not been qualified with the explicit card. Their most recent records do
-  not all cover a grid: the combined deck and `-bad` completed 0 of 45
-  points, `-lt` 10 of 45, `-xl` 6 of 45, and the latest `-tie` record is a
-  single point (1 of 1); only `-ok` records 45 of 45 PASS. Changing the
+  not all cover a grid: the combined deck and `-bad` scored 0 of 45 points;
+  `-lt` and `-xl` scored 10 and 6 rows only because the old harness scored an
+  aborted run (`Timestep too small` mid-transient), and zero points on
+  either deck reached the specified 8.5 µs stop (`-lt`: 10 aborts + 35
+  `TIMEOUT`; `-xl`: 6 + 39); the latest `-tie` record is a single point
+  (1 of 1 PASS); only `-ok` records 45 of 45 PASS. Changing the
   clocks would retire those records without replacing them. It is a
   follow-up with its own evidence pass (see Consequences).
 
@@ -148,9 +151,14 @@ records score as PASS, `err_*`, `code_*` and `conv_period_ns` are identical;
 +0.012 ns, because a 100 ps ramp that is now integrated instead of stepped
 over is 0.16 % of a clock. On the same ten the one-hot transient peaks move
 by at most 0.054 (`sw_conflict_se`, `ff_-40c_3.30v`) and `nside_cells_df`
-by at most 0.047 — less than the run-to-run spread the old instrument
-showed between two of its own records at `sf_-40c_3.30v`
-(`sw_conflict_se` 7.96063 → 7.7076 from `d0b5171` to `44bd78d`). The two
+by at most 0.047. Those peak comparisons are against `d0b5171`, whose deck
+(`f73d1220…`) is not this PR's base deck (`dc0bfdfd…`): DR-0046 moved the
+start of `conf_se`, `conf_df`, `nside_se` and `nside_df` from 0.1 µs to
+1.5 µs between them, so they are not a clock-only comparison and are not
+offered as a measure of run-to-run spread. (The earlier `sw_conflict_se`
+change 7.96063 → 7.7076 at `sf_-40c_3.30v` between `d0b5171` and `44bd78d`
+is the same window move — its first maximum fell at 0.376 µs, outside the
+later window — not noise.) The two
 125 °C points that failed the old window (`ss_125c_3.30v`,
 `sf_125c_3.30v`) pass, as DR-0046's corrected window already showed on
 `20261116-082605-974d249`.
@@ -233,8 +241,9 @@ instance and 12 instances in flight: 331–512 s of ngspice per point (median
   Decision 1 fails if the manifest's `tran` outgrows the card.
 - The six gate-level timing decks still clock the same standard cells from
   `pulse(...)` under a 5 ns maximum step. Their latest records cover the grid only
-  for `-ok` (45 of 45 PASS); the others are partial or single-point (see
-  the alternatives above). They are not shown to be affected, and not
+  for `-ok` (45 of 45 PASS); the others are partial or single-point, and
+  the 10 (`-lt`) and 6 (`-xl`) scored rows are post-abort scores, not
+  completed transients (see the alternatives above). They are not shown to be affected, and not
   shown to be free of it. Qualifying them with
   explicit edges is a separate evidence pass.
 - This record fixes what the simulator was asked to solve; it is not
