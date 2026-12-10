@@ -605,7 +605,7 @@
         "role": "testbench",
         "path": "sim/comparator-kickback/testbench/tb.json",
         "passed": true,
-        "content_hash": "sha256:f2b2a1a379e6e35c4cebc5365434aa7c7d858350f14703bca116ea17600f90f4"
+        "content_hash": "sha256:c6b14d0fa76d138df3e7854182a29338d801c02ab5b2d3313210d4684cfc67c2"
       },
       {
         "check": "present",
