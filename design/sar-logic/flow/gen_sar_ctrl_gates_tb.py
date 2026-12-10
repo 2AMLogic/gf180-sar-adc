@@ -340,7 +340,12 @@ def _assert_supply_is_globally_scoped(text: str) -> None:
     )
 
 
-def functional_gates(pdk: Pdk | None = None) -> str:
+def functional_gates(pdk: Pdk | None = None, *,
+                     expected_ref: str = EXPECTED_REF) -> str:
+    """The gate-level functional replay deck. `expected_ref` (issue #1320)
+    defaults to `EXPECTED_REF`; passing `"delayed"` regenerates the deck as
+    it was before that issue, which is the baseline arm of its A/B.
+    """
     pdk = pdk or find_pdk()
     subckt_text, used = _gate_subckt_text(pdk)
     body = gen._functional_body(
@@ -349,7 +354,7 @@ def functional_gates(pdk: Pdk | None = None) -> str:
         start_pulse_clocks=START_PULSE_CLOCKS,
         generator_path=GENERATOR_PATH,
         cmp_out_rc=CMP_OUT_RC,
-        expected_ref=EXPECTED_REF,
+        expected_ref=expected_ref,
     )
     return _assemble(body, subckt_text, used)
 

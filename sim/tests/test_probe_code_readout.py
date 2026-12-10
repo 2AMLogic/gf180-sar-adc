@@ -48,6 +48,11 @@ Two groups, for two different failure modes of the same investigation:
   path against the committed functional deck, so the help text cannot
   drift back into the ambiguity that caused the misdiagnosis.
 
+* **`MaxStepFlagTests` / `ExpectedCodeReferenceAbTests`** pin issue
+  #1320: `--max-step` rewrites the transient's maximum step and nothing
+  else, and the expected-code reference of the functional gate deck is
+  a matched A/B whose sim half is opt-in (`SAR_LOGIC_SIM_AB=1`).
+
 * **`ResetStructureTests`** pins the *design* facts DR-0031 rests on, read
   off the committed RTL and the committed gate netlist rather than asserted
   in prose: `start` reaches the D-cone of every `ph`/`drdy` flop and of no
@@ -64,11 +69,17 @@ exercises pure-Python rewriting.
 
 from __future__ import annotations
 
+import collections
 import contextlib
+import hashlib
+import importlib.util
 import io
 import json
+import math
 import os
 import re
+import shutil
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -940,6 +951,370 @@ class ResetStructureTests(unittest.TestCase):
         self.assertEqual(seen, {"ph": 15, "drdy": 1, "eng": 9, "q": 10,
                                 "c": 10},
                          "the flop census changed")
+
+
+#: Issue #1320: the one sim-running regression in this file
+#: (`ExpectedCodeReferenceAbTests`) is opt-in. It needs ngspice and the
+#: gf180mcu PDK and takes minutes, and `unittest discover` is the harness's
+#: "no PDK required, seconds" tier (`make check`, headless CI), so it is
+#: enabled by `SAR_LOGIC_SIM_AB=1`, which `sim/selftest.sh` sets for its own
+#: stage-1 run.
+SIM_AB_ENV = "SAR_LOGIC_SIM_AB"
+GATES_GENERATOR = REPO / "design" / "sar-logic" / "flow" / "gen_sar_ctrl_gates_tb.py"
+EXPLICIT_CLOCK = (REPO / "sim" / "sar-logic-functional-gates" / "investigations"
+                  / "20261210-issue-854-explicit-clock.py")
+
+
+def _load_module_at(name: str, path: Path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class MaxStepFlagTests(unittest.TestCase):
+    """Issue #1320 added `--max-step` for the accepted-timepoint half of its
+    A/B. It must rewrite the transient's maximum step and nothing else: the
+    print step, the start time, the devices, the sources and every bound are
+    the experiment, and a probe that touched them would no longer be probing
+    the committed deck."""
+
+    def _tran(self, until, max_step):
+        lines = probe._control(_Tb(TRAN), "ok", until, False, False, max_step=max_step)
+        return next(l for l in lines if l.strip().startswith("tran ")).split()
+
+    def test_max_step_rewrites_only_the_maximum_step(self):
+        self.assertEqual(self._tran(None, "1n"), ["tran", "5n", "8.5u", "0", "1n"])
+
+    def test_until_and_max_step_rewrite_their_own_fields(self):
+        self.assertEqual(self._tran("1.3u", "1n"), ["tran", "5n", "1.3u", "0", "1n"])
+
+    def test_no_flag_leaves_the_transient_alone(self):
+        self.assertEqual(self._tran(None, None), ["tran", "5n", "8.5u", "0", "5n"])
+
+    def test_max_step_refuses_a_transient_that_declares_none(self):
+        with self.assertRaisesRegex(ValueError, "declares no maximum step"):
+            probe._control(_Tb(["tran 1n 135n"]), "ok", None, False, False,
+                           max_step="1n")
+
+    def test_max_step_reaches_the_deck_ngspice_is_given(self):
+        written: dict[str, str] = {}
+
+        def fake_run(argv, **kw):
+            written["deck"] = Path(argv[2]).read_text()
+            return mock.Mock(stdout="", stderr="", returncode=0)
+
+        canned = "* canned composed deck\n.control\n  tran 20n 64.5u 0 20n\n.endc\n.end\n"
+        with contextlib.redirect_stdout(io.StringIO()), \
+             mock.patch.object(probe.R, "compose_deck", return_value=canned), \
+             mock.patch.object(probe.R, "NGSPICE", "ngspice"), \
+             mock.patch.object(probe.P, "find_pdk", return_value=object()), \
+             mock.patch.object(probe.subprocess, "run", fake_run):
+            probe.main(["sar-logic-functional-gates", "--tag", "se",
+                        "--until", "2.15u", "--max-step", "1n"])
+        self.assertIn("\n  tran 20n 2.15u 0 1n\n", written["deck"])
+
+    def test_help_and_docstring_state_the_flag(self):
+        text = PROBE.read_text()
+        for fragment in ('"--max-step"', "max step=", "--max-step 1n"):
+            self.assertIn(fragment, text,
+                          f"the --max-step guidance lost {fragment!r}")
+
+
+class ExpectedCodeReferenceAbTests(unittest.TestCase):
+    """Issue #1320 / DR-0055: the expected-code reference of the 64-conversion
+    functional gate deck, as a matched A/B on real ngspice.
+
+    OPT-IN (needs ngspice + the gf180mcu PDK, about four minutes on the host
+    the issue was measured on):
+
+        SAR_LOGIC_SIM_AB=1 python3 -m unittest discover -s sim/tests \\
+            -t sim/tests -p test_probe_code_readout.py
+
+    Both arms are built from the generator at test time and clocked by the
+    pinned explicit-edge card (`20261210-issue-854-explicit-clock.py`):
+
+    * baseline -- `expected_ref="delayed"`: the pre-#1320 deck, a SECOND
+      sampler on an RC-delayed copy of `samp_tp_n`. Pinned by content: its
+      SHA-256 must be the `3a386afe…a914c` the issue names.
+    * candidate -- the committed deck, `expected_ref="captured"`: a buffered,
+      retained copy of each loop's own hold node.
+
+    One run covers both loops: `--tag se` supplies the `se` core table and
+    `--nodes` carries the `df` readout plus both loops' hold and reference
+    nodes, with ONE save list for every arm (the save list perturbs the
+    accepted-timepoint sequence on gate-level decks, issue #309).
+
+    What is asserted, on `ss_125c_2.97v` through conversion 2:
+
+    * the converter is right in BOTH arms -- the settled code is the ideal
+      code of the real hold node at every conversion, SE-normalized and
+      DF difference-and-midscale-normalized the way the deck's own
+      `bseexp`/`bdfexp` normalize;
+    * negative control -- the delayed reference crosses the code boundary at
+      conversion 2 in both loops (expected 22, converted 21), which is the
+      failure the issue was filed for;
+    * the captured reference stays within DR-0055's limit of the hold node
+      through the scored window, reference and real sample quantize to one
+      code at every point of it, and the settled code is that code;
+    * the answer does not depend on the accepted timepoints: it holds at the
+      manifest's 20 ns maximum step and again at 1 ns, which lands a
+      materially different grid;
+    * a sample parked 0.001 LSB below a code boundary -- from a probe-only
+      ramp offset that touches nothing in either committed stimulus -- still
+      quantizes to one code.
+
+    It writes nothing under `sim/`: the probes' decks and logs live in a
+    temporary directory, and only `sim/run_corners.py` mints evidence."""
+
+    #: The PVT point the issue was filed on.
+    CORNER, TEMP, VDD = "ss", "125", 2.97
+    #: `(fragment, maximum step)`: both arms at the manifest's own maximum
+    #: step (`tran 20n 64500n 0 20n`) and at a finer one, then the candidate
+    #: alone on the ramp-offset stimulus.
+    RUNS = (("baseline", "default"), ("baseline", "finer"),
+            ("candidate", "default"), ("candidate", "finer"),
+            ("candidate-offset", "default"), ("candidate-offset", "finer"))
+    MAX_STEP = {"default": None, "finer": "1n"}
+    #: Conversion 2 is the first the manifest scores (FROM=1.5u); conversion 1
+    #: is the discarded power-up conversion (DR-0031) and is read too.
+    CONVERSIONS = (1, 2)
+    LOOPS = ("se", "df")
+    #: ONE save list for every arm: the df loop's own core nodes plus both
+    #: loops' hold and reference nodes.
+    NODES = ("df_drdy", "df_code", "df_exp",
+             "se_shp", "se_shxp", "df_shp", "df_shn", "df_shxp", "df_shxn")
+    PINNED_BASELINE_SHA256 = (
+        "3a386afecccf3c537f18bfff5e6681341ceeac3d4ff1e24fbd66a2bc2a1a914c")
+    #: DR-0055: |reference - hold node| inside the scored window. The largest
+    #: value measured is 7.9e-7 LSB (this test, both maximum steps).
+    REFERENCE_BIAS_LIMIT_LSB = 1e-4
+    #: The delayed reference's bias cannot be less than its RC's own delay
+    #: times the ramp (6.93 ns x 0.016 LSB/ns), and cannot be more than that
+    #: plus one 20 ns maximum step of solver timepoint placement.
+    DELAYED_BIAS_RANGE_LSB = (0.10, 0.45)
+    #: Probe-only ramp offset that parks this corner's conversion-2 sample
+    #: next to code 22 in the candidate arm (measured: 21.9990 LSB).
+    RAMP_OFFSET_LSB = 0.4807
+    NEAR_BOUNDARY_LSB = 0.05
+    STIMULUS = (
+        ("vsein se_vinp 0 pwl(0 {lsbse/2} 64000.0n {vref+lsbse/2})",
+         "vsein se_vinp 0 pwl(0 {{lsbse*{p:.4f}}} 64000.0n {{vref+lsbse*{p:.4f}}})"),
+        ("vdfp df_vinp 0 pwl(0 {vcm-vref/2+lsbdf/4} 64000.0n {vcm+vref/2+lsbdf/4})",
+         "vdfp df_vinp 0 pwl(0 {{vcm-vref/2+lsbdf*{q:.5f}}} 64000.0n "
+         "{{vcm+vref/2+lsbdf*{q:.5f}}})"),
+        ("vdfn df_vinn 0 pwl(0 {vcm+vref/2-lsbdf/4} 64000.0n {vcm-vref/2-lsbdf/4})",
+         "vdfn df_vinn 0 pwl(0 {{vcm+vref/2-lsbdf*{q:.5f}}} 64000.0n "
+         "{{vcm-vref/2-lsbdf*{q:.5f}}})"),
+    )
+
+    @classmethod
+    def setUpClass(cls):
+        if os.environ.get(SIM_AB_ENV) != "1":
+            raise unittest.SkipTest(
+                f"{SIM_AB_ENV} is not 1 -- this A/B runs six 2.15 us gate-level "
+                "probes (minutes); see the class docstring")
+        if not shutil.which("ngspice"):
+            raise unittest.SkipTest("ngspice is not on PATH")
+        sys.path.insert(0, str(REPO))
+        from sim.harness.pdk import PdkNotFound, find_pdk  # noqa: PLC0415
+
+        try:
+            pdk = find_pdk()
+        except PdkNotFound as exc:
+            raise unittest.SkipTest(str(exc)) from exc
+        gates = _load_module_at("gen_sar_ctrl_gates_tb_ab", GATES_GENERATOR)
+        cls._clock = _load_module_at("explicit_clock_ab", EXPLICIT_CLOCK)
+        cls.guard_s = gates.gen.CODE_SETTLE_GUARD_NS * 1e-9
+
+        tmp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(tmp.cleanup)
+        cls.dir = Path(tmp.name)
+        cls.fragments = {
+            "baseline": cls.clock_with(gates.functional_gates(pdk, expected_ref="delayed")),
+            "candidate": cls.clock_with(gates.functional_gates(pdk)),
+        }
+        shifted = cls.fragments["candidate"]
+        for line, template in cls.STIMULUS:
+            assert shifted.count(line) == 1, line
+            shifted = shifted.replace(line, template.format(
+                p=0.5 + cls.RAMP_OFFSET_LSB, q=0.25 + cls.RAMP_OFFSET_LSB / 2))
+        cls.fragments["candidate-offset"] = shifted
+
+        cls.runs: dict[tuple[str, str], dict] = {}
+        for arm, step_name in cls.RUNS:
+            path = cls.dir / f"{arm}.spice"
+            path.write_text(cls.fragments[arm])
+            keep = cls.dir / f"{arm}-{step_name}"
+            argv = ["sar-logic-functional-gates", "--tag", "se",
+                    "--corner", cls.CORNER, "--temp", cls.TEMP,
+                    "--vdd", f"{cls.VDD:g}", "--until", "2.15u",
+                    "--netlist", str(path), "--nodes", ",".join(cls.NODES),
+                    "--keep", str(keep), "--timeout", "1800"]
+            if cls.MAX_STEP[step_name]:
+                argv += ["--max-step", cls.MAX_STEP[step_name]]
+            with contextlib.redirect_stdout(io.StringIO()):
+                rc = probe.main(argv)
+            log = keep / f"readout_{cls.CORNER}_{cls.TEMP}c_{cls.VDD:g}v.log"
+            cls.runs[(arm, step_name)] = cls._read(log, rc)
+
+    @classmethod
+    def _read(cls, log: Path, rc: int) -> dict:
+        text = log.read_text() if log.is_file() else ""
+        tables = probe.parse_section_tables(text, probe._SECTION)
+        header = dict(re.findall(r"^---READOUT (\S+) (.*)$", text, re.M))
+        columns: dict[str, list[float]] = {"time": [row[0] for row in tables["core"]]}
+        for key, expressions in header.items():
+            for k, expression in enumerate(expressions.split()):
+                columns[expression] = [row[k + 1] for row in tables[key]]
+        return {"rc": rc, "columns": columns, "points": len(tables["core"]),
+                "log": text}
+
+    @staticmethod
+    def _ideal(sample: float) -> int:
+        """`min(max(floor(x), 0), 1023)` -- the deck's own clamp."""
+        return min(max(math.floor(sample), 0), 1023)
+
+    def _loop(self, run: dict, tag: str) -> dict:
+        """One loop of one run in LSB of its own mode: the real hold node and
+        the reference, normalized exactly as the deck's `b<tag>exp` does
+        (`v/lsbse`; `512 + (p - n)/lsbdf` with `lsbdf = 2*lsbse`)."""
+        columns = run["columns"]
+        lsb = self.VDD / 1024
+
+        def normalized(name: str) -> list[float]:
+            p = columns[f"v({tag}_{name}p)"]
+            if tag == "se":
+                return [v / lsb for v in p]
+            return [(a - b) / (2 * lsb) + 512
+                    for a, b in zip(p, columns[f"v({tag}_{name}n)"])]
+
+        return {"time": columns["time"], "drdy": columns[f"v({tag}_drdy)"],
+                "code": columns[f"v({tag}_code)"], "exp": columns[f"v({tag}_exp)"],
+                "real": normalized("sh"), "reference": normalized("shx")}
+
+    def _conversion(self, run: dict, tag: str, number: int) -> dict:
+        """Conversion `number`'s drdy window and what it reads (DR-0031: a
+        stretch on which drdy is already high at t=0 is the power-up state,
+        not a conversion). The scored points are those at least the deck's
+        settle guard after the rise, which is when its `min(drdy, drdyg)`
+        gate opens."""
+        loop = self._loop(run, tag)
+        vth = self.VDD / 2
+        rows = list(zip(loop["time"], loop["drdy"]))
+        spans = [span for span in probe._windows(rows, vth) if span[0] > 0]
+        self.assertGreaterEqual(len(spans), number, "fewer conversions than expected")
+        i0, i1 = spans[number - 1]
+        scored = [i for i in range(i0, i1 + 1)
+                  if loop["time"][i] - loop["time"][i0] >= self.guard_s]
+        self.assertTrue(scored, "no scored timepoint in the window")
+        window = range(i0, i1 + 1)
+        real, reference = loop["real"], loop["reference"]
+        return {
+            "real": real[i1], "reference": reference[i1],
+            "code": loop["code"][i1], "exp": loop["exp"][i1],
+            "bias": max(abs(reference[i] - real[i]) for i in window),
+            "one_code": all(self._ideal(reference[i]) == self._ideal(real[i])
+                            for i in window),
+            "code_is_ideal": all(loop["code"][i] == self._ideal(real[i])
+                                 for i in scored),
+            "exp_is_ideal": all(loop["exp"][i] == self._ideal(real[i])
+                                for i in scored),
+        }
+
+    def test_every_probe_completed(self):
+        for key, run in self.runs.items():
+            with self.subTest(arm=key):
+                self.assertEqual(run["rc"], 0, run["log"][-600:])
+
+    def test_the_arms_are_the_pinned_decks(self):
+        self.assertEqual(
+            hashlib.sha256(self.fragments["baseline"].encode()).hexdigest(),
+            self.PINNED_BASELINE_SHA256,
+            "the baseline arm no longer reproduces the deck issue #1320 pinned")
+        self.assertEqual(self.fragments["candidate"],
+                         self.clock_with(FUNC_DECK.read_text()))
+        self.assertIn("_sampd 10k", self.fragments["baseline"])
+        self.assertNotIn("_refc", self.fragments["baseline"])
+        self.assertIn("_refc", self.fragments["candidate"])
+        self.assertNotIn("_sampd", self.fragments["candidate"])
+
+    @classmethod
+    def clock_with(cls, text: str) -> str:
+        return cls._clock.with_explicit_clock(text)
+
+    def test_the_offset_touches_only_the_three_stimulus_lines(self):
+        before = collections.Counter(self.fragments["candidate"].splitlines())
+        after = collections.Counter(self.fragments["candidate-offset"].splitlines())
+        self.assertEqual(sorted((before - after).elements()),
+                         sorted(line for line, _ in self.STIMULUS))
+        self.assertEqual(len(after - before), len(self.STIMULUS))
+
+    def test_the_converter_is_right_in_both_arms(self):
+        """The -1 is the instrument's, not the converter's: in every arm the
+        settled code is the ideal code of the real hold node."""
+        for arm, step in self.RUNS[:4]:
+            for tag in self.LOOPS:
+                for number in self.CONVERSIONS:
+                    with self.subTest(arm=arm, step=step, loop=tag, conversion=number):
+                        got = self._conversion(self.runs[(arm, step)], tag, number)
+                        self.assertEqual(got["code"], self._ideal(got["real"]),
+                                         f"a {got['real']:.4f} LSB sample converted "
+                                         f"to {got['code']}")
+                        self.assertTrue(got["code_is_ideal"])
+
+    def test_negative_control_the_delayed_reference_crosses_at_conversion_2(self):
+        for step in ("default", "finer"):
+            for tag in self.LOOPS:
+                with self.subTest(step=step, loop=tag):
+                    got = self._conversion(self.runs[("baseline", step)], tag, 2)
+                    lo, hi = self.DELAYED_BIAS_RANGE_LSB
+                    bias = got["reference"] - got["real"]
+                    self.assertTrue(lo <= bias <= hi,
+                                    f"delayed bias {bias:+.4f} LSB left {lo}..{hi}")
+                    self.assertEqual(self._ideal(got["real"]), 21,
+                                     "the sample is no longer below code 22")
+                    self.assertEqual(self._ideal(got["reference"]), 22,
+                                     "the delayed reference no longer crosses the boundary")
+                    self.assertEqual((got["code"], got["exp"]), (21, 22))
+                    self.assertFalse(got["one_code"])
+
+    def _assert_captured_reference_holds(self, arm: str):
+        for step in ("default", "finer"):
+            for tag in self.LOOPS:
+                for number in self.CONVERSIONS:
+                    with self.subTest(arm=arm, step=step, loop=tag, conversion=number):
+                        got = self._conversion(self.runs[(arm, step)], tag, number)
+                        self.assertLess(got["bias"], self.REFERENCE_BIAS_LIMIT_LSB)
+                        self.assertTrue(got["one_code"],
+                                        "reference and hold node quantize to "
+                                        "different codes inside the window")
+                        self.assertTrue(got["exp_is_ideal"])
+                        self.assertEqual(got["exp"], got["code"])
+
+    def test_the_captured_reference_holds_through_the_scored_window(self):
+        self._assert_captured_reference_holds("candidate")
+
+    def test_a_finer_maximum_step_moves_the_timepoints_and_not_the_answer(self):
+        for arm in ("baseline", "candidate"):
+            with self.subTest(arm=arm):
+                coarse = self.runs[(arm, "default")]["points"]
+                fine = self.runs[(arm, "finer")]["points"]
+                self.assertGreater(fine, 1.5 * coarse,
+                                   f"{fine} timepoints at 1 ns is not a materially "
+                                   f"different grid from {coarse} at 20 ns")
+        self.test_negative_control_the_delayed_reference_crosses_at_conversion_2()
+        self.test_the_captured_reference_holds_through_the_scored_window()
+
+    def test_a_sample_at_a_code_boundary_still_quantizes_to_one_code(self):
+        self._assert_captured_reference_holds("candidate-offset")
+        for step in ("default", "finer"):
+            for tag in self.LOOPS:
+                with self.subTest(step=step, loop=tag):
+                    got = self._conversion(self.runs[("candidate-offset", step)], tag, 2)
+                    self.assertLess(abs(got["real"] - round(got["real"])),
+                                    self.NEAR_BOUNDARY_LSB,
+                                    f"a {got['real']:.4f} LSB sample is not at a boundary")
 
 
 if __name__ == "__main__":

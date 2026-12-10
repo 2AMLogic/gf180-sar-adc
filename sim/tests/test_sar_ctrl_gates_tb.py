@@ -56,6 +56,8 @@ of the ratified deck and has become a different experiment.
 
 from __future__ import annotations
 
+import collections
+import hashlib
 import importlib.util
 import json
 import sys
@@ -782,6 +784,172 @@ class PowerUpWindowContractTests(unittest.TestCase):
         for name in CODE_MEAS:
             with self.subTest(meas=name):
                 self.assertEqual(a[name], b[name])
+
+
+FUNCTIONAL_GATES_SLUG = "sar-logic-functional-gates"
+FUNCTIONAL_GATES_DECK = f"sim/{FUNCTIONAL_GATES_SLUG}/testbench/tb_sar_logic_functional_gates.spice"
+EXPLICIT_CLOCK = (
+    f"sim/{FUNCTIONAL_GATES_SLUG}/investigations/20261210-issue-854-explicit-clock.py"
+)
+RUNG1_FUNCTIONAL_DECK = "sim/sar-logic-functional/testbench/tb_sar_logic_functional.spice"
+RUNG1_TIMING_DECK = "sim/sar-logic-timing/testbench/tb_sar_logic_timing.spice"
+
+#: Issue #1320: the elements of the two expected-code reference forms, as
+#: `gen_sar_logic._loop` names them for loop tag `<t>`.
+DELAYED_REFERENCE = ("r{t}sd", "c{t}sd", "s{t}xp", "s{t}xn")
+CAPTURED_REFERENCE = ("b{t}shpb", "b{t}shnb", "b{t}refc", "s{t}xp", "s{t}xn")
+ERR_CHECKS = ("err_se_max", "err_se_min", "err_df_max", "err_df_min")
+
+
+def _captured_reference_lines(tag: str) -> tuple[str, ...]:
+    """The retained-copy reference of loop `tag`, as the committed deck
+    carries it: two buffers, the copy's control, its two switches, and the
+    expected-code expression that reads the copy (unchanged from before)."""
+    expected = (f"b{tag}exp {tag}_exp 0 V = min(max(floor(v({tag}_shxp)/lsbse),0),1023)"
+                if tag == "se" else
+                f"b{tag}exp {tag}_exp 0 V = "
+                f"min(max(512+floor((v({tag}_shxp)-v({tag}_shxn))/lsbdf),0),1023)")
+    return (
+        f"b{tag}shpb {tag}_shpb 0 V = v({tag}_shp)",
+        f"b{tag}shnb {tag}_shnb 0 V = v({tag}_shn)",
+        f"b{tag}refc {tag}_refc 0 V = "
+        f"vdd_val-max(v({tag}_samp_tp_n),v({tag}_drdy))",
+        f"s{tag}xp {tag}_shpb {tag}_shxp {tag}_refc 0 sarl_sw",
+        f"s{tag}xn {tag}_shnb {tag}_shxn {tag}_refc 0 sarl_sw",
+        expected,
+    )
+
+
+def _load_explicit_clock():
+    spec = importlib.util.spec_from_file_location("explicit_clock", REPO / EXPLICIT_CLOCK)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class ExpectedCodeReferenceDeckTests(unittest.TestCase):
+    """Issue #1320 on the committed artifacts, without a PDK: the
+    functional-gate deck carries the retained-copy expected-code reference,
+    no other committed deck does, and the manifest's scoring contract --
+    the ±0.5 LSB `err_*` bounds, their measurements and windows -- did not
+    move. Only the instrument changed."""
+
+    def test_the_functional_deck_carries_the_captured_reference(self):
+        text = (REPO / FUNCTIONAL_GATES_DECK).read_text()
+        for tag in ("se", "df"):
+            for line in _captured_reference_lines(tag):
+                with self.subTest(line=line):
+                    self.assertIn(line, text)
+        self.assertNotIn("_sampd", text,
+                         "the delayed sampler is gone from the deck whose ramp "
+                         "made its bias a code error")
+
+    def test_the_header_tells_a_reader_which_reference_the_deck_uses(self):
+        header = (REPO / FUNCTIONAL_GATES_DECK).read_text().split(".param vref")[0]
+        self.assertIn("RETAINED COPY", header)
+        self.assertIn("(issue #1320)", header)
+        self.assertIn("The +/-0.5 LSB bound on err_* is unchanged.", header)
+
+    def test_no_other_committed_deck_dropped_the_delayed_sampler(self):
+        """Scope: the rung-1 (1024-conversion) deck's ramp is 1 LSB/us, where
+        the delayed reference reads 0.007 LSB, and the timing decks are not
+        re-instrumented by this issue."""
+        decks = [FIVE_LOOP_DECK, *(_per_loop_deck(t) for t in TIMING_LOOP_TAGS),
+                 RUNG1_FUNCTIONAL_DECK, RUNG1_TIMING_DECK]
+        for rel in decks:
+            with self.subTest(deck=rel):
+                text = (REPO / rel).read_text()
+                self.assertIn("_sampd 10k", text)
+                self.assertNotIn("_refc", text)
+
+    def test_the_scoring_contract_is_unchanged(self):
+        """`tb.json` defines the scoring contract: the same four `err_*`
+        measurements on the same window, against the same ±0.5 LSB bound the
+        rung-1 sibling carries."""
+        manifest = _manifest(FUNCTIONAL_GATES_SLUG)
+        meas = {line.split()[2]: line for line in manifest["analyses"]
+                if line.startswith("meas tran")}
+        for name, line in (
+            ("err_se_hi", "meas tran err_se_hi MAX v(se_err) FROM=1.5u"),
+            ("err_se_lo", "meas tran err_se_lo MIN v(se_err) FROM=1.5u"),
+            ("err_df_hi", "meas tran err_df_hi MAX v(df_err) FROM=1.5u"),
+            ("err_df_lo", "meas tran err_df_lo MIN v(df_err) FROM=1.5u"),
+        ):
+            with self.subTest(meas=name):
+                self.assertEqual(meas[name], line)
+        for check in ERR_CHECKS:
+            with self.subTest(check=check):
+                limits = manifest["checks"][check]
+                self.assertEqual((limits["min"], limits["max"]), (-0.5, 0.5))
+        self.assertIn("tran 20n 64500n 0 20n", manifest["analyses"])
+
+
+class ExpectedCodeReferenceBaselineTests(unittest.TestCase):
+    """PDK-dependent -- the baseline arm of issue #1320's A/B is REGENERATED
+    (the generator with `expected_ref="delayed"`), not kept as a second copy
+    of the deck, so this class SKIPS (not fails) without a PDK, exactly as
+    `GateTbDriftTests` does.
+
+    The baseline is pinned by content, not by a file: issue #1320 names
+    SHA-256 `3a386afe…a914c` for "the deck committed at 0804c112 with the
+    explicit-edge clock card", and regenerating it here must reproduce that
+    hash. When issue #854 moves the explicit clock card into the committed
+    deck, `with_explicit_clock` finds no `pulse(...)` line to replace and
+    this recipe has to be re-pointed at the committed deck directly."""
+
+    PINNED_BASELINE_SHA256 = (
+        "3a386afecccf3c537f18bfff5e6681341ceeac3d4ff1e24fbd66a2bc2a1a914c")
+
+    @classmethod
+    def setUpClass(cls):
+        if not REPO.joinpath(
+            "design", "sar-logic", "flow", "sar_ctrl", "netlist", "sar_ctrl.mcu7t5v0.synth.v"
+        ).is_file():
+            raise unittest.SkipTest("committed gate netlist missing -- run synth_sar_ctrl.py (issue #272)")
+        if not _pdk_available():
+            raise unittest.SkipTest(
+                "gf180mcu PDK not resolvable -- see sim/harness/pdk.py and docs/environment-setup.md"
+            )
+        _spec.loader.exec_module(gen_gates)
+        sys.path.insert(0, str(REPO))
+        from sim.harness.pdk import find_pdk  # noqa: PLC0415
+
+        cls.pdk = find_pdk()
+        cls.clock = _load_explicit_clock()
+
+    def _arm(self, expected_ref: str) -> str:
+        return self.clock.with_explicit_clock(
+            gen_gates.functional_gates(self.pdk, expected_ref=expected_ref))
+
+    def test_the_delayed_deck_with_the_explicit_clock_is_the_pinned_baseline(self):
+        self.assertEqual(
+            hashlib.sha256(self._arm("delayed").encode()).hexdigest(),
+            self.PINNED_BASELINE_SHA256,
+            "the baseline arm no longer reproduces the deck issue #1320 pinned")
+
+    def test_the_generator_default_is_the_captured_arm(self):
+        self.assertEqual(gen_gates.EXPECTED_REF, "captured")
+        self.assertEqual(self._arm("captured"),
+                         self.clock.with_explicit_clock(
+                             gen_gates.functional_gates(self.pdk)))
+
+    def test_the_arms_differ_only_in_the_reference(self):
+        """Same controller, stimulus, loads and clock card on both sides: the
+        lines the candidate removes are exactly the two delayed samplers and
+        the lines it adds are exactly the two retained copies plus the header
+        paragraph that describes them."""
+        baseline = collections.Counter(self._arm("delayed").splitlines())
+        candidate = collections.Counter(self._arm("captured").splitlines())
+        gone = sorted((baseline - candidate).elements())
+        added = sorted((candidate - baseline).elements())
+        want_gone, want_added = [], []
+        for tag in ("se", "df"):
+            want_gone += [name.format(t=tag) for name in DELAYED_REFERENCE]
+            want_added += [name.format(t=tag) for name in CAPTURED_REFERENCE]
+        self.assertEqual(sorted(line.split()[0] for line in gone), sorted(want_gone))
+        elements = [line for line in added if not line.startswith("*")]
+        self.assertEqual(sorted(line.split()[0] for line in elements), sorted(want_added))
+        self.assertEqual(len(added) - len(elements), 8, added)
 
 
 if __name__ == "__main__":

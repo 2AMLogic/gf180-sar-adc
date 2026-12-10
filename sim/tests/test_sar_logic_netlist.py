@@ -17,6 +17,8 @@ PDK-free CI path (`.github/workflows/ci.yml`) on every pull request.
 
 from __future__ import annotations
 
+import re
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -558,6 +560,200 @@ class FunctionalHeaderConversionCountTests(unittest.TestCase):
                 self.assertIn(f"{1024 / nconv:g} LSB", header)
                 for phrase in self.FIXED_SWEEP_CLAIMS:
                     self.assertNotIn(phrase, header)
+
+
+class ExpectedCodeReferenceTests(unittest.TestCase):
+    """Issue #1320: `_loop(expected_ref=...)` selects how a loop's
+    expected-code reference `<tag>_shxp`/`<tag>_shxn` is acquired.
+
+    `"delayed"` is the original second sampler on an RC-delayed copy of the
+    sampling control, whose bias is the ramp rate times that delay.
+    `"captured"` is a retained copy of the loop's own hold node. The default
+    must keep every rung-1 and timing deck byte-identical (the anti-drift
+    test above holds the committed files to the generator), and the captured
+    form must be a purely administrative change on the loop: the hold node
+    sees no new load, the copy can never track while the real sampler
+    acquires, the reference reads no output bit, and the scoring lines do
+    not move. No PDK needed: the generator is pure Python."""
+
+    TAGS = ("se", "df")
+    BITS = tuple(range(10))
+
+    @staticmethod
+    def _elements(lines: list[str]) -> list[tuple[str, list[str], str]]:
+        """A `_functional_body` as `(name, nodes, expression)` elements, with
+        `+` continuations joined. A node inside `v(...)` is READ by an
+        expression and is not a connection; `nodes` holds connections only."""
+        joined: list[str] = []
+        for line in lines:
+            if line.startswith("+"):
+                joined[-1] += " " + line[1:]
+            else:
+                joined.append(line)
+        out = []
+        for line in joined:
+            if not line or line.startswith((".", "*")):
+                continue
+            head, _, tail = line.partition("=")
+            tokens = head.split()
+            out.append((tokens[0], tokens[1:], tail))
+        return out
+
+    @classmethod
+    def _body(cls, expected_ref: str) -> list[str]:
+        return gen._functional_body(64, expected_ref=expected_ref)
+
+    def _elt(self, lines: list[str], name: str) -> tuple[str, list[str], str]:
+        hits = [e for e in self._elements(lines) if e[0] == name]
+        self.assertEqual(len(hits), 1, f"{name}: {len(hits)} elements")
+        return hits[0]
+
+    def _text(self, lines: list[str], name: str) -> str:
+        _name, nodes, tail = self._elt(lines, name)
+        return f"{name} {' '.join(nodes)} ={tail}"
+
+    def _params(self, lines: list[str]) -> list[str]:
+        return [ln for ln in lines if ln.startswith(".param")]
+
+    def test_the_default_is_still_the_delayed_sampler(self):
+        for tag in self.TAGS:
+            with self.subTest(tag=tag):
+                text = "\n".join(self._body("delayed"))
+                self.assertIn(f"r{tag}sd {tag}_samp_tp_n {tag}_sampd 10k", text)
+                self.assertIn(
+                    f"s{tag}xp {tag}_vinp {tag}_shxp {tag}_sampd 0 sarl_sw", text)
+                self.assertNotIn(f"{tag}_refc", text)
+
+    def test_no_deck_outside_the_gate_functional_one_uses_the_copy(self):
+        """Scope: only `gen_sar_ctrl_gates_tb.functional_gates` passes
+        `"captured"`. Every deck this generator emits keeps the delayed
+        sampler and carries no copy."""
+        decks = {name: fn() for name, (_rel, fn) in sorted(gen.TARGETS.items())}
+        self.assertIn("functional", decks)
+        self.assertIn("timing", decks)
+        for name, text in decks.items():
+            with self.subTest(target=name):
+                self.assertNotIn("_refc", text)
+                if "_shxp" in text:
+                    self.assertIn("_sampd 10k", text)
+
+    def test_captured_tracks_a_buffered_copy_of_the_hold_node(self):
+        lines = self._body("captured")
+        for tag in self.TAGS:
+            with self.subTest(tag=tag):
+                self.assertEqual(
+                    self._text(lines, f"b{tag}shpb"),
+                    f"b{tag}shpb {tag}_shpb 0 V = v({tag}_shp)")
+                self.assertEqual(
+                    self._text(lines, f"b{tag}shnb"),
+                    f"b{tag}shnb {tag}_shnb 0 V = v({tag}_shn)")
+                self.assertEqual(
+                    self._elt(lines, f"s{tag}xp")[1],
+                    [f"{tag}_shpb", f"{tag}_shxp", f"{tag}_refc", "0", "sarl_sw"])
+                self.assertEqual(
+                    self._elt(lines, f"s{tag}xn")[1],
+                    [f"{tag}_shnb", f"{tag}_shxn", f"{tag}_refc", "0", "sarl_sw"])
+                self.assertNotIn(f"{tag}_sampd", "\n".join(lines))
+
+    def test_the_copy_puts_no_load_on_the_hold_node(self):
+        """The CDAC converts `<tag>_shp`; an instrument that charged a second
+        capacitor from it would move the sample it is measuring (the first
+        form of this change did: 21.87 LSB read back as 12.23). The elements
+        connected to each hold node must be exactly the delayed deck's: the
+        sampler and its capacitor, nothing else."""
+        delayed = self._elements(self._body("delayed"))
+        captured = self._elements(self._body("captured"))
+        for tag in self.TAGS:
+            for side in ("p", "n"):
+                node = f"{tag}_sh{side}"
+                with self.subTest(node=node):
+                    want = sorted(e[0] for e in delayed if node in e[1])
+                    got = sorted(e[0] for e in captured if node in e[1])
+                    self.assertEqual(got, [f"c{tag}{side}", f"s{tag}{side}"],
+                                     "the captured reference changed what is "
+                                     f"connected to {node}")
+                    self.assertEqual(got, want)
+
+    def test_the_copy_is_closed_only_while_the_real_sampler_is_open(self):
+        """Sampler: closed when `samp_tp_n` is above the switch threshold.
+        Copy: closed when `vdd - max(samp_tp_n, drdy)` is above it, i.e. when
+        BOTH controls are below it. Both use the one `sarl_sw` model, with a
+        single threshold at `vdd_val/2` and no hysteresis, so the copy can
+        never be closed while the sampler is: it cannot see the next
+        acquisition, which is what the retained copy exists for."""
+        lines = self._body("captured")
+        self.assertIn(".model sarl_sw sw(vt={vdd_val/2} vh=0 ron=1 roff=1e12)", lines)
+        for tag in self.TAGS:
+            with self.subTest(tag=tag):
+                sampler = self._elt(lines, f"s{tag}p")[1]
+                self.assertEqual(
+                    sampler,
+                    [f"{tag}_vinp", f"{tag}_shp", f"{tag}_samp_tp_n", "0", "sarl_sw"])
+                self.assertEqual(
+                    self._text(lines, f"b{tag}refc"),
+                    f"b{tag}refc {tag}_refc 0 V = "
+                    f"vdd_val-max(v({tag}_samp_tp_n),v({tag}_drdy))")
+                for copy in (f"s{tag}xp", f"s{tag}xn"):
+                    self.assertEqual(self._elt(lines, copy)[1][-1], sampler[-1],
+                                     "the copy and the sampler must share one switch model")
+
+    def test_the_reference_reads_no_output_bit(self):
+        """Everything `<tag>_exp` depends on, transitively: the copy, its
+        buffer, the hold node, the input, the sampler control and `drdy` --
+        and never a `c<i>` output bit or the decoded `<tag>_code`."""
+        elements = self._elements(self._body("captured"))
+        drives: dict[str, set[str]] = {}
+        reads: dict[str, set[str]] = {}
+        for name, nodes, tail in elements:
+            nodes = [n for n in nodes if n != "0"]
+            kind = name[0]
+            if kind == "x":
+                inputs = {n for n in nodes
+                          if n == "clk" or n.endswith(("_start", "_mode", "_cmpo"))}
+                drives[name], reads[name] = set(nodes) - inputs, inputs
+            elif kind in "bv":
+                drives[name] = {nodes[0]}
+                reads[name] = set(re.findall(r"v\(([^()]*)\)", tail))
+            elif kind == "s":
+                drives[name], reads[name] = set(nodes[:2]), set(nodes[:3])
+            else:
+                drives[name], reads[name] = set(nodes[:2]), set(nodes[:2])
+        for tag in self.TAGS:
+            with self.subTest(tag=tag):
+                reach = {f"{tag}_exp"}
+                while True:
+                    grown = set(reach)
+                    for name in drives:
+                        if drives[name] & reach:
+                            grown |= reads[name]
+                    if grown == reach:
+                        break
+                    reach = grown
+                for bit in self.BITS:
+                    self.assertNotIn(f"{tag}_c{bit}", reach)
+                self.assertNotIn(f"{tag}_code", reach)
+                for node in (f"{tag}_shxp", f"{tag}_shpb", f"{tag}_shp", f"{tag}_vinp",
+                             f"{tag}_samp_tp_n", f"{tag}_drdy"):
+                    self.assertIn(node, reach, f"the walk did not reach {node}")
+
+    def test_nothing_but_the_reference_changed(self):
+        """The expected-code expressions, the error gate, the `drdy` guard,
+        the CDAC, the stimulus and the parameters are the same elements in
+        both forms."""
+        keep = ("bseexp", "bseerr", "bdfexp", "bdferr", "vsein", "vsecm", "vdfp", "vdfn",
+                "bsedrdyb", "bdfdrdyb", "rsedrdyg", "rdfdrdyg", "csedrdyg", "cdfdrdyg",
+                "bsetopp", "bsetopn", "bdftopp", "bdftopn", "bsecmp", "bdfcmp",
+                "bsecode", "bdfcode")
+        delayed, captured = self._body("delayed"), self._body("captured")
+        for name in keep:
+            with self.subTest(element=name):
+                self.assertEqual(self._elt(captured, name), self._elt(delayed, name))
+        self.assertEqual(self._params(captured), self._params(delayed))
+
+    def test_anything_else_is_rejected(self):
+        with self.assertRaisesRegex(
+                ValueError, "expected_ref='offset' is not 'delayed' or 'captured'"):
+            gen._loop("se", "0", expected_ref="offset")
 
 
 if __name__ == "__main__":
