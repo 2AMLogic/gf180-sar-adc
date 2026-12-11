@@ -15,7 +15,10 @@ fixed request document. The **reviewable source** is
 [`design/sar-logic/flow/sar_ctrl/reports/`](../../../design/sar-logic/flow/sar_ctrl/reports/)
 — the files in *this* directory are that run's output, exactly the same
 "generated, not hand-edited" convention the rest of `layout/adc-top/`
-follows for its own `.gds`/`.spice` pairs.
+follows for its own `.gds`/`.spice` pairs. The run in question is the
+`0a0ab20b` one: the committed trio is a fixed artifact that the driver, on
+the current toolchain, does **not** reproduce — see "Which route ships"
+below.
 
 ```
 layout/adc-top/sar_ctrl/
@@ -90,6 +93,70 @@ that names `96c8e30a…`, `b2617195…`, `6d32ab0e…`, 1852 devices or 208
 violations describes the superseded 100 µm macro**; where a passage states
 the live claim it has been re-taken, and the history it replaced stays as
 dated prose.
+
+**That command re-mints the macro; on the current toolchain it does not
+reproduce the committed files** (see the next section).
+
+## Which route ships (DR-0053, issue #1304)
+
+**The shipped macro is the `0a0ab20b` route** — the three files in this
+directory, unchanged since `a90cb5ba` (the #485 Metal4 supply repair). It is
+a **fixed artifact**, fixed by
+[`DR-0053`](../../../spec/decision-records/DR-0053-sar-ctrl-committed-route-pinned.md):
+every record that names these hashes stands, and nothing is re-taken.
+
+**The reproduce command above no longer reproduces it.** Issue #754 re-ran
+`pnr_sar_ctrl.py` under open_pdks `f6eeac7` on the fleet's heavy image
+(klt 0.9.0, OpenROAD `26Q4-1310-g98c6045c72`) and got a different macro from
+the same synthesized netlist (`sha256:69d5e68d…`), the same seed (1) and a
+request that differs only in the floorplan box. Record:
+[`20261208-195221-4fb91900.mcu7t5v0.pnr`](../../../design/sar-logic/flow/sar_ctrl/records/20261208-195221-4fb91900.mcu7t5v0.pnr.md).
+That trio is deterministic under the image, but it is **not committed and
+not shipped**. Because the driver writes `sar_ctrl.{def,gds,v}` in place,
+running it on that image replaces the shipped files with the regenerated
+ones; `git checkout -- layout/adc-top/sar_ctrl/` restores them.
+
+| file | shipped (committed, `0a0ab20b` route) | regenerated (`4fb91900`, not committed) |
+|---|---|---|
+| `sar_ctrl.def` | `96c8e30acde436cbcbf6f700f057f3eba68983b16acce69611ccc970cd87e53f` | `2bcf9d6ec4c0205fcdc95cad30f82870d204d47a78f0542a9a39befb14691859` |
+| `sar_ctrl.gds` | `b261719520ff0c769bd76c0851718ee4269e2ca27834dd263d4b0ebed205081a` | `e225bf81786d0e259c467819de3c070c32c29ce1652146a90c7d69f0a01299e4` |
+| `sar_ctrl.v` | `6d32ab0ed1cd1ccb4b1d2c953060afbe3e5947bf634398661c2a04423023304b` | `e2fa406da2bf5c3d1e888dc9281bcf75b558717ed5b583eb790c26057f9d2016` |
+
+Both columns are in the job's
+[`fleet.json`](../../../design/sar-logic/flow/sar_ctrl/reports/rs-20261208T194806Z-4fb91900-s00.fleet.json)
+(`routed_trio_sha256`). How else to tell the two apart:
+
+* **Die size.** The shipped die is 199.210 × 40.0 µm (7968.4 µm²,
+  `utilization_pct` 67.7183); the regenerated one is 199.985 × 40.0 µm
+  (7999.4 µm², 67.3389). The reserved core box `area.json` derives today is
+  199.985 × 40.0 µm (`sar_logic_reserved` 8679.198 µm² since `91b296ad`;
+  the shipped run targeted 199.210 µm at 8646.028 µm²), so the shipped die
+  sits inside the current footprint with 0.775 µm to spare in x.
+* **DRC report.** The shipped GDS under the 0.9.0 deck is
+  [`rs-20261208T194806Z-4fb91900-s00.committed_drc.json`](../../../design/sar-logic/flow/sar_ctrl/reports/rs-20261208T194806Z-4fb91900-s00.committed_drc.json)
+  (365, all `comp.tap_distance.*.mv.1`); the regenerated GDS's own is
+  [`20261208-195221-4fb91900.mcu7t5v0.pnr_drc.json`](../../../design/sar-logic/flow/sar_ctrl/reports/20261208-195221-4fb91900.mcu7t5v0.pnr_drc.json)
+  (391). Neither is clean (#1305).
+
+What moved with the bytes — and why no digit is attributed to the PDK alone
+(OpenROAD `26Q3` → `26Q4`, klt 0.7.1 → 0.9.0, open_pdks `c6d73a3` →
+`f6eeac7`, and the reserved box 199.210 → 199.985 µm): wirelength 7285 →
+6880 µm, components / fillers 460 / 246 → 455 / 241, route DRC / antenna
+0 / 0 on both, 188 logical cells on both. The full table is in `DR-0053`
+and in [`sim/requalification-596-sar-logic.md`](../../../sim/requalification-596-sar-logic.md)
+(issue #754 section).
+
+What this means for the records below and elsewhere: every hash-bound
+record — the `klt erc` supply run, LVS, the SPEF-annotated STA, the SDF
+replay and signoff items 2, 3, 4, 5, 7 and 11 (digital) — was taken on the
+shipped trio and stays valid. The `20261208-195221-4fb91900` record
+qualifies the **flow** under `f6eeac7`; it does not describe a macro this
+repository ships. To re-mint the regenerated trio without touching this
+directory, stage a fleet job with
+[`design/sar-logic/flow/fleet/stage.py`](../../../design/sar-logic/flow/fleet/stage.py)
+and the submit command it prints: its
+[`run_flows.py`](../../../design/sar-logic/flow/fleet/run_flows.py) collects
+the trio under `build/requal/tree/` and never copies it back.
 
 ## What is and is not claimed
 
