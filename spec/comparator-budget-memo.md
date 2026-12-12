@@ -474,12 +474,10 @@ point; §5.1).
 | First-trial residual differential kick, for reference | 97.4 µV (`kick_diff_max_uv`, same corner) | 0.0302 |
 | Peak transient excursion during the decide phase | 244 µV (`peak_dip_uv`, `ss_125c_3.63v`) | — |
 
-**Every row is a resolved value, not a floor-limited bound.** The governing
-record was taken on the batch fleet, whose ngspice reports sub-µV `meas`
-results (`numdgt=10`); the smallest row above sits ~4 decades below the ~1 µV
-quantisation floor the superseded local-run records were read against (see
-*Numerical floor* below — that discussion now applies to those superseded
-records; rewriting it in general is #605's deliverable). Table figures are
+**Every row is a resolved value.** The governing fleet record reports sub-µV
+`meas` results. Its smallest value sits ~4 decades below the ~1 µV
+quantisation step observed in the superseded local runs (see *Numerical floor*
+below). Table figures are
 from `sim/comparator-kickback/records/20261116-050139-42785df.md` (git
 `42785df4`, clean; testbench sha256
 `d298cecec278a1e7ad8261b89be79874db4fd118b90fb54c224acaca1e85e759`, equal to
@@ -545,31 +543,19 @@ original note verbatim, and the corrected statement lives here, in
 *measurements* in that record are unaffected; only the resolution claim made
 about them was wrong.
 
-- **Numerical floor — ±1 µV, and it is *not* removed by tightening `vntol`.**
-  This deck's residual kickback is smaller than the resolution of the tool that
-  reports it. The record is taken with `.options vntol = 1e-9, reltol = 1e-4`
-  (they do reach the deck — `sim/harness/runner.py` emits them, and
-  `sim/tests/test_harness.py` covers that), and an earlier draft of this section
-  claimed those options put the numerical floor three decades below the reported
-  values. **They do not.** The binding limit is downstream of the solver: an
-  ngspice `meas` result is carried at ~6 significant digits, so a level read off
-  a node sitting near 1.7 V is quantized to ~**1 µV** before any `measure`
-  expression differences it. The corner logs show it directly
-  (`bp0 = 1.70000e+00`, `bp1 = 1.70001e+00`), and it is why all 43 completed
-  points of `sim/comparator-kickback/records/20260801-042959-dbb3ab5.md` report
-  `kick_diff_*`, `kick_sigdep_uv` and `peak_dip_uv` as exact integer µV. Tighter
-  `vntol` buys solver accuracy, not reported resolution. Consequence: every
-  residual-kick figure in the **superseded** records named above is a
-  **resolution-limited bound**, and their conclusion (≈3 decades of margin to
-  the DNL target at the old two-point metric) survived, because the floor
-  itself is ~3 decades below the target. The governing record
-  (`20261116-050139-42785df`) no longer sits under this floor: the batch
-  fleet's ngspice carries `numdgt=10`, so its rows resolve sub-µV (§5.2's
-  table). Buying the extra decades would
-  need a `meas` referenced to a node near 0 V — e.g. a behavioural differential
-  node — not tighter tolerances. The general rule is recorded once, for every
-  future deck, in `sim/harness/README.md` § *The `meas` result-precision floor*
-  (its rewrite against the fleet backend is #605's deliverable).
+- **Numerical floor in the historical local runs (2026-10-20, #605).** All
+  43 completed points of `20260801-042959-dbb3ab5` and the subsequent
+  `20260825-*` local records reported `kick_diff_*`, `kick_sigdep_uv` and
+  `peak_dip_uv` in integer µV to within numerical roundoff. Even with
+  `vntol = 1e-9` and `reltol = 1e-4`, the residuals in those records are
+  **resolution-limited bounds**. A ~1 µV
+  bound leaves ≈3 decades of margin to the DNL target for the old two-point
+  metric. The fleet record `20261020-180419-bc92f79` reports sub-µV values
+  for the same deck. Both backends set `numdgt=10`, and the cause of the
+  difference remains unidentified. The governing three-point fleet record
+  (`20261116-050139-42785df`) also reports sub-µV values. See
+  `sim/harness/README.md` § *The `meas` result-precision floor* for how to
+  report a residual when the measurement resolution limits it.
 - **No parasitics.** Post-layout extraction adds input capacitance and coupling,
   which moves kickback in the **wrong** direction (unlike noise, §2). A
   post-layout re-run of this deck is a required check for #17, not a formality.
@@ -648,10 +634,10 @@ window; `peak_dip_uv` = V(tpa) at 9.5 ns minus its minimum over 10–42 ns.
 | `peak_dip_uv` | 153 (`ff_-40c_2.97v`) … 244 (`ss_125c_3.63v`) µV | ±200 mV (sanity band) | not a linearity term |
 | `q_diff_small_fc` | ≤ 5.5e-4 fC (one LSB-se smallest-row step on 18.254 pF) | ±2000 fC | — |
 
-**Numerical floor (retired for this record).** The rows above are resolved
-values — the fleet backend's ngspice carries `numdgt=10`, so the smallest row
-(2.3e-4 µV) is ~4 decades below the ~1 µV quantisation floor the superseded
-records sat at (§5.2). Two consequences for this subsection. The historical
+**Numerical floor (retired for this record).** The smallest value reported
+in this fleet run (2.3e-4 µV) is ~4 decades below the ~1 µV quantisation
+step observed in the superseded local records (§5.2). Two consequences for
+this subsection. The historical
 objection that this deck was too coarse to verify a residual improvement is
 gone: a cascode-style change would show up in these rows if it moved the
 residual. And the third residue point has made item 3 of the trigger list
