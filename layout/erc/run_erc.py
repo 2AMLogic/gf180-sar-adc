@@ -14,10 +14,8 @@ that makes a run *evidence* rather than a screenful of output:
 
   * it runs every case in `cases.json` -- the supply spec itself, the
     negative control that proves the `erc.unconnected_net` rule was live,
-    the discrimination control that proves its `ties[]` declaration could
-    have reported a missing tie, and the two known-gap reproductions the
-    supply spec's `devices[]` block and its `tap_requires` narrowing are
-    justified by;
+    the controls for tap marking and rail connectivity, and the known
+    gaps when devices or tap narrowing are omitted;
   * it **asserts** each case against its expected `status`/`erc_status`,
     exit code, per-rule finding counts, coverage skips and carved device
     areas, so a run that silently stops reproducing a known gap fails
@@ -45,7 +43,7 @@ Exit codes
     1  tooling problem (klt missing or not the pinned build, bad manifest)
     2  at least one case did not match its expectation, or a hash mismatch
 
-Exit 0 does NOT mean "the layout is ERC-clean": three of the five cases are
+Exit 0 does NOT mean "the layout is ERC-clean": several controls are
 *expected* to report findings or a partial status. It means "`klt erc`
 reported exactly what it was supposed to report". `klt erc`'s own exit code
 (0 clean / 3 violations / 4 no antenna check possible) is recorded per case
@@ -130,11 +128,7 @@ def resolve_klt(pin: dict, override: str | None) -> tuple[str, dict]:
             ("version", pin["klt_version"]),
         ),
         toolchain_path="layout/erc/toolchain.json",
-        hint=(
-            "See that file's _comment for why an older `klt` -- including the "
-            "one layout/toolchain.json pins for DRC/LVS -- cannot produce "
-            "item-11 evidence."
-        ),
+        hint=f"    pip install 'klayout=={pin['klayout_package']}'",
     )
 
 
@@ -237,6 +231,7 @@ def check_case(
     cmp("gate_count", report.get("gate_count"))
     cmp("erc_finding_counts", finding_counts(report))
     cmp("erc_coverage_skipped_reasons", skipped_reasons(report))
+    cmp("missing_tie_checked", (report.get("erc_coverage") or {}).get("missing_tie_checked"))
 
     if "device_body_area_um2" in expect:
         actual = {
@@ -470,8 +465,8 @@ def write_record(
             if overall_ok
             else "FAIL (at least one case did not match its expectation)"
         ),
-        "- **Not claimed** — the substrate tie. `klt erc`'s `ties[]` needs "
-        "a drawn `well_layer` and the p-substrate is not drawn, so the two "
+        "- **Not claimed** — the substrate tie. The supply spec declares "
+        "only the drawn Nwell layer in `ties[]`, so the two "
         "`Pplus`-marked guard rings are graded by `erc.unconnected_net` "
         "only, as part of the `vss` net -- never by `erc.missing_tie`. "
         "`layout/erc/well_tap_audit.py` measures the rings' geometry "
@@ -546,7 +541,7 @@ def write_record(
         "## Reproduce",
         "",
         "```bash",
-        f"pip install '{toolchain['klt_install']}'",
+        f"pip install '{toolchain['klt_install']}' 'klayout=={toolchain['klayout_package']}'",
         "python3 layout/erc/run_erc.py --check    # re-run and assert",
         "python3 layout/erc/run_erc.py --verify   # re-read this record, no klt",
         "```",

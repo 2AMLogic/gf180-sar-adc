@@ -83,17 +83,11 @@ layout/
     records/<record-id>.md          append-only summary record
 ```
 
-**`layout/erc/` carries its own toolchain pin**, deliberately: `klt erc` at
-the commit `toolchain.json` (this directory's) pins predates every upstream
-change item-11 evidence depends on — the envelope's `status`/`provenance`
-block, `poly ∩ diff` gate area, the spec content hash, `devices[]`, and the
-`ties[]` isolation. Re-pinning the DRC/LVS flow to reach them would
-re-baseline every committed DRC and LVS report in this repo, which is a
-change worth making on its own rather than as a side effect. See
-`erc/toolchain.json`'s `_comment`.
+**`layout/erc/` carries its own toolchain pin.** Its supply and control
+records use klayout-tools 0.10.0, with the exact release and KLayout engine
+in `erc/toolchain.json`.
 
-**`layout/power/` carries a third pin, newer still**, for the same reason
-one level further on, and with a sharper edge: two `klt power` defects found
+**`layout/power/` pins the build used to solve the IR/EM network.** Two defects found
 while standing that flow up ([klayout-tools#2259][ktp2259] and
 [#2260][ktp2260], both fixed in the `v0.6.0` release it pins) would each
 have produced a *confidently wrong* droop number on this block rather than
@@ -141,13 +135,12 @@ Divergences, each for a reason stated where it occurs:
 ## Install `klt`
 
 `klt` (klayout-tools) is on PyPI. Install the **exact release** that
-`../toolchain.json` pins (`klt_install`) — see its `_comment` for why floating
+`layout/toolchain.json` pins (`klt_install`) — see its `_comment` for why floating
 against `main` or an unpinned release is unsafe for this repo (an upstream deck
 gaining coverage is a change this repo's committed negative controls and
 manifests have to absorb deliberately, in one reviewed change, not silently on
-the next reinstall — which is exactly what issue #70 did). `layout/erc/` and
-`signoff/` pin a different, older build for a stated reason; see
-`../toolchain.json` (issue #426 paragraph):
+the next reinstall — which is exactly what issue #70 did). ERC and signoff use the separate install instructions in
+[the ERC README](erc/README.md) and [the signoff README](../signoff/README.md).
 
 ```bash
 uv tool install klayout-tools==0.6.0

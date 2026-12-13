@@ -39,10 +39,8 @@ layout/power/
 
 ## Install and run
 
-`klt power` here needs a **newer `klt` than either `layout/toolchain.json`
-or `layout/erc/toolchain.json` pins**, and not for convenience: two defects
-fixed on 2026-09-22 would each have produced a *confidently wrong* number on
-this block rather than an error. `run_power.py` refuses to run under any
+The power toolchain pin includes the two fixes from 2026-09-22 that affect
+this block's droop calculation. `run_power.py` refuses to run under any
 other build. See `toolchain.json`'s `_comment`.
 
 ```bash

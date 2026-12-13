@@ -422,10 +422,11 @@ recipe. The layout/signoff flows pin their own builds (`klt` is on PyPI):
 | Flow | Pin | Source of truth |
 |---|---|---|
 | DRC, LVS, parasitic extraction (`layout/`) and IR/EM (`layout/power/`) | `uv tool install klayout-tools==0.6.0` (plus pip `klayout==0.30.10`) | `layout/toolchain.json`, `layout/power/toolchain.json` |
-| ERC (`layout/erc/`) and T1 signoff (`signoff/`) | git commit `67d617f` (`0.5.0+g67d617f899c7`), deliberately **not** 0.6.0 (`run_erc.py --check` fails under it; see `layout/toolchain.json`'s issue #426 paragraph) | `layout/erc/toolchain.json`, `signoff/toolchain.json` |
+| ERC (`layout/erc/`) | `pip install klayout-tools==0.10.0 klayout==0.30.13` | `layout/erc/toolchain.json` |
+| T1 signoff (`signoff/`) | git commit `44cc42323184` (`0.7.1.dev1744+g44cc42323184`) | `signoff/toolchain.json` |
 
 The nightly workflow (`.github/workflows/nightly-pdk.yml`, job `klt-layout`)
-installs these pins into throwaway venvs and re-runs the layout runners.
+installs the layout and ERC pins into throwaway venvs and re-runs the layout runners.
 
 **Why an exact Yosys pin, and not a floor.** `klt synthesize`'s output is a
 function of the RTL *and* of the exact Yosys/ABC build that maps it. Two

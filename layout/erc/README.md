@@ -21,7 +21,8 @@ layout/erc/
   run_erc.py                 reproducible invocation + assertions + record
   controls/                  the specs that make the clean verdict mean something
     adc_block.unconnected-net-control.json   negative control (nets[])
-    adc_block.tie-wrong-implant.control.json discrimination control (ties[])
+    adc_block.tie-wrong-implant.control.json disjoint tap-to-metal target
+    adc_block.tie-wrong-rail.control.json    checked n-well tie on the wrong rail
     adc_block.tie-bare.known-gap.json        known gap (A)
     adc_block.no-devices.known-gap.json      known gap (C)
   well_tap_audit.py          the same tie question, answered from geometry
@@ -32,13 +33,12 @@ layout/erc/
 
 ## Install and run
 
-`klt erc` here needs a **newer `klt` than `layout/toolchain.json` pins** —
-see `toolchain.json`'s `_comment` for the seven upstream changes involved
-and why this flow carries its own pin rather than re-baselining the DRC/LVS
-evidence trail. `run_erc.py` refuses to run under any other build.
+Install the release and KLayout engine recorded in `layout/erc/toolchain.json`
+in a virtual environment.
 
 ```bash
-pip install 'git+https://github.com/2AMLogic/klayout-tools@67d617f899c7fb941b86cfc85491f75b91ae1176'
+pip install 'klayout-tools==0.10.0' 'klayout==0.30.13'
+klt --version
 
 python3 layout/erc/run_erc.py            # run, assert, mint a record
 python3 layout/erc/run_erc.py --check    # run, assert, write nothing
@@ -74,7 +74,8 @@ rather than reasoning that a strap cannot change a structural verdict.
 | `adc_block.supply` (the artifact) | `not_checked` | `clean` | none | 4 |
 | `adc_block.unconnected-net-control` | `violations` | `violations` | 1 × `erc.unconnected_net` | 3 |
 | `adc_block.tie-bare.known-gap` | `not_checked` | `clean_partial` | none, 1 skipped | 4 |
-| `adc_block.tie-wrong-implant.control` | `violations` | `violations` | 25 × `erc.missing_tie` | 3 |
+| `adc_block.tie-wrong-implant.control` | `violations` | `violations` | 25 × `erc.missing_tie`, 1 skipped | 3 |
+| `adc_block.tie-wrong-rail.control` | `violations` | `violations` | 25 × `erc.missing_tie`, 0 skipped | 3 |
 | `adc_block.no-devices.known-gap` | `not_checked` | `clean` | none | 4 |
 
 **The item-11 verdict is not the `status` column.** `status` is the
@@ -155,22 +156,14 @@ and a zero from a rule that ran are the same number in
 control tells you the rule could have fired on *this* stream. Both are
 committed:
 
-- **`controls/adc_block.tie-wrong-implant.control.json`** is the
-  discrimination control. It is byte-identical to the supply spec except
-  for one token — `tap_requires: ["30/0"]`, `Poly2`, the *gate* marking:
-  `COMP ∩ Poly2` is the transistor's channel stripe, drawn in every one of
-  the 25 wells, and a tap is precisely diffusion that is NOT part of a
-  transistor, so all 25 wells report `erc.missing_tie`. It fails for a
-  reason that depends on *what a tap is* — so mis-marking the taps would
-  swap this control's verdict with the artifact's, which is the property a
-  control is supposed to have. It replaces the old `tie-narrowed` known
-  gap, whose 25 findings came from an empty tap region and discriminated
-  nothing. (The control's own first form narrowed on `Pplus` 31/0, which
-  discriminated by *place* while implants existed only on the taps and
-  rings; #836 / [DR-0047][dr0047] drew source/drain implants and put
-  `Pplus`-marked diffusion inside every well, collapsing that version to
-  `clean` — measured, 0 findings — which is when the discriminator moved to
-  the gate marking. The control's `_comment` records the same history.)
+- **`controls/adc_block.tie-wrong-rail.control.json`** changes the rail on
+  the Nplus-marked taps from `vdd` to `vss`. The tie rule runs and flags
+  each of the 25 wells. The same rule runs on the production declaration
+  and returns zero findings.
+- **`controls/adc_block.tie-wrong-implant.control.json`** narrows COMP
+  with Poly2. Those gate sites have no contact with the Metal1 target.
+  klt 0.10.0 retains the 25 findings and records the coverage skip
+  `degenerate_connect_target` for this declaration.
 - **`controls/adc_block.tie-bare.known-gap.json`** is unchanged and still
   reproduces [klayout-tools#2199][2199]'s degenerate-declaration skip: a
   bare `tap_layer: "22/0"` matches every source/drain contact inside the
@@ -180,9 +173,8 @@ committed:
   that could not tell a tap from a source/drain contact. It is the reason
   the narrowing is mandatory rather than cosmetic.
 
-**What is still *not* computed: the substrate tie.** `klt erc`'s `ties[]`
-requires a drawn `well_layer`, and the p-substrate of a bulk process is not
-drawn, so `erc.missing_tie` can only ever grade n-well taps here. The substrate
+**Substrate tie coverage.** The supply spec declares only the drawn
+Nwell layer for `erc.missing_tie`. The substrate
 ties -- the two `Pplus` rings and, since DR-0049 (issue #885), one
 `Pplus` tie strip per placed NMOS row -- are graded only as part of the
 `vss` island — they carry
@@ -290,9 +282,8 @@ and is stated that way.
 
 So: a tool-derived answer for the **n-wells** now exists, from two
 independent routes (`klt erc` ties and `klt extract` bulk nets), agreeing
-with the direct geometric measurement. For the **substrate** the tool
-routes still cannot answer — `ties[]` cannot name an undrawn well — and the
-geometry measurement plus the `vss` island membership is what stands in.
+with the direct geometric measurement. For the **substrate**, the current evidence comes from the geometry
+measurement and membership of the `vss` island.
 
 ## Real findings this flow surfaced (tracked separately)
 
@@ -395,25 +386,11 @@ its own terms: the tool still cannot distinguish "tapped but unmarked" from
 tell them apart, and `well_tap_audit.py` is still what works around it
 locally.
 
-A second, distinct gap bounds what this flow can claim, and it is **already
-filed and already fixed upstream — just not in the build this flow pins**.
-`ties[]` is keyed on a drawn `well_layer`, which the p-substrate of a bulk
-process has not got, so `erc.missing_tie` can grade the n-well taps here and
-can never grade the two substrate ties, however carefully they are drawn,
-contacted, implant-marked and strapped. That was filed generically as
-[klayout-tools#2255][2255] ("`klt erc` cannot grade a native-substrate tie:
-`ties[].well_layer` requires drawn geometry"), and closed by
-klayout-tools PR #2273, which lets a native-substrate block declare its tie
-via asserted `well_boxes`.
-
-That PR merged **after** `toolchain.json`'s pinned commit
-(`67d617f`), so the capability is not available to the run committed here.
-Adopting it is a pin bump, which this directory's `toolchain.json` treats as
-a reviewed change with its own record — not something to fold into a layout
-issue. Until then the two `Pplus` rings are evidenced by their membership of
-the one `vss` island plus `well_tap_audit.py`'s direct geometric
-measurement, and this section is where that limit is written down rather
-than left for a reader to infer from a `met` row.
+The original ERC build required a drawn well layer. The 0.10.0 release
+includes upstream support for declaring native-substrate ties with
+`well_boxes`. The committed supply spec uses the drawn-Nwell form.
+The substrate evidence comes from the `vss` island and the geometric
+measurements in `well_tap_audit.py`. [klayout-tools#2255][2255]
 
 [2025]: https://github.com/2AMLogic/klayout-tools/issues/2025
 [2169]: https://github.com/2AMLogic/klayout-tools/issues/2169
