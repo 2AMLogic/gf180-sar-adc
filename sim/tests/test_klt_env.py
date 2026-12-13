@@ -1666,6 +1666,14 @@ class ReportRunnerBootstrapTests(unittest.TestCase):
                 for node in ast.walk(tree)
                 if isinstance(node, ast.FunctionDef)
             }
+            # Only string literals (including the literal segments of
+            # f-strings) can open-code a log header; a typed parameter such
+            # as `klt: str` in a signature is not one.
+            literals_text = "\n".join(
+                node.value
+                for node in ast.walk(tree)
+                if isinstance(node, ast.Constant) and isinstance(node.value, str)
+            )
             with self.subTest(runner=rel):
                 for helper in ("verify_committed_reports", "prepare_report_run"):
                     self.assertIn(helper, imports, f"{rel} does not import {helper}")
@@ -1682,7 +1690,7 @@ class ReportRunnerBootstrapTests(unittest.TestCase):
                     "   klt: ",
                 ):
                     self.assertNotIn(
-                        literal, source, f"{rel} open-codes {literal!r}; that is klt_env's text"
+                        literal, literals_text, f"{rel} open-codes {literal!r}; that is klt_env's text"
                     )
                 for kept in ("verify", "resolve_klt", "main", "write_record"):
                     self.assertIn(kept, defs, f"{rel} lost its public {kept}()")
