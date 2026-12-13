@@ -61,13 +61,12 @@ python3 layout/erc/well_tap_audit.py --verify  # stdlib-only geometry freshness
 
 ## What the committed run says
 
-Against `layout/adc-top/adc_block.gds` (top cell `ADC_BLOCK`,
-sha256 `501f3985…`, the same bytes `signoff/gf180-sar-adc.manifest.json`
-pins for this block's DRC citation). Record:
-[`records/20260923-084733-5f13cf9.md`](records/20260923-084733-5f13cf9.md) —
-re-taken at issue #378 against the Metal2-strapped geometry; every case
-reports exactly what it reported before, which is the point of re-taking it
-rather than reasoning that a strap cannot change a structural verdict.
+The 0.10.0 run used `layout/adc-top/adc_block.gds` (SHA-256
+`b70635c8…`) and the same supply declarations as the preceding ERC run.
+The MiM body area is 69.2224 µm², the overlap of 1,024 Via4 cuts of
+0.26 µm × 0.26 µm with the capacitor markers. The older tool reported
+16,384 µm², the full marker area. The poly resistor area is 300 µm² in
+both runs. [ERC record](records/20261213-225214-e167829d.md)
 
 | Case | `status` | `erc_status` | findings | exit |
 |---|---|---|---|---|
@@ -78,13 +77,9 @@ rather than reasoning that a strap cannot change a structural verdict.
 | `adc_block.tie-wrong-rail.control` | `violations` | `violations` | 25 × `erc.missing_tie`, 0 skipped | 3 |
 | `adc_block.no-devices.known-gap` | `not_checked` | `clean` | none | 4 |
 
-**The item-11 verdict is not the `status` column.** `status` is the
-*antenna* half's roll-up, and `klt erc` ships an antenna-ratio table for
-sky130 only — so on gf180mcu no level is ever compared against a limit and
-`status: "not_checked"` / exit `4` is the expected outcome for **every**
-run, clean layout or not. The connectivity half's own verdict is
-`erc_status`, and the item grades the supply-continuity rules directly
-rather than either roll-up.
+Item 11 grades the connectivity rules. On the supply case, `erc_status`
+is `clean` and the n-well tie check ran. The antenna checks have no
+declared limits, which accounts for `status: "not_checked"` and exit 4.
 
 What the supply case establishes:
 
