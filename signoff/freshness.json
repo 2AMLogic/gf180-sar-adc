@@ -354,7 +354,7 @@
       "parts": [
         {
           "role": "erc",
-          "file": "layout/erc/reports/20261213-225214-e167829d/adc_block.supply.erc.json",
+          "file": "layout/erc/reports/20261213-230903-da1f9790/adc_block.supply.erc.json",
           "manifest_pins": "sha256:b70635c8b3a7ced119222048716f297c289857d8435559f9bee5148d5c5fbf79",
           "manifest_pin_note": null,
           "note": [
@@ -1286,11 +1286,11 @@
     }
   },
   "report": {
-    "record_id": "20261213-225324-e167829d",
-    "json": "signoff/reports/20261213-225324-e167829d/signoff.json",
-    "text": "signoff/reports/20261213-225324-e167829d/signoff.txt",
-    "sha256": "sha256:d7a0570395b42a64cf1620b120139bba842318f6ad1ae21c30ad5cccd987871a",
-    "text_sha256": "sha256:089ae3f8588f1243e1a1f69857df1c4efaa4b157609986c34217105067489207",
+    "record_id": "20261213-230923-da1f9790",
+    "json": "signoff/reports/20261213-230923-da1f9790/signoff.json",
+    "text": "signoff/reports/20261213-230923-da1f9790/signoff.txt",
+    "sha256": "sha256:605e0b6bfbdac93de0984ebe3b15fe9138016fa189f474ce14ad43858626bda9",
+    "text_sha256": "sha256:53cc5224a4c504f6182338542eb2d2bae4c6a6bdf3214dec9e2c3a2d7d24fdce",
     "tier": null,
     "t1_item_count": 22,
     "t1_met_count": 20,

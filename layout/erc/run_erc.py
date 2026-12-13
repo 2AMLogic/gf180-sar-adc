@@ -7,7 +7,7 @@ structural power-delivery read T1 item 11 grades (klayout-tools#2025, issue
 #330). The underlying command is deliberately unremarkable --
 
     klt erc layout/adc-top/adc_block.gds \\
-      layout/erc/adc_block.supply-spec.json --format json
+      layout/erc/adc_block.supply-spec.json --deck gf180mcu --format json
 
 -- and you can always run that by hand. What this script adds is the part
 that makes a run *evidence* rather than a screenful of output:
@@ -112,6 +112,12 @@ from klt_env import (  # noqa: E402  (import follows the sys.path setup above)
 # answer at all.
 ERC_REPORT_EXITS = (0, 3, 4)
 
+# A case's optional `deck` in cases.json is passed as `--deck`. Without it
+# `klt erc` cannot decide substrate isolation and lists the substrate-path
+# `erc.supply_short` as inapplicable (`substrate_isolation_undecidable`);
+# with it the rule is checked. The deck also supplies the foundry devices,
+# so the `no-devices` known gap is reproduced deck-free on purpose.
+
 
 # --------------------------------------------------------------------------- #
 # toolchain
@@ -137,7 +143,9 @@ def resolve_klt(pin: dict, override: str | None) -> tuple[str, dict]:
 # --------------------------------------------------------------------------- #
 
 
-def run_case(klt: str, layout_rel: str, spec_rel: str) -> tuple[dict, str, int]:
+def run_case(
+    klt: str, layout_rel: str, spec_rel: str, deck: str | None = None
+) -> tuple[dict, str, int]:
     """Run `klt erc` twice: JSON (the contract) and text (a courtesy view).
 
     Invoked from the repo root with repo-relative paths, so the report's own
@@ -147,7 +155,7 @@ def run_case(klt: str, layout_rel: str, spec_rel: str) -> tuple[dict, str, int]:
     return run_klt_report(
         klt,
         "erc",
-        (layout_rel, spec_rel),
+        (layout_rel, spec_rel, *(("--deck", deck) if deck else ())),
         ERC_REPORT_EXITS,
         label=spec_rel,
         repo_root=REPO_ROOT,
@@ -231,6 +239,10 @@ def check_case(
     cmp("gate_count", report.get("gate_count"))
     cmp("erc_finding_counts", finding_counts(report))
     cmp("erc_coverage_skipped_reasons", skipped_reasons(report))
+    cmp(
+        "erc_coverage_inapplicable_ids",
+        [e.get("id") for e in (report.get("erc_coverage") or {}).get("inapplicable") or []],
+    )
     cmp("missing_tie_checked", (report.get("erc_coverage") or {}).get("missing_tie_checked"))
 
     if "device_body_area_um2" in expect:
@@ -406,6 +418,7 @@ def supply_observation_section(supply: dict) -> list[str]:
     findings = finding_counts(report)
     checked = coverage.get("checked") or []
     skipped = coverage.get("skipped") or []
+    inapplicable = coverage.get("inapplicable") or []
     return [
         "",
         "## Supply case: observed",
@@ -423,6 +436,9 @@ def supply_observation_section(supply: dict) -> list[str]:
         f"`{json.dumps(checked_rule_counts(report))}`.",
         f"- `erc_coverage.skipped`: {len(skipped)} -- by reason "
         f"`{json.dumps(skipped_reasons(report))}`.",
+        f"- `erc_coverage.inapplicable`: {len(inapplicable)} -- "
+        f"`{json.dumps([e.get('id') for e in inapplicable])}`.",
+        f"- `--deck`: `{supply['case'].get('deck')}`.",
         f"- `gate_count`: {report.get('gate_count')} gate nets.",
         "- **Match** — "
         + (
@@ -586,7 +602,7 @@ def main() -> int:
             with open(spec_path, encoding="utf-8") as fh:
                 spec = json.load(fh)
 
-            report, text, exit_code = run_case(klt, layout_rel, spec_rel)
+            report, text, exit_code = run_case(klt, layout_rel, spec_rel, case.get("deck"))
             failures = check_case(case, report, exit_code, spec, layout_sha)
             if failures:
                 overall_ok = False

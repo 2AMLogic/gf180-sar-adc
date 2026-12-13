@@ -1,6 +1,7 @@
 file: layout/adc-top/adc_block.gds
 spec: layout/erc/adc_block.supply-spec.json
 pdk: None
+deck: gf180mcu
 findings_only: False
 status: not_checked
 gate_role: Poly2

@@ -1,8 +1,9 @@
 file: layout/adc-top/adc_block.gds
-spec: layout/erc/controls/adc_block.tie-bare.known-gap.json
+spec: layout/erc/controls/adc_block.tie-wrong-rail.control.json
 pdk: None
+deck: gf180mcu
 findings_only: False
-status: not_checked
+status: violations
 gate_role: Poly2
 gates: 142
 
@@ -1142,10 +1143,33 @@ gate141 (gate141): gate_area=5.6 um^2 antenna_verdict=unchecked
   Metal4: step=0.0 um^2  cumulative=17.8206 um^2  antenna_ratio=3.18225 (max=None) verdict=unchecked
   Metal5: step=0.0 um^2  cumulative=17.8206 um^2  antenna_ratio=3.18225 (max=None) verdict=unchecked
 
-erc_status: clean_partial
+erc_status: violations
 declared nets: 2
   vdd: matched_islands=1 (expected 1, counted over islands carrying the label)
   vss: matched_islands=1 (expected 1, counted over islands carrying the label)
-erc_skipped: 1 (not checked; see erc_coverage.skipped)
-  erc.missing_tie:["nwell_tap"]: degenerate_tap_declaration
-erc_findings: 0
+erc_findings: 25
+  [erc.missing_tie] vss: well/tub tap is not connected to declared net 'vss'
+  [erc.missing_tie] vss: well/tub tap is not connected to declared net 'vss'
+  [erc.missing_tie] vss: well/tub tap is not connected to declared net 'vss'
+  [erc.missing_tie] vss: well/tub tap is not connected to declared net 'vss'
+  [erc.missing_tie] vss: well/tub tap is not connected to declared net 'vss'
+  [erc.missing_tie] vss: well/tub tap is not connected to declared net 'vss'
+  [erc.missing_tie] vss: well/tub tap is not connected to declared net 'vss'
+  [erc.missing_tie] vss: well/tub tap is not connected to declared net 'vss'
+  [erc.missing_tie] vss: well/tub tap is not connected to declared net 'vss'
+  [erc.missing_tie] vss: well/tub tap is not connected to declared net 'vss'
+  [erc.missing_tie] vss: well/tub tap is not connected to declared net 'vss'
+  [erc.missing_tie] vss: well/tub tap is not connected to declared net 'vss'
+  [erc.missing_tie] vss: well/tub tap is not connected to declared net 'vss'
+  [erc.missing_tie] vss: well/tub tap is not connected to declared net 'vss'
+  [erc.missing_tie] vss: well/tub tap is not connected to declared net 'vss'
+  [erc.missing_tie] vss: well/tub tap is not connected to declared net 'vss'
+  [erc.missing_tie] vss: well/tub tap is not connected to declared net 'vss'
+  [erc.missing_tie] vss: well/tub tap is not connected to declared net 'vss'
+  [erc.missing_tie] vss: well/tub tap is not connected to declared net 'vss'
+  [erc.missing_tie] vss: well/tub tap is not connected to declared net 'vss'
+  [erc.missing_tie] vss: well/tub tap is not connected to declared net 'vss'
+  [erc.missing_tie] vss: well/tub tap is not connected to declared net 'vss'
+  [erc.missing_tie] vss: well/tub tap is not connected to declared net 'vss'
+  [erc.missing_tie] vss: well/tub tap is not connected to declared net 'vss'
+  [erc.missing_tie] vss: well/tub tap is not connected to declared net 'vss'

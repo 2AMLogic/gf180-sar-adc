@@ -66,7 +66,7 @@ The 0.10.0 run used `layout/adc-top/adc_block.gds` (SHA-256
 The MiM body area is 69.2224 µm², the overlap of 1,024 Via4 cuts of
 0.26 µm × 0.26 µm with the capacitor markers. The older tool reported
 16,384 µm², the full marker area. The poly resistor area is 300 µm² in
-both runs. [ERC record](records/20261213-225214-e167829d.md)
+both runs. [ERC record](records/20261213-230903-da1f9790.md)
 
 | Case | `status` | `erc_status` | findings | exit |
 |---|---|---|---|---|
@@ -78,7 +78,14 @@ both runs. [ERC record](records/20261213-225214-e167829d.md)
 | `adc_block.no-devices.known-gap` | `not_checked` | `clean` | none | 4 |
 
 Item 11 grades the connectivity rules. On the supply case, `erc_status`
-is `clean` and the n-well tie check ran. The antenna checks have no
+is `clean`, the n-well tie check ran, and the substrate-path
+`erc.supply_short.substrate` rule is in `erc_coverage.checked` with an empty
+`inapplicable` list. That requires `--deck gf180mcu`: without a deck,
+`klt erc` lists `erc.supply_short` as inapplicable
+(`substrate_isolation_undecidable`) and cannot rule out a short through the
+substrate. `cases.json` sets the deck per case and asserts both the checked
+rule and the empty inapplicable list. The `no-devices` known gap runs
+deck-free because the deck supplies the devices that gap lacks. The antenna checks have no
 declared limits, which accounts for `status: "not_checked"` and exit 4.
 
 What the supply case establishes:

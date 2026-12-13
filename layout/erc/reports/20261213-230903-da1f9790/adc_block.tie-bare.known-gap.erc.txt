@@ -1,8 +1,9 @@
 file: layout/adc-top/adc_block.gds
-spec: layout/erc/controls/adc_block.unconnected-net-control.json
+spec: layout/erc/controls/adc_block.tie-bare.known-gap.json
 pdk: None
+deck: gf180mcu
 findings_only: False
-status: violations
+status: not_checked
 gate_role: Poly2
 gates: 142
 
@@ -1142,9 +1143,10 @@ gate141 (gate141): gate_area=5.6 um^2 antenna_verdict=unchecked
   Metal4: step=0.0 um^2  cumulative=17.8206 um^2  antenna_ratio=3.18225 (max=None) verdict=unchecked
   Metal5: step=0.0 um^2  cumulative=17.8206 um^2  antenna_ratio=3.18225 (max=None) verdict=unchecked
 
-erc_status: violations
+erc_status: clean_partial
 declared nets: 2
-  vdd_not_a_real_net: matched_islands=0 (expected 1, counted over islands carrying the label)
+  vdd: matched_islands=1 (expected 1, counted over islands carrying the label)
   vss: matched_islands=1 (expected 1, counted over islands carrying the label)
-erc_findings: 1
-  [erc.unconnected_net] vdd_not_a_real_net: declared net 'vdd_not_a_real_net' matches no labelled geometry in this layout
+erc_skipped: 1 (not checked; see erc_coverage.skipped)
+  erc.missing_tie:["nwell_tap"]: degenerate_tap_declaration
+erc_findings: 0

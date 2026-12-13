@@ -5,7 +5,7 @@
     "scope": "repo"
   },
   "top": "ADC_BLOCK",
-  "spec": "layout/erc/controls/adc_block.tie-wrong-implant.control.json",
+  "spec": "layout/erc/controls/adc_block.tie-bare.known-gap.json",
   "pdk": null,
   "findings_only": false,
   "gate_role": "Poly2",
@@ -9691,386 +9691,10 @@
       "unlabelled_allowed_islands": null
     }
   ],
-  "erc_findings": [
-    {
-      "rule": "erc.missing_tie",
-      "description": "well/tub tap is not connected to declared net 'vdd'",
-      "net": "vdd",
-      "other_net": null,
-      "gate_id": null,
-      "layer": "nwell_tap",
-      "bbox": {
-        "left": 23720,
-        "bottom": -500,
-        "right": 57560,
-        "top": 11300
-      },
-      "islands": null
-    },
-    {
-      "rule": "erc.missing_tie",
-      "description": "well/tub tap is not connected to declared net 'vdd'",
-      "net": "vdd",
-      "other_net": null,
-      "gate_id": null,
-      "layer": "nwell_tap",
-      "bbox": {
-        "left": 82080,
-        "bottom": -500,
-        "right": 115920,
-        "top": 11300
-      },
-      "islands": null
-    },
-    {
-      "rule": "erc.missing_tie",
-      "description": "well/tub tap is not connected to declared net 'vdd'",
-      "net": "vdd",
-      "other_net": null,
-      "gate_id": null,
-      "layer": "nwell_tap",
-      "bbox": {
-        "left": 140440,
-        "bottom": -500,
-        "right": 174280,
-        "top": 11300
-      },
-      "islands": null
-    },
-    {
-      "rule": "erc.missing_tie",
-      "description": "well/tub tap is not connected to declared net 'vdd'",
-      "net": "vdd",
-      "other_net": null,
-      "gate_id": null,
-      "layer": "nwell_tap",
-      "bbox": {
-        "left": 198800,
-        "bottom": -500,
-        "right": 232640,
-        "top": 11300
-      },
-      "islands": null
-    },
-    {
-      "rule": "erc.missing_tie",
-      "description": "well/tub tap is not connected to declared net 'vdd'",
-      "net": "vdd",
-      "other_net": null,
-      "gate_id": null,
-      "layer": "nwell_tap",
-      "bbox": {
-        "left": 257160,
-        "bottom": -500,
-        "right": 291000,
-        "top": 11300
-      },
-      "islands": null
-    },
-    {
-      "rule": "erc.missing_tie",
-      "description": "well/tub tap is not connected to declared net 'vdd'",
-      "net": "vdd",
-      "other_net": null,
-      "gate_id": null,
-      "layer": "nwell_tap",
-      "bbox": {
-        "left": 315520,
-        "bottom": -500,
-        "right": 349360,
-        "top": 11300
-      },
-      "islands": null
-    },
-    {
-      "rule": "erc.missing_tie",
-      "description": "well/tub tap is not connected to declared net 'vdd'",
-      "net": "vdd",
-      "other_net": null,
-      "gate_id": null,
-      "layer": "nwell_tap",
-      "bbox": {
-        "left": 373880,
-        "bottom": -500,
-        "right": 407720,
-        "top": 11300
-      },
-      "islands": null
-    },
-    {
-      "rule": "erc.missing_tie",
-      "description": "well/tub tap is not connected to declared net 'vdd'",
-      "net": "vdd",
-      "other_net": null,
-      "gate_id": null,
-      "layer": "nwell_tap",
-      "bbox": {
-        "left": 432240,
-        "bottom": -500,
-        "right": 466080,
-        "top": 11300
-      },
-      "islands": null
-    },
-    {
-      "rule": "erc.missing_tie",
-      "description": "well/tub tap is not connected to declared net 'vdd'",
-      "net": "vdd",
-      "other_net": null,
-      "gate_id": null,
-      "layer": "nwell_tap",
-      "bbox": {
-        "left": 490600,
-        "bottom": -500,
-        "right": 524440,
-        "top": 11300
-      },
-      "islands": null
-    },
-    {
-      "rule": "erc.missing_tie",
-      "description": "well/tub tap is not connected to declared net 'vdd'",
-      "net": "vdd",
-      "other_net": null,
-      "gate_id": null,
-      "layer": "nwell_tap",
-      "bbox": {
-        "left": 23720,
-        "bottom": 24460,
-        "right": 57560,
-        "top": 36260
-      },
-      "islands": null
-    },
-    {
-      "rule": "erc.missing_tie",
-      "description": "well/tub tap is not connected to declared net 'vdd'",
-      "net": "vdd",
-      "other_net": null,
-      "gate_id": null,
-      "layer": "nwell_tap",
-      "bbox": {
-        "left": 82080,
-        "bottom": 24460,
-        "right": 115920,
-        "top": 36260
-      },
-      "islands": null
-    },
-    {
-      "rule": "erc.missing_tie",
-      "description": "well/tub tap is not connected to declared net 'vdd'",
-      "net": "vdd",
-      "other_net": null,
-      "gate_id": null,
-      "layer": "nwell_tap",
-      "bbox": {
-        "left": 140440,
-        "bottom": 24460,
-        "right": 174280,
-        "top": 36260
-      },
-      "islands": null
-    },
-    {
-      "rule": "erc.missing_tie",
-      "description": "well/tub tap is not connected to declared net 'vdd'",
-      "net": "vdd",
-      "other_net": null,
-      "gate_id": null,
-      "layer": "nwell_tap",
-      "bbox": {
-        "left": 198800,
-        "bottom": 24460,
-        "right": 232640,
-        "top": 36260
-      },
-      "islands": null
-    },
-    {
-      "rule": "erc.missing_tie",
-      "description": "well/tub tap is not connected to declared net 'vdd'",
-      "net": "vdd",
-      "other_net": null,
-      "gate_id": null,
-      "layer": "nwell_tap",
-      "bbox": {
-        "left": 257160,
-        "bottom": 24460,
-        "right": 291000,
-        "top": 36260
-      },
-      "islands": null
-    },
-    {
-      "rule": "erc.missing_tie",
-      "description": "well/tub tap is not connected to declared net 'vdd'",
-      "net": "vdd",
-      "other_net": null,
-      "gate_id": null,
-      "layer": "nwell_tap",
-      "bbox": {
-        "left": 315520,
-        "bottom": 24460,
-        "right": 349360,
-        "top": 36260
-      },
-      "islands": null
-    },
-    {
-      "rule": "erc.missing_tie",
-      "description": "well/tub tap is not connected to declared net 'vdd'",
-      "net": "vdd",
-      "other_net": null,
-      "gate_id": null,
-      "layer": "nwell_tap",
-      "bbox": {
-        "left": 373880,
-        "bottom": 24460,
-        "right": 407720,
-        "top": 36260
-      },
-      "islands": null
-    },
-    {
-      "rule": "erc.missing_tie",
-      "description": "well/tub tap is not connected to declared net 'vdd'",
-      "net": "vdd",
-      "other_net": null,
-      "gate_id": null,
-      "layer": "nwell_tap",
-      "bbox": {
-        "left": 432240,
-        "bottom": 24460,
-        "right": 466080,
-        "top": 36260
-      },
-      "islands": null
-    },
-    {
-      "rule": "erc.missing_tie",
-      "description": "well/tub tap is not connected to declared net 'vdd'",
-      "net": "vdd",
-      "other_net": null,
-      "gate_id": null,
-      "layer": "nwell_tap",
-      "bbox": {
-        "left": 490600,
-        "bottom": 24460,
-        "right": 524440,
-        "top": 36260
-      },
-      "islands": null
-    },
-    {
-      "rule": "erc.missing_tie",
-      "description": "well/tub tap is not connected to declared net 'vdd'",
-      "net": "vdd",
-      "other_net": null,
-      "gate_id": null,
-      "layer": "nwell_tap",
-      "bbox": {
-        "left": 535930,
-        "bottom": 45080,
-        "right": 539480,
-        "top": 48880
-      },
-      "islands": null
-    },
-    {
-      "rule": "erc.missing_tie",
-      "description": "well/tub tap is not connected to declared net 'vdd'",
-      "net": "vdd",
-      "other_net": null,
-      "gate_id": null,
-      "layer": "nwell_tap",
-      "bbox": {
-        "left": 543630,
-        "bottom": 45080,
-        "right": 547180,
-        "top": 48880
-      },
-      "islands": null
-    },
-    {
-      "rule": "erc.missing_tie",
-      "description": "well/tub tap is not connected to declared net 'vdd'",
-      "net": "vdd",
-      "other_net": null,
-      "gate_id": null,
-      "layer": "nwell_tap",
-      "bbox": {
-        "left": 513480,
-        "bottom": 45080,
-        "right": 531780,
-        "top": 54880
-      },
-      "islands": null
-    },
-    {
-      "rule": "erc.missing_tie",
-      "description": "well/tub tap is not connected to declared net 'vdd'",
-      "net": "vdd",
-      "other_net": null,
-      "gate_id": null,
-      "layer": "nwell_tap",
-      "bbox": {
-        "left": 554280,
-        "bottom": 45080,
-        "right": 560780,
-        "top": 54880
-      },
-      "islands": null
-    },
-    {
-      "rule": "erc.missing_tie",
-      "description": "well/tub tap is not connected to declared net 'vdd'",
-      "net": "vdd",
-      "other_net": null,
-      "gate_id": null,
-      "layer": "nwell_tap",
-      "bbox": {
-        "left": 567880,
-        "bottom": 45080,
-        "right": 574380,
-        "top": 54880
-      },
-      "islands": null
-    },
-    {
-      "rule": "erc.missing_tie",
-      "description": "well/tub tap is not connected to declared net 'vdd'",
-      "net": "vdd",
-      "other_net": null,
-      "gate_id": null,
-      "layer": "nwell_tap",
-      "bbox": {
-        "left": 449030,
-        "bottom": 49420,
-        "right": 455460,
-        "top": 71220
-      },
-      "islands": null
-    },
-    {
-      "rule": "erc.missing_tie",
-      "description": "well/tub tap is not connected to declared net 'vdd'",
-      "net": "vdd",
-      "other_net": null,
-      "gate_id": null,
-      "layer": "nwell_tap",
-      "bbox": {
-        "left": 462490,
-        "bottom": 49420,
-        "right": 468920,
-        "top": 71220
-      },
-      "islands": null
-    }
-  ],
-  "erc_finding_count": 25,
-  "erc_status": "violations",
-  "status": "violations",
+  "erc_findings": [],
+  "erc_finding_count": 0,
+  "erc_status": "clean_partial",
+  "status": "not_checked",
   "coverage": {
     "scope": "antenna",
     "schema_version": 1,
@@ -13648,10 +13272,7 @@
     "skipped": [
       {
         "id": "erc.missing_tie:[\"nwell_tap\"]",
-        "reason": "degenerate_connect_target",
-        "missing": [
-          "tap-site contact with connect_to 'Metal1'"
-        ]
+        "reason": "degenerate_tap_declaration"
       }
     ],
     "inapplicable": [
@@ -13669,14 +13290,7 @@
     "missing_tie_checked": false,
     "checked_by_assertion": [],
     "checked_by_well_assertion": [],
-    "layers_in_stream_without_declaration": [
-      "31/0",
-      "32/0",
-      "49/0",
-      "62/0",
-      "75/0",
-      "117/5"
-    ],
+    "layers_in_stream_without_declaration": [],
     "well_assertion_coverage": []
   },
   "ties_disclosure": null,
@@ -13686,26 +13300,58 @@
     "klt_reinstall_spec": "klayout-tools==0.10.0",
     "klayout_version": "0.30.13",
     "pdk": null,
-    "deck": null,
+    "deck": {
+      "name": "gf180mcu",
+      "content_hash": "sha256:09232d1d451d53937b8796d243788049c5f3b124531b0d089f9e37b1fe1c5ea9",
+      "released": true
+    },
     "input": {
       "content_hash": "sha256:b70635c8b3a7ced119222048716f297c289857d8435559f9bee5148d5c5fbf79",
       "role": "layout"
     },
     "spec": {
-      "content_hash": "sha256:d8bc0c85413415f4198f62f39968e80493d22f19663cfc17ae8e37d2dffa9c30"
+      "content_hash": "sha256:0f9464870d01138cf2dea2b5e5005fc12636f5c489cd9eab779c2edaab99c2d7"
     },
     "devices": [
       {
         "name": "comparator_poly_load_resistor",
         "body_layer": "110/5",
         "on": "Poly2",
-        "body_area_um2": 300.0
+        "body_area_um2": 300.0,
+        "source": "declared",
+        "superseded_by": null
       },
       {
         "name": "cdac_mim_unit_capacitor",
         "body_layer": "117/10",
         "on": "Via4",
-        "body_area_um2": 69.2224
+        "body_area_um2": 69.2224,
+        "source": "declared",
+        "superseded_by": null
+      },
+      {
+        "name": "ppolyf_u_1k",
+        "body_layer": "30/0",
+        "on": "Poly2",
+        "body_area_um2": 0.0,
+        "source": "deck",
+        "superseded_by": "comparator_poly_load_resistor"
+      },
+      {
+        "name": "cap_mim_2f0_m4m5_noshield",
+        "body_layer": "75/0",
+        "on": null,
+        "body_area_um2": 0.0,
+        "source": "deck",
+        "superseded_by": null
+      },
+      {
+        "name": "cap_mim_2f0_m4m5_noshield",
+        "body_layer": "41/0",
+        "on": "Via4",
+        "body_area_um2": 0.0,
+        "source": "deck",
+        "superseded_by": "cdac_mim_unit_capacitor"
       }
     ],
     "net_exclusions": [],
@@ -13717,5 +13363,5 @@
       }
     ]
   },
-  "_klt_exit_code": 3
+  "_klt_exit_code": 4
 }

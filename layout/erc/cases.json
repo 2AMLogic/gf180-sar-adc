@@ -72,7 +72,8 @@
             "name": "adc_block.supply",
             "role": "item-11 supply spec (the artifact)",
             "spec": "adc_block.supply-spec.json",
-            "claim": "vdd and vss each resolve to exactly one electrical island, and every one of the 25 drawn Nwell islands carries an Nplus-marked tap that reaches vdd: zero erc.unconnected_net, zero erc.supply_short, zero erc.missing_tie -- with the tie rule CHECKED, not skipped",
+            "deck": "gf180mcu",
+            "claim": "vdd and vss each resolve to exactly one electrical island, and every one of the 25 drawn Nwell islands carries an Nplus-marked tap that reaches vdd: zero erc.unconnected_net, zero erc.supply_short, zero erc.missing_tie -- with the tie rule and the substrate-path supply_short rule CHECKED (run with --deck gf180mcu), not skipped or inapplicable",
             "expect": {
                 "exit_code": 4,
                 "status": "not_checked",
@@ -81,19 +82,24 @@
                 "erc_finding_counts": {},
                 "device_body_area_um2": {
                     "comparator_poly_load_resistor": 300.0,
-                    "cdac_mim_unit_capacitor": 69.2224
+                    "cdac_mim_unit_capacitor": 69.2224,
+                    "ppolyf_u_1k": 0.0,
+                    "cap_mim_2f0_m4m5_noshield": 0.0
                 },
                 "erc_coverage_skipped_reasons": {},
                 "spec_declares_ties": true,
                 "erc_coverage_checked_rules": [
-                    "erc.missing_tie:[\"nwell_tap\"]"
-                ]
+                    "erc.missing_tie:[\"nwell_tap\"]",
+                    "erc.supply_short.substrate"
+                ],
+                "erc_coverage_inapplicable_ids": []
             }
         },
         {
             "name": "adc_block.unconnected-net-control",
             "role": "negative control",
             "spec": "controls/adc_block.unconnected-net-control.json",
+            "deck": "gf180mcu",
             "claim": "the erc.unconnected_net rule is live -- a supply name nothing carries fires it exactly once",
             "expect": {
                 "exit_code": 3,
@@ -112,6 +118,7 @@
             "name": "adc_block.tie-bare.known-gap",
             "role": "known gap (A)",
             "spec": "controls/adc_block.tie-bare.known-gap.json",
+            "deck": "gf180mcu",
             "claim": "a bare tap_layer is classified degenerate and skipped, not passed (klayout-tools#2199) -- which is why the supply spec's tie declaration MUST carry the tap_requires narrowing rather than naming COMP alone",
             "expect": {
                 "exit_code": 4,
@@ -127,6 +134,7 @@
             "name": "adc_block.tie-wrong-implant.control",
             "role": "disjoint tap-to-metal control",
             "spec": "controls/adc_block.tie-wrong-implant.control.json",
+            "deck": "gf180mcu",
             "claim": "the tie narrowed on Poly2 30/0 instead of Nplus 32/0 has no tap site contacting Metal1. klt reports 25 missing ties and records the degenerate_connect_target coverage skip.",
             "expect": {
                 "exit_code": 3,
@@ -145,6 +153,7 @@
             "name": "adc_block.tie-wrong-rail.control",
             "role": "negative control for n-well tie connectivity",
             "spec": "controls/adc_block.tie-wrong-rail.control.json",
+            "deck": "gf180mcu",
             "claim": "changing the required rail from vdd to vss makes the checked n-well rule report all 25 ties on the wrong net.",
             "expect": {
                 "exit_code": 3,
