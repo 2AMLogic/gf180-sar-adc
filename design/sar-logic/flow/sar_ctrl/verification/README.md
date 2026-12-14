@@ -2,7 +2,8 @@
 
 `design/sar-logic/flow/synth_sar_ctrl.py` run with `--out-dir` pointed here. A run
 directory is the driver's own output tree (`netlist/`, `records/`, `reports/`), written
-by the driver and not edited afterwards. `../netlist/` stays the golden tree: a run here
+by the driver and not edited afterwards, except that a correction is appended to a record
+as an "Errata" section below the driver's text. `../netlist/` stays the golden tree: a run here
 is made on whatever `klt` and Yosys the host has, and on a non-pinned Yosys the driver
 must not write into `../netlist/` (`docs/environment-setup.md` section 8).
 
@@ -14,8 +15,11 @@ A run directory carries neither of these:
   the `yosys` binary path. `klt env-provenance scan` therefore reports a home-directory
   path in every one of those files (22 findings in the 8 files of the run below), which
   `sim/README.md` "Environment provenance" keeps out of new evidence. A record's "Exact
-  request/response" link resolves only in a tree where the run was re-executed. The
-  verdict-bearing response fields are tabulated in each run's section, and the
+  request/response" and request links are therefore historical: they name files local to
+  the original run and resolve nowhere in this tree, and a rerun does not recreate them,
+  because it mints a new record id. A rerun of the command below writes the equivalent
+  files under its own id, `reports/<new-record-id>.<lib>.{synthesize,equiv}_{request,response}.json`.
+  Each record's "Errata" section says the same. The verdict-bearing response fields are tabulated in each run's section, and the
   commit-safe `.ys` script passes the scan and is committed.
 - **`.klt/`**, `klt`'s own scratch tree, which the repository `.gitignore` excludes under
   `design/sar-logic/flow/`.
