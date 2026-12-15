@@ -3,12 +3,11 @@
 Current queue from GitHub labels. Updated through Guide document maintenance.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-15T06:20:42Z (snapshot; compare against live labels)_
+_Generated: 2026-12-15T19:51:10Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-- **#1321**: fix(sar-logic): clock the gate-level functional deck with explicit edge times; first complete 45-point grid (DR-0054) *(held: champion ratification hold)*
 - **#1322**: fix(sar-logic): read the gate deck's expected code from a retained copy of the hold node *(held: champion ratification hold)*
 - **#1323**: build(erc): adopt klayout-tools 0.10.0 for analog supply checks *(held: champion merge-risk hold)*
 
@@ -16,7 +15,7 @@ Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human 
 
 `loom:very-important` (one counts per workspace); every stage takes these first.
 
-- **#854**: Fix cold-corner sequencing failures on sar_ctrl_a (tt_-40c ring degeneration, sf_-40c stall, ss_-40c wrong decision + sel overshoot)
+_None._
 
 ## Important
 
@@ -47,7 +46,6 @@ _None._
 
 Issues currently being built (`loom:building`).
 
-- **#854**: Fix cold-corner sequencing failures on sar_ctrl_a (tt_-40c ring degeneration, sf_-40c stall, ss_-40c wrong decision + sel overshoot)
 - **#1304**: sar_ctrl: the f6eeac7 P&R re-route is byte-reproducible but differs from the committed macro — adopt it, or pin the committed trio as the shipped layout (from #754)
 - **#1320**: Expected-code reference of the 64-conversion functional deck is biased +0.19 LSB by the ramp rate — err_* = −1 at ss_125c_2.97v
 
@@ -61,7 +59,6 @@ _None._
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
-- **#1321**: fix(sar-logic): clock the gate-level functional deck with explicit edge times; first complete 45-point grid (DR-0054) — closes #854 *(held: champion ratification hold)*
 - **#1322**: fix(sar-logic): read the gate deck's expected code from a retained copy of the hold node *(held: champion ratification hold)*
 - **#1323**: build(erc): adopt klayout-tools 0.10.0 for analog supply checks *(held: champion merge-risk hold)*
 
@@ -80,7 +77,6 @@ Issues carrying `loom:curated`.
 - **#655**: ADC_BLOCK comparator-inclusive offset 3σ Monte Carlo population + klt yield report (split from #654) *(curated)* *(held)*
 - **#753**: Re-qualify the seven gate-level SAR-logic grids under open_pdks f6eeac7 (part of #596) *(curated)* *(held)*
 - **#838**: layout: clear SB.10 on the comparator load resistors with the fixed extraction deck *(curated)* *(held)*
-- **#854**: Fix cold-corner sequencing failures on sar_ctrl_a (tt_-40c ring degeneration, sf_-40c stall, ss_-40c wrong decision + sel overshoot) *(curated)*
 - **#863**: tb_kickback.spice header still calls the fixed-V_cm excitation the converter's 'actual operating condition' *(curated)* *(held)*
 - **#937**: T1 item 5 (analog), first increment of #643: cite the klt sim envelopes that already exist for campaigns re-qualified under open_pdks f6eeac7, declare every other ratified row a gap *(curated)* *(held)*
 - **#1067**: check_artifact_manifests.py verify stops at the artifact broker's per-caller rate limit after about 69 objects *(curated)* *(held)*
@@ -100,15 +96,15 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 3 |
-| Very important | 1 |
+| Operator merge-risk holds | 2 |
+| Very important | 0 |
 | Important | 8 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 3 |
-| Held, no other bucket | 7 |
+| In Progress (`loom:building`) | 2 |
+| Held, no other bucket | 9 |
 | PRs awaiting review | 0 |
-| Approved PRs awaiting merge | 3 |
-| Curated | 18 |
+| Approved PRs awaiting merge | 2 |
+| Curated | 17 |
 | Architect / Hermit proposals | 0 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
