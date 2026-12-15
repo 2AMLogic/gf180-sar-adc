@@ -9,6 +9,13 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 
 ## Entries
 
+### 2026-12-15
+
+- **PR #1324**: evidence(sar-logic): live klt synthesize and equiv verification run
+- **PR #606**: docs(sim): scope the meas-floor note to the local backend
+- **Issue #659** (closed): Consolidate duplicated klt JSON-run wrappers onto flow_env.run_klt_json
+- **Issue #605** (closed): comparator-kickback tb.json note: ~1 uV meas floor claim is stale under batch fleet (numdgt=10)
+
 ### 2026-12-10
 
 - **PR #1317**: test(sar-logic): trace cold capture failures to unresolved clock edges
