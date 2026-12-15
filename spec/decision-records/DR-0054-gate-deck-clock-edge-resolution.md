@@ -70,8 +70,12 @@ the batch fleet, 45 of 45 points completed.
    manifest's own transient stop time, and `sim/tests/
    test_sar_ctrl_gates_tb.py::ExplicitClockTests` pins three things: the
    card is the `pulse(...)` card's own corner times, it covers the `tran`
-   window, and in ngspice every explicit edge gets an accepted timepoint
-   inside its ramp where the `pulse(...)` card's edges are stepped over.
+   window, and in ngspice, on a 1 kΩ resistor under the deck's `tran` line,
+   each of the 1,031 rising edges after t = 0 gets an accepted timepoint `t`
+   with `k·period < t ≤ k·period + 100 ps` with the explicit card, where some
+   of the `pulse(...)` card's rising edges get none. The test counts rising
+   edges only and accepts a sample at the ramp endpoint; falling edges and
+   strictly interior samples are not tested.
 2. **The controller is not changed.** `design/sar-logic/rtl/sar_ctrl.v`, the
    committed gate netlists and their synthesis, equivalence, STA and
    post-route records stand as they are. The ring-hardening and
@@ -206,8 +210,15 @@ the 30 points at 2.97 V and 3.63 V are first data. Five points fail in two famil
   ("~0.007 LSB in 7 ns"); this deck's 64-conversion ramp is 16× faster, so
   the instrument is worth 0.19 LSB. It is also resolved only to the
   solver's accepted timepoints (an analog threshold crossing opens the
-  reference switch), which is why the fleet run reads 0 in some windows and
-  −1 in others, and a 64.3 µs local probe reads −1 on all 64 conversions.
+  reference switch). The fleet record reports only full-run extrema at this
+  point — `err_se_max` = `err_df_max` = 0 and `err_se_min` = `err_df_min` =
+  −1 — and the deck forces both error signals to zero outside settled
+  data-ready windows, so those extrema are equally consistent with −1 in
+  every scored conversion. No per-window samples of the batch run are
+  committed, so this record does not claim the batch error varies between 0
+  and −1 from one conversion to the next. The committed per-conversion
+  evidence is local: a 64.3 µs single-ended probe (part E) reads −1 on all
+  64 scored conversions.
   Part F traces the differential loop's own sampling controls and both
   pairs of hold nodes for the same conversion. At 2.086668 µs the actual
   differential voltage is −2.843243465 V and its reference is −2.842147162 V.
@@ -251,8 +262,14 @@ instance and 12 instances in flight: 331–512 s of ngspice per point (median
   evidence of silicon hold margin. That remains the STA and post-route
   records' claim, which this record does not touch.
 - The peak checks cover accepted samples in the four local windows. The
-  differential hold comparison covers one scored conversion. The grid
-  verdict remains 40 PASS / 5 FAIL (#1319, #1320).
+  differential hold comparison covers one scored conversion. The batch
+  code-error evidence at `ss_125c_2.97v` is its full-run extrema (max 0,
+  min −1), not a per-conversion trace. The grid verdict remains 40 PASS /
+  5 FAIL (#1319, #1320).
+- The clock regression in Decision 1 covers rising edges after t = 0 and
+  accepts any sample in the half-open ramp `(k·period, k·period + 100 ps]`,
+  endpoint included; it does not test falling edges or require a strictly
+  interior sample.
 
 ## Spec lines affected
 
