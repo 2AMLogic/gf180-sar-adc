@@ -216,9 +216,13 @@ the 30 points at 2.97 V and 3.63 V are first data. Five points fail in two famil
   data-ready windows, so those extrema are equally consistent with −1 in
   every scored conversion. No per-window samples of the batch run are
   committed, so this record does not claim the batch error varies between 0
-  and −1 from one conversion to the next. The committed per-conversion
-  evidence is local: a 64.3 µs single-ended probe (part E) reads −1 on all
-  64 scored conversions.
+  and −1 from one conversion to the next. The per-conversion evidence is
+  local: a 64.3 µs single-ended probe (part E) reads −1 on every one of the
+  64 conversions in the run, 63 of them inside the manifest's scoring window
+  (`FROM=1.5u`; the first conversion, at about 1.063 µs, falls before it).
+  The committed excerpt shows 8 of the 64 rows, conversions 1–3 and 60–64,
+  with the middle elided; the full table reproduces with the committed
+  part E command.
   Part F traces the differential loop's own sampling controls and both
   pairs of hold nodes for the same conversion. At 2.086668 µs the actual
   differential voltage is −2.843243465 V and its reference is −2.842147162 V.
