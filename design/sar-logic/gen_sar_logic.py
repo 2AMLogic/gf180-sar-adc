@@ -438,6 +438,48 @@ def library() -> str:
 CLK_PERIOD_NS = 62.5  # M = 16 at 1 MS/s (DR-0003)
 CONV_NS = 16 * CLK_PERIOD_NS  # 1 us
 
+#: The testbench clock's edge times, in the units `explicit_edge_clock()`
+#: writes: a 100 ps rise, a 100 ps fall, and the period in whole picoseconds.
+CLK_EDGE_PS = 100
+CLK_PERIOD_PS = int(CLK_PERIOD_NS * 1000)
+
+
+def explicit_edge_clock(t_stop_ns: float) -> list[str]:
+    """The functional deck's clock as a PWL card with every edge written out.
+
+    The SAME waveform as the `pulse(0 {vdd_val} 0 100p 100p 31.25n 62.5n)`
+    card `_functional_body` emits by default -- same levels, period, rise,
+    fall and high plateau, all read from the constants above -- but as the
+    four corner times of each period, from 0 through `t_stop_ns`, which must
+    be a whole number of clock periods.
+
+    Why (issue #854): under the functional gate deck's `tran 20n ... 0 20n`
+    an independent source's edge is not a breakpoint, so ngspice may accept
+    its next timepoint after the whole 100 ps ramp. A PWL corner IS a
+    breakpoint, so every edge is sampled. On a resistor fed by this clock
+    alone, 64 of the 1,031 rising edges before 64.5 us had no accepted point
+    inside the ramp with the `pulse` card and none were missed with this
+    card (`sim/sar-logic-functional-gates/investigations/
+    20261210-issue-854-cold-hold-paths.md`).
+    """
+    period = CLK_PERIOD_PS
+    stop_ps = int(t_stop_ns * 1000)
+    if stop_ps <= 0 or stop_ps % period:
+        raise ValueError(
+            f"t_stop_ns={t_stop_ns!r} is not a positive whole number of "
+            f"{CLK_PERIOD_NS:g} ns clock periods"
+        )
+    high_end = CLK_EDGE_PS + period // 2
+    fall_end = high_end + CLK_EDGE_PS
+    lines = ["vclk clk 0 PWL("]
+    for start in range(0, stop_ps, period):
+        lines.append(
+            f"+ {start}p 0 {start + CLK_EDGE_PS}p {{vdd_val}} "
+            f"{start + high_end}p {{vdd_val}} {start + fall_end}p 0"
+        )
+    lines.append(f"+ {stop_ps}p 0 )")
+    return lines
+
 # ---------------------------------------------------------------------------
 # DR-0031 part 2(b) -- the code-error measurement's SETTLING GUARD
 #
@@ -798,6 +840,7 @@ def _functional_body(
     start_pulse_clocks: int = 0,
     generator_path: str = "design/sar-logic/gen_sar_logic.py",
     cmp_out_rc: tuple[str, str] | None = None,
+    clock_lines: list[str] | None = None,
 ) -> list[str]:
     """Closed-loop code sweep, both input modes, in one deck.
 
@@ -817,6 +860,12 @@ def _functional_body(
     (issue #273) is the caller that overrides them for the gate-level replay,
     and passes its own path as `generator_path` so the emitted "GENERATED
     by..." header names the file that actually produced this fragment.
+
+    `clock_lines` replaces this deck's `vclk` card. The rung-1 default
+    (`None`) emits the original `pulse(...)` clock, unchanged and
+    byte-identical; `explicit_edge_clock()` is the same waveform with every
+    edge time written out, which `gen_sar_ctrl_gates_tb.py` passes for the
+    gate-level functional deck (issue #854 -- see that function's docstring).
     """
     L: list[str] = []
     a = L.append
@@ -878,8 +927,11 @@ def _functional_body(
     a(".param lsbdf={vdd_val/512}")
     a(".model sarl_sw sw(vt={vdd_val/2} vh=0 ron=1 roff=1e12)")
     a("")
-    a(f"vclk clk 0 pulse(0 {{vdd_val}} 0 100p 100p {CLK_PERIOD_NS / 2}n"
-      f" {CLK_PERIOD_NS}n)")
+    if clock_lines is None:
+        a(f"vclk clk 0 pulse(0 {{vdd_val}} 0 {CLK_EDGE_PS}p {CLK_EDGE_PS}p"
+          f" {CLK_PERIOD_NS / 2}n {CLK_PERIOD_NS}n)")
+    else:
+        L += clock_lines
     a("")
     L += _loop(
         "se", "0", dut_subckt=dut_subckt,
