@@ -996,10 +996,10 @@
         "provenance.input.content_hash": "sha256:0484b267561f2609e639540dda7c72d7b0a3f6db2e46f83d5743bdf36e85d958"
       },
       "artifacts": {
-        "design/sar-logic/flow/gen_sar_ctrl_gates_tb.py": "sha256:881d2174a3790acb3350c7a093b441ba151a566b09e12e2d5291268c41383d22",
+        "design/sar-logic/flow/gen_sar_ctrl_gates_tb.py": "sha256:7baa8da1b92a7392d85e8a7f5d895d0391e0ab4837bf8cdf70aaf48a8c28d0c1",
         "signoff/testbench-inventory.digital.json": "sha256:0484b267561f2609e639540dda7c72d7b0a3f6db2e46f83d5743bdf36e85d958",
         "sim/sar-logic-functional-gates/testbench/tb.json": "sha256:a9e8b4e764f8c6cc7d210d89557c29155e4ed6c424dbc4811d4b5cbfddba94a9",
-        "sim/sar-logic-functional-gates/testbench/tb_sar_logic_functional_gates.spice": "sha256:3d813847cac9ce72f1191884e643260a637f76a1ffd8588eb4debb65e1eba228",
+        "sim/sar-logic-functional-gates/testbench/tb_sar_logic_functional_gates.spice": "sha256:ad16b106522bd02af2b0d1bc6a8bff9aa111506befac3d1cbec4437cf996bf91",
         "sim/sar-logic-functional/testbench/tb.json": "sha256:e0ca7bbf7adff92b387c5860cf8623aab440497e8cc39069a0b7e200b944a800",
         "sim/sar-logic-functional/testbench/tb_sar_logic_functional.spice": "sha256:6f8e94c8246da70bdf10008cc92f76cbf788794da7883f11cd16eca594ea718c",
         "sim/sar-logic-timing-gates-bad/testbench/tb.json": "sha256:9a0de0f31187429e970127eebc023f78be0f67175b3a698601437f54e8e7bf36",
@@ -1132,7 +1132,7 @@
         "design/sar-logic/flow/sar_ctrl/netlist/sar_ctrl.mcu7t5v0.synth.v": "sha256:69d5e68d54947621d734c75a17e23d20905a869fee5c41d0967a34776bacad2a",
         "design/sar-logic/flow/sar_ctrl/netlist/sar_ctrl.mcu9t5v0.synth.v": "sha256:9ddf42ae7eec87e0ab36ef531a692a77d27f92fb060783841b44781a0d27eec8",
         "design/sar-logic/flow/synth_sar_ctrl.py": "sha256:79054ca2ca6c58398dd742a36353e371f85d0d9bab2773716673e18a9a8dd362",
-        "design/sar-logic/gen_sar_logic.py": "sha256:d11d43796e8e09ff4b34f2194d1463be05614b336997fbebb8dbf82020d21d5c",
+        "design/sar-logic/gen_sar_logic.py": "sha256:10ebbffd7f0d73b09331b8862a129b1ba1c41b8ece018dd090cf724d28ed39f9",
         "design/sar-logic/rtl/sar_ctrl.v": "sha256:3b6f34fe70cc2fd70d953125f2428a194e8ef8aed4e5f2ff9eeb6bd4fda83287",
         "design/sar-logic/sar_ctrl.spice": "sha256:ca7406eb3d4d43d4b9dda94a3a1109adde3b7e8250c4ed8c5b2e11cf48044681",
         "signoff/design-source/inventory.digital.json": "sha256:f760e57c45eac02ecca11cf80f81c778c63438214eb72c7f22eccbd709ec9da9"
@@ -1284,9 +1284,9 @@
     }
   },
   "report": {
-    "record_id": "20261210-225904-8aeeeacc",
-    "json": "signoff/reports/20261210-225904-8aeeeacc/signoff.json",
-    "text": "signoff/reports/20261210-225904-8aeeeacc/signoff.txt",
+    "record_id": "20261216-051713-f57f87b2",
+    "json": "signoff/reports/20261216-051713-f57f87b2/signoff.json",
+    "text": "signoff/reports/20261216-051713-f57f87b2/signoff.txt",
     "sha256": "sha256:c3782b74d3669268f416a1b417f0eaf70fbc9000eff3601f0309de7550b684bc",
     "text_sha256": "sha256:81c236e95cef3a74d655c91189135cd003f3f4b74c770c85987ed69f8f138cef",
     "tier": null,

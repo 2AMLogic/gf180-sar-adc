@@ -9,6 +9,15 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 
 ## Entries
 
+### 2026-12-15
+
+- **PR #1321**: fix(sar-logic): clock the gate-level functional deck with explicit edge times; first complete 45-point grid (DR-0054)
+- **PR #1324**: evidence(sar-logic): live klt synthesize and equiv verification run
+- **PR #606**: docs(sim): scope the meas-floor note to the local backend
+- **Issue #854** (closed): Fix cold-corner sequencing failures on sar_ctrl_a (tt_-40c ring degeneration, sf_-40c stall, ss_-40c wrong decision + sel overshoot)
+- **Issue #659** (closed): Consolidate duplicated klt JSON-run wrappers onto flow_env.run_klt_json
+- **Issue #605** (closed): comparator-kickback tb.json note: ~1 uV meas floor claim is stale under batch fleet (numdgt=10)
+
 ### 2026-12-10
 
 - **PR #1317**: test(sar-logic): trace cold capture failures to unresolved clock edges
@@ -717,25 +726,4 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 - **PR #528**: docs: record extracted-SPEF timing retry on fixed klt, still rejected on annotation_complete
 - **Issue #376** (closed): README: embed the fleet burndown chart (one line)
 - **PR #523**: Bump Repo Skills 0.24.1 -> 0.24.3
-
-### 2026-10-15
-
-- **PR #521**: docs: classify sar_ctrl macro DRC markers via isolated PDK-cell runs
-- **PR #519**: fix: add Metal4 VDD/VSS straps to SAR macro PDN and verify with LVS supply control
-- **Issue #520** (closed): sar_ctrl macro: 208 klt drc violations (nplus.space.pcomp.1 / pplus.enclosing.comp.1) from PDK endcap/filltie/fill cells
-- **Issue #485** (closed): Repair disconnected SAR macro supply rails with a macro-sized PDN
-- **PR #510**: signoff: re-take T1 item 7 (block-scoped klt pex) across the committed 117-point grid on the batch fleet
-- **PR #508**: Bump Repo Skills 0.19.5 -> 0.24.1
-- **Issue #439** (closed): signoff: re-take T1 item 7 (block-scoped klt pex) across the committed 117-point grid once the batch fleet accepts the pinned klt
-- **PR #507**: sim(vcm): extracted V_cm pair re-taken on the post-#381 netlist (#392)
-- **Issue #392** (closed): sim(vcm): re-take the extracted V_cm pair against the post-#381 re-extraction
-
-### 2026-10-14
-
-- **PR #506**: sim/harness: export the supply axis as one klt request per vdd_val (#505)
-- **Issue #505** (closed): sim/harness: batch export keys corners.supply_v by .param, rejected by current klt
-
-### 2026-10-13
-
-- **PR #501**: ci(nightly-pdk): record selftest failures on loom-ui
 

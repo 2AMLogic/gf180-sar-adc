@@ -136,3 +136,11 @@ the budget free; the completed units took 883–1428 s each (median 1061 s).
   local baseline probe.
 * The retained copy on any deck other than the functional gate deck (DR-0055, last
   alternative).
+
+## Note (2026-12-16): after merging `main`
+
+This record was written before DR-0054's explicit-edge clock card was merged into the generator.
+The `with_explicit_clock` helper cited above no longer exists: `20261210-issue-854-explicit-clock.py`
+is now `main`'s `pulse|pwl` two-arm script, and `functional_gates(pdk, expected_ref="delayed")` emits the
+explicit-edge deck directly. Its SHA-256 is `3a386afe…a914c`, the same baseline hash named above. The
+measurements in this record are unchanged.

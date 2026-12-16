@@ -961,8 +961,6 @@ class ResetStructureTests(unittest.TestCase):
 #: stage-1 run.
 SIM_AB_ENV = "SAR_LOGIC_SIM_AB"
 GATES_GENERATOR = REPO / "design" / "sar-logic" / "flow" / "gen_sar_ctrl_gates_tb.py"
-EXPLICIT_CLOCK = (REPO / "sim" / "sar-logic-functional-gates" / "investigations"
-                  / "20261210-issue-854-explicit-clock.py")
 
 
 def _load_module_at(name: str, path: Path):
@@ -1124,7 +1122,6 @@ class ExpectedCodeReferenceAbTests(unittest.TestCase):
         except PdkNotFound as exc:
             raise unittest.SkipTest(str(exc)) from exc
         gates = _load_module_at("gen_sar_ctrl_gates_tb_ab", GATES_GENERATOR)
-        cls._clock = _load_module_at("explicit_clock_ab", EXPLICIT_CLOCK)
 
         tmp = tempfile.TemporaryDirectory()
         cls.addClassCleanup(tmp.cleanup)
@@ -1244,7 +1241,9 @@ class ExpectedCodeReferenceAbTests(unittest.TestCase):
 
     @classmethod
     def clock_with(cls, text: str) -> str:
-        return cls._clock.with_explicit_clock(text)
+        # The committed generator and deck carry the explicit-edge clock
+        # (DR-0054), so there is nothing left to substitute.
+        return text
 
     def test_the_offset_touches_only_the_three_stimulus_lines(self):
         before = collections.Counter(self.fragments["candidate"].splitlines())
