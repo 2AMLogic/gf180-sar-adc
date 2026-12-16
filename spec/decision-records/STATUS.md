@@ -12,7 +12,7 @@ refresh, run `python3 sim/tools/generate_decision_record_status.py`
 (defaults to the current UTC date; `--as-of YYYY-MM-DD` overrides) and
 commit the result.
 
-Records: 53 (26 proposed, 20 ratified, 7 superseded-by)
+Records: 54 (27 proposed, 20 ratified, 7 superseded-by)
 
 ## All records
 
