@@ -1268,9 +1268,13 @@ class DeckTransportTests(unittest.TestCase):
                 batch.submit_decks(path, self.root / "out", "batch")
 
     def _deck_results(self, build, units, timeout=60, outdir=None):
+        """Score ``units`` the way the CLI does: attested once, then scored
+        against that attestation. Returns ``(results, klt report, attestation)``."""
         report = deck_report(units)
-        return batch.deck_results(self.tb, self.points, build, report,
-                                  outdir or self.root / "out", self.logs, timeout), report
+        attested = batch.check_units(build, report, outdir or self.root / "out")
+        results = batch.deck_results(self.tb, self.points, build, report,
+                                     outdir or self.root / "out", self.logs, timeout, attested)
+        return results, report, attested
 
     def _unit(self, point, stdout, **kw):
         """A collected unit for ``point``; ``record`` True/False/dict sets the
@@ -1299,7 +1303,7 @@ class DeckTransportTests(unittest.TestCase):
                        build=build),
             self._unit(ss, "m_n = 3\nm_vout_mv = 1.1\n", build=build),
         ]
-        results, _report = self._deck_results(build, units)
+        results, _report, _attested = self._deck_results(build, units)
         self.assertEqual([r.status for r in results], ["ok", "ok"])
         self.assertEqual(results[0].measurements, {"n": 3.0, "vout_mv": 1234.5678901})
         self.assertEqual(results[0].seconds, 1.25)
@@ -1411,10 +1415,9 @@ class DeckTransportTests(unittest.TestCase):
     def test_execution_summary_names_the_job_the_staged_models_and_the_engine(self):
         build = self._build()
         units = [self._unit(p, "m_n = 3\nm_vout_mv = 1.5\n", build=build) for p in self.points]
-        results, klt_report = self._deck_results(build, units)
+        results, klt_report, attested = self._deck_results(build, units)
         klt_report["environment"]["remote"] = dict(FLEET_JOB)
-        execution = batch.deck_execution_summary(
-            build, klt_report, self.root / "out", self.pdk, "batch")
+        execution = batch.deck_execution_summary(build, klt_report, self.pdk, "batch", attested)
         self.assertEqual(execution["transport"], "decks")
         self.assertEqual(execution["backend"], "aws-batch-fleet")
         self.assertEqual(execution["engine_version"], "46")
@@ -1462,12 +1465,12 @@ class DeckTransportTests(unittest.TestCase):
         units = [self._unit(self.points[0], "", build=build, record=False),
                  self._unit(self.points[1], "m_n = 3\n", build=build)]
         units[0]["engine_version"] = "42"
-        results, klt_report = self._deck_results(build, units)
+        results, klt_report, attested = self._deck_results(build, units)
         klt_report["environment"]["engine_version"] = "42"
         self.assertEqual([r.status for r in results], ["error", "failed"])
         self.assertEqual(batch.deck_toolchain_drifts(klt_report, PINS, results), [])
-        execution = batch.deck_execution_summary(build, klt_report, self.root / "out",
-                                                 self.pdk, "batch", results)
+        execution = batch.deck_execution_summary(
+            build, klt_report, self.pdk, "batch", attested, results)
         self.assertEqual(execution["engine_version"], "46")
         del units[1]["engine_version"]
         drift, = batch.deck_toolchain_drifts(klt_report, PINS, results)
@@ -1504,14 +1507,33 @@ class DeckTransportTests(unittest.TestCase):
                     path.write_text(contents)
                 else:
                     path.write_text(json.dumps({"key": contents}))
-                results, klt_report = self._deck_results(build, units)
+                results, klt_report, attested = self._deck_results(build, units)
                 self.assertEqual([r.status for r in results], ["error", "ok"])
                 self.assertEqual(results[0].measurements, {})
                 self.assertIn(diagnostic, results[0].message)
                 self.assertIn(transcript, (self.logs / results[0].log).read_text())
                 counts = batch.deck_execution_summary(
-                    build, klt_report, self.root / "out", self.pdk, "batch")["units"]
+                    build, klt_report, self.pdk, "batch", attested)["units"]
                 self.assertEqual(counts["worker_record_match"], 1)
+
+    def test_the_summary_counts_the_attestation_the_points_were_scored_on(self):
+        """One attestation serves both consumers (issue #1330). Whatever
+        changes under ``out/`` after it -- here a worker record and a stream
+        go missing -- the summary reports the facts the points were judged
+        on, never a second read that could see different bytes."""
+        build = self._build()
+        units = [self._unit(p, "m_n = 3\nm_vout_mv = 1.5\n", build=build) for p in self.points]
+        results, klt_report, attested = self._deck_results(build, units)
+        self.assertEqual([r.status for r in results], ["ok", "ok"])
+        (self.root / "out" / units[0]["id"] / "unit.json").unlink()
+        (self.root / "out" / units[1]["id"] / "stdout.bin").unlink()
+        execution = batch.deck_execution_summary(build, klt_report, self.pdk, "batch", attested)
+        self.assertEqual(execution["units"], {
+            "decks": 2, "reported": 2, "with_transcript": 2, "deck_sha256_match": 2,
+            "worker_record": 2, "worker_record_match": 2})
+        self.assertEqual([(s["name"], s["sha256"]) for s in execution["staged_models"]],
+                         list(attested.staged.items()))
+        self.assertEqual(attested.staged, self._record(build))
 
     def test_committed_decks_manifests_are_ones_the_corner_engine_refuses(self):
         """Deck transport is for decks a corner request cannot carry. An
@@ -1562,8 +1584,10 @@ class DeckTransportTests(unittest.TestCase):
     def _tran_results(self, tb, build, stdout):
         point = self.points[0]
         unit = self._unit(point, stdout, build=build)
+        report = deck_report([unit])
         return batch.deck_results(
-            tb, self.points[:1], build, deck_report([unit]), self.root / "out", self.logs, 60,
+            tb, self.points[:1], build, report, self.root / "out", self.logs, 60,
+            batch.check_units(build, report, self.root / "out"),
         )
 
     def test_the_transported_deck_carries_the_probe_right_after_its_tran(self):
@@ -2835,6 +2859,77 @@ class CliDeckTests(_MockedCliTestCase):
         self.assertIn("m_n = 3", (log_dir / f"{points[0].corner_id}.log").read_text())
         self.assertEqual(label, "ngspice-46 (run by aws-batch-fleet, job klt-sim-deckjob01)")
         self.assertEqual(drifts, [])
+        self.assertEqual(execution["units"], {
+            "decks": 2, "reported": 2, "with_transcript": 2, "deck_sha256_match": 2,
+            "worker_record": 2, "worker_record_match": 2})
+
+    def _recorded(self, fleet, code=cli.EXIT_OK):
+        """``cli.run`` against ``fleet``: the record's point results and
+        execution block, as ``report.build_record`` received them."""
+        with mock.patch.object(report, "build_record", wraps=report.build_record) as record:
+            self.assertEqual(self._run([], fleet), code)
+        kwargs = record.call_args.kwargs
+        return kwargs["results"], kwargs["execution"]
+
+    def test_the_report_is_attested_once_for_the_scorer_and_the_summary(self):
+        """Regression (issue #1330): scoring and the execution summary each
+        attested the report themselves -- two passes over the same artifacts,
+        which could see different bytes. One attestation now reaches both:
+        per unit its streams are loaded twice (attested, then scored) and its
+        worker record read once."""
+        with mock.patch.object(batch, "check_units", wraps=batch.check_units) as attest, \
+                mock.patch.object(batch, "_unit_transcript", wraps=batch._unit_transcript) as streams, \
+                mock.patch.object(batch, "_worker_record", wraps=batch._worker_record) as records, \
+                mock.patch.object(cli.batch_mod, "deck_results", wraps=batch.deck_results) as score, \
+                mock.patch.object(cli.batch_mod, "deck_execution_summary",
+                                  wraps=batch.deck_execution_summary) as summary:
+            results, execution = self._recorded(self._fleet())
+        self.assertEqual(attest.call_count, 1)
+        self.assertEqual(streams.call_count, 4)
+        self.assertEqual(records.call_count, 2)
+        self.assertIs(score.call_args.kwargs["attestation"],
+                      summary.call_args.kwargs["attestation"])
+        self.assertEqual([r.status for r in results], ["ok", "ok"])
+        self.assertEqual(execution["units"], {
+            "decks": 2, "reported": 2, "with_transcript": 2, "deck_sha256_match": 2,
+            "worker_record": 2, "worker_record_match": 2})
+
+    def test_a_unit_without_its_streams_is_counted_as_it_is_scored(self):
+        """The agreement check on an incomplete run: the stream-less unit is
+        an ``error`` point, and the summary counts that same unit -- and only
+        that one -- as transcript-less, from the one attestation."""
+        def fleet(request_path, outdir, requested, klt_cmd="klt"):
+            collected = self._fleet()(request_path, outdir, requested, klt_cmd)
+            (outdir / "tt_27c_3.30v" / "stdout.bin").unlink()
+            return collected
+
+        results, execution = self._recorded(fleet, code=cli.EXIT_SIM_ERROR)
+        self.assertEqual([r.status for r in results], ["error", "ok"])
+        self.assertIn("no transcript", results[0].message)
+        self.assertEqual(results[1].measurements, {"n": 3.0, "vout_mv": 1.5})
+        self.assertEqual(execution["units"], {
+            "decks": 2, "reported": 2, "with_transcript": 1, "deck_sha256_match": 1,
+            "worker_record": 1, "worker_record_match": 1})
+
+    def test_a_unit_with_mismatched_worker_evidence_is_counted_as_it_is_scored(self):
+        """The same agreement for a worker record that names another deck:
+        the deck hash klt reported still matches, so the point is lost on the
+        worker's evidence alone and the summary says exactly that."""
+        def fleet(request_path, outdir, requested, klt_cmd="klt"):
+            collected = self._fleet()(request_path, outdir, requested, klt_cmd)
+            path = outdir / "ss_27c_3.30v" / "unit.json"
+            key = json.loads(path.read_text())
+            key["key"]["deck_sha256"] = "0" * 64
+            path.write_text(json.dumps(key))
+            return collected
+
+        results, execution = self._recorded(fleet, code=cli.EXIT_SIM_ERROR)
+        self.assertEqual([r.status for r in results], ["ok", "error"])
+        self.assertIn("0" * 64, results[1].message)
+        self.assertEqual(results[1].measurements, {})
+        self.assertEqual(execution["units"], {
+            "decks": 2, "reported": 2, "with_transcript": 2, "deck_sha256_match": 2,
+            "worker_record": 2, "worker_record_match": 1})
 
     def test_switch_before_staging_keeps_the_selected_bundle_at_the_same_revision(self):
         self._check_pdk_switch(before_staging=True, replacement_revision=PINNED_PDK)

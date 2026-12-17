@@ -1752,6 +1752,24 @@ class UnitCheck:
     worker_error: str | None
 
 
+@dataclass(frozen=True)
+class DeckAttestation:
+    """One deck report, checked once against what was sent.
+
+    ``staged`` maps each staged file's request-relative name to the sha256 of
+    the bytes the worker records were verified against, and ``units`` holds
+    one :class:`UnitCheck` per deck klt reported, keyed by corner-id -- a
+    timed-out, stream-less or unscorable unit included, which is what keeps
+    the execution summary's counts meaningful. The scorer and the summary
+    read the same attestation, so the counts the record carries are the
+    facts the points were judged on, not a second read of artifacts that may
+    have changed in between.
+    """
+
+    staged: dict[str, str]
+    units: dict[str, UnitCheck]
+
+
 def _unit_transcript(outdir: Path, unit: dict) -> str | None:
     """stdout + newline + stderr, as :func:`runner.run_point` sees them.
 
@@ -1800,8 +1818,13 @@ def _worker_record_error(key: dict | None, deck_sha256: str, staged: dict[str, s
     return None
 
 
-def check_units(build: DeckRequest, report: dict, outdir: Path) -> dict[str, UnitCheck]:
-    """One :class:`UnitCheck` per deck klt reported, keyed by corner-id."""
+def check_units(build: DeckRequest, report: dict, outdir: Path) -> DeckAttestation:
+    """Attest a deck report: one :class:`UnitCheck` per deck klt reported.
+
+    Every unit of the report whose id is a composed deck is checked, over
+    the staged files' digests read here. Compute it once per run and hand it
+    to :func:`deck_results` and :func:`deck_execution_summary` alike.
+    """
     staged = {name: _sha256_raw(path.read_bytes()) for name, path in build.staged.items()}
     checks: dict[str, UnitCheck] = {}
     for unit in report.get("units") or []:
@@ -1816,7 +1839,7 @@ def check_units(build: DeckRequest, report: dict, outdir: Path) -> dict[str, Uni
             worker_key_present=record is not None,
             worker_error=_worker_record_error(record, deck_sha256, staged),
         )
-    return checks
+    return DeckAttestation(staged, checks)
 
 
 def _diagnostic_text(diags) -> str:
@@ -1837,6 +1860,7 @@ def deck_results(
     outdir: Path,
     log_dir: Path,
     timeout_s: int,
+    attestation: DeckAttestation,
 ) -> list[PointResult]:
     """One :class:`PointResult` per grid point, in grid order.
 
@@ -1846,7 +1870,9 @@ def deck_results(
     that the right deck ran has been checked: a unit that is absent from the
     report, timed out, came back without its streams, ran a deck whose
     sha256 is not the composed one, or whose worker record does not confirm
-    the staged bytes is an ``error`` point, never ``ok``.
+    the staged bytes is an ``error`` point, never ``ok``. ``attestation`` is
+    :func:`check_units`' verdict on ``report``, the one the execution
+    summary counts as well.
     """
     log_dir.mkdir(parents=True, exist_ok=True)
     units = {
@@ -1854,7 +1880,7 @@ def deck_results(
         for unit in report.get("units") or []
         if isinstance(unit, dict)
     }
-    checks = check_units(build, report, outdir)
+    checks = attestation.units
     results: list[PointResult] = []
     for point in points:
         corner_id = point.corner_id
@@ -1934,18 +1960,22 @@ def _deck_engine_versions(report: dict, results: list[PointResult] | None) -> di
 
 
 def deck_execution_summary(
-    build: DeckRequest, report: dict, outdir: Path, pdk: Pdk, requested_backend: str,
-    results: list[PointResult] | None = None,
+    build: DeckRequest, report: dict, pdk: Pdk, requested_backend: str,
+    attestation: DeckAttestation, results: list[PointResult] | None = None,
 ) -> dict:
     """What ran the points -- the ``environment.execution`` block, deck transport.
 
     A deck report states no PDK, so the block names the PDK whose files were
     staged (the launcher's, already pin-checked) and their sha256, next to
-    the fleet job and the engine versions of its scored units.
+    the fleet job and the engine versions of its scored units. The staged
+    hashes and the unit counts are ``attestation``'s -- the digests the
+    worker records were verified against and the checks the points were
+    scored on -- so the record cannot quote a second reading of the same
+    artifacts.
     """
     env = report.get("environment") or {}
     remote = env.get("remote")
-    checks = check_units(build, report, outdir)
+    checks = attestation.units
     versions = _deck_engine_versions(report, results)
     return {
         "transport": "decks",
@@ -1962,8 +1992,7 @@ def deck_execution_summary(
             "source": pdk.discovery,
         },
         "staged_models": [
-            {"name": name, "sha256": _sha256_raw(path.read_bytes())}
-            for name, path in build.staged.items()
+            {"name": name, "sha256": digest} for name, digest in attestation.staged.items()
         ],
         "request_sha256": build.request_sha256,
         "remote": remote,
