@@ -2921,7 +2921,7 @@ C$1418 \$143 topn 3.56528e-14
 * device instance $1419 r0 *1 422.4,148.52 cap_mim_2f0_m4m5_noshield
 C$1419 \$86 topn 3.56528e-14
 * device instance $1420 r0 *1 577.68,64.805 ppolyf_u_1k
-R$1420 vdd XCMP_pop vss 150000 ppolyf_u_1k L=150U W=1U
+X$1420 vdd XCMP_pop vss ppolyf_u_1k r=150000 L=150U W=1U
 * device instance $1421 r0 *1 584.03,64.805 ppolyf_u_1k
-R$1421 vdd XCMP_pon vss 150000 ppolyf_u_1k L=150U W=1U
+X$1421 vdd XCMP_pon vss ppolyf_u_1k r=150000 L=150U W=1U
 .ENDS ADC_BLOCK

@@ -451,7 +451,14 @@ def write_outputs(outdir: str, layout, info: dict, key: str) -> None:
             "Both sides are pre-extracted / generated SPICE, for the reason",
             "layout/lvs/cells/lvs_request_match.json records. Paths resolve",
             "against THIS file's directory.",
+            "",
+            "`layout.deck` is the deck comparator.spice was extracted with, and",
+            "it is required: `klt extract` writes the two drawn poly resistors",
+            "as three-terminal `X` cards, which the SPICE reader would otherwise",
+            "take as calls to an undefined `ppolyf_u_1k` subcircuit and report",
+            "as a `topology` mismatch against the `R` devices in the reference.",
         ],
+        layout_deck=nl.EXTRACT_DECK,
     )
 
 

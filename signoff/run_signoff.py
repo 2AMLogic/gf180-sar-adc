@@ -1620,7 +1620,34 @@ def selftest(root: str) -> int:
     # 1-3 see nothing wrong; only the committed report still remembers what
     # the row was actually graded on. Deliberately distinct from the case
     # above, which is a citation-SET mismatch rather than a same-item swap.
-    swap_from, swap_to = "3.analog", "3.digital"
+    #
+    # The pair is chosen, not hard-coded: `--check` catches the swap through
+    # the REPORT's own row citation, and an `unmet` row renders none, so a
+    # swap whose source row is `unmet` cannot be caught and the control would
+    # pass vacuously (3.analog went `unmet` at issue #652). Take the first
+    # item whose analog and digital rows BOTH render a citation.
+    rendered = {
+        row_key(item)
+        for item in load_json(root, freshness["report"]["json"]).get("items", [])
+        if (item.get("citation") or {}).get("file")
+    }
+
+    def _swappable(number: str) -> bool:
+        keys = (f"{number}.analog", f"{number}.digital")
+        return all(
+            f"T1#{key}" in rendered and "artifacts" in freshness["citations"][key]
+            for key in keys
+        )
+
+    swap_item = next((n for n in ("3", "4", "1", "2", "5") if _swappable(n)), None)
+    if swap_item is None:
+        raise ToolingError(
+            "no T1 item has both partitions rendering a citation in the "
+            "committed report -- this selftest's cross-partition swap control "
+            "has no swappable pair. If that was deliberate, remove the "
+            "control in the same change rather than leaving it vacuous."
+        )
+    swap_from, swap_to = f"{swap_item}.analog", f"{swap_item}.digital"
     copied = ("file", "manifest_pins", "envelope_asserts", "artifacts")
 
     def _repoint_citation(d):
