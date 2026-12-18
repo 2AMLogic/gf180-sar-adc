@@ -68,7 +68,44 @@ trail with one set of assertions behind them.
 
 ## Results
 
-**Latest records (issue #837 contact re-tiling, `adc_top.gds`
+**Latest records (issue #652, the klt 0.10.0 pin, 2026-12-18 — no GDS
+changed: `adc_top.gds` `30a230b9…`, `adc_block.gds` `b70635c8…`, the
+issue #940 stream):** `layout/toolchain.json` moved from
+`klayout-tools==0.6.0` to `klayout-tools==0.10.0` (klayout 0.30.13), the
+first published release carrying the SB.10 extraction fix, and the three
+layout flows were re-baselined on the unchanged streams.
+
+- DRC
+  [`layout/drc/records/20261218-223744-39959be2.md`](../drc/records/20261218-223744-39959be2.md):
+  `adc_top` and the five leaf cells are clean; **`comparator` and
+  `adc_block` are not** — each reports exactly 28 `poly2.enclosing.sab.1`
+  (SB.10) markers, all from `COMPARATOR`. That is the open finding issue
+  #838 owns; the count is pinned in `../drc/cells/cells.json` as what those
+  two cells are expected to report until its halo lands, so the record's
+  PASS means "the deck reported what was expected", not "the block is
+  DRC-clean". `sab.space.1` stays clear. T1 item 3 (analog) therefore reads
+  `unmet` until #838.
+- LVS
+  [`layout/lvs/records/20261218-223801-39959be2.md`](../lvs/records/20261218-223801-39959be2.md):
+  every cell and both blocks still `match` their design-derived references
+  (`adc_top` 1392/156/64, `adc_block` 1421/172/70). Two netlists were
+  re-extracted because `klt extract` now writes the poly resistors as
+  three-terminal `X` cards (`R$28 vdd pop vss 150000 ppolyf_u_1k L=150U
+  W=1U` became `X$28 vdd pop vss ppolyf_u_1k r=150000 L=150U W=1U`; those
+  two lines are the whole diff in each), and `comparator.lvs.json` /
+  `adc_block.lvs.json` now carry `layout.deck` so `klt lvs` recovers them
+  as `ppolyf_u_1k` devices. The `device.geometry_not_compared` disclosure
+  entries are counted in the pinned expectations (1 per non-MOS class).
+- Parasitics
+  [`parasitics/records/20261218-223842-39959be2.md`](parasitics/records/20261218-223842-39959be2.md),
+  with the per-net accounting in
+  [`parasitics/records/20261218-223925-39959be2.md`](parasitics/records/20261218-223925-39959be2.md):
+  same devices and RC element counts; total series R −10.5 % on both blocks
+  (squares per conductor fragment since 0.7.0) and total C +0.66 % (a
+  recognised capacitor's plate overlap is no longer also charged as
+  coupling since 0.8.0).
+
+**Earlier records (issue #837 contact re-tiling, `adc_top.gds`
 `0a38eca6…`, `adc_block.gds` `63e502a8…`)**: the change is the issue
 #837 contact fix — every source/drain contact bar tiled as CO.1 exact
 squares and the riser/strap cut shrunk to the 220 nm `CO_SIDE` square
@@ -527,6 +564,14 @@ groups were each displaced by "half a pitch", found in review of PR #62; the
 placement is unchanged, only the claim about it.)*
 
 ## What is and is not verified
+
+*Read the list below with the pin it was written under in mind.* At the
+0.10.0 pin (issue #652, "Results" above) the DRC bullets hold for `adc_top`
+and the five leaf cells; `comparator` and `adc_block` are **not** DRC-clean:
+each carries the 28 open SB.10 (`poly2.enclosing.sab.1`) markers that issue
+#838 owns. The resistance bullet is likewise out of date since issue #118
+drew the resistor markers: both loads extract as `ppolyf_u_1k` devices and
+LVS compares their `R`.
 
 **Verified, by a committed record:**
 

@@ -75,9 +75,11 @@
     "    there. adc_top 6626.946439 -> 6670.855558 fF (+0.66 %), adc_block",
     "    6867.820972 -> 6911.730091 fF (+0.64 %); adc_tgate draws no capacitor",
     "    and is unchanged.",
-    "Both totals are stable from 0.8.0 through 0.10.0 (measured on 0.8.0,",
-    "0.9.0, 0.9.2 and 0.10.0 against this GDS). The dated record this bump",
-    "minted under records/ carries the per-net accounting."
+    "Both totals are stable from 0.8.0 through 0.10.0 (measured on 0.7.0,",
+    "0.8.0, 0.9.0, 0.9.2 and 0.10.0 against this GDS). The runner's record for",
+    "this bump is records/20261218-223842-39959be2.md;",
+    "records/20261218-223925-39959be2.md is the adjudication record that",
+    "carries the release bisect and the per-net accounting."
   ],
   "deck": "gf180mcu",
   "blocks": {

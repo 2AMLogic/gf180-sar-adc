@@ -281,7 +281,7 @@ ideal-clock and nominal-extraction limits above still apply, so this is not a si
   PDK `{tc['pdk']['variant']}`, open_pdks `{tc['pdk']['open_pdks']}` (via {tc['pdk']['source']});
   extraction deck `{deck.get('name')}` `{deck.get('content_hash')}` (options `{deck.get('options')}`).
   The baseline record ran on klt {_baseline_klt(ev)}. `layout/toolchain.json` pins
-  `klayout-tools==0.6.0` for the `layout/` DRC/LVS flow. This run used the
+  `klayout-tools==0.10.0` for the `layout/` DRC/LVS flow. This run used the
   `{tc['klt']}` build recorded above, which provides every flag this mode checks for.
 - **Reproducibility**: working tree {'DIRTY at run time: re-run against a clean checkout before trusting this record' if ev['working_tree_dirty'] else 'clean'} at commit
   `{ev['commit']}`. Re-run: `python3 design/sar-logic/flow/sta_sar_ctrl_postroute.py --spef`,
