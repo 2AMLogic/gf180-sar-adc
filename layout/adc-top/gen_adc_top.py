@@ -1842,12 +1842,13 @@ def write_request(
     if has_resistors:
         deck_note = [
             "",
-            "`layout.deck` is the deck this netlist was extracted with, and it",
-            "is required for ADC_BLOCK: `klt extract` writes the embedded",
+            "`layout.deck` is the deck this netlist was extracted with. A fresh",
+            "klayout-tools 0.10.0 extraction of ADC_BLOCK writes the embedded",
             "comparator's two drawn poly resistors as three-terminal `X` cards,",
             "which the SPICE reader would otherwise take as calls to an",
             "undefined `ppolyf_u_1k` subcircuit and report as a `topology`",
-            "mismatch against the `R` devices in the reference.",
+            "mismatch against the `R` devices in the reference. Older committed",
+            "candidate netlists still carry `R` cards and match either way.",
         ]
     nl.write_lvs_request(
         path,
