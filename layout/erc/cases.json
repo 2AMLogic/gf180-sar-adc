@@ -200,6 +200,9 @@
                 "erc_finding_counts": {
                     "erc.missing_tie": 25
                 },
+                "erc_finding_counts_by_tie": {
+                    "erc.missing_tie|nwell_tap|vss": 25
+                },
                 "finding_nets": [
                     "vss"
                 ],
@@ -221,6 +224,9 @@
                 "erc_status": "violations",
                 "erc_finding_counts": {
                     "erc.missing_tie": 6
+                },
+                "erc_finding_counts_by_tie": {
+                    "erc.missing_tie|substrate_tie|vdd": 6
                 },
                 "finding_nets": [
                     "vdd"

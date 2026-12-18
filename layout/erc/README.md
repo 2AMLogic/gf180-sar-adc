@@ -227,8 +227,10 @@ one is read off the committed GDS rather than from the generator source
   `COMPARATOR` each hold exactly one substrate-tie strip and all of the
   NMOS it serves. Diffusion rather than placement boxes, because the tap
   layer *is* the diffusion: the top switch's and the comparator's
-  placement boxes overlap by 3.8 µm and would merge, and the four
-  diffusion boxes together cover every drawn `COMP` polygon;
+  placement boxes overlap by 3.8 µm and would merge. The four
+  diffusion boxes alone leave the two guard rings (2 840.390 µm² of
+  `COMP`) uncovered; with the ten ring boxes below they cover every drawn
+  `COMP` polygon;
 - ten **ring boxes**: the guard rings are top-cell geometry, each a
   closed `Comp` annulus 1.4 µm wide, asserted as the bars of its own
   footprint because `well_boxes` takes boxes and not holes. A ring's
@@ -259,7 +261,9 @@ be load-bearing on this stream:
   the four device-bearing polygons passing on `vdd`.
 
 Narrowing on `Nplus` instead does not discriminate, and was measured not
-to: NMOS source/drain *is* `COMP ∩ Nplus` outside a well, so the four
+to (with the spec's `vss` rail it reports 2 findings, with the control's
+`vdd` rail 6; the 2-finding result is therefore the supply-rail run, not
+the wrong-rail control with only the implant changed): NMOS source/drain *is* `COMP ∩ Nplus` outside a well, so the four
 device-bearing polygons pass on their contacts and only the two rings
 report. That is the documented no-device-recognition limit of
 `erc.missing_tie`, and the reason the substrate tie has a wrong-rail

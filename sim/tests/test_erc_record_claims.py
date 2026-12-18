@@ -406,6 +406,33 @@ class ErcRecordClaimsTest(unittest.TestCase):
             ],
         )
 
+    def test_check_case_pins_wrong_rail_findings_to_their_own_tie(self) -> None:
+        """Both ties are active in each wrong-rail control, so a count and a
+        net cannot say which tie failed. Re-attributing every finding to the
+        other tie must fail verification (review of #1333)."""
+        sha = self.manifest["layout_sha256"]
+        swaps = {
+            "adc_block.substrate-tie-wrong-rail.control": (
+                "substrate_tie", "nwell_tap"),
+            "adc_block.tie-wrong-rail.control": ("nwell_tap", "substrate_tie"),
+        }
+        for name, (own, other) in swaps.items():
+            case = next(c for c in self.manifest["cases"] if c["name"] == name)
+            with open(self.report_dir / f"{name}.erc.json", encoding="utf-8") as fh:
+                report = json.load(fh)
+            exit_code = report.pop("_klt_exit_code", None)
+            with open(ERC / case["spec"], encoding="utf-8") as fh:
+                spec = json.load(fh)
+            self.assertEqual(
+                self.run_erc.check_case(case, report, exit_code, spec, sha), [])
+            for finding in report["erc_findings"]:
+                self.assertEqual(finding["layer"], own)
+                finding["layer"] = other
+            failures = self.run_erc.check_case(case, report, exit_code, spec, sha)
+            self.assertTrue(
+                any(f.startswith("erc_finding_counts_by_tie: expected ")
+                    for f in failures), failures)
+
     def test_check_case_pins_the_well_assertion_coverage_entry(self) -> None:
         """T1 item 11 asks a claimant to quote a `well_boxes` tie's
         `well_assertion_coverage` entry. The pin turns that quote into

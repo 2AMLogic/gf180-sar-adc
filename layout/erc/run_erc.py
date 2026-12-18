@@ -191,6 +191,21 @@ def checked_rule_counts(report: dict) -> dict:
     return counts
 
 
+def finding_counts_by_tie(report: dict) -> dict:
+    """`erc_findings` counted per `<rule>|<layer>|<net>`.
+
+    A rule count cannot say WHICH tie fired: with two `ties[]` entries active
+    in one run, six findings on the substrate tie and six on the n-well tie
+    look identical to `finding_counts`. The finding's `layer` carries the tie
+    id and `net` the rail it was graded against (review of #1333).
+    """
+    counts: dict = {}
+    for finding in report.get("erc_findings") or []:
+        key = f"{finding['rule']}|{finding.get('layer')}|{finding.get('net')}"
+        counts[key] = counts.get(key, 0) + 1
+    return counts
+
+
 def finding_nets(report: dict) -> dict:
     """The distinct nets each rule's findings name, in first-seen order.
 
@@ -227,6 +242,9 @@ def check_case(
 ) -> list[str]:
     """Return a list of failure strings; empty means the case matched.
 
+    `erc_finding_counts_by_tie` pins findings by `rule|layer|net`, so a
+    wrong-rail control proves the tie it targets is the one that fired.
+
     Three expectations read `erc_coverage` rather than a finding count,
     because a rule that fired zero times and a rule that never ran produce
     the same empty `erc_finding_counts`:
@@ -254,6 +272,7 @@ def check_case(
     cmp("erc_status", report.get("erc_status"))
     cmp("gate_count", report.get("gate_count"))
     cmp("erc_finding_counts", finding_counts(report))
+    cmp("erc_finding_counts_by_tie", finding_counts_by_tie(report))
     cmp("erc_coverage_skipped_reasons", skipped_reasons(report))
     cmp(
         "erc_coverage_inapplicable_ids",
