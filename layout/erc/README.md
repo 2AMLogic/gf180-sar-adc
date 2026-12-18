@@ -472,6 +472,11 @@ of an analog partition); and item 11 asks whether the supply is
 *connected*, not whether it is *adequate* — the IR/EM read in
 `layout/power/` is item 11's neighbour, not its subject.
 
+Issue #1327 re-pointed the citation at the run above and re-graded the
+row under the signoff pin: still `met`, with the graded citation now
+naming the substrate tie under `ties_checked_by_well_assertion`
+([signoff record](../../signoff/records/20261218-224947-47ca8944.md)).
+
 `T1#11.digital` is unchanged and still `unmet` / `no_evidence`: no LVS of
 the routed `sar_ctrl` macro exists in this repo.
 
