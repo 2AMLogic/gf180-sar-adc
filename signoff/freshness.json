@@ -409,7 +409,7 @@
       "parts": [
         {
           "role": "erc",
-          "file": "layout/erc/reports/20261213-230903-da1f9790/adc_block.supply.erc.json",
+          "file": "layout/erc/reports/20261218-224511-54a519f1/adc_block.supply.erc.json",
           "manifest_pins": "sha256:b70635c8b3a7ced119222048716f297c289857d8435559f9bee5148d5c5fbf79",
           "manifest_pin_note": null,
           "note": [
@@ -434,11 +434,11 @@
             "erc_status": "clean",
             "erc_finding_count": 0,
             "provenance.input.content_hash": "sha256:b70635c8b3a7ced119222048716f297c289857d8435559f9bee5148d5c5fbf79",
-            "provenance.spec.content_hash": "sha256:bc74828a66e9fba118ef7c5e491e6a1a76bd6cc2b6b7eee68c35890f3de5d81f"
+            "provenance.spec.content_hash": "sha256:427c192cefb9437c2267b11090fee5098df37e8774f1711a734b5b70406f1495"
           },
           "artifacts": {
             "layout/adc-top/adc_block.gds": "sha256:b70635c8b3a7ced119222048716f297c289857d8435559f9bee5148d5c5fbf79",
-            "layout/erc/adc_block.supply-spec.json": "sha256:bc74828a66e9fba118ef7c5e491e6a1a76bd6cc2b6b7eee68c35890f3de5d81f"
+            "layout/erc/adc_block.supply-spec.json": "sha256:427c192cefb9437c2267b11090fee5098df37e8774f1711a734b5b70406f1495"
           }
         },
         {
@@ -1346,11 +1346,11 @@
     }
   },
   "report": {
-    "record_id": "20261218-225358-39959be2",
-    "json": "signoff/reports/20261218-225358-39959be2/signoff.json",
-    "text": "signoff/reports/20261218-225358-39959be2/signoff.txt",
-    "sha256": "sha256:0488dc42cfc3db0e3745f89921a6be6d8cbdb808748a0aebf46d80078cf33a6a",
-    "text_sha256": "sha256:778ed96976f1350b2be1e8d4b277285c2b7d73c7780300b75d3a117faff749b8",
+    "record_id": "20261218-232129-9005d927",
+    "json": "signoff/reports/20261218-232129-9005d927/signoff.json",
+    "text": "signoff/reports/20261218-232129-9005d927/signoff.txt",
+    "sha256": "sha256:8627287e2aabde924a977de975f05e7e2dab9664e6ddb931a8111f2952393b35",
+    "text_sha256": "sha256:deb0a49d902f0684dbb0d965f3597e8b208c4d4a8b64883cb4012b196a2c4f72",
     "tier": null,
     "t1_item_count": 22,
     "t1_met_count": 19,

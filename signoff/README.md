@@ -7,7 +7,7 @@ signoff --manifest`, with the grader's own output committed under
 [`reports/`](reports/) and re-derived by CI on every pull request.
 
 Current verdict — record <!-- signoff:current-record -->
-[`20261218-225358-39959be2`](records/20261218-225358-39959be2.md):
+[`20261218-232129-9005d927`](records/20261218-232129-9005d927.md):
 
 ```
 block: gf180-sar-adc  kind: mixed-signal
@@ -337,7 +337,7 @@ footnotes above). Each row's
 reasoning — and every coverage disclosure the checklist requires the
 *claimant* to make, which a `met` verdict does not discharge — is not
 in <!-- signoff:current-record -->
-[`records/20261218-225358-39959be2.md`](records/20261218-225358-39959be2.md)
+[`records/20261218-232129-9005d927.md`](records/20261218-232129-9005d927.md)
 alone. Each record's own title says what it re-pinned or re-pointed and
 whether it moved a row, and its `**Supersedes:**` line links its predecessor,
 so the chain behind the citation above is read by walking it backwards from
@@ -398,6 +398,9 @@ stays true whichever record the citation above names:
   (analog), item 4 (analog) and item 11's LVS part re-pointed at the klt
   0.10.0 DRC and LVS runs on the unchanged GDS (#652); 3.analog moves
   `met` -> `unmet` on the 28 open SB.10 markers of #838.
+- [`20261218-232129-9005d927`](records/20261218-232129-9005d927.md) — merge
+  re-grade of #652's DRC/LVS re-point with main's item 11 (analog) ERC
+  re-point (#1327); verdict unchanged at 19/22, no row moved.
 
 ## What is here
 
