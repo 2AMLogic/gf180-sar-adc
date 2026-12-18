@@ -4,7 +4,7 @@
     "`ties[]` declaration. Not an item-11 artifact -- never cite this run as",
     "evidence about this block's well ties.",
     "",
-    "The declarations differ from the supply spec by one token in the tie's",
+    "The n-well tie differs from the supply spec's by one token, in its",
     "`tap_requires`: Poly2 30/0 instead of Nplus 32/0.",
     "",
     "WHAT IT IS FOR. The committed supply run reports ZERO",
@@ -34,7 +34,17 @@
     "erc_status violations. None of the Poly2-narrowed tap sites contacts",
     "the Metal1 target, so coverage records degenerate_connect_target",
     "(klayout-tools#7419). The wrong-rail control exercises the checked",
-    "tie rule with the supply spec's Nplus-marked tap sites."
+    "tie rule with the supply spec's Nplus-marked tap sites.",
+    "",
+    "ISSUE #1327: this control declares the n-well tie ALONE. It does not",
+    "carry the supply spec's `substrate_tie`, because cases.json asserts",
+    "`missing_tie_checked: false` here and that flag is per REPORT -- true",
+    "iff any `erc.missing_tie:*` identity ran -- so the substrate entry",
+    "would turn it true on its own account and it would stop saying that",
+    "THIS tie's rule did not run. The control therefore differs from the",
+    "artifact in two stated ways: the narrowing token, and the omitted",
+    "substrate entry. Its own substrate counterpart is",
+    "adc_block.substrate-tie-wrong-rail.control.json."
   ],
   "stackup": [
     { "name": "Poly2", "layer": "30/0", "role": "gate", "active_layer": "22/0" },

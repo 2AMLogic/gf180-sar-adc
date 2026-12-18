@@ -1,0 +1,11 @@
+{
+  "klt_version": "0.10.0",
+  "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
+  "klt_install": "klayout-tools==0.10.0",
+  "klt_path": "/home/ubuntu/GitHub/gf180-sar-adc/.loom/worktrees/issue-1327/.venv-erc/bin/klt",
+  "klayout_package": "0.30.13",
+  "python": "3.12.3",
+  "platform": "Linux x86_64",
+  "repo_git_sha": "54a519f17b237be390f7b43f854fc130dd106c0a",
+  "repo_dirty": false
+}
