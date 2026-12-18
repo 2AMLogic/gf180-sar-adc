@@ -58,6 +58,7 @@ WRONG_IMPLANT = "adc_block.tie-wrong-implant.control"
 REC_ID = "19700101-000000-testsha"
 TOOLCHAIN = {
     "klt_version": "0.0.0-test",
+    "klayout_package": "0.30.13",
     "klt_git_commit": "deadbeef",
     "klt_install": "git+https://example.invalid/klayout-tools@deadbeef",
     "repo_git_sha": "abc1234",

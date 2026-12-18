@@ -7,7 +7,7 @@ signoff --manifest`, with the grader's own output committed under
 [`reports/`](reports/) and re-derived by CI on every pull request.
 
 Current verdict — record <!-- signoff:current-record -->
-[`20261210-225904-8aeeeacc`](records/20261210-225904-8aeeeacc.md):
+[`20261213-230923-da1f9790`](records/20261213-230923-da1f9790.md):
 
 ```
 block: gf180-sar-adc  kind: mixed-signal
@@ -38,8 +38,10 @@ T1: 20/22 items met, 1 not applicable
     `erc.unconnected_net`, zero `erc.supply_short` — **and** that all 25 of
     this block's `Nwell` islands carry a tap that reaches `vdd`: zero
     `erc.missing_tie`, from a rule that was *checked* rather than skipped
-    (`erc_coverage.checked` carries `erc.missing_tie:["nwell_tap"]`, which
-    `layout/erc/cases.json` asserts by name). This row read
+    (`erc_coverage.checked` carries `erc.missing_tie:["nwell_tap"]` and
+    `erc.supply_short.substrate`, with an empty `inapplicable` list; the run
+    uses `--deck gf180mcu`, without which the substrate-path short is
+    inapplicable. `layout/erc/cases.json` asserts all of this by name). This row read
     `supply_spec_incomplete` until #356 because the supply spec declared no
     `ties[]` — `ADC_BLOCK` drew no implant layers, so the real gf180mcu tap
     boolean `COMP ∩ Nplus` had nothing to intersect, and #340 measured the
@@ -48,8 +50,7 @@ T1: 20/22 items met, 1 not applicable
     ([DR-0035](../spec/decision-records/DR-0035-well-taps-and-tie-straps.md),
     superseding DR-0032) rather than the declaration. **What this `met` does
     not claim**: the *substrate* tie is not graded by `erc.missing_tie` at
-    all (that rule needs a drawn `well_layer`, and the p-substrate is not
-    drawn) — the two `Pplus` guard rings are covered only by their
+    all (the supply spec declares only the drawn Nwell layer) — the two `Pplus` guard rings are covered only by their
     membership of the one `vss` island and by
     `layout/erc/well_tap_audit.py`'s direct measurement; `pdn` is `no` and
     `power_connectivity` `unchecked`, which item 11 does not require of an
@@ -312,7 +313,7 @@ footnotes above). Each row's
 reasoning — and every coverage disclosure the checklist requires the
 *claimant* to make, which a `met` verdict does not discharge — is not
 in <!-- signoff:current-record -->
-[`records/20261210-225904-8aeeeacc.md`](records/20261210-225904-8aeeeacc.md)
+[`records/20261213-230923-da1f9790.md`](records/20261213-230923-da1f9790.md)
 alone. Each record's own title says what it re-pinned or re-pointed and
 whether it moved a row, and its `**Supersedes:**` line links its predecessor,
 so the chain behind the citation above is read by walking it backwards from
