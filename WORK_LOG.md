@@ -9,6 +9,22 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 
 ## Entries
 
+### 2026-12-18
+
+- **PR #1333**: feat(erc): grade the substrate tie through asserted well_boxes
+- **PR #1332**: docs: name the current ERC pin in layout toolchain cross-references
+- **PR #1323**: build(erc): adopt klayout-tools 0.10.0 for analog supply checks
+- **Issue #1327** (closed): erc: adopt well_boxes to grade the substrate tie, now that the pinned 0.10.0 release supports it
+
+### 2026-12-17
+
+- **PR #1331**: refactor(sim): attest deck reports once for scorer and summary
+- **Issue #1330** (closed): sim: reuse fleet deck attestation results in the execution summary
+
+### 2026-12-16
+
+- **PR #1329**: Bump Repo Skills 0.27.8 -> 0.29.20
+
 ### 2026-12-15
 
 - **PR #1321**: fix(sar-logic): clock the gate-level functional deck with explicit edge times; first complete 45-point grid (DR-0054)
