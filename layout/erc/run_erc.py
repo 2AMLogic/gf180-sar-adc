@@ -225,7 +225,23 @@ def antenna_skip_reasons(report: dict) -> dict:
 def check_case(
     case: dict, report: dict, exit_code: int, spec: dict, layout_sha: str
 ) -> list[str]:
-    """Return a list of failure strings; empty means the case matched."""
+    """Return a list of failure strings; empty means the case matched.
+
+    Three expectations read `erc_coverage` rather than a finding count,
+    because a rule that fired zero times and a rule that never ran produce
+    the same empty `erc_finding_counts`:
+
+    - `erc_coverage_checked_rules` -- each `<rule>:[<scope>]` id must be in
+      `checked` (the rule was evaluated, issue #356);
+    - `erc_coverage_checked_by_well_assertion` -- each id must be in the
+      list naming ties whose well side is a caller's `well_boxes` assertion
+      rather than drawn geometry, so that weaker provenance cannot be read
+      as a drawn-well verdict (issue #1327);
+    - `erc_well_assertion_coverage` -- the whole `well_assertion_coverage`
+      list, which is how much of the drawn `tap_layer` lies OUTSIDE the
+      asserted boxes. T1 item 11 asks a claimant to quote it: zero
+      `erc.missing_tie` covers only what the assertion covers.
+    """
     failures: list[str] = []
     expect = case["expect"]
 
@@ -277,6 +293,17 @@ def check_case(
                 "rule was not evaluated, so a zero finding count for it is "
                 "an absence of evidence rather than evidence of absence"
             )
+
+    coverage = report.get("erc_coverage") or {}
+    well_asserted = set(coverage.get("checked_by_well_assertion") or [])
+    for rule_id in expect.get("erc_coverage_checked_by_well_assertion", []):
+        if rule_id not in well_asserted:
+            failures.append(
+                f"erc_coverage.checked_by_well_assertion does not contain "
+                f"{rule_id!r} -- the tie's well side was not graded as a "
+                "caller assertion"
+            )
+    cmp("erc_well_assertion_coverage", coverage.get("well_assertion_coverage") or [])
 
     if "spec_declares_ties" in expect:
         declares = bool(spec.get("ties"))
@@ -411,6 +438,11 @@ def supply_observation_section(supply: dict) -> list[str]:
     whose prose said nothing fired. The JSON report carries no per-net
     island or label data, so island counts are not stated at all: they
     belong to the claim, which `## Expected` labels as an expectation.
+
+    The two assertion lists are quoted verbatim since issue #1327: a tie
+    whose well side is a `well_boxes` assertion is named in
+    `checked_by_well_assertion`, and `well_assertion_coverage` is where the
+    report says how much of the drawn tap layer lies outside those boxes.
     """
     report = supply["report"]
     coverage = report.get("erc_coverage") or {}
@@ -419,6 +451,8 @@ def supply_observation_section(supply: dict) -> list[str]:
     checked = coverage.get("checked") or []
     skipped = coverage.get("skipped") or []
     inapplicable = coverage.get("inapplicable") or []
+    well_asserted = coverage.get("checked_by_well_assertion") or []
+    well_assertion = coverage.get("well_assertion_coverage") or []
     return [
         "",
         "## Supply case: observed",
@@ -438,6 +472,10 @@ def supply_observation_section(supply: dict) -> list[str]:
         f"`{json.dumps(skipped_reasons(report))}`.",
         f"- `erc_coverage.inapplicable`: {len(inapplicable)} -- "
         f"`{json.dumps([e.get('id') for e in inapplicable])}`.",
+        f"- `erc_coverage.checked_by_well_assertion`: {len(well_asserted)} -- "
+        f"`{json.dumps(well_asserted)}`.",
+        f"- `erc_coverage.well_assertion_coverage`: {len(well_assertion)} -- "
+        f"`{json.dumps(well_assertion)}`.",
         f"- `--deck`: `{supply['case'].get('deck')}`.",
         f"- `gate_count`: {report.get('gate_count')} gate nets.",
         "- **Match** — "
@@ -446,6 +484,40 @@ def supply_observation_section(supply: dict) -> list[str]:
             if not supply["failures"]
             else "**NO**, see the failure list below."
         ),
+    ]
+
+
+def not_claimed_lines(supply: dict) -> list[str]:
+    """The record's `- **Not claimed**` line, read from the supply report.
+
+    What a `klt erc` run cannot corroborate is a tie's caller-asserted well
+    region: `well_boxes` names coordinates, and nothing in the stream says
+    they are a well. `klt erc` lists every tie whose well side rested that
+    way in `erc_coverage.checked_by_well_assertion` (issue #1327), so the
+    line names exactly those ties and nothing else. Until #1327 this was
+    template prose -- "the substrate tie ... never by `erc.missing_tie`" --
+    which became false the moment the supply spec declared the substrate
+    tie and would have contradicted the coverage lists quoted beside it.
+    """
+    asserted = (supply["report"].get("erc_coverage") or {}).get(
+        "checked_by_well_assertion"
+    ) or []
+    if not asserted:
+        return [
+            "- **Not claimed** — nothing rests on an asserted well region: "
+            "`erc_coverage.checked_by_well_assertion` is empty, so no tie "
+            "graded `checked` has a well side the caller asserted."
+        ]
+    return [
+        "- **Not claimed** — that an asserted well region is drawn geometry. "
+        "`erc_coverage.checked_by_well_assertion` names the ties whose well "
+        "side is the caller's `well_boxes` assertion: "
+        + ", ".join(f"`{name}`" for name in asserted)
+        + ". `klt erc` grades every merged asserted polygon for a tap that "
+        "reaches the declared net; it cannot corroborate the region itself. "
+        "Each box's provenance is recorded in the supply spec, and "
+        "`layout/erc/well_tap_audit.py` measures the same structures from "
+        "the drawn layers independently."
     ]
 
 
@@ -481,12 +553,7 @@ def write_record(
             if overall_ok
             else "FAIL (at least one case did not match its expectation)"
         ),
-        "- **Not claimed** — the substrate tie. The supply spec declares "
-        "only the drawn Nwell layer in `ties[]`, so the two "
-        "`Pplus`-marked guard rings are graded by `erc.unconnected_net` "
-        "only, as part of the `vss` net -- never by `erc.missing_tie`. "
-        "`layout/erc/well_tap_audit.py` measures the rings' geometry "
-        "directly.",
+        *not_claimed_lines(supply),
         "- **Separate geometry audit** — `layout/erc/well_tap_audit.py` "
         "(`layout/erc/well-tap-audit.json`) re-derives the well-tap and "
         "substrate-tie picture from the drawn layers alone, with no "

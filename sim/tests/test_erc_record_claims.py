@@ -24,6 +24,7 @@ What this suite pins:
 | No record carries an unconditional success claim | the retired sentences are absent from a passing record too, since the defect was that they did not depend on the data |
 | The control description is read from `cases.json` | the template described the `tie-wrong-implant` control as narrowed on `Pplus`; the control moved to `Poly2` in #836 and the template did not follow |
 | Expectation and observation are labelled apart | the `cases.json` claim appears only under the expected heading; the observed section holds only what the report retains |
+| An asserted well side is named, not denied | since #1327 the substrate tie rests on `well_boxes`: the `**Not claimed**` bullet lists the ties `erc_coverage.checked_by_well_assertion` names, the observed section quotes `well_assertion_coverage`, and `check_case` pins both -- the retired sentence saying `erc.missing_tie` never graded the substrate is absent |
 | The `**Overall**` line still parses | `scripts/check_layout_pins.py` reads a family's first `**Overall**` line for its verdict; its own parser is the oracle |
 
 The committed reports under `layout/erc/reports/` are re-asserted through
@@ -86,8 +87,15 @@ RETIRED_EXIT_CODE_CLAIM = "expected code for **every** gf180mcu run"
 #: and `cases.json` says so; this sentence did not.
 RETIRED_CONTROL_DESCRIPTION = "narrowed on `Pplus` 31/0 instead of `Nplus` 32/0"
 
+SUBSTRATE_TIE = 'erc.missing_tie:["substrate_tie"]'
 
-def _give_supply_a_missing_tie(report: dict) -> int:
+RETIRED_SUBSTRATE_LIMIT_PROSE = (
+    "- **Not claimed** — the substrate tie.",
+    "never by `erc.missing_tie`",
+)
+
+
+def _give_supply_a_missing_tie(report: dict, exit_code: int) -> int:
     """The issue's reproduction: one synthetic untapped well, and the
     envelope `klt erc` emits for it. Returns the exit code to record."""
     report["erc_findings"] = (report.get("erc_findings") or []) + [
@@ -105,6 +113,13 @@ def _give_supply_a_missing_tie(report: dict) -> int:
     report["erc_status"] = "violations"
     report["status"] = "violations"
     return 3
+
+
+def _drop_asserted_well_side(report: dict, exit_code: int) -> int:
+    """A report in which no checked tie rested on a caller-asserted well
+    region. Returns the exit code to record."""
+    report["erc_coverage"].pop("checked_by_well_assertion", None)
+    return exit_code
 
 
 class ErcRecordClaimsTest(unittest.TestCase):
@@ -139,7 +154,7 @@ class ErcRecordClaimsTest(unittest.TestCase):
                 report = json.load(fh)
             exit_code = report.pop("_klt_exit_code", None)
             if case["name"] == SUPPLY and mutate_supply is not None:
-                exit_code = mutate_supply(report)
+                exit_code = mutate_supply(report, exit_code)
             with open(ERC / case["spec"], encoding="utf-8") as fh:
                 spec = json.load(fh)
             failures = self.run_erc.check_case(
@@ -190,6 +205,18 @@ class ErcRecordClaimsTest(unittest.TestCase):
             supply["failures"], "the mutation did not make the supply case fail"
         )
         return self._mint(results)
+
+    def _supply_report(self) -> tuple[dict, int, dict]:
+        """The committed supply report (its `_klt_exit_code` popped) and the
+        spec it was run with -- the inputs `check_case` asserts against."""
+        with open(
+            self.report_dir / f"{SUPPLY}.erc.json", encoding="utf-8"
+        ) as fh:
+            report = json.load(fh)
+        exit_code = report.pop("_klt_exit_code", None)
+        with open(ERC / self.supply_case["spec"], encoding="utf-8") as fh:
+            spec = json.load(fh)
+        return report, exit_code, spec
 
     def _observed_section(self, text: str) -> str:
         return text[text.index(OBSERVED_HEADING) : text.index("## Artifacts")]
@@ -277,6 +304,18 @@ class ErcRecordClaimsTest(unittest.TestCase):
         self.assertIn(
             "- `erc_coverage.skipped`: 0 -- by reason `{}`.", observed
         )
+        self.assertIn(
+            "- `erc_coverage.checked_by_well_assertion`: "
+            f"{len(coverage['checked_by_well_assertion'])} -- "
+            f"`{json.dumps(coverage['checked_by_well_assertion'])}`.",
+            observed,
+        )
+        self.assertIn(
+            "- `erc_coverage.well_assertion_coverage`: "
+            f"{len(coverage['well_assertion_coverage'])} -- "
+            f"`{json.dumps(coverage['well_assertion_coverage'])}`.",
+            observed,
+        )
         self.assertIn(f"- `gate_count`: {report['gate_count']} gate nets.", observed)
         self.assertIn("- **Match** — yes, the report matched `cases.json`.", observed)
 
@@ -296,16 +335,98 @@ class ErcRecordClaimsTest(unittest.TestCase):
         self.assertIn("Item 11 grades the connectivity rules", text)
         self.assertIn("`0` clean/clean_partial, `3` violations, `4` no antenna", text)
 
-    def test_a_passing_record_keeps_the_substrate_tie_limit_and_audit_pointer(
+    def test_a_passing_record_names_the_asserted_well_side_and_audit_pointer(
         self,
     ) -> None:
+        """Since issue #1327 the substrate tie is declared through asserted
+        `well_boxes`, so what the run cannot corroborate is the asserted
+        REGION, never the tie: the bullet names the ties `klt erc` itself
+        lists in `erc_coverage.checked_by_well_assertion`, and the retired
+        sentence saying `erc.missing_tie` never graded the substrate is
+        gone."""
         text = self._mint_passing()
-        self.assertIn("- **Not claimed** — the substrate tie.", text)
-        self.assertIn("never by `erc.missing_tie`", text)
+        self.assertIn(
+            "- **Not claimed** — that an asserted well region is drawn "
+            "geometry.",
+            text,
+        )
+        self.assertIn(
+            "`erc_coverage.checked_by_well_assertion` names the ties whose "
+            "well side is the caller's `well_boxes` assertion: "
+            f"`{SUBSTRATE_TIE}`. `klt erc` grades every merged asserted "
+            "polygon for a tap that reaches the declared net",
+            text,
+        )
+        self.assertIn("provenance is recorded in the supply spec", text)
         self.assertIn(
             "- **Separate geometry audit** — `layout/erc/well_tap_audit.py` "
             "(`layout/erc/well-tap-audit.json`)",
             text,
+        )
+        for sentence in RETIRED_SUBSTRATE_LIMIT_PROSE:
+            self.assertNotIn(sentence, text)
+
+    def test_a_record_with_no_asserted_well_side_says_so(self) -> None:
+        """The bullet is read from the report, not restated from the spec: a
+        report whose coverage lists no well-asserted tie mints a record that
+        says the list is empty, and makes no claim about asserted regions."""
+        text = self._mint(self._results(_drop_asserted_well_side))
+        self.assertIn(
+            "- **Not claimed** — nothing rests on an asserted well region: "
+            "`erc_coverage.checked_by_well_assertion` is empty",
+            text,
+        )
+        self.assertNotIn(
+            "- **Not claimed** — that an asserted well region is drawn", text
+        )
+
+    def test_check_case_pins_the_asserted_well_side_by_name(self) -> None:
+        """`erc_coverage_checked_by_well_assertion` is asserted by name,
+        exactly as `erc_coverage_checked_rules` is: a report that stops
+        listing the substrate tie there fails with a named mismatch, so the
+        weaker provenance of an asserted well cannot go unrecorded."""
+        report, exit_code, spec = self._supply_report()
+        sha = self.manifest["layout_sha256"]
+        self.assertEqual(
+            self.run_erc.check_case(
+                self.supply_case, dict(report), exit_code, spec, sha
+            ),
+            [],
+        )
+        report["erc_coverage"]["checked_by_well_assertion"] = []
+        failures = self.run_erc.check_case(
+            self.supply_case, report, exit_code, spec, sha
+        )
+        self.assertEqual(
+            failures,
+            [
+                "erc_coverage.checked_by_well_assertion does not contain "
+                f"{SUBSTRATE_TIE!r} -- the tie's well side was not graded as a "
+                "caller assertion"
+            ],
+        )
+
+    def test_check_case_pins_the_well_assertion_coverage_entry(self) -> None:
+        """T1 item 11 asks a claimant to quote a `well_boxes` tie's
+        `well_assertion_coverage` entry. The pin turns that quote into
+        something `--verify` asserts from the committed bytes: a report whose
+        assertion stops covering the drawn diffusion fails."""
+        report, exit_code, spec = self._supply_report()
+        entry = report["erc_coverage"]["well_assertion_coverage"][0]
+        self.assertEqual(entry["id"], SUBSTRATE_TIE)
+        self.assertEqual(entry["uncovered_tap_area_um2"], 0.0)
+        entry["uncovered_tap_area_um2"] = 1.0
+        failures = self.run_erc.check_case(
+            self.supply_case,
+            report,
+            exit_code,
+            spec,
+            self.manifest["layout_sha256"],
+        )
+        self.assertEqual(len(failures), 1)
+        self.assertTrue(
+            failures[0].startswith("erc_well_assertion_coverage: expected "),
+            failures[0],
         )
 
     def test_a_passing_record_carries_the_provenance(self) -> None:
@@ -367,7 +488,7 @@ class ErcRecordClaimsTest(unittest.TestCase):
         self._assert_no_retired_prose(self._mint_passing())
 
     def _assert_no_retired_prose(self, text: str) -> None:
-        for sentence in RETIRED_SUCCESS_PROSE:
+        for sentence in RETIRED_SUCCESS_PROSE + RETIRED_SUBSTRATE_LIMIT_PROSE:
             with self.subTest(sentence=sentence):
                 self.assertNotIn(sentence, text)
         self.assertNotIn(RETIRED_EXIT_CODE_CLAIM, text)

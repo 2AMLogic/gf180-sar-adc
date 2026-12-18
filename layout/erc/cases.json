@@ -62,7 +62,31 @@
         "cannot. `tie-wrong-implant` is its successor and a strictly stronger",
         "control: it moves the implant (32/0 -> 31/0) rather than the layout,",
         "so its 25 findings come from a non-empty tap region that lands",
-        "outside every well."
+        "outside every well.",
+        "",
+        "WHAT ISSUE #1327 CHANGED HERE. The supply spec now declares a second",
+        "tie, `substrate_tie`, through asserted `well_boxes`",
+        "(klayout-tools#2255): the p-substrate draws no layer, so its region",
+        "is asserted in coordinates, and `klt erc` names the tie in",
+        "`erc_coverage.checked_by_well_assertion` as well as in `checked`.",
+        "Three expectations cover it. `erc_coverage_checked_rules` gains",
+        "`erc.missing_tie:[\"substrate_tie\"]` -- the rule ran;",
+        "`erc_coverage_checked_by_well_assertion` pins the weaker provenance",
+        "by name, so an asserted well can never be read as a drawn one; and",
+        "`erc_well_assertion_coverage` pins the entry T1 item 11 asks a",
+        "claimant to quote. Its `uncovered_tap_area_um2: 0.0` is the",
+        "statement that the asserted boxes cover every drawn `COMP` polygon,",
+        "so a layout that grows diffusion outside them fails here instead of",
+        "shrinking the claim silently. Four of the supply spec's other five",
+        "cases carry the new `ties[]` verbatim, so each still differs from the",
+        "artifact in exactly its one stated way and every `expect` block",
+        "below is unchanged. `tie-wrong-implant` declares the n-well tie",
+        "alone: its `missing_tie_checked: false` is a per-report flag that",
+        "the substrate entry would flip on its own account. A sixth control,",
+        "`substrate-tie-wrong-rail`, turns the substrate rail over: six",
+        "findings, one per asserted polygon, where the artifact reports",
+        "none. Zero substrate findings from a rule that ran was the goal; a",
+        "control that could have reported them is what makes it evidence."
     ],
     "layout": "layout/adc-top/adc_block.gds",
     "layout_top": "ADC_BLOCK",
@@ -73,7 +97,7 @@
             "role": "item-11 supply spec (the artifact)",
             "spec": "adc_block.supply-spec.json",
             "deck": "gf180mcu",
-            "claim": "vdd and vss each resolve to exactly one electrical island, and every one of the 25 drawn Nwell islands carries an Nplus-marked tap that reaches vdd: zero erc.unconnected_net, zero erc.supply_short, zero erc.missing_tie -- with the tie rule and the substrate-path supply_short rule CHECKED (run with --deck gf180mcu), not skipped or inapplicable",
+            "claim": "vdd and vss each resolve to exactly one electrical island, every one of the 25 drawn Nwell islands carries an Nplus-marked tap that reaches vdd, and each of the six asserted substrate regions -- both guard rings and the diffusion extent of the four sub-blocks that draw a substrate-tie strip -- carries a Pplus-marked tap outside every Nwell that reaches vss: zero erc.unconnected_net, zero erc.supply_short, zero erc.missing_tie -- with both tie rules and the substrate-path supply_short rule CHECKED (run with --deck gf180mcu), not skipped or inapplicable, and the asserted boxes covering every drawn diffusion polygon",
             "expect": {
                 "exit_code": 4,
                 "status": "not_checked",
@@ -90,7 +114,21 @@
                 "spec_declares_ties": true,
                 "erc_coverage_checked_rules": [
                     "erc.missing_tie:[\"nwell_tap\"]",
+                    "erc.missing_tie:[\"substrate_tie\"]",
                     "erc.supply_short.substrate"
+                ],
+                "erc_coverage_checked_by_well_assertion": [
+                    "erc.missing_tie:[\"substrate_tie\"]"
+                ],
+                "erc_well_assertion_coverage": [
+                    {
+                        "id": "erc.missing_tie:[\"substrate_tie\"]",
+                        "tap_layer": "22/0",
+                        "drawn_tap_area_um2": 12078.438,
+                        "uncovered_tap_area_um2": 0.0,
+                        "uncovered_tap_fraction": 0.0,
+                        "extent_uncovered_fraction": 0.737258
+                    }
                 ],
                 "erc_coverage_inapplicable_ids": []
             }
@@ -168,6 +206,32 @@
                 "erc_coverage_skipped_reasons": {},
                 "erc_coverage_checked_rules": [
                     "erc.missing_tie:[\"nwell_tap\"]"
+                ]
+            }
+        },
+        {
+            "name": "adc_block.substrate-tie-wrong-rail.control",
+            "role": "negative control for substrate tie connectivity",
+            "spec": "controls/adc_block.substrate-tie-wrong-rail.control.json",
+            "deck": "gf180mcu",
+            "claim": "changing the asserted substrate tie's required rail from vss to vdd makes the checked substrate rule report all six asserted regions on the wrong net, while the n-well tie stays clean",
+            "expect": {
+                "exit_code": 3,
+                "status": "violations",
+                "erc_status": "violations",
+                "erc_finding_counts": {
+                    "erc.missing_tie": 6
+                },
+                "finding_nets": [
+                    "vdd"
+                ],
+                "erc_coverage_skipped_reasons": {},
+                "erc_coverage_checked_rules": [
+                    "erc.missing_tie:[\"nwell_tap\"]",
+                    "erc.missing_tie:[\"substrate_tie\"]"
+                ],
+                "erc_coverage_checked_by_well_assertion": [
+                    "erc.missing_tie:[\"substrate_tie\"]"
                 ]
             }
         },
