@@ -386,7 +386,7 @@ stays true whichever record the citation above names:
   `5.digital` cited on a multi-corner post-route `klt sta` run plus a
   bit-exact cocotb `klt functional-verification` run (#642), moving that row
   `no_evidence` -> `met`.
-- [`20261219-153439-0f546de9`](records/20261219-153439-0f546de9.md) — item 11
+- [`20261218-224947-47ca8944`](records/20261218-224947-47ca8944.md) — item 11
   (analog) re-pointed at the ERC run that grades the substrate tie over
   asserted `well_boxes` (#1327). The row stayed `met`; the record carries
   the asserted-region disclosure that the item-11 footnote above
