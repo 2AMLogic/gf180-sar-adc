@@ -336,12 +336,26 @@
         "asserted by `layout/erc/cases.json`) -- so the declaration is",
         "complete AND its verdict is clean, which is what `met` requires.",
         "",
-        "WHAT `met` HERE DOES NOT CLAIM. The substrate tie is not graded by",
-        "`erc.missing_tie` at all: `klt erc` needs a drawn `well_layer` and",
-        "the p-substrate is not drawn, so the two guard rings are covered",
-        "only by their membership of the one `vss` island (zero",
-        "`erc.unconnected_net`) and by the direct geometric measurement in",
-        "`layout/erc/well-tap-audit.json`. `pdn` is `no` and",
+        "WHAT `met` HERE DOES NOT CLAIM. Since issue #1327 the substrate tie",
+        "IS graded by `erc.missing_tie`: the supply spec declares it as a",
+        "second `ties[]` entry, `substrate_tie`, through asserted",
+        "`well_boxes` (klayout-tools#2255), and the cited run reports zero",
+        "findings for it from a rule that was checked --",
+        "`erc_coverage.checked` carries `erc.missing_tie:[\"substrate_tie\"]`",
+        "over six asserted regions: both guard rings and the diffusion",
+        "extent of the four sub-blocks that draw a substrate-tie strip.",
+        "What that does not corroborate is the region itself. The well",
+        "side of the substrate verdict is the caller's coordinates, which",
+        "this citation carries as `ties_checked_by_well_assertion`, and T1",
+        "item 11 asks a claimant to quote the tie's",
+        "`well_assertion_coverage` entry: `uncovered_tap_area_um2: 0.0` of",
+        "`drawn_tap_area_um2: 12078.438`, so every drawn diffusion polygon",
+        "lies inside the asserted boxes. The boxes' provenance is recorded",
+        "in the supply spec, `layout/erc/well-tap-audit.json` stays the",
+        "independent geometric measurement of the same structures, and the",
+        "control that proves the substrate rule could have fired is",
+        "`layout/erc/controls/adc_block.substrate-tie-wrong-rail.control.json`",
+        "(six findings, one per asserted region). `pdn` is `no` and",
         "`power_connectivity` is `unchecked` for want of a `klt",
         "place-and-route` response, which this analog partition does not",
         "have and item 11 does not require of it.",
@@ -354,18 +368,26 @@
       "parts": [
         {
           "role": "erc",
-          "file": "layout/erc/reports/20261121-133538-c352caca/adc_block.supply.erc.json",
+          "file": "layout/erc/reports/20261218-224511-54a519f1/adc_block.supply.erc.json",
           "manifest_pins": "sha256:b70635c8b3a7ced119222048716f297c289857d8435559f9bee5148d5c5fbf79",
           "manifest_pin_note": null,
           "note": [
-            "The `klt erc` supply run against `ADC_BLOCK`, re-minted at issue",
+            "Issue #1327 declares the substrate tie in the same supply spec, as",
+            "a second `ties[]` entry with asserted `well_boxes`, and re-minted",
+            "the run with klt 0.10.0 on the geometry #652 graded (record",
+            "20261213-230903-da1f9790, which stands as minted, append-only).",
+            "All 25 wells pass the checked n-well tie rule and all six asserted",
+            "substrate regions pass the checked substrate rule; the wrong-rail",
+            "controls report 25 and 6 missing ties.",
+            "The earlier `klt erc` run against `ADC_BLOCK` was re-minted at issue",
             "#378 against the Metal2-strapped geometry (record",
             "20260923-084733-5f13cf9; the prior 20260923-071448-e84ad26,",
             "20260921-175038-0811934 and 20260921-105407-3922180 stand as minted,",
             "append-only). `erc_status: \"clean\"`, `erc_finding_count: 0`, no",
             "coverage skip recorded -- and, since issue #356, the spec declares",
             "`ties[]`, so the zero `erc.missing_tie` in that count is a COMPUTED",
-            "verdict over 25 wells rather than a question never asked. That is",
+            "verdict over 25 wells and six asserted substrate regions rather",
+            "than a question never asked. That is",
             "precisely the difference between `supply_spec_incomplete` and `met`",
             "for this row. #378 moved the block-level straps off Poly2 and onto",
             "Metal2, which is an ELECTRICAL change (see",
@@ -376,12 +398,25 @@
           "envelope_asserts": {
             "erc_status": "clean",
             "erc_finding_count": 0,
+            "erc_coverage.checked_by_well_assertion": [
+              "erc.missing_tie:[\"substrate_tie\"]"
+            ],
+            "erc_coverage.well_assertion_coverage": [
+              {
+                "id": "erc.missing_tie:[\"substrate_tie\"]",
+                "tap_layer": "22/0",
+                "drawn_tap_area_um2": 12078.438,
+                "uncovered_tap_area_um2": 0.0,
+                "uncovered_tap_fraction": 0.0,
+                "extent_uncovered_fraction": 0.737258
+              }
+            ],
             "provenance.input.content_hash": "sha256:b70635c8b3a7ced119222048716f297c289857d8435559f9bee5148d5c5fbf79",
-            "provenance.spec.content_hash": "sha256:bc74828a66e9fba118ef7c5e491e6a1a76bd6cc2b6b7eee68c35890f3de5d81f"
+            "provenance.spec.content_hash": "sha256:427c192cefb9437c2267b11090fee5098df37e8774f1711a734b5b70406f1495"
           },
           "artifacts": {
             "layout/adc-top/adc_block.gds": "sha256:b70635c8b3a7ced119222048716f297c289857d8435559f9bee5148d5c5fbf79",
-            "layout/erc/adc_block.supply-spec.json": "sha256:bc74828a66e9fba118ef7c5e491e6a1a76bd6cc2b6b7eee68c35890f3de5d81f"
+            "layout/erc/adc_block.supply-spec.json": "sha256:427c192cefb9437c2267b11090fee5098df37e8774f1711a734b5b70406f1495"
           }
         },
         {
@@ -901,7 +936,7 @@
         "sim/cdac-bit-settling/testbench/tb.json": "sha256:103e258a89049905b0e7e2f900047c39d70c56abfc6e1da3a41007768bb921c0",
         "sim/cdac-bit-settling/testbench/tb_cdac_bit_settling.spice": "sha256:f52cbc6ee096faa17e73f3137d6f1a689eddd2773b4ef10fedb45d56ceeea412",
         "sim/characterize.sh": "sha256:d354c61192a84373697e6f5be798b5bd89c508a8e06e53c113447711f9ff89a8",
-        "sim/comparator-kickback/testbench/tb.json": "sha256:f2b2a1a379e6e35c4cebc5365434aa7c7d858350f14703bca116ea17600f90f4",
+        "sim/comparator-kickback/testbench/tb.json": "sha256:49777f6939943ce7327af027814f109744bd00fe82a68c44715dc326e658d386",
         "sim/comparator-kickback/testbench/tb_kickback.spice": "sha256:d298cecec278a1e7ad8261b89be79874db4fd118b90fb54c224acaca1e85e759",
         "sim/comparator-offset-gof/testbench/analyze_gof.py": "sha256:8e95faaeec8ef205134149595420fb7f0ca0ef5e0a701263efbfb0d1f8e4eddc",
         "sim/comparator-offset-gof/testbench/tb.json": "sha256:f242e3176cc7dfbf482b8974015188b35d17bbed17304e11df63a21572a24321",
@@ -996,10 +1031,10 @@
         "provenance.input.content_hash": "sha256:0484b267561f2609e639540dda7c72d7b0a3f6db2e46f83d5743bdf36e85d958"
       },
       "artifacts": {
-        "design/sar-logic/flow/gen_sar_ctrl_gates_tb.py": "sha256:b6d565d83b1f6b378c3a1215ef9d77f1de0cfb0a056903987fd64230d8150f6c",
+        "design/sar-logic/flow/gen_sar_ctrl_gates_tb.py": "sha256:1a3f33218c62831b637dc91554a2c9762e36739b1d8f09cc1ab9bab0aa76cb12",
         "signoff/testbench-inventory.digital.json": "sha256:0484b267561f2609e639540dda7c72d7b0a3f6db2e46f83d5743bdf36e85d958",
         "sim/sar-logic-functional-gates/testbench/tb.json": "sha256:a9e8b4e764f8c6cc7d210d89557c29155e4ed6c424dbc4811d4b5cbfddba94a9",
-        "sim/sar-logic-functional-gates/testbench/tb_sar_logic_functional_gates.spice": "sha256:dc0bfdfddfb1ece7d2de696a9f1e85c6acabf65b58ab41275ce9a2e77ed4eedb",
+        "sim/sar-logic-functional-gates/testbench/tb_sar_logic_functional_gates.spice": "sha256:3a386afecccf3c537f18bfff5e6681341ceeac3d4ff1e24fbd66a2bc2a1a914c",
         "sim/sar-logic-functional/testbench/tb.json": "sha256:e0ca7bbf7adff92b387c5860cf8623aab440497e8cc39069a0b7e200b944a800",
         "sim/sar-logic-functional/testbench/tb_sar_logic_functional.spice": "sha256:6f8e94c8246da70bdf10008cc92f76cbf788794da7883f11cd16eca594ea718c",
         "sim/sar-logic-timing-gates-bad/testbench/tb.json": "sha256:9a0de0f31187429e970127eebc023f78be0f67175b3a698601437f54e8e7bf36",
@@ -1043,7 +1078,7 @@
         "LICENSE": "sha256:15d2f103b1977f0f7406dbb20944453b53acb5f40966bf4aa5262a972f90d25b",
         ".github/workflows/ci.yml": "sha256:a4eec5b8bb01aef8aed55d3beb788ab05c596b43b4f1afd50c0349acff3c2155",
         "sim/README.md": "sha256:088cda189908aa45b74617fff6e63a1b8fde565dd8d254c229f7049de30b3bdd",
-        "docs/environment-setup.md": "sha256:f368ea13fb827008806cb645f6cc8678c2b266655440c25cfc50dcba599baf67",
+        "docs/environment-setup.md": "sha256:fd6d67d94e4308ec0feb909314ff07a37c7aa144c594428af5c3230c0c761a1c",
         "signoff/repo-hygiene-inventory.json": "sha256:f9f9c49e450d934c94b9ae8a6e3b9abbffb3d4fd2e3a8a864513b6d9675b9b0d"
       }
     },
@@ -1072,7 +1107,7 @@
         "LICENSE": "sha256:15d2f103b1977f0f7406dbb20944453b53acb5f40966bf4aa5262a972f90d25b",
         ".github/workflows/ci.yml": "sha256:a4eec5b8bb01aef8aed55d3beb788ab05c596b43b4f1afd50c0349acff3c2155",
         "sim/README.md": "sha256:088cda189908aa45b74617fff6e63a1b8fde565dd8d254c229f7049de30b3bdd",
-        "docs/environment-setup.md": "sha256:f368ea13fb827008806cb645f6cc8678c2b266655440c25cfc50dcba599baf67",
+        "docs/environment-setup.md": "sha256:fd6d67d94e4308ec0feb909314ff07a37c7aa144c594428af5c3230c0c761a1c",
         "signoff/repo-hygiene-inventory.json": "sha256:f9f9c49e450d934c94b9ae8a6e3b9abbffb3d4fd2e3a8a864513b6d9675b9b0d"
       }
     },
@@ -1131,8 +1166,8 @@
       "artifacts": {
         "design/sar-logic/flow/sar_ctrl/netlist/sar_ctrl.mcu7t5v0.synth.v": "sha256:69d5e68d54947621d734c75a17e23d20905a869fee5c41d0967a34776bacad2a",
         "design/sar-logic/flow/sar_ctrl/netlist/sar_ctrl.mcu9t5v0.synth.v": "sha256:9ddf42ae7eec87e0ab36ef531a692a77d27f92fb060783841b44781a0d27eec8",
-        "design/sar-logic/flow/synth_sar_ctrl.py": "sha256:6f5b2e9b1c43e665407cd58735cff19489658d8aada71b6255181d28a9901739",
-        "design/sar-logic/gen_sar_logic.py": "sha256:5ccac9454852040ddc10c90db5ffaf1142f1d16578f068a56f39c66c33d2ba56",
+        "design/sar-logic/flow/synth_sar_ctrl.py": "sha256:79054ca2ca6c58398dd742a36353e371f85d0d9bab2773716673e18a9a8dd362",
+        "design/sar-logic/gen_sar_logic.py": "sha256:7149b231f88a97bd583787f0b8808d90e4f2c4b3b31056182ac570f1287d1f67",
         "design/sar-logic/rtl/sar_ctrl.v": "sha256:3b6f34fe70cc2fd70d953125f2428a194e8ef8aed4e5f2ff9eeb6bd4fda83287",
         "design/sar-logic/sar_ctrl.spice": "sha256:ca7406eb3d4d43d4b9dda94a3a1109adde3b7e8250c4ed8c5b2e11cf48044681",
         "signoff/design-source/inventory.digital.json": "sha256:f760e57c45eac02ecca11cf80f81c778c63438214eb72c7f22eccbd709ec9da9"
@@ -1284,11 +1319,11 @@
     }
   },
   "report": {
-    "record_id": "20261208-214429-eac08ee0",
-    "json": "signoff/reports/20261208-214429-eac08ee0/signoff.json",
-    "text": "signoff/reports/20261208-214429-eac08ee0/signoff.txt",
-    "sha256": "sha256:c3782b74d3669268f416a1b417f0eaf70fbc9000eff3601f0309de7550b684bc",
-    "text_sha256": "sha256:81c236e95cef3a74d655c91189135cd003f3f4b74c770c85987ed69f8f138cef",
+    "record_id": "20261218-224947-47ca8944",
+    "json": "signoff/reports/20261218-224947-47ca8944/signoff.json",
+    "text": "signoff/reports/20261218-224947-47ca8944/signoff.txt",
+    "sha256": "sha256:79d340bf21bd492975088e7ccc7c8dd63dd54d13dda39d2aff9ed26d963a865d",
+    "text_sha256": "sha256:45ff7b2202ab938a0a6c8c7c1f054acbfc0d552e5a471854b6800397c8989235",
     "tier": null,
     "t1_item_count": 22,
     "t1_met_count": 20,

@@ -1,0 +1,170 @@
+=== A_tt
+ring popcount (ph[15:0], 7302 timepoints scored from first drdy rise at index 884, t=1063.0 ns, of 8186 accepted): min 0 max 6; timepoints with popcount != 1: 5368; longest != 1 run 5874.39 ns; histogram {0: 38, 1: 1934, 2: 548, 3: 1028, 4: 1437, 5: 324, 6: 1993}
+ring popcount != 1 runs longer than 5 ns: 8
+  t=3500.9 ns len=62.1 ns peak=2
+  t=3563.1 ns len=62.3 ns peak=2
+  t=3625.7 ns len=62.3 ns peak=2
+  t=3688.1 ns len=62.4 ns peak=2
+  t=3750.6 ns len=124.9 ns peak=2
+  t=3875.9 ns len=62.1 ns peak=2
+  t=3938.4 ns len=187.1 ns peak=3
+  t=4125.6 ns len=5874.4 ns peak=6
+
+conversions read out on v(se_drdy) > 1.65 V; 8186 accepted timepoints
+
+ #   drdy rise (s)    exp  settled code  settled |err|  inst max |err|          at (s)  dt after rise
+ 1    0.000000e+00      0          1020           1020            1020    0.000000e+00      0.000e+00
+ 2    1.062993e-06      5             5              0               0    1.062993e-06      0.000e+00
+ 3    2.062993e-06     21            21              0               0    2.062993e-06      0.000e+00
+ 4    3.062992e-06     37            48             11              11    3.062992e-06      0.000e+00
+ 5    4.000492e-06     66            64              2              11    4.000492e-06      0.000e+00
+ 6    4.937992e-06     82           256            174             187    4.937992e-06      0.000e+00
+ 7    5.875492e-06     98           512            414             427    5.875492e-06      0.000e+00
+ 8    6.875492e-06    114           512            398             411    6.875492e-06      0.000e+00
+ 9    7.750511e-06    130           640            510             523    7.750511e-06      0.000e+00
+10    8.750492e-06    146           512            366             379    8.750492e-06      0.000e+00
+11    9.750492e-06    160           512            352             363    9.750492e-06      0.000e+00
+
+worst INSTANTANEOUS |code-exp| over all windows : 1020 LSB   <- what `meas MAX v(se_aerr)` reports
+worst SETTLED       |code-exp| over all windows : 1020 LSB   <- what the conversions actually produced
+
+what `meas tran MAX v(se_aerr)` would report if the drdy gate were held off
+for a settling guard after each drdy rise (0 ns = the committed bseerr gate):
+  guard (ns)   MAX |code-exp| (LSB)  conversions still wrong   (wrong = |code-exp| > 0.5 LSB, this deck's bound)
+        0.00                   1020                        9
+        0.25                   1020                        9
+        0.50                    523                        8
+        1.00                    523                        8
+        2.00                    523                        8
+        5.00                    523                        8
+RESULT  : completed
+
+=== B_tt
+ring popcount (ph[15:0], 7524 timepoints scored from first drdy rise at index 910, t=1063.0 ns, of 8434 accepted): min 0 max 2; timepoints with popcount != 1: 268; longest != 1 run 62.34 ns; histogram {0: 116, 1: 7256, 2: 152}
+ring popcount != 1 runs longer than 5 ns: 3
+  t=2751.0 ns len=62.0 ns peak=2
+  t=2876.0 ns len=62.0 ns peak=2
+  t=3500.7 ns len=62.3 ns peak=2
+
+conversions read out on v(se_drdy) > 1.65 V; 8434 accepted timepoints
+
+ #   drdy rise (s)    exp  settled code  settled |err|  inst max |err|          at (s)  dt after rise
+ 1    1.062993e-06      5             5              0               0    1.062993e-06      0.000e+00
+ 2    2.062992e-06     21            21              0               0    2.062992e-06      0.000e+00
+ 3    3.062992e-06     37            40              3               3    3.062992e-06      0.000e+00
+ 4    4.062992e-06     53            64             11              11    4.062992e-06      0.000e+00
+ 5    5.062992e-06     69           128             59              59    5.062992e-06      0.000e+00
+ 6    6.062992e-06     85            85              0               0    6.062992e-06      0.000e+00
+ 7    7.062992e-06    101           101              0               0    7.062992e-06      0.000e+00
+ 8    8.062992e-06    117           117              0               0    8.062992e-06      0.000e+00
+ 9    9.062992e-06    133           133              0               0    9.062992e-06      0.000e+00
+
+worst INSTANTANEOUS |code-exp| over all windows : 59 LSB   <- what `meas MAX v(se_aerr)` reports
+worst SETTLED       |code-exp| over all windows : 59 LSB   <- what the conversions actually produced
+
+what `meas tran MAX v(se_aerr)` would report if the drdy gate were held off
+for a settling guard after each drdy rise (0 ns = the committed bseerr gate):
+  guard (ns)   MAX |code-exp| (LSB)  conversions still wrong   (wrong = |code-exp| > 0.5 LSB, this deck's bound)
+        0.00                     59                        3
+        0.25                     59                        3
+        0.50                     59                        3
+        1.00                     59                        3
+        2.00                     59                        3
+        5.00                     59                        3
+RESULT  : completed
+
+=== B_sf
+ring popcount (ph[15:0], 7427 timepoints scored from first drdy rise at index 903, t=1063.1 ns, of 8330 accepted): min 0 max 1; timepoints with popcount != 1: 79; longest != 1 run 62.88 ns; histogram {0: 79, 1: 7348}
+ring popcount != 1 runs longer than 5 ns: 1
+  t=3500.3 ns len=62.9 ns peak=0
+
+conversions read out on v(se_drdy) > 1.65 V; 8330 accepted timepoints
+
+ #   drdy rise (s)    exp  settled code  settled |err|  inst max |err|          at (s)  dt after rise
+ 1    1.063106e-06      5             6              1               1    1.063106e-06      0.000e+00
+ 2    2.063137e-06     21            21              0               0    2.063137e-06      0.000e+00
+ 3    3.063137e-06     37            37              0               0    3.063137e-06      0.000e+00
+ 4    4.500448e-06     60            60              0               0    4.500448e-06      0.000e+00
+ 5    5.500606e-06     76            76              0               0    5.500606e-06      0.000e+00
+ 6    6.500637e-06     92            92              0               0    6.500637e-06      0.000e+00
+ 7    7.500637e-06    108           108              0               0    7.500637e-06      0.000e+00
+ 8    8.500637e-06    124           124              0               0    8.500637e-06      0.000e+00
+ 9    9.500637e-06    140           140              0               0    9.500637e-06      0.000e+00
+
+worst INSTANTANEOUS |code-exp| over all windows : 1 LSB   <- what `meas MAX v(se_aerr)` reports
+worst SETTLED       |code-exp| over all windows : 1 LSB   <- what the conversions actually produced
+
+what `meas tran MAX v(se_aerr)` would report if the drdy gate were held off
+for a settling guard after each drdy rise (0 ns = the committed bseerr gate):
+  guard (ns)   MAX |code-exp| (LSB)  conversions still wrong   (wrong = |code-exp| > 0.5 LSB, this deck's bound)
+        0.00                      1                        1
+        0.25                      1                        1
+        0.50                      1                        1
+        1.00                      1                        1
+        2.00                      1                        1
+        5.00                      1                        1
+RESULT  : completed
+
+=== A_ss
+ring popcount (ph[15:0], 7153 timepoints scored from first drdy rise at index 868, t=1063.2 ns, of 8021 accepted): min 0 max 2; timepoints with popcount != 1: 69; longest != 1 run 0.87 ns; histogram {0: 60, 1: 7084, 2: 9}
+ring popcount != 1 runs longer than 5 ns: 0
+
+conversions read out on v(se_drdy) > 1.65 V; 8021 accepted timepoints
+
+ #   drdy rise (s)    exp  settled code  settled |err|  inst max |err|          at (s)  dt after rise
+ 1    1.063244e-06      5             6              1               1    1.063244e-06      0.000e+00
+ 2    2.063244e-06     21            21              0               0    2.063244e-06      0.000e+00
+ 3    3.063244e-06     37            52             15              15    3.063244e-06      0.000e+00
+ 4    4.063263e-06     53            53              0               0    4.063263e-06      0.000e+00
+ 5    5.063244e-06     69            69              0               0    5.063244e-06      0.000e+00
+ 6    6.063263e-06     85            85              0               0    6.063263e-06      0.000e+00
+ 7    7.063244e-06    101           101              0               0    7.063244e-06      0.000e+00
+ 8    8.063263e-06    117           117              0               0    8.063263e-06      0.000e+00
+ 9    9.063244e-06    133           133              0               0    9.063244e-06      0.000e+00
+
+worst INSTANTANEOUS |code-exp| over all windows : 15 LSB   <- what `meas MAX v(se_aerr)` reports
+worst SETTLED       |code-exp| over all windows : 15 LSB   <- what the conversions actually produced
+
+what `meas tran MAX v(se_aerr)` would report if the drdy gate were held off
+for a settling guard after each drdy rise (0 ns = the committed bseerr gate):
+  guard (ns)   MAX |code-exp| (LSB)  conversions still wrong   (wrong = |code-exp| > 0.5 LSB, this deck's bound)
+        0.00                     15                        2
+        0.25                     15                        2
+        0.50                     15                        2
+        1.00                     15                        2
+        2.00                     15                        2
+        5.00                     15                        2
+RESULT  : completed
+
+=== B_ss
+ring popcount (ph[15:0], 7410 timepoints scored from first drdy rise at index 892, t=1063.2 ns, of 8302 accepted): min 0 max 1; timepoints with popcount != 1: 54; longest != 1 run 0.57 ns; histogram {0: 54, 1: 7356}
+ring popcount != 1 runs longer than 5 ns: 0
+
+conversions read out on v(se_drdy) > 1.65 V; 8302 accepted timepoints
+
+ #   drdy rise (s)    exp  settled code  settled |err|  inst max |err|          at (s)  dt after rise
+ 1    0.000000e+00      0          1020           1020            1020    0.000000e+00      0.000e+00
+ 2    1.063244e-06      5             5              0               0    1.063244e-06      0.000e+00
+ 3    2.063262e-06     21            21              0               0    2.063262e-06      0.000e+00
+ 4    3.063244e-06     37            37              0               0    3.063244e-06      0.000e+00
+ 5    4.063262e-06     53            53              0               0    4.063262e-06      0.000e+00
+ 6    5.063244e-06     69            69              0               0    5.063244e-06      0.000e+00
+ 7    6.063262e-06     85            85              0               0    6.063262e-06      0.000e+00
+ 8    7.063244e-06    101           101              0               0    7.063244e-06      0.000e+00
+ 9    8.063262e-06    117           117              0               0    8.063262e-06      0.000e+00
+10    9.063244e-06    133           133              0               0    9.063244e-06      0.000e+00
+
+worst INSTANTANEOUS |code-exp| over all windows : 1020 LSB   <- what `meas MAX v(se_aerr)` reports
+worst SETTLED       |code-exp| over all windows : 1020 LSB   <- what the conversions actually produced
+
+what `meas tran MAX v(se_aerr)` would report if the drdy gate were held off
+for a settling guard after each drdy rise (0 ns = the committed bseerr gate):
+  guard (ns)   MAX |code-exp| (LSB)  conversions still wrong   (wrong = |code-exp| > 0.5 LSB, this deck's bound)
+        0.00                   1020                        1
+        0.25                   1020                        1
+        0.50                   1020                        1
+        1.00                      0                        0
+        2.00                      0                        0
+        5.00                      0                        0
+RESULT  : completed
+

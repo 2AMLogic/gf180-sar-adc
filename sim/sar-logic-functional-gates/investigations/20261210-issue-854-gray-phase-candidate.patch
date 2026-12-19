@@ -1,0 +1,63 @@
+--- a/design/sar-logic/rtl/sar_ctrl.v
++++ b/design/sar-logic/rtl/sar_ctrl.v
+@@ -142,34 +142,35 @@
+ );
+
+   // ---------------------------------------------------------------------
+-  // 16-phase one-hot sequencer (sar_seq). A one-hot ring; `start` is a
+-  // SYNCHRONOUS restart that forces stage 0 and clears every other stage
+-  // on the same edge, so an asserted `start` cannot inject a second token
+-  // alongside a circulating one. Real hardware has no XSPICE `ic=1`
+-  // initial condition: assert `start` for >= 1 clock after power-up to
+-  // seed the ring (ph0=1, every other phase 0) before relying on any
+-  // other output of this module -- see design/sar-logic/rtl/README.md.
+-  // ---------------------------------------------------------------------
+-  reg [15:0] ph;
++  // A cyclic Gray-coded phase counter. Decode all 16 states, including
++  // arbitrary known power-up states, into a single trial phase.
++  // Keep the encoding through synthesis: only one state bit may toggle
++  // at each normal clock edge, including the wrap from phase 15 to 0.
++  (* fsm_encoding = "none" *) reg [3:0] phase;
++  wire [15:0] ph;
++  wire [3:0] phase_bin = {phase[3], ^phase[3:2], ^phase[3:1], ^phase};
++  wire [3:0] phase_inc = phase_bin + 4'd1;
+
+   always @(posedge clk) begin
+-    ph[0] <= start | ph[15];
+-    ph[1] <= ph[0] & ~start;
+-    ph[2] <= ph[1] & ~start;
+-    ph[3] <= ph[2] & ~start;
+-    ph[4] <= ph[3] & ~start;
+-    ph[5] <= ph[4] & ~start;
+-    ph[6] <= ph[5] & ~start;
+-    ph[7] <= ph[6] & ~start;
+-    ph[8] <= ph[7] & ~start;
+-    ph[9] <= ph[8] & ~start;
+-    ph[10] <= ph[9] & ~start;
+-    ph[11] <= ph[10] & ~start;
+-    ph[12] <= ph[11] & ~start;
+-    ph[13] <= ph[12] & ~start;
+-    ph[14] <= ph[13] & ~start;
+-    ph[15] <= ph[14] & ~start;
++    phase <= start ? 4'h0 : (phase_inc ^ (phase_inc >> 1));
+   end
++
++  assign ph[ 0] = phase == 4'h0;
++  assign ph[ 1] = phase == 4'h1;
++  assign ph[ 2] = phase == 4'h3;
++  assign ph[ 3] = phase == 4'h2;
++  assign ph[ 4] = phase == 4'h6;
++  assign ph[ 5] = phase == 4'h7;
++  assign ph[ 6] = phase == 4'h5;
++  assign ph[ 7] = phase == 4'h4;
++  assign ph[ 8] = phase == 4'hc;
++  assign ph[ 9] = phase == 4'hd;
++  assign ph[10] = phase == 4'hf;
++  assign ph[11] = phase == 4'he;
++  assign ph[12] = phase == 4'ha;
++  assign ph[13] = phase == 4'hb;
++  assign ph[14] = phase == 4'h9;
++  assign ph[15] = phase == 4'h8;
+
+   // ---------------------------------------------------------------------
+   // DR-0014's two-phase bottom-plate sample, laid inside the same 4-clock

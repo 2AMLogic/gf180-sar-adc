@@ -583,6 +583,11 @@ def _run_decks_through_klt(args, tb, pdk, points, workdir, log_dir, stage_exp, r
     that the deck which ran is the deck which was composed. Raises
     :class:`batch.BatchError` on any failure to submit; there is no local
     fallback.
+
+    The report is attested once (:func:`batch.check_units`), right after it
+    comes back; the scorer and the execution summary share that one
+    attestation, so the counts the record carries are the facts the points
+    were judged on.
     """
     block, requested = _klt_batch_and_backend(args)
     build = batch_mod.build_deck_request(
@@ -594,8 +599,10 @@ def _run_decks_through_klt(args, tb, pdk, points, workdir, log_dir, stage_exp, r
     request_path = batch_mod.write_deck_request(build, deck_dir)
     outdir = deck_dir / "out"
     klt_report = batch_mod.submit_decks(request_path, outdir, requested, klt_cmd=args.klt_cmd)
+    attestation = batch_mod.check_units(build, klt_report, outdir)
     results = batch_mod.deck_results(
-        tb, points, build, klt_report, outdir, log_dir or workdir, args.timeout
+        tb, points, build, klt_report, outdir, log_dir or workdir, args.timeout,
+        attestation=attestation,
     )
     for result in results:
         progress(result)
@@ -609,7 +616,9 @@ def _run_decks_through_klt(args, tb, pdk, points, workdir, log_dir, stage_exp, r
             (snap_dir / f"{record_id}.deck.{corner_id}.spice").write_text(deck)
         (log_dir / "klt-request.json").write_text(batch_mod.request_text(build.request))
         _write_json(log_dir / "klt-report.json", klt_report)
-    execution = batch_mod.deck_execution_summary(build, klt_report, outdir, pdk, requested, results)
+    execution = batch_mod.deck_execution_summary(
+        build, klt_report, pdk, requested, attestation=attestation, results=results,
+    )
     batch_mod.apply_runner_caveats(
         execution, klt_report,
         needs_honored_options=bool(args.ngspice_threads or args.save_measured_vectors),

@@ -98,6 +98,35 @@ conversion that COMPLETES on schedule, which presupposes a comparator that
 always resolves to a rail. Keeping the hard ternary and slewing only its
 output preserves that.
 
+## Clock source (issue #854)
+
+The FUNCTIONAL deck's clock is the same waveform every other deck here
+emits -- 62.5 ns period, 100 ps rise and fall, 31.25 ns high plateau,
+`{vdd_val}` amplitude -- written as a PWL card with the four corner times
+of each period spelled out (`gen_sar_logic.explicit_edge_clock`), not as a
+`pulse(...)` card. Only the clock card differs; supply, stimulus, both
+loops, `tran 20n 64500n 0 20n` and every scoring bound are unchanged.
+
+Measured, not assumed: under that `tran` line's 20 ns maximum step an
+independent source's edge is not a breakpoint, so ngspice's first accepted
+point after a clock edge can land after the whole 100 ps ramp (64 of the
+1,031 rising edges before 64.5 us on a resistor fed by this clock alone).
+A real standard-cell flip-flop then samples data that only became valid
+after the edge it was clocked by. At -40 C and 3.30 V the `pulse(...)` card
+reproduced all three cold-corner failures of record
+`20261116-012005-d0b5171` on the UNMODIFIED controller -- the `tt` extra
+phase token, the `sf` token loss and `ss`'s wrong `q4` decision -- and the
+explicit card cleared each one in matched short probes
+(`sim/sar-logic-functional-gates/investigations/20261210-issue-854-cold-hold-paths.md`;
+disposition `spec/decision-records/DR-0054-gate-deck-clock-edge-resolution.md`).
+A PWL corner IS a breakpoint, so every edge is sampled.
+
+`FUNCTIONAL_CLOCK_STOP_NS` is that manifest's own transient stop time; a
+PWL card is finite where `pulse(...)` repeats forever, so a run longer than
+the card would silently stop clocking. The timing decks keep `pulse(...)`:
+they have not been qualified with the explicit card, and changing them
+would retire their committed 45-point records.
+
 ## Why the exhaustive functional sweep does NOT run at nconv=1024 here
 
 `sim/sar-logic-functional/`'s ideal-XSPICE sibling converts 1024 times (one
@@ -238,6 +267,11 @@ START_PULSE_CLOCKS = 2
 #: nominal corner); 64 keeps the full ratified `mos` corner grid tractable.
 FUNCTIONAL_NCONV = 64
 
+#: Where the functional deck's explicit clock card ends (issue #854 -- see
+#: module docstring's "Clock source"): the `tran` stop time of
+#: sim/sar-logic-functional-gates/testbench/tb.json, in ns.
+FUNCTIONAL_CLOCK_STOP_NS = 64_500
+
 #: `(R, C)` for the UNDELAYED comparators' output network -- see
 #: "Comparator output slew" below and `gen_sar_logic._loop`'s `cmp_out_rc`.
 #: 1 kohm * 100 fF = 100 ps, i.e. a ~220 ps 10-90% output edge: the same
@@ -323,6 +357,7 @@ def functional_gates(pdk: Pdk | None = None) -> str:
         start_pulse_clocks=START_PULSE_CLOCKS,
         generator_path=GENERATOR_PATH,
         cmp_out_rc=CMP_OUT_RC,
+        clock_lines=gen.explicit_edge_clock(FUNCTIONAL_CLOCK_STOP_NS),
     )
     return _assemble(body, subckt_text, used)
 

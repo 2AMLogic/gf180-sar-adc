@@ -1,0 +1,57 @@
+diff --git a/design/sar-logic/rtl/sar_ctrl.v b/design/sar-logic/rtl/sar_ctrl.v
+index fe98cb03..da1b19b9 100644
+--- a/design/sar-logic/rtl/sar_ctrl.v
++++ b/design/sar-logic/rtl/sar_ctrl.v
+@@ -152,23 +152,36 @@ module sar_ctrl_a (
+   // ---------------------------------------------------------------------
+   reg [15:0] ph;
+ 
++  // Self-correcting ring (issue #854). The plain ring has no self-correction:
++  // an injected extra token circulates forever and a dropped token (all-zero)
++  // is stable, which is how the -40 C `tt` ring degenerated to a rotating
++  // multi-hot block and the `sf` ring stopped (sim/sar-logic-functional-gates/
++  // investigations/20261116-issue-844-cold-corner-sequencing.md). Two
++  // structural rules make both states non-sticky, and neither changes the
++  // normal one-hot walk (a lone token at k-1 always has ph[k-2] clear):
++  //   * stage k sets only when its predecessor is set AND the predecessor's
++  //     own predecessor is clear, so a block of adjacent ones collapses to a
++  //     single token on the next edge;
++  //   * stage 0 also re-seeds when the whole ring is zero.
++  wire ring_zero = ~(|ph);
++
+   always @(posedge clk) begin
+-    ph[0] <= start | ph[15];
+-    ph[1] <= ph[0] & ~start;
+-    ph[2] <= ph[1] & ~start;
+-    ph[3] <= ph[2] & ~start;
+-    ph[4] <= ph[3] & ~start;
+-    ph[5] <= ph[4] & ~start;
+-    ph[6] <= ph[5] & ~start;
+-    ph[7] <= ph[6] & ~start;
+-    ph[8] <= ph[7] & ~start;
+-    ph[9] <= ph[8] & ~start;
+-    ph[10] <= ph[9] & ~start;
+-    ph[11] <= ph[10] & ~start;
+-    ph[12] <= ph[11] & ~start;
+-    ph[13] <= ph[12] & ~start;
+-    ph[14] <= ph[13] & ~start;
+-    ph[15] <= ph[14] & ~start;
++    ph[0] <= start | (ph[15] & ~ph[14]) | ring_zero;
++    ph[1] <= ph[0] & ~ph[15] & ~start;
++    ph[2] <= ph[1] & ~ph[0] & ~start;
++    ph[3] <= ph[2] & ~ph[1] & ~start;
++    ph[4] <= ph[3] & ~ph[2] & ~start;
++    ph[5] <= ph[4] & ~ph[3] & ~start;
++    ph[6] <= ph[5] & ~ph[4] & ~start;
++    ph[7] <= ph[6] & ~ph[5] & ~start;
++    ph[8] <= ph[7] & ~ph[6] & ~start;
++    ph[9] <= ph[8] & ~ph[7] & ~start;
++    ph[10] <= ph[9] & ~ph[8] & ~start;
++    ph[11] <= ph[10] & ~ph[9] & ~start;
++    ph[12] <= ph[11] & ~ph[10] & ~start;
++    ph[13] <= ph[12] & ~ph[11] & ~start;
++    ph[14] <= ph[13] & ~ph[12] & ~start;
++    ph[15] <= ph[14] & ~ph[13] & ~start;
+   end
+ 
+   // ---------------------------------------------------------------------

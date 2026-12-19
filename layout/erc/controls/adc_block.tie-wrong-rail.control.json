@@ -1,0 +1,54 @@
+{
+  "_comment": "Same declarations as adc_block.supply-spec.json with the n-well tap net changed from vdd to vss. The checked tie rule must report 25 missing ties.",
+  "stackup": [
+    { "name": "Poly2", "layer": "30/0", "role": "gate", "active_layer": "22/0" },
+    { "name": "Metal1", "layer": "34/0", "label_layer": "34/10" },
+    { "name": "Metal2", "layer": "36/0" },
+    { "name": "Metal3", "layer": "42/0" },
+    { "name": "Metal4", "layer": "46/0" },
+    { "name": "Metal5", "layer": "81/0" }
+  ],
+  "vias": [
+    { "name": "Contact", "layer": "33/0", "between": ["Poly2", "Metal1"] },
+    { "name": "Via1", "layer": "35/0", "between": ["Metal1", "Metal2"] },
+    { "name": "Via2", "layer": "38/0", "between": ["Metal2", "Metal3"] },
+    { "name": "Via3", "layer": "40/0", "between": ["Metal3", "Metal4"] },
+    { "name": "Via4", "layer": "41/0", "between": ["Metal4", "Metal5"] }
+  ],
+  "devices": [
+    { "name": "comparator_poly_load_resistor", "body_layer": "110/5", "on": "Poly2" },
+    { "name": "cdac_mim_unit_capacitor", "body_layer": "117/10", "on": "Via4" }
+  ],
+  "nets": [
+    { "name": "vdd", "kind": "supply" },
+    { "name": "vss", "kind": "supply" }
+  ],
+  "ties": [
+    { "name": "nwell_tap", "well_layer": "21/0", "tap_layer": "22/0", "tap_requires": ["32/0"], "connect_to": "Metal1", "net": "vss" },
+    {
+      "name": "substrate_tie",
+      "well_layer": null,
+      "well_boxes": [
+        [0.0, -11.0, 523.94, 10.8],
+        [0.0, 13.96, 523.94, 35.76],
+        [442.8, 43.26, 468.42, 70.72],
+        [480.73, 37.68, 573.88, 85.58],
+        [-9.3, -14.06, 590.66, -12.66],
+        [-9.3, -14.06, -7.9, 160.42],
+        [-9.3, 159.02, 440.7, 160.42],
+        [589.26, -14.06, 590.66, 90.62],
+        [439.3, 89.22, 590.66, 90.62],
+        [439.3, 89.22, 440.7, 160.42],
+        [459.3, 117.62, 662.085, 119.02],
+        [459.3, 159.02, 662.085, 160.42],
+        [459.3, 119.02, 460.7, 159.02],
+        [660.685, 119.02, 662.085, 159.02]
+      ],
+      "tap_layer": "22/0",
+      "tap_requires": ["31/0"],
+      "tap_excludes": ["21/0"],
+      "connect_to": "Metal1",
+      "net": "vss"
+    }
+  ]
+}
