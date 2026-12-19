@@ -1,0 +1,68 @@
+# Issue #1320: matched local A/B at ss_125c_2.97v, through conversion 2.
+# Toolchain: ngspice-47, one thread, gf180mcuD open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7.
+# sm141064.spice SHA-256: f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24
+# tb.json SHA-256: a9e8b4e764f8c6cc7d210d89557c29155e4ed6c424dbc4811d4b5cbfddba94a9
+# Candidate committed deck SHA-256: 3d813847cac9ce72f1191884e643260a637f76a1ffd8588eb4debb65e1eba228
+#
+# Accepted-timepoint extract. All six probes use --until 2.15u --tag se and the same additional nodes:
+# df_drdy,df_code,df_exp,se_shp,se_shxp,df_shp,df_shn,df_shxp,df_shxn,se_samp_tp_n,se_drdyg,df_samp_tp_n,df_drdyg
+# Both arms use the original 10 kΩ / 1 pF branch at each samp_tp_n output and the pinned PWL clock.
+# The offset arm adds 0.1190 lsbse to se_vinp and +/-0.05950 lsbdf to df_vinp/vinn at both ramp ends.
+# Maximum step: default = 20 ns (manifest), finer = 1 ns. Conversion 1 precedes the manifest's FROM=1.5u.
+#
+# edge is the interpolated falling mid-rail samp_tp_n crossing. first and last delimit the accepted
+# rows where min(drdy,drdyg)>vdd/2. Hold and ref are normalized LSB at the last scored row:
+# SE v(shp)/lsbse, DF 512 + (v(shp)-v(shn))/lsbdf. Bias is max|ref-hold| over the scored rows.
+# ideal is clamp(floor(hold),0,1023). Match flags cover all scored rows: constant common hold/ref code,
+# expected code matches ideal, converted code matches ideal. A first-row mutation at 2063.952173 ns in
+# the 1 ns candidate and an interior mutation at 2094.613744 ns in the 1 ns offset arm were rejected in
+# both loops.
+# baseline explicit-clock SHA-256: 3a386afecccf3c537f18bfff5e6681341ceeac3d4ff1e24fbd66a2bc2a1a914c
+# candidate explicit-clock SHA-256: ad16b106522bd02af2b0d1bc6a8bff9aa111506befac3d1cbec4437cf996bf91
+# candidate-offset explicit-clock SHA-256: 58fa07d264c8a982a4c7f149cc09ed74a483ca7fe12273b6a4cfceccc7706fd5
+
+## baseline default: 1739 points, probe rc 0
+loop conv  edge(ns)     first(ns)    last(ns)     points  hold(LSB)    ref(LSB)     bias(LSB)  ideal exp code  all-row match flags
+se   1    335.725832 1063.952232 1125.724167    45  5.85408092  6.04063961 1.866e-01     5   6    5  False/False/True
+se   2   1335.543241 2063.952224 2125.724157    45 21.85163213 22.04062438 1.890e-01    21  22   21  False/False/True
+df   1    335.725832 1063.952232 1125.724167    45  5.85408091  6.04063961 1.866e-01     5   6    5  False/False/True
+df   2   1335.543241 2063.952224 2125.724157    45 21.85163214 22.04062437 1.890e-01    21  22   21  False/False/True
+
+## baseline finer: 3207 points, probe rc 0
+loop conv  edge(ns)     first(ns)    last(ns)     points  hold(LSB)    ref(LSB)     bias(LSB)  ideal exp code  all-row match flags
+se   1    335.735353 1063.952180 1125.724100    89  5.86397509  6.04064344 1.767e-01     5   6    5  False/False/True
+se   2   1335.569551 2063.952173 2125.724090    89 21.86397694 22.04062824 1.767e-01    21  22   21  False/False/True
+df   1    335.735353 1063.952180 1125.724100    89  5.86397510  6.04064344 1.767e-01     5   6    5  False/False/True
+df   2   1335.569551 2063.952173 2125.724090    89 21.86397695 22.04062824 1.767e-01    21  22   21  False/False/True
+
+## candidate default: 1737 points, probe rc 0
+loop conv  edge(ns)     first(ns)    last(ns)     points  hold(LSB)    ref(LSB)     bias(LSB)  ideal exp code  all-row match flags
+se   1    335.876530 1063.952232 1125.724167    45  5.87915545  5.87915469 7.568e-07     5   5    5  True/True/True
+se   2   1335.694297 2063.952224 2125.724157    45 21.87638068 21.87637992 7.571e-07    21  21   21  True/True/True
+df   1    335.876530 1063.952232 1125.724167    45  5.87915544  5.87915468 7.577e-07     5   5    5  True/True/True
+df   2   1335.694297 2063.952224 2125.724157    45 21.87638067 21.87637992 7.578e-07    21  21   21  True/True/True
+
+## candidate finer: 3206 points, probe rc 0
+loop conv  edge(ns)     first(ns)    last(ns)     points  hold(LSB)    ref(LSB)     bias(LSB)  ideal exp code  all-row match flags
+se   1    335.735354 1063.952180 1125.724100    89  5.86397509  5.86397433 7.582e-07     5   5    5  True/True/True
+se   2   1335.569551 2063.952173 2125.724090    89 21.86397694 21.86397619 7.578e-07    21  21   21  True/True/True
+df   1    335.735354 1063.952180 1125.724100    89  5.86397510  5.86397434 7.583e-07     5   5    5  True/True/True
+df   2   1335.569551 2063.952173 2125.724090    89 21.86397695 21.86397619 7.582e-07    21  21   21  True/True/True
+
+## candidate-offset default: 1727 points, probe rc 0
+loop conv  edge(ns)     first(ns)    last(ns)     points  hold(LSB)    ref(LSB)     bias(LSB)  ideal exp code  all-row match flags
+se   1    335.876530 1063.952231 1125.724167    45  5.99815545  5.99815469 7.571e-07     5   5    5  True/True/True
+se   2   1335.694297 2063.952224 2125.724157    45 21.99538068 21.99537992 7.571e-07    21  21   21  True/True/True
+df   1    335.876530 1063.952231 1125.724167    45  5.99815544  5.99815468 7.578e-07     5   5    5  True/True/True
+df   2   1335.694297 2063.952224 2125.724157    45 21.99538068 21.99537992 7.578e-07    21  21   21  True/True/True
+
+## candidate-offset finer: 3202 points, probe rc 0
+loop conv  edge(ns)     first(ns)    last(ns)     points  hold(LSB)    ref(LSB)     bias(LSB)  ideal exp code  all-row match flags
+se   1    335.735354 1063.952180 1125.724100    89  5.98297509  5.98297433 7.578e-07     5   5    5  True/True/True
+se   2   1335.569551 2063.952173 2125.724090    89 21.98297694 21.98297619 7.578e-07    21  21   21  True/True/True
+df   1    335.735354 1063.952180 1125.724100    89  5.98297510  5.98297434 7.582e-07     5   5    5  True/True/True
+df   2   1335.569551 2063.952173 2125.724090    89 21.98297694 21.98297618 7.582e-07    21  21   21  True/True/True
+
+# At 1 ns, candidate conversion 2 shuts the scoring gate at the raw drdy falling crossing, 2125.882096 ns.
+# Both loops read 21.86398 LSB on hold and ref through the last scored row at 2125.724090 ns. At 2149.277097 ns,
+# the hold node has acquired 34.85250 LSB, while the retained reference still reads 21.86398 LSB.

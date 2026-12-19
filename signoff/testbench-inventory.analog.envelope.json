@@ -892,7 +892,7 @@
         "role": "testbench",
         "path": "sim/selftest.sh",
         "passed": true,
-        "content_hash": "sha256:5297efe39d14ebb6125e36bf31cbed02c1e04c91760624a156091502b7278520"
+        "content_hash": "sha256:7958d6374144265fbc23d8151e9d0c321d0929bb0fc2f55e44e7fe5bef8ea1fc"
       },
       {
         "check": "present",
