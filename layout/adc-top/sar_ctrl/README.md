@@ -133,13 +133,14 @@ comparison of the three routes is in `DR-0055`.
 
 What this means for the rest of this page: every hash, count and claim below
 that names `96c8e30a…`, `b2617195…` or `6d32ab0e…` describes route A, and
-each such record was superseded on C by PR #1308. No record ever cited B's
-trio.
+each such record was superseded on C by PR #1308. B was never the shipped
+signoff reference.
 
 `pnr_sar_ctrl.py` writes `sar_ctrl.{def,gds,v}` in place. Under the heavy
 image's pins it re-mints the shipped files byte for byte; under other pins
-it would replace them, and `git checkout -- layout/adc-top/sar_ctrl/`
-restores them. Nothing in the driver refuses the overwrite.
+it would replace them, and `git checkout -- layout/adc-top/sar_ctrl/sar_ctrl.def
+layout/adc-top/sar_ctrl/sar_ctrl.gds layout/adc-top/sar_ctrl/sar_ctrl.v`
+restores them (the README is left alone). Nothing in the driver refuses the overwrite.
 
 ## What is and is not claimed
 

@@ -95,8 +95,13 @@ the PDK pin all changed, and so did a design input: the reserved box,
 footprint 8646.028 → 8679.198 µm², DR-0050). The `tt_025C_3v30` Liberty is
 byte-identical in all three responses (`sha256:f9dee07c…`); the LEF /
 tech-LEF side of the re-pin was not compared file by file, and no run
-separates the tools from the box. B → C moved one request field and nothing
-else.
+separates the tools from the box. B → C moved two things, not one: the tap
+pitch (the placement change) and the layer map. The fleet restored
+`gf180mcu.map` for the DEF-to-GDS conversion, so `layer_map.resolution` in the
+archived P&R responses is `family`, `none`, `family` for A, B and C. B's
+response warns that its routing and vias landed on sequential layer numbers,
+and its DRC report checks 10 layers against C's 16. B's and C's DRC counts
+therefore differ in coverage as well as in placement.
 
 ## Decision
 
@@ -135,8 +140,9 @@ else.
   separate the tools from the box before deciding** (the ratification
   reviewer's request on PR #1307) — not chosen, and **untried**. The test
   would explain why A and B differ; it cannot make either shippable, and no
-  record relies on the attribution. The cause of the A → B divergence
-  therefore stays **unknown**.
+  record relies on the attribution. The cause of the A → B placement and
+  routing differences therefore stays **unknown**. Why B's GDS uses different
+  layer numbers is not unknown: the layer map was missing (see above).
 - **Record no decision** — let PR #1308's description and the macro's README
   speak. Not chosen: a decision that fixes which physical implementation
   ships belongs in `spec/` (CLAUDE.md), PR #1308 left it here on purpose,
@@ -180,8 +186,9 @@ else.
   which all of them agree on.
 - **Bad: a hazard that stays.** `pnr_sar_ctrl.py` writes the trio in place
   and nothing refuses the overwrite. Run under other pins it replaces the
-  shipped files in the working tree (`git checkout -- layout/adc-top/sar_ctrl/`
-  restores them). A guard is a code change outside this record.
+  shipped files in the working tree (`git checkout -- layout/adc-top/sar_ctrl/sar_ctrl.def
+  layout/adc-top/sar_ctrl/sar_ctrl.gds layout/adc-top/sar_ctrl/sar_ctrl.v`
+  restores them without touching the README). A guard is a code change outside this record.
 - **What A's records mean now.** They are not edited. Each one that names
   `96c8e30a…`, `b2617195…` or `6d32ab0e…` is evidence about a macro that no
   longer ships; PR #1308 superseded each with a record on C.
