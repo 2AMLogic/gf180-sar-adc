@@ -819,9 +819,7 @@ jobs:
     # (layout/toolchain.json's issue #426 paragraph says why):
     #   A: layout/toolchain.json's `klt_install` (PyPI release) -> DRC, LVS,
     #      IR/EM (power); the same build layout/power/toolchain.json pins.
-    #   B: layout/erc/toolchain.json's commit -> ERC. Built from a clone, not
-    #      a `git+URL` install: pip's URL install stamps `.dirty` on the
-    #      version, which run_erc.py's identity check rightly refuses.
+    #   B: layout/erc/toolchain.json's PyPI release and KLayout engine -> ERC.
     # Every pin is READ from those files, never restated here.
     #
     # Drift detection is each runner's own `--check` (run the cells, assert
@@ -868,19 +866,18 @@ jobs:
           read_pin() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))[sys.argv[2]])' "$1" "$2"; }
           klt_a="$(read_pin layout/toolchain.json klt_install)"
           klt_a_commit="$(read_pin layout/toolchain.json klt_last_verified_commit)"
-          klt_b_commit="$(read_pin layout/erc/toolchain.json klt_git_commit)"
+          klt_b="$(read_pin layout/erc/toolchain.json klt_install)"
+          erc_klayout_pkg="$(read_pin layout/erc/toolchain.json klayout_package)"
           klayout_pkg="$(read_pin layout/power/toolchain.json klayout_package)"
-          for v in "$klt_a" "$klt_a_commit" "$klt_b_commit" "$klayout_pkg"; do
+          for v in "$klt_a" "$klt_a_commit" "$klt_b" "$erc_klayout_pkg" "$klayout_pkg"; do
             test -n "$v" || { echo "::error::a klt/klayout pin is empty"; exit 1; }
           done
 
           python3 -m venv "$RUNNER_TEMP/klt-a"
           "$RUNNER_TEMP/klt-a/bin/pip" install --quiet "$klt_a" "klayout==$klayout_pkg"
 
-          git clone --quiet https://github.com/2AMLogic/klayout-tools "$RUNNER_TEMP/klt-src"
-          git -C "$RUNNER_TEMP/klt-src" checkout --quiet "$klt_b_commit"
           python3 -m venv "$RUNNER_TEMP/klt-b"
-          "$RUNNER_TEMP/klt-b/bin/pip" install --quiet "$RUNNER_TEMP/klt-src" "klayout==$klayout_pkg"
+          "$RUNNER_TEMP/klt-b/bin/pip" install --quiet "$klt_b" "klayout==$erc_klayout_pkg"
 
           # Provenance, in the log and the step summary.
           {
@@ -888,7 +885,8 @@ jobs:
             echo '```'
             echo "A (DRC/LVS/power): $klt_a  (expect commit $klt_a_commit)"
             "$RUNNER_TEMP/klt-a/bin/klt" version --format json
-            echo "B (ERC): $klt_b_commit"
+            echo "B (ERC): $klt_b"
+            "$RUNNER_TEMP/klt-b/bin/klt" --version
             "$RUNNER_TEMP/klt-b/bin/klt" version --format json
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"

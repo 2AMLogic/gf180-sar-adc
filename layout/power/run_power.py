@@ -171,9 +171,7 @@ def resolve_klt(pin: dict, override: str | None) -> tuple[str, dict]:
         toolchain_path="layout/power/toolchain.json",
         hint=(
             f"    pip install 'klayout=={pin['klayout_package']}'\n"
-            "See that file's _comment for why an older `klt` -- including "
-            "the one layout/erc/toolchain.json pins -- produces a WRONG "
-            "droop number on this block rather than no number."
+            "See that file's _comment for the fixes required by the droop calculation."
         ),
     )
 
