@@ -1001,5 +1001,209 @@ class PowerUpWindowContractTests(unittest.TestCase):
                 self.assertEqual(a[name], b[name])
 
 
+#: Issue #1319 / DR-0055: the extracted CDAC T-gate leaf whose gate
+#: capacitance loads the functional gate deck's control legs -- the same
+#: leaf `probe_code_readout.py --tgate-load` names (issue #913) and the one
+#: DR-0048's E1 measurement rests on. Restated here rather than imported
+#: so a silent repoint of the generator shows up as a failure.
+TGATE_LEAF = (
+    REPO / "layout" / "adc-top" / "parasitics" / "reports"
+    / "20261117-165510-3a3d361" / "adc_tgate.para.spice"
+)
+TGATE_LEGS = ("rel_n", "sel_hi_n", "sel_lo_n")
+TGATE_WEIGHTS = (256, 128, 64, 32, 16, 8, 4, 2, 1)
+TGATE_PINS = ("gn", "gp", "vdd", "vin", "vout", "vsubs")
+TGATE_LOAD_BANNER = "* ---- CDAC control-leg load (issue #1319, DR-0056) ----"
+
+
+def _leaf_subckt_block(text: str) -> str:
+    """The `.SUBCKT ADC_TGATE ... .ENDS ADC_TGATE` block of a leaf file."""
+    lines = text.splitlines()
+    start = [i for i, l in enumerate(lines)
+             if l.lower().startswith(".subckt adc_tgate")]
+    end = [i for i, l in enumerate(lines)
+           if l.lower().startswith(".ends adc_tgate")]
+    if len(start) != 1 or len(end) != 1 or end[0] < start[0]:
+        raise AssertionError(f"leaf has no single ADC_TGATE block: {start} {end}")
+    return "\n".join(lines[start[0]:end[0] + 1])
+
+
+def _loaded_instances(deck: str) -> dict[str, list[str]]:
+    """Every `Xtg_*` instance of a deck as `{name: [nodes..., model]}`."""
+    rows = [l.split() for l in deck.splitlines() if l.startswith("Xtg_")]
+    names = [r[0] for r in rows]
+    assert len(names) == len(set(names)), "duplicate Xtg_ instance"
+    return {r[0]: r[1:] for r in rows}
+
+
+class CdacLegLoadTests(unittest.TestCase):
+    """Issue #1319, DR-0055: the FUNCTIONAL gate deck loads every
+    CDAC-array control leg with the extracted T-gate's gate.
+
+    The deck's select legs drive nothing physical -- the behavioural CDAC
+    reads them inside B-source expressions, which sense voltage with
+    infinite impedance -- so a few fF of gate-drain coupling charge put the
+    rising drivers tenths of a volt above the rail, and `nside_cells_df`'s
+    raw sum overshot 9.1 at four slow-NMOS points (record `cc9f63b`). The
+    real bit cell loads each leg with one `ADC_TGATE`; DR-0048 measured the
+    same excursion falling to 9.0463 into that load. The design owner put
+    that load in the deck (operator ruling 2026-12-19) rather than move the
+    bound or the driver. These tests pin what the change may and may not
+    touch, on committed text and without a PDK:
+
+    * one extracted `ADC_TGATE` per control leg per loop (3 families x 9
+      weights x `se`/`df` = 54), `gn`/`gp` on the leg's own `_n`/`_p`
+      nets, wired by the leaf's own pin order;
+    * the inlined leaf is the extracted subckt verbatim, and a leaf that
+      is not the pinned one is refused instead of silently loaded;
+    * channels parked on one mid-rail node, body and substrate grounded,
+      supply on the DUT's own `vdd_gate` -- the three terminations the
+      E1 construction measured;
+    * only the functional gate deck carries the load, and everything in
+      it that is not the load section is byte-identical to the unloaded
+      composition: no bound, window, stimulus or controller netlist moves.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        # This class runs before GateTbDriftTests (alphabetical order) and
+        # needs no PDK, so it loads the generator module itself.
+        if not hasattr(gen_gates, "TGATE_LEAF"):
+            _spec.loader.exec_module(gen_gates)
+
+    def _expected_instances(self) -> dict[str, list[str]]:
+        nets = {"gn": "{leg}n", "gp": "{leg}p", "vdd": "vdd_gate",
+                "vin": "vcm_tg", "vout": "vcm_tg", "vsubs": "vsubs"}
+        return {
+            f"Xtg_{tag}_{leg}_{w}":
+                [nets[p].format(leg=f"{tag}_{leg}_{w}") for p in TGATE_PINS]
+                + ["ADC_TGATE"]
+            for tag in ("se", "df")
+            for leg in TGATE_LEGS
+            for w in TGATE_WEIGHTS
+        }
+
+    def test_one_extracted_tgate_per_control_leg_per_loop(self):
+        got = _loaded_instances((REPO / FUNCTIONAL_GATES_DECK).read_text())
+        self.assertEqual(54, len(got), "3 families x 9 weights x 2 loops")
+        self.assertEqual(self._expected_instances(), got)
+
+    def test_every_loaded_gate_net_is_a_leg_the_dut_port_drives(self):
+        """Each `gn`/`gp` net must be a port of that loop's own `x<tag>`
+        DUT instance -- a renamed leg would leave the gate on a floating
+        node and load nothing."""
+        deck = (REPO / FUNCTIONAL_GATES_DECK).read_text()
+        for tag in ("se", "df"):
+            start = next(i for i, l in enumerate(deck.splitlines())
+                         if l.startswith(f"x{tag} "))
+            port_nets: list[str] = []
+            for line in deck.splitlines()[start:]:
+                port_nets += line.split()
+                if line.rstrip().endswith("sar_ctrl_a"):
+                    break
+            for name, conns in _loaded_instances(deck).items():
+                if not name.startswith(f"Xtg_{tag}_"):
+                    continue
+                self.assertEqual(2, sum(n in port_nets for n in conns[:2]),
+                                 f"{name}: gn/gp not both DUT ports")
+
+    def test_inlined_leaf_is_the_extracted_subckt_verbatim(self):
+        block = _leaf_subckt_block(TGATE_LEAF.read_text())
+        deck = (REPO / FUNCTIONAL_GATES_DECK).read_text()
+        self.assertEqual(block, gen_gates._tgate_subckt_text())
+        self.assertEqual(1, deck.count(block), "the leaf block appears once")
+        self.assertNotIn(".GLOBAL vsubs", deck,
+                         "vsubs reaches the instances through the leaf's own "
+                         "pin, not a second global declaration")
+
+    def test_leaf_pin_order_is_the_one_the_instances_wire(self):
+        self.assertEqual(list(TGATE_PINS), list(gen_gates._tgate_leaf_pins()))
+        self.assertEqual(TGATE_LOAD_BANNER, gen_gates.TGATE_LOAD_BANNER)
+
+    def test_channels_body_and_supply_are_tied_as_e1_measured_them(self):
+        lines = (REPO / FUNCTIONAL_GATES_DECK).read_text().splitlines()
+        self.assertEqual(1, lines.count("vgcm vcm_tg 0 dc {vdd_val/2}"))
+        self.assertEqual(1, lines.count("vsubsrc vsubs 0 dc 0"))
+        self.assertEqual(1, lines.count(".global vdd_gate"))
+        self.assertEqual(1, lines.count("vvdd_gate vdd_gate 0 dc {vdd_val}"))
+
+    def test_a_leaf_that_is_not_the_pinned_one_is_refused(self):
+        """The generator inlines the leaf by content, so its identity is
+        enforced by digest: an edited or re-extracted leaf fails loudly
+        rather than re-baselining every record through a silent drift."""
+        other = TGATE_LEAF.read_text().replace("W=10U", "W=11U")
+        pinned = gen_gates.TGATE_LEAF
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "adc_tgate.para.spice"
+            path.write_text(other)
+            gen_gates.TGATE_LEAF = path
+            try:
+                with self.assertRaises(gen_gates.GateTbError):
+                    gen_gates._tgate_subckt_text()
+            finally:
+                gen_gates.TGATE_LEAF = pinned
+
+    def test_only_the_functional_gate_deck_is_loaded(self):
+        decks = [
+            "sim/sar-logic-functional/testbench/tb_sar_logic_functional.spice",
+            "sim/sar-logic-timing/testbench/tb_sar_logic_timing.spice",
+            FIVE_LOOP_DECK,
+            *(_per_loop_deck(tag) for tag in TIMING_LOOP_TAGS),
+        ]
+        for rel in decks:
+            with self.subTest(deck=rel):
+                text = (REPO / rel).read_text()
+                self.assertNotIn("Xtg_", text)
+                self.assertNotIn("ADC_TGATE", text)
+
+    def test_everything_outside_the_load_section_is_the_unloaded_deck(self):
+        """The deck is the pre-DR-0056 composition with exactly one block
+        inserted: the body before the banner is `gen._functional_body`'s
+        own text, and the controller subckt follows the banner's section
+        unchanged. No bound, window or stimulus moves with the load."""
+        deck = (REPO / FUNCTIONAL_GATES_DECK).read_text()
+        sys.path.insert(0, str(REPO / "design" / "sar-logic"))
+        import gen_sar_logic as gen  # noqa: PLC0415
+
+        body = gen._functional_body(
+            gen_gates.FUNCTIONAL_NCONV,
+            dut_subckt=gen_gates.TOP,
+            start_pulse_clocks=gen_gates.START_PULSE_CLOCKS,
+            generator_path=gen_gates.GENERATOR_PATH,
+            cmp_out_rc=gen_gates.CMP_OUT_RC,
+            clock_lines=gen.explicit_edge_clock(gen_gates.FUNCTIONAL_CLOCK_STOP_NS),
+        )
+        self.assertEqual(1, deck.count(TGATE_LOAD_BANNER + "\n"))
+        head, _, tail = deck.partition(TGATE_LOAD_BANNER + "\n")
+        self.assertEqual("\n".join(body) + "\n\n", head)
+        marker = "* Externally-supplied net(s) this subckt's cells bind but nothing"
+        load, _, rest = tail.partition(marker)
+        self.assertEqual("\n".join(gen_gates._tgate_load_lines()) + "\n\n", load)
+        self.assertTrue(rest.startswith("\n* inside it drives."))
+        self.assertIn(".subckt sar_ctrl_a clk start mode cmp", marker + rest)
+        self.assertTrue(rest.rstrip().endswith("vvdd_gate vdd_gate 0 dc {vdd_val}"))
+
+    def test_every_loop_of_the_deck_is_loaded(self):
+        """A loop `gen._functional_body` composes without a load here
+        would keep the zero-load witness this change exists to remove."""
+        deck = (REPO / FUNCTIONAL_GATES_DECK).read_text()
+        loops = set(re.findall(r"(?m)^\* ---- loop (\w+) ----$", deck))
+        self.assertEqual({"se", "df"}, loops)
+        self.assertEqual(sorted(loops), sorted(gen_gates.TGATE_LOADED_LOOPS))
+        loaded = {name.split("_")[1] for name in _loaded_instances(deck)}
+        self.assertEqual(loops, loaded)
+
+    def test_scoring_and_bounds_are_untouched(self):
+        """The raw `nside_cells_df` check keeps its expression, its 1.5 us
+        window and its 8.9-9.1 bound: the load changes what the legs drive,
+        not what the check measures."""
+        manifest = _manifest(FUNCTIONAL_GATES_SLUG)
+        self.assertIn("meas tran nside_df MAX v(df_nside) FROM=1.5u",
+                      manifest["analyses"])
+        self.assertEqual({"min": 8.9, "max": 9.1},
+                         {k: manifest["checks"]["nside_cells_df"][k]
+                          for k in ("min", "max")})
+
+
 if __name__ == "__main__":
     unittest.main()
