@@ -59,7 +59,9 @@ it is a debugging instrument, not an evidence writer. Only
 
     # issue #910's E1 load-swap A/B, re-runnable as a flag (issue #913):
     # the composed deck + one extracted ADC_TGATE per CDAC control leg
-    # (the real post-P&R gate load the committed testbench omits)
+    # (the real post-P&R gate load). Since DR-0056 (issue #1319) the
+    # committed functional-gates deck carries this load itself, so the
+    # flag is an A/B against an UNLOADED fragment named with --netlist:
     python3 design/sar-logic/flow/probe_code_readout.py \
         sar-logic-functional-gates --tag df --corner ss --temp -40 \
         --vdd 3.30 --until 4.2u \
@@ -537,9 +539,12 @@ def main(argv: list[str] | None = None) -> int:
                         "named parasitic leaf, gn/gp on this deck's own "
                         "<tag>_<leg>_<w>n/p leg nets, vdd pin on vdd_gate, "
                         "channels parked on a mid-rail vcm_tg, vsubs "
-                        "grounded -- the real post-P&R gate load. Writes "
-                        "NOTHING; this only answers what the control legs' "
-                        "ringing looks like into that load")
+                        "grounded -- the real post-P&R gate load. Since "
+                        "DR-0056 the committed functional-gates deck "
+                        "carries this load itself: pass --netlist an "
+                        "unloaded fragment, or the legs get it twice. "
+                        "Writes NOTHING; this only answers what the control "
+                        "legs' ringing looks like into that load")
     p.add_argument("--exp-const", type=float, default=None, metavar="CODE",
                    help="reference code for a loop that has no <tag>_exp "
                         "node of its own (the `tie` loop measures against "
