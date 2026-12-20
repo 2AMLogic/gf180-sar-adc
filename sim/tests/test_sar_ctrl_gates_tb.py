@@ -58,6 +58,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import hashlib
 import re
 import shutil
 import subprocess
@@ -66,9 +67,17 @@ import tempfile
 import unittest
 from decimal import Decimal
 from pathlib import Path
+from unittest import mock
 
 REPO = Path(__file__).resolve().parents[2]
 GEN = REPO / "design" / "sar-logic" / "flow" / "gen_sar_ctrl_gates_tb.py"
+
+#: Issue #1319: the extracted CDAC T-gate leaf the functional gate deck
+#: inlines as its control-leg load. Restated here rather than imported, like
+#: TIMING_LOOP_TAGS, so a silent re-pointing of the generator at another
+#: leaf shows up as a failure against the leaf the records name.
+TGATE_PARA = (REPO / "layout" / "adc-top" / "parasitics" / "reports"
+              / "20261117-165510-3a3d361" / "adc_tgate.para.spice")
 
 #: Issue #311: the five loops of the gate-level timing deck, in emission
 #: order. Mirrors `gen_sar_logic.TIMING_LOOP_TAGS` -- deliberately restated
@@ -999,6 +1008,147 @@ class PowerUpWindowContractTests(unittest.TestCase):
         for name in CODE_MEAS:
             with self.subTest(meas=name):
                 self.assertEqual(a[name], b[name])
+
+
+class CdacLegLoadTests(unittest.TestCase):
+    """Issue #1319, DR-0056: the functional gate deck loads every CDAC
+    control leg with the real extracted T-gate.
+
+    The deck's select legs drive nothing physical (the behavioural CDAC
+    reads them inside B-source expressions), so a leg carried only its own
+    driver parasitics and a rising select driver's gate-drain coupling ran
+    about four times its real amplitude, putting the raw `nside_cells_df`
+    sum over its 9.1 ceiling at four of the explicit-clock grid's 45 points
+    (DR-0048). Investigation #910's E1 arm measured the worst of them at
+    9.0463 with the extracted `ADC_TGATE` on the legs, and the design
+    owner's ruling put that load model on the deck. These tests pin what
+    the change may and may not touch, on the committed artifacts and
+    without a PDK (`GateTbDriftTests` covers a fresh regeneration):
+
+    * the load IS the E1 construction, pin for pin: one instance per
+      control leg per loop (rel/hi/lo x 9 weights x se/df = 54), `gn`/`gp`
+      on the loop's own leg nets, `vdd` on `vdd_gate`, channels on one
+      mid-rail node the deck never switches, `vsubs` grounded;
+    * the leaf is inlined verbatim under its path and sha256 -- a fragment
+      may not `.include`, so that header is the provenance;
+    * the load is the ONLY change: delete the block and the deck is
+      byte-for-byte the zero-load deck of record 20261210-110820-cc9f63b;
+    * only the functional gate deck carries it;
+    * a renamed leg net, a missing leaf or a re-pinned leaf is refused
+      rather than silently wiring a gate onto a floating node.
+    """
+
+    ZERO_LOAD_DECK_SHA256 = (
+        "3a386afecccf3c537f18bfff5e6681341ceeac3d4ff1e24fbd66a2bc2a1a914c")
+
+    @classmethod
+    def setUpClass(cls):
+        _spec.loader.exec_module(gen_gates)
+        cls.load = gen_gates._tgate_load()
+        cls.deck = (REPO / FUNCTIONAL_GATES_DECK).read_text()
+
+    def _instances(self) -> list[list[str]]:
+        return [l.split() for l in self.deck.splitlines() if l.startswith("Xtg_")]
+
+    def test_one_instance_per_leg_weight_and_loop(self):
+        expected = sorted(
+            f"Xtg_{tag}_{leg}_{w}"
+            for tag in ("se", "df")
+            for leg in ("rel_n", "sel_hi_n", "sel_lo_n")
+            for w in (256, 128, 64, 32, 16, 8, 4, 2, 1))
+        self.assertEqual(len(expected), 54)
+        self.assertEqual(expected, sorted(f[0] for f in self._instances()))
+
+    def test_pin_wiring_follows_the_extracted_leaf(self):
+        """Positional pins against the leaf's own `.SUBCKT ADC_TGATE`
+        line: gn<-<leg>n, gp<-<leg>p, vdd<-vdd_gate, vin/vout<-vcm_tg,
+        vsubs<-vsubs."""
+        subckt = next(l for l in TGATE_PARA.read_text().splitlines()
+                      if l.lower().startswith(".subckt adc_tgate"))
+        self.assertEqual(subckt.split()[2:],
+                         ["gn", "gp", "vdd", "vin", "vout", "vsubs"])
+        for f in self._instances():
+            tag, tail = f[0][len("Xtg_"):].split("_", 1)
+            leg, w = tail.rsplit("_", 1)
+            self.assertEqual(f[-1], "ADC_TGATE")
+            self.assertEqual(
+                f[1:-1],
+                [f"{tag}_{leg}_{w}n", f"{tag}_{leg}_{w}p",
+                 "vdd_gate", "vcm_tg", "vcm_tg", "vsubs"],
+                f"{f[0]}: pin wiring diverged from the E1 construction")
+
+    def test_every_gate_net_is_driven_by_its_loop(self):
+        """Each `gn`/`gp` must be a net the loop body already names -- the
+        DUT instance or a B-source -- or the T-gate loads a floating 0 V
+        node and the raw sum quietly goes back to its zero-load reading."""
+        body = self.deck[: self.deck.index(self.load)]
+        for f in self._instances():
+            for net in (f[1], f[2]):
+                with self.subTest(net=net):
+                    self.assertRegex(body, rf"\b{re.escape(net)}\b")
+
+    def test_channels_body_and_supply_terminations(self):
+        self.assertIn("vgcm vcm_tg 0 dc {vdd_val/2}", self.load)
+        self.assertIn("vsubsrc vsubs 0 dc 0", self.load)
+        self.assertRegex(self.load, r"(?mi)^\.global vsubs$")
+        self.assertRegex(self.deck, r"(?m)^\.global vdd_gate$")
+        self.assertRegex(self.deck, r"(?m)^vvdd_gate vdd_gate 0 dc \{vdd_val\}$")
+
+    def test_the_leaf_is_inlined_verbatim_under_its_digest(self):
+        self.assertEqual(TGATE_PARA, REPO / gen_gates.TGATE_PARA_REL)
+        self.assertIn(TGATE_PARA.read_text().rstrip("\n"), self.deck)
+        self.assertIn(f"* leaf: {gen_gates.TGATE_PARA_REL}", self.load)
+        self.assertIn(
+            f"* leaf sha256: {hashlib.sha256(TGATE_PARA.read_bytes()).hexdigest()}",
+            self.load)
+
+    def test_the_load_is_the_only_change_to_the_deck(self):
+        self.assertEqual(1, self.deck.count(self.load))
+        self.assertTrue(self.deck.endswith(
+            self.load + "\nvvdd_gate vdd_gate 0 dc {vdd_val}\n"))
+        zero_load = self.deck.replace("\n" + self.load, "", 1)
+        self.assertEqual(
+            hashlib.sha256(zero_load.encode()).hexdigest(),
+            self.ZERO_LOAD_DECK_SHA256,
+            "deleting the load block must give back the zero-load deck "
+            "record 20261210-110820-cc9f63b measured -- something else "
+            "in the functional deck moved")
+
+    def test_only_the_functional_gate_deck_is_loaded(self):
+        decks = [
+            "sim/sar-logic-functional/testbench/tb_sar_logic_functional.spice",
+            FIVE_LOOP_DECK,
+            *(_per_loop_deck(tag) for tag in TIMING_LOOP_TAGS),
+        ]
+        for rel in decks:
+            with self.subTest(deck=rel):
+                text = (REPO / rel).read_text()
+                self.assertNotIn("Xtg_", text)
+                self.assertNotIn("ADC_TGATE", text)
+
+    def test_a_renamed_leg_net_is_refused(self):
+        good = "\n".join(net for tag in ("se", "df")
+                         for net in gen_gates._tgate_nets(tag))
+        gen_gates._assert_tgate_nets_exist(good)
+        for bad in ("", good.replace("df_sel_hi_n_256n", "df_sel_hi_n_256x")):
+            with self.subTest(body=bad[:40]), self.assertRaises(gen_gates.GateTbError):
+                gen_gates._assert_tgate_nets_exist(bad)
+
+    def test_a_leaf_that_is_not_the_pinned_tgate_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            leaf = Path(tmp) / "adc_tgate.para.spice"
+            with mock.patch.object(gen_gates, "TGATE_PARA", leaf):
+                with self.assertRaises(gen_gates.GateTbError):
+                    gen_gates._tgate_load()
+                for text in (
+                    ".SUBCKT ADC_TGATE gn gp vdd vout vin vsubs\n.ENDS ADC_TGATE\n",
+                    ".SUBCKT ADC_TGATE gn gp vdd vin vout\n.ENDS ADC_TGATE\n",
+                    ".SUBCKT ADC_TGATE gn gp vdd vin vout vsubs\n",
+                    ".SUBCKT OTHER gn gp vdd vin vout vsubs\n.ENDS OTHER\n",
+                ):
+                    leaf.write_text(text)
+                    with self.subTest(leaf=text), self.assertRaises(gen_gates.GateTbError):
+                        gen_gates._tgate_load()
 
 
 if __name__ == "__main__":

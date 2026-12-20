@@ -127,6 +127,51 @@ the card would silently stop clocking. The timing decks keep `pulse(...)`:
 they have not been qualified with the explicit card, and changing them
 would retire their committed 45-point records.
 
+## CDAC control-leg load (issue #1319, DR-0056)
+
+The FUNCTIONAL deck's select legs drive nothing physical: the
+behavioural CDAC (`bdftopp`/`bdfconf`/`bdfnside` and their `se`
+counterparts) reads each leg inside a B-source expression, which senses
+voltage with infinite impedance, so a leg carried only its own driver
+transistors' parasitics. In the real array every control leg is the
+gate of one transmission gate per bit cell (`design/cdac/cdac_array.sch`:
+nfet_03v3 W=10 um on the `_n` leg, pfet_03v3 W=20 um on the `_p` leg,
+about 30-60 fF each). Into the few-fF witness, the gate-drain overlap
+coupling of a RISING select driver ran about four times its real
+amplitude and pushed the raw `nside_cells_df` sum past its 9.1 ceiling
+at four of the explicit-clock grid's 45 points (record
+`20261210-110820-cc9f63b`: 9.16026 / 9.15974 / 9.14065 / 9.12987, one
+asserted leg per weight at every peak, the boolean one-hot pattern
+intact). DR-0048 attributed the term; investigation #910's E1 arm
+measured it falling to 9.0463 at `ss_-40c` with the real extracted
+T-gate load on the legs. The design owner's ruling on #1319 (2026-12-19)
+selected that load model, so the committed functional deck now carries
+it: `TGATE_PARA` below is inlined VERBATIM, once, and
+`_tgate_load()` hangs one `ADC_TGATE` on every control leg of both
+loops -- the same construction, pin for pin, as
+`probe_code_readout.py --tgate-load`, which rebuilt E1 as a flag.
+
+Inlined rather than `.include`d because a netlist fragment may not
+carry `.include` (`sim/harness/testbench.py` FORBIDDEN_DIRECTIVES: the
+harness owns every file reference so one deck can sweep the whole PVT
+grid). The leaf's path and sha256 travel in the emitted comment, and
+`--check` fails the moment the committed leaf and the committed deck
+drift apart. Channels are parked on one mid-rail node the deck never
+switches (the gate capacitance is the load), `vsubs` is grounded the
+way the committed extracted bench grounds it, and the `vdd` pin sits on
+the DUT supply `vdd_gate` -- none of these is tuned: the ruling is
+explicit that if the overshoot survives the real load the cause is in
+the select driver, and the deck comes back to the owner rather than
+the load model being adjusted to hide it.
+
+The bound is UNCHANGED: `nside_cells_df` keeps DR-0027/DR-0054's raw
+8.9-9.1 over the same `FROM=1.5u` window, above-rail samples included.
+This changes the deck's netlist sha256, so every earlier record under
+`sim/sar-logic-functional-gates/records/` stays evidence for the
+zero-load instrument. Only the functional gate deck is loaded: the
+rung-1 ideal deck and the six timing gate decks are untouched, so
+their committed records keep naming the decks they measured.
+
 ## Why the exhaustive functional sweep does NOT run at nconv=1024 here
 
 `sim/sar-logic-functional/`'s ideal-XSPICE sibling converts 1024 times (one
@@ -231,6 +276,8 @@ already committed (`../flow/sar_ctrl/netlist/sar_ctrl.mcu7t5v0.synth.v`).
 from __future__ import annotations
 
 import argparse
+import hashlib
+import re
 import sys
 from pathlib import Path
 
@@ -279,6 +326,22 @@ FUNCTIONAL_CLOCK_STOP_NS = 64_500
 #: 0.35 % of the 62.5 ns bit cycle these decks measure margins in.
 CMP_OUT_RC = ("1k", "100f")
 
+#: The extracted CDAC T-gate leaf whose gate capacitance loads every
+#: control leg in the real bit cell -- issue #1319, see module docstring
+#: "CDAC control-leg load". The same leaf the committed extracted benches
+#: instantiate (`sim/device-switch-ron/testbench/tb_switch_ron_extracted.spice`).
+TGATE_PARA_REL = ("layout/adc-top/parasitics/reports/"
+                  "20261117-165510-3a3d361/adc_tgate.para.spice")
+TGATE_PARA = REPO / TGATE_PARA_REL
+
+#: The CDAC-array control-leg families the DUT drives, as `_functional_body`
+#: names them (`<tag>_<leg>_<w>`, each in an `_n` nfet-gate and a `_p`
+#: pfet-gate leg), over the nine bit weights and both input-mode loops.
+#: Mirrors `probe_code_readout.TGATE_LEGS` / `TGATE_WEIGHTS`.
+TGATE_LEGS = ("rel_n", "sel_hi_n", "sel_lo_n")
+TGATE_WEIGHTS = (256, 128, 64, 32, 16, 8, 4, 2, 1)
+FUNCTIONAL_LOOP_TAGS = ("se", "df")
+
 GENERATOR_PATH = "design/sar-logic/flow/gen_sar_ctrl_gates_tb.py"
 
 
@@ -311,17 +374,112 @@ def _gate_subckt_text(pdk: Pdk) -> tuple[str, str]:
     )
 
 
-def _assemble(body: list[str], subckt_text: str, used_subckts_text: str) -> str:
+def _assemble(body: list[str], subckt_text: str, used_subckts_text: str,
+              load_text: str = "") -> str:
     text = (
         "\n".join(body)
         + "\n\n"
         + subckt_text
         + "\n"
         + used_subckts_text
+        + ("\n" + load_text if load_text else "")
         + f"\nvvdd_gate {SUPPLY_NET} {GROUND_NET} dc {{vdd_val}}\n"
     )
     _assert_supply_is_globally_scoped(text)
     return text
+
+
+def _tgate_nets(tag: str) -> list[str]:
+    """Every gate net `_tgate_load` wires for one loop: `<tag>_<leg>_<w><n|p>`."""
+    return [f"{tag}_{leg}_{w}{pol}"
+            for leg in TGATE_LEGS for w in TGATE_WEIGHTS
+            for pol in ("n", "p")]
+
+
+#: The leaf's own definition, pinned by pin order: `_tgate_load` wires the
+#: instances positionally, so a re-ordered or re-named port in the leaf
+#: would silently put a gate on the wrong leg.
+_TGATE_SUBCKT_RE = re.compile(
+    r"(?mi)^\.subckt\s+ADC_TGATE\s+gn\s+gp\s+vdd\s+vin\s+vout\s+vsubs\s*$")
+
+
+def _tgate_load() -> str:
+    """The functional deck's CDAC control-leg load (issue #1319, DR-0056).
+
+    `TGATE_PARA` inlined verbatim under a header naming the leaf and its
+    sha256, the two terminations, and one extracted `ADC_TGATE` per control
+    leg per loop (`len(FUNCTIONAL_LOOP_TAGS) * 3 * 9` instances): `gn`/`gp`
+    on the loop's own `<tag>_<leg>_<w>n/p` leg nets exactly as the real bit
+    cells drive them, the `vdd` pin on the DUT supply `vdd_gate`, both
+    channel terminals parked on one mid-rail node the deck never switches
+    (the gate capacitance is the load), `vsubs` grounded the way the
+    committed extracted bench grounds it. The same construction, pin for
+    pin, as `probe_code_readout.py --tgate-load` -- investigation #910's
+    E1 arm, whose 9.0463 at `ss_-40c` is the measurement the owner's
+    ruling selected. See the module docstring's "CDAC control-leg load".
+    """
+    try:
+        leaf_bytes = TGATE_PARA.read_bytes()
+    except FileNotFoundError as exc:
+        raise GateTbError(
+            f"extracted ADC_TGATE leaf not found at {TGATE_PARA} -- the "
+            "functional gate deck loads its CDAC control legs with it "
+            "(issue #1319)"
+        ) from exc
+    leaf = leaf_bytes.decode()
+    pins = _TGATE_SUBCKT_RE.findall(leaf)
+    ends = re.findall(r"(?mi)^\.ends\s+ADC_TGATE\s*$", leaf)
+    if len(pins) != 1 or len(ends) != 1:
+        raise GateTbError(
+            f"{TGATE_PARA} is not the extracted ADC_TGATE leaf this deck "
+            "wires positionally: expected exactly one `.SUBCKT ADC_TGATE gn "
+            "gp vdd vin vout vsubs` and one `.ENDS ADC_TGATE`, found "
+            f"{len(pins)} and {len(ends)}"
+        )
+    count = len(FUNCTIONAL_LOOP_TAGS) * len(TGATE_LEGS) * len(TGATE_WEIGHTS)
+    lines = [
+        "* ==================================================================",
+        "* CDAC control-leg load (issue #1319, DR-0056): one extracted",
+        "* ADC_TGATE per control leg of each loop (rel/hi/lo x 9 weights x",
+        f"* {len(FUNCTIONAL_LOOP_TAGS)} loops = {count} instances) -- the gate",
+        "* load the real bit cells put on these legs (design/cdac/cdac_array.sch).",
+        "* Same construction as probe_code_readout.py --tgate-load,",
+        "* investigation #910's E1 arm: gn/gp on the loop's own",
+        "* <tag>_<leg>_<w>n/p nets, vdd on vdd_gate, both channels parked",
+        "* on one mid-rail node the deck never switches, vsubs grounded.",
+        "* The leaf is inlined verbatim: a netlist fragment may not .include.",
+        f"* leaf: {TGATE_PARA_REL}",
+        f"* leaf sha256: {hashlib.sha256(leaf_bytes).hexdigest()}",
+        "* ==================================================================",
+        *leaf.rstrip("\n").splitlines(),
+        "vgcm vcm_tg 0 dc {vdd_val/2}",
+        "vsubsrc vsubs 0 dc 0",
+    ]
+    for tag in FUNCTIONAL_LOOP_TAGS:
+        for leg in TGATE_LEGS:
+            for w in TGATE_WEIGHTS:
+                lines.append(f"Xtg_{tag}_{leg}_{w} {tag}_{leg}_{w}n "
+                             f"{tag}_{leg}_{w}p vdd_gate vcm_tg vcm_tg vsubs "
+                             f"ADC_TGATE")
+    return "\n".join(lines) + "\n"
+
+
+def _assert_tgate_nets_exist(text: str) -> None:
+    """Every leg net `_tgate_load` wires must be driven by the loop body.
+
+    `_functional_body` renames a leg, or drops one, and the T-gate's gate
+    lands on a floating 0 V node instead of loading the leg: the deck would
+    still run and the raw sum would silently go back to the zero-load
+    reading this load exists to correct.
+    """
+    missing = [net for tag in FUNCTIONAL_LOOP_TAGS for net in _tgate_nets(tag)
+               if not re.search(rf"\b{net}\b", text)]
+    if missing:
+        raise GateTbError(
+            f"{len(missing)} of the CDAC control-leg nets the T-gate load "
+            f"wires are not driven by the functional body (first: "
+            f"{missing[0]}) -- the load would sit on a floating node"
+        )
 
 
 def _assert_supply_is_globally_scoped(text: str) -> None:
@@ -359,7 +517,8 @@ def functional_gates(pdk: Pdk | None = None) -> str:
         cmp_out_rc=CMP_OUT_RC,
         clock_lines=gen.explicit_edge_clock(FUNCTIONAL_CLOCK_STOP_NS),
     )
-    return _assemble(body, subckt_text, used)
+    _assert_tgate_nets_exist("\n".join(body))
+    return _assemble(body, subckt_text, used, _tgate_load())
 
 
 def timing_gates(pdk: Pdk | None = None, *, loop_tags: tuple[str, ...] | None = None) -> str:
