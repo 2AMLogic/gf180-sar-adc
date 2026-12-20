@@ -61,10 +61,13 @@ it is a debugging instrument, not an evidence writer. Only
     # the composed deck + one extracted ADC_TGATE per CDAC control leg
     # (the real post-P&R gate load). Since DR-0056 (issue #1319) the
     # committed functional-gates deck carries this load itself, so the
-    # flag is an A/B against an UNLOADED fragment named with --netlist:
+    # flag needs an UNLOADED deck named with --netlist (the probe refuses
+    # an already-loaded one). The pre-DR-0056 deck is reproducible from git:
+    git show c2fe001e:sim/sar-logic-functional-gates/testbench/tb_sar_logic_functional_gates.spice \
+        > /tmp/unloaded_functional_gates.spice
     python3 design/sar-logic/flow/probe_code_readout.py \
         sar-logic-functional-gates --tag df --corner ss --temp -40 \
-        --vdd 3.30 --until 4.2u \
+        --vdd 3.30 --until 4.2u --netlist /tmp/unloaded_functional_gates.spice \
         --tgate-load layout/adc-top/parasitics/reports/20261117-165510-3a3d361/adc_tgate.para.spice
 
 `--until` shortens the transient stop time only; it never touches the
@@ -633,6 +636,15 @@ def main(argv: list[str] | None = None) -> int:
                 f"this flag wires are missing from {tb.netlist} (first: "
                 f"{missing[0]}) -- the <{tag}> loop does not carry the "
                 f"array's leg nets")
+        loaded = re.search(r"(?mi)^(vgcm\b|xtg_)", netlist_text)
+        if loaded:
+            raise SystemExit(
+                f"--tgate-load: {tb.netlist} already carries the CDAC "
+                f"control-leg load (found {loaded.group(1)!r}; the "
+                f"committed functional-gates deck has since DR-0056) -- "
+                f"appending it again duplicates vgcm and the Xtg_* "
+                f"instances and ngspice bails out. Pass --netlist an "
+                f"UNLOADED deck (e.g. the one at c2fe001e)")
         if not re.search(r"(?m)^\.global vdd_gate$", netlist_text):
             raise SystemExit(
                 "--tgate-load: this deck has no .global vdd_gate supply "

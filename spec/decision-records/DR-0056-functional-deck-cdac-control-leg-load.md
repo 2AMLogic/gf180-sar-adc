@@ -146,7 +146,7 @@ change.**
   controller (DR-0048's attribution; the one-hot pattern is intact at each
   recorded peak).
 - **A residual stays, stated.** Into the real load the rising legs still
-  cross the rail by 12–49 mV at the peak sample, the family every corner
+  cross the rail at the peak sample (the worst leg, `sel_hi_n_4n`, by 46.4, 51.6, 48.6 and 40.2 mV at the four replayed corners), the family every corner
   already carried at nominal temperature inside the bound. The load
   models the bit cells' gate, not the select routing: no interconnect RC
   of the controller-to-array path, no place-and-route, and the channels are

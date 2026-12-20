@@ -69,8 +69,8 @@ instant to within 0.2 ns.
 The above-rail term is the raw sum minus the sum with each leg capped at
 the rail on the peak row; it is a diagnostic, and the fleet verdict uses the
 raw sum. The load shrinks that term 3.5–3.8×. It does not remove it: into
-the real load the rising legs still cross the rail by 12–49 mV at the peak
-sample, the family every corner of this deck already carries at nominal
+the real load the rising legs still cross the rail at the peak
+sample (the worst leg, `sel_hi_n_4n`, by 46.35, 51.59, 48.61 and 40.21 mV at the four corners above, read from the worst-leg column), the family every corner of this deck already carries at nominal
 temperature inside the bound (DR-0048).
 
 At `ss_-40c_3.30v` the loaded deck reads 9.04624891 at 2.0007628136 µs with

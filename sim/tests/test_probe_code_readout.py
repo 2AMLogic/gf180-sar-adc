@@ -243,6 +243,27 @@ class ConstantReferenceCodeTests(unittest.TestCase):
         self.assertFalse(line.startswith("."), line)
 
 
+FUNCTIONAL_DECK = (REPO / "sim" / "sar-logic-functional-gates" / "testbench"
+                   / "tb_sar_logic_functional_gates.spice")
+
+
+def _unloaded_functional_deck(dest: Path) -> Path:
+    """The committed functional deck minus its DR-0056 control-leg load
+    (the 54 `Xtg_*` instances, the two tie sources and the inlined
+    `ADC_TGATE` leaf): the shape `--tgate-load` needs as its input."""
+    out, in_leaf = [], False
+    for line in FUNCTIONAL_DECK.read_text().splitlines():
+        low = line.lower()
+        if low.startswith(".subckt adc_tgate"):
+            in_leaf = True
+        if not in_leaf and not re.match(r"(?i)(xtg_|vgcm\b|vsubsrc\b)", line):
+            out.append(line)
+        if in_leaf and low.startswith(".ends"):
+            in_leaf = False
+    dest.write_text("\n".join(out) + "\n")
+    return dest
+
+
 class TgateLoadTests(unittest.TestCase):
     """Issue #913: `--tgate-load` rebuilds note #910's E1 deck text from
     the committed tree, and touches nothing when absent. Every structural
@@ -329,6 +350,27 @@ class TgateLoadTests(unittest.TestCase):
             probe.main(["sar-logic-functional-gates",
                         "--tgate-load", "/nonexistent/adc_tgate.spice"])
 
+    def test_already_loaded_deck_is_refused_before_ngspice_runs(self):
+        """The committed functional deck carries the load since DR-0056;
+        appending it again duplicates `vgcm` and bails ngspice out with
+        no measurements. The probe must refuse and say what to pass."""
+        with mock.patch.object(probe.subprocess, "run") as run:
+            with self.assertRaises(SystemExit) as ctx:
+                probe.main(["sar-logic-functional-gates", "--tag", "df",
+                            "--tgate-load", str(PARA_SPICE)])
+        self.assertIn("already carries", str(ctx.exception))
+        self.assertIn("UNLOADED", str(ctx.exception))
+        run.assert_not_called()
+
+    def test_unloaded_deck_passes_the_load_guard(self):
+        """The stripped deck is accepted: the guard keys on the load, not
+        on the flag, so the documented `--netlist` input works."""
+        with tempfile.TemporaryDirectory() as tmp:
+            unloaded = _unloaded_functional_deck(Path(tmp) / "u.spice")
+            text = unloaded.read_text()
+            self.assertNotRegex(text, r"(?mi)^(vgcm\b|xtg_)")
+            self.assertNotRegex(text, r"(?mi)^\.subckt adc_tgate")
+
     def test_flag_absent_leaves_the_composed_deck_byte_identical(self):
         """Without `--tgate-load` the deck handed to ngspice is exactly
         the pre-#913 composition: composed head, probe control block,
@@ -377,12 +419,15 @@ class TgateLoadTests(unittest.TestCase):
             written["deck"] = Path(argv[2]).read_text()
             return mock.Mock(stdout="", stderr="", returncode=0)
 
-        with mock.patch.object(probe.R, "compose_deck",
+        with tempfile.TemporaryDirectory() as tmp, \
+             mock.patch.object(probe.R, "compose_deck",
                                return_value=canned), \
              mock.patch.object(probe.R, "NGSPICE", "ngspice"), \
              mock.patch.object(probe.P, "find_pdk", return_value=object()), \
              mock.patch.object(probe.subprocess, "run", fake_run):
+            unloaded = _unloaded_functional_deck(Path(tmp) / "unloaded.spice")
             probe.main(["sar-logic-functional-gates", "--tag", "df",
+                        "--netlist", str(unloaded),
                         "--until", "4.2u", "--analog", "--nodes",
                         "v(df_nside),df_drdy",
                         "--tgate-load", str(PARA_SPICE)])
