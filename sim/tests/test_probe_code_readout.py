@@ -371,6 +371,79 @@ class TgateLoadTests(unittest.TestCase):
             self.assertNotRegex(text, r"(?mi)^(vgcm\b|xtg_)")
             self.assertNotRegex(text, r"(?mi)^\.subckt adc_tgate")
 
+    CANNED = ("* canned composed deck\n"
+              ".param vdd_val=3.3\n"
+              '.include "tb.spice"\n'
+              ".control\n  tran 1n 1u 0 1n\n.endc\n.end\n")
+
+    def _run_with_tgate_load(self, deck: Path) -> dict[str, str]:
+        """Drive `probe.main --netlist <deck> --tgate-load` with ngspice and
+        the PDK mocked; returns the deck handed to ngspice. A refusal
+        propagates as SystemExit before any ngspice call."""
+        written: dict[str, str] = {}
+
+        def fake_run(argv, **kw):
+            written["deck"] = Path(argv[2]).read_text()
+            return mock.Mock(stdout="", stderr="", returncode=0)
+
+        with mock.patch.object(probe.R, "compose_deck",
+                               return_value=self.CANNED), \
+             mock.patch.object(probe.R, "NGSPICE", "ngspice"), \
+             mock.patch.object(probe.P, "find_pdk", return_value=object()), \
+             mock.patch.object(probe.subprocess, "run", fake_run):
+            probe.main(["sar-logic-functional-gates", "--tag", "df",
+                        "--netlist", str(deck),
+                        "--tgate-load", str(PARA_SPICE)])
+        return written
+
+    def _assert_refused(self, deck: Path):
+        with mock.patch.object(probe.subprocess, "run") as run:
+            with self.assertRaises(SystemExit) as ctx:
+                self._run_with_tgate_load(deck)
+        self.assertIn("already carries", str(ctx.exception))
+        self.assertIn("UNLOADED", str(ctx.exception))
+        run.assert_not_called()
+
+    def test_indented_loaded_deck_is_refused(self):
+        """Leading whitespace is insignificant to ngspice, so an indented
+        copy of the committed loaded deck still duplicates `vgcm` and the
+        `Xtg_*` instances; the guard must not key on column one."""
+        with tempfile.TemporaryDirectory() as tmp:
+            indented = Path(tmp) / "indented.spice"
+            indented.write_text("\n".join(
+                "  " + l if re.match(r"(?i)(xtg_|vgcm\b|vsubsrc\b|\.include)",
+                                     l) else l
+                for l in FUNCTIONAL_DECK.read_text().splitlines()) + "\n")
+            self.assertRegex(indented.read_text(), r"(?m)^  vgcm\b")
+            self._assert_refused(indented)
+
+    def test_unloaded_deck_with_a_stray_tie_source_is_refused(self):
+        """A lone top-level `vsubsrc` is enough for ngspice to bail out
+        on the duplicate the load appends."""
+        with tempfile.TemporaryDirectory() as tmp:
+            deck = _unloaded_functional_deck(Path(tmp) / "u.spice")
+            deck.write_text(deck.read_text() + "vsubsrc vsubs 0 dc 0\n")
+            self._assert_refused(deck)
+
+    def test_xtg_named_cell_internal_is_not_a_load(self):
+        """Device names inside a `.subckt` are scoped to it. An internal
+        instance that merely starts `Xtg_` cannot collide with the load's
+        top-level names, so the probe must still accept the deck."""
+        with tempfile.TemporaryDirectory() as tmp:
+            deck = _unloaded_functional_deck(Path(tmp) / "u.spice")
+            lines = deck.read_text().splitlines()
+            at = next(i for i, l in enumerate(lines)
+                      if l.lower().startswith(".subckt sar_ctrl_a"))
+            lines.insert(at + 1, "Xtg_internal_inv a b vdd vss inv")
+            deck.write_text("\n".join(lines) + "\n")
+            written = self._run_with_tgate_load(deck)
+        self.assertIn("\nXtg_df_rel_n_256 ", written["deck"])
+
+    def test_top_level_devices_respect_scope_and_syntax(self):
+        text = ("* c\n  Vtop a 0 dc 0\n.subckt cell a b\nXtg_in a b x\n"
+                "+ more\n.ends\nR1 a b 1\n")
+        self.assertEqual(probe._top_level_devices(text), {"vtop", "r1"})
+
     def test_flag_absent_leaves_the_composed_deck_byte_identical(self):
         """Without `--tgate-load` the deck handed to ngspice is exactly
         the pre-#913 composition: composed head, probe control block,

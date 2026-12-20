@@ -311,6 +311,38 @@ def _tgate_nets(tag: str) -> list[str]:
             for pol in ("n", "p")]
 
 
+def _top_level_devices(text: str) -> set[str]:
+    """Lower-cased names of the devices a deck defines at TOP LEVEL.
+
+    Device names are only global outside a `.subckt`: an instance named
+    `Xtg_*` inside a cell is scoped to it and cannot collide with the
+    load's, so lines between `.subckt` and its `.ends` are skipped. Leading
+    whitespace is insignificant to ngspice, `*` lines are comments and `+`
+    lines continue the previous card, so none of those start a device.
+    """
+    names: set[str] = set()
+    depth = 0
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line[0] in "*+;":
+            continue
+        word = line.split(None, 1)[0].lower()
+        if word == ".subckt":
+            depth += 1
+        elif word == ".ends":
+            depth = max(depth - 1, 0)
+        elif depth == 0 and word[0] != ".":
+            names.add(word)
+    return names
+
+
+def _tgate_load_devices(tag: str) -> set[str]:
+    """Every top-level device name `_tgate_load` emits (lower-cased): the
+    two tie sources and one `Xtg_*` per control leg."""
+    return {"vgcm", "vsubsrc"} | {
+        f"xtg_{tag}_{leg}_{w}" for leg in TGATE_LEGS for w in TGATE_WEIGHTS}
+
+
 def _tgate_load(tag: str, para: Path) -> str:
     """The probe-only extracted T-gate gate load on the CDAC control legs.
 
@@ -636,15 +668,17 @@ def main(argv: list[str] | None = None) -> int:
                 f"this flag wires are missing from {tb.netlist} (first: "
                 f"{missing[0]}) -- the <{tag}> loop does not carry the "
                 f"array's leg nets")
-        loaded = re.search(r"(?mi)^(vgcm\b|xtg_)", netlist_text)
-        if loaded:
+        clash = sorted(_top_level_devices(netlist_text)
+                       & _tgate_load_devices(tag))
+        if clash:
             raise SystemExit(
-                f"--tgate-load: {tb.netlist} already carries the CDAC "
-                f"control-leg load (found {loaded.group(1)!r}; the "
-                f"committed functional-gates deck has since DR-0056) -- "
-                f"appending it again duplicates vgcm and the Xtg_* "
-                f"instances and ngspice bails out. Pass --netlist an "
-                f"UNLOADED deck (e.g. the one at c2fe001e)")
+                f"--tgate-load: {tb.netlist} already carries top-level "
+                f"device(s) the CDAC control-leg load would add again "
+                f"({len(clash)}, first: {clash[0]}; the committed "
+                f"functional-gates deck carries the whole load since "
+                f"DR-0056) -- ngspice bails out on a duplicate device. "
+                f"Pass --netlist an UNLOADED deck (e.g. the one at "
+                f"c2fe001e)")
         if not re.search(r"(?m)^\.global vdd_gate$", netlist_text):
             raise SystemExit(
                 "--tgate-load: this deck has no .global vdd_gate supply "
