@@ -1174,6 +1174,29 @@ extracted-deck campaigns that consume the moved stream are re-run by this
 issue's follow-through. Nothing downstream may quote `0.130848 mm²` as
 this design's area any more.
 
+**Update (issue #1349): a reserve-only re-floorplan cannot reach the row; the
+comparator's right edge bounds the block at 0.104929 mm².** The post-fold
+accounting ([`economy/records/20261123-072010-3703e3a.md`](economy/records/20261123-072010-3703e3a.md))
+named the `sar_ctrl` reserve as the next width constraint, at about 110 µm
+wide. A reproducible fit calculation on the committed stream and the routed
+macro ([`economy/records/20261221-190248-648b215f.md`](economy/records/20261221-190248-648b215f.md),
+`layout/adc-top/sar_reserve_fit.py`) measures otherwise: the block's width
+follows the reserve only while the reserve is wider than **128.56 µm**; below
+that the right edge is the analog guard ring's own — the comparator's right
+edge (x = 587.76) plus 1.5 clearance, 1.4 ring and 0.16 Pplus — and the block
+is **600.280 × 174.800 µm = 104,928.944 µm² with no SAR logic in it at all**,
+104.9 % of the row. The best reserve the notch admits (128.56 × 47.04 µm, 12
+rows, 21.36 µm notch-floor clearance) holds the as-built cells only at
+91.27 % utilization against the 71.26 % the shipped route demonstrated, and
+sits below the generator's own `max(120, ring // 3)` reserve-width floor.
+Reaching `< 0.1 mm²` therefore needs the analog right edge in by ≥ 28.2 µm
+or the height down by ≥ 8.2 µm — a comparator/floorplan change, not a
+`sar_ctrl` re-P&R — and a route at ≥ 91 % or a smaller netlist. No layout
+artifact changed: `gen_adc_top.py`'s `// 3` floor divisor became the named
+constant `SAR_RESERVED_W_RING_DIVISOR` so the sweep can lower it per
+candidate, and the regenerated streams and `area.json` are byte-identical to
+the committed ones. The Area row stays FAIL; no spec row was touched.
+
 ### Why it went over (issue #70)
 
 The 0.09619 mm² above was measured on a MiM stack that could not be

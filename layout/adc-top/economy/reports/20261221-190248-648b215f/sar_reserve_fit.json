@@ -1,0 +1,1336 @@
+{
+  "schema": "gf180-sar-adc.sar_reserve_fit/1",
+  "issue": 1349,
+  "budget_um2": 100000.0,
+  "toolchain": {
+    "python": "3.13.18",
+    "klayout": "0.30.14",
+    "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
+    "git_head": "648b215f00f299ffe6ada8d318aab9c469a7d7ab",
+    "klt": "klt 0.10.10.dev246+gee6e74a21e78"
+  },
+  "inputs": {
+    "def": {
+      "path": "layout/adc-top/sar_ctrl/sar_ctrl.def",
+      "sha256": "7887ab644bcac4ebe81d544ca7831f64d0e510ee7e98fb0603bd5d9adb73c772"
+    },
+    "gds": {
+      "path": "layout/adc-top/adc_block.gds",
+      "sha256": "b70635c8b3a7ced119222048716f297c289857d8435559f9bee5148d5c5fbf79"
+    },
+    "area_json": {
+      "path": "layout/adc-top/area.json",
+      "sha256": "0c84de90e1b2852b65f81e2dcd810c84435949afe8560195af0f5c721ac0b5dd"
+    },
+    "liberty": {
+      "path": "/home/ubuntu/.ciel/gf180mcuD/libs.ref/gf180mcu_fd_sc_mcu7t5v0/lib/gf180mcu_fd_sc_mcu7t5v0__tt_025C_3v30.lib",
+      "sha256": "f9dee07cf158324934b0c59144d970a2e8313f43533ede6283ec3c136f82fe53"
+    },
+    "pnr_response": {
+      "path": "design/sar-logic/flow/sar_ctrl/reports/20261208-210523-7c1e260f.mcu7t5v0.pnr_response.json",
+      "sha256": "71fa143ca5ab92fa153e446db54ee905ec20538c0ac97b2d5620d102254efb7d"
+    },
+    "pdk": {
+      "path": "/home/ubuntu/.ciel/gf180mcuD",
+      "source": "search_root:~/.ciel"
+    }
+  },
+  "part_a": {
+    "stream_bbox_um": [
+      -9.46,
+      -14.22,
+      662.245,
+      160.58
+    ],
+    "stream_w_um": 671.705,
+    "stream_h_um": 174.8,
+    "stream_area_um2": 117414.03400000001,
+    "area_json_block": [
+      671.705,
+      174.8,
+      117414.034
+    ],
+    "reproduced": true,
+    "generator_build": {
+      "block_bbox_um": [
+        -9.46,
+        -14.22,
+        662.245,
+        160.58
+      ],
+      "block_area_um2": 117414.034,
+      "sar_logic_reserved_um2": 8679.198,
+      "digital_box_um": [
+        460.7,
+        119.02,
+        660.6850000000001,
+        159.02
+      ],
+      "digital_ring_right_um": 662.085,
+      "floor_clear_um": 28.400000000000002
+    }
+  },
+  "part_b": {
+    "census": {
+      "die_um": [
+        199.985,
+        40.0
+      ],
+      "site_w_um": 0.56,
+      "row_h_um": 3.92,
+      "n_rows": 10,
+      "sites_per_row": 357,
+      "row_area_um2": 7836.8640000000005,
+      "n_components": 531,
+      "masters": {
+        "gf180mcu_fd_sc_mcu7t5v0__and2_1": 18,
+        "gf180mcu_fd_sc_mcu7t5v0__aoi21_1": 28,
+        "gf180mcu_fd_sc_mcu7t5v0__buf_4": 5,
+        "gf180mcu_fd_sc_mcu7t5v0__clkinv_1": 26,
+        "gf180mcu_fd_sc_mcu7t5v0__clkinv_2": 1,
+        "gf180mcu_fd_sc_mcu7t5v0__dffq_1": 45,
+        "gf180mcu_fd_sc_mcu7t5v0__endcap": 20,
+        "gf180mcu_fd_sc_mcu7t5v0__fill_1": 72,
+        "gf180mcu_fd_sc_mcu7t5v0__fill_16": 20,
+        "gf180mcu_fd_sc_mcu7t5v0__fill_2": 61,
+        "gf180mcu_fd_sc_mcu7t5v0__fill_4": 54,
+        "gf180mcu_fd_sc_mcu7t5v0__fill_8": 37,
+        "gf180mcu_fd_sc_mcu7t5v0__filltie": 78,
+        "gf180mcu_fd_sc_mcu7t5v0__inv_3": 1,
+        "gf180mcu_fd_sc_mcu7t5v0__mux2_1": 10,
+        "gf180mcu_fd_sc_mcu7t5v0__nand3_1": 1,
+        "gf180mcu_fd_sc_mcu7t5v0__nor2_1": 43,
+        "gf180mcu_fd_sc_mcu7t5v0__nor3_1": 9,
+        "gf180mcu_fd_sc_mcu7t5v0__or2_1": 1,
+        "gf180mcu_fd_sc_mcu7t5v0__or4_1": 1
+      },
+      "taps_per_row": {
+        "0.0": 13,
+        "3.92": 6,
+        "7.84": 7,
+        "11.76": 6,
+        "15.68": 7,
+        "19.6": 6,
+        "23.52": 7,
+        "27.44": 6,
+        "31.36": 7,
+        "35.28": 13
+      },
+      "tap_x_um": {
+        "0.0": [
+          14.56,
+          29.12,
+          43.68,
+          58.24,
+          72.8,
+          87.36,
+          101.92,
+          116.48,
+          131.04,
+          145.6,
+          160.16,
+          174.72,
+          189.28
+        ],
+        "3.92": [
+          29.12,
+          58.24,
+          87.36,
+          116.48,
+          145.6,
+          174.72
+        ],
+        "7.84": [
+          14.56,
+          43.68,
+          72.8,
+          101.92,
+          131.04,
+          160.16,
+          189.28
+        ],
+        "11.76": [
+          29.12,
+          58.24,
+          87.36,
+          116.48,
+          145.6,
+          174.72
+        ],
+        "15.68": [
+          14.56,
+          43.68,
+          72.8,
+          101.92,
+          131.04,
+          160.16,
+          189.28
+        ],
+        "19.6": [
+          29.12,
+          58.24,
+          87.36,
+          116.48,
+          145.6,
+          174.72
+        ],
+        "23.52": [
+          14.56,
+          43.68,
+          72.8,
+          101.92,
+          131.04,
+          160.16,
+          189.28
+        ],
+        "27.44": [
+          29.12,
+          58.24,
+          87.36,
+          116.48,
+          145.6,
+          174.72
+        ],
+        "31.36": [
+          14.56,
+          43.68,
+          72.8,
+          101.92,
+          131.04,
+          160.16,
+          189.28
+        ],
+        "35.28": [
+          14.56,
+          29.12,
+          43.68,
+          58.24,
+          72.8,
+          87.36,
+          101.92,
+          116.48,
+          131.04,
+          145.6,
+          160.16,
+          174.72,
+          189.28
+        ]
+      }
+    },
+    "model": {
+      "site_w_um": 0.56,
+      "row_h_um": 3.92,
+      "logical_um2": 5154.3296,
+      "tap_um2": 4.3904,
+      "endcap_um2": 4.3904,
+      "tap_pitch_sites": 26,
+      "demonstrated_utilization": 0.7126050420168067,
+      "logical_instances": 189
+    },
+    "shipped_fit": {
+      "w_um": 199.985,
+      "h_um": 40.0,
+      "n_rows": 10,
+      "n_sites": 357,
+      "row_area_um2": 7836.8640000000005,
+      "tap_count": 78,
+      "endcap_count": 20,
+      "required_um2": 5584.5888,
+      "utilization": 0.7126050420168067,
+      "fits_hard": true,
+      "fits_demonstrated": true
+    },
+    "pnr_response_cross_check": {
+      "utilization_pct": [
+        71.2605,
+        71.2605
+      ],
+      "core_area_um2": [
+        7836.86,
+        7836.86
+      ],
+      "components": [
+        531,
+        531
+      ],
+      "tapcells": [
+        78,
+        78
+      ],
+      "endcaps": [
+        20,
+        20
+      ]
+    },
+    "cross_check_ok": true
+  },
+  "part_c": {
+    "landmarks": {
+      "core_top": 159.02,
+      "core_right": 589.26,
+      "notch_left": 439.3,
+      "notch_bottom": 89.22,
+      "notch_w": 149.96,
+      "digital_left": 460.7,
+      "block_left": -9.46,
+      "block_bottom": -14.22,
+      "block_top": 160.58,
+      "analog_right": 590.82,
+      "ring_w": 1.4000000000000001,
+      "clearance": 1.5,
+      "gap": 20.0,
+      "right_margin": 0.16,
+      "floor_w": 199.985,
+      "floor_rule": "max(SAR_RESERVED_W=120.000, full_ring 599.960 // 3) snapped to 5 nm",
+      "shipped_w": 199.985,
+      "shipped_h": 40.0,
+      "shipped_block_w": 671.705,
+      "shipped_block_h": 174.8,
+      "shipped_block_area_um2": 117414.034,
+      "shipped_sar_logic_reserved_um2": 8679.198,
+      "full_ring_w": 599.96
+    },
+    "max_legal_rows": 12
+  },
+  "part_d": {
+    "ladder": [
+      {
+        "note": "shipped height",
+        "fit": {
+          "w_um": 199.985,
+          "h_um": 40.0,
+          "n_rows": 10,
+          "n_sites": 357,
+          "row_area_um2": 7836.8640000000005,
+          "tap_count": 78,
+          "endcap_count": 20,
+          "required_um2": 5584.5888,
+          "utilization": 0.7126050420168067,
+          "fits_hard": true,
+          "fits_demonstrated": true
+        },
+        "below_floor": false,
+        "floor_clear_um": 28.4,
+        "fits_notch": true,
+        "generator_accepted": true,
+        "generator_error": null,
+        "generator": {
+          "block_bbox_um": [
+            -9.46,
+            -14.22,
+            662.245,
+            160.58
+          ],
+          "block_area_um2": 117414.034,
+          "sar_logic_reserved_um2": 8679.198,
+          "digital_box_um": [
+            460.7,
+            119.02,
+            660.6850000000001,
+            159.02
+          ],
+          "digital_ring_right_um": 662.085,
+          "floor_clear_um": 28.400000000000002
+        },
+        "block_w_um": 671.705,
+        "block_h_um": 174.8,
+        "block_area_um2": 117414.034,
+        "pct_of_row": 117.414034,
+        "analytic_block_area_um2": 117414.03400000001,
+        "analytic_matches_rebuild": true,
+        "measured_floor_clear_um": 28.400000000000002
+      },
+      {
+        "note": "shipped height",
+        "fit": {
+          "w_um": 180.0,
+          "h_um": 40.0,
+          "n_rows": 10,
+          "n_sites": 321,
+          "row_area_um2": 7046.592000000001,
+          "tap_count": 72,
+          "endcap_count": 20,
+          "required_um2": 5558.2464,
+          "utilization": 0.7887850467289719,
+          "fits_hard": true,
+          "fits_demonstrated": false
+        },
+        "below_floor": true,
+        "floor_clear_um": 28.4,
+        "fits_notch": true,
+        "generator_accepted": true,
+        "generator_error": null,
+        "generator": {
+          "block_bbox_um": [
+            -9.46,
+            -14.22,
+            642.26,
+            160.58
+          ],
+          "block_area_um2": 113920.656,
+          "sar_logic_reserved_um2": 7823.840000000001,
+          "digital_box_um": [
+            460.7,
+            119.02,
+            640.7,
+            159.02
+          ],
+          "digital_ring_right_um": 642.1,
+          "floor_clear_um": 28.400000000000002
+        },
+        "block_w_um": 651.72,
+        "block_h_um": 174.8,
+        "block_area_um2": 113920.656,
+        "pct_of_row": 113.920656,
+        "analytic_block_area_um2": 113920.65600000002,
+        "analytic_matches_rebuild": true,
+        "measured_floor_clear_um": 28.400000000000002
+      },
+      {
+        "note": "shipped height",
+        "fit": {
+          "w_um": 160.0,
+          "h_um": 40.0,
+          "n_rows": 10,
+          "n_sites": 285,
+          "row_area_um2": 6256.320000000001,
+          "tap_count": 60,
+          "endcap_count": 20,
+          "required_um2": 5505.5616,
+          "utilization": 0.8799999999999999,
+          "fits_hard": true,
+          "fits_demonstrated": false
+        },
+        "below_floor": true,
+        "floor_clear_um": 28.4,
+        "fits_notch": true,
+        "generator_accepted": true,
+        "generator_error": null,
+        "generator": {
+          "block_bbox_um": [
+            -9.46,
+            -14.22,
+            622.26,
+            160.58
+          ],
+          "block_area_um2": 110424.656,
+          "sar_logic_reserved_um2": 6967.840000000001,
+          "digital_box_um": [
+            460.7,
+            119.02,
+            620.7,
+            159.02
+          ],
+          "digital_ring_right_um": 622.1,
+          "floor_clear_um": 28.400000000000002
+        },
+        "block_w_um": 631.72,
+        "block_h_um": 174.8,
+        "block_area_um2": 110424.656,
+        "pct_of_row": 110.424656,
+        "analytic_block_area_um2": 110424.65600000002,
+        "analytic_matches_rebuild": true,
+        "measured_floor_clear_um": 28.400000000000002
+      },
+      {
+        "note": "shipped height",
+        "fit": {
+          "w_um": 150.0,
+          "h_um": 40.0,
+          "n_rows": 10,
+          "n_sites": 267,
+          "row_area_um2": 5861.184000000001,
+          "tap_count": 60,
+          "endcap_count": 20,
+          "required_um2": 5505.5616,
+          "utilization": 0.939325842696629,
+          "fits_hard": true,
+          "fits_demonstrated": false
+        },
+        "below_floor": true,
+        "floor_clear_um": 28.4,
+        "fits_notch": true,
+        "generator_accepted": true,
+        "generator_error": null,
+        "generator": {
+          "block_bbox_um": [
+            -9.46,
+            -14.22,
+            612.26,
+            160.58
+          ],
+          "block_area_um2": 108676.656,
+          "sar_logic_reserved_um2": 6539.840000000001,
+          "digital_box_um": [
+            460.7,
+            119.02,
+            610.7,
+            159.02
+          ],
+          "digital_ring_right_um": 612.1,
+          "floor_clear_um": 28.400000000000002
+        },
+        "block_w_um": 621.72,
+        "block_h_um": 174.8,
+        "block_area_um2": 108676.656,
+        "pct_of_row": 108.676656,
+        "analytic_block_area_um2": 108676.65600000002,
+        "analytic_matches_rebuild": true,
+        "measured_floor_clear_um": 28.400000000000002
+      },
+      {
+        "note": "shipped height",
+        "fit": {
+          "w_um": 140.0,
+          "h_um": 40.0,
+          "n_rows": 10,
+          "n_sites": 250,
+          "row_area_um2": 5488.000000000001,
+          "tap_count": 54,
+          "endcap_count": 20,
+          "required_um2": 5479.2192000000005,
+          "utilization": 0.9984,
+          "fits_hard": true,
+          "fits_demonstrated": false
+        },
+        "below_floor": true,
+        "floor_clear_um": 28.4,
+        "fits_notch": true,
+        "generator_accepted": true,
+        "generator_error": null,
+        "generator": {
+          "block_bbox_um": [
+            -9.46,
+            -14.22,
+            602.26,
+            160.58
+          ],
+          "block_area_um2": 106928.656,
+          "sar_logic_reserved_um2": 6111.840000000001,
+          "digital_box_um": [
+            460.7,
+            119.02,
+            600.7,
+            159.02
+          ],
+          "digital_ring_right_um": 602.1,
+          "floor_clear_um": 28.400000000000002
+        },
+        "block_w_um": 611.72,
+        "block_h_um": 174.8,
+        "block_area_um2": 106928.656,
+        "pct_of_row": 106.92865599999999,
+        "analytic_block_area_um2": 106928.65600000002,
+        "analytic_matches_rebuild": true,
+        "measured_floor_clear_um": 28.400000000000002
+      },
+      {
+        "note": "shipped height",
+        "fit": {
+          "w_um": 130.0,
+          "h_um": 40.0,
+          "n_rows": 10,
+          "n_sites": 232,
+          "row_area_um2": 5092.8640000000005,
+          "tap_count": 48,
+          "endcap_count": 20,
+          "required_um2": 5452.8768,
+          "utilization": 1.0706896551724137,
+          "fits_hard": false,
+          "fits_demonstrated": false
+        },
+        "below_floor": true,
+        "floor_clear_um": 28.4,
+        "fits_notch": true,
+        "generator_accepted": true,
+        "generator_error": null,
+        "generator": {
+          "block_bbox_um": [
+            -9.46,
+            -14.22,
+            592.26,
+            160.58
+          ],
+          "block_area_um2": 105180.656,
+          "sar_logic_reserved_um2": 5683.840000000001,
+          "digital_box_um": [
+            460.7,
+            119.02,
+            590.7,
+            159.02
+          ],
+          "digital_ring_right_um": 592.1,
+          "floor_clear_um": 28.400000000000002
+        },
+        "block_w_um": 601.72,
+        "block_h_um": 174.8,
+        "block_area_um2": 105180.656,
+        "pct_of_row": 105.180656,
+        "analytic_block_area_um2": 105180.65600000002,
+        "analytic_matches_rebuild": true,
+        "measured_floor_clear_um": 28.400000000000002
+      },
+      {
+        "note": "shipped height",
+        "fit": {
+          "w_um": 128.56,
+          "h_um": 40.0,
+          "n_rows": 10,
+          "n_sites": 229,
+          "row_area_um2": 5027.008000000001,
+          "tap_count": 48,
+          "endcap_count": 20,
+          "required_um2": 5452.8768,
+          "utilization": 1.08471615720524,
+          "fits_hard": false,
+          "fits_demonstrated": false
+        },
+        "below_floor": true,
+        "floor_clear_um": 28.4,
+        "fits_notch": true,
+        "generator_accepted": true,
+        "generator_error": null,
+        "generator": {
+          "block_bbox_um": [
+            -9.46,
+            -14.22,
+            590.82,
+            160.58
+          ],
+          "block_area_um2": 104928.944,
+          "sar_logic_reserved_um2": 5622.208000000001,
+          "digital_box_um": [
+            460.7,
+            119.02,
+            589.26,
+            159.02
+          ],
+          "digital_ring_right_um": 590.66,
+          "floor_clear_um": 28.400000000000002
+        },
+        "block_w_um": 600.2800000000001,
+        "block_h_um": 174.8,
+        "block_area_um2": 104928.944,
+        "pct_of_row": 104.928944,
+        "analytic_block_area_um2": 104928.94400000002,
+        "analytic_matches_rebuild": true,
+        "measured_floor_clear_um": 28.400000000000002
+      },
+      {
+        "note": "shipped height",
+        "fit": {
+          "w_um": 120.0,
+          "h_um": 40.0,
+          "n_rows": 10,
+          "n_sites": 214,
+          "row_area_um2": 4697.728000000001,
+          "tap_count": 48,
+          "endcap_count": 20,
+          "required_um2": 5452.8768,
+          "utilization": 1.1607476635514016,
+          "fits_hard": false,
+          "fits_demonstrated": false
+        },
+        "below_floor": true,
+        "floor_clear_um": 28.4,
+        "fits_notch": true,
+        "generator_accepted": true,
+        "generator_error": null,
+        "generator": {
+          "block_bbox_um": [
+            -9.46,
+            -14.22,
+            590.82,
+            160.58
+          ],
+          "block_area_um2": 104928.944,
+          "sar_logic_reserved_um2": 5255.84,
+          "digital_box_um": [
+            460.7,
+            119.02,
+            580.7,
+            159.02
+          ],
+          "digital_ring_right_um": 582.1,
+          "floor_clear_um": 28.400000000000002
+        },
+        "block_w_um": 600.2800000000001,
+        "block_h_um": 174.8,
+        "block_area_um2": 104928.944,
+        "pct_of_row": 104.928944,
+        "analytic_block_area_um2": 104928.94400000002,
+        "analytic_matches_rebuild": true,
+        "measured_floor_clear_um": 28.400000000000002
+      },
+      {
+        "note": "shipped height",
+        "fit": {
+          "w_um": 110.0,
+          "h_um": 40.0,
+          "n_rows": 10,
+          "n_sites": 196,
+          "row_area_um2": 4302.592000000001,
+          "tap_count": 42,
+          "endcap_count": 20,
+          "required_um2": 5426.5344,
+          "utilization": 1.2612244897959182,
+          "fits_hard": false,
+          "fits_demonstrated": false
+        },
+        "below_floor": true,
+        "floor_clear_um": 28.4,
+        "fits_notch": true,
+        "generator_accepted": true,
+        "generator_error": null,
+        "generator": {
+          "block_bbox_um": [
+            -9.46,
+            -14.22,
+            590.82,
+            160.58
+          ],
+          "block_area_um2": 104928.944,
+          "sar_logic_reserved_um2": 4827.84,
+          "digital_box_um": [
+            460.7,
+            119.02,
+            570.7,
+            159.02
+          ],
+          "digital_ring_right_um": 572.1,
+          "floor_clear_um": 28.400000000000002
+        },
+        "block_w_um": 600.2800000000001,
+        "block_h_um": 174.8,
+        "block_area_um2": 104928.944,
+        "pct_of_row": 104.928944,
+        "analytic_block_area_um2": 104928.94400000002,
+        "analytic_matches_rebuild": true,
+        "measured_floor_clear_um": 28.400000000000002
+      },
+      {
+        "note": "shipped height",
+        "fit": {
+          "w_um": 100.362,
+          "h_um": 40.0,
+          "n_rows": 10,
+          "n_sites": 179,
+          "row_area_um2": 3929.4080000000004,
+          "tap_count": 36,
+          "endcap_count": 20,
+          "required_um2": 5400.192,
+          "utilization": 1.3743016759776534,
+          "fits_hard": false,
+          "fits_demonstrated": false
+        },
+        "below_floor": true,
+        "floor_clear_um": 28.4,
+        "fits_notch": true,
+        "generator_accepted": true,
+        "generator_error": null,
+        "generator": {
+          "block_bbox_um": [
+            -9.46,
+            -14.22,
+            590.82,
+            160.58
+          ],
+          "block_area_um2": 104928.944,
+          "sar_logic_reserved_um2": 4415.2480000000005,
+          "digital_box_um": [
+            460.7,
+            119.02,
+            561.0600000000001,
+            159.02
+          ],
+          "digital_ring_right_um": 562.46,
+          "floor_clear_um": 28.400000000000002
+        },
+        "block_w_um": 600.2800000000001,
+        "block_h_um": 174.8,
+        "block_area_um2": 104928.944,
+        "pct_of_row": 104.928944,
+        "analytic_block_area_um2": 104928.94400000002,
+        "analytic_matches_rebuild": true,
+        "measured_floor_clear_um": 28.400000000000002
+      },
+      {
+        "note": "10 rows",
+        "fit": {
+          "w_um": 128.56,
+          "h_um": 39.2,
+          "n_rows": 10,
+          "n_sites": 229,
+          "row_area_um2": 5027.008000000001,
+          "tap_count": 48,
+          "endcap_count": 20,
+          "required_um2": 5452.8768,
+          "utilization": 1.08471615720524,
+          "fits_hard": false,
+          "fits_demonstrated": false
+        },
+        "below_floor": true,
+        "floor_clear_um": 29.2,
+        "fits_notch": true,
+        "generator_accepted": true,
+        "generator_error": null,
+        "generator": {
+          "block_bbox_um": [
+            -9.46,
+            -14.22,
+            590.82,
+            160.58
+          ],
+          "block_area_um2": 104928.944,
+          "sar_logic_reserved_um2": 5517.120000000001,
+          "digital_box_um": [
+            460.7,
+            119.82000000000001,
+            589.26,
+            159.02
+          ],
+          "digital_ring_right_um": 590.66,
+          "floor_clear_um": 29.2
+        },
+        "block_w_um": 600.2800000000001,
+        "block_h_um": 174.8,
+        "block_area_um2": 104928.944,
+        "pct_of_row": 104.928944,
+        "analytic_block_area_um2": 104928.94400000002,
+        "analytic_matches_rebuild": true,
+        "measured_floor_clear_um": 29.2
+      },
+      {
+        "note": "11 rows",
+        "fit": {
+          "w_um": 128.56,
+          "h_um": 43.12,
+          "n_rows": 11,
+          "n_sites": 229,
+          "row_area_um2": 5529.7088,
+          "tap_count": 52,
+          "endcap_count": 22,
+          "required_um2": 5479.2192,
+          "utilization": 0.9908693926161174,
+          "fits_hard": true,
+          "fits_demonstrated": false
+        },
+        "below_floor": true,
+        "floor_clear_um": 25.28,
+        "fits_notch": true,
+        "generator_accepted": true,
+        "generator_error": null,
+        "generator": {
+          "block_bbox_um": [
+            -9.46,
+            -14.22,
+            590.82,
+            160.58
+          ],
+          "block_area_um2": 104928.944,
+          "sar_logic_reserved_um2": 6032.0512,
+          "digital_box_um": [
+            460.7,
+            115.9,
+            589.26,
+            159.02
+          ],
+          "digital_ring_right_um": 590.66,
+          "floor_clear_um": 25.28
+        },
+        "block_w_um": 600.2800000000001,
+        "block_h_um": 174.8,
+        "block_area_um2": 104928.944,
+        "pct_of_row": 104.928944,
+        "analytic_block_area_um2": 104928.94400000002,
+        "analytic_matches_rebuild": true,
+        "measured_floor_clear_um": 25.28
+      },
+      {
+        "note": "12 rows",
+        "fit": {
+          "w_um": 128.56,
+          "h_um": 47.04,
+          "n_rows": 12,
+          "n_sites": 229,
+          "row_area_um2": 6032.409600000001,
+          "tap_count": 56,
+          "endcap_count": 24,
+          "required_um2": 5505.5616,
+          "utilization": 0.9126637554585152,
+          "fits_hard": true,
+          "fits_demonstrated": false
+        },
+        "below_floor": true,
+        "floor_clear_um": 21.36,
+        "fits_notch": true,
+        "generator_accepted": true,
+        "generator_error": null,
+        "generator": {
+          "block_bbox_um": [
+            -9.46,
+            -14.22,
+            590.82,
+            160.58
+          ],
+          "block_area_um2": 104928.944,
+          "sar_logic_reserved_um2": 6546.982400000001,
+          "digital_box_um": [
+            460.7,
+            111.98,
+            589.26,
+            159.02
+          ],
+          "digital_ring_right_um": 590.66,
+          "floor_clear_um": 21.36
+        },
+        "block_w_um": 600.2800000000001,
+        "block_h_um": 174.8,
+        "block_area_um2": 104928.944,
+        "pct_of_row": 104.928944,
+        "analytic_block_area_um2": 104928.94400000002,
+        "analytic_matches_rebuild": true,
+        "measured_floor_clear_um": 21.36
+      },
+      {
+        "note": "max height",
+        "fit": {
+          "w_um": 128.56,
+          "h_um": 48.4,
+          "n_rows": 12,
+          "n_sites": 229,
+          "row_area_um2": 6032.409600000001,
+          "tap_count": 56,
+          "endcap_count": 24,
+          "required_um2": 5505.5616,
+          "utilization": 0.9126637554585152,
+          "fits_hard": true,
+          "fits_demonstrated": false
+        },
+        "below_floor": true,
+        "floor_clear_um": 20.0,
+        "fits_notch": true,
+        "generator_accepted": true,
+        "generator_error": null,
+        "generator": {
+          "block_bbox_um": [
+            -9.46,
+            -14.22,
+            590.82,
+            160.58
+          ],
+          "block_area_um2": 104928.944,
+          "sar_logic_reserved_um2": 6725.632000000001,
+          "digital_box_um": [
+            460.7,
+            110.62,
+            589.26,
+            159.02
+          ],
+          "digital_ring_right_um": 590.66,
+          "floor_clear_um": 20.0
+        },
+        "block_w_um": 600.2800000000001,
+        "block_h_um": 174.8,
+        "block_area_um2": 104928.944,
+        "pct_of_row": 104.928944,
+        "analytic_block_area_um2": 104928.94400000002,
+        "analytic_matches_rebuild": true,
+        "measured_floor_clear_um": 20.0
+      },
+      {
+        "note": "over max height",
+        "fit": {
+          "w_um": 128.56,
+          "h_um": 48.405,
+          "n_rows": 12,
+          "n_sites": 229,
+          "row_area_um2": 6032.409600000001,
+          "tap_count": 56,
+          "endcap_count": 24,
+          "required_um2": 5505.5616,
+          "utilization": 0.9126637554585152,
+          "fits_hard": true,
+          "fits_demonstrated": false
+        },
+        "below_floor": true,
+        "floor_clear_um": 19.995,
+        "fits_notch": false,
+        "generator_accepted": false,
+        "generator_error": "RuntimeError: SAR reserve does not fit the notch: 19995 dbu above the notch floor ring, need 20000",
+        "generator": null,
+        "block_w_um": null,
+        "block_h_um": null,
+        "block_area_um2": null,
+        "pct_of_row": null,
+        "analytic_block_area_um2": 104928.94400000002,
+        "analytic_matches_rebuild": false,
+        "measured_floor_clear_um": null
+      }
+    ],
+    "minima": [
+      {
+        "note": "10 rows, cap 100 %",
+        "fit": {
+          "w_um": 140.0,
+          "h_um": 39.2,
+          "n_rows": 10,
+          "n_sites": 250,
+          "row_area_um2": 5488.000000000001,
+          "tap_count": 54,
+          "endcap_count": 20,
+          "required_um2": 5479.2192000000005,
+          "utilization": 0.9984,
+          "fits_hard": true,
+          "fits_demonstrated": false
+        },
+        "below_floor": true,
+        "floor_clear_um": 29.2,
+        "fits_notch": true,
+        "generator_accepted": true,
+        "generator_error": null,
+        "generator": {
+          "block_bbox_um": [
+            -9.46,
+            -14.22,
+            602.26,
+            160.58
+          ],
+          "block_area_um2": 106928.656,
+          "sar_logic_reserved_um2": 5997.600000000001,
+          "digital_box_um": [
+            460.7,
+            119.82000000000001,
+            600.7,
+            159.02
+          ],
+          "digital_ring_right_um": 602.1,
+          "floor_clear_um": 29.2
+        },
+        "block_w_um": 611.72,
+        "block_h_um": 174.8,
+        "block_area_um2": 106928.656,
+        "pct_of_row": 106.92865599999999,
+        "analytic_block_area_um2": 106928.65600000002,
+        "analytic_matches_rebuild": true,
+        "measured_floor_clear_um": 29.2
+      },
+      {
+        "note": "10 rows, cap demo",
+        "fit": {
+          "w_um": 199.92000000000002,
+          "h_um": 39.2,
+          "n_rows": 10,
+          "n_sites": 357,
+          "row_area_um2": 7836.8640000000005,
+          "tap_count": 78,
+          "endcap_count": 20,
+          "required_um2": 5584.5888,
+          "utilization": 0.7126050420168067,
+          "fits_hard": true,
+          "fits_demonstrated": true
+        },
+        "below_floor": true,
+        "floor_clear_um": 29.2,
+        "fits_notch": true,
+        "generator_accepted": true,
+        "generator_error": null,
+        "generator": {
+          "block_bbox_um": [
+            -9.46,
+            -14.22,
+            662.1800000000001,
+            160.58
+          ],
+          "block_area_um2": 117402.672,
+          "sar_logic_reserved_um2": 8514.24,
+          "digital_box_um": [
+            460.7,
+            119.82000000000001,
+            660.62,
+            159.02
+          ],
+          "digital_ring_right_um": 662.02,
+          "floor_clear_um": 29.2
+        },
+        "block_w_um": 671.64,
+        "block_h_um": 174.8,
+        "block_area_um2": 117402.672,
+        "pct_of_row": 117.40267200000001,
+        "analytic_block_area_um2": 117402.672,
+        "analytic_matches_rebuild": true,
+        "measured_floor_clear_um": 29.2
+      },
+      {
+        "note": "11 rows, cap 100 %",
+        "fit": {
+          "w_um": 127.12000000000002,
+          "h_um": 43.12,
+          "n_rows": 11,
+          "n_sites": 227,
+          "row_area_um2": 5481.414400000001,
+          "tap_count": 52,
+          "endcap_count": 22,
+          "required_um2": 5479.2192,
+          "utilization": 0.9995995194233078,
+          "fits_hard": true,
+          "fits_demonstrated": false
+        },
+        "below_floor": true,
+        "floor_clear_um": 25.28,
+        "fits_notch": true,
+        "generator_accepted": true,
+        "generator_error": null,
+        "generator": {
+          "block_bbox_um": [
+            -9.46,
+            -14.22,
+            590.82,
+            160.58
+          ],
+          "block_area_um2": 104928.944,
+          "sar_logic_reserved_um2": 5965.9264,
+          "digital_box_um": [
+            460.7,
+            115.9,
+            587.82,
+            159.02
+          ],
+          "digital_ring_right_um": 589.22,
+          "floor_clear_um": 25.28
+        },
+        "block_w_um": 600.2800000000001,
+        "block_h_um": 174.8,
+        "block_area_um2": 104928.944,
+        "pct_of_row": 104.928944,
+        "analytic_block_area_um2": 104928.94400000002,
+        "analytic_matches_rebuild": true,
+        "measured_floor_clear_um": 25.28
+      },
+      {
+        "note": "11 rows, cap demo",
+        "fit": {
+          "w_um": 182.56000000000003,
+          "h_um": 43.12,
+          "n_rows": 11,
+          "n_sites": 326,
+          "row_area_um2": 7871.987200000001,
+          "tap_count": 78,
+          "endcap_count": 22,
+          "required_um2": 5593.3696,
+          "utilization": 0.7105409927495816,
+          "fits_hard": true,
+          "fits_demonstrated": true
+        },
+        "below_floor": true,
+        "floor_clear_um": 25.28,
+        "fits_notch": true,
+        "generator_accepted": true,
+        "generator_error": null,
+        "generator": {
+          "block_bbox_um": [
+            -9.46,
+            -14.22,
+            644.82,
+            160.58
+          ],
+          "block_area_um2": 114368.144,
+          "sar_logic_reserved_um2": 8511.731200000002,
+          "digital_box_um": [
+            460.7,
+            115.9,
+            643.26,
+            159.02
+          ],
+          "digital_ring_right_um": 644.66,
+          "floor_clear_um": 25.28
+        },
+        "block_w_um": 654.2800000000001,
+        "block_h_um": 174.8,
+        "block_area_um2": 114368.144,
+        "pct_of_row": 114.368144,
+        "analytic_block_area_um2": 114368.14400000003,
+        "analytic_matches_rebuild": true,
+        "measured_floor_clear_um": 25.28
+      },
+      {
+        "note": "12 rows, cap 100 %",
+        "fit": {
+          "w_um": 117.04,
+          "h_um": 47.04,
+          "n_rows": 12,
+          "n_sites": 209,
+          "row_area_um2": 5505.561600000001,
+          "tap_count": 56,
+          "endcap_count": 24,
+          "required_um2": 5505.5616,
+          "utilization": 0.9999999999999999,
+          "fits_hard": true,
+          "fits_demonstrated": false
+        },
+        "below_floor": true,
+        "floor_clear_um": 21.36,
+        "fits_notch": true,
+        "generator_accepted": true,
+        "generator_error": null,
+        "generator": {
+          "block_bbox_um": [
+            -9.46,
+            -14.22,
+            590.82,
+            160.58
+          ],
+          "block_area_um2": 104928.944,
+          "sar_logic_reserved_um2": 5972.825600000001,
+          "digital_box_um": [
+            460.7,
+            111.98,
+            577.74,
+            159.02
+          ],
+          "digital_ring_right_um": 579.14,
+          "floor_clear_um": 21.36
+        },
+        "block_w_um": 600.2800000000001,
+        "block_h_um": 174.8,
+        "block_area_um2": 104928.944,
+        "pct_of_row": 104.928944,
+        "analytic_block_area_um2": 104928.94400000002,
+        "analytic_matches_rebuild": true,
+        "measured_floor_clear_um": 21.36
+      },
+      {
+        "note": "12 rows, cap demo",
+        "fit": {
+          "w_um": 167.44000000000003,
+          "h_um": 47.04,
+          "n_rows": 12,
+          "n_sites": 299,
+          "row_area_um2": 7876.377600000001,
+          "tap_count": 77,
+          "endcap_count": 24,
+          "required_um2": 5597.76,
+          "utilization": 0.7107023411371237,
+          "fits_hard": true,
+          "fits_demonstrated": true
+        },
+        "below_floor": true,
+        "floor_clear_um": 21.36,
+        "fits_notch": true,
+        "generator_accepted": true,
+        "generator_error": null,
+        "generator": {
+          "block_bbox_um": [
+            -9.46,
+            -14.22,
+            629.7,
+            160.58
+          ],
+          "block_area_um2": 111725.168,
+          "sar_logic_reserved_um2": 8484.7616,
+          "digital_box_um": [
+            460.7,
+            111.98,
+            628.14,
+            159.02
+          ],
+          "digital_ring_right_um": 629.54,
+          "floor_clear_um": 21.36
+        },
+        "block_w_um": 639.1600000000001,
+        "block_h_um": 174.8,
+        "block_area_um2": 111725.168,
+        "pct_of_row": 111.72516800000001,
+        "analytic_block_area_um2": 111725.16800000002,
+        "analytic_matches_rebuild": true,
+        "measured_floor_clear_um": 21.36
+      }
+    ],
+    "analytic_matches_every_rebuild": true,
+    "best_feasible": {
+      "note": "12 rows",
+      "fit": {
+        "w_um": 128.56,
+        "h_um": 47.04,
+        "n_rows": 12,
+        "n_sites": 229,
+        "row_area_um2": 6032.409600000001,
+        "tap_count": 56,
+        "endcap_count": 24,
+        "required_um2": 5505.5616,
+        "utilization": 0.9126637554585152,
+        "fits_hard": true,
+        "fits_demonstrated": false
+      },
+      "below_floor": true,
+      "floor_clear_um": 21.36,
+      "fits_notch": true,
+      "generator_accepted": true,
+      "generator_error": null,
+      "generator": {
+        "block_bbox_um": [
+          -9.46,
+          -14.22,
+          590.82,
+          160.58
+        ],
+        "block_area_um2": 104928.944,
+        "sar_logic_reserved_um2": 6546.982400000001,
+        "digital_box_um": [
+          460.7,
+          111.98,
+          589.26,
+          159.02
+        ],
+        "digital_ring_right_um": 590.66,
+        "floor_clear_um": 21.36
+      },
+      "block_w_um": 600.2800000000001,
+      "block_h_um": 174.8,
+      "block_area_um2": 104928.944,
+      "pct_of_row": 104.928944,
+      "analytic_block_area_um2": 104928.94400000002,
+      "analytic_matches_rebuild": true,
+      "measured_floor_clear_um": 21.36
+    },
+    "min_block_area_um2": 104928.944,
+    "fits_row": false,
+    "block_width_needed_um": 572.0823798627002,
+    "analog_right_inset_needed_um": 28.19762013729985,
+    "block_height_needed_um": 166.58892516825483,
+    "block_height_reduction_needed_um": 8.21107483174518,
+    "synth_area_sensitivity": {
+      "logical_um2": 5452.8768,
+      "best_candidate_utilization": 0.9621542940320231,
+      "best_candidate_fits_hard": true,
+      "min_hard_width_um": [
+        123.76,
+        47.04
+      ]
+    }
+  },
+  "verdict": {
+    "best_feasible_reserve_um": [
+      128.56,
+      47.04
+    ],
+    "best_feasible_block_um": [
+      600.2800000000001,
+      174.8
+    ],
+    "best_feasible_block_area_um2": 104928.944,
+    "best_feasible_utilization": 0.9126637554585152,
+    "best_feasible_fits_demonstrated": false,
+    "best_feasible_below_generator_floor": true,
+    "best_feasible_clearances_um": {
+      "notch_floor": 21.36,
+      "notch_wall": 20.0
+    },
+    "min_block_area_um2": 104928.944,
+    "clamp_w_um": 128.56,
+    "max_h_um": 48.4,
+    "fits_row": false,
+    "pnr_merited_on_area": false,
+    "limiting_geometry": "the analog guard ring's right edge (comparator right edge + clearance + ring + Pplus margin) at the CDAC-array-set block height; the reserve stops setting the block width below the clamp width"
+  }
+}

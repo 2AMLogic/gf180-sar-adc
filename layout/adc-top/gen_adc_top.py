@@ -207,6 +207,13 @@ ANALOG_DIGITAL_GAP = 20000
 #: do about DR-0008's isolation requirement; see README.md.
 SAR_RESERVED_W = 120000
 SAR_RESERVED_H = 40000
+#: The reserve's other width floor: `full_ring.width() // SAR_RESERVED_W_RING_DIVISOR`,
+#: so the reserve keeps pace with the analog ring it overhangs (DR-0043's "width
+#: rule"). A named constant rather than an inline literal only so a feasibility
+#: sweep can lower that floor per candidate by overriding it, the way
+#: `area_feasibility.py` overrides `ARRAY_COLS` (`sar_reserve_fit.py`, issue
+#: #1349); the shipped value is the literal the expression always carried.
+SAR_RESERVED_W_RING_DIVISOR = 3
 
 
 # --------------------------------------------------------------------------- #
@@ -1657,7 +1664,9 @@ def build(
     # `snap` floors the `// 3` onto the manufacturing grid (issue #839):
     # flooring only ever shrinks the reserve, so the `floor_clear` fit check
     # below and the ring's clearance to the analog ring keep their headroom.
-    reserve_w = geo.snap(max(SAR_RESERVED_W, full_ring.width() // 3))
+    reserve_w = geo.snap(
+        max(SAR_RESERVED_W, full_ring.width() // SAR_RESERVED_W_RING_DIVISOR)
+    )
     digital_box = kdb.Box(
         notch.left + GUARD_RING_W + ANALOG_DIGITAL_GAP,
         core.top - SAR_RESERVED_H,

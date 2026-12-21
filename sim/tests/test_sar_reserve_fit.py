@@ -1,0 +1,362 @@
+"""`layout/adc-top/sar_reserve_fit.py` -- issue #1349's SAR-reserve fit calculation.
+
+    python3 -m unittest discover -s sim/tests -v
+
+The DEF census, the Liberty parser, the tap model and the landmark arithmetic
+are pure Python and run everywhere against the committed routed DEF. The
+parts that need the real `klayout.db` (the generator rebuild) or the PDK's
+Liberty are skipped when either is absent, the way `test_notched_guard_ring.py`
+skips: the stage-1 CI job installs neither, the nightly `klt-layout` job has
+KLayout.
+"""
+
+from __future__ import annotations
+
+import math
+import unittest
+from pathlib import Path
+
+from _loadmod import load_module, stub_klayout
+
+try:
+    import klayout.db as kdb
+except ImportError:  # pragma: no cover
+    kdb = None
+else:
+    if not all(hasattr(kdb, n) for n in ("Box", "Region")):  # pragma: no cover
+        kdb = None
+
+REPO = Path(__file__).resolve().parents[2]
+stub_klayout()
+fit = load_module("sar_reserve_fit", REPO / "layout" / "adc-top" / "sar_reserve_fit.py")
+
+DEF = REPO / "layout" / "adc-top" / "sar_ctrl" / "sar_ctrl.def"
+AREA_JSON = REPO / "layout" / "adc-top" / "area.json"
+
+#: The shipped build's landmarks, as `Generator.landmarks` measured them on
+#: `main` at 648b215f and as economy record 20261221-... cites them. The
+#: KLayout-gated class below asserts the live generator still returns these.
+SHIPPED = dict(
+    core_top=159.02,
+    core_right=589.26,
+    notch_left=439.30,
+    notch_bottom=89.22,
+    notch_w=149.96,
+    digital_left=460.70,
+    block_left=-9.46,
+    block_bottom=-14.22,
+    block_top=160.58,
+    analog_right=590.82,
+    ring_w=1.4,
+    clearance=1.5,
+    gap=20.0,
+    right_margin=0.16,
+    floor_w=199.985,
+    shipped_w=199.985,
+    shipped_h=40.0,
+    shipped_block_w=671.705,
+    shipped_block_h=174.8,
+    shipped_block_area_um2=117414.034,
+    shipped_sar_logic_reserved_um2=8679.198,
+    full_ring_w=599.96,
+)
+
+#: The routed macro's census, read from the DEF against the PDK Liberty
+#: (`filltie` and `endcap` are two sites each). Pinned here so the model's
+#: arithmetic is tested without the PDK; the PDK-gated class re-derives them.
+LOGICAL_UM2 = 5154.3296
+CELL_UM2 = 4.3904
+#: (logical + 78 taps + 20 endcaps) / (10 rows x 357 sites x 0.56 x 3.92),
+#: exact; the P&R response rounds it to `utilization_pct` 71.2605.
+DEMONSTRATED = (LOGICAL_UM2 + 98 * CELL_UM2) / (10 * 357 * 0.56 * 3.92)
+
+
+def shipped_model() -> fit.MacroModel:
+    return fit.MacroModel(
+        site_w_um=0.56,
+        row_h_um=3.92,
+        logical_um2=LOGICAL_UM2,
+        tap_um2=CELL_UM2,
+        endcap_um2=CELL_UM2,
+        tap_pitch_sites=26,
+        demonstrated_utilization=DEMONSTRATED,
+        logical_instances=189,
+    )
+
+
+def shipped_landmarks() -> fit.AnalogLandmarks:
+    return fit.AnalogLandmarks(floor_rule="pinned", **SHIPPED)
+
+
+class DefCensus(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.census = fit.parse_def(DEF.read_text())
+
+    def test_die_rows_and_site_grid(self):
+        c = self.census
+        self.assertAlmostEqual(c.die_w_um, 199.985)
+        self.assertAlmostEqual(c.die_h_um, 40.0)
+        self.assertEqual(c.site_name, "GF018hv5v_mcu_sc7")
+        self.assertAlmostEqual(c.site_w_um, 0.56)
+        self.assertAlmostEqual(c.row_h_um, 3.92)
+        self.assertEqual((c.n_rows, c.sites_per_row), (10, 357))
+        self.assertAlmostEqual(c.row_area_um2, 7836.864)
+
+    def test_component_census(self):
+        c = self.census
+        self.assertEqual(c.n_components, 531)
+        p = fit.LIB_PREFIX
+        self.assertEqual(c.masters[p + "filltie"], 78)
+        self.assertEqual(c.masters[p + "endcap"], 20)
+        self.assertEqual(c.masters[p + "dffq_1"], 45)
+        self.assertEqual(sum(n for m, n in c.masters.items() if m.startswith(p + "fill_")), 244)
+        logical = sum(n for m, n in c.masters.items()
+                      if not (m.endswith(("filltie", "endcap")) or m.startswith(p + "fill_")))
+        self.assertEqual(logical, 189)
+        self.assertEqual(sum(c.masters.values()), 531)
+
+    def test_taps_are_the_tapcell_pattern_at_26_sites(self):
+        c = self.census
+        self.assertEqual((c.n_taps, c.n_endcaps), (78, 20))
+        self.assertEqual(len(c.tap_rows), 10)
+        ys = sorted(c.tap_rows)
+        self.assertEqual(ys, [7840 * i / 2000 for i in range(10)])  # DEF y / dbu
+        for y in (ys[0], ys[-1]):
+            self.assertEqual(len(c.tap_rows[y]), 13)
+            self.assertAlmostEqual(c.tap_rows[y][0], 14.56)
+            self.assertAlmostEqual(c.tap_rows[y][-1], 189.28)
+        interior = [len(c.tap_rows[y]) for y in ys[1:-1]]
+        self.assertEqual(interior, [6, 7, 6, 7, 6, 7, 6, 7])
+        self.assertAlmostEqual(c.tap_rows[ys[1]][0], 29.12)
+        self.assertAlmostEqual(c.tap_rows[ys[2]][0], 14.56)
+        for y, xs in c.endcap_rows.items():
+            self.assertEqual(xs, [0.0, 198.8])
+
+    def test_a_single_row_def_is_refused(self):
+        with self.assertRaises(ValueError):
+            fit.parse_def(
+                "UNITS DISTANCE MICRONS 2000 ;\nDIEAREA ( 0 0 ) ( 1000 3920 ) ;\n"
+                "ROW ROW_0 S 0 0 N DO 5 BY 1 STEP 200 0 ;\n"
+            )
+
+
+class LibertyParser(unittest.TestCase):
+    def test_reads_area_per_cell_and_strips_the_prefix(self):
+        text = """
+        library (x) {
+          cell (gf180mcu_fd_sc_mcu7t5v0__filltie) {
+            area : 4.3904;
+            pin (A) { timing () { cell_rise (x) { index_1 ("cell ( not_a_cell )"); } } }
+          }
+          cell (gf180mcu_fd_sc_mcu7t5v0__dffq_1) { area : 63.660800; }
+          cell (other__nand2_1) { area : 1.0; }
+          cell (noarea) { }
+        }
+        """
+        areas = fit.parse_liberty_areas(text)
+        self.assertEqual(areas, {"filltie": 4.3904, "dffq_1": 63.660800, "other__nand2_1": 1.0})
+
+
+class MacroModel(unittest.TestCase):
+    def test_tap_pattern_reproduces_the_shipped_def(self):
+        m = shipped_model()
+        self.assertEqual(m.tap_count(357, 10), 78)
+        self.assertEqual(m.tap_count(357, 1), 13)
+        self.assertEqual(m.tap_count(357, 2), 26)
+        self.assertEqual(m.tap_count(357, 11), 78 + 6)
+        self.assertEqual(m.tap_count(229, 12), 56)
+
+    def test_shipped_die_is_the_demonstrated_utilization(self):
+        f = shipped_model().evaluate(199.985, 40.0)
+        self.assertEqual((f.n_rows, f.n_sites, f.tap_count, f.endcap_count), (10, 357, 78, 20))
+        self.assertAlmostEqual(f.required_um2, 5584.5888)
+        self.assertAlmostEqual(f.utilization, DEMONSTRATED, places=12)
+        self.assertEqual(round(100 * f.utilization, 4), 71.2605)
+        self.assertTrue(f.fits_hard and f.fits_demonstrated)
+
+    def test_the_records_110um_reserve_has_no_hard_fit(self):
+        f = shipped_model().evaluate(110.0, 40.0)
+        self.assertEqual((f.n_rows, f.n_sites), (10, 196))
+        self.assertGreater(f.required_um2, f.row_area_um2)
+        self.assertFalse(f.fits_hard)
+
+    def test_twelve_rows_fit_the_cells_at_the_clamp_width(self):
+        m = shipped_model()
+        f = m.evaluate(128.56, 47.04)
+        self.assertEqual((f.n_rows, f.n_sites), (12, 229))
+        self.assertTrue(f.fits_hard)
+        self.assertFalse(f.fits_demonstrated)
+        self.assertAlmostEqual(100 * f.utilization, 91.27, places=2)
+
+    def test_min_width_per_cap(self):
+        m = shipped_model()
+        self.assertEqual(m.min_width(10, 1.0).n_sites, 250)
+        self.assertEqual(m.min_width(11, 1.0).n_sites, 227)
+        self.assertEqual(m.min_width(12, 1.0).n_sites, 209)
+        self.assertEqual(m.min_width(10, DEMONSTRATED).n_sites, 357)
+        self.assertEqual(m.min_width(12, DEMONSTRATED).n_sites, 299)
+        for n in (10, 11, 12):
+            self.assertLessEqual(m.min_width(n, 1.0).utilization, 1.0)
+            one_less = m.evaluate((m.min_width(n, 1.0).n_sites - 1) * 0.56, n * 3.92)
+            self.assertGreater(one_less.utilization, 1.0)
+
+    def test_from_census_rejects_a_tap_pattern_it_cannot_reproduce(self):
+        census = fit.parse_def(DEF.read_text())
+        areas = {m.split(fit.LIB_PREFIX)[1]: CELL_UM2 for m in census.masters}
+        areas["dffq_1"] = 63.6608
+        model = fit.MacroModel.from_census(census, areas)
+        self.assertEqual(model.tap_pitch_sites, 26)
+        # Five taps on an edge row is not `tapcell -distance 15`'s pattern.
+        broken = fit.DefCensus(**{**census.__dict__, "tap_rows": {
+            y: (xs[:5] if len(xs) == 13 else xs) for y, xs in census.tap_rows.items()
+        }})
+        with self.assertRaises(ValueError):
+            fit.MacroModel.from_census(broken, areas)
+
+    def test_from_census_needs_every_master_in_the_liberty(self):
+        census = fit.parse_def(DEF.read_text())
+        with self.assertRaises(KeyError):
+            fit.MacroModel.from_census(census, {})
+
+
+class Landmarks(unittest.TestCase):
+    def test_shipped_block_is_reproduced(self):
+        lm = shipped_landmarks()
+        self.assertAlmostEqual(lm.shipped_block_w, 671.705)
+        self.assertAlmostEqual(lm.shipped_block_h, 174.8)
+        self.assertAlmostEqual(lm.block_area_um2(199.985), 117414.034)
+        for want, got in zip(lm.block_bbox(199.985), (-9.46, -14.22, 662.245, 160.58)):
+            self.assertAlmostEqual(want, got, places=9)
+
+    def test_width_tracks_the_reserve_only_down_to_the_clamp(self):
+        lm = shipped_landmarks()
+        self.assertAlmostEqual(lm.clamp_w, 128.56)
+        self.assertAlmostEqual(lm.block_area_um2(128.56), 104928.944)
+        self.assertAlmostEqual(lm.block_area_um2(110.0), 104928.944)
+        self.assertAlmostEqual(lm.block_area_um2(1.0), 104928.944)
+        self.assertEqual(lm.block_bbox(110.0)[2], 590.82)
+        self.assertAlmostEqual(lm.analog_block_w, 600.28)
+        self.assertGreater(lm.block_area_um2(128.56), 100_000.0)
+
+    def test_reserve_height_never_moves_the_block(self):
+        # The reserve sits in the notch flush with the ring's top, so the
+        # block's bottom and top are the analog ring's for every width; the
+        # height enters only through the notch-floor rule, tested above.
+        lm = shipped_landmarks()
+        for w in (1.0, 110.0, 128.56, 199.985):
+            left, bottom, right, top = lm.block_bbox(w)
+            self.assertEqual((left, bottom, top), (lm.block_left, lm.block_bottom, lm.block_top))
+        self.assertAlmostEqual(lm.block_top - lm.block_bottom, lm.shipped_block_h)
+
+    def test_notch_floor_rule(self):
+        lm = shipped_landmarks()
+        self.assertAlmostEqual(lm.max_h, 48.4)
+        self.assertAlmostEqual(lm.floor_clear(40.0), 28.4)
+        self.assertAlmostEqual(lm.floor_clear(47.04), 21.36)
+        self.assertAlmostEqual(lm.floor_clear(48.4), 20.0)
+        self.assertLess(lm.floor_clear(48.405), 20.0)
+        self.assertEqual(math.floor(lm.max_h / 3.92 + 1e-9), 12)
+
+    def test_width_floor_and_wall_isolation(self):
+        lm = shipped_landmarks()
+        self.assertAlmostEqual(lm.wall_clear, 20.0)
+        self.assertTrue(lm.below_floor(199.98))
+        self.assertTrue(lm.below_floor(128.56))
+        self.assertFalse(lm.below_floor(199.985))
+        self.assertFalse(lm.below_floor(200.0))
+
+
+@unittest.skipIf(kdb is None, "needs the real klayout package (klt's interpreter)")
+class GeneratorRebuild(unittest.TestCase):
+    """The live generator: the pinned landmarks and a few rebuilt candidates."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.gen = fit.Generator()
+        cls.lm = cls.gen.landmarks()
+
+    def test_generator_reserve_constants_are_the_shipped_ones(self):
+        g = self.gen.g
+        self.assertEqual((g.SAR_RESERVED_W, g.SAR_RESERVED_H, g.SAR_RESERVED_W_RING_DIVISOR),
+                         (120000, 40000, 3))
+        self.assertEqual((g.GUARD_RING_W, g.GUARD_CLEARANCE, g.ANALOG_DIGITAL_GAP), (1400, 1500, 20000))
+
+    def test_live_landmarks_are_the_pinned_ones(self):
+        for key, value in SHIPPED.items():
+            with self.subTest(key):
+                self.assertAlmostEqual(getattr(self.lm, key), value, places=9)
+
+    def test_shipped_build_reproduces_area_json(self):
+        built = self.gen.build()
+        self.assertAlmostEqual(built["block_area_um2"], 117414.034)
+        self.assertAlmostEqual(built["sar_logic_reserved_um2"], 8679.198)
+        self.assertAlmostEqual(built["block_bbox_um"][2] - built["block_bbox_um"][0], 671.705)
+        self.assertAlmostEqual(built["floor_clear_um"], 28.4)
+
+    def test_rebuilt_candidates_match_the_analytic_model(self):
+        for w, h in ((199.985, 40.0), (140.0, 40.0), (128.56, 47.04), (110.0, 40.0)):
+            with self.subTest((w, h)):
+                built = self.gen.build(w, h)
+                for want, got in zip(self.lm.block_bbox(w), built["block_bbox_um"]):
+                    self.assertAlmostEqual(want, got, places=9)
+                self.assertAlmostEqual(built["block_area_um2"], self.lm.block_area_um2(w))
+                self.assertAlmostEqual(built["floor_clear_um"], self.lm.floor_clear(h))
+        self.assertAlmostEqual(self.gen.build(128.56, 47.04)["block_area_um2"], 104928.944)
+
+    def test_notch_floor_check_refuses_a_taller_reserve_and_restores_the_module(self):
+        g = self.gen.g
+        with self.assertRaises(RuntimeError) as ctx:
+            self.gen.build(199.985, 48.405)
+        self.assertIn("does not fit the notch", str(ctx.exception))
+        self.assertEqual((g.SAR_RESERVED_W, g.SAR_RESERVED_H, g.SAR_RESERVED_W_RING_DIVISOR),
+                         (120000, 40000, 3))
+        self.assertAlmostEqual(self.gen.build()["block_area_um2"], 117414.034)
+
+
+def _pdk_liberty():
+    try:
+        return fit.resolve_liberty(None)[0]
+    except Exception:  # noqa: BLE001 - no PDK on this machine
+        return None
+
+
+#: The PDK's Liberty, or `None` when no PDK is installed (the end-to-end
+#: census is pure Python and needs the Liberty, not KLayout).
+LIBERTY = _pdk_liberty()
+
+
+@unittest.skipIf(LIBERTY is None or not LIBERTY.is_file(), "needs the PDK's mcu7t5v0 Liberty")
+class EndToEnd(unittest.TestCase):
+    """The DEF census against the real Liberty, and the candidate arithmetic."""
+
+    @classmethod
+    def setUpClass(cls):
+        import json
+
+        cls.census = fit.parse_def(DEF.read_text())
+        cls.areas = fit.parse_liberty_areas(LIBERTY.read_text())
+        cls.model = fit.MacroModel.from_census(cls.census, cls.areas)
+        cls.area = json.loads(AREA_JSON.read_text())
+
+    def test_census_against_the_liberty(self):
+        m = self.model
+        self.assertEqual(m.logical_instances, 189)
+        self.assertAlmostEqual(m.logical_um2, LOGICAL_UM2)
+        self.assertAlmostEqual(m.tap_um2, CELL_UM2)
+        self.assertAlmostEqual(m.endcap_um2, CELL_UM2)
+        self.assertAlmostEqual(m.demonstrated_utilization, DEMONSTRATED, places=12)
+        self.assertEqual(round(100 * m.demonstrated_utilization, 4), 71.2605)
+        self.assertAlmostEqual(self.areas["dffq_1"], 63.6608)
+
+    def test_the_row_is_not_reachable_by_any_reserve(self):
+        m, lm = self.model, shipped_landmarks()
+        self.assertAlmostEqual(lm.block_area_um2(lm.clamp_w), 104928.944)
+        self.assertGreater(lm.analog_block_w * lm.shipped_block_h, fit.BUDGET_UM2)
+        self.assertEqual(m.min_width(12, 1.0).n_sites, 209)
+        self.assertTrue(m.evaluate(lm.clamp_w, 12 * 3.92).fits_hard)
+        self.assertFalse(m.evaluate(lm.clamp_w, 12 * 3.92).fits_demonstrated)
+
+
+if __name__ == "__main__":
+    unittest.main()

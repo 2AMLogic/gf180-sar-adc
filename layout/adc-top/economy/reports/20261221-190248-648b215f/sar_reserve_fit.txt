@@ -1,0 +1,58 @@
+Part A -- the shipped block, reproduced from the committed stream
+  ADC_BLOCK in layout/adc-top/adc_block.gds: 671.705 x 174.800 um = 117414.034 um^2; area.json 671.705 x 174.800 = 117414.034 -- reproduced
+  gen_adc_top in-memory build: 671.705 x 174.800 um, sar_logic_reserved 8679.198 um^2 -- matches area.json
+  reserve core box: 199.985 x 40.000 um (ring-exclusive; the P&R die)
+
+Part B -- the routed macro's placed cells (DEF + Liberty): the digital lower bound
+  die 199.985 x 40.000 um; site 0.56 x 3.92 um (GF018hv5v_mcu_sc7); 10 rows x 357 sites = 7836.86 um^2 of rows
+  531 components: 189 logical = 5154.3296 um^2; 78 filltie x 4.3904 = 342.4512; 20 endcap x 4.3904 = 87.8080; 244 fillers (whitespace, not counted)
+  required 5584.5888 um^2 = 2544 sites; tap pitch 15 um -> 26 sites = 14.56 um: edge rows 13 taps, interior rows 6/7
+  demonstrated utilization 71.2605 % (P&R response 71.2605) -- census matches the response
+
+Part C -- the analog landmarks (the generator's own build) and its two reserve rules
+  reserve at x = 460.700..660.685, flush with the ring top y = 159.020; notch x 439.300..589.260 (149.960 um), floor y = 89.220, 69.800 um tall
+  reserve-width floor: max(SAR_RESERVED_W=120.000, full_ring 599.960 // 3) snapped to 5 nm = 199.985 um
+  notch-floor clearance check: reserve height <= 48.400 um (floor_clear >= 20.0); shipped floor_clear 28.400 um; notch-wall isolation 20.000 um, independent of the reserve size
+  block left x = -9.460, bottom y = -14.220, top y = 160.580 (height 174.800 um, fixed); analog ring right x = 590.820
+  the reserve sets the block's right edge only while it is wider than 128.560 um; below that the block is 600.280 x 174.800 = 104928.944 um^2 whatever the reserve
+  legal rows in the notch: 12 (12 x 3.92 = 47.04 um <= 48.40 um)
+
+Part D -- candidate reserves, each rebuilt in-memory by gen_adc_top.build
+  (block W x H and area are measured from the rebuild; 'floor' = below the reserve-width floor)
+    reserve W x H | rowsxsites |  row um2 | tap |    cells |    util | digital fit       |  block W x H (um) |   area um2 | % row | floor
+   199.985 x 40.000 | 10 x 357 |   7836.9 |  78 |   5584.6 |  71.26 % | fits, at demo util |  671.705 x 174.800 | 117414.034 | 117.4 % |  no  
+   180.000 x 40.000 | 10 x 321 |   7046.6 |  72 |   5558.2 |  78.88 % | fits, > demo util |  651.720 x 174.800 | 113920.656 | 113.9 % | yes  
+   160.000 x 40.000 | 10 x 285 |   6256.3 |  60 |   5505.6 |  88.00 % | fits, > demo util |  631.720 x 174.800 | 110424.656 | 110.4 % | yes  
+   150.000 x 40.000 | 10 x 267 |   5861.2 |  60 |   5505.6 |  93.93 % | fits, > demo util |  621.720 x 174.800 | 108676.656 | 108.7 % | yes  
+   140.000 x 40.000 | 10 x 250 |   5488.0 |  54 |   5479.2 |  99.84 % | fits, > demo util |  611.720 x 174.800 | 106928.656 | 106.9 % | yes  
+   130.000 x 40.000 | 10 x 232 |   5092.9 |  48 |   5452.9 | 107.07 % | no hard fit       |  601.720 x 174.800 | 105180.656 | 105.2 % | yes  
+   128.560 x 40.000 | 10 x 229 |   5027.0 |  48 |   5452.9 | 108.47 % | no hard fit       |  600.280 x 174.800 | 104928.944 | 104.9 % | yes  
+   120.000 x 40.000 | 10 x 214 |   4697.7 |  48 |   5452.9 | 116.07 % | no hard fit       |  600.280 x 174.800 | 104928.944 | 104.9 % | yes  
+   110.000 x 40.000 | 10 x 196 |   4302.6 |  42 |   5426.5 | 126.12 % | no hard fit       |  600.280 x 174.800 | 104928.944 | 104.9 % | yes  
+   100.362 x 40.000 | 10 x 179 |   3929.4 |  36 |   5400.2 | 137.43 % | no hard fit       |  600.280 x 174.800 | 104928.944 | 104.9 % | yes  
+  -- height at the clamp width 128.560 um (the block's height does not move)
+   128.560 x 39.200 | 10 x 229 |   5027.0 |  48 |   5452.9 | 108.47 % | no hard fit       |  600.280 x 174.800 | 104928.944 | 104.9 % | yes  
+   128.560 x 43.120 | 11 x 229 |   5529.7 |  52 |   5479.2 |  99.09 % | fits, > demo util |  600.280 x 174.800 | 104928.944 | 104.9 % | yes  
+   128.560 x 47.040 | 12 x 229 |   6032.4 |  56 |   5505.6 |  91.27 % | fits, > demo util |  600.280 x 174.800 | 104928.944 | 104.9 % | yes  
+   128.560 x 48.400 | 12 x 229 |   6032.4 |  56 |   5505.6 |  91.27 % | fits, > demo util |  600.280 x 174.800 | 104928.944 | 104.9 % | yes  
+   128.560 x 48.405 | 12 x 229 |   6032.4 |  56 |   5505.6 |  91.27 % | fits, > demo util |  refused          |          - |     -   | yes  
+  -- narrowest reserve per legal row count
+   140.000 x 39.200 | 10 x 250 |   5488.0 |  54 |   5479.2 |  99.84 % | fits, > demo util |  611.720 x 174.800 | 106928.656 | 106.9 % | yes  [100 %]
+   199.920 x 39.200 | 10 x 357 |   7836.9 |  78 |   5584.6 |  71.26 % | fits, at demo util |  671.640 x 174.800 | 117402.672 | 117.4 % | yes  [demo]
+   127.120 x 43.120 | 11 x 227 |   5481.4 |  52 |   5479.2 |  99.96 % | fits, > demo util |  600.280 x 174.800 | 104928.944 | 104.9 % | yes  [100 %]
+   182.560 x 43.120 | 11 x 326 |   7872.0 |  78 |   5593.4 |  71.05 % | fits, at demo util |  654.280 x 174.800 | 114368.144 | 114.4 % | yes  [demo]
+   117.040 x 47.040 | 12 x 209 |   5505.6 |  56 |   5505.6 | 100.00 % | fits, > demo util |  600.280 x 174.800 | 104928.944 | 104.9 % | yes  [100 %]
+   167.440 x 47.040 | 12 x 299 |   7876.4 |  77 |   5597.8 |  71.07 % | fits, at demo util |  639.160 x 174.800 | 111725.168 | 111.7 % | yes  [demo]
+
+Verdict
+  best feasible candidate (the generator accepts it and its cells fit its rows at <= 100 %):
+    reserve 128.560 x 47.040 um = 12 rows x 229 sites; 5505.6 um^2 of cells at 91.27 % utilization -- ABOVE the demonstrated 71.26 %: a geometric fit only, routability not shown
+    clearances: notch-floor 21.360 um (rule >= 20.0); notch-wall isolation 20.000 um; reserve below the generator's reserve-width floor (199.985 um)
+    block 600.280 x 174.800 um = 104928.944 um^2 = 104.93 % of the 100,000 um^2 row
+  smallest block any reserve can give: 104928.944 um^2 (+4,928.944 um^2 against the row), for every reserve <= 128.560 um wide. The analytic model matches every rebuild.
+  limiting geometry: the analog guard ring's right edge x = 590.820 um, set by the comparator's right edge x = 587.760 + 1.5 clearance + 1.4 ring + 0.16 Pplus, against the CDAC-array-set height 174.800 um; 600.280 x 174.800 = 104928.944 um^2 with no reserve at all
+  the row needs block width <= 572.082 um at this height (analog right edge in by 28.198 um), or height <= 166.589 um at the 600.280 um analog width (8.211 um less). Neither is a reserve change.
+  geometric fit: the row is NOT reachable by a reserve-only re-floorplan; routability: a P&R run is not merited on area grounds.
+  sensitivity: at the synthesis record's 5452.8768 um^2 of logical cells the best candidate needs 96.22 % (hard fit); narrowest hard fit on 12 rows is 123.76 um wide
+
+wrote layout/adc-top/economy/reports/20261221-190248-648b215f/sar_reserve_fit.json
