@@ -38,6 +38,13 @@ WRAPPER_SHA = {
     "default": "5be74bdc0e84cdf2652264dcbe43a25ac477742e5ccd2cee737fd26464b2ae73",
     "reltol": "2271df598046b50bcba541a35dc0ea190f59a81cb6ebbc280e472586ba3ebc59",
 }
+STAGED_SHA = {
+    "tb.spice": "2a6bfef48cd5ae0cb9677219dd39c977a34e7b634986558248d565118e454fc1",
+    "pdk/design.ngspice": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561",
+    "pdk/sm141064.ngspice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "pdk/sm141064.spice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "pdk/sm141064_mim.spice": "9b85cd009968d9aeb6b61046b24a63f39d6a463c4e4aee3949c8fd183c06666f",
+}
 PROFILES = ("default", "reltol")
 JOB_BOUND_S = 7200
 RUNNER_RESERVE_S = 120
@@ -59,6 +66,17 @@ def prepare(inputs: Path, directory: Path) -> Path:
         if _digest(path) != WRAPPER_SHA[name]:
             raise ValueError(f"{path.name} differs from the #1274 wrapper")
         decks[name] = path.read_text()
+    # Every file a unit reads: present and byte for byte the pinned one.
+    for name in PROFILES:
+        listed = {entry["path"] for entry in units[name]["inputs"]}
+        if listed != set(STAGED_SHA):
+            raise ValueError(f"{name} lists staged inputs other than the pinned set")
+    for rel, expected in STAGED_SHA.items():
+        path = inputs / rel
+        if not path.is_file():
+            raise ValueError(f"staged input {rel} is missing from {inputs}")
+        if _digest(path) != expected:
+            raise ValueError(f"staged input {rel} differs from the #1274 input")
     wrappers = {unit["deck"] for unit in four["decks"]}
     staged = sorted(
         path

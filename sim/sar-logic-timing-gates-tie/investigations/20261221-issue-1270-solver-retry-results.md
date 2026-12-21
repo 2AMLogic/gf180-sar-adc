@@ -5,15 +5,18 @@
 (`/fleet:decide` round `20261220-r46`, `r46-w15`, option `reltol-only`), the
 `default` and `reltol` profiles were re-run matched and isolated, one unit per
 worker, with a 7200 s bound each and no retries. The `default` control
-completed the 8.5 µs transient in 2352 s and reproduced the November reference
-and the December 21 result exactly: code 512 on conversions 2 to 8, a maximum
-deviation of 0 LSB and a five-interval mean period of 1000.0004 ns, from the
-same 48,616 accepted points. The `reltol` unit did not complete and did not
+completed the 8.5 µs transient in 2352 s and reproduced the November
+reference's maximum deviation (0 LSB) and five-interval mean period
+(1000.0004 ns) and the December 21 result's settled code 512 on conversions 2
+to 8 (a December sample; November did not probe the codes individually), from
+the same 48,616 accepted points. The `reltol` unit did not complete and did not
 time out: Spot reclaimed its instance 3997 s after the job started, and the
 unit left no transcript, so how far it had come is unknown. The `reltol`
 profile's settled codes and mean period are therefore still unmeasured. The
-run cost 1.77 instance-hours by the harness's own clocks, of the four the
-ruling allowed. No change to simulation policy is proposed.
+run took 1.77 instance-hours by the harness's own clocks and an estimated
+1.81 from launch to the end of each job plus a 120 s allowance (USD 0.64 to
+0.94 at the listed Spot rates), of the four the ruling allowed; actual
+billing was not observed. No change to simulation policy is proposed.
 [Per-run record and stored evidence](../campaigns/20261221-solver-retry-2483faa8ca74.md)
 
 ## What ran
@@ -69,7 +72,7 @@ image; the December 21 run's image carried a banner dated 2026-12-07.
 | Profile | Integration method (observed) | `MaxOrder` | `reltol` (observed) | `itl4` | `trtol` | Accepted points |
 |---|---|---|---|---|---|---:|
 | `default` | TRAPEZOIDAL | 2 | 0.001 | 10 | 7 | 48616 |
-| `reltol` | not reached | — | not reached | — | — | — |
+| `reltol` | — | — | — | — | — | — |
 
 - **Default profile.** `dev_tie` is 0 at 8.5 µs, inside the inclusive 1 LSB
   bound; `tie_a` is 2.06312 µs and `tie_b` is 7.06312 µs, so the mean period
@@ -99,11 +102,14 @@ image; the December 21 run's image carried a banner dated 2026-12-07.
 | Wall time | 762.564 s | 2329.469 s | 2352.394 s |
 | Accepted points | 48,616 | 48,616 | 48,616 |
 | `dev_tie`, `tie_a`, `tie_b` | 0, 2.06312 µs, 7.06312 µs | same | same |
-| Settled codes 2–8 | 512 | 512 | 512 |
+| Settled codes 2–8 | not sampled (the deck measured maximum deviation and cadence) | 512 | 512 |
 
-The `default` transcript of this run and the `default` transcript of December
-21 are identical apart from the `Reference value` progress lines. The two
-solves are the same solve.
+The November deck measured the maximum deviation and the conversion cadence
+(`dev_tie`, `tie_a`, `tie_b`). The seven individual code probes were added
+for the December comparison, so the settled codes 2 to 8 are December samples
+and November has no counterpart for them. The `default` transcript of this run
+and the `default` transcript of December 21 are identical apart from the
+`Reference value` progress lines: the two December solves are the same solve.
 
 Simulated time in ns at each tenth of the printed progress lines, from
 [`read_solver_comparison.py`](read_solver_comparison.py):
@@ -130,20 +136,24 @@ nothing that survived.
 
 These are reported before any discussion of policy, as the issue asks.
 
-1. **Running alone did not make the `default` profile faster.** Alone on an
-   m7i.4xlarge it took 2352.394 s; with three co-tenants on a c7i.4xlarge it
-   took 2329.469 s, a ratio of 1.010, and the progress traces agree at every
-   tenth. Co-tenancy is therefore not the cause of the 3.05× gap to November
-   that the December 21 record listed. The gap stands at 3.08× with the same
-   three remaining candidates: the thread count (`num_threads=1` here and in
-   December, unset in November), the deck form (a control-block `tran` here
+1. **The `default` profile took about as long alone as it did in December.**
+   Alone on an m7i.4xlarge it took 2352.394 s; with three co-tenants on a
+   c7i.4xlarge it took 2329.469 s, a ratio of 1.010, and the progress traces
+   agree at every tenth. Instance type and co-tenancy both changed between
+   the two runs, so these timings do not isolate the effect of co-tenancy;
+   they show only that the combined change did not move the wall time. The
+   gap to November stands at 3.08× (3.05× in December). Its candidates remain
+   co-tenancy, the instance type, the thread count (`num_threads=1` here and
+   in December, unset in November), the deck form (a control-block `tran` here
    and in December, klt's generated corner deck in November) and the engine
    build (a banner dated 2026-12-07 in December against 2026-11-13 in
-   November; not captured here). This run separates none of the three.
-2. **A 7080 s engine budget is not reachable on Spot in one launch.** The
-   `reltol` job was reclaimed 66.6 minutes in, inside the 60 to 70 minute
-   reclaim window the fleet documents for this profile. With one paid launch
-   the 3997 s it ran produced no readout. `klt sim` cannot ask for on-demand
+   November; not captured here). This run separates none of them.
+2. **One Spot reclaim ended the `reltol` job at 3997 s.** That establishes
+   what happened to that job: reclaimed 66.6 minutes in, with one paid launch
+   and no readout. It is not evidence of a general limit; a 7080 s budget
+   being unreachable on Spot would need evidence of a hard cutoff, and the
+   fleet's documentation of a 60 to 70 minute reclaim window is not such a
+   measurement here. `klt sim` cannot ask for on-demand
    capacity ([klayout-tools#10198](https://github.com/2AMLogic/klayout-tools/issues/10198)),
    which is the fleet's documented fallback for a deck that needs longer than
    a reclaim interval.
@@ -170,11 +180,13 @@ The ruling asked for the instance-hours and cost to be recorded.
 |---|---|---|---:|---:|
 | `klt-sim-2483faa8ca74` (`default`) | 15:43:54Z | 16:23:26Z, `done` | 2362 s | 2372 s |
 | `klt-sim-a05c3ffc4b48` (`reltol`) | 15:43:54Z | 16:50:43Z, `interrupted` | 3997 s | 4009 s |
-| Total | | | 6359 s, 1.766 h | 7381 s, 2.050 h |
+| Total | | | 6359 s, 1.766 h | 6381 s, 1.7725 h |
 
-The second instance ran on for up to the two-minute reclaim notice after the
-harness recorded `interrupted`, so 2.08 instance-hours is the upper bound on
-what was billed. The ruling allowed about four.
+The launch-to-end estimate adds a 120 s allowance for the second instance's
+reclaim notice, giving 6501 s, 1.8058 h. It is an estimate from launch and end
+times, not a bound on billing: a bound needs evidence of when each instance
+stopped accruing charges, which this launcher does not have. The ruling
+allowed about four instance-hours.
 
 Both instances were m7i.4xlarge Spot. The last Spot price per availability
 zone before the launch, from `describe-spot-price-history`, was USD 0.3557,
@@ -184,7 +196,7 @@ job landed in, so the cost is a range over those five.
 | Basis | Instance-hours | Spot cost | At the on-demand list rate, USD 0.8064 per hour |
 |---|---:|---:|---:|
 | Harness clocks | 1.766 | USD 0.63 to 0.92 | USD 1.42 |
-| Launch to end, with the reclaim notice | 2.084 | USD 0.74 to 1.08 | USD 1.68 |
+| Launch to end, plus a 120 s allowance (estimate) | 1.806 | USD 0.64 to 0.94 | USD 1.46 |
 
 The fleet's own ledger closed the `default` job's record at 16:38:03Z and
 held the `reltol` job's record open at 17:55Z. Its `end` records carry the
@@ -205,8 +217,8 @@ none.
 - The engine build is identified by the worker's version probe only. The
   banner creation date, which distinguishes December 21's build from
   November's, was not captured for this run.
-- Cost is computed from the public Spot price history and the harness's
-  clocks, not from a bill.
+- Cost is estimated from the public Spot price history and the harness's
+  and launch-to-end clocks, not from a bill.
 
 ## Not done here
 

@@ -103,6 +103,11 @@ def _pinned(inputs: Path, wrappers: dict[str, str]):
             "WRAPPER_SHA",
             {name: _sha(wrappers[name].encode()) for name in PREPARE.PROFILES},
         ),
+        mock.patch.object(
+            PREPARE,
+            "STAGED_SHA",
+            {n: _sha((inputs / n).read_bytes()) for n in STAGED},
+        ),
     )
 
 
@@ -208,6 +213,32 @@ class RetryRequestTests(unittest.TestCase):
             PREPARE.prepare(self.inputs, out)
         self.assertFalse(out.exists())
 
+    def test_a_changed_staged_input_is_refused_before_anything_is_written(self):
+        for name in STAGED:
+            with self.subTest(name=name):
+                target = self.inputs / name
+                original = target.read_bytes()
+                target.write_text("* changed\n")
+                out = Path(self._tmp.name) / f"retry-changed-{name.replace('/', '_')}"
+                with self.assertRaisesRegex(ValueError, f"staged input {name} differs"):
+                    PREPARE.prepare(self.inputs, out)
+                self.assertFalse(out.exists())
+                target.write_bytes(original)
+
+    def test_a_missing_staged_input_is_refused_before_anything_is_written(self):
+        for name in STAGED:
+            with self.subTest(name=name):
+                target = self.inputs / name
+                original = target.read_bytes()
+                target.unlink()
+                out = Path(self._tmp.name) / f"retry-missing-{name.replace('/', '_')}"
+                with self.assertRaisesRegex(
+                    ValueError, f"staged input {name} is missing"
+                ):
+                    PREPARE.prepare(self.inputs, out)
+                self.assertFalse(out.exists())
+                target.write_bytes(original)
+
 
 def _report(remote: dict, units: list[dict]) -> dict:
     return {
@@ -282,17 +313,28 @@ def _write_run(root: Path, report: dict, transcripts: dict[str, str]) -> Path:
 
 
 class ReaderTests(unittest.TestCase):
-    def test_a_missing_transcript_reads_as_empty(self):
+    def test_an_interrupted_unit_has_no_transcript_but_others_must(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "u").mkdir()
             (root / "u" / "stdout.bin").write_text("x")
             self.assertEqual(
-                READER.transcript_of(root, {"stdout": "u/stdout.bin"}), "x"
+                READER.transcript_of(root, {"id": "u", "stdout": "u/stdout.bin"}), "x"
             )
-            self.assertEqual(
-                READER.transcript_of(root, {"stdout": "none/stdout.bin"}), ""
-            )
+            self.assertIsNone(READER.transcript_of(root, INTERRUPTED_UNIT))
+            with self.assertRaises(FileNotFoundError):
+                READER.transcript_of(root, DEFAULT_UNIT)
+
+    def test_a_missing_transcript_on_a_unit_that_ran_is_an_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            remote = {"provider": "aws-batch-fleet", "job_id": "klt-sim-dddd"}
+            report = _report(remote, [DEFAULT_UNIT])
+            root = _write_run(Path(tmp) / "run", report, {})
+            with (
+                contextlib.redirect_stdout(io.StringIO()),
+                self.assertRaises(FileNotFoundError),
+            ):
+                READER.main([str(root)])
 
     def test_split_collection_with_an_interrupted_unit_is_read(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -342,7 +384,14 @@ class ReaderTests(unittest.TestCase):
             "| `default` | 2 | 2352.394 | 0.000000e+00 | 8.448500e-06 | 8448500.000 ps |",
             text,
         )
-        self.assertIn("| `reltol` | 0 | — | — | — | — |", text)
+        self.assertIn("| `reltol` | — | — | — | — | — |", text)
+        # No transcript: options and comparisons are unavailable, never "not reached".
+        self.assertIn("| `reltol` | — | — |\n", text)
+        self.assertNotIn("| `reltol` | not reached", text)
+        self.assertIn("| `reltol` | — | — |", text.split("Estimated wall seconds")[1])
+        self.assertIn(
+            "| `default` | 2352 | — |", text.split("Estimated wall seconds")[1]
+        )
         self.assertIn(
             "| `default` | 512.000000 | — | — | — | — | — | — | — | — | — | 0.0000000 | 1000.0004000 | 0.0000085000 | 48616 |",
             text,

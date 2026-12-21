@@ -78,11 +78,20 @@ def load(run_dir: Path) -> tuple[dict, Path]:
     return json.loads(report.read_text()), results
 
 
-def transcript_of(results: Path, unit: dict) -> str:
-    """A unit's transcript, or ``""`` when it never produced one: a unit whose
-    job was reclaimed before the runner wrote anything has no stdout file."""
+def transcript_of(results: Path, unit: dict) -> str | None:
+    """A unit's transcript, or ``None`` when the unit is recorded as interrupted
+    (``batch_job_interrupted``: its fleet job was reclaimed before the runner
+    wrote anything) and has no stdout file. Any other unit is expected to have
+    a transcript, so a missing file is an error, not an empty readout."""
     path = results / unit["stdout"]
-    return path.read_text(errors="replace") if path.is_file() else ""
+    if path.is_file():
+        return path.read_text(errors="replace")
+    interrupted = any(
+        d.get("code") == "batch_job_interrupted" for d in unit.get("diagnostics") or []
+    )
+    if interrupted:
+        return None
+    raise FileNotFoundError(f"{unit['id']}: transcript {path} is missing")
 
 
 def unit_order(report: dict) -> list[dict]:
@@ -142,8 +151,13 @@ def main(argv: list[str] | None = None) -> int:
     print("|---|---|---|---:|---|---|---|")
     for unit in unit_order(report):
         transcript = transcript_of(results, unit)
-        trace = [float(value) for value in REFERENCE.findall(transcript)]
-        loaded[unit["id"]] = (unit, readout(transcript), trace)
+        trace = (
+            None
+            if transcript is None
+            else [float(value) for value in REFERENCE.findall(transcript)]
+        )
+        values = {} if transcript is None else readout(transcript)
+        loaded[unit["id"]] = (unit, values, trace)
         diagnostics = "; ".join(d["code"] for d in unit.get("diagnostics") or [])
         deck = unit.get("deck_sha256")
         deck_cell = f"`{deck[:12]}…`" if deck else "—"
@@ -165,8 +179,11 @@ def main(argv: list[str] | None = None) -> int:
 
     print("\n| unit | " + " | ".join(OPTION_LINES) + " |")
     print("|---|" + "---|" * len(OPTION_LINES))
-    for name, (_, values, _) in loaded.items():
-        options = [str(values.get(key, "not reached")) for key in OPTION_LINES]
+    for name, (_, values, trace) in loaded.items():
+        if trace is None:
+            options = ["—"] * len(OPTION_LINES)
+        else:
+            options = [str(values.get(key, "not reached")) for key in OPTION_LINES]
         print(f"| `{name}` | " + " | ".join(options) + " |")
 
     heading = (
@@ -176,6 +193,10 @@ def main(argv: list[str] | None = None) -> int:
     print(heading)
     walls = {}
     for name, (unit, _, trace) in loaded.items():
+        if trace is None:
+            walls[name] = []
+            print(f"| `{name}` | — | — | — | — | — |")
+            continue
         if len(trace) < 2 or unit.get("duration_s") is None:
             walls[name] = []
             print(f"| `{name}` | {len(trace)} | — | — | — | — |")
@@ -206,6 +227,9 @@ def main(argv: list[str] | None = None) -> int:
     for name, (_, _, trace) in loaded.items():
         row = []
         for _, _, other in loaded.values():
+            if trace is None or other is None:
+                row.append("—")  # no transcript: the comparison is unavailable
+                continue
             target = other[-1] if other else None
             reached = (
                 first_reaching(trace, walls[name], target) if trace and target else None

@@ -20,8 +20,8 @@ the first collection, which this run changes the execution conditions of, is
 | Budget | `batch.job_timeout_s` 7200 per job; per-unit engine timeout 7080 s (`job_ceiling.per_unit_timeout_s: 7080`) |
 | Collect | `klt sim inputs/decks.json --backend batch --attach results/batch-shards.json -o results --format json`; 17:07:27Z to 17:38:04Z, exit 4 |
 | Outcome | `default` passes in 2352.394 s on engine 47. `reltol` reports `batch_job_interrupted`: its job was reclaimed by Spot 3997 s after it started and was not relaunched |
-| Instance time | harness `elapsed_seconds` 2362 s and 3997 s: 1.766 instance-hours. From launch to the end of each job, 2372 s and 4009 s: 2.050 instance-hours, plus up to the two-minute reclaim notice on the second instance |
-| Cost | m7i.4xlarge spot at the last price before launch, USD 0.3557 to 0.5191 per hour by availability zone (`spot-prices-m7i.4xlarge.txt`); klt does not forward the zone. 1.766 instance-hours cost USD 0.63 to 0.92; 2.084 cost USD 0.74 to 1.08. The on-demand list rate for the type is USD 0.8064 per hour, USD 1.42 to 1.68 for the same time |
+| Instance time | harness `elapsed_seconds` 2362 s and 3997 s: 1.766 instance-hours. From launch to the end of each job, 2372 s and 4009 s: 6381 s, 1.7725 instance-hours; with a 120 s allowance for the reclaim notice, 6501 s, 1.806 instance-hours. The second figure is an estimate, not a bound on billing |
+| Cost | m7i.4xlarge spot at the last price before launch, USD 0.3557 to 0.5191 per hour by availability zone (`spot-prices-m7i.4xlarge.txt`); klt does not forward the zone. 1.766 instance-hours cost USD 0.63 to 0.92; the 1.806 launch-to-end estimate costs USD 0.64 to 0.94. The on-demand list rate for the type is USD 0.8064 per hour, USD 1.42 and 1.46 for the same times. Actual billing was not observed |
 
 ## Per-unit readout
 
@@ -44,7 +44,7 @@ runner was still executing when the reclaim notice arrived, and the
 | unit | Integration Method | MaxOrder | reltol | itl4 | trtol |
 |---|---|---|---|---|---|
 | `default` | TRAPEZOIDAL | 2 | 0.001 | 10 | 7.000000 |
-| `reltol` | not reached | not reached | not reached | not reached | not reached |
+| `reltol` | — | — | — | — | — |
 
 Each `unit.json` names the deck it ran and records the sha256 of the staged
 fragment (`2a6bfef48cd5ae0c…`) and of the four staged PDK model files; the
