@@ -2718,6 +2718,91 @@ class KltChildEnvTests(unittest.TestCase):
         self.assertEqual(relative, os.path.join(os.getcwd(), "relative", "root"))
 
 
+class KltPdkRootTests(unittest.TestCase):
+    """Issue #1343: the root under which ``<variant>`` is the captured tree.
+
+    klt opens ``$PDK_ROOT/<variant>`` by the variant's name. The captured
+    (symlink-resolved) directory need not carry that name -- the resolver
+    accepts ``gf180mcuD -> gf180mcuD-<rev>`` -- so its parent is the root only
+    when it does; otherwise a run-private root holds a variant-named link
+    straight to the captured directory.
+    """
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+
+    def test_a_variant_named_directory_is_reached_through_its_own_parent(self):
+        captured = make_pdk(self.root / "versions" / "rev" / "gf180mcuD").path
+        before = sorted(self.root.rglob("*"))
+        with batch.klt_pdk_root(captured, "gf180mcuD") as root:
+            self.assertEqual(root, captured.parent)
+            self.assertFalse((root / "gf180mcuD").is_symlink())
+        self.assertEqual(sorted(self.root.rglob("*")), before)  # nothing made, nothing removed
+
+    def test_a_revision_named_directory_gets_a_private_root_with_a_variant_named_link(self):
+        captured = make_pdk(self.root / "store" / "gf180mcuD-f6eeac7d").path
+        with batch.klt_pdk_root(captured, "gf180mcuD") as root:
+            self.assertNotIn(root, (captured.parent, captured))
+            self.assertEqual(os.listdir(root), ["gf180mcuD"])
+            self.assertEqual(os.readlink(root / "gf180mcuD"), str(captured))
+            self.assertEqual((root / "gf180mcuD" / "SOURCES").read_text(),
+                             f"open_pdks {PINNED_PDK}\n")
+            self.assertEqual(os.stat(root).st_mode & 0o777, 0o700)
+        self.assertFalse(os.path.lexists(root))
+
+    def test_removing_the_private_root_leaves_the_captured_tree_alone(self):
+        captured = make_pdk(self.root / "store" / "gf180mcuD-f6eeac7d").path
+        before = sorted(str(path) for path in captured.rglob("*"))
+        with batch.klt_pdk_root(captured, "gf180mcuD") as root:
+            pass
+        self.assertFalse(os.path.lexists(root))
+        self.assertEqual(sorted(str(path) for path in captured.rglob("*")), before)
+        self.assertEqual((captured / "SOURCES").read_text(), f"open_pdks {PINNED_PDK}\n")
+
+    def test_the_private_root_is_removed_when_the_submit_raises(self):
+        captured = make_pdk(self.root / "store" / "gf180mcuD-f6eeac7d").path
+        with self.assertRaises(batch.BatchError):
+            with batch.klt_pdk_root(captured, "gf180mcuD") as root:
+                raise batch.BatchError("submit failed")
+        self.assertFalse(os.path.lexists(root))
+        self.assertTrue((captured / "SOURCES").is_file())
+
+    def test_a_relative_captured_directory_is_linked_by_its_absolute_path(self):
+        captured = make_pdk(self.root / "store" / "gf180mcuD-f6eeac7d").path
+        relative = Path(os.path.relpath(captured))
+        self.assertFalse(relative.is_absolute())
+        with batch.klt_pdk_root(relative, "gf180mcuD") as root:
+            self.assertEqual(os.readlink(root / "gf180mcuD"), os.path.abspath(relative))
+        with batch.klt_pdk_root(relative, "gf180mcuD-f6eeac7d") as root:
+            self.assertEqual(root, Path(os.path.abspath(relative.parent)))
+
+    def test_a_root_that_cannot_be_prepared_is_a_batch_error_not_a_bare_launch(self):
+        captured = make_pdk(self.root / "store" / "gf180mcuD-f6eeac7d").path
+        with mock.patch.object(batch.tempfile, "mkdtemp", side_effect=OSError("no space")):
+            with self.assertRaisesRegex(batch.BatchError, "no space"):
+                with batch.klt_pdk_root(captured, "gf180mcuD"):
+                    self.fail("the block ran without a root")
+
+    def test_a_link_that_cannot_be_made_is_a_batch_error_and_leaves_no_root(self):
+        captured = make_pdk(self.root / "store" / "gf180mcuD-f6eeac7d").path
+        made = []
+        real_mkdtemp = tempfile.mkdtemp
+
+        def mkdtemp(*args, **kwargs):
+            made.append(real_mkdtemp(*args, **kwargs))
+            return made[-1]
+
+        with mock.patch.object(batch.tempfile, "mkdtemp", side_effect=mkdtemp), \
+                mock.patch.object(Path, "symlink_to", side_effect=OSError("links refused")):
+            with self.assertRaisesRegex(batch.BatchError, "links refused"):
+                with batch.klt_pdk_root(captured, "gf180mcuD"):
+                    self.fail("the block ran without a link")
+        self.assertEqual(len(made), 1)
+        self.assertFalse(os.path.lexists(made[0]))
+
+
 class _MockedCliTestCase(unittest.TestCase):
     """Shared temp-dir, PDK, testbench, parser-args, and CLI patch setup."""
 
@@ -3146,8 +3231,11 @@ class CliPdkRootTests(_MockedCliTestCase):
     worker's, and its own search order is not the harness's. Every ``klt sim``
     child the harness starts -- the ``--batch-set`` launch of the corner path,
     the single ``klt sim`` of deck transport, and each per-request launch of
-    the ``remote`` backend -- is therefore started with the install root the
-    harness selected, whatever ``PDK_ROOT`` the host inherited.
+    the ``remote`` backend -- is therefore started with a root under which
+    ``<variant>`` is the tree the harness captured, whatever ``PDK_ROOT`` the
+    host inherited: the captured directory's parent when that directory is
+    named for the variant, else a run-private root holding a variant-named
+    link to it (``batch.klt_pdk_root``).
     """
 
     MANIFEST = {"analyses": ["op"], "measure": {"vout": "v(out)"},
@@ -3252,7 +3340,7 @@ class CliPdkRootTests(_MockedCliTestCase):
             self.assertNotIn("--pdk-root", cmd)
             assert_child_env(self, env, self.selected_root)
 
-    def _assert_requests_portable(self):
+    def _assert_requests_portable(self, *more_host_paths):
         """Every request the run laid down names the variant, never the install."""
         requests = [path for klt_dir in (self.root / "work").rglob("klt")
                     for path in klt_dir.glob("vdd*.json") if ".report." not in path.name]
@@ -3261,8 +3349,9 @@ class CliPdkRootTests(_MockedCliTestCase):
         for path in requests:
             text = path.read_text()
             self.assertNotIn("pdk_root", text, path.name)
-            for host_path in (str(self.selected_root), str(self.selected_root / self.pdk.variant)):
-                self.assertNotIn(host_path, text, path.name)
+            for host_path in (self.selected_root, self.selected_root / self.pdk.variant,
+                              *more_host_paths):
+                self.assertNotIn(str(host_path), text, path.name)
             self.assertEqual(json.loads(text)["models"]["pdk"], self.pdk.variant)
 
     def test_the_batch_set_launch_carries_the_selected_install_root(self):
@@ -3299,19 +3388,30 @@ class CliPdkRootTests(_MockedCliTestCase):
         self.selected_root = store.path.parent
         return link, other
 
+    def _observing(self, answer, move=None):
+        """Answer a launch after ``move()`` (a link switch, when given), and
+        record what klt would find at ``$PDK_ROOT/<variant>`` at that moment:
+        the directory it reaches and that tree's ``SOURCES`` text."""
+        self.client_trees, self.client_sources = [], []
+
+        def observed(cmd):
+            if move is not None:
+                move()
+            variant_dir = Path(self.launches[-1][1]["PDK_ROOT"]) / self.pdk.variant
+            self.client_trees.append(Path(os.path.realpath(variant_dir)))
+            self.client_sources.append((variant_dir / "SOURCES").read_text())
+            return answer(cmd)
+        return observed
+
+    @staticmethod
+    def _repoint(link, target):
+        link.unlink()
+        link.symlink_to(target)
+
     def _switching(self, link, other, answer):
         """Answer a launch after moving the variant link to ``other``, and
         record the ``SOURCES`` text klt would read through the child's root."""
-        self.client_sources = []
-
-        def switched(cmd):
-            link.unlink()
-            link.symlink_to(other.path)
-            env = self.launches[-1][1]
-            self.client_sources.append(
-                (Path(env["PDK_ROOT"]) / self.pdk.variant / "SOURCES").read_text())
-            return answer(cmd)
-        return switched
+        return self._observing(answer, move=lambda: self._repoint(link, other.path))
 
     def test_the_root_is_the_captured_install_not_the_variant_link(self):
         link, other = self._linked_install()
@@ -3337,6 +3437,84 @@ class CliPdkRootTests(_MockedCliTestCase):
         self._run(["--backend", "remote"], self._switching(
             link, other, lambda cmd: self._proc(self._corner_report(self._supply_of(cmd[2])))))
         self.assertEqual(self.client_sources, [f"open_pdks {PINNED_PDK}\n"] * 3)
+
+    def _revision_named_install(self, store="active"):
+        """The variant link the resolver accepts, pointing at a directory named
+        for its revision rather than for the variant (``active/gf180mcuD ->
+        <store>/gf180mcuD-<rev>``), beside a tree carrying another revision's
+        ``SOURCES``; returns ``(link, captured, other)``."""
+        captured = make_pdk(self.root / store / f"gf180mcuD-{PINNED_PDK[:8]}").path.resolve()
+        other = make_pdk(self.root / store / "gf180mcuD-c6d73a35").path
+        (other / "SOURCES").write_text("open_pdks " + "c6d73a35" * 5 + "\n")
+        link = self.root / "active" / "gf180mcuD"
+        link.parent.mkdir(exist_ok=True)
+        link.symlink_to(captured)
+        self.pdk = Pdk(path=link, variant="gf180mcuD", source="test")
+        return link, captured, other
+
+    def _assert_children_read(self, captured, backend, launches=1):
+        """Every child reached ``captured`` at ``$PDK_ROOT/<variant>`` and read
+        the pinned ``SOURCES`` there, through one run-private root that is gone
+        once the run returns; the rest of each launch is as for any install."""
+        self.assertEqual(self.client_trees, [captured] * launches)
+        self.assertEqual(self.client_sources, [f"open_pdks {PINNED_PDK}\n"] * launches)
+        roots = {env["PDK_ROOT"] for _, env in self.launches}
+        self.assertEqual(len(roots), 1, roots)
+        self.selected_root = Path(roots.pop())
+        self.assertNotIn(self.selected_root, (captured.parent, self.pdk.path.parent))
+        self.assertFalse(os.path.lexists(self.selected_root))
+        self.assertEqual((captured / "SOURCES").read_text(), f"open_pdks {PINNED_PDK}\n")
+        self._assert_launches(backend)
+
+    def _remote_answer(self, cmd):
+        return self._proc(self._corner_report(self._supply_of(cmd[2])))
+
+    # ``active/gf180mcuD -> store/gf180mcuD-<rev>``: the captured directory's
+    # parent holds no ``gf180mcuD`` at all, so as ``PDK_ROOT`` it would leave
+    # klt no ``SOURCES`` to stamp (``not_comparable``) with no link ever moving.
+
+    def test_a_revision_named_target_is_what_the_batch_set_child_reads(self):
+        link, captured, _ = self._revision_named_install(store="store")
+        self._run(["--backend", "batch"], self._observing(self._batch_set))
+        self._assert_children_read(captured, "batch")
+        self._assert_requests_portable(captured, link)
+
+    def test_a_revision_named_target_is_what_the_deck_child_reads(self):
+        link, captured, _ = self._revision_named_install(store="store")
+        make_tb(self.root, self.DECKS)
+        self._run(["--backend", "batch"], self._observing(self._deck_sim))
+        self._assert_children_read(captured, "batch")
+        self._assert_requests_portable(captured, link)
+
+    def test_a_revision_named_target_is_what_every_remote_child_reads(self):
+        _, captured, _ = self._revision_named_install(store="store")
+        make_tb(self.root, self.THREE_SUPPLIES)
+        self._run(["--backend", "remote"], self._observing(self._remote_answer))
+        self._assert_children_read(captured, "remote", launches=3)
+
+    # ``active/gf180mcuD -> active/gf180mcuD-<rev>``: the captured directory's
+    # parent does hold ``gf180mcuD`` -- the movable link itself -- so as
+    # ``PDK_ROOT`` it would follow a link repointed after the pin check.
+
+    def test_a_link_moved_off_a_revision_named_target_does_not_change_the_batch_set_stamp(self):
+        link, captured, other = self._revision_named_install()
+        self._run(["--backend", "batch"],
+                  self._observing(self._batch_set, move=lambda: self._repoint(link, other)))
+        self._assert_children_read(captured, "batch")
+
+    def test_a_link_moved_off_a_revision_named_target_does_not_change_the_deck_stamp(self):
+        link, captured, other = self._revision_named_install()
+        make_tb(self.root, self.DECKS)
+        self._run(["--backend", "batch"],
+                  self._observing(self._deck_sim, move=lambda: self._repoint(link, other)))
+        self._assert_children_read(captured, "batch")
+
+    def test_a_link_moved_off_a_revision_named_target_does_not_change_the_remote_stamps(self):
+        link, captured, other = self._revision_named_install()
+        make_tb(self.root, self.THREE_SUPPLIES)
+        self._run(["--backend", "remote"],
+                  self._observing(self._remote_answer, move=lambda: self._repoint(link, other)))
+        self._assert_children_read(captured, "remote", launches=3)
 
 
 class SpotInterruptedMemberCliTests(_MockedCliTestCase):

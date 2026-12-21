@@ -33,9 +33,10 @@ in force; nothing below relaxes any of them.
 2. **The harness now supplies that stamp's input.** Both `klt sim` process
    boundaries -- the `klt sim --batch-set` launch of the corner path and the
    single `klt sim` of deck transport (also each per-request launch of the
-   `remote` backend) -- are started with the selected install root in
-   `PDK_ROOT`, overlaid on the inherited environment for that child only
-   (§2). The serialized requests are unchanged and carry no install root.
+   `remote` backend) -- are started with `PDK_ROOT` naming a root under which
+   `<variant>` is the install the harness captured and pin-checked, overlaid
+   on the inherited environment for that child only (§2). The serialized
+   requests are unchanged and carry no install root.
 3. **Both stamps were available; nothing is missing.** The worker stamp is in
    the archived report; the client stamp is read from the selected install's
    `SOURCES` and was recomputed independently (§4.2). No input had to be
@@ -50,10 +51,11 @@ in force; nothing below relaxes any of them.
 | where | what |
 |---|---|
 | [`harness/batch.py`](../../harness/batch.py), `klt_child_env` | the environment of a `klt sim` child: a **copy** of the inherited environment with `PDK_ROOT` set to the install root. A conflicting inherited `PDK_ROOT` is replaced for that child alone; every other variable reaches it unchanged; the parent's environment is not touched. Without a root the environment is inherited as before. |
+| `klt_pdk_root` | which root that is: a directory in which `<variant>` **is** the captured variant directory for as long as the submit runs. When the captured directory is named for the variant (a store install, `.../versions/<rev>/gf180mcuD`) it is that directory's parent. When it is named for anything else (`gf180mcuD -> gf180mcuD-<rev>`) it is a run-private directory (mode 0700, `klt-pdk-root-*` under the system temporary directory) holding one link, `<variant>` -> the captured directory, removed when the submit returns -- the link and the directory only, never anything through the link. A root that cannot be prepared is a `BatchError`: nothing is submitted with an unbound root. |
 | `submit_set` | the `--batch-set` launch gets that environment; on `remote`, each per-member `submit` does |
 | `submit_decks`, `submit`, `_run_klt_sim` | the same environment; the capacity wait (`--wait-for-capacity 600`) and the failure handling are unchanged |
-| [`harness/cli.py`](../../harness/cli.py), `run` | carries the root of the install `find_pdk()` selected -- the one the pin check then verifies against `sim/toolchain.json` -- into both submission paths |
-| [`tests/test_batch.py`](../../tests/test_batch.py) | through `cli.run` with the fixture-based CLI patches (`find_pdk`, `load_pins` and the other stand-ins of `_start_cli_patches`) and the klt process launch stubbed -- real discovery is covered by the dry runs in §5, not by these tests -- a conflicting inherited `PDK_ROOT` present: each launch's environment equals the inherited one with `PDK_ROOT` alone replaced, the parent's `PDK_ROOT` is intact afterwards, the argv has no `--pdk-root`, and every request the run wrote names the variant and no install root |
+| [`harness/cli.py`](../../harness/cli.py), `run` | holds `klt_pdk_root` of the captured install -- the tree `find_pdk()` selected, `capture_installer()` resolved once, and the pin check then verifies against `sim/toolchain.json` -- open around both submission paths, and passes them its root |
+| [`tests/test_batch.py`](../../tests/test_batch.py) | through `cli.run` with the fixture-based CLI patches (`find_pdk`, `load_pins` and the other stand-ins of `_start_cli_patches`) and the klt process launch stubbed -- real discovery is covered by the dry runs in §5, not by these tests -- a conflicting inherited `PDK_ROOT` present: each launch's environment equals the inherited one with `PDK_ROOT` alone replaced, the parent's `PDK_ROOT` is intact afterwards, the argv has no `--pdk-root`, and every request the run wrote names the variant and no install root. For a variant link to a revision-named directory, at the batch-set, deck and per-request `remote` launches: `$PDK_ROOT/<variant>` reaches the captured directory and its `SOURCES` -- with the captured directory's parent holding no `<variant>` at all, and with the link repointed after capture -- and the private root is gone when the run returns |
 
 Why an environment variable and not a request field: batch forwards
 `models.pdk_root` verbatim to the runner, where the submitter's path does not
@@ -73,13 +75,35 @@ check, and every harness read is bound to that tree. klt reads
 goes through the variant link would be followed again at that point, so a link
 moved after the pin check could make klt stamp -- and report a `match`
 against -- a different revision from the one the harness verified and
-prepared the request from. The harness therefore passes `pdk.path.parent` of
-the captured tree, which stays bound to that install for the child's lifetime.
-`CliPdkRootTests` move the link after capture and read `SOURCES` through the
-child's `PDK_ROOT`: the batch-set, deck and per-request `remote` launches all
-still read the captured revision (a reviewer reproduced the old behavior
-offline: after the switch the client stamp read `d5ac5295...` and compared
-`match` against the archived worker, with the harness pin still `f6eeac7d`).
+prepared the request from. `CliPdkRootTests` move the link after capture and
+read `SOURCES` through the child's `PDK_ROOT`: the batch-set, deck and
+per-request `remote` launches all still read the captured revision (a reviewer
+reproduced the old behavior offline: after the switch the client stamp read
+`d5ac5295...` and compared `match` against the archived worker, with the
+harness pin still `f6eeac7d`).
+
+Why not simply the captured directory's parent: klt opens
+`$PDK_ROOT/<variant>` by the **variant's** name, and the captured directory
+need not carry it. The harness's resolver accepts a variant-named link to a
+directory of any name, and `capture_installer` keeps the logical variant while
+resolving the path. For `active/gf180mcuD -> active/gf180mcuD-<rev>` the
+captured directory's parent still holds `gf180mcuD` -- the movable link itself
+-- so klt follows it to wherever it points by then; for
+`active/gf180mcuD -> store/gf180mcuD-<rev>` that parent holds no `gf180mcuD`
+at all, klt finds no `SOURCES`, and the comparison reads `not_comparable`
+even though the host's own `PDK_ROOT` could have reached the install. A
+reviewer reproduced both against the change as it stood at `68b7c164`; §5.1
+re-derives them and shows what the harness passes now.
+
+**The guarantee, as implemented:** for the whole submit, `$PDK_ROOT/<variant>`
+in every `klt sim` child is the directory `capture_installer` resolved before
+the pin check -- that directory itself when it is named for the variant,
+otherwise a link made for this run that points straight at it. Nothing between
+`$PDK_ROOT` and that directory is an install's own link, so repointing the
+active variant link after capture changes neither the tree klt stamps nor the
+`models.lib` it hashes. What it does not cover: the captured directory being
+replaced or rewritten in place during the run, which no choice of root can
+detect.
 
 Known cost, accepted: on a store layout (`<root>/<variant>` ->
 `<root>/<family>/versions/<rev>/<variant>`) klt compares `$PDK_ROOT` with its
@@ -89,6 +113,13 @@ stderr, and `ambiguous_roots` in `klt pdk find` (§5). The stamp, the resolved
 `models.lib`, the validated units and the staging plan are unchanged. That is
 a klt-side de-duplication gap, filed as
 [klt #10153](https://github.com/2AMLogic/klayout-tools/issues/10153).
+A run-private root draws the same warning for the same reason (observed in a
+dry run with klt's own search reaching only that one install: `valid`, 2
+units, the install counted twice; no warning with `PDK_ROOT` unset or spelled
+as the search root), and wherever klt spells the root it read -- that warning,
+`models_lib` in a dry run -- it spells the private directory, not an install
+path. The harness's own record identifies the install by variant, open_pdks
+revision, pin status and installer, none of which depends on that spelling.
 
 ## 3. Inputs and identities
 
@@ -189,12 +220,53 @@ its closure does not resolve on a host without that store and the dry run of
 that exact body is not reproducible here. That is a property of the October
 snapshot, independent of `PDK_ROOT`: the stand-in body isolates the request.
 
+### 5.1 A captured directory that is not named for the variant
+
+klt's own `_compare_pdk_stamps(worker, _client_pdk_stamp(request))` on the
+archived request and worker stamp, evaluated in the environment
+`klt_child_env` builds, for three layouts the harness's resolver accepts.
+Each layout is a scratch tree carrying the selected install's `SOURCES`,
+found through `GF180_PDK_PATH` and bound by `capture_installer` as `cli.run`
+does; "after" is the same reading once the active link has been repointed at
+a tree carrying the archived worker's `stamp_text`. The script is §7.5.
+
+| layout (`active/gf180mcuD` ->) | root in `PDK_ROOT` | before the link moves | after it moves |
+|---|---|---|---|
+| `versions/<pin>/gf180mcuD` | the captured directory's parent (passed at `68b7c164`) | `4ca10280 / mismatch` | `4ca10280 / mismatch` |
+| | `klt_pdk_root` (passed now): that same parent | `4ca10280 / mismatch` | `4ca10280 / mismatch` |
+| `active/gf180mcuD-<pin>` | the captured directory's parent (passed at `68b7c164`) | `4ca10280 / mismatch` | **`d5ac5295 / match`** -- a tree the harness never checked |
+| | `klt_pdk_root` (passed now): a run-private root | `4ca10280 / mismatch` | `4ca10280 / mismatch` |
+| `store/gf180mcuD-<pin>` | the captured directory's parent (passed at `68b7c164`) | **none / `not_comparable` (`client_stamp_unavailable`)** | the same |
+| | `klt_pdk_root` (passed now): a run-private root | `4ca10280 / mismatch` | `4ca10280 / mismatch` |
+
+`mismatch` is the correct reading in every row that has one: the client is
+the pinned `f6eeac7d...`, the archived worker `c6d73a35...` (§4).
+
+The same three layouts through the real `cli.run` (real `find_pdk` through
+`GF180_PDK_PATH`, real pin check, real klt; scratch copies of the selected
+install's `SOURCES` and `libs.tech/ngspice`; `PDK_ROOT=active` inherited; the
+`klt sim` launch intercepted, so nothing was submitted), on the corner path,
+the deck path and a three-supply `remote` run -- 15 launches:
+
+| harness | result |
+|---|---|
+| with `klt_pdk_root` | every launch: `$PDK_ROOT/gf180mcuD` reaches the captured directory; `4ca10280 / mismatch` before and after the link moves; no `--pdk-root` in the argv; the requests name no root; `--wait-for-capacity 600` intact. `klt sim --dry-run --backend batch` of each generated corner and deck request in the child's environment: exit 0, `status: valid`, 2 units. No private root is left behind after any run. |
+| at `68b7c164` | the store layout as above; `active/gf180mcuD-<pin>`: `d5ac5295 / match` after the link moves, on all five launches; `store/gf180mcuD-<pin>`: `not_comparable / client_stamp_unavailable` on all five |
+
+Each corner-path dry run on these scratch layouts under a root that holds the
+variant also printed klt's `2 installs provide PDK variant` warning (the
+deck-path dry runs printed none). There it is literal -- the verifying host's
+own install is a second one -- and says nothing about the
+one-install-counted-twice case of §2.
+
 ## 6. What this does and does not establish
 
 Established, offline and at zero spend:
 
 - the harness-selected install's stamp reaches klt's comparison as the client
-  stamp, through the environment both `klt sim` children now get;
+  stamp, through the environment both `klt sim` children now get -- also when
+  the captured directory is not named for the variant, and when the active
+  link moves after capture (§5.1);
 - against the archived worker, that comparison is `mismatch` -- the October
   runner image simulated open_pdks `c6d73a35...`, not the pinned
   `f6eeac7d...`;
@@ -319,3 +391,104 @@ EOF
 ```
 
 Result as of `c8b9b986`: `60 reports; 53 comparisons: {('not_comparable', 'client_stamp_unavailable'): 47, ('not_comparable', None): 6}`.
+
+### 7.5 A captured directory that is not named for the variant
+
+The first table of §5.1. Everything is built in, and removed with, a temporary
+directory; the selected install is only read.
+
+```bash
+KLT_PY="$(head -1 "$(command -v klt)")"; case "$KLT_PY" in \#!*) KLT_PY="${KLT_PY#\#!}" ;; *) KLT_PY=python3 ;; esac
+"$KLT_PY" - <<'EOF'
+import contextlib, json, os, sys, tempfile
+from pathlib import Path
+from unittest import mock
+from klayout_tools.sim_batch_pdk import _client_pdk_stamp, _compare_pdk_stamps
+
+sys.path.insert(0, "sim")
+from harness import batch
+from harness.pdk import find_pdk
+
+D = "sim/sar-logic-timing-gates-bad/corners/20261020-011850-edf81f4"
+request = json.load(open(f"{D}/klt-request.vdd2-3p63v.json"))
+worker = json.load(open(f"{D}/klt-report.vdd2-3p63v.json"))["environment"]["remote"]["worker_environment"]["pdk"]
+for var in ("GF180_PDK_PATH", "PDK_ROOT"):
+    os.environ.pop(var, None)
+pinned_sources = (find_pdk().path / "SOURCES").read_text()   # the harness-selected install's
+pin, worker_rev = pinned_sources.split()[1][:8], worker["stamp_text"].split()[1][:8]
+
+def tree(path, sources):            # a variant directory the harness's resolver accepts
+    (path / "libs.tech" / "ngspice").mkdir(parents=True)
+    (path / "libs.tech" / "ngspice" / "sm141064.ngspice").write_text("* stand-in: only SOURCES is under test\n")
+    (path / "SOURCES").write_text(sources)
+    return path
+
+def repoint(link, target):
+    link.unlink(missing_ok=True)
+    link.symlink_to(target)
+
+def reading(root):                  # klt's comparison, in the environment the child is given
+    with mock.patch.dict(os.environ, batch.klt_child_env(root), clear=True):
+        client = _client_pdk_stamp(request)
+        verdict = _compare_pdk_stamps(worker, client)
+    reason = f" ({verdict['reason']})" if verdict.get("reason") else ""
+    return f"{(client or {}).get('stamp_sha256', 'none')[:8]} / {verdict['status']}{reason}"
+
+LAYOUTS = ("versions/{rev}/gf180mcuD",      # the store layout: the target is named for the variant
+           "active/gf180mcuD-{rev}",        # revision-named target beside the link
+           "store/gf180mcuD-{rev}")         # revision-named target in another directory
+with tempfile.TemporaryDirectory() as tmp:
+    for number, target in enumerate(LAYOUTS):
+        base = Path(tmp) / str(number)
+        captured = tree(base / target.format(rev=pin), pinned_sources)
+        twin = tree(base / target.format(rev=worker_rev), worker["stamp_text"] + "\n")
+        link = base / "active" / "gf180mcuD"
+        link.parent.mkdir(exist_ok=True)
+        repoint(link, captured)
+        with mock.patch.dict(os.environ, {"GF180_PDK_PATH": str(link), "PDK_ROOT": str(link.parent)}):
+            pdk = find_pdk().capture_installer()          # as cli.run does, before the pin check
+        assert (pdk.path, pdk.variant, pdk.pin_status) == (captured.resolve(), "gf180mcuD", "match")
+        print(f"active/gf180mcuD -> {target.format(rev='<pin>')}")
+        for label, root in (("the captured directory's parent (passed at 68b7c164)",
+                             contextlib.nullcontext(pdk.path.parent)),
+                            ("batch.klt_pdk_root (passed now)",
+                             batch.klt_pdk_root(pdk.path, pdk.variant))):
+            repoint(link, captured)
+            with root as pdk_root:
+                private = pdk_root not in (pdk.path.parent, link.parent)
+                before = reading(pdk_root)
+                repoint(link, twin)                       # the active link moves after capture
+                after = reading(pdk_root)
+            kind = "a run-private root" if private else "an install directory"
+            gone = ", removed afterwards" if private and not os.path.lexists(pdk_root) else ""
+            print(f"    {label}: {kind}{gone}")
+            print(f"        before the link moves: {before}")
+            print(f"        after it moves       : {after}")
+EOF
+```
+
+Output:
+
+```text
+active/gf180mcuD -> versions/<pin>/gf180mcuD
+    the captured directory's parent (passed at 68b7c164): an install directory
+        before the link moves: 4ca10280 / mismatch
+        after it moves       : 4ca10280 / mismatch
+    batch.klt_pdk_root (passed now): an install directory
+        before the link moves: 4ca10280 / mismatch
+        after it moves       : 4ca10280 / mismatch
+active/gf180mcuD -> active/gf180mcuD-<pin>
+    the captured directory's parent (passed at 68b7c164): an install directory
+        before the link moves: 4ca10280 / mismatch
+        after it moves       : d5ac5295 / match
+    batch.klt_pdk_root (passed now): a run-private root, removed afterwards
+        before the link moves: 4ca10280 / mismatch
+        after it moves       : 4ca10280 / mismatch
+active/gf180mcuD -> store/gf180mcuD-<pin>
+    the captured directory's parent (passed at 68b7c164): an install directory
+        before the link moves: none / not_comparable (client_stamp_unavailable)
+        after it moves       : none / not_comparable (client_stamp_unavailable)
+    batch.klt_pdk_root (passed now): a run-private root, removed afterwards
+        before the link moves: 4ca10280 / mismatch
+        after it moves       : 4ca10280 / mismatch
+```
