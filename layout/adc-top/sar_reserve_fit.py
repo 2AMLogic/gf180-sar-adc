@@ -54,7 +54,6 @@ baseline is not evidence -- and 3 when KLayout or the PDK is not available.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import math
 import os
@@ -71,9 +70,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = Path(HERE).resolve().parents[1]
 sys.path.insert(0, HERE)  # `gen_adc_top` and `lib` live beside this file
 sys.path.insert(0, str(REPO_ROOT))
+sys.path.insert(0, str(REPO_ROOT / "layout"))  # `klt_env`, the shared file hasher
 sys.path.insert(0, str(REPO_ROOT / "design" / "sar-logic" / "flow"))
 
 from flow_env import CELL_LIBRARY, TAPCELL_PITCH_UM  # noqa: E402
+from klt_env import sha256  # noqa: E402  (shared file hasher; import follows the sys.path setup)
 
 BUDGET_UM2 = 100_000.0  # DR-0006 ratified `< 0.1 mm^2` area row
 LIB_PREFIX = f"{CELL_LIBRARY}__"
@@ -627,10 +628,6 @@ def measure_stream_bbox(gds_path: Path, top: str) -> tuple[float, float, float, 
     return tuple(v * layout.dbu for v in (b.left, b.bottom, b.right, b.top))
 
 
-def sha256_of(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
 def toolchain_provenance(repo_root: Path) -> dict:
     """`klt --version` when `klt` is on `$PATH` (this script runs under its
     interpreter) and the git HEAD the inputs were read at."""
@@ -769,11 +766,11 @@ def main() -> int:
             **toolchain_provenance(REPO_ROOT),
         },
         "inputs": {
-            "def": {"path": rel(args.def_path), "sha256": sha256_of(args.def_path)},
-            "gds": {"path": rel(args.gds_path), "sha256": sha256_of(args.gds_path)},
-            "area_json": {"path": rel(args.area_json), "sha256": sha256_of(args.area_json)},
-            "liberty": {"path": rel(liberty), "sha256": sha256_of(liberty)},
-            "pnr_response": {"path": rel(args.pnr_response), "sha256": sha256_of(args.pnr_response)},
+            "def": {"path": rel(args.def_path), "sha256": sha256(args.def_path)},
+            "gds": {"path": rel(args.gds_path), "sha256": sha256(args.gds_path)},
+            "area_json": {"path": rel(args.area_json), "sha256": sha256(args.area_json)},
+            "liberty": {"path": rel(liberty), "sha256": sha256(liberty)},
+            "pnr_response": {"path": rel(args.pnr_response), "sha256": sha256(args.pnr_response)},
             "pdk": pdk_source,
         },
     }
