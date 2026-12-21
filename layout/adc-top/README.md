@@ -1185,13 +1185,17 @@ follows the reserve only while the reserve is wider than **128.56 µm**; below
 that the right edge is the analog guard ring's own — the comparator's right
 edge (x = 587.76) plus 1.5 clearance, 1.4 ring and 0.16 Pplus — and the block
 is **600.280 × 174.800 µm = 104,928.944 µm² with no SAR logic in it at all**,
-104.9 % of the row. The best reserve the notch admits (128.56 × 47.04 µm, 12
-rows, 21.36 µm notch-floor clearance) holds the as-built cells only at
-91.27 % utilization against the 71.26 % the shipped route demonstrated, and
-sits below the generator's own `max(120, ring // 3)` reserve-width floor.
+104.9 % of the row. The best geometrically feasible reserve (134.96 × 47.04
+µm, 12 rows, 21.36 µm notch-floor clearance) holds the as-built cells at
+87.21 % utilization and fills all 45 flip-flop slots its legal tap and endcap
+positions leave (the 128.56 × 47.04 µm reserve holds only 40), so it is a
+lower bound, not a placement; it sits below the generator's own
+`max(120, ring // 3)` reserve-width floor. Only the shipped 199.985 × 40 µm
+outline was routed (71.26 %), so routability is unverified for every other
+candidate.
 Reaching `< 0.1 mm²` therefore needs the analog right edge in by ≥ 28.2 µm
 or the height down by ≥ 8.2 µm — a comparator/floorplan change, not a
-`sar_ctrl` re-P&R — and a route at ≥ 91 % or a smaller netlist. No layout
+`sar_ctrl` re-P&R — and a route at ≥ 87 % or a smaller netlist. No layout
 artifact changed: `gen_adc_top.py`'s `// 3` floor divisor became the named
 constant `SAR_RESERVED_W_RING_DIVISOR` so the sweep can lower it per
 candidate, and the regenerated streams and `area.json` are byte-identical to

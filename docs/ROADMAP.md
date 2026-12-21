@@ -136,8 +136,9 @@ the one part that can start early is #937's row mapping.
   reserve only down to a 128.56 µm reserve, below which its right edge is
   the analog guard ring's own (the comparator's right edge) and the block is
   600.28 × 174.8 µm = 104,928.944 µm² with no SAR logic at all, and the best
-  reserve the notch admits holds the cells only at 91 % utilization against
-  71 % demonstrated. The next iteration is therefore a comparator/floorplan
+  geometrically feasible reserve holds the cells only at 87 % utilization with
+  no flip-flop slack, against the 71 % the shipped outline reached (the only
+  outline routed; routability of any other is unverified). The next iteration is therefore a comparator/floorplan
   change worth ≥ 28.2 µm of analog width or ≥ 8.2 µm of height, plus a
   denser `sar_ctrl` — not a `sar_ctrl` re-P&R. No open issue owns it.
 - **Top-level integration** of routed `sar_ctrl` with `ADC_BLOCK`: pending per

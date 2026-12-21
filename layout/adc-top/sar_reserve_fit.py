@@ -34,11 +34,15 @@ This script answers it from the committed artifacts rather than by argument:
   every rebuild and the verdict says whether it matched.
 
 Geometric fit and routability are reported separately. A candidate "fits
-hard" when its cells occupy at most 100 % of its row area: a geometric lower
-bound no route can beat. It "fits at the demonstrated utilization" when they
-occupy at most what the shipped route achieved on this netlist; anything
-between the two is geometrically possible and not shown routable. No P&R is
-run here and no routability is claimed.
+hard" when its cells occupy at most 100 % of its row area *and* its legal
+tap and endcap positions leave enough contiguous free sites to place the
+as-built cells (the packing bound: n cells at least w sites wide need
+n <= sum(floor(span / w)) over the free spans, for every width w present).
+Both are necessary conditions, so a hard fit is a lower bound no route can
+beat, not a placement. The utilization the shipped route reached on the
+shipped 199.985 x 40 um outline is reported as a comparison point only: no
+other outline has been routed, so routability is unverified for every other
+candidate. No P&R is run here.
 
 Run with the same interpreter `klt` uses (it carries the `klayout.db` module):
 
@@ -229,7 +233,10 @@ class Fit:
     required_um2: float
     utilization: float
     fits_hard: bool
-    fits_demonstrated: bool
+    at_shipped_utilization: bool
+    widest_slots: int
+    widest_needed: int
+    packs: bool
 
 
 @dataclass(frozen=True)
@@ -238,9 +245,18 @@ class MacroModel:
 
     `logical_um2` is the as-built logical cell area read from the routed DEF
     against the Liberty; `tap_um2` and `endcap_um2` are one cell each.
-    `demonstrated_utilization` is what the shipped route achieved, so a
-    candidate at or under it has been shown routable on this netlist and one
-    above it has not.
+    `shipped_utilization` is what the shipped route achieved on the shipped
+    199.985 x 40 um outline. It is a comparison point only: no other outline
+    has been routed, so a candidate at or under it is not thereby shown
+    routable.
+
+    `logical_widths` is the as-built logical cells' width in sites as
+    `(sites, count)` pairs. `fits_hard` needs both the area bound (cells at
+    most 100 % of the row area) and the packing bound: legal tap and endcap
+    positions cut each row into free spans, and `n` cells at least `w` sites
+    wide need `n <= sum(floor(span / w))` over every span of every row.
+    Both are necessary, neither is sufficient, so `fits_hard` is a lower
+    bound on what a route needs, not a placement.
     """
 
     site_w_um: float
@@ -249,8 +265,11 @@ class MacroModel:
     tap_um2: float
     endcap_um2: float
     tap_pitch_sites: int
-    demonstrated_utilization: float
+    shipped_utilization: float
     logical_instances: int
+    logical_widths: tuple = ()
+    tap_sites: int = 2
+    endcap_sites: int = 2
 
     @property
     def site_um2(self) -> float:
@@ -276,10 +295,15 @@ class MacroModel:
         if missing:
             raise KeyError(f"Liberty lacks area for {missing}")
         logical = n_logical = 0
+        widths: Counter = Counter()
         for master, n in census.masters.items():
             if not (short(master) == "filltie" or short(master) == "endcap" or short(master).startswith("fill_")):
                 logical += n * areas[short(master)]
                 n_logical += n
+                w_sites = areas[short(master)] / (census.site_w_um * census.row_h_um)
+                if abs(w_sites - round(w_sites)) > 1e-6:
+                    raise ValueError(f"{short(master)} area is not a whole number of sites")
+                widths[round(w_sites)] += n
         n_taps, n_ends = census.n_taps, census.n_endcaps
         if n_taps == 0 or n_ends == 0:
             raise ValueError("the DEF places no tap or endcap cells")
@@ -296,8 +320,11 @@ class MacroModel:
             tap_um2=tap_um2,
             endcap_um2=end_um2,
             tap_pitch_sites=max(1, math.floor(tap_pitch_um / census.site_w_um)),
-            demonstrated_utilization=(logical + n_taps * tap_um2 + n_ends * end_um2) / census.row_area_um2,
+            shipped_utilization=(logical + n_taps * tap_um2 + n_ends * end_um2) / census.row_area_um2,
             logical_instances=n_logical,
+            logical_widths=tuple(sorted(widths.items())),
+            tap_sites=round(tap_um2 / (census.site_w_um * census.row_h_um)),
+            endcap_sites=round(end_um2 / (census.site_w_um * census.row_h_um)),
         )
         shipped = model.evaluate(census.die_w_um, census.die_h_um)
         if (shipped.tap_count, shipped.n_rows, shipped.n_sites) != (n_taps, census.n_rows, census.sites_per_row):
@@ -305,33 +332,78 @@ class MacroModel:
                 f"model reads {shipped.tap_count} taps on {shipped.n_rows} rows x {shipped.n_sites} sites; "
                 f"the DEF placed {n_taps} on {census.n_rows} x {census.sites_per_row}"
             )
+        placed = [
+            [round(x / census.site_w_um) for x in census.tap_rows.get(y, [])] for y in sorted(census.tap_rows)
+        ]
+        if placed != model.tap_starts(census.sites_per_row, census.n_rows):
+            raise ValueError("the model's tap positions are not the DEF's")
         return model
 
-    def tap_count(self, n_sites: int, n_rows: int) -> int:
-        """Tap cells `tapcell -distance` places on an `n_sites` x `n_rows` core.
+    def tap_starts(self, n_sites: int, n_rows: int) -> list[list[int]]:
+        """Start site of every tap `tapcell -distance` places, per row.
 
         The pattern the shipped route placed, which is OpenROAD's default tap
         rule: the first and last row carry a tap every `p` sites from site
         `p`; every interior row carries one every `2p`, adjacent rows offset
         by `p` so that a pair of rows still covers every `p`. `p` is the
-        15 um reach floored to the site grid. `from_census` reproduces it on
-        the shipped die; at other sizes it is extrapolated, not re-measured.
+        15 um reach floored to the site grid. A tap that would overlap an
+        endcap or leave the row is not placed. `from_census` reproduces the
+        shipped die's positions exactly; at other sizes the pattern is
+        extrapolated, not re-measured.
         """
         p = self.tap_pitch_sites
-        count = 0
+        lo, hi = self.endcap_sites, n_sites - self.endcap_sites - self.tap_sites
+        rows = []
         for i in range(n_rows):
             if i in (0, n_rows - 1):
-                count += n_sites // p
+                first, step = p, p
             elif i % 2 == 1:
-                count += n_sites // (2 * p)
+                first, step = 2 * p, 2 * p
             else:
-                count += max(0, (n_sites - p) // (2 * p) + 1)
-        return count
+                first, step = p, 2 * p
+            rows.append([s for s in range(first, n_sites, step) if lo <= s <= hi])
+        return rows
+
+    def tap_count(self, n_sites: int, n_rows: int) -> int:
+        return sum(len(r) for r in self.tap_starts(n_sites, n_rows))
+
+    def free_spans(self, n_sites: int, n_rows: int) -> list[list[int]]:
+        """Contiguous free sites between the fixed cells of each row."""
+        out = []
+        for taps in self.tap_starts(n_sites, n_rows):
+            spans, cursor = [], self.endcap_sites
+            for s in taps:
+                spans.append(s - cursor)
+                cursor = s + self.tap_sites
+            spans.append(n_sites - self.endcap_sites - cursor)
+            out.append([w for w in spans if w > 0])
+        return out
+
+    def packing(self, n_sites: int, n_rows: int) -> tuple[bool, int, int]:
+        """`(packs, slots, needed)` for the widest logical cell class.
+
+        For every distinct cell width `w`, the cells at least `w` sites wide
+        must each sit in a free span, `floor(span / w)` to a span. `packs` is
+        whether that holds for every `w`; `slots` and `needed` are the figures
+        for the widest class (the flip-flops here), the usual binding one.
+        """
+        spans = [s for row in self.free_spans(n_sites, n_rows) for s in row]
+        packs = True
+        for w, _ in self.logical_widths:
+            needed = sum(n for ww, n in self.logical_widths if ww >= w)
+            if needed > sum(s // w for s in spans):
+                packs = False
+        if not self.logical_widths:
+            return True, 0, 0
+        wmax = max(w for w, _ in self.logical_widths)
+        slots = sum(s // wmax for s in spans)
+        needed = sum(n for ww, n in self.logical_widths if ww == wmax)
+        return packs, slots, needed
 
     def within(self, utilization: float, cap: float) -> bool:
         """One tolerance for every "at or under the cap" test, so a die that
         sits exactly on a cap (`min_width`'s result, the shipped die at its
-        own demonstrated utilization) is never pushed one site further by
+        own shipped utilization) is never pushed one site further by
         float noise."""
         return utilization <= cap + 1e-12
 
@@ -344,6 +416,7 @@ class MacroModel:
         ends = 2 * n_rows
         required = self.logical_um2 + taps * self.tap_um2 + ends * self.endcap_um2
         util = required / row_area if row_area > 0 else math.inf
+        packs, slots, needed = self.packing(n_sites, n_rows)
         return Fit(
             w_um=w_um,
             h_um=h_um,
@@ -354,8 +427,11 @@ class MacroModel:
             endcap_count=ends,
             required_um2=required,
             utilization=util,
-            fits_hard=self.within(util, 1.0),
-            fits_demonstrated=self.within(util, self.demonstrated_utilization),
+            fits_hard=self.within(util, 1.0) and packs,
+            at_shipped_utilization=self.within(util, self.shipped_utilization) and packs,
+            widest_slots=slots,
+            widest_needed=needed,
+            packs=packs,
         )
 
     def min_width(self, n_rows: int, utilization_cap: float) -> Fit:
@@ -363,7 +439,7 @@ class MacroModel:
         h = n_rows * self.row_h_um
         fit = self.evaluate(self.site_w_um, h)
         n = 1
-        while not self.within(fit.utilization, utilization_cap):
+        while not (self.within(fit.utilization, utilization_cap) and fit.packs):
             n += 1
             if n > 100_000:
                 raise ValueError("no width satisfies the cap")
@@ -701,9 +777,10 @@ def _candidate(gen: Generator, lm: AnalogLandmarks, model: MacroModel, fit: Fit,
 def _row_text(row: dict, cap: str = "") -> str:
     f = row["fit"]
     flag = (
-        "fits, at demo util" if f["fits_demonstrated"]
-        else "fits, > demo util" if f["fits_hard"]
-        else "no hard fit"
+        "fits, <= shipped" if f["at_shipped_utilization"]
+        else "fits, > shipped" if f["fits_hard"]
+        else "no fit: packing" if f["required_um2"] <= f["row_area_um2"]
+        else "no fit: area"
     )
     if row["generator_accepted"]:
         blk = (f"{row['block_w_um']:8.3f} x {row['block_h_um']:6.3f} | {row['block_area_um2']:10.3f} | "
@@ -712,12 +789,13 @@ def _row_text(row: dict, cap: str = "") -> str:
         blk = f"{'refused':>8}          | {'-':>10} | {'-':>5}  "
     return (f"  {f['w_um']:8.3f} x {f['h_um']:6.3f} | {f['n_rows']:2d} x {f['n_sites']:3d} | "
             f"{f['row_area_um2']:8.1f} | {f['tap_count']:3d} | {f['required_um2']:8.1f} | "
+            f"{f['widest_slots']:3d}/{f['widest_needed']:<3d} | "
             f"{100 * f['utilization']:6.2f} % | {flag:17s} | {blk} | {'yes' if row['below_floor'] else 'no':>3s}  {cap}")
 
 
 HEADER = (
     f"  {'reserve W x H':>15} | {'rowsxsites':>10} | {'row um2':>8} | {'tap':>3} | {'cells':>8} | "
-    f"{'util':>7} | {'digital fit':17s} | {'block W x H (um)':>17} | {'area um2':>10} | % row | floor"
+    f"{'ff slots':>7} | {'util':>7} | {'digital fit':17s} | {'block W x H (um)':>17} | {'area um2':>10} | % row | floor"
 )
 
 
@@ -852,7 +930,7 @@ def main() -> int:
           f"tap pitch {tap_pitch:g} um -> {model.tap_pitch_sites} sites = "
           f"{model.tap_pitch_sites * census.site_w_um:.2f} um: edge rows {len(census.tap_rows[edge])} taps, "
           f"interior rows {'/'.join(str(v) for v in interior)}")
-    print(f"  demonstrated utilization {100 * model.demonstrated_utilization:.4f} % (P&R response "
+    print(f"  shipped-outline utilization (comparison point) {100 * model.shipped_utilization:.4f} % (P&R response "
           f"{response['utilization_pct']}) {'-- census matches the response' if cross_ok else '-- CENSUS MISMATCH'}")
     report["part_b"] = {
         "census": {
@@ -921,7 +999,7 @@ def main() -> int:
     print("  -- narrowest reserve per legal row count")
     minima = []
     for n in range(shipped_fit.n_rows, max_rows + 1):
-        for cap, label in ((1.0, "100 %"), (model.demonstrated_utilization, "demo")):
+        for cap, label in ((1.0, "100 %"), (model.shipped_utilization, "demo")):
             fit = model.min_width(n, cap)
             row = _candidate(gen, lm, model, fit, f"{n} rows, cap {label}")
             minima.append(row)
@@ -961,12 +1039,13 @@ def main() -> int:
     # -- Verdict ------------------------------------------------------------- #
     cmp_right = lm.core_right - lm.clearance
     print("\nVerdict")
-    print("  best feasible candidate (the generator accepts it and its cells fit its rows at <= 100 %):")
+    print("  best feasible candidate (the generator accepts it; its cells fit its rows at <= 100 % and its legal free spans hold them):")
     print(f"    reserve {best_fit.w_um:.3f} x {best_fit.h_um:.3f} um = {best_fit.n_rows} rows x "
           f"{best_fit.n_sites} sites; {best_fit.required_um2:.1f} um^2 of cells at "
           f"{100 * best_fit.utilization:.2f} % utilization -- "
-          + ("at the demonstrated utilization" if best_fit.fits_demonstrated
-             else f"ABOVE the demonstrated {100 * model.demonstrated_utilization:.2f} %: a geometric "
+          + (f"at or under the shipped outline's {100 * model.shipped_utilization:.2f} % (comparison only; "
+             f"routability not shown for this outline)" if best_fit.at_shipped_utilization
+             else f"above the shipped outline's {100 * model.shipped_utilization:.2f} %: a geometric "
                   f"fit only, routability not shown"))
     print(f"    clearances: notch-floor {best['measured_floor_clear_um']:.3f} um (rule >= {lm.gap:.1f}); "
           f"notch-wall isolation {lm.wall_clear:.3f} um; reserve "
@@ -1006,7 +1085,7 @@ def main() -> int:
         "best_feasible_block_um": [best["block_w_um"], best["block_h_um"]],
         "best_feasible_block_area_um2": best["block_area_um2"],
         "best_feasible_utilization": best_fit.utilization,
-        "best_feasible_fits_demonstrated": best_fit.fits_demonstrated,
+        "best_feasible_at_shipped_utilization": best_fit.at_shipped_utilization,
         "best_feasible_below_generator_floor": best["below_floor"],
         "best_feasible_clearances_um": {"notch_floor": best["measured_floor_clear_um"], "notch_wall": lm.wall_clear},
         "min_block_area_um2": min_area,

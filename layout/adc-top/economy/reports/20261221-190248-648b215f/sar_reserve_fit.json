@@ -6,7 +6,7 @@
     "python": "3.13.18",
     "klayout": "0.30.14",
     "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
-    "git_head": "648b215f00f299ffe6ada8d318aab9c469a7d7ab",
+    "git_head": "387c5a30f5600e52f13c06c88b5f254a5553c59c",
     "klt": "klt 0.10.10.dev246+gee6e74a21e78"
   },
   "inputs": {
@@ -224,8 +224,44 @@
       "tap_um2": 4.3904,
       "endcap_um2": 4.3904,
       "tap_pitch_sites": 26,
-      "demonstrated_utilization": 0.7126050420168067,
-      "logical_instances": 189
+      "shipped_utilization": 0.7126050420168067,
+      "logical_instances": 189,
+      "logical_widths": [
+        [
+          4,
+          26
+        ],
+        [
+          6,
+          44
+        ],
+        [
+          7,
+          1
+        ],
+        [
+          8,
+          57
+        ],
+        [
+          12,
+          1
+        ],
+        [
+          13,
+          10
+        ],
+        [
+          14,
+          5
+        ],
+        [
+          29,
+          45
+        ]
+      ],
+      "tap_sites": 2,
+      "endcap_sites": 2
     },
     "shipped_fit": {
       "w_um": 199.985,
@@ -238,7 +274,10 @@
       "required_um2": 5584.5888,
       "utilization": 0.7126050420168067,
       "fits_hard": true,
-      "fits_demonstrated": true
+      "at_shipped_utilization": true,
+      "widest_slots": 52,
+      "widest_needed": 45,
+      "packs": true
     },
     "pnr_response_cross_check": {
       "utilization_pct": [
@@ -307,7 +346,10 @@
           "required_um2": 5584.5888,
           "utilization": 0.7126050420168067,
           "fits_hard": true,
-          "fits_demonstrated": true
+          "at_shipped_utilization": true,
+          "widest_slots": 52,
+          "widest_needed": 45,
+          "packs": true
         },
         "below_floor": false,
         "floor_clear_um": 28.4,
@@ -353,7 +395,10 @@
           "required_um2": 5558.2464,
           "utilization": 0.7887850467289719,
           "fits_hard": true,
-          "fits_demonstrated": false
+          "at_shipped_utilization": false,
+          "widest_slots": 48,
+          "widest_needed": 45,
+          "packs": true
         },
         "below_floor": true,
         "floor_clear_um": 28.4,
@@ -398,8 +443,11 @@
           "endcap_count": 20,
           "required_um2": 5505.5616,
           "utilization": 0.8799999999999999,
-          "fits_hard": true,
-          "fits_demonstrated": false
+          "fits_hard": false,
+          "at_shipped_utilization": false,
+          "widest_slots": 40,
+          "widest_needed": 45,
+          "packs": false
         },
         "below_floor": true,
         "floor_clear_um": 28.4,
@@ -444,8 +492,11 @@
           "endcap_count": 20,
           "required_um2": 5505.5616,
           "utilization": 0.939325842696629,
-          "fits_hard": true,
-          "fits_demonstrated": false
+          "fits_hard": false,
+          "at_shipped_utilization": false,
+          "widest_slots": 40,
+          "widest_needed": 45,
+          "packs": false
         },
         "below_floor": true,
         "floor_clear_um": 28.4,
@@ -490,8 +541,11 @@
           "endcap_count": 20,
           "required_um2": 5479.2192000000005,
           "utilization": 0.9984,
-          "fits_hard": true,
-          "fits_demonstrated": false
+          "fits_hard": false,
+          "at_shipped_utilization": false,
+          "widest_slots": 36,
+          "widest_needed": 45,
+          "packs": false
         },
         "below_floor": true,
         "floor_clear_um": 28.4,
@@ -537,7 +591,10 @@
           "required_um2": 5452.8768,
           "utilization": 1.0706896551724137,
           "fits_hard": false,
-          "fits_demonstrated": false
+          "at_shipped_utilization": false,
+          "widest_slots": 32,
+          "widest_needed": 45,
+          "packs": false
         },
         "below_floor": true,
         "floor_clear_um": 28.4,
@@ -583,7 +640,10 @@
           "required_um2": 5452.8768,
           "utilization": 1.08471615720524,
           "fits_hard": false,
-          "fits_demonstrated": false
+          "at_shipped_utilization": false,
+          "widest_slots": 32,
+          "widest_needed": 45,
+          "packs": false
         },
         "below_floor": true,
         "floor_clear_um": 28.4,
@@ -629,7 +689,10 @@
           "required_um2": 5452.8768,
           "utilization": 1.1607476635514016,
           "fits_hard": false,
-          "fits_demonstrated": false
+          "at_shipped_utilization": false,
+          "widest_slots": 28,
+          "widest_needed": 45,
+          "packs": false
         },
         "below_floor": true,
         "floor_clear_um": 28.4,
@@ -675,7 +738,10 @@
           "required_um2": 5426.5344,
           "utilization": 1.2612244897959182,
           "fits_hard": false,
-          "fits_demonstrated": false
+          "at_shipped_utilization": false,
+          "widest_slots": 28,
+          "widest_needed": 45,
+          "packs": false
         },
         "below_floor": true,
         "floor_clear_um": 28.4,
@@ -721,7 +787,10 @@
           "required_um2": 5400.192,
           "utilization": 1.3743016759776534,
           "fits_hard": false,
-          "fits_demonstrated": false
+          "at_shipped_utilization": false,
+          "widest_slots": 24,
+          "widest_needed": 45,
+          "packs": false
         },
         "below_floor": true,
         "floor_clear_um": 28.4,
@@ -767,7 +836,10 @@
           "required_um2": 5452.8768,
           "utilization": 1.08471615720524,
           "fits_hard": false,
-          "fits_demonstrated": false
+          "at_shipped_utilization": false,
+          "widest_slots": 32,
+          "widest_needed": 45,
+          "packs": false
         },
         "below_floor": true,
         "floor_clear_um": 29.2,
@@ -812,8 +884,11 @@
           "endcap_count": 22,
           "required_um2": 5479.2192,
           "utilization": 0.9908693926161174,
-          "fits_hard": true,
-          "fits_demonstrated": false
+          "fits_hard": false,
+          "at_shipped_utilization": false,
+          "widest_slots": 36,
+          "widest_needed": 45,
+          "packs": false
         },
         "below_floor": true,
         "floor_clear_um": 25.28,
@@ -858,8 +933,11 @@
           "endcap_count": 24,
           "required_um2": 5505.5616,
           "utilization": 0.9126637554585152,
-          "fits_hard": true,
-          "fits_demonstrated": false
+          "fits_hard": false,
+          "at_shipped_utilization": false,
+          "widest_slots": 40,
+          "widest_needed": 45,
+          "packs": false
         },
         "below_floor": true,
         "floor_clear_um": 21.36,
@@ -904,8 +982,11 @@
           "endcap_count": 24,
           "required_um2": 5505.5616,
           "utilization": 0.9126637554585152,
-          "fits_hard": true,
-          "fits_demonstrated": false
+          "fits_hard": false,
+          "at_shipped_utilization": false,
+          "widest_slots": 40,
+          "widest_needed": 45,
+          "packs": false
         },
         "below_floor": true,
         "floor_clear_um": 20.0,
@@ -950,8 +1031,11 @@
           "endcap_count": 24,
           "required_um2": 5505.5616,
           "utilization": 0.9126637554585152,
-          "fits_hard": true,
-          "fits_demonstrated": false
+          "fits_hard": false,
+          "at_shipped_utilization": false,
+          "widest_slots": 40,
+          "widest_needed": 45,
+          "packs": false
         },
         "below_floor": true,
         "floor_clear_um": 19.995,
@@ -972,17 +1056,20 @@
       {
         "note": "10 rows, cap 100 %",
         "fit": {
-          "w_um": 140.0,
+          "w_um": 178.64000000000001,
           "h_um": 39.2,
           "n_rows": 10,
-          "n_sites": 250,
-          "row_area_um2": 5488.000000000001,
-          "tap_count": 54,
+          "n_sites": 319,
+          "row_area_um2": 7002.688000000001,
+          "tap_count": 72,
           "endcap_count": 20,
-          "required_um2": 5479.2192000000005,
-          "utilization": 0.9984,
+          "required_um2": 5558.2464,
+          "utilization": 0.7937304075235109,
           "fits_hard": true,
-          "fits_demonstrated": false
+          "at_shipped_utilization": false,
+          "widest_slots": 48,
+          "widest_needed": 45,
+          "packs": true
         },
         "below_floor": true,
         "floor_clear_um": 29.2,
@@ -993,25 +1080,25 @@
           "block_bbox_um": [
             -9.46,
             -14.22,
-            602.26,
+            640.9,
             160.58
           ],
-          "block_area_um2": 106928.656,
-          "sar_logic_reserved_um2": 5997.600000000001,
+          "block_area_um2": 113682.928,
+          "sar_logic_reserved_um2": 7620.4800000000005,
           "digital_box_um": [
             460.7,
             119.82000000000001,
-            600.7,
+            639.34,
             159.02
           ],
-          "digital_ring_right_um": 602.1,
+          "digital_ring_right_um": 640.74,
           "floor_clear_um": 29.2
         },
-        "block_w_um": 611.72,
+        "block_w_um": 650.36,
         "block_h_um": 174.8,
-        "block_area_um2": 106928.656,
-        "pct_of_row": 106.92865599999999,
-        "analytic_block_area_um2": 106928.65600000002,
+        "block_area_um2": 113682.928,
+        "pct_of_row": 113.682928,
+        "analytic_block_area_um2": 113682.92800000001,
         "analytic_matches_rebuild": true,
         "measured_floor_clear_um": 29.2
       },
@@ -1028,7 +1115,10 @@
           "required_um2": 5584.5888,
           "utilization": 0.7126050420168067,
           "fits_hard": true,
-          "fits_demonstrated": true
+          "at_shipped_utilization": true,
+          "widest_slots": 52,
+          "widest_needed": 45,
+          "packs": true
         },
         "below_floor": true,
         "floor_clear_um": 29.2,
@@ -1064,17 +1154,20 @@
       {
         "note": "11 rows, cap 100 %",
         "fit": {
-          "w_um": 127.12000000000002,
+          "w_um": 149.52,
           "h_um": 43.12,
           "n_rows": 11,
-          "n_sites": 227,
-          "row_area_um2": 5481.414400000001,
-          "tap_count": 52,
+          "n_sites": 267,
+          "row_area_um2": 6447.3024000000005,
+          "tap_count": 65,
           "endcap_count": 22,
-          "required_um2": 5479.2192,
-          "utilization": 0.9995995194233078,
+          "required_um2": 5536.294400000001,
+          "utilization": 0.8586993530813756,
           "fits_hard": true,
-          "fits_demonstrated": false
+          "at_shipped_utilization": false,
+          "widest_slots": 45,
+          "widest_needed": 45,
+          "packs": true
         },
         "below_floor": true,
         "floor_clear_um": 25.28,
@@ -1085,25 +1178,25 @@
           "block_bbox_um": [
             -9.46,
             -14.22,
-            590.82,
+            611.78,
             160.58
           ],
-          "block_area_um2": 104928.944,
-          "sar_logic_reserved_um2": 5965.9264,
+          "block_area_um2": 108592.75200000001,
+          "sar_logic_reserved_um2": 6994.5344,
           "digital_box_um": [
             460.7,
             115.9,
-            587.82,
+            610.22,
             159.02
           ],
-          "digital_ring_right_um": 589.22,
+          "digital_ring_right_um": 611.62,
           "floor_clear_um": 25.28
         },
-        "block_w_um": 600.2800000000001,
+        "block_w_um": 621.24,
         "block_h_um": 174.8,
-        "block_area_um2": 104928.944,
-        "pct_of_row": 104.928944,
-        "analytic_block_area_um2": 104928.94400000002,
+        "block_area_um2": 108592.75200000001,
+        "pct_of_row": 108.592752,
+        "analytic_block_area_um2": 108592.75200000001,
         "analytic_matches_rebuild": true,
         "measured_floor_clear_um": 25.28
       },
@@ -1120,7 +1213,10 @@
           "required_um2": 5593.3696,
           "utilization": 0.7105409927495816,
           "fits_hard": true,
-          "fits_demonstrated": true
+          "at_shipped_utilization": true,
+          "widest_slots": 54,
+          "widest_needed": 45,
+          "packs": true
         },
         "below_floor": true,
         "floor_clear_um": 25.28,
@@ -1156,17 +1252,20 @@
       {
         "note": "12 rows, cap 100 %",
         "fit": {
-          "w_um": 117.04,
+          "w_um": 134.96,
           "h_um": 47.04,
           "n_rows": 12,
-          "n_sites": 209,
-          "row_area_um2": 5505.561600000001,
-          "tap_count": 56,
+          "n_sites": 241,
+          "row_area_um2": 6348.518400000001,
+          "tap_count": 63,
           "endcap_count": 24,
-          "required_um2": 5505.5616,
-          "utilization": 0.9999999999999999,
+          "required_um2": 5536.2944,
+          "utilization": 0.8720608575380359,
           "fits_hard": true,
-          "fits_demonstrated": false
+          "at_shipped_utilization": false,
+          "widest_slots": 45,
+          "widest_needed": 45,
+          "packs": true
         },
         "below_floor": true,
         "floor_clear_um": 21.36,
@@ -1177,25 +1276,25 @@
           "block_bbox_um": [
             -9.46,
             -14.22,
-            590.82,
+            597.22,
             160.58
           ],
-          "block_area_um2": 104928.944,
-          "sar_logic_reserved_um2": 5972.825600000001,
+          "block_area_um2": 106047.66400000002,
+          "sar_logic_reserved_um2": 6865.9583999999995,
           "digital_box_um": [
             460.7,
             111.98,
-            577.74,
+            595.66,
             159.02
           ],
-          "digital_ring_right_um": 579.14,
+          "digital_ring_right_um": 597.0600000000001,
           "floor_clear_um": 21.36
         },
-        "block_w_um": 600.2800000000001,
+        "block_w_um": 606.6800000000001,
         "block_h_um": 174.8,
-        "block_area_um2": 104928.944,
-        "pct_of_row": 104.928944,
-        "analytic_block_area_um2": 104928.94400000002,
+        "block_area_um2": 106047.66400000002,
+        "pct_of_row": 106.04766400000003,
+        "analytic_block_area_um2": 106047.66400000002,
         "analytic_matches_rebuild": true,
         "measured_floor_clear_um": 21.36
       },
@@ -1212,7 +1311,10 @@
           "required_um2": 5597.76,
           "utilization": 0.7107023411371237,
           "fits_hard": true,
-          "fits_demonstrated": true
+          "at_shipped_utilization": true,
+          "widest_slots": 55,
+          "widest_needed": 45,
+          "packs": true
         },
         "below_floor": true,
         "floor_clear_um": 21.36,
@@ -1248,19 +1350,22 @@
     ],
     "analytic_matches_every_rebuild": true,
     "best_feasible": {
-      "note": "12 rows",
+      "note": "12 rows, cap 100 %",
       "fit": {
-        "w_um": 128.56,
+        "w_um": 134.96,
         "h_um": 47.04,
         "n_rows": 12,
-        "n_sites": 229,
-        "row_area_um2": 6032.409600000001,
-        "tap_count": 56,
+        "n_sites": 241,
+        "row_area_um2": 6348.518400000001,
+        "tap_count": 63,
         "endcap_count": 24,
-        "required_um2": 5505.5616,
-        "utilization": 0.9126637554585152,
+        "required_um2": 5536.2944,
+        "utilization": 0.8720608575380359,
         "fits_hard": true,
-        "fits_demonstrated": false
+        "at_shipped_utilization": false,
+        "widest_slots": 45,
+        "widest_needed": 45,
+        "packs": true
       },
       "below_floor": true,
       "floor_clear_um": 21.36,
@@ -1271,25 +1376,25 @@
         "block_bbox_um": [
           -9.46,
           -14.22,
-          590.82,
+          597.22,
           160.58
         ],
-        "block_area_um2": 104928.944,
-        "sar_logic_reserved_um2": 6546.982400000001,
+        "block_area_um2": 106047.66400000002,
+        "sar_logic_reserved_um2": 6865.9583999999995,
         "digital_box_um": [
           460.7,
           111.98,
-          589.26,
+          595.66,
           159.02
         ],
-        "digital_ring_right_um": 590.66,
+        "digital_ring_right_um": 597.0600000000001,
         "floor_clear_um": 21.36
       },
-      "block_w_um": 600.2800000000001,
+      "block_w_um": 606.6800000000001,
       "block_h_um": 174.8,
-      "block_area_um2": 104928.944,
-      "pct_of_row": 104.928944,
-      "analytic_block_area_um2": 104928.94400000002,
+      "block_area_um2": 106047.66400000002,
+      "pct_of_row": 106.04766400000003,
+      "analytic_block_area_um2": 106047.66400000002,
       "analytic_matches_rebuild": true,
       "measured_floor_clear_um": 21.36
     },
@@ -1301,26 +1406,26 @@
     "block_height_reduction_needed_um": 8.21107483174518,
     "synth_area_sensitivity": {
       "logical_um2": 5452.8768,
-      "best_candidate_utilization": 0.9621542940320231,
+      "best_candidate_utilization": 0.9190871369294604,
       "best_candidate_fits_hard": true,
       "min_hard_width_um": [
-        123.76,
+        134.96,
         47.04
       ]
     }
   },
   "verdict": {
     "best_feasible_reserve_um": [
-      128.56,
+      134.96,
       47.04
     ],
     "best_feasible_block_um": [
-      600.2800000000001,
+      606.6800000000001,
       174.8
     ],
-    "best_feasible_block_area_um2": 104928.944,
-    "best_feasible_utilization": 0.9126637554585152,
-    "best_feasible_fits_demonstrated": false,
+    "best_feasible_block_area_um2": 106047.66400000002,
+    "best_feasible_utilization": 0.8720608575380359,
+    "best_feasible_at_shipped_utilization": false,
     "best_feasible_below_generator_floor": true,
     "best_feasible_clearances_um": {
       "notch_floor": 21.36,

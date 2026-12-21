@@ -71,6 +71,11 @@ CELL_UM2 = 4.3904
 DEMONSTRATED = (LOGICAL_UM2 + 98 * CELL_UM2) / (10 * 357 * 0.56 * 3.92)
 
 
+#: Width in sites -> count of the 189 logical cells, from the Liberty areas
+#: over the 0.56 x 3.92 um site; the PDK-gated class re-derives it.
+WIDTHS = ((4, 26), (6, 44), (7, 1), (8, 57), (12, 1), (13, 10), (14, 5), (29, 45))
+
+
 def shipped_model() -> fit.MacroModel:
     return fit.MacroModel(
         site_w_um=0.56,
@@ -79,8 +84,9 @@ def shipped_model() -> fit.MacroModel:
         tap_um2=CELL_UM2,
         endcap_um2=CELL_UM2,
         tap_pitch_sites=26,
-        demonstrated_utilization=DEMONSTRATED,
+        shipped_utilization=DEMONSTRATED,
         logical_instances=189,
+        logical_widths=WIDTHS,
     )
 
 
@@ -167,13 +173,13 @@ class MacroModel(unittest.TestCase):
         self.assertEqual(m.tap_count(357, 11), 78 + 6)
         self.assertEqual(m.tap_count(229, 12), 56)
 
-    def test_shipped_die_is_the_demonstrated_utilization(self):
+    def test_shipped_die_is_the_shipped_utilization(self):
         f = shipped_model().evaluate(199.985, 40.0)
         self.assertEqual((f.n_rows, f.n_sites, f.tap_count, f.endcap_count), (10, 357, 78, 20))
         self.assertAlmostEqual(f.required_um2, 5584.5888)
         self.assertAlmostEqual(f.utilization, DEMONSTRATED, places=12)
         self.assertEqual(round(100 * f.utilization, 4), 71.2605)
-        self.assertTrue(f.fits_hard and f.fits_demonstrated)
+        self.assertTrue(f.fits_hard and f.at_shipped_utilization)
 
     def test_the_records_110um_reserve_has_no_hard_fit(self):
         f = shipped_model().evaluate(110.0, 40.0)
@@ -181,25 +187,51 @@ class MacroModel(unittest.TestCase):
         self.assertGreater(f.required_um2, f.row_area_um2)
         self.assertFalse(f.fits_hard)
 
-    def test_twelve_rows_fit_the_cells_at_the_clamp_width(self):
+    def test_twelve_rows_at_the_clamp_width_hold_only_40_flip_flops(self):
         m = shipped_model()
         f = m.evaluate(128.56, 47.04)
         self.assertEqual((f.n_rows, f.n_sites), (12, 229))
-        self.assertTrue(f.fits_hard)
-        self.assertFalse(f.fits_demonstrated)
         self.assertAlmostEqual(100 * f.utilization, 91.27, places=2)
+        # area alone would admit it; the legal free spans hold 40 of 45 dffq_1
+        self.assertEqual((f.widest_slots, f.widest_needed), (40, 45))
+        self.assertFalse(f.packs)
+        self.assertFalse(f.fits_hard)
+        self.assertFalse(f.at_shipped_utilization)
+
+    def test_interior_row_spans_at_229_sites(self):
+        spans = shipped_model().free_spans(229, 12)
+        self.assertEqual([max(r) for r in (spans[0], spans[-1])], [24, 24])
+        self.assertEqual(spans[1], [50, 50, 50, 50, 17])
+        self.assertEqual(spans[2], [24, 50, 50, 50, 43])
+        self.assertEqual(sum(s // 29 for r in spans for s in r), 40)
+
+    def test_no_tap_overlaps_an_endcap_or_leaves_the_row(self):
+        m = shipped_model()
+        for n_sites in (209, 214, 229, 357):
+            for row in m.tap_starts(n_sites, 12):
+                for s in row:
+                    self.assertGreaterEqual(s, m.endcap_sites)
+                    self.assertLessEqual(s + m.tap_sites, n_sites - m.endcap_sites)
+        # site 208 + 2 > 209 - 2: the tap the unfiltered pattern placed is dropped
+        self.assertNotIn(208, m.tap_starts(209, 12)[0])
+
+    def test_the_shipped_die_packs_its_flip_flops(self):
+        f = shipped_model().evaluate(199.985, 40.0)
+        self.assertTrue(f.packs)
+        self.assertGreaterEqual(f.widest_slots, 45)
 
     def test_min_width_per_cap(self):
         m = shipped_model()
-        self.assertEqual(m.min_width(10, 1.0).n_sites, 250)
-        self.assertEqual(m.min_width(11, 1.0).n_sites, 227)
-        self.assertEqual(m.min_width(12, 1.0).n_sites, 209)
+        self.assertEqual(m.min_width(10, 1.0).n_sites, 319)
+        self.assertEqual(m.min_width(11, 1.0).n_sites, 267)
+        self.assertEqual(m.min_width(12, 1.0).n_sites, 241)
         self.assertEqual(m.min_width(10, DEMONSTRATED).n_sites, 357)
+        self.assertEqual(m.min_width(11, DEMONSTRATED).n_sites, 326)
         self.assertEqual(m.min_width(12, DEMONSTRATED).n_sites, 299)
         for n in (10, 11, 12):
             self.assertLessEqual(m.min_width(n, 1.0).utilization, 1.0)
             one_less = m.evaluate((m.min_width(n, 1.0).n_sites - 1) * 0.56, n * 3.92)
-            self.assertGreater(one_less.utilization, 1.0)
+            self.assertFalse(one_less.fits_hard)
 
     def test_from_census_rejects_a_tap_pattern_it_cannot_reproduce(self):
         census = fit.parse_def(DEF.read_text())
@@ -345,17 +377,17 @@ class EndToEnd(unittest.TestCase):
         self.assertAlmostEqual(m.logical_um2, LOGICAL_UM2)
         self.assertAlmostEqual(m.tap_um2, CELL_UM2)
         self.assertAlmostEqual(m.endcap_um2, CELL_UM2)
-        self.assertAlmostEqual(m.demonstrated_utilization, DEMONSTRATED, places=12)
-        self.assertEqual(round(100 * m.demonstrated_utilization, 4), 71.2605)
+        self.assertAlmostEqual(m.shipped_utilization, DEMONSTRATED, places=12)
+        self.assertEqual(round(100 * m.shipped_utilization, 4), 71.2605)
         self.assertAlmostEqual(self.areas["dffq_1"], 63.6608)
 
     def test_the_row_is_not_reachable_by_any_reserve(self):
         m, lm = self.model, shipped_landmarks()
         self.assertAlmostEqual(lm.block_area_um2(lm.clamp_w), 104928.944)
         self.assertGreater(lm.analog_block_w * lm.shipped_block_h, fit.BUDGET_UM2)
-        self.assertEqual(m.min_width(12, 1.0).n_sites, 209)
-        self.assertTrue(m.evaluate(lm.clamp_w, 12 * 3.92).fits_hard)
-        self.assertFalse(m.evaluate(lm.clamp_w, 12 * 3.92).fits_demonstrated)
+        self.assertEqual(m.min_width(12, 1.0).n_sites, 241)
+        self.assertFalse(m.evaluate(lm.clamp_w, 12 * 3.92).fits_hard)
+        self.assertTrue(m.evaluate(134.96, 12 * 3.92).fits_hard)
 
 
 if __name__ == "__main__":
