@@ -12,10 +12,17 @@ KLayout.
 
 from __future__ import annotations
 
+import contextlib
+import io
+import json
 import math
+import re
+import sys
+import tempfile
 import unittest
 from dataclasses import replace
 from pathlib import Path
+from unittest import mock
 
 from _loadmod import load_module, stub_klayout
 
@@ -391,6 +398,74 @@ class GeneratorRebuild(unittest.TestCase):
         self.assertAlmostEqual(self.gen.build()["block_area_um2"], 117414.034)
 
 
+class _PinnedGenerator:
+    """Stands in for `fit.Generator`: the pinned landmarks, no geometry."""
+
+    def landmarks(self):
+        return shipped_landmarks()
+
+    def build(self, w_um=None, h_um=None):
+        lm = shipped_landmarks()
+        w = lm.shipped_w if w_um is None else w_um
+        h = lm.shipped_h if h_um is None else h_um
+        if h > lm.max_h + 1e-9:
+            raise RuntimeError("SAR reserve does not fit the notch")
+        return {
+            "block_area_um2": lm.block_area_um2(w),
+            "block_bbox_um": list(lm.block_bbox(w)),
+            "digital_box_um": [lm.digital_left, lm.core_top - h, lm.digital_left + w, lm.core_top],
+            "sar_logic_reserved_um2": lm.shipped_sar_logic_reserved_um2,
+            "floor_clear_um": lm.floor_clear(h),
+        }
+
+
+#: Master -> width in sites, for the Liberty the report test writes.
+MASTER_SITES = dict(
+    and2_1=8, aoi21_1=8, buf_4=14, clkinv_1=4, clkinv_2=6, dffq_1=29, endcap=2, fill_1=1, fill_2=2,
+    fill_4=4, fill_8=8, filltie=2,
+    inv_3=8, mux2_1=13, nand2_4=16, nand3_1=7, nor2_1=6, nor3_1=8, or2_1=8, or4_1=12,
+)
+
+
+class Report(unittest.TestCase):
+    """`main()` end to end, with the generator and the stream pinned."""
+
+    def test_an_inconclusive_narrower_width_is_reported(self):
+        # Turn the 20 `fill_16` fillers into 16-site spare `nand2_4` cells:
+        # positions, taps and endcaps stay put, and on 12 rows the search
+        # cannot decide 241 sites but places everything at 242.
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            def_path = tmp / "spares.def"
+            def_path.write_text(DEF.read_text().replace(fit.LIB_PREFIX + "fill_16 ", fit.LIB_PREFIX + "nand2_4 "))
+            response = json.loads(fit.PNR_RESPONSE.read_text())
+            response["utilization_pct"] = 80.2241
+            (tmp / "response.json").write_text(json.dumps(response))
+            (tmp / "cells.lib").write_text("".join(
+                f"cell ({fit.LIB_PREFIX}{name}) {{ area : {sites * CELL_UM2 / 2:.4f}; }}\n"
+                for name, sites in MASTER_SITES.items()
+            ))
+            argv = ["sar_reserve_fit.py", "--def", str(def_path), "--pnr-response", str(tmp / "response.json"),
+                    "--liberty", str(tmp / "cells.lib"), "--json", str(tmp / "report.json")]
+            area = json.loads(AREA_JSON.read_text())
+            w, h = area["dimensions_um"]["block"]
+            out = io.StringIO()
+            with mock.patch.object(sys, "argv", argv), \
+                    mock.patch.object(fit, "Generator", _PinnedGenerator), \
+                    mock.patch.object(fit, "measure_stream_bbox", return_value=(0.0, 0.0, w, h)), \
+                    mock.patch.object(fit, "toolchain_provenance", return_value={}), \
+                    contextlib.redirect_stdout(out):
+                self.assertEqual(fit.main(), 0)
+            report = json.loads((tmp / "report.json").read_text())
+
+        self.assertTrue(report["part_b"]["cross_check_ok"])
+        row = next(r for r in report["part_d"]["minima"] if r["note"] == "12 rows, cap 100 %")
+        self.assertEqual(row["inconclusive_narrower_sites"], [241])
+        self.assertEqual((row["fit"]["n_sites"], row["fit"]["status"]), (242, "placed"))
+        self.assertRegex(out.getvalue(), re.escape(
+            "12 rows, cap 100 %: inconclusive at [241] sites (narrowest verified placement: 242 sites)"))
+
+
 def _pdk_liberty():
     try:
         return fit.resolve_liberty(None)[0]
@@ -409,8 +484,6 @@ class EndToEnd(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        import json
-
         cls.census = fit.parse_def(DEF.read_text())
         cls.areas = fit.parse_liberty_areas(LIBERTY.read_text())
         cls.model = fit.MacroModel.from_census(cls.census, cls.areas)

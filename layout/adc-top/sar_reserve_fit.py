@@ -31,7 +31,7 @@ This script answers it from the committed artifacts rather than by argument:
   own clearance and strap checks run at each candidate and the assembled
   bounding box -- comparator, analog ring and all -- is measured, not
   inferred. An analytic restatement of the same arithmetic is checked against
-  every rebuild and the verdict says whether it matched.
+  every accepted rebuild and the verdict says whether it matched.
 
 Geometric fit and routability are reported separately. A candidate "fits
 hard" only when the script has built a joint assignment of every as-built
@@ -1086,7 +1086,8 @@ def main() -> int:
     undecided = [r for r in minima if r["inconclusive_narrower_sites"]]
     print("  narrower reserves than these minima: "
           + ("every one is proved not to fit (area or packing bound, or over the cap)" if not undecided else
-             "; ".join(f"{r['label']}: inconclusive at {r['inconclusive_narrower_sites']} sites" for r in undecided)))
+             "; ".join(f"{r['note']}: inconclusive at {r['inconclusive_narrower_sites']} sites "
+                       f"(narrowest verified placement: {r['fit']['n_sites']} sites)" for r in undecided)))
 
     analytic_ok = all(r["analytic_matches_rebuild"] for r in rows_out + minima if r["generator_accepted"])
 
@@ -1139,7 +1140,7 @@ def main() -> int:
           f"= {best['pct_of_row']:.2f} % of the {BUDGET_UM2:,.0f} um^2 row")
     print(f"  smallest block any reserve can give: {min_area:.3f} um^2 ({min_area - BUDGET_UM2:+,.3f} um^2 "
           f"against the row), for every reserve <= {lm.clamp_w:.3f} um wide. The analytic model "
-          f"{'matches' if analytic_ok else 'DOES NOT match'} every rebuild.")
+          f"{'matches' if analytic_ok else 'DOES NOT match'} every accepted rebuild.")
     print(f"  limiting geometry: the analog guard ring's right edge x = {lm.analog_right:.3f} um, set by the "
           f"comparator's right edge x = {cmp_right:.3f} + {lm.clearance:.1f} clearance + {lm.ring_w:.1f} ring "
           f"+ {lm.right_margin:.2f} Pplus, against the CDAC-array-set height {lm.shipped_block_h:.3f} um; "

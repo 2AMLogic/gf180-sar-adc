@@ -6,7 +6,7 @@
     "python": "3.13.18",
     "klayout": "0.30.14",
     "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
-    "git_head": "cde7d0e30676fdae162cefbeb314fffd2880e7d6",
+    "git_head": "135d95af59f86d93d9a94566a96e008e428fbae1",
     "klt": "klt 0.10.10.dev246+gee6e74a21e78"
   },
   "inputs": {
