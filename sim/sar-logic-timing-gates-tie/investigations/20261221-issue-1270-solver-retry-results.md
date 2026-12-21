@@ -86,8 +86,7 @@ image; the December 21 run's image carried a banner dated 2026-12-07.
   transcript ([klayout-tools#10199](https://github.com/2AMLogic/klayout-tools/issues/10199)).
   Every readout for this profile is therefore unavailable, and the last
   simulated time is unknown rather than the last printed time. That the card
-  took effect is not shown either; the engine never reached the `option`
-  listing.
+  took effect is not shown either; no `option` listing was recovered.
 - **Diagnostics.** The `default` transcript contains no convergence warning,
   `Timestep too small` message, gmin or source-stepping message or abort
   notice; the only matches for those words are lines of its `option` listing.
@@ -129,8 +128,9 @@ Simulated time in ns at each tenth of the printed progress lines, from
 | 1.0 | 8448.5000 | 8448.5000 |
 
 The `reltol` profile cannot be compared. On December 21 it reached 5.4015 µs
-in 2400 s as a co-tenant; here it ran for at least 3997 s alone and printed
-nothing that survived.
+in 2400 s as a co-tenant; here the job ran 3997 s from the harness's
+`running` event to the interruption (the engine's own duration is unavailable)
+and nothing it printed survived.
 
 ## Discrepancies
 

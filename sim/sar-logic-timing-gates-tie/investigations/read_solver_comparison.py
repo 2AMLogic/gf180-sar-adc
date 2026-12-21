@@ -194,12 +194,21 @@ def main(argv: list[str] | None = None) -> int:
     walls = {}
     for name, (unit, _, trace) in loaded.items():
         if trace is None:
-            walls[name] = []
+            walls[name] = None
             print(f"| `{name}` | — | — | — | — | — |")
             continue
+        if not trace:
+            walls[name] = None
+            print(f"| `{name}` | 0 | — | — | — | — |")
+            continue
         if len(trace) < 2 or unit.get("duration_s") is None:
-            walls[name] = []
-            print(f"| `{name}` | {len(trace)} | — | — | — | — |")
+            # Wall time cannot be interpolated, but the observed simulated
+            # times are still facts: keep them, render only the wall time as —.
+            walls[name] = None
+            print(
+                f"| `{name}` | {len(trace)} | — | {trace[0]:.6e}"
+                f" | {trace[-1]:.6e} | — |"
+            )
             continue
         step = unit["duration_s"] / (len(trace) - 1)
         walls[name] = [index * step for index in range(len(trace))]
@@ -231,12 +240,14 @@ def main(argv: list[str] | None = None) -> int:
                 row.append("—")  # no transcript: the comparison is unavailable
                 continue
             target = other[-1] if other else None
-            reached = (
-                first_reaching(trace, walls[name], target) if trace and target else None
-            )
             if target is None:
                 row.append("—")
+            elif walls[name] is None:
+                # Reaching the target is known from the printed simulated
+                # times; only the wall time of the crossing is unavailable.
+                row.append("—" if any(t >= target for t in trace) else "not reached")
             else:
+                reached = first_reaching(trace, walls[name], target)
                 row.append(cell(reached) if reached is not None else "not reached")
         print(f"| `{name}` | " + " | ".join(row) + " |")
     return 0

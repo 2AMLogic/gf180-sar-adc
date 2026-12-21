@@ -63,6 +63,19 @@ python3 sim/sar-logic-timing-gates-tie/investigations/read_solver_comparison.py 
     <dir>/sim/sar-logic-timing-gates-tie/campaigns/20261221-solver-retry-2483faa8ca74
 ```
 
+**Correction to the stored `readout.txt`.** The archived `readout.txt`
+(`ff264728…`, 2,202 B) is the output of the reader as of commit `70762728`,
+before the no-transcript and unknown-wall-time handling. Re-running the
+current reader on the stored `report.json` and `results/` differs from it for
+the interrupted `reltol` unit only: the five option cells read `—` (not
+`not reached`), the printed-line count reads `—` (not `0`), and the endpoint
+comparison reads `—` (not `not reached`), because that unit has no transcript
+and its progress is unknown. Values for the `default` unit are unchanged. The
+stored object is left as archived (the store is append-only); use the command
+above for the corrected readout. The PR's byte comparison of the restored
+retry run against the launcher's copy was made with the `70762728` reader, so
+it covers `readout.txt` as archived, not the corrected output.
+
 `jobstatus-*.json` are `klt sim --job-status <id> --format json` reads of the
 two jobs at about 17:40Z. `fleet-records.txt` is the fleet ledger listing for
 the two jobs at 17:48Z: the `default` job's record was closed by the fleet's

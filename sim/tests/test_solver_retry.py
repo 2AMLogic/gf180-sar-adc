@@ -398,6 +398,54 @@ class ReaderTests(unittest.TestCase):
         )
         self.assertIn("| `reltol` | — | — | — | — | — | — | — |", text)
 
+    def _compare(self, units, transcripts):
+        with tempfile.TemporaryDirectory() as tmp:
+            report = _report({"provider": "aws-batch-fleet", "job_id": "j"}, units)
+            root = _write_run(Path(tmp) / "run", report, transcripts)
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                READER.main([str(root)])
+        return out.getvalue()
+
+    def test_unknown_wall_time_is_not_reported_as_not_reached(self):
+        """Samples at 1 us and 8.4485 us, no duration: both units reached their
+        own and each other's last printed time; only the wall time is unknown."""
+        trace = "Reference value : 1.000000e-06\rReference value : 8.448500e-06\r\n"
+        units = [
+            {**DEFAULT_UNIT, "duration_s": None},
+            {**INTERRUPTED_UNIT, "duration_s": None},
+        ]
+        text = self._compare(units, {"default": trace, "reltol": trace})
+        comparison = text.split("Estimated wall seconds")[1].split("\n\n")[-1]
+        self.assertNotIn("not reached", comparison)
+        self.assertIn("| `default` | — | — |", comparison)
+        self.assertIn("| `reltol` | — | — |", comparison)
+        # The observed first and last simulated times are preserved.
+        self.assertIn("| `default` | 2 | — | 1.000000e-06 | 8.448500e-06 | — |", text)
+
+    def test_single_sample_with_known_duration_is_not_not_reached(self):
+        trace = "Reference value : 8.448500e-06\r\n"
+        text = self._compare([DEFAULT_UNIT], {"default": trace})
+        comparison = text.split("Estimated wall seconds")[1].split("\n\n")[-1]
+        self.assertNotIn("not reached", comparison)
+        self.assertIn("| `default` | — |", comparison)
+        self.assertIn("| `default` | 1 | — | 8.448500e-06 | 8.448500e-06 | — |", text)
+
+    def test_a_target_beyond_the_samples_is_still_not_reached(self):
+        slow = "Reference value : 1.000000e-06\rReference value : 2.000000e-06\r\n"
+        fast = "Reference value : 1.000000e-06\rReference value : 8.000000e-06\r\n"
+        units = [
+            DEFAULT_UNIT,
+            {**DEFAULT_UNIT, "id": "reltol", "stdout": "reltol/stdout.bin"},
+        ]
+        text = self._compare(units, {"default": slow, "reltol": fast})
+        row = next(
+            line
+            for line in text.split("Estimated wall seconds")[1].splitlines()
+            if line.startswith("| `default` |")
+        )
+        self.assertIn("not reached", row)
+
     def test_one_job_collection_keeps_its_header(self):
         with tempfile.TemporaryDirectory() as tmp:
             remote = {
