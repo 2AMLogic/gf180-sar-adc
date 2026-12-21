@@ -3,7 +3,7 @@
 Current queue from GitHub labels. Updated through Guide document maintenance.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-20T15:59:03Z (snapshot; compare against live labels)_
+_Generated: 2026-12-21T14:59:48Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -11,6 +11,7 @@ Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human 
 - **#1322**: fix(sar-logic): read the gate deck's expected code from a retained copy of the hold node *(held: champion ratification hold)*
 - **#1336**: docs(spec): pin the tap-pitch re-route as the shipped sar_ctrl macro *(held: champion ratification hold)*
 - **#1337**: fix(sim): load gate deck CDAC legs with the extracted T-gate *(held: champion ratification hold)*
+- **#1339**: Bump Repo Skills 0.29.20 -> 0.29.29 *(held: champion merge-risk hold)*
 
 ## Very Important
 
@@ -50,6 +51,7 @@ Issues currently being built (`loom:building`).
 - **#1304**: sar_ctrl: the f6eeac7 P&R re-route is byte-reproducible but differs from the committed macro — adopt it, or pin the committed trio as the shipped layout (from #754)
 - **#1319**: Resolve raw nside_cells_df overshoot at four functional gate-deck corners
 - **#1320**: Expected-code reference of the 64-conversion functional deck is biased +0.19 LSB by the ramp rate — err_* = −1 at ss_125c_2.97v
+- **#1343**: Harness: pass the pinned PDK to the klt client for batch stamp comparison
 
 ## PRs Awaiting Review
 
@@ -65,6 +67,7 @@ PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-me
 - **#1334**: build(layout): adopt klayout-tools 0.10.0 for DRC, LVS and parasitic extraction
 - **#1336**: docs(spec): pin the tap-pitch re-route as the shipped sar_ctrl macro — closes #1304 *(held: champion ratification hold)*
 - **#1337**: fix(sim): load gate deck CDAC legs with the extracted T-gate — closes #1319 *(held: champion ratification hold)*
+- **#1339**: Bump Repo Skills 0.29.20 -> 0.29.29 *(held: champion merge-risk hold)*
 
 ## Proposed
 
@@ -88,6 +91,7 @@ Issues carrying `loom:curated`.
 - **#1304**: sar_ctrl: the f6eeac7 P&R re-route is byte-reproducible but differs from the committed macro — adopt it, or pin the committed trio as the shipped layout (from #754) *(curated)*
 - **#1319**: Resolve raw nside_cells_df overshoot at four functional gate-deck corners *(curated)*
 - **#1320**: Expected-code reference of the 64-conversion functional deck is biased +0.19 LSB by the ramp rate — err_* = −1 at ss_125c_2.97v *(curated)*
+- **#1343**: Harness: pass the pinned PDK to the klt client for batch stamp comparison *(curated)*
 
 ## Proposed (Architect / Hermit)
 
@@ -101,15 +105,15 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 3 |
+| Operator merge-risk holds | 4 |
 | Very important | 0 |
 | Important | 7 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 4 |
+| In Progress (`loom:building`) | 5 |
 | Held, no other bucket | 6 |
 | PRs awaiting review | 0 |
-| Approved PRs awaiting merge | 4 |
-| Curated | 18 |
+| Approved PRs awaiting merge | 5 |
+| Curated | 19 |
 | Architect / Hermit proposals | 0 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
