@@ -1,5 +1,11 @@
 # Solver comparison at `sf_27c_2.97v`: one of four profiles completed
 
+**Re-run 2026-12-21 under the operator's ruling.** The `default` and `reltol`
+profiles ran again, isolated on one worker each with a 7200 s bound: the
+default control completed alone in 2352 s and reproduced this record's
+default result, and the `reltol` job was reclaimed by Spot before any
+readout. See [the retry results](20261221-issue-1270-solver-retry-results.md).
+
 **Measured 2026-12-21 on fleet job `klt-sim-476e430d0ca5`.** The default
 profile completed the 8.5 µs transient in 2329 s. It settled at code 512 on
 conversions 2 to 8, with a maximum deviation of 0 LSB and a five-interval mean
