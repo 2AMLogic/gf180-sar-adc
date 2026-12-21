@@ -103,8 +103,14 @@ superseded wording unless it goes through the errata below.
   — paired October 8 probes comparing `cd57d203…` and `9a9405e6…`.
 - [`investigations/20261204-issue-1270-solver-comparison.md`](investigations/20261204-issue-1270-solver-comparison.md)
   — staged four-profile `reltol`/Gear solver comparison at `sf_27c_2.97v` (#1270).
+- [`investigations/20261221-issue-1270-solver-comparison-results.md`](investigations/20261221-issue-1270-solver-comparison-results.md)
+  — the measured four-profile `reltol`/Gear solver comparison at
+  `sf_27c_2.97v` (#1270): the default profile completed and reproduced the
+  November reference; the other three hit the 2400 s budget
+  ([stored evidence](campaigns/20261221-solver-comparison-476e430d0ca5.md)).
 - Follow-on issues: #363 Part B (`tb.json` wording + RTL README + this
   README's refresh) — landed; #1290 (sibling `*_conv_period_ns` manifest
   descriptions) and #1291 (`sim/harness/` transient stop-time check and
   aborted-row printout suppression) — closed; #1270 (the `reltol`/Gear solver
-  comparison that decision item 6's solver-setting scope defers to) — open.
+  comparison that decision item 6's solver-setting scope defers to) —
+  run on 2026-12-21 (above); any follow-on is undecided.
