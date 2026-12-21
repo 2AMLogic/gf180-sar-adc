@@ -53,7 +53,7 @@ in force; nothing below relaxes any of them.
 | `submit_set` | the `--batch-set` launch gets that environment; on `remote`, each per-member `submit` does |
 | `submit_decks`, `submit`, `_run_klt_sim` | the same environment; the capacity wait (`--wait-for-capacity 600`) and the failure handling are unchanged |
 | [`harness/cli.py`](../../harness/cli.py), `run` | carries the root of the install `find_pdk()` selected -- the one the pin check then verifies against `sim/toolchain.json` -- into both submission paths |
-| [`tests/test_batch.py`](../../tests/test_batch.py) | through `cli.run` with only the process launch stubbed, a conflicting inherited `PDK_ROOT` present: each launch's environment equals the inherited one with `PDK_ROOT` alone replaced, the parent's `PDK_ROOT` is intact afterwards, the argv has no `--pdk-root`, and every request the run wrote names the variant and no install root |
+| [`tests/test_batch.py`](../../tests/test_batch.py) | through `cli.run` with the fixture-based CLI patches (`find_pdk`, `load_pins` and the other stand-ins of `_start_cli_patches`) and the klt process launch stubbed -- real discovery is covered by the dry runs in §5, not by these tests -- a conflicting inherited `PDK_ROOT` present: each launch's environment equals the inherited one with `PDK_ROOT` alone replaced, the parent's `PDK_ROOT` is intact afterwards, the argv has no `--pdk-root`, and every request the run wrote names the variant and no install root |
 
 Why an environment variable and not a request field: batch forwards
 `models.pdk_root` verbatim to the runner, where the submitter's path does not
@@ -66,19 +66,28 @@ the variable ([klt #5449](https://github.com/2AMLogic/klayout-tools/issues/5449)
 The request stays portable: `{pdk, lib}` on the corner path, `{pdk}` on the
 deck path, as before.
 
-Why the root **as the harness found it**, not its symlink-resolved form: klt
-decides whether a second install was passed over by comparing `$PDK_ROOT`
-with its own search roots **as spelled**. A store install reached through a
-symlink (`<root>/<variant>` -> `<root>/<family>/versions/<rev>/<variant>`)
-has two spellings of one install; handing klt the resolved one makes it
-count the search-root spelling as a second, conflicting install -- observed
-as a `klt: warning: 2 installs provide PDK variant 'gf180mcuD'` on stderr of
-every dry run, and listed under `ambiguous_roots` by `klt pdk find`, the same
-resolution klt records as `provenance.pdk.ambiguous_sources` in its reports
--- while the stamp, the resolved `models.lib`, the validated units and the
-staging plan are identical under both (§5). The harness's own reads stay
-bound to the resolved tree, as before (`capture_installer`). The double
-count is filed upstream as
+Why the root of the **captured** install, not the one as the resolver
+spelled it: `capture_installer` resolves the variant link once, before the pin
+check, and every harness read is bound to that tree. klt reads
+`$PDK_ROOT/<variant>/SOURCES` itself, when the child runs. A root that still
+goes through the variant link would be followed again at that point, so a link
+moved after the pin check could make klt stamp -- and report a `match`
+against -- a different revision from the one the harness verified and
+prepared the request from. The harness therefore passes `pdk.path.parent` of
+the captured tree, which stays bound to that install for the child's lifetime.
+`CliPdkRootTests` move the link after capture and read `SOURCES` through the
+child's `PDK_ROOT`: the batch-set, deck and per-request `remote` launches all
+still read the captured revision (a reviewer reproduced the old behavior
+offline: after the switch the client stamp read `d5ac5295...` and compared
+`match` against the archived worker, with the harness pin still `f6eeac7d`).
+
+Known cost, accepted: on a store layout (`<root>/<variant>` ->
+`<root>/<family>/versions/<rev>/<variant>`) klt compares `$PDK_ROOT` with its
+own search roots as spelled, so the resolved root makes it count the one
+install twice -- `klt: warning: 2 installs provide PDK variant 'gf180mcuD'` on
+stderr, and `ambiguous_roots` in `klt pdk find` (§5). The stamp, the resolved
+`models.lib`, the validated units and the staging plan are unchanged. That is
+a klt-side de-duplication gap, filed as
 [klt #10153](https://github.com/2AMLogic/klayout-tools/issues/10153).
 
 ## 3. Inputs and identities
@@ -114,10 +123,10 @@ selected SOURCES stamp, plain sha256 of the normalised text: 4ca10280ae9f293aa1f
 PDK_ROOT = unset:
     client     : {"variant": "gf180mcuD", "stamp_scheme": "sources-sha256", "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67"}
     comparison : {"status": "mismatch", "warning": ...}
-PDK_ROOT = the install root as the harness found it (what it now passes):
+PDK_ROOT = the install root as the resolver spelled it (no longer passed):
     client     : {"variant": "gf180mcuD", "stamp_scheme": "sources-sha256", "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67"}
     comparison : {"status": "mismatch", "warning": ...}
-PDK_ROOT = that root's symlink-resolved form:
+PDK_ROOT = the captured install's root, symlink-resolved (what it now passes):
     client     : {"variant": "gf180mcuD", "stamp_scheme": "sources-sha256", "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67"}
     comparison : {"status": "mismatch", "warning": ...}
 PDK_ROOT = a root holding no such variant (a conflicting inherited root):
@@ -166,11 +175,11 @@ All dry runs: `klt sim --dry-run` runs no ngspice and touches no SSH/S3/EC2.
 | check | result |
 |---|---|
 | batch validators on the archived request, with no `PDK_ROOT` selection | accepted: `_validate_batch_pdk_root` (no `models.pdk_root`), `_validate_batch_models_lib` (`models.lib` is PDK-relative) |
-| `klt sim --dry-run --backend batch` on the archived request with a stand-in netlist body, under the harness's `PDK_ROOT` | exit 0, `status: valid`, 15 units, `models_lib` resolved under the selected install, no stderr warning |
-| the same with the symlink-resolved spelling of the root | exit 0, `status: valid`, 15 units, and `klt: warning: 2 installs provide PDK variant 'gf180mcuD'` -- the one install counted twice (§2) |
-| the real `cli.run` on the corner path (real `find_pdk`, real pin check, real klt), process launch intercepted to inject `--dry-run` | one `klt sim --batch-set` launch; child `PDK_ROOT` = the install root as found; no `--pdk-root` in the argv; klt's dry run of that request: exit 0, `valid`, 2 units, `models_lib` under the selected install, nothing staged; identical with a conflicting inherited `PDK_ROOT` |
-| the same on the deck path | one `klt sim <decks.json> --backend batch` launch; child `PDK_ROOT` = the install root as found; no `--pdk-root`; dry run: exit 0, `valid`, 2 units (staging check passes) |
-| expansion under the as-found vs the symlink-resolved root, same request | identical except the spelling of `models_lib` (one file); the resolved spelling alone draws the ambiguity warning |
+| `klt sim --dry-run --backend batch` on the archived request with a stand-in netlist body, under the as-spelled root | exit 0, `status: valid`, 15 units, `models_lib` resolved under the selected install, no stderr warning |
+| the same with the captured install's symlink-resolved root (what the harness now passes) | exit 0, `status: valid`, 15 units, and `klt: warning: 2 installs provide PDK variant 'gf180mcuD'` -- the one install counted twice (§2) |
+| the real `cli.run` on the corner path (real `find_pdk`, real pin check, real klt), process launch intercepted to inject `--dry-run` | one `klt sim --batch-set` launch; child `PDK_ROOT` = the install root as the resolver spelled it (run before the root changed to the captured one; the as-captured spelling gives the same units plus the duplicate-install warning, row above); no `--pdk-root` in the argv; klt's dry run of that request: exit 0, `valid`, 2 units, `models_lib` under the selected install, nothing staged; identical with a conflicting inherited `PDK_ROOT` |
+| the same on the deck path | one `klt sim <decks.json> --backend batch` launch; child `PDK_ROOT` = the install root as the resolver spelled it (run before the root changed to the captured one; the as-captured spelling gives the same units plus the duplicate-install warning, row above); no `--pdk-root`; dry run: exit 0, `valid`, 2 units (staging check passes) |
+| expansion under the as-spelled vs the captured (resolved) root, same request | identical except the spelling of `models_lib` (one file); the resolved spelling alone draws the ambiguity warning |
 
 The archived request's own committed body
 (`netlist-snapshots/20261020-011850-edf81f4.batch-body.vdd2-3p63v.spice`,
@@ -256,8 +265,8 @@ def sources_stamp(variant_dir):
 
 print("selected SOURCES stamp, plain sha256:", sources_stamp(found.path))
 for label, root in (("unset", None),
-                    ("the install root as the harness found it", str(found.path.parent)),
-                    ("that root's symlink-resolved form", str(found.path.resolve().parent)),
+                    ("the install root as the resolver spelled it (no longer passed)", str(found.path.parent)),
+                    ("the captured install's root, symlink-resolved (what it now passes)", str(found.path.resolve().parent)),
                     ("a root holding no such variant", os.sep + "no-such-root")):
     os.environ.pop("PDK_ROOT", None)
     if root is not None:

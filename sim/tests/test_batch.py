@@ -2706,11 +2706,8 @@ class KltChildEnvTests(unittest.TestCase):
         self.assertIsNone(batch.klt_child_env(None, self.INHERITED))
 
     def test_the_root_is_made_absolute_without_following_symlinks(self):
-        """The root is handed over the way the harness found it. klt decides
-        whether a second install was passed over by comparing ``$PDK_ROOT``
-        with its own search roots as spelled, so a store reached through a
-        symlink must not arrive as the symlink's target: klt would then count
-        the one install twice and report the choice as ambiguous."""
+        """The helper only absolutises what it is given; the caller passes the
+        captured, already-resolved root (see ``CliPdkRootTests``)."""
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         root = Path(tmp.name)
@@ -3139,8 +3136,11 @@ class CliDeckTests(_MockedCliTestCase):
 
 
 class CliPdkRootTests(_MockedCliTestCase):
-    """Issue #1343, end to end through ``cli.run`` with only the process
-    launch stubbed.
+    """Issue #1343, through ``cli.run`` with the fixture-based CLI patches
+    (``find_pdk``, ``load_pins`` and the other stand-ins of
+    ``_start_cli_patches``) and the klt process launch stubbed. Real
+    discovery is exercised separately, by the dry runs in the verification
+    record.
 
     klt reads ``$PDK_ROOT`` for the client PDK stamp it compares with the
     worker's, and its own search order is not the harness's. Every ``klt sim``
@@ -3160,7 +3160,7 @@ class CliPdkRootTests(_MockedCliTestCase):
         super().setUp()
         conflicting_pdk_root(self)
         self.launches = []
-        self.selected_root = self.pdk.path.parent
+        self.selected_root = self.pdk.path.resolve().parent
 
     def _launch(self, answer):
         """Stub ``subprocess.run``: a ``klt`` invocation is recorded with the
@@ -3286,18 +3286,57 @@ class CliPdkRootTests(_MockedCliTestCase):
         self.assertEqual(len(cmds), 3)
         self._assert_launches("remote")
 
-    def test_the_root_is_the_one_the_harness_found_not_the_symlinks_target(self):
-        """The harness binds its own reads to the symlink-resolved tree, but
-        klt de-duplicates ``$PDK_ROOT`` against its search roots as spelled:
-        the resolved path of a store install would be counted as a second one."""
+    def _linked_install(self):
+        """The variant reached through a link, plus a second install carrying
+        another revision's ``SOURCES``; returns ``(link, other_store)``."""
         store = make_pdk(self.root / "store" / "gf180mcuD")
+        other = make_pdk(self.root / "other" / "gf180mcuD")
+        (other.path / "SOURCES").write_text("open_pdks " + "c6d73a35" * 5 + "\n")
         link = self.root / "linked" / "gf180mcuD"
         link.parent.mkdir()
         link.symlink_to(store.path)
         self.pdk = Pdk(path=link, variant="gf180mcuD", source="test")
-        self.selected_root = link.parent
+        self.selected_root = store.path.parent
+        return link, other
+
+    def _switching(self, link, other, answer):
+        """Answer a launch after moving the variant link to ``other``, and
+        record the ``SOURCES`` text klt would read through the child's root."""
+        self.client_sources = []
+
+        def switched(cmd):
+            link.unlink()
+            link.symlink_to(other.path)
+            env = self.launches[-1][1]
+            self.client_sources.append(
+                (Path(env["PDK_ROOT"]) / self.pdk.variant / "SOURCES").read_text())
+            return answer(cmd)
+        return switched
+
+    def test_the_root_is_the_captured_install_not_the_variant_link(self):
+        link, other = self._linked_install()
         self._run(["--backend", "batch"], self._batch_set)
         self._assert_launches("batch")
+
+    def test_a_link_moved_after_capture_does_not_change_the_batch_set_stamp(self):
+        link, other = self._linked_install()
+        self._run(["--backend", "batch"], self._switching(link, other, self._batch_set))
+        self.assertEqual(self.client_sources, [f"open_pdks {PINNED_PDK}\n"])
+        self._assert_launches("batch")
+
+    def test_a_link_moved_after_capture_does_not_change_the_deck_stamp(self):
+        link, other = self._linked_install()
+        make_tb(self.root, self.DECKS)
+        self._run(["--backend", "batch"], self._switching(link, other, self._deck_sim))
+        self.assertEqual(self.client_sources, [f"open_pdks {PINNED_PDK}\n"])
+        self._assert_launches("batch")
+
+    def test_a_link_moved_after_capture_does_not_change_the_remote_stamps(self):
+        link, other = self._linked_install()
+        make_tb(self.root, self.THREE_SUPPLIES)
+        self._run(["--backend", "remote"], self._switching(
+            link, other, lambda cmd: self._proc(self._corner_report(self._supply_of(cmd[2])))))
+        self.assertEqual(self.client_sources, [f"open_pdks {PINNED_PDK}\n"] * 3)
 
 
 class SpotInterruptedMemberCliTests(_MockedCliTestCase):

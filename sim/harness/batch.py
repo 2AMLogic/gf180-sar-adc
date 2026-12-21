@@ -917,12 +917,13 @@ def klt_child_env(pdk_root: Path | None, environ=None) -> dict[str, str] | None:
     ``PDK_ROOT`` is replaced for this child alone, every other variable reaches
     it as it was, and the parent's environment is not touched.
 
-    The root is made absolute but its symlinks are not followed. klt decides
-    whether a second install was passed over by comparing ``$PDK_ROOT`` with
-    its own search roots as spelled, so the symlink-resolved form of a store
-    install -- what :meth:`harness.pdk.Pdk.capture_installer` binds the
-    harness's reads to -- would be counted as a second, conflicting install on
-    every run.
+    The root is made absolute but its symlinks are not followed here: the
+    caller passes the root of the *captured* install
+    (:meth:`harness.pdk.Pdk.capture_installer` resolves the variant link once).
+    A root that still went through the variant link would be re-read by klt
+    for ``SOURCES`` at launch, so a link moved after the pin check could make
+    klt stamp, and report a match against, a different revision from the one
+    the harness verified.
     """
     if pdk_root is None:
         return None

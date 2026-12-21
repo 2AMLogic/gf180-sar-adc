@@ -669,9 +669,10 @@ def run(args: argparse.Namespace) -> int:
     try:
         # Capture the installer before anything is staged or read, so the
         # record names the install the grid used, not whatever the variant
-        # symlink points at when the grid returns. `found` keeps the install
-        # root as the resolver spelled it, which is what `klt sim` is told
-        # (batch.klt_child_env).
+        # symlink points at when the grid returns. `klt sim` is told the root
+        # of the captured (symlink-resolved) tree, so a variant link that moves
+        # mid-run cannot make klt stamp a different install than the one this
+        # run checked and prepared its requests from (batch.klt_child_env).
         found = find_pdk()
         pdk = found.capture_installer()
         pdk.mim_stack  # fail loudly here, not mid-grid  # noqa: B018
@@ -879,13 +880,13 @@ def run(args: argparse.Namespace) -> int:
                 results, execution, ngspice, fleet_drifts = _run_decks_through_klt(
                     args, tb, pdk, points,
                     workdir, log_dir, stage_exp, record_id, no_write, progress, pins,
-                    pdk_root=found.path.parent,
+                    pdk_root=pdk.path.parent,
                 )
             else:
                 results, execution, ngspice, fleet_drifts = _run_through_klt(
                     args, tb, pdk, plan, corner_list, temperatures, supplies, points,
                     workdir, log_dir, stage_exp, record_id, no_write, progress, pins,
-                    pdk_root=found.path.parent,
+                    pdk_root=pdk.path.parent,
                 )
         except batch_mod.BatchError as exc:
             print(f"error: {exc}", file=sys.stderr)
