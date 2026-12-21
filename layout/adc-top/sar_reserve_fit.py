@@ -34,12 +34,15 @@ This script answers it from the committed artifacts rather than by argument:
   every rebuild and the verdict says whether it matched.
 
 Geometric fit and routability are reported separately. A candidate "fits
-hard" when its cells occupy at most 100 % of its row area *and* its legal
-tap and endcap positions leave enough contiguous free sites to place the
-as-built cells (the packing bound: n cells at least w sites wide need
-n <= sum(floor(span / w)) over the free spans, for every width w present).
-Both are necessary conditions, so a hard fit is a lower bound no route can
-beat, not a placement. The utilization the shipped route reached on the
+hard" only when the script has built a joint assignment of every as-built
+logical cell to contiguous free sites between the legal tap and endcap
+positions, without overlap, and checked it (`MacroModel.place`, widest cell
+first into the smallest span that holds it; `check_placement`). A candidate
+is "rejected" only when a necessary condition fails (area, or the packing
+bounds of `MacroModel.packing`), which no placement can get round under this
+tap pattern. When the bounds pass but the search finds no assignment the
+result is "inconclusive", neither a fit nor a rejection. An assignment is a
+site-legal witness with no regard to connectivity or wiring. The utilization the shipped route reached on the
 shipped 199.985 x 40 um outline is reported as a comparison point only: no
 other outline has been routed, so routability is unverified for every other
 candidate. No P&R is run here.
@@ -237,6 +240,7 @@ class Fit:
     widest_slots: int
     widest_needed: int
     packs: bool
+    status: str  # "placed", "rejected" (proved) or "inconclusive" (search failed)
 
 
 @dataclass(frozen=True)
@@ -251,12 +255,10 @@ class MacroModel:
     routable.
 
     `logical_widths` is the as-built logical cells' width in sites as
-    `(sites, count)` pairs. `fits_hard` needs both the area bound (cells at
-    most 100 % of the row area) and the packing bound: legal tap and endcap
-    positions cut each row into free spans, and `n` cells at least `w` sites
-    wide need `n <= sum(floor(span / w))` over every span of every row.
-    Both are necessary, neither is sufficient, so `fits_hard` is a lower
-    bound on what a route needs, not a placement.
+    `(sites, count)` pairs. Legal tap and endcap positions cut each row into
+    free spans. `fits_hard` needs a checked assignment of every logical cell
+    to those spans (`place`); the area and `packing` bounds are necessary
+    conditions only, used to prove a rejection.
     """
 
     site_w_um: float
@@ -380,25 +382,87 @@ class MacroModel:
         return out
 
     def packing(self, n_sites: int, n_rows: int) -> tuple[bool, int, int]:
-        """`(packs, slots, needed)` for the widest logical cell class.
+        """`(packs, slots, needed)`: the necessary packing bounds.
 
         For every distinct cell width `w`, the cells at least `w` sites wide
-        must each sit in a free span, `floor(span / w)` to a span. `packs` is
-        whether that holds for every `w`; `slots` and `needed` are the figures
-        for the widest class (the flip-flops here), the usual binding one.
+        can only use spans at least `w` wide: their count must not exceed
+        `sum(floor(span / w))`, and their total width must not exceed the
+        total of those spans. `packs` is whether both hold for every `w`;
+        passing them does not show that the cells can be placed together.
+        `slots` and `needed` are the counts for the widest class (the
+        flip-flops here), the usual binding one.
         """
         spans = [s for row in self.free_spans(n_sites, n_rows) for s in row]
-        packs = True
-        for w, _ in self.logical_widths:
-            needed = sum(n for ww, n in self.logical_widths if ww >= w)
-            if needed > sum(s // w for s in spans):
-                packs = False
         if not self.logical_widths:
             return True, 0, 0
+        packs = True
+        for w, _ in self.logical_widths:
+            wide = [(ww, n) for ww, n in self.logical_widths if ww >= w]
+            if sum(n for _, n in wide) > sum(s // w for s in spans):
+                packs = False
+            if sum(ww * n for ww, n in wide) > sum(s for s in spans if s >= w):
+                packs = False
         wmax = max(w for w, _ in self.logical_widths)
         slots = sum(s // wmax for s in spans)
         needed = sum(n for ww, n in self.logical_widths if ww == wmax)
         return packs, slots, needed
+
+    def place(self, n_sites: int, n_rows: int) -> list[tuple[int, int, int]] | None:
+        """A joint assignment `[(row, start_site, width), ...]`, or `None`.
+
+        Widest cell first, each into the smallest remaining span that holds
+        it (lowest row and site on a tie), so the result is deterministic. It
+        is a heuristic: `None` means only that this search found nothing, not
+        that no assignment exists.
+        """
+        free = []  # [remaining sites, row, next free site]
+        for row, taps in enumerate(self.tap_starts(n_sites, n_rows)):
+            cursor = self.endcap_sites
+            for s in [*taps, n_sites - self.endcap_sites]:
+                if s > cursor:
+                    free.append([s - cursor, row, cursor])
+                cursor = s + self.tap_sites
+        placed = []
+        for width, count in sorted(self.logical_widths, reverse=True):
+            for _ in range(count):
+                span = min((f for f in free if f[0] >= width), default=None)
+                if span is None:
+                    return None
+                placed.append((span[1], span[2], width))
+                span[0] -= width
+                span[2] += width
+        return placed
+
+    def check_placement(self, n_sites: int, n_rows: int, placed: list) -> None:
+        """Raise unless `placed` holds every logical cell, legally and once.
+
+        Independent of `place`'s bookkeeping: each row's cells, taps and
+        endcaps are laid out as intervals, which must stay inside the row and
+        not overlap.
+        """
+        want = Counter({w: n for w, n in self.logical_widths if n})
+        if Counter(w for _, _, w in placed) != want:
+            raise ValueError("the placement does not hold the model's cells")
+        if any(not 0 <= row < n_rows for row, _, _ in placed):
+            raise ValueError("a cell is placed outside the rows")
+        for row, taps in enumerate(self.tap_starts(n_sites, n_rows)):
+            fixed = [(0, self.endcap_sites), (n_sites - self.endcap_sites, self.endcap_sites)]
+            fixed += [(s, self.tap_sites) for s in taps]
+            end = 0
+            for start, width in sorted(fixed + [(s, w) for r, s, w in placed if r == row]):
+                if start < end or start + width > n_sites:
+                    raise ValueError(f"overlap or overrun in row {row} at site {start}")
+                end = start + width
+
+    def inconclusive_below(self, fit: Fit, utilization_cap: float) -> list[int]:
+        """Site counts narrower than `fit`, on its rows and at or under the
+        cap, that are neither placed nor proved not to fit."""
+        out = []
+        for n in range(1, fit.n_sites):
+            f = self.evaluate(n * self.site_w_um, fit.n_rows * self.row_h_um)
+            if f.status == "inconclusive" and self.within(f.utilization, utilization_cap):
+                out.append(n)
+        return out
 
     def within(self, utilization: float, cap: float) -> bool:
         """One tolerance for every "at or under the cap" test, so a die that
@@ -417,6 +481,16 @@ class MacroModel:
         required = self.logical_um2 + taps * self.tap_um2 + ends * self.endcap_um2
         util = required / row_area if row_area > 0 else math.inf
         packs, slots, needed = self.packing(n_sites, n_rows)
+        placed = None
+        if self.within(util, 1.0) and packs:
+            placed = self.place(n_sites, n_rows)
+            if placed is None:
+                status = "inconclusive"
+            else:
+                self.check_placement(n_sites, n_rows, placed)
+                status = "placed"
+        else:
+            status = "rejected"
         return Fit(
             w_um=w_um,
             h_um=h_um,
@@ -427,19 +501,22 @@ class MacroModel:
             endcap_count=ends,
             required_um2=required,
             utilization=util,
-            fits_hard=self.within(util, 1.0) and packs,
-            at_shipped_utilization=self.within(util, self.shipped_utilization) and packs,
+            fits_hard=status == "placed",
+            at_shipped_utilization=status == "placed" and self.within(util, self.shipped_utilization),
             widest_slots=slots,
             widest_needed=needed,
             packs=packs,
+            status=status,
         )
 
     def min_width(self, n_rows: int, utilization_cap: float) -> Fit:
-        """The narrowest whole-site core on `n_rows` rows at or under the cap."""
+        """The narrowest whole-site core on `n_rows` rows at or under the cap
+        with a checked placement. Narrower widths are either rejected or
+        inconclusive; `inconclusive_below` lists the latter."""
         h = n_rows * self.row_h_um
         fit = self.evaluate(self.site_w_um, h)
         n = 1
-        while not (self.within(fit.utilization, utilization_cap) and fit.packs):
+        while not (self.within(fit.utilization, utilization_cap) and fit.fits_hard):
             n += 1
             if n > 100_000:
                 raise ValueError("no width satisfies the cap")
@@ -779,6 +856,7 @@ def _row_text(row: dict, cap: str = "") -> str:
     flag = (
         "fits, <= shipped" if f["at_shipped_utilization"]
         else "fits, > shipped" if f["fits_hard"]
+        else "inconclusive" if f["status"] == "inconclusive"
         else "no fit: packing" if f["required_um2"] <= f["row_area_um2"]
         else "no fit: area"
     )
@@ -1002,8 +1080,13 @@ def main() -> int:
         for cap, label in ((1.0, "100 %"), (model.shipped_utilization, "demo")):
             fit = model.min_width(n, cap)
             row = _candidate(gen, lm, model, fit, f"{n} rows, cap {label}")
+            row["inconclusive_narrower_sites"] = model.inconclusive_below(fit, cap)
             minima.append(row)
             print(_row_text(row, cap=f"[{label}]"))
+    undecided = [r for r in minima if r["inconclusive_narrower_sites"]]
+    print("  narrower reserves than these minima: "
+          + ("every one is proved not to fit (area or packing bound, or over the cap)" if not undecided else
+             "; ".join(f"{r['label']}: inconclusive at {r['inconclusive_narrower_sites']} sites" for r in undecided)))
 
     analytic_ok = all(r["analytic_matches_rebuild"] for r in rows_out + minima if r["generator_accepted"])
 
@@ -1028,6 +1111,7 @@ def main() -> int:
         "minima": minima,
         "analytic_matches_every_rebuild": analytic_ok,
         "best_feasible": best,
+        "best_feasible_placement_row_site_width": model.place(best_fit.n_sites, best_fit.n_rows),
         "min_block_area_um2": min_area,
         "fits_row": fits_row,
         "block_width_needed_um": row_w_needed,
@@ -1039,7 +1123,7 @@ def main() -> int:
     # -- Verdict ------------------------------------------------------------- #
     cmp_right = lm.core_right - lm.clearance
     print("\nVerdict")
-    print("  best feasible candidate (the generator accepts it; its cells fit its rows at <= 100 % and its legal free spans hold them):")
+    print("  best feasible candidate (the generator accepts it; a checked assignment places every as-built cell in its legal free spans):")
     print(f"    reserve {best_fit.w_um:.3f} x {best_fit.h_um:.3f} um = {best_fit.n_rows} rows x "
           f"{best_fit.n_sites} sites; {best_fit.required_um2:.1f} um^2 of cells at "
           f"{100 * best_fit.utilization:.2f} % utilization -- "
@@ -1069,16 +1153,14 @@ def main() -> int:
     if args.synth_logical_area_um2 is not None:
         synth = MacroModel(**{**vars(model), "logical_um2": args.synth_logical_area_um2})
         sf = synth.evaluate(best_fit.w_um, best_fit.h_um)
-        smin = synth.min_width(max_rows, 1.0)
+        # A scalar area carries no cell widths, so it can bound utilization
+        # and nothing more: no fit or width claim for the synthesized netlist.
         print(f"  sensitivity: at the synthesis record's {args.synth_logical_area_um2:.4f} um^2 of logical "
-              f"cells the best candidate needs {100 * sf.utilization:.2f} % "
-              f"({'hard fit' if sf.fits_hard else 'NO hard fit'}); narrowest hard fit on {max_rows} rows is "
-              f"{smin.w_um:.2f} um wide")
+              f"cells the best candidate's utilization is {100 * sf.utilization:.2f} % "
+              f"(area arithmetic only: no cell widths, so no fit is claimed)")
         report["part_d"]["synth_area_sensitivity"] = {
             "logical_um2": args.synth_logical_area_um2,
             "best_candidate_utilization": sf.utilization,
-            "best_candidate_fits_hard": sf.fits_hard,
-            "min_hard_width_um": [smin.w_um, smin.h_um],
         }
     report["verdict"] = {
         "best_feasible_reserve_um": [best_fit.w_um, best_fit.h_um],

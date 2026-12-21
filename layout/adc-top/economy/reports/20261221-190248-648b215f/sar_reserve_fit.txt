@@ -43,9 +43,10 @@ Part D -- candidate reserves, each rebuilt in-memory by gen_adc_top.build
    182.560 x 43.120 | 11 x 326 |   7872.0 |  78 |   5593.4 |  54/45  |  71.05 % | fits, <= shipped  |  654.280 x 174.800 | 114368.144 | 114.4 % | yes  [demo]
    134.960 x 47.040 | 12 x 241 |   6348.5 |  63 |   5536.3 |  45/45  |  87.21 % | fits, > shipped   |  606.680 x 174.800 | 106047.664 | 106.0 % | yes  [100 %]
    167.440 x 47.040 | 12 x 299 |   7876.4 |  77 |   5597.8 |  55/45  |  71.07 % | fits, <= shipped  |  639.160 x 174.800 | 111725.168 | 111.7 % | yes  [demo]
+  narrower reserves than these minima: every one is proved not to fit (area or packing bound, or over the cap)
 
 Verdict
-  best feasible candidate (the generator accepts it; its cells fit its rows at <= 100 % and its legal free spans hold them):
+  best feasible candidate (the generator accepts it; a checked assignment places every as-built cell in its legal free spans):
     reserve 134.960 x 47.040 um = 12 rows x 241 sites; 5536.3 um^2 of cells at 87.21 % utilization -- above the shipped outline's 71.26 %: a geometric fit only, routability not shown
     clearances: notch-floor 21.360 um (rule >= 20.0); notch-wall isolation 20.000 um; reserve below the generator's reserve-width floor (199.985 um)
     block 606.680 x 174.800 um = 106047.664 um^2 = 106.05 % of the 100,000 um^2 row
@@ -53,6 +54,6 @@ Verdict
   limiting geometry: the analog guard ring's right edge x = 590.820 um, set by the comparator's right edge x = 587.760 + 1.5 clearance + 1.4 ring + 0.16 Pplus, against the CDAC-array-set height 174.800 um; 600.280 x 174.800 = 104928.944 um^2 with no reserve at all
   the row needs block width <= 572.082 um at this height (analog right edge in by 28.198 um), or height <= 166.589 um at the 600.280 um analog width (8.211 um less). Neither is a reserve change.
   geometric fit: the row is NOT reachable by a reserve-only re-floorplan; routability: a P&R run is not merited on area grounds.
-  sensitivity: at the synthesis record's 5452.8768 um^2 of logical cells the best candidate needs 91.91 % (hard fit); narrowest hard fit on 12 rows is 134.96 um wide
+  sensitivity: at the synthesis record's 5452.8768 um^2 of logical cells the best candidate's utilization is 91.91 % (area arithmetic only: no cell widths, so no fit is claimed)
 
 wrote layout/adc-top/economy/reports/20261221-190248-648b215f/sar_reserve_fit.json

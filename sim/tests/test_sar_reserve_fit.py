@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import math
 import unittest
+from dataclasses import replace
 from pathlib import Path
 
 from _loadmod import load_module, stub_klayout
@@ -232,6 +233,50 @@ class MacroModel(unittest.TestCase):
             self.assertLessEqual(m.min_width(n, 1.0).utilization, 1.0)
             one_less = m.evaluate((m.min_width(n, 1.0).n_sites - 1) * 0.56, n * 3.92)
             self.assertFalse(one_less.fits_hard)
+
+    def test_packing_needs_the_cells_to_fit_jointly(self):
+        # Two 33-site rows leave spans [24, 3] each: every width class passes
+        # its own count bound, but 50 sites of cells cannot use 48 sites.
+        m = replace(shipped_model(), logical_um2=50 * CELL_UM2 / 2, logical_widths=((4, 2), (7, 2), (14, 2)))
+        self.assertEqual(m.free_spans(33, 2), [[24, 3], [24, 3]])
+        f = m.evaluate(18.48, 7.84)
+        self.assertLessEqual(f.utilization, 1.0)
+        self.assertEqual((f.status, f.fits_hard, f.packs), ("rejected", False, False))
+
+    def test_a_failed_search_is_inconclusive_not_a_rejection(self):
+        # Spans [10] and [10]: 4+3+3 twice fits, but best-fit puts both 4s
+        # in one span and then strands a 3.
+        m = replace(shipped_model(), logical_um2=20 * CELL_UM2 / 2, logical_widths=((3, 4), (4, 2)),
+                    tap_pitch_sites=1000)
+        self.assertIsNone(m.place(14, 2))
+        f = m.evaluate(14 * 0.56, 7.84)
+        self.assertEqual((f.status, f.fits_hard, f.packs), ("inconclusive", False, True))
+        m.check_placement(14, 2, [(r, s, w) for r in (0, 1) for s, w in ((2, 4), (6, 3), (9, 3))])
+
+    def test_the_best_reserve_has_a_checked_placement_of_all_189_cells(self):
+        m = shipped_model()
+        for n_sites, n_rows in ((241, 12), (267, 11), (319, 10), (357, 10)):
+            placed = m.place(n_sites, n_rows)
+            self.assertEqual(len(placed), 189)
+            m.check_placement(n_sites, n_rows, placed)
+
+    def test_check_placement_refuses_illegal_assignments(self):
+        m = shipped_model()
+        placed = m.place(241, 12)
+        row, _, width = placed[0]
+        for bad in (placed[1:],                                 # a cell missing
+                    [(row, 0, width), *placed[1:]],             # over the endcap
+                    [(row, 241 - 3, width), *placed[1:]],       # past the row
+                    [(12, 2, width), *placed[1:]],              # no such row
+                    [placed[1], *placed[1:]]):                  # overlap
+            with self.assertRaises(ValueError):
+                m.check_placement(241, 12, bad)
+
+    def test_every_narrower_reserve_than_the_minima_is_proved_out(self):
+        m = shipped_model()
+        for n in (10, 11, 12):
+            for cap in (1.0, DEMONSTRATED):
+                self.assertEqual(m.inconclusive_below(m.min_width(n, cap), cap), [])
 
     def test_from_census_rejects_a_tap_pattern_it_cannot_reproduce(self):
         census = fit.parse_def(DEF.read_text())

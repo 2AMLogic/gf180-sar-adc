@@ -1187,9 +1187,10 @@ edge (x = 587.76) plus 1.5 clearance, 1.4 ring and 0.16 Pplus — and the block
 is **600.280 × 174.800 µm = 104,928.944 µm² with no SAR logic in it at all**,
 104.9 % of the row. The best geometrically feasible reserve (134.96 × 47.04
 µm, 12 rows, 21.36 µm notch-floor clearance) holds the as-built cells at
-87.21 % utilization and fills all 45 flip-flop slots its legal tap and endcap
-positions leave (the 128.56 × 47.04 µm reserve holds only 40), so it is a
-lower bound, not a placement; it sits below the generator's own
+87.21 % utilization: a checked assignment places all 189 cells between its
+legal tap and endcap positions, filling all 45 flip-flop slots (the 128.56 ×
+47.04 µm reserve holds only 40). That assignment ignores wiring, so it is not
+a routed placement; it sits below the generator's own
 `max(120, ring // 3)` reserve-width floor. Only the shipped 199.985 × 40 µm
 outline was routed (71.26 %), so routability is unverified for every other
 candidate.
