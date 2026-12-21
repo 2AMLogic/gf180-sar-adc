@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
-"""Issue #1347: the collator's verdict rule, partial resume and report identity."""
+"""Issue #1347: the collator's verdict rule, partial resume, report identity and submit receipts."""
 
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import importlib.util
 import io
 import json
 import math
+import os
 import shutil
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -71,7 +74,7 @@ class ResumeAndIdentityTests(unittest.TestCase):
     def report(self, name: str, **override):
         """A synthetic report and log for a slot that has a receipt."""
         sub = json.loads((self.data / "jobs" / f"{name}.submit.json").read_text())
-        body = json.loads((self.data / "bodies.json").read_text())[name]
+        body = sub.get("body_sha256") or json.loads((self.data / "bodies.json").read_text())[name]
         v = {"job_id": sub["job_id"], "pdk": f"open_pdks {self.mod.PDK_PIN}", **override}
         _, tone, proc, *_ = name.split("-")
         temp = int(name[len("w175-t125-ss-"):-len("c-2p97v")])
@@ -87,19 +90,28 @@ class ResumeAndIdentityTests(unittest.TestCase):
         out = self.work / "out" / name
         log = out / f"{proc}_novdd_{'n' if temp < 0 else ''}{abs(temp)}C" / "ngspice.log"
         log.parent.mkdir(parents=True)
+        rep["environment"].update(override.get("env", {}))
+        rep["environment"]["remote"].update(override.get("remote", {}))
         (out / "report.json").write_text(json.dumps(rep))
         k = self.mod.TONES[tone]
         log.write_text("".join(
             f"m_code_s{i:03d} = {round(512 + 480 * math.sin(2 * math.pi * k * i / 256))}\n"
             for i in range(256)))
 
-    def new_slot(self):
-        receipts = {p.name.removesuffix(".submit.json") for p in (self.data / "jobs").iterdir()}
-        published = {(p["leg"].replace("/", "-"), p["job_id"]) for p in self.points
-                     if p["status"] == "collected"}
-        ids = {job for _, job in published}
-        return next(n for n in sorted(receipts) if json.loads(
-            (self.data / "jobs" / f"{n}.submit.json").read_text())["job_id"] not in ids)
+    def new_slot(self, name: str = "w175-t125-tt-27c-2p97v"):
+        """Make `name` a submitted, uncollected slot, whatever the dataset holds."""
+        receipt = self.data / "jobs" / f"{name}.submit.json"
+        receipt.write_text(json.dumps({"job_id": "klt-sim-pending", "launched_at": "2026-01-01T00:00:00Z",
+                                       "request_sha256": "0" * 64}))
+        width, tone, *_ = name.split("-")
+        temp = int(name[len("w175-t125-tt-"):-len("c-2p97v")])
+        corner = self.mod.cid(name.split("-")[2], temp)
+        self.points = [
+            {k: p[k] for k in ("leg", "width", "scale", "tone", "corner_id", "n", "bin")} | {"status": "uncollected"}
+            if (p["leg"], p["corner_id"]) == (f"{width}/{tone}", corner) else p
+            for p in self.points]
+        (self.data / "points.json").write_text(json.dumps(self.points, indent=1) + "\n")
+        return name
 
     def test_resume_without_any_report_keeps_published_points(self):
         before = self.snapshot()
@@ -107,7 +119,8 @@ class ResumeAndIdentityTests(unittest.TestCase):
         self.assertEqual(before, self.snapshot())
 
     def test_resume_with_only_a_new_report_adds_one_point(self):
-        self.report(self.new_slot())
+        name = self.new_slot()
+        self.report(name)
         self.collate()
         after = self.read_points()
         old = [p for p in self.points if p["status"] == "collected"]
@@ -134,6 +147,92 @@ class ResumeAndIdentityTests(unittest.TestCase):
                 with self.assertRaises(self.mod.CollateError):
                     self.collate()
                 self.assertEqual(before, self.snapshot())
+
+    def test_attach_from_another_pdk_path_needs_klt_verification(self):
+        name = self.new_slot()
+        other = {"netlist_sha256": "1" * 64, "netlist_sha256_scope": "client-at-collection"}
+        for basis in ("worker", "receipt"):
+            with self.subTest(basis=basis):
+                shutil.rmtree(self.work, ignore_errors=True)
+                self.new_slot()
+                self.report(name, env=other, remote={"netlist_closure_verified_by": basis})
+                self.collate()
+                (row,) = [p for p in self.read_points() if p.get("job_id") == "klt-sim-pending"]
+                self.assertEqual(row["status"], "collected")
+                self.assertNotEqual(row["body_sha256"], other["netlist_sha256"])
+
+    def test_unverified_or_staged_body_mismatch_is_refused(self):
+        name = self.new_slot()
+        for env, remote in (
+                ({"netlist_sha256_scope": "client-at-collection"}, {}),
+                ({"netlist_sha256_scope": "staged"}, {"netlist_closure_verified_by": "worker"})):
+            with self.subTest(env=env, remote=remote):
+                shutil.rmtree(self.work, ignore_errors=True)
+                self.report(name, env={"netlist_sha256": "1" * 64, **env}, remote=remote)
+                before = self.snapshot()
+                with self.assertRaises(self.mod.CollateError):
+                    self.collate()
+                self.assertEqual(before, self.snapshot())
+
+
+STUB_KLT = """#!/usr/bin/env bash
+echo launch >> "$STUB_LOG"
+echo '{"status": "submitted", "job_id": "klt-sim-stub"}'
+"""
+
+
+class SubmitRecordTests(unittest.TestCase):
+    """submit.sh with a stub klt, in a throwaway tree."""
+
+    NAME = "w150-t125-ss-27c-2p97v"
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        data = self.root / "sim" / "adc-enob-fft" / "investigations" / DATA.name
+        self.jobs = data / "jobs"
+        self.jobs.mkdir(parents=True)
+        shutil.copy(DATA / "submit.sh", data / "submit.sh")
+        self.script = data / "submit.sh"
+        req = self.root / "sim" / ".work" / "issue-1347" / "req" / "w150-t125"
+        req.mkdir(parents=True)
+        (req / f"{self.NAME}.json").write_text("{}")
+        (req / f"{self.NAME}.spice").write_bytes(b"* body\n")
+        stub = self.root / "bin" / "klt"
+        stub.parent.mkdir()
+        stub.write_text(STUB_KLT)
+        stub.chmod(0o755)
+        self.log = self.root / "launches"
+        self.env = {**os.environ, "PATH": f"{stub.parent}{os.pathsep}{os.environ['PATH']}",
+                    "STUB_LOG": str(self.log)}
+        self.receipt = self.jobs / f"{self.NAME}.submit.json"
+
+    def submit(self):
+        return subprocess.run(["bash", str(self.script)], env=self.env, capture_output=True, text=True)
+
+    def assert_recorded_once(self):
+        d = json.loads(self.receipt.read_text())
+        self.assertEqual(d["job_id"], "klt-sim-stub")
+        self.assertEqual(d["body_sha256"], hashlib.sha256(b"* body\n").hexdigest())
+        self.assertEqual(self.log.read_text().count("launch"), 1)
+
+    def test_receipt_carries_the_body_digest(self):
+        for _ in range(2):
+            self.assertEqual(self.submit().returncode, 0)
+        self.assert_recorded_once()
+
+    def test_failed_record_is_reported_and_finished_without_a_second_launch(self):
+        self.receipt.mkdir()  # the rename onto it fails
+        first = self.submit()
+        self.assertNotEqual(first.returncode, 0)
+        self.assertNotIn(" OK ", first.stdout)
+        self.assertIn("failed: 1", first.stdout)
+        self.receipt.rmdir()
+        # A rebuilt body must not replace the digest of the one launched.
+        (self.root / "sim/.work/issue-1347/req/w150-t125" / f"{self.NAME}.spice").write_text("* other\n")
+        self.assertEqual(self.submit().returncode, 0)
+        self.assert_recorded_once()
 
 
 if __name__ == "__main__":

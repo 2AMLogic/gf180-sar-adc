@@ -9,13 +9,13 @@
 # Safe to re-run; a cached report of the receipt's job is kept, one from any
 # other job (the receipt was replaced) is moved aside and the new job attached.
 #
-# PDK_ROOT must be set exactly as it was at submit (the first job of this
-# record was submitted before it was exported -- attach it with PDK_ROOT
-# unset, see the record): the client re-derives the staged-netlist digest
-# from the include path it resolves now, and a different root is refused as
-# `batch_netlist_digest_mismatch`.
+# Export PDK_ROOT: klt then stages the PDK include as $PDK_ROOT/..., so a host
+# with the PDK somewhere else can attach, and inputs that really differ from
+# the submitted ones are refused as `batch_netlist_digest_mismatch`. (The first
+# job of this record was submitted before PDK_ROOT was exported -- attach it
+# with PDK_ROOT unset, on the same PDK path, see the record.)
 #
-#   export PDK_ROOT=<pdk root used at submit>
+#   export PDK_ROOT=<pdk root with gf180mcuD at the pinned open_pdks commit>
 #   bash sim/adc-enob-fft/investigations/20261221-issue-1347-data/collect.sh
 set -u
 WT="$(cd "$(dirname "$0")/../../../.." && pwd)"

@@ -51,8 +51,10 @@ def emit(sub, name, tb, plan, proc, temps, supply, timeout):
     (d / f"{name}.spice").write_text(body)
     # The committed copy of the exact request document. The body stays in the
     # git-ignored work tree: it embeds this host's PDK include path, so its
-    # sha256 is host-local (bodies.local.json). The committed bodies.json is the
-    # identity of the body each receipt submitted, and only submit.sh writes it.
+    # sha256 is host-local (bodies.local.json). The identity of a submitted body
+    # is on its receipt (`body_sha256`, written by submit.sh); the committed
+    # bodies.json holds it for the receipts written before that field and is
+    # not rewritten.
     committed = DATA / "requests" / sub
     committed.mkdir(parents=True, exist_ok=True)
     (committed / f"{name}.json").write_text(text)

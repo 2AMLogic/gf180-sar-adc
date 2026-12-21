@@ -2,10 +2,15 @@
 # Issue #1347: submit the 36 requests to the batch fleet, one job per corner.
 #
 # Each `klt sim --submit-only` prints its receipt (job_id, request_sha256,
-# job_ceiling) on stdout; it is kept verbatim as jobs/<name>.submit.json. A
+# job_ceiling) on stdout. jobs/<name>.submit.json is that receipt plus
+# `body_sha256`, the digest of the body it submitted, written in one rename. A
 # request that already has a receipt with a job_id is skipped, so the script is
 # safe to re-run for the ones a transient AWS/IMDS failure or a capacity
 # refusal left behind (every attempt carries --wait-for-capacity 600).
+#
+# klt's output and the body digest stay in sim/.work/issue-1347/pending/ until
+# the receipt is written. If that write fails, the script exits non-zero and a
+# re-run finishes the record from there without launching a second job.
 #
 # Run from the repo root after setup_variants.py and build_requests.py:
 #   export PDK_ROOT=<pdk root with gf180mcuD at the pinned open_pdks commit>
@@ -17,45 +22,62 @@ set -u
 WT="$(cd "$(dirname "$0")/../../../.." && pwd)"
 REQ="$WT/sim/.work/issue-1347/req"
 JOBS="$WT/sim/adc-enob-fft/investigations/20261221-issue-1347-data/jobs"
-mkdir -p "$JOBS"
+PEND="$WT/sim/.work/issue-1347/pending"
+mkdir -p "$JOBS" "$PEND"
 failed="$WT/sim/.work/issue-1347/submit-failed-$$.txt"
 : > "$failed"
 
 has_job() { python3 -c "import json,sys; d=json.load(open(sys.argv[1])); sys.exit(0 if d.get('job_id') else 1)" "$1" 2>/dev/null; }
 want() { [ $# -eq 0 ] && return 0; local n; for n in "$@"; do [ "$n" = "$NAM" ] && return 0; done; return 1; }
 NAMES=("$@")
+# Receipt + submitted-body digest -> jobs/<name>.submit.json, atomically.
+record() {
+  python3 - "$PEND/$1.json" "$PEND/$1.body_sha256" "$JOBS/$1.submit.json" <<'PY' || return 1
+import json, os, pathlib, sys
+out, body, receipt = map(pathlib.Path, sys.argv[1:])
+d = json.loads(out.read_text())
+d["body_sha256"] = body.read_text().strip()
+tmp = receipt.with_name(receipt.name + ".tmp")
+tmp.write_text(json.dumps(d, indent=2) + "\n")
+os.replace(tmp, receipt)
+PY
+  rm -f "$PEND/$1.json" "$PEND/$1.body_sha256" "$PEND/$1.err"
+}
+finish() {
+  if record "$1"; then
+    echo "$(date -u +%H:%M:%SZ) OK $1 $(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['job_id'])" "$JOBS/$1.submit.json")"
+  else
+    echo "$(date -u +%H:%M:%SZ) FAIL $1: job launched but its receipt was not written; kept in $PEND/$1.json, re-run to record it"
+    echo "$1" >> "$failed"
+  fi
+}
 # Each attempt carries --wait-for-capacity 600, so one request can hold this
 # loop for a while; the retries here are for the fleet's short AWS/IMDS/S3
 # read failures, which a 15 s pause usually clears.
 for sub in w150-t125 w150-t115 w175-t125 w175-t115; do
   for j in "$REQ/$sub"/*.json; do
+    [ -e "$j" ] || continue
     N="$(basename "$j" .json)"
     NAM="$N"; want "${NAMES[@]}" || continue
     R="$JOBS/$N.submit.json"
     if [ -s "$R" ] && has_job "$R"; then echo "skip $N (already submitted)"; continue; fi
+    # Launched by an earlier run that could not write the receipt.
+    if has_job "$PEND/$N.json"; then finish "$N"; continue; fi
     ok=0
     for i in 1 2 3 4 5 6 7 8; do
-      klt sim "$j" --backend batch --submit-only --wait-for-capacity 600 --format json > /tmp/issue1347-submit-$$.json 2> /tmp/issue1347-submit-$$.err
+      # Before the launch, so a job never exists without its body's digest.
+      if ! python3 -c "import hashlib,pathlib,sys; print(hashlib.sha256(pathlib.Path(sys.argv[1]).read_bytes()).hexdigest())" \
+           "${j%.json}.spice" > "$PEND/$N.body_sha256"; then break; fi
+      klt sim "$j" --backend batch --submit-only --wait-for-capacity 600 --format json > "$PEND/$N.json" 2> "$PEND/$N.err"
       rc=$?
-      if [ $rc -eq 0 ] && has_job /tmp/issue1347-submit-$$.json; then
-        cp /tmp/issue1347-submit-$$.json "$R"
-        # Record the body this receipt submitted; existing receipts' entries
-        # are never rewritten.
-        python3 - "$WT/sim/adc-enob-fft/investigations/20261221-issue-1347-data/bodies.json" "$N" "${j%.json}.spice" <<'PY'
-import hashlib, json, pathlib, sys
-p, name, body = pathlib.Path(sys.argv[1]), sys.argv[2], pathlib.Path(sys.argv[3])
-d = json.loads(p.read_text())
-d[name] = hashlib.sha256(body.read_bytes()).hexdigest()
-p.write_text(json.dumps(d, indent=1, sort_keys=True) + "\n")
-PY
-        echo "$(date -u +%H:%M:%SZ) OK $N $(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['job_id'])" "$R")"
-        ok=1; break
-      fi
-      echo "$(date -u +%H:%M:%SZ) FAIL($rc) $N: $(grep -o '"message": "[^"]*"' /tmp/issue1347-submit-$$.json /tmp/issue1347-submit-$$.err 2>/dev/null | head -1 | cut -c1-240)"
-      sleep 15
+      # A job_id means a job exists, whatever the exit code: never relaunch it.
+      if has_job "$PEND/$N.json"; then finish "$N"; ok=1; break; fi
+      echo "$(date -u +%H:%M:%SZ) FAIL($rc) $N: $(grep -o '"message": "[^"]*"' "$PEND/$N.json" "$PEND/$N.err" 2>/dev/null | head -1 | cut -c1-240)"
+      sleep "${SUBMIT_RETRY_SLEEP_S:-15}"
     done
     [ $ok -eq 0 ] && echo "$N" >> "$failed"
   done
 done
 echo "receipts: $(ls "$JOBS"/*.submit.json 2>/dev/null | wc -l)  failed: $(wc -l < "$failed")"
 cat "$failed"
+[ ! -s "$failed" ]

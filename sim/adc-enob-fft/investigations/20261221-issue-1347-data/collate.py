@@ -9,7 +9,11 @@ matches the receipt, and is otherwise written as `uncollected`; the script
 stops before writing anything if a published point would be lost, so it is safe
 to re-run from a fresh checkout or while the fleet is still draining. A report
 is accepted only if its remote job id is the receipt's and its executed PDK
-stamp is the sim/toolchain.json pin. SFDR is sim/adc-enob-fft/testbench/
+stamp is the sim/toolchain.json pin. The submitted body is the one recorded on
+the receipt (`body_sha256`; bodies.json for the receipts written before that
+field). A report collected on a host whose PDK path differs carries that host's
+body digest; it is accepted only when klt marked the staged inputs verified
+against the worker or the submit receipt. SFDR is sim/adc-enob-fft/testbench/
 analyze_fft.py's analyze() at N = 256 and the leg's bin; composed ENOB uses the
 same noise terms as compose_enob_by_corner.py (same-corner comparator noise
 record + same-temperature kT/C at C_side 8.827 pF), as in #935 and #943.
@@ -96,10 +100,30 @@ def check_report(name: str, rep: dict, sub: dict, body_sha: str) -> None:
             ("executed PDK stamp", pdk_stamp, f"open_pdks {PDK_PIN}"),
             ("PDK stamp comparison", stamp_cmp.get("status"), "match"),
             ("client model library", env.get("models_lib_sha256"), MODEL_LIB_SHA),
-            ("runner model library", rem.get("runner_models_lib_sha256"), MODEL_LIB_SHA),
-            ("submitted body", env.get("netlist_sha256"), body_sha)):
+            ("runner model library", rem.get("runner_models_lib_sha256"), MODEL_LIB_SHA)):
         if got != want:
             raise CollateError(f"{name}: {what} is {got!r}, expected {want!r}")
+    check_body(name, env, body_sha)
+
+
+def check_body(name: str, env: dict, body_sha: str) -> None:
+    """The job ran the submitted inputs.
+
+    `environment.netlist_sha256` is the digest of the body on the collecting
+    host, which embeds its PDK include path. klt's `--attach` compares what it
+    would stage (PDK paths rewritten to $PDK_ROOT) with what the runner hashed,
+    refuses a difference (`batch_netlist_digest_mismatch`) and otherwise records
+    who verified it. So a different local digest is fine on a collection that
+    carries that record, and nowhere else.
+    """
+    if env.get("netlist_sha256") == body_sha:
+        return
+    scope = env.get("netlist_sha256_scope")
+    basis = env["remote"].get("netlist_closure_verified_by")
+    if scope == "client-at-collection" and basis in ("worker", "receipt"):
+        return
+    raise CollateError(f"{name}: submitted body is {body_sha!r}, the report has "
+                       f"{env.get('netlist_sha256')!r} (scope {scope!r}, verified by {basis!r})")
 
 
 def pdk_stamp_comparison(env: dict) -> dict:
@@ -121,13 +145,14 @@ def read_point(name: str, bodies: dict, decks: dict, prior: dict | None) -> dict
     sub = json.loads(receipt.read_text())
     m = re.match(r"^(w\d+)-(t\d+)-(ss|tt|ff)-(-?\d+)c-2p97v$", name)
     assert m, name
+    body_sha = sub.get("body_sha256") or bodies[name]
     wleg, tleg, proc, temp = m.group(1), m.group(2), m.group(3), int(m.group(4))
     corner = cid(proc, temp)
     base = {"leg": f"{wleg}/{tleg}", "width": wleg, "scale": WIDTHS[wleg], "tone": tleg,
             "corner_id": corner, "n": N, "bin": TONES[tleg],
             "job_id": sub["job_id"], "launched_at": sub["launched_at"],
             "request_sha256": sub["request_sha256"],
-            "body_sha256": bodies[name],
+            "body_sha256": body_sha,
             "netlist_sha256": decks[f"{wleg}/{tleg}"]["deck_sha256"]}
     if prior:
         changed = [k for k in ("job_id", "launched_at", "request_sha256", "body_sha256", "netlist_sha256")
@@ -137,7 +162,7 @@ def read_point(name: str, bodies: dict, decks: dict, prior: dict | None) -> dict
     if not rep_path.exists():
         return prior if prior else {**base, "status": "uncollected"}
     rep = json.loads(rep_path.read_text())
-    check_report(name, rep, sub, bodies[name])
+    check_report(name, rep, sub, body_sha)
     env = rep["environment"]
     rem = env["remote"]
     stamp_cmp = pdk_stamp_comparison(env)
