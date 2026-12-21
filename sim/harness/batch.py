@@ -68,6 +68,13 @@ Fidelity rules (the record must not get weaker)
 * **No local fallback.** :func:`resolve_backend` sends any multi-point grid to
   ``klt sim`` when ``KLT_SIM_BACKEND`` names an off-host backend. A failed
   submit is an error, never a quiet retry on this host's cores.
+* **The klt client stamps the PDK the harness selected.** klt compares the
+  worker's PDK stamp with a client stamp it takes from
+  ``$PDK_ROOT/<variant>/SOURCES`` (batch refuses a host path in
+  ``models.pdk_root``, so the request cannot carry one), and its own search
+  order is not the harness's. Every ``klt sim`` child is therefore started
+  with the harness's install root in ``PDK_ROOT`` (:func:`klt_child_env`),
+  overriding whatever the host inherited; the request itself stays portable.
 """
 
 from __future__ import annotations
@@ -894,11 +901,44 @@ def klt_available(klt_cmd: str = KLT) -> list[str]:
     return argv
 
 
+#: The variable klt reads for the install root it stamps ``models.pdk`` from.
+PDK_ROOT_VAR = "PDK_ROOT"
+
+
+def klt_child_env(pdk_root: Path | None, environ=None) -> dict[str, str] | None:
+    """The environment a ``klt sim`` child is started with, or ``None`` to
+    inherit the parent's unchanged.
+
+    ``pdk_root`` is the install root the harness selected -- the parent of the
+    variant directory -- and is overlaid on the inherited environment as
+    ``PDK_ROOT``. klt takes the client PDK stamp it compares with the worker's
+    from ``$PDK_ROOT/<variant>/SOURCES``, and hashes ``models.lib`` from that
+    install (issue #1343). The overlay is a copy: a conflicting inherited
+    ``PDK_ROOT`` is replaced for this child alone, every other variable reaches
+    it as it was, and the parent's environment is not touched.
+
+    The root is made absolute but its symlinks are not followed. klt decides
+    whether a second install was passed over by comparing ``$PDK_ROOT`` with
+    its own search roots as spelled, so the symlink-resolved form of a store
+    install -- what :meth:`harness.pdk.Pdk.capture_installer` binds the
+    harness's reads to -- would be counted as a second, conflicting install on
+    every run.
+    """
+    if pdk_root is None:
+        return None
+    environ = os.environ if environ is None else environ
+    env = dict(environ)
+    env[PDK_ROOT_VAR] = os.path.abspath(os.fspath(pdk_root))
+    return env
+
+
 def _run_klt_sim(
-    request_path: Path, outdir: Path, requested_backend: str, klt_cmd: str
+    request_path: Path, outdir: Path, requested_backend: str, klt_cmd: str,
+    pdk_root: Path | None = None,
 ) -> tuple[subprocess.CompletedProcess[str], object]:
     """One ``klt sim`` on a single request, refusing an implicit backend: the
-    process and its stdout's JSON payload, or ``None`` when it is not JSON."""
+    process and its stdout's JSON payload, or ``None`` when it is not JSON.
+    The child's environment is :func:`klt_child_env` of ``pdk_root``."""
     if requested_backend not in OFFHOST_BACKENDS:
         raise BatchError(
             f"refusing to call `klt sim` without an explicit off-host backend "
@@ -910,7 +950,9 @@ def _run_klt_sim(
         "--wait-for-capacity", str(CAPACITY_WAIT_S),
         *klt_backend_flag(requested_backend),
     ]
-    proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    proc = subprocess.run(
+        cmd, capture_output=True, text=True, check=False, env=klt_child_env(pdk_root)
+    )
     try:
         payload = json.loads(proc.stdout) if proc.stdout.strip() else None
     except json.JSONDecodeError:
@@ -919,7 +961,8 @@ def _run_klt_sim(
 
 
 def submit(
-    request_path: Path, outdir: Path, requested_backend: str, klt_cmd: str = KLT
+    request_path: Path, outdir: Path, requested_backend: str, klt_cmd: str = KLT,
+    pdk_root: Path | None = None,
 ) -> tuple[dict, str]:
     """Run ``klt sim`` on the request; return ``(report, stderr)``.
 
@@ -928,9 +971,10 @@ def submit(
     full per-corner report that is read point by point. Anything that yields no
     report -- a rejected request (exit 1), a submit that failed -- raises
     :class:`BatchError` with klt's own message. There is deliberately no
-    fallback to a local run here.
+    fallback to a local run here. ``pdk_root`` is the install root the harness
+    selected; the child gets it in ``PDK_ROOT`` (:func:`klt_child_env`).
     """
-    proc, report = _run_klt_sim(request_path, outdir, requested_backend, klt_cmd)
+    proc, report = _run_klt_sim(request_path, outdir, requested_backend, klt_cmd, pdk_root)
     if not isinstance(report, dict) or "corners" not in report:
         message = (proc.stderr or proc.stdout or "").strip()
         raise BatchError(
@@ -958,6 +1002,7 @@ def submit_set(
     klt_cmd: str = KLT,
     max_in_flight: int | None = None,
     capacity_retries: int | None = None,
+    pdk_root: Path | None = None,
 ) -> tuple[list[SupplyOutcome], dict | None]:
     """Submit the per-supply request set; return one outcome per member, in order.
 
@@ -971,6 +1016,10 @@ def submit_set(
     ``ok``. Only when *no* member produced a report, or the set itself could
     not start, is :class:`BatchError` raised. The second value is the
     ``--batch-set`` aggregate envelope (``None`` for ``remote``).
+
+    Every process started here -- the one ``--batch-set`` launch, or one
+    ``klt sim`` per member on ``remote`` -- gets ``pdk_root`` in ``PDK_ROOT``
+    (:func:`klt_child_env`); the requests themselves never carry it.
     """
     if requested_backend not in OFFHOST_BACKENDS:
         raise BatchError(
@@ -983,7 +1032,8 @@ def submit_set(
     if requested_backend == "remote":
         for member, path in zip(members, paths):
             try:
-                report, _ = submit(path, outdir / member.stem, "remote", klt_cmd=klt_cmd)
+                report, _ = submit(path, outdir / member.stem, "remote", klt_cmd=klt_cmd,
+                                   pdk_root=pdk_root)
                 outcomes.append(SupplyOutcome(member.supply_v, path.name, report=report))
             except BatchError as exc:
                 outcomes.append(SupplyOutcome(member.supply_v, path.name, error=str(exc)))
@@ -997,7 +1047,9 @@ def submit_set(
             cmd += ["--max-in-flight", str(max_in_flight)]
         if capacity_retries:
             cmd += ["--capacity-retries", str(capacity_retries)]
-        proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+        proc = subprocess.run(
+            cmd, capture_output=True, text=True, check=False, env=klt_child_env(pdk_root)
+        )
         try:
             envelope = json.loads(proc.stdout) if proc.stdout.strip() else None
         except json.JSONDecodeError:
@@ -1716,7 +1768,8 @@ def write_deck_request(build: DeckRequest, directory: Path) -> Path:
 
 
 def submit_decks(
-    request_path: Path, outdir: Path, requested_backend: str, klt_cmd: str = KLT
+    request_path: Path, outdir: Path, requested_backend: str, klt_cmd: str = KLT,
+    pdk_root: Path | None = None,
 ) -> dict:
     """Run ``klt sim`` on a deck-list request; return its report.
 
@@ -1724,9 +1777,12 @@ def submit_decks(
     unit errored or timed out, and the report still describes every unit.
     Anything that is not a deck report -- a rejected request, a submit that
     failed -- raises :class:`BatchError` with klt's own message. No local
-    fallback.
+    fallback. The staged model files are the harness's install's, and
+    ``pdk_root`` -- that install's root -- is what the child gets in
+    ``PDK_ROOT`` (:func:`klt_child_env`), so klt's client stamp describes the
+    same tree.
     """
-    proc, report = _run_klt_sim(request_path, outdir, requested_backend, klt_cmd)
+    proc, report = _run_klt_sim(request_path, outdir, requested_backend, klt_cmd, pdk_root)
     if not isinstance(report, dict) or report.get("mode") != "decks" or "units" not in report:
         message = (proc.stderr or proc.stdout or "").strip()
         raise BatchError(

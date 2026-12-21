@@ -14,6 +14,7 @@ import contextlib
 import hashlib
 import io
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -764,6 +765,20 @@ class RequestShapeTests(unittest.TestCase):
         self.assertEqual(a.request["options"]["save_mode"], "netlist")
         self.assertEqual(a.request["batch"], {"runner_version_check": "warn"})
 
+    def test_the_requests_name_the_variant_only_never_an_install_root(self):
+        """Issue #1343: the install the harness selected reaches klt through
+        the child's ``PDK_ROOT``; the request stays portable and names the
+        variant alone, because batch forwards ``models.pdk_root`` to a runner
+        where this host's path does not exist."""
+        for member in self._set():
+            with self.subTest(supply=member.supply_v):
+                text = batch.request_text(member.request)
+                self.assertEqual(member.request["models"],
+                                 {"pdk": self.pdk.variant, "lib": batch.MODEL_LIB_REL})
+                self.assertNotIn("pdk_root", text)
+                for host_path in (str(self.pdk.path.parent), str(self.pdk.path)):
+                    self.assertNotIn(host_path, text)
+
     def test_per_point_timeout_is_the_timeout_flag(self):
         self.assertEqual(self._request(timeout_s=3000)["options"]["timeout_s"], 3000)
 
@@ -922,6 +937,29 @@ class ThreeSupplyMatchingTests(unittest.TestCase):
                          [("ss", self.supplies[0], "error")])
 
 
+#: An inherited ``PDK_ROOT`` naming some other install -- what a dispatch host
+#: may carry -- plus one unrelated variable that must reach the child as is.
+CONFLICTING_PDK_ROOT = "/stale/another-install"
+INHERITED_VAR = "HARNESS_TEST_INHERITED"
+
+
+def conflicting_pdk_root(test):
+    """Give ``test`` the inherited environment above for its duration."""
+    patch = mock.patch.dict(os.environ, {"PDK_ROOT": CONFLICTING_PDK_ROOT, INHERITED_VAR: "kept"})
+    patch.start()
+    test.addCleanup(patch.stop)
+
+
+def assert_child_env(test, env, root):
+    """``env`` is the inherited environment with ``PDK_ROOT`` alone replaced by
+    ``root``, as a copy; the parent's ``PDK_ROOT`` still names the other install."""
+    inherited = {k: v for k, v in os.environ.items() if k != "PDK_ROOT"}
+    test.assertEqual(env, {**inherited, "PDK_ROOT": str(root)})
+    test.assertIsNot(env, os.environ)
+    test.assertEqual(env[INHERITED_VAR], "kept")
+    test.assertEqual(os.environ["PDK_ROOT"], CONFLICTING_PDK_ROOT)
+
+
 class SubmitSetTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -942,12 +980,13 @@ class SubmitSetTests(unittest.TestCase):
     def _envelope(self, entries):
         return json.dumps({"schema_version": 1, "status": "error", "requests": entries})
 
-    def _run(self, stdout, returncode=0, backend="batch"):
+    def _run(self, stdout, returncode=0, backend="batch", **kw):
         proc = mock.Mock(stdout=stdout, stderr="", returncode=returncode)
         with mock.patch.object(batch, "klt_available", return_value=["klt"]), \
                 mock.patch.object(batch.subprocess, "run", return_value=proc) as run, \
                 mock.patch.object(runner, "run_grid", side_effect=AssertionError("local")):
-            got = batch.submit_set(self.members, self.root, self.root / "out", backend)
+            got = batch.submit_set(self.members, self.root, self.root / "out", backend, **kw)
+        self.launch = run
         return got, run.call_args.args[0]
 
     def test_one_batch_set_invocation_carries_every_supply_request(self):
@@ -1031,6 +1070,44 @@ class SubmitSetTests(unittest.TestCase):
     def test_set_refuses_an_implicit_backend(self):
         with self.assertRaises(batch.BatchError):
             batch.submit_set(self.members, self.root, self.root / "out", "")
+
+    def test_the_set_is_launched_with_the_selected_install_root_in_pdk_root(self):
+        """Issue #1343: klt stamps the client PDK from ``$PDK_ROOT``, so the
+        launch carries the root the harness selected -- not the inherited one."""
+        conflicting_pdk_root(self)
+        entries = [{"index": i, "status": "pass", "report": self._write_report(m.stem),
+                    "error": None} for i, m in enumerate(self.members)]
+        _, cmd = self._run(self._envelope(entries), pdk_root=self.root / "pdk")
+        self.assertNotIn("--pdk-root", cmd)  # the root rides in the environment, never the argv
+        assert_child_env(self, self.launch.call_args.kwargs.get("env"), self.root / "pdk")
+
+    def test_without_a_selected_root_the_set_inherits_the_environment_as_is(self):
+        entries = [{"index": i, "status": "pass", "report": self._write_report(m.stem),
+                    "error": None} for i, m in enumerate(self.members)]
+        self._run(self._envelope(entries))
+        self.assertIsNone(self.launch.call_args.kwargs.get("env"))
+
+    def test_the_remote_backend_launches_each_request_with_the_selected_install_root(self):
+        """The ``remote`` backend goes through ``submit`` per member rather
+        than the ``--batch-set`` launch; its children get the same overlay."""
+        conflicting_pdk_root(self)
+        proc = mock.Mock(stdout=json.dumps({"status": "pass", "corners": []}), stderr="",
+                         returncode=0)
+        with mock.patch.object(batch, "klt_available", return_value=["klt"]), \
+                mock.patch.object(batch.subprocess, "run", return_value=proc) as run, \
+                mock.patch.object(runner, "run_grid", side_effect=AssertionError("local")):
+            outs, envelope = batch.submit_set(self.members, self.root, self.root / "out", "remote",
+                                              pdk_root=self.root / "pdk")
+        self.assertIsNone(envelope)
+        self.assertTrue(all(o.report is not None and o.error is None for o in outs))
+        self.assertEqual(run.call_count, len(self.members))
+        for call, member in zip(run.call_args_list, self.members):
+            cmd = call.args[0]
+            self.assertEqual(cmd[:3], ["klt", "sim", str(self.root / member.request_name)])
+            self.assertEqual(cmd[cmd.index("--backend") + 1], "remote")
+            self.assertEqual(cmd[cmd.index("--wait-for-capacity") + 1], str(batch.CAPACITY_WAIT_S))
+            self.assertNotIn("--pdk-root", cmd)
+            assert_child_env(self, call.kwargs.get("env"), self.root / "pdk")
 
 
 #: A manifest the corner engine cannot express (a seeded control-script
@@ -1253,6 +1330,29 @@ class DeckTransportTests(unittest.TestCase):
             "--wait-for-capacity", str(batch.CAPACITY_WAIT_S), "--backend", "batch",
         ])
         self.assertEqual(json.loads(path.read_text())["batch"], {"max_units_per_job": 5})
+
+    def test_the_deck_launch_gets_the_selected_install_root_in_pdk_root(self):
+        """Issue #1343: deck transport's ``klt sim`` child is told the install
+        the harness staged its model files from, the same way as the set."""
+        conflicting_pdk_root(self)
+        path = batch.write_deck_request(self._build(), self.work / "klt-decks")
+        report = deck_report([deck_unit(self.root / "out", "x", "d", "m_n = 3\n")])
+        proc = mock.Mock(stdout=json.dumps(report), stderr="", returncode=0)
+        with mock.patch.object(batch, "klt_available", return_value=["klt"]), \
+                mock.patch.object(batch.subprocess, "run", return_value=proc) as run:
+            batch.submit_decks(path, self.root / "out", "batch", pdk_root=self.pdk.path.parent)
+        cmd = run.call_args.args[0]
+        self.assertNotIn("--pdk-root", cmd)
+        self.assertEqual(cmd[cmd.index("--backend") + 1], "batch")
+        self.assertEqual(cmd[cmd.index("--wait-for-capacity") + 1], str(batch.CAPACITY_WAIT_S))
+        assert_child_env(self, run.call_args.kwargs.get("env"), self.pdk.path.parent)
+
+    def test_the_deck_request_names_the_variant_only_never_an_install_root(self):
+        text = batch.request_text(self._build().request)
+        self.assertEqual(json.loads(text)["models"], {"pdk": self.pdk.variant})
+        self.assertNotIn("pdk_root", text)
+        for host_path in (str(self.pdk.path.parent), str(self.pdk.path)):
+            self.assertNotIn(host_path, text)
 
     def test_submit_decks_refuses_an_implicit_backend_and_a_corner_report(self):
         path = batch.write_deck_request(self._build(), self.work / "klt-decks")
@@ -2585,6 +2685,42 @@ class SubmitTests(unittest.TestCase):
                 batch.klt_available("klt")
 
 
+class KltChildEnvTests(unittest.TestCase):
+    """Issue #1343: the environment a ``klt sim`` child is started with."""
+
+    INHERITED = {"PATH": "/usr/bin", "KLT_SIM_BACKEND": "batch",
+                 "PDK_ROOT": "/stale/another-install"}
+
+    def test_the_selected_root_replaces_a_conflicting_inherited_one_and_nothing_else(self):
+        env = batch.klt_child_env(Path("/selected/install"), self.INHERITED)
+        self.assertEqual(env, {**self.INHERITED, "PDK_ROOT": "/selected/install"})
+        self.assertIsNot(env, self.INHERITED)
+        self.assertEqual(self.INHERITED["PDK_ROOT"], "/stale/another-install")
+
+    def test_the_parent_environment_is_the_one_inherited(self):
+        conflicting_pdk_root(self)
+        env = batch.klt_child_env(Path("/selected/install"))
+        assert_child_env(self, env, "/selected/install")
+
+    def test_without_a_selected_root_the_environment_is_inherited_as_is(self):
+        self.assertIsNone(batch.klt_child_env(None, self.INHERITED))
+
+    def test_the_root_is_made_absolute_without_following_symlinks(self):
+        """The root is handed over the way the harness found it. klt decides
+        whether a second install was passed over by comparing ``$PDK_ROOT``
+        with its own search roots as spelled, so a store reached through a
+        symlink must not arrive as the symlink's target: klt would then count
+        the one install twice and report the choice as ambiguous."""
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        make_pdk(root / "store" / "gf180mcuD")
+        (root / "linked").symlink_to(root / "store")
+        self.assertEqual(batch.klt_child_env(root / "linked", {})["PDK_ROOT"], str(root / "linked"))
+        relative = batch.klt_child_env(Path("relative/root"), {})["PDK_ROOT"]
+        self.assertEqual(relative, os.path.join(os.getcwd(), "relative", "root"))
+
+
 class _MockedCliTestCase(unittest.TestCase):
     """Shared temp-dir, PDK, testbench, parser-args, and CLI patch setup."""
 
@@ -2640,7 +2776,7 @@ class CliBatchTests(_MockedCliTestCase):
         cli.runner.run_grid.assert_not_called()
 
     def test_dispatch_host_routes_the_grid_through_submit(self):
-        def fake_submit(members, request_dir, outdir, requested, klt_cmd="klt", max_in_flight=None, capacity_retries=0):
+        def fake_submit(members, request_dir, outdir, requested, klt_cmd="klt", max_in_flight=None, capacity_retries=0, pdk_root=None):
             self.assertEqual(requested, "batch")
             self.assertEqual(len(members), 1)
             request = json.loads((request_dir / members[0].request_name).read_text())
@@ -2663,7 +2799,7 @@ class CliBatchTests(_MockedCliTestCase):
         cli.runner.ngspice_version.assert_not_called()
 
     def test_fleet_toolchain_drift_blocks_the_record(self):
-        def old_fleet(members, request_dir, outdir, requested, klt_cmd="klt", max_in_flight=None, capacity_retries=0):
+        def old_fleet(members, request_dir, outdir, requested, klt_cmd="klt", max_in_flight=None, capacity_retries=0, pdk_root=None):
             return [batch.SupplyOutcome(3.3, members[0].request_name, report={
                 "status": "not_checked",
                 "corners": [klt_corner(p, 27, 3.3, measurements={"vout": 1.0},
@@ -2686,7 +2822,7 @@ class CliBatchTests(_MockedCliTestCase):
         """
         timeout = {"severity": "error", "code": "timeout", "message": "exceeded"}
 
-        def timed_out_fleet(members, request_dir, outdir, requested, klt_cmd="klt", max_in_flight=None, capacity_retries=0):
+        def timed_out_fleet(members, request_dir, outdir, requested, klt_cmd="klt", max_in_flight=None, capacity_retries=0, pdk_root=None):
             return [batch.SupplyOutcome(3.3, members[0].request_name, report={
                 "status": "not_checked",
                 "corners": [
@@ -2763,7 +2899,7 @@ class CliDeckTests(_MockedCliTestCase):
 
     def _fleet(self, versions=("46", "46")):
         """A submit_decks stand-in: collect each deck the way klt does."""
-        def submit(request_path, outdir, requested, klt_cmd="klt"):
+        def submit(request_path, outdir, requested, klt_cmd="klt", pdk_root=None):
             self.assertEqual(requested, "batch")
             request = json.loads(request_path.read_text())
             self.assertNotIn("corners", request)
@@ -2898,7 +3034,7 @@ class CliDeckTests(_MockedCliTestCase):
         """The agreement check on an incomplete run: the stream-less unit is
         an ``error`` point, and the summary counts that same unit -- and only
         that one -- as transcript-less, from the one attestation."""
-        def fleet(request_path, outdir, requested, klt_cmd="klt"):
+        def fleet(request_path, outdir, requested, klt_cmd="klt", pdk_root=None):
             collected = self._fleet()(request_path, outdir, requested, klt_cmd)
             (outdir / "tt_27c_3.30v" / "stdout.bin").unlink()
             return collected
@@ -2915,7 +3051,7 @@ class CliDeckTests(_MockedCliTestCase):
         """The same agreement for a worker record that names another deck:
         the deck hash klt reported still matches, so the point is lost on the
         worker's evidence alone and the summary says exactly that."""
-        def fleet(request_path, outdir, requested, klt_cmd="klt"):
+        def fleet(request_path, outdir, requested, klt_cmd="klt", pdk_root=None):
             collected = self._fleet()(request_path, outdir, requested, klt_cmd)
             path = outdir / "ss_27c_3.30v" / "unit.json"
             key = json.loads(path.read_text())
@@ -2964,7 +3100,7 @@ class CliDeckTests(_MockedCliTestCase):
                 switch_install()
             return build_decks(*args, **kwargs)
 
-        def submit(request_path, outdir, requested, klt_cmd="klt"):
+        def submit(request_path, outdir, requested, klt_cmd="klt", pdk_root=None):
             inputs = json.loads(request_path.read_text())["decks"][0]["inputs"]
             model = next(i["name"] for i in inputs if i["name"].endswith("sm141064.ngspice"))
             self.assertEqual((request_path.parent / model).read_bytes(), b"* bundle a\n")
@@ -2994,12 +3130,174 @@ class CliDeckTests(_MockedCliTestCase):
     def test_the_split_knobs_ride_in_the_requests_batch_block(self):
         seen = {}
 
-        def submit(request_path, outdir, requested, klt_cmd="klt"):
+        def submit(request_path, outdir, requested, klt_cmd="klt", pdk_root=None):
             seen["batch"] = json.loads(request_path.read_text()).get("batch")
             return deck_report([], engine_version="46")
 
         self._run(["--max-units-per-job", "5", "--max-concurrent-jobs", "2"], submit)
         self.assertEqual(seen["batch"], {"max_units_per_job": 5, "max_concurrent_jobs": 2})
+
+
+class CliPdkRootTests(_MockedCliTestCase):
+    """Issue #1343, end to end through ``cli.run`` with only the process
+    launch stubbed.
+
+    klt reads ``$PDK_ROOT`` for the client PDK stamp it compares with the
+    worker's, and its own search order is not the harness's. Every ``klt sim``
+    child the harness starts -- the ``--batch-set`` launch of the corner path,
+    the single ``klt sim`` of deck transport, and each per-request launch of
+    the ``remote`` backend -- is therefore started with the install root the
+    harness selected, whatever ``PDK_ROOT`` the host inherited.
+    """
+
+    MANIFEST = {"analyses": ["op"], "measure": {"vout": "v(out)"},
+                "temperatures_c": [27], "supply_tolerance": 0.0, "corners": ["tt", "ss"]}
+    THREE_SUPPLIES = {**MANIFEST, "supply_tolerance": 0.1}
+    DECKS = {**DECK_MANIFEST, "temperatures_c": [27], "supply_tolerance": 0.0,
+             "corners": ["tt", "ss"]}
+
+    def setUp(self):
+        super().setUp()
+        conflicting_pdk_root(self)
+        self.launches = []
+        self.selected_root = self.pdk.path.parent
+
+    def _launch(self, answer):
+        """Stub ``subprocess.run``: a ``klt`` invocation is recorded with the
+        environment it was given and answered by ``answer(cmd)``; anything
+        else (git, for the record's provenance) runs for real."""
+        real_run = subprocess.run
+
+        def run(cmd, *args, **kwargs):
+            if not str(cmd[0]).endswith("klt"):
+                return real_run(cmd, *args, **kwargs)
+            self.launches.append((list(cmd), kwargs.get("env")))
+            return answer(cmd)
+
+        patch = mock.patch.object(batch.subprocess, "run", side_effect=run)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def _corner_report(self, supply):
+        return {
+            "status": "not_checked",
+            "corners": [klt_corner(p, 27, supply, measurements={"vout": 1.0},
+                                   artifacts=make_artifacts(self.root, f"{p}-{supply:g}"))
+                        for p in ("tt", "ss")],
+            "environment": {"engine_version": "46", "remote": {
+                "provider": "aws-batch-fleet", "job_id": "j", "runner_compatibility": "match"}},
+            "provenance": {"klt_version": "0.6.0",
+                           "pdk": {"name": "gf180mcuD", "version": f"open_pdks {PINNED_PDK}"}},
+        }
+
+    @staticmethod
+    def _supply_of(request_path):
+        """The ``vdd_val`` a corner request's body binds: the supply it sweeps."""
+        request = json.loads(Path(request_path).read_text())
+        body = (Path(request_path).parent / request["netlist"]).read_text()
+        return float(next(line.split("=", 1)[1] for line in body.splitlines()
+                          if line.startswith(".param vdd_val=")))
+
+    def _proc(self, payload):
+        return mock.Mock(stdout=json.dumps(payload), stderr="", returncode=0)
+
+    def _batch_set(self, cmd):
+        """Answer ``klt sim --batch-set`` the way klt does: one report file per
+        request under ``--outdir``, and the envelope that lists them."""
+        outdir = Path(cmd[cmd.index("--outdir") + 1])
+        entries = []
+        for index, request in enumerate(cmd[3:cmd.index("--outdir")]):
+            path = outdir / Path(request).stem / "report.json"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(self._corner_report(self._supply_of(request))))
+            entries.append({"index": index, "status": "pass", "report": str(path), "error": None})
+        return self._proc({"schema_version": 1, "status": "pass", "requests": entries})
+
+    def _deck_sim(self, cmd):
+        """Answer deck transport's ``klt sim``: collect each deck the way klt does."""
+        request_path = Path(cmd[2])
+        outdir = Path(cmd[cmd.index("--outdir") + 1])
+        request = json.loads(request_path.read_text())
+        build = batch.DeckRequest(
+            request, {d["id"]: (request_path.parent / d["deck"]).read_text() for d in request["decks"]},
+            {i["name"]: request_path.parent / i["name"] for i in request["decks"][0]["inputs"]},
+            "0" * 64,
+        )
+        units = [
+            deck_unit(outdir, d["id"], build.decks[d["id"]], "m_n = 3\nm_vout_mv = 1.5\n",
+                      inputs={name: batch._sha256_raw(path.read_bytes())
+                              for name, path in build.staged.items()})
+            for d in request["decks"]
+        ]
+        return self._proc(deck_report(units, remote=dict(FLEET_JOB)))
+
+    def _run(self, extra, answer):
+        self._start_cli_patches()
+        self._launch(answer)
+        code = cli.run(self._args(extra))
+        self.assertEqual(code, cli.EXIT_OK)
+        cli.runner.run_grid.assert_not_called()
+        return [cmd for cmd, _ in self.launches]
+
+    def _assert_launches(self, backend):
+        """Every launch: ``backend``, the capacity wait, no ``--pdk-root``, the
+        selected root in ``PDK_ROOT``, and nothing else changed -- in the child
+        or, afterwards, in the parent."""
+        self.assertTrue(self.launches)
+        for cmd, env in self.launches:
+            self.assertEqual(cmd[1], "sim")
+            self.assertEqual(cmd[cmd.index("--backend") + 1] if "--backend" in cmd else "batch",
+                             backend)
+            self.assertEqual(cmd[cmd.index("--wait-for-capacity") + 1], str(batch.CAPACITY_WAIT_S))
+            self.assertNotIn("--pdk-root", cmd)
+            assert_child_env(self, env, self.selected_root)
+
+    def _assert_requests_portable(self):
+        """Every request the run laid down names the variant, never the install."""
+        requests = [path for klt_dir in (self.root / "work").rglob("klt")
+                    for path in klt_dir.glob("vdd*.json") if ".report." not in path.name]
+        requests += list((self.root / "work").rglob("klt-decks/decks.json"))
+        self.assertTrue(requests)
+        for path in requests:
+            text = path.read_text()
+            self.assertNotIn("pdk_root", text, path.name)
+            for host_path in (str(self.selected_root), str(self.selected_root / self.pdk.variant)):
+                self.assertNotIn(host_path, text, path.name)
+            self.assertEqual(json.loads(text)["models"]["pdk"], self.pdk.variant)
+
+    def test_the_batch_set_launch_carries_the_selected_install_root(self):
+        [cmd] = self._run(["--backend", "batch"], self._batch_set)
+        self.assertEqual(cmd[:3], ["klt", "sim", "--batch-set"])
+        self.assertNotIn("--backend", cmd)  # --batch-set is always batch
+        self._assert_launches("batch")
+        self._assert_requests_portable()
+
+    def test_the_deck_transport_launch_carries_the_selected_install_root(self):
+        make_tb(self.root, self.DECKS)
+        [cmd] = self._run(["--backend", "batch"], self._deck_sim)
+        self.assertNotIn("--batch-set", cmd)
+        self._assert_launches("batch")
+        self._assert_requests_portable()
+
+    def test_the_remote_backend_launches_every_request_with_the_selected_install_root(self):
+        make_tb(self.root, self.THREE_SUPPLIES)
+        cmds = self._run(["--backend", "remote"],
+                         lambda cmd: self._proc(self._corner_report(self._supply_of(cmd[2]))))
+        self.assertEqual(len(cmds), 3)
+        self._assert_launches("remote")
+
+    def test_the_root_is_the_one_the_harness_found_not_the_symlinks_target(self):
+        """The harness binds its own reads to the symlink-resolved tree, but
+        klt de-duplicates ``$PDK_ROOT`` against its search roots as spelled:
+        the resolved path of a store install would be counted as a second one."""
+        store = make_pdk(self.root / "store" / "gf180mcuD")
+        link = self.root / "linked" / "gf180mcuD"
+        link.parent.mkdir()
+        link.symlink_to(store.path)
+        self.pdk = Pdk(path=link, variant="gf180mcuD", source="test")
+        self.selected_root = link.parent
+        self._run(["--backend", "batch"], self._batch_set)
+        self._assert_launches("batch")
 
 
 class SpotInterruptedMemberCliTests(_MockedCliTestCase):
@@ -3054,7 +3352,7 @@ class SpotInterruptedMemberCliTests(_MockedCliTestCase):
 
     def _run(self, reports_by_supply, extra=()):
         """Run the grid with one stubbed report per supply; capture the record."""
-        def fake_submit(members, request_dir, outdir, requested, klt_cmd="klt", max_in_flight=None, capacity_retries=0):
+        def fake_submit(members, request_dir, outdir, requested, klt_cmd="klt", max_in_flight=None, capacity_retries=0, pdk_root=None):
             self.assertEqual([m.supply_v for m in members], self.supplies)
             return [
                 batch.SupplyOutcome(m.supply_v, m.request_name,
