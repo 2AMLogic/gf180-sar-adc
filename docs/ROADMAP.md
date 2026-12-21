@@ -1,27 +1,37 @@
 # Roadmap
 
-A 10-bit SAR ADC on gf180mcu, designed by AI agents on the open-source flow,
-whose second job is to expose gaps in `klayout-tools` (`klt`).
+A 10-bit, 1 MS/s SAR ADC on gf180mcu, designed end to end by AI agents on the
+open-source flow and published so that every number can be re-run, whose second
+job is to expose gaps in `klayout-tools` (`klt`). It is driving toward T1
+(sim-validated) on the design-evidence ladder that `klt signoff` grades (#640),
+with every ratified spec row (DR-0006) passing over PVT and no row relaxed to
+get there.
 
-Status as of 2026-11-16, `main` @ `6b8375f6`. `#N` is this repository's
+Status as of 2026-12-21, `main` @ `bc8880cf`. `#N` is this repository's
 tracker; `klayout-tools#N` is the tool's. This file is a map, not evidence: the
 verdict of record is [`signoff/README.md`](../signoff/README.md), per-row
 performance is [`sim/characterization-summary.md`](../sim/characterization-summary.md),
-and the live queue is [`WORK_PLAN.md`](../WORK_PLAN.md).
+and the live queue is [`WORK_PLAN.md`](../WORK_PLAN.md), a generated snapshot
+of the tracker rather than direction.
 
 ## Where it stands
 
 Pre-tapeout, not a converged design, no silicon. Signoff record
-`20261115-200610-f6a87784` grades `tier: none`, **18 of 22 T1 items met**, one
+`20261218-224947-47ca8944` grades `tier: none`, **20 of 22 T1 items met**, one
 not applicable (6, digital).
 
 | T1 item | analog (`ADC_BLOCK`) | digital (`sar_ctrl`) |
 |---|---|---|
-| 1 sources, 2 layout, 4 LVS, 8 report, 9 testbenches, 10 hygiene, 11 power | met | met |
-| 3 DRC clean | met | **unmet**: 208 markers on PDK endcap/filltie cells (#641) |
-| 5 corner verification | **no evidence**: no `klt sim` envelope cited (#643) | met (#642; no extracted SPEF, ideal clock) |
-| 6 Monte Carlo | met on one cited row only (#654) | not applicable (#562) |
-| 7 post-layout | met, 117-corner `klt pex` grid (#439) | **no evidence**: no SDF-annotated run (#645) |
+| 1 sources, 2 layout, 3 DRC, 4 LVS, 7 post-layout, 8 report, 9 testbenches, 10 hygiene, 11 power | met | met |
+| 5 corner verification | **`no_evidence`**: no `klt sim` envelope cited (#643) | met (ideal clock, no SPEF) |
+| 6 Monte Carlo | met on one cited row only (#654) | not applicable |
+
+Since the previous snapshot (2026-11-16, 18 of 22) the digital partition
+closed: `sar_ctrl` was re-qualified under the pinned PDK and re-routed at the
+15 µm tap pitch, taking 3.digital to met (#754, #1305), and the SDF-annotated
+gate-level replay passed at all five corners, taking 7.digital to met. The
+four layout fixes the DRC adjudication filed are landed except SB.10 (#838).
+The live `klt synthesize` + `klt equiv` run (#659) has its evidence on `main`.
 
 Ratified spec rows (DR-0006) that do not pass, from the README status table:
 
@@ -30,114 +40,96 @@ Ratified spec rows (DR-0006) that do not pass, from the README status table:
   ([record](../sim/adc-enob-fft/records/20261105-125230-b281aa8.md)). The one
   evaluated fix was not adopted
   ([DR-0025](../spec/decision-records/DR-0025-acquisition-leg-widening-not-adopted.md)).
-- **Area** 0.130848 mm² against `< 0.1 mm²` (`layout/adc-top/area.json`);
+- **Area** 0.117414 mm² against `< 0.1 mm²` (`layout/adc-top/area.json`,
+  `block_total`), after the decode-bank fold
+  ([DR-0050](../spec/decision-records/DR-0050-decode-bank-tgate-pmos-shared-sd-fold.md));
   DR-0024's `< 0.16 mm²` revision is proposed, not ratified.
 - **Offset error** has no comparator-inclusive 3σ population (#655); INL/DNL
   pass `< 1 LSB` and miss the `< 0.5 LSB` stretch.
 
 Re-qualification under the re-pinned PDK (open_pdks `f6eeac7`, #513/#515) is
-partly done; the per-family accounts are the `sim/requalification-*.md` files
-(#595 twice, #596, #609, #616, #617). Separately — not one of those files —
-the `sim/sar-logic-timing-gates-ok/` deck re-qualified at 45/45 under the
-pinned PDK (PR #773). The T1 tracker #640 still describes record
-`20261023-164912` (17/22, 5.digital open), one row behind the table above.
+partly done; the per-family accounts are the `sim/requalification-*.md` files.
+The T1 tracker #640 still describes record `20261119-101257-e6bd3485` (18 of
+22, with 3.digital and 7.digital open), behind the table above.
 
 ## Now
 
-The previous snapshot's items 2 to 5 are complete on `main`, each closed by a
-landed record: #797 — DRC delta adjudicated
-([record](../layout/drc/records/20261115-215548-7760b9f1.md)); #798 — LVS and
-ERC deltas adjudicated
-([LVS](../layout/lvs/records/20261115-021029-784b4d3b.md),
-[ERC](../layout/erc/records/20261115-021155-784b4d3b.md)); #799 — power schema
-recorded
-([record](../layout/power/records/20261115-035520-784b4d3b.md)); #800 —
-candidate ranking
-([investigation](../sim/adc-enob-fft/investigations/20261114-issue-800-cold-distortion-candidate-ranking.md)).
-Item 2 below is the layout work that DRC adjudication filed as follow-ups,
-under #652's umbrella. Which of it is dispatchable now is
-[`WORK_PLAN.md`](../WORK_PLAN.md), cited rather than enumerated here so it
-cannot drift.
+1. **Finish adopting `klayout-tools` 0.10.0** (#652). ERC is on 0.10.0; the
+   shared layout toolchain and power are still on 0.6.0 and the signoff grader
+   on a commit pin (`layout/toolchain.json`, `layout/power/toolchain.json`,
+   `signoff/toolchain.json`). PR #1334 carries DRC, LVS and parasitic
+   extraction. Done when all three increments land with regenerated evidence.
+   This is the gate for most of Next.
+2. **Settle the gate-level functional deck.** Four corners overshoot the raw
+   `nside_cells_df` bound (#1319, PR #1337: load the CDAC legs with the
+   extracted T-gate, per the operator ruling on that issue) and one corner
+   reads `err_* = -1` from a biased expected-code reference (#1320, PR #1322).
+3. **Pin the shipped `sar_ctrl` macro** (#1304, PR #1336): the `f6eeac7`
+   re-route is byte-reproducible but differs from the committed trio.
+4. **Send the pinned PDK to the `klt` client** so batch stamp comparison is
+   observable (#1343, PR #1345). #303's Stage D launch is parked on it.
+5. **Solver comparison on the exact-tie deck** (#1270): one bounded retry of
+   the default and tighter-tolerance profiles is authorized; Gear is not.
 
-1. **Land the live `klt synthesize` + `klt equiv` verification** behind the
-   `flow_env.run_klt_json` consolidation (#659, **parked on PR #720**). The
-   wrapper de-duplication this issue was filed for is already on `main` via
-   merged PRs #661/#663, so "the duplicates are gone" is met; what remains is
-   the live run, which is PR #720 on the same branch `feature/issue-659`. Done
-   when that run's evidence lands.
-2. **Land the four layout fixes the DRC adjudication filed** (#836, #837,
-   #838, #839), one per firing rule family: source/drain implants for
-   `comp.coverage.1` (#836), CO.1 exact-square contact arrays replacing the
-   bars for `contact.width.1` (#837), resistor SAB markers for SB.10/SB.2
-   (#838), and the 5 nm manufacturing-grid snap for `*.ongrid.1` (#839).
-   Done when each issue's evidence shows the re-drawn geometry passing under
-   the 0.8.0 deck.
-
-Also carrying open work: #605 with PR #606. Its live state is
-[`WORK_PLAN.md`](../WORK_PLAN.md)'s In Progress section, cited rather than
-transcribed here so it cannot drift. #780's PR #788 merged at
-2026-11-14T01:38Z (`e0ce4bef`), inside the `main` this snapshot pins; #778
-and #779 closed between the pins (Next names what remains of that family).
+PRs #1322, #1336 and #1337 are approved and held as ratification-by-merge
+(#269); see Blocked and waiting.
 
 ## Next
 
-- **Bump every `klt` pin and regenerate the evidence** (#652), unblocked now
-  that its triage items #797/#798/#799 closed with adjudication records on
-  `main` (cited in Now above; the regeneration also carries the `sw_unit`
-  re-baseline the DRC record assigns to it). Done when every runner's
-  `--check` passes at the new pin and a new signoff record is minted.
+Each of these waits on the item named; none is dispatchable today.
+
+- **Clear SB.10 on the comparator load resistors** (#838): the operator
+  selected a 220 nm Poly2 halo; 28 markers stay a named open finding until the
+  layout pin carries the fixed deck (#652).
+- **Re-take the block PEX and the five extracted campaigns** on the current
+  layout (#867, #886), after #838. #617's four supply and V_cm re-runs wait on
+  #867.
+- **Cite `klt sim` envelopes as 5.analog** (#937 first, then #643), after
+  #652's signoff-pin increment. It will grade `check_failed`, not `met`, while
+  ENOB, SFDR and Area fail.
 - **Declare the statistical row set for item 6** (#654), after #652. Expected
   honest outcome: 6.analog `unmet` with the gaps named.
-- **Clear 3.digital** (#641). The newer deck drops the 208 markers and reports
-  365 tap-distance ones; `power.tapcell.distance_um: 20` gave a clean `klt drc`
-  in a Builder's trial. Needs place-and-route and gate-level LVS at the pinned
-  PDK (#754), then re-minted digital pins for items 2, 3, 4 and 11. Check
-  whether that re-run is the trigger #328 waits for.
-- **SDF-annotated gate-level re-run for 7.digital** (#645), after #486 is
-  closed out: its five-corner annotation gate now passes and what remains
-  there is a judgement on the model's limits, not code.
-- **Remaining gate-level grid** (#777, parent #753 — #778 and #779 closed
-  between the pins): needs a batch-fleet window; `-bad` and the five-loop grid
-  stay behind #303.
-- **Remaining device and ADC-level re-qualification** (#599, #594, #617): #599
-  waits on `klayout-tools#4902`; #594's rail-current deck needs its `let` step
-  in a form `klt sim` accepts.
-- **Cite `klt sim` envelopes as 5.analog** (#643). It will grade
-  `check_failed`, not `met`, while ENOB, SFDR and Area fail.
-- **Offset-error 3σ population** (#655): gate run passed; waits on DR-0038.
+- **Offset-error 3σ population** (#655): needs all 45 corners complete from a
+  launcher with artifact-store access, and a ruling on DR-0051.
+- **Remaining gate-level grids** under the pinned PDK (#753, then #596): the
+  `-bad` grid and the five-loop grid stay behind #303.
+- **Last two comparator offset re-qualifications** (#593), then close the
+  #515/#513 tree.
 
 ## Later
 
 - **Close ENOB and SFDR.** Which admissible change removes the cold
-  acquisition-lag distortion without a spec change? Now item 5 is the input.
+  acquisition-lag distortion without a spec change? No open issue owns the
+  design recovery (#640 names it a facet with no owner); input:
+  [candidate ranking](../sim/adc-enob-fft/investigations/20261114-issue-800-cold-distortion-candidate-ranking.md).
 - **Area.** Does a further layout reduction reach `< 0.1 mm²`, or is DR-0024
   ratified? Analysis: [economy record](../layout/adc-top/economy/records/20261030-210500-be1c350.md).
-- **Standard-cell device flavour.** Does `sar_ctrl` stay on `mcu7t5v0` or
-  re-target a 3.3 V library the pinned PDK now ships (#765, PR #771)?
-- **Top-level integration** of routed `sar_ctrl` with `ADC_BLOCK`. Waits on the
-  device-flavour answer and DR-0042/DR-0043 (reserve placement, proposed).
+- **Top-level integration** of routed `sar_ctrl` with `ADC_BLOCK`: pending per
+  the README; reserve placement is DR-0042/DR-0043, both proposed. The
+  standard-cell device stays `mcu7t5v0` under DR-0052, also proposed.
+- **Clear `sar_ctrl` state on start** (#328): operator ruling is "later", at
+  the next netlist rerun or before tapeout freeze, whichever comes first.
 - **Silicon.** `measurements/` stays empty until there is a die to measure.
 
 ## Blocked and waiting
 
-- **Operator decisions:** DR-0033 superseding DR-0029 (#363, PR #413); the
-  device-flavour call (#765, PR #771, and #781 behind it); DR-0038 (gates
-  #655); DR-0024 (Area); four removal proposals (#748, #769, #774, #776). In
-  all, 24 of 45 decision records read `proposed`, per the generated tally in
-  [`spec/decision-records/STATUS.md`](../spec/decision-records/STATUS.md) —
-  cited rather than counted here so it cannot drift.
-- **Batch-fleet capacity:** #777, #617. Grids are never run locally.
-- **No runner for place-and-route, STA and extraction at the pinned PDK:**
-  #754, and with it the rest of #596.
-- **Upstream `klayout-tools`, all open:** `#4902` (derived measurements on
-  batch), `#5544` (job timeout assumes serial units; excludes the `-bad` grid),
-  `#5531` (no way to list in-flight fleet jobs).
-- **Stage D diagnostic** (#303): approved, not launched (receipts unmet).
-- **Housekeeping:** #518 has its nightly evidence and awaits closing; #464 is
-  a host request, not repo work.
+- **Operator decisions:** the ratification-by-merge holds on PRs #1322, #1336
+  and #1337 (#269); DR-0051 (gates #655); DR-0024 (Area). In all, 26 of 53
+  decision records read `proposed`, per the generated tally in
+  [`spec/decision-records/STATUS.md`](../spec/decision-records/STATUS.md)
+  (as of 2026-12-10), cited rather than counted here so it cannot drift.
+- **A launcher with batch-submit and artifact-store access:** #593, #655.
+  Grids are never run locally. #974 (four raw logs to store) and #1067
+  (manifest verify stops at the store's rate limit) are operator-held too.
+- **`klayout-tools` release adoption** (#652): #838, #937, #654, and through
+  them #867, #886, #617 and #643.
+- **Stage D diagnostic** (#303): approved with a dollar cap, not launched;
+  parked on #1343 by operator ruling rather than waiving the receipt.
+- **Housekeeping:** #464 is a host request, not repo work; #863 folds into the
+  next re-mint of the kickback deck record.
 
-Everything that moves a T1 row is behind one of the waits above. Which work
-is dispatchable at any given moment is [`WORK_PLAN.md`](../WORK_PLAN.md),
+Everything that moves the last T1 row is behind one of the waits above. Which
+work is dispatchable at any given moment is [`WORK_PLAN.md`](../WORK_PLAN.md),
 cited rather than enumerated here so it cannot drift.
 
 ## Not planned
@@ -145,3 +137,19 @@ cited rather than enumerated here so it cannot drift.
 - A mux variant or comparator-only fast path (DR-0020); an internal reference
   or clock (DR-0002, DR-0003); an SPI interface (deferred by DR-0005).
 - Relaxing a ratified spec row so a result passes.
+
+## Open direction questions
+
+1. The README names this block the Phase-1 entry for Chipalooza Challenge #3,
+   and [`docs/chipalooza/challenge-3-proposal.md`](chipalooza/challenge-3-proposal.md)
+   gives a tape-out date of 2026-12-14, now past, with the block still at
+   `tier: none`. Is there a tape-out target this roadmap should order work
+   toward, or is T1 the only goal for now?
+2. Who owns ENOB and SFDR recovery? Both rows fail at the cold corner, the one
+   evaluated fix was not adopted (DR-0025), and no open issue carries the
+   design work. Should an issue be opened for it now, or does it wait for
+   5.analog to be cited first?
+3. Area: ratify DR-0024's `< 0.16 mm²`, or keep `< 0.1 mm²` and fund a further
+   layout reduction from the 0.117414 mm² now drawn?
+4. After T1, is T2 on the same evidence ladder the next goal for this block?
+   The repository does not say.
