@@ -42,8 +42,11 @@ Ratified spec rows (DR-0006) that do not pass, from the README status table:
   ([DR-0025](../spec/decision-records/DR-0025-acquisition-leg-widening-not-adopted.md)).
 - **Area** 0.117414 mm² against `< 0.1 mm²` (`layout/adc-top/area.json`,
   `block_total`), after the decode-bank fold
-  ([DR-0050](../spec/decision-records/DR-0050-decode-bank-tgate-pmos-shared-sd-fold.md));
-  DR-0024's `< 0.16 mm²` revision is proposed, not ratified.
+  ([DR-0050](../spec/decision-records/DR-0050-decode-bank-tgate-pmos-shared-sd-fold.md)).
+  The row stands by
+  [operator ruling](https://github.com/2AMLogic/gf180-sar-adc/issues/644#issuecomment-6533121272)
+  on #644: DR-0024's `< 0.16 mm²` revision stays `proposed` and is not taken
+  to review.
 - **Offset error** has no comparator-inclusive 3σ population (#655); INL/DNL
   pass `< 1 LSB` and miss the `< 0.5 LSB` stretch.
 
@@ -64,8 +67,10 @@ The T1 tracker #640 still describes record `20261119-101257-e6bd3485` (18 of
    `nside_cells_df` bound (#1319, PR #1337: load the CDAC legs with the
    extracted T-gate, per the operator ruling on that issue) and one corner
    reads `err_* = -1` from a biased expected-code reference (#1320, PR #1322).
-3. **Pin the shipped `sar_ctrl` macro** (#1304, PR #1336): the `f6eeac7`
-   re-route is byte-reproducible but differs from the committed trio.
+3. **Pin the shipped `sar_ctrl` macro** (#1304, PR #1336): the PR proposes
+   DR-0055, which pins the committed 15 µm tap-pitch re-route (#1305, GDS
+   `6463fa6b…`) by hash. The byte-reproducible `f6eeac7` re-route from #754
+   that opened the issue is an earlier layout and is not the one pinned.
 4. **Send the pinned PDK to the `klt` client** so batch stamp comparison is
    observable (#1343, PR #1345). #303's Stage D launch is parked on it.
 5. **Solver comparison on the exact-tie deck** (#1270): one bounded retry of
@@ -76,7 +81,8 @@ PRs #1322, #1336 and #1337 are approved and held as ratification-by-merge
 
 ## Next
 
-Each of these waits on the item named; none is dispatchable today.
+Each of these waits on the item named. None is dispatchable as a whole today;
+the one part that can start early is #937's row mapping.
 
 - **Clear SB.10 on the comparator load resistors** (#838): the operator
   selected a 220 nm Poly2 halo; 28 markers stay a named open finding until the
@@ -84,9 +90,11 @@ Each of these waits on the item named; none is dispatchable today.
 - **Re-take the block PEX and the five extracted campaigns** on the current
   layout (#867, #886), after #838. #617's four supply and V_cm re-runs wait on
   #867.
-- **Cite `klt sim` envelopes as 5.analog** (#937 first, then #643), after
-  #652's signoff-pin increment. It will grade `check_failed`, not `met`, while
-  ENOB, SFDR and Area fail.
+- **Cite `klt sim` envelopes as 5.analog** (#937 first, then #643). #937's
+  row-to-testbench mapping can start now; publishing the manifest and minting
+  the record wait on #652's signoff-pin increment. That increment's honest
+  result is unmet, either `check_failed` on a cited envelope or a declared
+  coverage gap, and not `met` while ENOB, SFDR and Area fail.
 - **Declare the statistical row set for item 6** (#654), after #652. Expected
   honest outcome: 6.analog `unmet` with the gaps named.
 - **Offset-error 3σ population** (#655): needs all 45 corners complete from a
@@ -99,11 +107,33 @@ Each of these waits on the item named; none is dispatchable today.
 ## Later
 
 - **Close ENOB and SFDR.** Which admissible change removes the cold
-  acquisition-lag distortion without a spec change? No open issue owns the
-  design recovery (#640 names it a facet with no owner); input:
-  [candidate ranking](../sim/adc-enob-fft/investigations/20261114-issue-800-cold-distortion-candidate-ranking.md).
-- **Area.** Does a further layout reduction reach `< 0.1 mm²`, or is DR-0024
-  ratified? Analysis: [economy record](../layout/adc-top/economy/records/20261030-210500-be1c350.md).
+  acquisition-lag distortion without a spec change? The next experiment is
+  chosen and has no owner. The
+  [candidate ranking](../sim/adc-enob-fft/investigations/20261114-issue-800-cold-distortion-candidate-ranking.md)
+  (#800) put a capture check first; it ran (#935) and failed two of three
+  pass conditions. The
+  [#943 record](../sim/adc-enob-fft/investigations/20261123-issue-943-resized-deciding-measurements.md)
+  (one verdict cell corrected by an
+  [erratum](../sim/adc-enob-fft/investigations/20261123-issue-976-erratum-resized-deciding-measurements.md))
+  retires that step and selects the extracted comparison at 1.5× and 1.75×
+  acquisition-leg width, 256 samples at each of two tones. It rules out a
+  single-tone capture because at `ss_125c_2.97v` the 62 dB row flips
+  pass/fail on tone choice alone, and it decides that the 27-point baseline
+  grid is re-taken at the two-tone capture before #867 and #886 rely on it.
+  #643's increment map treats this measurement and design work as
+  independent of the #937 export, so it does not wait for 5.analog to be
+  cited. No open issue carries it (#640 names design recovery a facet with
+  no owner). The 1.75× leg carries an inferred area cost
+  ([lever ranking](../layout/adc-top/economy/records/20261120-191014-2dd7403e.md),
+  Part 3).
+- **Area.** The `< 0.1 mm²` row stands (#644), so what is open is the next
+  layout iteration, not ratification. The
+  [post-fold accounting](../layout/adc-top/economy/records/20261123-072010-3703e3a.md)
+  puts forced content at ≥ 94,170 µm², under the row, against 117,414 µm²
+  assembled, and names the `sar_ctrl` reserve as the next width constraint:
+  at the folded 174.8 µm height the row needs a block no wider than
+  572.1 µm, so a reserve no wider than about 110 µm against the 199.21 µm
+  macro, which is a `sar_ctrl` re-P&R. No open issue owns that iteration.
 - **Top-level integration** of routed `sar_ctrl` with `ADC_BLOCK`: pending per
   the README; reserve placement is DR-0042/DR-0043, both proposed. The
   standard-cell device stays `mcu7t5v0` under DR-0052, also proposed.
@@ -114,23 +144,28 @@ Each of these waits on the item named; none is dispatchable today.
 ## Blocked and waiting
 
 - **Operator decisions:** the ratification-by-merge holds on PRs #1322, #1336
-  and #1337 (#269); DR-0051 (gates #655); DR-0024 (Area). In all, 26 of 53
-  decision records read `proposed`, per the generated tally in
+  and #1337 (#269); DR-0051 (gates #655). DR-0024 is not among them: the
+  Area row was kept (#644). In all, 26 of 53 decision records read
+  `proposed`, per the generated tally in
   [`spec/decision-records/STATUS.md`](../spec/decision-records/STATUS.md)
   (as of 2026-12-10), cited rather than counted here so it cannot drift.
 - **A launcher with batch-submit and artifact-store access:** #593, #655.
   Grids are never run locally. #974 (four raw logs to store) and #1067
   (manifest verify stops at the store's rate limit) are operator-held too.
-- **`klayout-tools` release adoption** (#652): #838, #937, #654, and through
-  them #867, #886, #617 and #643.
+- **`klayout-tools` release adoption** (#652): #838, #937 (its publishing
+  step; the row mapping can start now), #654, and through them #867, #886,
+  #617 and #643.
 - **Stage D diagnostic** (#303): approved with a dollar cap, not launched;
   parked on #1343 by operator ruling rather than waiving the receipt.
 - **Housekeeping:** #464 is a host request, not repo work; #863 folds into the
   next re-mint of the kickback deck record.
 
-Everything that moves the last T1 row is behind one of the waits above. Which
-work is dispatchable at any given moment is [`WORK_PLAN.md`](../WORK_PLAN.md),
-cited rather than enumerated here so it cannot drift.
+The citation that takes the last T1 row off `no_evidence` is behind the waits
+above. #643 treats the ENOB/SFDR measurement and the area iteration as
+independent of that citation, and neither has an open owner (Open direction
+questions 2 and 3). Which work is dispatchable at any given moment is
+[`WORK_PLAN.md`](../WORK_PLAN.md), cited rather than enumerated here so it
+cannot drift.
 
 ## Not planned
 
@@ -145,11 +180,19 @@ cited rather than enumerated here so it cannot drift.
    gives a tape-out date of 2026-12-14, now past, with the block still at
    `tier: none`. Is there a tape-out target this roadmap should order work
    toward, or is T1 the only goal for now?
-2. Who owns ENOB and SFDR recovery? Both rows fail at the cold corner, the one
-   evaluated fix was not adopted (DR-0025), and no open issue carries the
-   design work. Should an issue be opened for it now, or does it wait for
-   5.analog to be cited first?
-3. Area: ratify DR-0024's `< 0.16 mm²`, or keep `< 0.1 mm²` and fund a further
-   layout reduction from the 0.117414 mm² now drawn?
+2. Who owns ENOB and SFDR recovery? The next experiment is already chosen by
+   the
+   [#943 record](../sim/adc-enob-fft/investigations/20261123-issue-943-resized-deciding-measurements.md):
+   the extracted comparison at 1.5× and 1.75× acquisition-leg width, 256
+   samples at each of two tones, sized there at 36 corner-jobs (about 12.6
+   fleet-hours) at 2.97 V or 108 on the full grid. No open issue carries it,
+   and #643 runs it independently of the #937 export, so it does not wait for
+   5.analog to be cited. Who is assigned it, and at which size?
+3. Area: `< 0.1 mm²` stands and DR-0024 is not being ratified (#644). The
+   [post-fold accounting](../layout/adc-top/economy/records/20261123-072010-3703e3a.md)
+   names the `sar_ctrl` reserve as the next width constraint: no wider than
+   about 110 µm against the 199.21 µm macro, a `sar_ctrl` re-P&R. Is that the
+   next layout iteration, and is it opened now or after the shipped macro is
+   pinned (#1304, PR #1336), which a re-P&R would replace?
 4. After T1, is T2 on the same evidence ladder the next goal for this block?
    The repository does not say.
