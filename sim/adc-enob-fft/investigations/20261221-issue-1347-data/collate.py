@@ -33,6 +33,8 @@ Comparison columns (not claims re-measured here):
       points, from the #430 27-point record (a single-tone capture that #943
       measured as unresolved against the tone band -- context only).
 """
+from __future__ import annotations
+
 import hashlib
 import json
 import math

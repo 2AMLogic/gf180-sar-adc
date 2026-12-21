@@ -11,6 +11,7 @@
 # klt's output and the body digest stay in sim/.work/issue-1347/pending/ until
 # the receipt is written. If that write fails, the script exits non-zero and a
 # re-run finishes the record from there without launching a second job.
+# Overlapping runs in one checkout are serialized per request by a lock.
 #
 # Run from the repo root after setup_variants.py and build_requests.py:
 #   export PDK_ROOT=<pdk root with gf180mcuD at the pinned open_pdks commit>
@@ -60,6 +61,12 @@ for sub in w150-t125 w150-t115 w175-t125 w175-t115; do
     N="$(basename "$j" .json)"
     NAM="$N"; want "${NAMES[@]}" || continue
     R="$JOBS/$N.submit.json"
+    # One run per slot from the receipt check to the receipt write: an
+    # overlapping run waits here, then finds the receipt. The lock belongs to
+    # fd 9, so it outlasts this python and is freed when the run moves on.
+    if ! { exec 9>"$PEND/$N.lock" && python3 -c "import fcntl; fcntl.flock(9, fcntl.LOCK_EX)"; }; then
+      echo "$(date -u +%H:%M:%SZ) FAIL $N: could not lock the slot"; echo "$N" >> "$failed"; continue
+    fi
     if [ -s "$R" ] && has_job "$R"; then echo "skip $N (already submitted)"; continue; fi
     # Launched by an earlier run that could not write the receipt.
     if has_job "$PEND/$N.json"; then finish "$N"; continue; fi

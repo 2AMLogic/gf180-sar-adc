@@ -46,7 +46,7 @@ This is a **netlist-level** width change, as #429's schematic sweep was: the par
 | Model library | `libs.tech/ngspice/sm141064.ngspice`, SHA-256 `f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24` -- asserted equal on every collected point, client-side and runner-side (equals #430's, #935's and #943's) |
 | PDK | gf180mcuD, open_pdks `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7` -- the runner's executed stamp (`open_pdks f6eeac7d...`) and `pdk_stamp_comparison: match` asserted on every collected point; client root `~/.ciel` (`PDK_ROOT`), the repo pin |
 | Backend | `klt sim --backend batch --submit-only --wait-for-capacity 600`, one corner unit per job, `timeout_s` 3300, collected with `--attach`; client klt `0.10.10.dev246+gee6e74a21e78`, runner klt `0.10.0` (`runner_compatibility: match`), **ngspice 47** on the runner (binary sha256 `b53a1e33...`), c7i.4xlarge Spot, 8 physical cores, `num_threads` unset |
-| Runtimes | 1118-1529 s per point, 16.7-17.5 GiB peak RSS; every transient reached its declared stop (`h_end_1` = 258.000 us) |
+| Runtimes | 1118-1529 s per point, 16.2-17.5 GiB peak RSS; every transient reached its declared stop (`h_end_1` = 258.000 us) |
 | Raw evidence | `sim/.work/issue-1347/out/<name>/` (git-ignored per #636). **Not stored**: in the artifact store: the step's time budget went to the fleet wait, so `klt artifact put` was not attempted (#943 recorded this host's broker roster refusal in any case). The full per-log SHA-256s in `points.json` pin the bytes |
 | klt status | `error` / fleet state `failed (exit 4)` on every point, **solely** the known runner gap #935 and #943 documented: the manifest's eight `decerr_c*_lsb` `expr` measurements produce no value; the only diagnostics are those `measurement` entries (plus the gmin note below). All 256 `sNNN` samples printed at every collected point (`analyze_fft.extract_codes` raises otherwise) |
 | gmin | "Dynamic gmin stepping failed" appears at the collected points of `ff_-40c_2.97v`, `ff_27c_2.97v`, `tt_-40c_2.97v`, `tt_27c_2.97v` -- exactly the corners the #430 27-point record flags at 2.97 V on the 1x baseline (`tt_-40c`, `tt_27c`, `ff_-40c`, `ff_27c`); no flagged corner came back clean. As #935's C2 leg measured, source stepping recovers the operating point and does not move the distortion figure; the flag is a property of the corner, not of a width, and is carried per point in `points.json`. |
@@ -63,11 +63,11 @@ SFDR in dB, composed ENOB in bits; **min** is the design-margin reading (#943 pr
 | corner | SFDR 125 | SFDR 115 | SFDR min | spread | SFDR vs 62 dB | ENOB 125 | ENOB 115 | ENOB min | spread | ENOB vs 9.0 | gmin run / #430 | 1x #943 min SFDR / ENOB | 1x #430 N=64 SFDR / ENOB |
 |---|---:|---:|---:|---:|---|---:|---:|---:|---:|---|---|---|---|
 | `ss_-40c_2.97v` | 61.92 | 65.28 | **61.92** | 3.37 | unresolved by capture | 9.052 | 9.320 | **9.052** | 0.268 | unresolved by capture | no / no | 58.62 / 8.781 | 57.96 / 8.734 |
-| `ss_27c_2.97v` | incomplete: bin 125 61.74 dB / 9.118; bin 115 uncollected | | | | | | | | | | | | -- | 59.53 / 8.873 |
+| `ss_27c_2.97v` | incomplete: bin 125 61.74 dB / 9.118; bin 115 uncollected | | | | | | | | | | | -- | 59.53 / 8.873 |
 | `ss_125c_2.97v` | 63.31 | 66.94 | **63.31** | 3.64 | unresolved by capture | 9.067 | 9.288 | **9.067** | 0.221 | unresolved by capture | no / no | 58.59 / 8.844 | 61.09 / 8.970 |
 | `tt_-40c_2.97v` | 64.08 | 65.26 | **64.08** | 1.18 | pass | 9.175 | 9.347 | **9.175** | 0.172 | pass | yes / yes | -- | 64.37 / 9.173 |
 | `tt_27c_2.97v` | 64.87 | 65.57 | **64.87** | 0.70 | pass | 9.245 | 9.352 | **9.245** | 0.107 | pass | yes / yes | -- | 65.45 / 9.433 |
-| `tt_125c_2.97v` | incomplete: bin 115 64.64 dB / 9.375; bin 125 uncollected | | | | | | | | | | | | -- | 62.58 / 9.120 |
+| `tt_125c_2.97v` | incomplete: bin 115 64.64 dB / 9.375; bin 125 uncollected | | | | | | | | | | | -- | 62.58 / 9.120 |
 | `ff_-40c_2.97v` | 64.23 | 64.08 | **64.08** | 0.16 | pass | 9.317 | 9.313 | **9.313** | 0.004 | pass | yes / yes | -- | 62.06 / 9.184 |
 | `ff_27c_2.97v` | 63.02 | 64.99 | **63.02** | 1.97 | unresolved by capture | 9.255 | 9.356 | **9.255** | 0.101 | pass | yes / yes | -- | 62.65 / 9.241 |
 | `ff_125c_2.97v` | 63.10 | 62.48 | **62.48** | 0.62 | unresolved by capture | 9.314 | 9.274 | **9.274** | 0.040 | pass | no / no | 61.81 / 9.114 | 60.41 / 9.247 |
@@ -78,15 +78,15 @@ SFDR in dB, composed ENOB in bits; **min** is the design-margin reading (#943 pr
 
 | corner | SFDR 125 | SFDR 115 | SFDR min | spread | SFDR vs 62 dB | ENOB 125 | ENOB 115 | ENOB min | spread | ENOB vs 9.0 | gmin run / #430 | 1x #943 min SFDR / ENOB | 1x #430 N=64 SFDR / ENOB |
 |---|---:|---:|---:|---:|---|---:|---:|---:|---:|---|---|---|---|
-| `ss_-40c_2.97v` | incomplete: ; bin 125 uncollected, bin 115 not_submitted | | | | | | | | | | | | -- | 57.96 / 8.734 |
-| `ss_27c_2.97v` | incomplete: ; bin 125 not_submitted, bin 115 not_submitted | | | | | | | | | | | | -- | 59.53 / 8.873 |
-| `ss_125c_2.97v` | incomplete: ; bin 125 not_submitted, bin 115 not_submitted | | | | | | | | | | | | -- | 61.09 / 8.970 |
-| `tt_-40c_2.97v` | incomplete: ; bin 125 uncollected, bin 115 not_submitted | | | | | | | | | | | | -- | 64.37 / 9.173 |
-| `tt_27c_2.97v` | incomplete: ; bin 125 uncollected, bin 115 not_submitted | | | | | | | | | | | | -- | 65.45 / 9.433 |
-| `tt_125c_2.97v` | incomplete: ; bin 125 uncollected, bin 115 not_submitted | | | | | | | | | | | | -- | 62.58 / 9.120 |
-| `ff_-40c_2.97v` | incomplete: bin 125 63.55 dB / 9.306; bin 115 not_submitted | | | | | | | | | | | | -- | 62.06 / 9.184 |
-| `ff_27c_2.97v` | incomplete: bin 125 62.68 dB / 9.208; bin 115 not_submitted | | | | | | | | | | | | -- | 62.65 / 9.241 |
-| `ff_125c_2.97v` | incomplete: bin 125 60.87 dB / 9.141; bin 115 not_submitted | | | | | | | | | | | | -- | 60.41 / 9.247 |
+| `ss_-40c_2.97v` | incomplete: ; bin 125 uncollected, bin 115 not_submitted | | | | | | | | | | | -- | 57.96 / 8.734 |
+| `ss_27c_2.97v` | incomplete: ; bin 125 not_submitted, bin 115 not_submitted | | | | | | | | | | | -- | 59.53 / 8.873 |
+| `ss_125c_2.97v` | incomplete: ; bin 125 not_submitted, bin 115 not_submitted | | | | | | | | | | | -- | 61.09 / 8.970 |
+| `tt_-40c_2.97v` | incomplete: ; bin 125 uncollected, bin 115 not_submitted | | | | | | | | | | | -- | 64.37 / 9.173 |
+| `tt_27c_2.97v` | incomplete: ; bin 125 uncollected, bin 115 not_submitted | | | | | | | | | | | -- | 65.45 / 9.433 |
+| `tt_125c_2.97v` | incomplete: ; bin 125 uncollected, bin 115 not_submitted | | | | | | | | | | | -- | 62.58 / 9.120 |
+| `ff_-40c_2.97v` | incomplete: bin 125 63.55 dB / 9.306; bin 115 not_submitted | | | | | | | | | | | -- | 62.06 / 9.184 |
+| `ff_27c_2.97v` | incomplete: bin 125 62.68 dB / 9.208; bin 115 not_submitted | | | | | | | | | | | -- | 62.65 / 9.241 |
+| `ff_125c_2.97v` | incomplete: bin 125 60.87 dB / 9.141; bin 115 not_submitted | | | | | | | | | | | -- | 60.41 / 9.247 |
 
 ### 4.2 The governing point, explicitly
 
@@ -116,7 +116,7 @@ Neither width can be adopted, ratified or recommended on this record. The screen
 
 ## 7. Fleet record (why this is partial)
 
-36 single-unit jobs, each 1232-1529 s on a c7i.4xlarge Spot instance. In the 2 h 20 min this step had, the fleet launched **25 of them** (receipts `launched_at` 18:47 .. 21:02 UTC) and 19 had been collected when the record was closed. What set the pace was not the simulation but **capacity**: the fleet's shared vCPU budget and concurrency cap (`BATCH_MAX_VCPU=224`, other sweeps running on the same fleet throughout) refused launches, and every `--wait-for-capacity 600` wait held the sequential `submit.sh` loop for minutes at a time -- the first six launches alone took 52 minutes. On top of that, the provision script's AWS calls failed intermittently from this host (EC2 instance-metadata timeouts, S3 `status.json` / `job.json` read failures, `describe-instances` throttling); `submit.sh`'s per-request retries absorb those, but two requests (`w150-t115-ss--40c`, `w150-t115-ss-27c`) exhausted their first pass on them and were submitted by a targeted second pass (`submit.sh <name> ...`).
+36 single-unit jobs, each 1118-1529 s on a c7i.4xlarge Spot instance. In the 2 h 20 min this step had, the fleet launched **25 of them** (receipts `launched_at` 18:47 .. 21:02 UTC) and 19 had been collected when the record was closed. What set the pace was not the simulation but **capacity**: the fleet's shared vCPU budget and concurrency cap (`BATCH_MAX_VCPU=224`, other sweeps running on the same fleet throughout) refused launches, and every `--wait-for-capacity 600` wait held the sequential `submit.sh` loop for minutes at a time -- the first six launches alone took 52 minutes. On top of that, the provision script's AWS calls failed intermittently from this host (EC2 instance-metadata timeouts, S3 `status.json` / `job.json` read failures, `describe-instances` throttling); `submit.sh`'s per-request retries absorb those, but two requests (`w150-t115-ss--40c`, `w150-t115-ss-27c`) exhausted their first pass on them and were submitted by a targeted second pass (`submit.sh <name> ...`).
 
 Two job-level events: **one Spot interruption** at 442 s (`klt-sim-facb6c467259`, `w150-t125-tt-125c-2p97v`) -- attaching to an interrupted job waits out the 1800 s grace, so it is left for `--resume` on the same `-o` directory (or a fresh receipt); and **one attach lesson**: the first job was submitted before `PDK_ROOT` was exported, and `--attach` re-derives the staged-netlist digest from the include path the client resolves *now*, so that job attaches only with `PDK_ROOT` unset (`batch_netlist_digest_mismatch` otherwise). Every other job was submitted and attached with `PDK_ROOT=~/.ciel`. The 0.10.10 client ran against the 0.10.0 runner with `runner_compatibility: match` and `models.pdk` stamp `match` on every collected point; no `runner_version_check` relaxation was needed.
 

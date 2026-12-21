@@ -177,6 +177,7 @@ class ResumeAndIdentityTests(unittest.TestCase):
 
 STUB_KLT = """#!/usr/bin/env bash
 echo launch >> "$STUB_LOG"
+sleep "${STUB_DELAY_S:-0}"
 echo '{"status": "submitted", "job_id": "klt-sim-stub"}'
 """
 
@@ -220,6 +221,14 @@ class SubmitRecordTests(unittest.TestCase):
     def test_receipt_carries_the_body_digest(self):
         for _ in range(2):
             self.assertEqual(self.submit().returncode, 0)
+        self.assert_recorded_once()
+
+    def test_overlapping_runs_launch_once(self):
+        env = {**self.env, "STUB_DELAY_S": "2"}
+        runs = [subprocess.Popen(["bash", str(self.script)], env=env,
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                for _ in range(2)]
+        self.assertEqual([r.wait(timeout=60) for r in runs], [0, 0])
         self.assert_recorded_once()
 
     def test_failed_record_is_reported_and_finished_without_a_second_launch(self):
