@@ -130,10 +130,17 @@ the one part that can start early is #937's row mapping.
   layout iteration, not ratification. The
   [post-fold accounting](../layout/adc-top/economy/records/20261123-072010-3703e3a.md)
   puts forced content at ≥ 94,170 µm², under the row, against 117,414 µm²
-  assembled, and names the `sar_ctrl` reserve as the next width constraint:
-  at the folded 174.8 µm height the row needs a block no wider than
-  572.1 µm, so a reserve no wider than about 110 µm against the 199.21 µm
-  macro, which is a `sar_ctrl` re-P&R. No open issue owns that iteration.
+  assembled, and named the `sar_ctrl` reserve as the next width constraint.
+  The [reserve fit calculation](../layout/adc-top/economy/records/20261221-190248-648b215f.md)
+  (#1349) rules that lever out on their own: the block's width tracks the
+  reserve only down to a 128.56 µm reserve, below which its right edge is
+  the analog guard ring's own (the comparator's right edge) and the block is
+  600.28 × 174.8 µm = 104,928.944 µm² with no SAR logic at all, and the best
+  geometrically feasible reserve holds the cells only at 87 % utilization with
+  no flip-flop slack, against the 71 % the shipped outline reached (the only
+  outline routed; routability of any other is unverified). The next iteration is therefore a comparator/floorplan
+  change worth ≥ 28.2 µm of analog width or ≥ 8.2 µm of height, plus a
+  denser `sar_ctrl` — not a `sar_ctrl` re-P&R. No open issue owns it.
 - **Top-level integration** of routed `sar_ctrl` with `ADC_BLOCK`: pending per
   the README; reserve placement is DR-0042/DR-0043, both proposed. The
   standard-cell device stays `mcu7t5v0` under DR-0052, also proposed.
