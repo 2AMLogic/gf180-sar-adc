@@ -1,0 +1,291 @@
+{
+  "schema_version": 1,
+  "entries": [
+    {
+      "sha256": "e66402adb5d98252fa4b5212890b6c0baf1508ff028825fa5d9584b64369585c",
+      "size": 177440,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev33+gcaa7195755de",
+        "loom.repo": "2AMLogic/gf180-sar-adc",
+        "commit": "648b215f00f299ffe6ada8d318aab9c469a7d7ab"
+      },
+      "uri": "artifact:evidence/2AMLogic__gf180-sar-adc/e6/e66402adb5d98252fa4b5212890b6c0baf1508ff028825fa5d9584b64369585c",
+      "name": "sim/adc-enob-fft/investigations/20261221-issue-1348-data/logs/t125/tt_-40c_2.97v.log"
+    },
+    {
+      "sha256": "6cb278610040099cfde73ed4fbac72ef16f3666d76c7f891223550fa62986c72",
+      "size": 177440,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev33+gcaa7195755de",
+        "loom.repo": "2AMLogic/gf180-sar-adc",
+        "commit": "648b215f00f299ffe6ada8d318aab9c469a7d7ab"
+      },
+      "uri": "artifact:evidence/2AMLogic__gf180-sar-adc/6c/6cb278610040099cfde73ed4fbac72ef16f3666d76c7f891223550fa62986c72",
+      "name": "sim/adc-enob-fft/investigations/20261221-issue-1348-data/logs/t115/ff_-40c_2.97v.log"
+    },
+    {
+      "sha256": "035713cc379b216055a83a94d42fb810b12dd1ec6ade01e05b37dcbb0ff5ccb4",
+      "size": 177440,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev33+gcaa7195755de",
+        "loom.repo": "2AMLogic/gf180-sar-adc",
+        "commit": "648b215f00f299ffe6ada8d318aab9c469a7d7ab"
+      },
+      "uri": "artifact:evidence/2AMLogic__gf180-sar-adc/03/035713cc379b216055a83a94d42fb810b12dd1ec6ade01e05b37dcbb0ff5ccb4",
+      "name": "sim/adc-enob-fft/investigations/20261221-issue-1348-data/logs/t115/ff_-40c_3.30v.log"
+    },
+    {
+      "sha256": "4ce7f1572b9ea093caad07ff20f2ce84a454e7256519540bd342e2edbbee30f4",
+      "size": 177296,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev33+gcaa7195755de",
+        "loom.repo": "2AMLogic/gf180-sar-adc",
+        "commit": "648b215f00f299ffe6ada8d318aab9c469a7d7ab"
+      },
+      "uri": "artifact:evidence/2AMLogic__gf180-sar-adc/4c/4ce7f1572b9ea093caad07ff20f2ce84a454e7256519540bd342e2edbbee30f4",
+      "name": "sim/adc-enob-fft/investigations/20261221-issue-1348-data/logs/t115/ff_125c_3.30v.log"
+    },
+    {
+      "sha256": "150b4834f368cf3fe3605a47578729eeeaba9b9d058cbdcb49a1f4d760c24264",
+      "size": 177296,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev33+gcaa7195755de",
+        "loom.repo": "2AMLogic/gf180-sar-adc",
+        "commit": "648b215f00f299ffe6ada8d318aab9c469a7d7ab"
+      },
+      "uri": "artifact:evidence/2AMLogic__gf180-sar-adc/15/150b4834f368cf3fe3605a47578729eeeaba9b9d058cbdcb49a1f4d760c24264",
+      "name": "sim/adc-enob-fft/investigations/20261221-issue-1348-data/logs/t115/ss_-40c_3.30v.log"
+    },
+    {
+      "sha256": "bc63ebdf1da5cb5e9b5462f9946c162ecaeb6091b0dd0c1b2e1f878ec117bb5f",
+      "size": 177296,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev33+gcaa7195755de",
+        "loom.repo": "2AMLogic/gf180-sar-adc",
+        "commit": "648b215f00f299ffe6ada8d318aab9c469a7d7ab"
+      },
+      "uri": "artifact:evidence/2AMLogic__gf180-sar-adc/bc/bc63ebdf1da5cb5e9b5462f9946c162ecaeb6091b0dd0c1b2e1f878ec117bb5f",
+      "name": "sim/adc-enob-fft/investigations/20261221-issue-1348-data/logs/t115/ss_125c_3.30v.log"
+    },
+    {
+      "sha256": "730664968194c34ad3cb48bb484a388863bdceb1a3582b7bd9075a9945d5c2ed",
+      "size": 177439,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev33+gcaa7195755de",
+        "loom.repo": "2AMLogic/gf180-sar-adc",
+        "commit": "648b215f00f299ffe6ada8d318aab9c469a7d7ab"
+      },
+      "uri": "artifact:evidence/2AMLogic__gf180-sar-adc/73/730664968194c34ad3cb48bb484a388863bdceb1a3582b7bd9075a9945d5c2ed",
+      "name": "sim/adc-enob-fft/investigations/20261221-issue-1348-data/logs/t115/ss_27c_3.30v.log"
+    },
+    {
+      "sha256": "663429f5d6e3561137e610ca91743b7e092ea487ab3a0d6bc5b1168602fe9ed3",
+      "size": 177440,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev33+gcaa7195755de",
+        "loom.repo": "2AMLogic/gf180-sar-adc",
+        "commit": "648b215f00f299ffe6ada8d318aab9c469a7d7ab"
+      },
+      "uri": "artifact:evidence/2AMLogic__gf180-sar-adc/66/663429f5d6e3561137e610ca91743b7e092ea487ab3a0d6bc5b1168602fe9ed3",
+      "name": "sim/adc-enob-fft/investigations/20261221-issue-1348-data/logs/t115/tt_-40c_2.97v.log"
+    },
+    {
+      "sha256": "54b39c24cc14c26f8e83171d4534fbbf62adc31f2bac7b71ef77e027f5345e1c",
+      "size": 177296,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev33+gcaa7195755de",
+        "loom.repo": "2AMLogic/gf180-sar-adc",
+        "commit": "648b215f00f299ffe6ada8d318aab9c469a7d7ab"
+      },
+      "uri": "artifact:evidence/2AMLogic__gf180-sar-adc/54/54b39c24cc14c26f8e83171d4534fbbf62adc31f2bac7b71ef77e027f5345e1c",
+      "name": "sim/adc-enob-fft/investigations/20261221-issue-1348-data/logs/t115/tt_125c_2.97v.log"
+    },
+    {
+      "sha256": "2cfa713eac38db9d697d53b7814a895f5d9ac8bb9fef851c2506517a2a9138af",
+      "size": 177439,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev33+gcaa7195755de",
+        "loom.repo": "2AMLogic/gf180-sar-adc",
+        "commit": "648b215f00f299ffe6ada8d318aab9c469a7d7ab"
+      },
+      "uri": "artifact:evidence/2AMLogic__gf180-sar-adc/2c/2cfa713eac38db9d697d53b7814a895f5d9ac8bb9fef851c2506517a2a9138af",
+      "name": "sim/adc-enob-fft/investigations/20261221-issue-1348-data/logs/t115/tt_27c_2.97v.log"
+    },
+    {
+      "sha256": "b0bc4cf92ea072015023983f879b1128f9f5764b0339e43bbd47d0b9fea0d003",
+      "size": 177440,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev33+gcaa7195755de",
+        "loom.repo": "2AMLogic/gf180-sar-adc",
+        "commit": "648b215f00f299ffe6ada8d318aab9c469a7d7ab"
+      },
+      "uri": "artifact:evidence/2AMLogic__gf180-sar-adc/b0/b0bc4cf92ea072015023983f879b1128f9f5764b0339e43bbd47d0b9fea0d003",
+      "name": "sim/adc-enob-fft/investigations/20261221-issue-1348-data/logs/t125/ff_-40c_2.97v.log"
+    },
+    {
+      "sha256": "27580778ee1437366df005169d007219411445d9b53b40d8c5799d88b9ea6d2e",
+      "size": 177440,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev33+gcaa7195755de",
+        "loom.repo": "2AMLogic/gf180-sar-adc",
+        "commit": "648b215f00f299ffe6ada8d318aab9c469a7d7ab"
+      },
+      "uri": "artifact:evidence/2AMLogic__gf180-sar-adc/27/27580778ee1437366df005169d007219411445d9b53b40d8c5799d88b9ea6d2e",
+      "name": "sim/adc-enob-fft/investigations/20261221-issue-1348-data/logs/t125/ff_-40c_3.30v.log"
+    },
+    {
+      "sha256": "cbe58b7bef978382dcb9534137c785d3423cf77b55ea452cc5041d36bd6561d2",
+      "size": 177296,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev33+gcaa7195755de",
+        "loom.repo": "2AMLogic/gf180-sar-adc",
+        "commit": "648b215f00f299ffe6ada8d318aab9c469a7d7ab"
+      },
+      "uri": "artifact:evidence/2AMLogic__gf180-sar-adc/cb/cbe58b7bef978382dcb9534137c785d3423cf77b55ea452cc5041d36bd6561d2",
+      "name": "sim/adc-enob-fft/investigations/20261221-issue-1348-data/logs/t125/ff_125c_3.30v.log"
+    },
+    {
+      "sha256": "906af78f62a0b36341cacfc13601b26c4632053083c270c4111ebec5f171939e",
+      "size": 177439,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev33+gcaa7195755de",
+        "loom.repo": "2AMLogic/gf180-sar-adc",
+        "commit": "648b215f00f299ffe6ada8d318aab9c469a7d7ab"
+      },
+      "uri": "artifact:evidence/2AMLogic__gf180-sar-adc/90/906af78f62a0b36341cacfc13601b26c4632053083c270c4111ebec5f171939e",
+      "name": "sim/adc-enob-fft/investigations/20261221-issue-1348-data/logs/t125/ff_27c_2.97v.log"
+    },
+    {
+      "sha256": "a80c66c8a1f0bb14706bbb30ba20fa656c4611a88a5db08204444596a8731f7a",
+      "size": 177296,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev33+gcaa7195755de",
+        "loom.repo": "2AMLogic/gf180-sar-adc",
+        "commit": "648b215f00f299ffe6ada8d318aab9c469a7d7ab"
+      },
+      "uri": "artifact:evidence/2AMLogic__gf180-sar-adc/a8/a80c66c8a1f0bb14706bbb30ba20fa656c4611a88a5db08204444596a8731f7a",
+      "name": "sim/adc-enob-fft/investigations/20261221-issue-1348-data/logs/t125/ss_-40c_3.30v.log"
+    },
+    {
+      "sha256": "290f6cc2cb715656548c912ab08ebc5d14ef32d1a189e41178253d6c7b2c71c5",
+      "size": 177296,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev33+gcaa7195755de",
+        "loom.repo": "2AMLogic/gf180-sar-adc",
+        "commit": "648b215f00f299ffe6ada8d318aab9c469a7d7ab"
+      },
+      "uri": "artifact:evidence/2AMLogic__gf180-sar-adc/29/290f6cc2cb715656548c912ab08ebc5d14ef32d1a189e41178253d6c7b2c71c5",
+      "name": "sim/adc-enob-fft/investigations/20261221-issue-1348-data/logs/t125/ss_125c_3.30v.log"
+    },
+    {
+      "sha256": "c2052a3697bb2ac6e26c5bdc5419a606e1de01b5a985b0a44fc347ac9be88c6e",
+      "size": 177439,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev33+gcaa7195755de",
+        "loom.repo": "2AMLogic/gf180-sar-adc",
+        "commit": "648b215f00f299ffe6ada8d318aab9c469a7d7ab"
+      },
+      "uri": "artifact:evidence/2AMLogic__gf180-sar-adc/c2/c2052a3697bb2ac6e26c5bdc5419a606e1de01b5a985b0a44fc347ac9be88c6e",
+      "name": "sim/adc-enob-fft/investigations/20261221-issue-1348-data/logs/t125/ss_27c_3.30v.log"
+    },
+    {
+      "sha256": "4dbdcb6d9d29cca3090dab834466826cbc8e3390985794626dca9171dc38362f",
+      "size": 177440,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev33+gcaa7195755de",
+        "loom.repo": "2AMLogic/gf180-sar-adc",
+        "commit": "648b215f00f299ffe6ada8d318aab9c469a7d7ab"
+      },
+      "uri": "artifact:evidence/2AMLogic__gf180-sar-adc/4d/4dbdcb6d9d29cca3090dab834466826cbc8e3390985794626dca9171dc38362f",
+      "name": "sim/adc-enob-fft/investigations/20261221-issue-1348-data/logs/t125/tt_-40c_3.30v.log"
+    },
+    {
+      "sha256": "c6bb39d35e428c902dc924fffc3c55be2dac49b17e3e86c6c4f3e84fe9d15f53",
+      "size": 177440,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev33+gcaa7195755de",
+        "loom.repo": "2AMLogic/gf180-sar-adc",
+        "commit": "648b215f00f299ffe6ada8d318aab9c469a7d7ab"
+      },
+      "uri": "artifact:evidence/2AMLogic__gf180-sar-adc/c6/c6bb39d35e428c902dc924fffc3c55be2dac49b17e3e86c6c4f3e84fe9d15f53",
+      "name": "sim/adc-enob-fft/investigations/20261221-issue-1348-data/logs/t125/tt_-40c_3.63v.log"
+    },
+    {
+      "sha256": "17be4a973a09bd5ac466c0b02ce611668f4cb24e56ebfcf6cfa415d870da24f0",
+      "size": 177296,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev33+gcaa7195755de",
+        "loom.repo": "2AMLogic/gf180-sar-adc",
+        "commit": "648b215f00f299ffe6ada8d318aab9c469a7d7ab"
+      },
+      "uri": "artifact:evidence/2AMLogic__gf180-sar-adc/17/17be4a973a09bd5ac466c0b02ce611668f4cb24e56ebfcf6cfa415d870da24f0",
+      "name": "sim/adc-enob-fft/investigations/20261221-issue-1348-data/logs/t125/tt_125c_2.97v.log"
+    },
+    {
+      "sha256": "4d4e052167b582589a738de02eee0c4a3a6e99a855770d6af44d60ade9e69814",
+      "size": 177439,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev33+gcaa7195755de",
+        "loom.repo": "2AMLogic/gf180-sar-adc",
+        "commit": "648b215f00f299ffe6ada8d318aab9c469a7d7ab"
+      },
+      "uri": "artifact:evidence/2AMLogic__gf180-sar-adc/4d/4d4e052167b582589a738de02eee0c4a3a6e99a855770d6af44d60ade9e69814",
+      "name": "sim/adc-enob-fft/investigations/20261221-issue-1348-data/logs/t125/tt_27c_2.97v.log"
+    },
+    {
+      "sha256": "c28abcc1f92b897e40b28d65b2d7b1872cfc97565beeead655232242d955b6e3",
+      "size": 177439,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev33+gcaa7195755de",
+        "loom.repo": "2AMLogic/gf180-sar-adc",
+        "commit": "648b215f00f299ffe6ada8d318aab9c469a7d7ab"
+      },
+      "uri": "artifact:evidence/2AMLogic__gf180-sar-adc/c2/c28abcc1f92b897e40b28d65b2d7b1872cfc97565beeead655232242d955b6e3",
+      "name": "sim/adc-enob-fft/investigations/20261221-issue-1348-data/logs/t125/tt_27c_3.30v.log"
+    }
+  ]
+}

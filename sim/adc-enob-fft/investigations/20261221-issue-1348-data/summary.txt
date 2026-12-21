@@ -1,0 +1,9 @@
+captures: 22 new + 8 reused = 30 of 54; corners with both tones: 13/27; missing new captures: 24
+SFDR worst per tone: bin 125 57.13 dB `ss_27c_2.97v`; bin 115 60.46 dB `ss_-40c_2.97v`; min over tone set 57.13 dB `ss_27c_2.97v`
+composed ENOB worst per tone: bin 125 8.560 `ss_27c_2.97v`; bin 115 8.905 `ss_-40c_2.97v`; min over tone set 8.560 `ss_27c_2.97v`
+SFDR tone spread (115 - 125): min +0.10 (`tt_125c_2.97v`), max +4.64 (`ss_125c_2.97v`), mean +2.18 dB over 13 corners
+composed-ENOB tone spread (115 - 125): min +0.088, max +0.376, mean +0.189 bits over 13 corners
+row failures at bin 125: SFDR < 62 dB at 8/17; composed ENOB <= 9.0 at 4/17
+row failures at bin 115: SFDR < 62 dB at 3/13; composed ENOB <= 9.0 at 2/13
+row failures on the min over the tone set: SFDR < 62 dB at 8/13; composed ENOB <= 9.0 at 4/13
+unresolved by capture: SFDR row at 5 corners, ENOB row at 2 corners

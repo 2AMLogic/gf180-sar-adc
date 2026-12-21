@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "status": "submitted",
+  "job_id": "klt-sim-15850ab33617",
+  "bucket": "2am-batch-jobs-221082181346",
+  "region": "us-east-1",
+  "jobs_prefix": "jobs",
+  "job_uri": "s3://2am-batch-jobs-221082181346/jobs/klt-sim-15850ab33617",
+  "launched_at": "2026-12-21T18:48:23Z",
+  "request_sha256": null,
+  "unit_count": 1,
+  "note": "envelope reconstructed from the --submit-only stdout of the timing probe; request_sha256 is read back from the attach report if it carries one"
+}
