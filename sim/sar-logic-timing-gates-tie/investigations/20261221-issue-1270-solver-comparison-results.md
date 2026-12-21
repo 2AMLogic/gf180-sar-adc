@@ -7,9 +7,11 @@ period of 1000.0004 ns, and it matched the November reference on everything
 November measured. The other three
 profiles were killed at the 2400 s budget before reaching any measurement.
 `reltol=1e-4` alone was still advancing, at 5.4015 µs. `method=gear`, alone
-and with `reltol=1e-4`, stopped advancing between 0.51 ns and 0.55 ns after
-the clock's rising edge at 62.5 ns, and covered 36 ps and 26 ps in the rest of
-its budget. For this corner the settled code and the mean period are therefore
+and with `reltol=1e-4`, crossed the clock's rising edge (62.5 ns, 100 ps rise,
+complete at 62.6 ns) and then advanced slowly: their last printed times were
+63.0473 ns and 63.0327 ns, and they covered 36 ps and 26 ps in the last 1680 s
+and 1200 s of their budgets. Whether either would leave that slow region with
+a longer budget is not established. For this corner the settled code and the mean period are therefore
 known under the defaults only. No change to simulation policy is proposed.
 [Per-run record and stored evidence](../campaigns/20261221-solver-comparison-476e430d0ca5.md)
 
@@ -97,16 +99,21 @@ first printed a time at or beyond the last time a column printed.
 
 These are reported before any discussion of policy, as the issue asks.
 
-1. **Gear does not get past the first clean clock edge on this deck.** The
-   clock is `pulse(0 {vdd_val} 0 100p 100p 31.25n 62.5n)` and `tie_start` is
-   high until 125 ns, so the rising edge at 62.5 ns is the second rising
-   edge. `gear` printed 63.0112 ns at 30% of its budget and 63.0473 ns when
-   killed: 36 ps in the remaining 1680 s. `reltol-gear` printed 63.0070 ns at
-   50% and 63.0327 ns when killed: 26 ps in the remaining 1200 s. The two
+1. **Gear crossed the 62.5 ns edge, then advanced very slowly just after it.**
+   The clock is `pulse(0 {vdd_val} 0 100p 100p 31.25n 62.5n)` and
+   `tie_start` is high until 125 ns, so the rising edge at 62.5 ns is the
+   second rising edge; with its 100 ps rise the transition ends at 62.6 ns.
+   `gear` printed 63.0112 ns at 30% of its budget and 63.0473 ns as its last
+   printed time: 36 ps in the remaining 1680 s. `reltol-gear` printed
+   63.0070 ns at 50% and 63.0327 ns as its last printed time: 26 ps in the
+   remaining 1200 s. Both last printed times are about 0.43 to 0.45 ns past
+   the end of the edge, so both units crossed it. These are the last printed
+   times, not the times at which the units were killed; the transcript does
+   not show how far each had come in the last print interval. The two
    trapezoidal units passed both of those times within 27 s. Each Gear unit
    also crawled once before, between 0.42 ns and 0.44 ns just after the edge at
-   time zero, and then moved on. Whether a Gear unit would cross the 62.5 ns
-   edge, or abort, with more time is not established.
+   time zero, and then moved on. Whether either Gear unit would progress beyond
+   the slow region after 62.6 ns, or abort, with more time is not established.
 2. **`reltol=1e-4` alone needs more than the budget on this worker.** It was
    killed at 5.4015 µs of 8.5 µs. Reaching that time took it 2399 s and took
    `default` an estimated 604 s, in the same job on the same worker. From 40%
@@ -176,7 +183,7 @@ completes. The SKY130 cost ratios do not carry over to this deck.
 
 Each of these needs its own decision and is outside this comparison's scope:
 a different budget or placement for the three profiles that did not complete;
-the cause of the Gear stall at the 62.5 ns edge; the cause of the 3.05×
+the cause of the slow Gear progress after the 62.5 ns edge; the cause of the 3.05×
 slowdown against November.
 
 ## Reproduce

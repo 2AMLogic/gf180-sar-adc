@@ -12,6 +12,8 @@ seconds -- at a wall-clock cadence while a control-block ``tran`` runs, so a
 killed unit's transcript still shows how far it had come.
 """
 
+from __future__ import annotations
+
 import argparse
 import json
 import re
