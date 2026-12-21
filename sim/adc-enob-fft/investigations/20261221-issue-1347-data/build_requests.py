@@ -49,8 +49,10 @@ def emit(sub, name, tb, plan, proc, temps, supply, timeout):
     body = B.build_body(tb, pdk, supply_v=supply)
     (d / f"{name}.json").write_text(text)
     (d / f"{name}.spice").write_text(body)
-    # The committed copy of the exact request document (the body stays in the
-    # git-ignored work tree; its sha256 is in bodies.json).
+    # The committed copy of the exact request document. The body stays in the
+    # git-ignored work tree: it embeds this host's PDK include path, so its
+    # sha256 is host-local (bodies.local.json). The committed bodies.json is the
+    # identity of the body each receipt submitted, and only submit.sh writes it.
     committed = DATA / "requests" / sub
     committed.mkdir(parents=True, exist_ok=True)
     (committed / f"{name}.json").write_text(text)
@@ -67,7 +69,7 @@ def main() -> int:
                 name = f"{wleg}-{tleg}-{proc}-{temp}c-2p97v"
                 bodies[name] = emit(f"{wleg}-{tleg}", name, tb, plan, proc, [temp], 2.97, 3300)
                 print(name, bodies[name][:16])
-    (DATA / "bodies.json").write_text(json.dumps(bodies, indent=1, sort_keys=True) + "\n")
+    (WORK / "bodies.local.json").write_text(json.dumps(bodies, indent=1, sort_keys=True) + "\n")
     return 0
 
 

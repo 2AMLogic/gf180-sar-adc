@@ -4,9 +4,9 @@
 - **Base commit**: `648b215f` (main). Deck base: `b281aa8` -- the same extracted baseline the #935 C1 leg and the #943 record ran.
 - **Scope**: the #943 record's re-sized **A2(i)** measurement, as #1347 states it: the extracted baseline and the #943 capture protocol (N = 256 at bins 125 and 115), **only** the acquisition-leg width varied between candidates (1.5x and 1.75x), at 2.97 V over ss/tt/ff x -40/27/125 C. **Evidence only**: no `spec/` file, README row, ratified bound or existing `sim/` record is edited, and no width is adopted, ratified or recommended here.
 - **Status**: ****PARTIAL** -- 19 of the 36 corner-jobs collected and analysed in this record (25 submitted to the fleet; 6 submitted but not collected; 11 not yet submitted). The tooling is complete and idempotent and the remaining jobs are fleet-capacity work only (Sec. 7). **No full-grid verdict is claimed**: the screen verdicts below cover only the width x corner cells that have both tones.**
-- **Verdict (as measured)**: - **1.5x**, on the 7 of 9 corners with both tones: worst SFDR (min over tones) `ss_-40c_2.97v` 61.92 dB, worst composed ENOB (min over tones) `ss_-40c_2.97v` 9.052 b; SFDR verdicts 6 pass / 0 fail / 1 unresolved, ENOB verdicts 7 pass / 0 fail / 0 unresolved. Governing point `ss_-40c_2.97v`: SFDR 61.92 / 65.28 -> min 61.92 dB vs >= 62 dB: **unresolved by capture**; ENOB 9.052 / 9.320 -> min 9.052 b vs > 9.0: **pass** (1x two-tone baseline: 58.62 dB / 8.781 b).
+- **Verdict (as measured)**: - **1.5x**, on the 7 of 9 corners with both tones: worst SFDR (min over tones) `ss_-40c_2.97v` 61.92 dB, worst composed ENOB (min over tones) `ss_-40c_2.97v` 9.052 b; SFDR verdicts 3 pass / 0 fail / 4 unresolved, ENOB verdicts 5 pass / 0 fail / 2 unresolved. Governing point `ss_-40c_2.97v`: SFDR 61.92 / 65.28 -> min 61.92 dB vs >= 62 dB: **unresolved by capture**; ENOB 9.052 / 9.320 -> min 9.052 b vs > 9.0: **unresolved by capture** (margin 0.052 b, tone spread 0.268 b) (1x two-tone baseline: 58.62 dB / 8.781 b).
 - **1.75x**: no corner has both tones yet -- nothing to read.
-Read together: at 1.5x the cold composed-ENOB shortfall #943 measured at the governing point is recovered at both tones (9.052 / 9.320 b against 8.781 / 8.905 b at 1x), while the cold SFDR row is left on the capture's resolution limit -- neither met nor missed by the two-tone protocol. Whether 1.5x recovers **both** rows at cold ss, and whether 1.75x does better, is **not answered by this record**.
+Read together: at 1.5x both tones at the governing point read above 9 bits of composed ENOB (9.052 / 9.320 b against 8.781 / 8.905 b at 1x), but the margin to the row is inside the tone spread, and the cold SFDR tones straddle 62 dB -- the two-tone protocol resolves neither row there. Whether 1.5x recovers **both** rows at cold ss, and whether 1.75x does better, is **not answered by this record**.
 
 ## 1. What ran
 
@@ -41,7 +41,7 @@ This is a **netlist-level** width change, as #429's schematic sweep was: the par
 
 | Item | Value |
 |---|---|
-| Requests | `requests/<leg>/<name>.json` -- the exact documents submitted (`harness.batch.build_request`, sorted-key serialization); bodies `requests/<leg>/<name>.spice` are the `build_body` output (the PDK include path they carry is this host's; klt rewrites it to the runner's `$PDK_ROOT` at submit, so the uploaded bytes differ there, as #943 recorded) |
+| Requests | `requests/<leg>/<name>.json` -- the exact documents submitted (`harness.batch.build_request`, sorted-key serialization); bodies are the `build_body` output (git-ignored, under `sim/.work/issue-1347/req/`). Each body carries the submitting host's PDK include path (klt rewrites it to the runner's `$PDK_ROOT` at submit, so the uploaded bytes differ there, as #943 recorded). `bodies.json` holds the SHA-256 of the body each receipt submitted and is written only by `submit.sh`; `build_requests.py` puts the regenerating host's hashes in `sim/.work/issue-1347/bodies.local.json` |
 | Receipts | `jobs/<name>.submit.json` -- klt's `--submit-only` payload verbatim (job id, `launched_at`, `request_sha256`, `job_ceiling`). The receipt's `request_sha256` is klt's digest of the normalized upload, not of the committed file (same as #943) |
 | Model library | `libs.tech/ngspice/sm141064.ngspice`, SHA-256 `f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24` -- asserted equal on every collected point, client-side and runner-side (equals #430's, #935's and #943's) |
 | PDK | gf180mcuD, open_pdks `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7` -- the runner's executed stamp (`open_pdks f6eeac7d...`) and `pdk_stamp_comparison: match` asserted on every collected point; client root `~/.ciel` (`PDK_ROOT`), the repo pin |
@@ -62,15 +62,15 @@ SFDR in dB, composed ENOB in bits; **min** is the design-margin reading (#943 pr
 
 | corner | SFDR 125 | SFDR 115 | SFDR min | spread | SFDR vs 62 dB | ENOB 125 | ENOB 115 | ENOB min | spread | ENOB vs 9.0 | gmin run / #430 | 1x #943 min SFDR / ENOB | 1x #430 N=64 SFDR / ENOB |
 |---|---:|---:|---:|---:|---|---:|---:|---:|---:|---|---|---|---|
-| `ss_-40c_2.97v` | 61.92 | 65.28 | **61.92** | 3.37 | unresolved by capture | 9.052 | 9.320 | **9.052** | 0.268 | pass | no / no | 58.62 / 8.781 | 57.96 / 8.734 |
+| `ss_-40c_2.97v` | 61.92 | 65.28 | **61.92** | 3.37 | unresolved by capture | 9.052 | 9.320 | **9.052** | 0.268 | unresolved by capture | no / no | 58.62 / 8.781 | 57.96 / 8.734 |
 | `ss_27c_2.97v` | incomplete: bin 125 61.74 dB / 9.118; bin 115 uncollected | | | | | | | | | | | | -- | 59.53 / 8.873 |
-| `ss_125c_2.97v` | 63.31 | 66.94 | **63.31** | 3.64 | pass | 9.067 | 9.288 | **9.067** | 0.221 | pass | no / no | 58.59 / 8.844 | 61.09 / 8.970 |
+| `ss_125c_2.97v` | 63.31 | 66.94 | **63.31** | 3.64 | unresolved by capture | 9.067 | 9.288 | **9.067** | 0.221 | unresolved by capture | no / no | 58.59 / 8.844 | 61.09 / 8.970 |
 | `tt_-40c_2.97v` | 64.08 | 65.26 | **64.08** | 1.18 | pass | 9.175 | 9.347 | **9.175** | 0.172 | pass | yes / yes | -- | 64.37 / 9.173 |
 | `tt_27c_2.97v` | 64.87 | 65.57 | **64.87** | 0.70 | pass | 9.245 | 9.352 | **9.245** | 0.107 | pass | yes / yes | -- | 65.45 / 9.433 |
 | `tt_125c_2.97v` | incomplete: bin 115 64.64 dB / 9.375; bin 125 uncollected | | | | | | | | | | | | -- | 62.58 / 9.120 |
 | `ff_-40c_2.97v` | 64.23 | 64.08 | **64.08** | 0.16 | pass | 9.317 | 9.313 | **9.313** | 0.004 | pass | yes / yes | -- | 62.06 / 9.184 |
-| `ff_27c_2.97v` | 63.02 | 64.99 | **63.02** | 1.97 | pass | 9.255 | 9.356 | **9.255** | 0.101 | pass | yes / yes | -- | 62.65 / 9.241 |
-| `ff_125c_2.97v` | 63.10 | 62.48 | **62.48** | 0.62 | pass | 9.314 | 9.274 | **9.274** | 0.040 | pass | no / no | 61.81 / 9.114 | 60.41 / 9.247 |
+| `ff_27c_2.97v` | 63.02 | 64.99 | **63.02** | 1.97 | unresolved by capture | 9.255 | 9.356 | **9.255** | 0.101 | pass | yes / yes | -- | 62.65 / 9.241 |
+| `ff_125c_2.97v` | 63.10 | 62.48 | **62.48** | 0.62 | unresolved by capture | 9.314 | 9.274 | **9.274** | 0.040 | pass | no / no | 61.81 / 9.114 | 60.41 / 9.247 |
 
 - Worst SFDR (min over tones): `ss_-40c_2.97v` **61.92 dB**; worst composed ENOB (min over tones): `ss_-40c_2.97v` **9.052 b**. Tone band (bin 115 minus bin 125) over these corners: -0.62 .. +3.64 dB; per-point spread 0.16 .. 3.64 dB.
 
@@ -90,7 +90,7 @@ SFDR in dB, composed ENOB in bits; **min** is the design-margin reading (#943 pr
 
 ### 4.2 The governing point, explicitly
 
-At **1.5x**, `ss_-40c_2.97v`: SFDR **61.92 dB** at bin 125 and **65.28 dB** at bin 115. The two tones **straddle the 62 dB row** (0.08 dB below it at bin 125, 3.28 dB above at bin 115), so under the #943 resolution rule the SFDR verdict is **"unresolved by capture"**: this capture cannot say whether the 1.5x cold-ss point meets the row -- the situation #943 found for the 1x baseline at `ss_125c`, now at the governing corner. Composed ENOB is **9.052 / 9.320 b -> min 9.052 b > 9.0: pass**, tone-robust.
+At **1.5x**, `ss_-40c_2.97v`: SFDR **61.92 dB** at bin 125 and **65.28 dB** at bin 115. The two tones **straddle the 62 dB row** (0.08 dB below it at bin 125, 3.28 dB above at bin 115), so under the #943 resolution rule the SFDR verdict is **"unresolved by capture"**: this capture cannot say whether the 1.5x cold-ss point meets the row -- the situation #943 found for the 1x baseline at `ss_125c`, now at the governing corner. Composed ENOB is **9.052 / 9.320 b -> min 9.052 b**: both tones are above 9.0, but the 0.052 b margin is covered by the 0.268 b tone spread, so the ENOB verdict is also **"unresolved by capture"**.
 
 Against the 1x two-tone baseline at this point (#943: 58.62 / 60.46 dB, 8.781 / 8.905 b) the per-tone moves are +3.30 dB (bin 125) and +4.82 dB (bin 115) in SFDR and +0.271 / +0.415 b in composed ENOB -- every one positive at both tones, so the **direction** of the move is tone-robust; the bin-125 SFDR move (+3.30 dB) sits inside the tone band this run measures (-0.62..+3.64 dB), so the **size** of the SFDR improvement is at the resolution limit.
 
@@ -102,14 +102,14 @@ No 1.75x corner has both tones, so **the 1.75x-vs-1.5x ordering is not measured 
 Move from 1x at the other three #943 governing points, 1.5x min-over-tones minus 1x min-over-tones: `ss_27c` (bin 125 only so far: 61.74 vs 57.13, +4.61 dB), `ss_125c` 63.31 - 58.59 = **+4.72 dB** / 9.067 - 8.844 = +0.223 b, `ff_125c` 62.48 - 61.81 = **+0.67 dB** / 9.274 - 9.114 = +0.160 b. The `ss_125c` SFDR move (+4.72 dB) clears both the #943 band (+1.85..+4.64) and this run's; the `ff_125c` move (+0.67 dB) does not clear either and is **unresolved by capture**.
 ## 5. The resolution rule, applied
 
-As #943 Sec. 5 states it, and as `collate.py` applies it mechanically: the per-corner figure is the **min over the tone set** {bin 125, bin 115}; a pass/fail is claimed only when it clears the measured tone **spread** at that point. Concretely, per cell: **pass** if the min over tones meets the row (SFDR >= 62 dB, composed ENOB > 9.0); **fail** if the max over tones does not; otherwise -- the tones straddle the row -- **"unresolved by capture"**, recorded as neither pass nor fail.
+As #943 Sec. 5 states it, and as `collate.py` applies it mechanically: the per-corner figure is the **min over the tone set** {bin 125, bin 115}, and a pass/fail is claimed only when its margin to the row clears the measured tone **spread** at that point. Per cell: **pass** if min - row > spread; **fail** if neither tone meets the row (SFDR >= 62 dB, composed ENOB > 9.0); otherwise -- the tones straddle the row, or both meet it by a margin the spread covers -- **"unresolved by capture"**, recorded as neither pass nor fail.
 
 The band, re-measured wherever the protocol runs: over the seven complete 1.5x cells, bin 115 minus bin 125 is **-0.62 .. +3.64 dB** (per-point spread 0.16 .. 3.64 dB). That differs from the 1x baseline's band at its four points (+1.85 .. +4.64 dB, all positive): at 1.5x `ff_125c` reads 0.62 dB **lower** at bin 115 than at bin 125, so the sign of the tone-to-tone move is not a fixed property of a corner -- which is the reason the rule reads the spread, not a signed offset. ENOB spreads are 0.004 .. 0.268 b over the same cells.
 ## 6. Which widths survive this screen
 
 Stated exactly, on what is collected:
 
-- **1.5x -- does not yet survive this screen.** It has **no failing cell**: 6 of its 7 complete corners pass both rows (min over tones) and the seventh, the governing `ss_-40c_2.97v`, passes ENOB and is **unresolved by capture** on SFDR (61.92 / 65.28 dB against the 62 dB row). Two corners (`ss_27c`, `tt_125c`) are incomplete. A width survives when all nine corners pass both rows under the resolution rule; at 1.5x one cell is unresolved and two are unmeasured, so the question is open, not answered either way.
+- **1.5x -- does not yet survive this screen.** It has **no failing cell**. Of its 7 complete corners, 3 pass both rows (`tt_-40c`, `tt_27c`, `ff_-40c`) and 4 are **unresolved by capture** on at least one: SFDR and ENOB at the governing `ss_-40c` and at `ss_125c`, SFDR at `ff_27c` and `ff_125c`. Two corners (`ss_27c`, `tt_125c`) are incomplete. A width survives when all nine corners pass both rows under the resolution rule; the question is open, not answered either way.
 - **1.75x -- not evaluated.** Three single-tone (bin 125) points are collected (`ff_-40c`, `ff_27c`, `ff_125c`: 63.55 / 62.68 / 60.87 dB, 9.306 / 9.208 / 9.141 b); no corner has both tones, so no verdict cell exists.
 
 Neither width can be adopted, ratified or recommended on this record. The screen needs the remaining 17 corner-jobs (Sec. 7) before the sentence "which widths survive" can be written; the resume procedure below is the whole of that work.
@@ -144,4 +144,4 @@ bash sim/adc-enob-fft/investigations/20261221-issue-1347-data/collect.sh   # att
 python3 sim/adc-enob-fft/investigations/20261221-issue-1347-data/collate.py  # regenerates points.{json,md} and screen.{json,md}
 ```
 
-`collate.py` writes every one of the 36 slots: `collected`, `uncollected` (a receipt exists, no report yet -- running, queued, interrupted) or `not_submitted`. Attach with `PDK_ROOT` exactly as at submit (Sec. 7). The single interrupted job, `w150-t125-tt-125c-2p97v` (`klt-sim-facb6c467259`), needs `--resume` on the same `-o` directory or a fresh `submit.sh` pass after its receipt is moved aside.
+`collate.py` writes every one of the 36 slots: `collected`, `uncollected` (a receipt exists, no report yet -- running, queued, interrupted) or `not_submitted`. A published point whose report is not on this host keeps its `points.json` row, so a fresh checkout can resume by attaching only the new jobs. The script writes nothing if a published point would be lost or its receipt no longer matches, or if a report's job id or executed PDK stamp is not the receipt's job and the `sim/toolchain.json` pin. Attach with `PDK_ROOT` exactly as at submit (Sec. 7). The single interrupted job, `w150-t125-tt-125c-2p97v` (`klt-sim-facb6c467259`), needs `--resume` on the same `-o` directory or a fresh `submit.sh` pass after its receipt is moved aside.

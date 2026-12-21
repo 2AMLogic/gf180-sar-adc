@@ -6,7 +6,8 @@
 # sim/.work/issue-1347/out/<name>/ (klt's exit 4 is the known `error` rollup
 # of the decerr_* expr gap on the 0.9.0/0.10.0 runner -- the report is still
 # complete); a job still running or interrupted is listed and left alone.
-# Safe to re-run; already-collected reports are kept.
+# Safe to re-run; a cached report of the receipt's job is kept, one from any
+# other job (the receipt was replaced) is moved aside and the new job attached.
 #
 # PDK_ROOT must be set exactly as it was at submit (the first job of this
 # record was submitted before it was exported -- attach it with PDK_ROOT
@@ -27,7 +28,14 @@ for R in "$JOBS"/*.submit.json; do
   N="$(basename "$R" .submit.json)"
   sub="$(echo "$N" | cut -d- -f1,2)"
   J="$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['job_id'])" "$R")"
-  if [ -s "$OUT/$N/report.json" ]; then echo "$N: collected"; continue; fi
+  if [ -s "$OUT/$N/report.json" ]; then
+    CACHED="$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['environment']['remote']['job_id'])" "$OUT/$N/report.json" 2>/dev/null)"
+    if [ "$CACHED" = "$J" ]; then echo "$N: collected"; continue; fi
+    STALE="$WT/sim/.work/issue-1347/stale/$N-$(date -u +%Y%m%dT%H%M%SZ)"
+    mkdir -p "$(dirname "$STALE")"
+    mv "$OUT/$N" "$STALE" || continue
+    echo "$N: cached report is job ${CACHED:-unknown}, receipt is $J -- moved to $STALE"
+  fi
   STATE="$(timeout 120 klt sim --job-status "$J" --format json 2>/dev/null \
            | python3 -c "import json,sys; d=json.load(sys.stdin); print(d.get('state','?'), d.get('terminal'))" 2>/dev/null)"
   case "$STATE" in

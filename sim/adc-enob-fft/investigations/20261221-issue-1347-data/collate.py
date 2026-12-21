@@ -2,19 +2,24 @@
 """Issue #1347: collate the collected batch outputs into points.json / points.md
 and the two-tone screen verdicts (screen.md).
 
-Reads sim/.work/issue-1347/{out,req}/ (the klt --submit-only / --attach layout)
-and <DATA>/jobs/*.submit.json (the batch receipts). A slot whose report.json is
-not there yet is written as `uncollected`, so the script is safe to re-run
-while the fleet is still draining. SFDR is sim/adc-enob-fft/testbench/
+Reads sim/.work/issue-1347/out/ (the klt --attach layout) and
+<DATA>/jobs/*.submit.json (the batch receipts). A slot with no report.json
+keeps its published `collected` row from <DATA>/points.json when that row
+matches the receipt, and is otherwise written as `uncollected`; the script
+stops before writing anything if a published point would be lost, so it is safe
+to re-run from a fresh checkout or while the fleet is still draining. A report
+is accepted only if its remote job id is the receipt's and its executed PDK
+stamp is the sim/toolchain.json pin. SFDR is sim/adc-enob-fft/testbench/
 analyze_fft.py's analyze() at N = 256 and the leg's bin; composed ENOB uses the
 same noise terms as compose_enob_by_corner.py (same-corner comparator noise
 record + same-temperature kT/C at C_side 8.827 pF), as in #935 and #943.
 
-Resolution rule (#943 Sec 5), applied here exactly as stated there: the
-per-corner figure is the MIN over the tone set {bin 125, bin 115}, and a
-pass/fail verdict is only claimed when it clears the measured tone spread at
-that point. A point whose two tones straddle a row is recorded as
-"unresolved by capture", never as pass or fail.
+Resolution rule (#943 Sec 5): the per-corner figure is the MIN over the tone
+set {bin 125, bin 115}, and a pass/fail verdict is only claimed when its margin
+to the row clears the measured tone spread at that point. A pass needs
+min - row > spread; a fail needs both tones to miss the row; everything else,
+including two passing tones whose margin the spread covers, is recorded as
+"unresolved by capture".
 
 Comparison columns (not claims re-measured here):
   *_943_two_tone  the 1x baseline's N = 256 two-tone figures at the four
@@ -47,6 +52,7 @@ N = 256
 ENOB_ROW = 9.0       # composed ENOB > 9.0
 SFDR_ROW = 62.0      # SFDR >= 62 dB
 GOVERNING = "ss_-40c_2.97v"
+PDK_PIN = json.loads((SIM / "toolchain.json").read_text())["open_pdks"]
 MODEL_LIB_SHA = "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24"
 # Corners the #430 27-point record flags for "Dynamic gmin stepping failed" at
 # 2.97 V on the 1x baseline (its Sec 2) -- a property of the corner, not of a width.
@@ -65,7 +71,10 @@ for row in json.loads((REF943 / "points.json").read_text()):
 
 noise = ce.read_noise_rows(ce.DEFAULT_NOISE)
 LSB_UV = 3.3 / 1024 * 1e6
-bodies = json.loads((DATA / "bodies.json").read_text())
+
+
+class CollateError(RuntimeError):
+    """Refuse to write: unverifiable report, or a published point would be lost."""
 
 
 def cid(proc: str, temp: int) -> str:
@@ -76,10 +85,36 @@ def slot(wleg: str, tleg: str, proc: str, temp: int) -> str:
     return f"{wleg}-{tleg}-{proc}-{temp}c-2p97v"
 
 
-def read_point(name: str) -> dict:
+def check_report(name: str, rep: dict, sub: dict, body_sha: str) -> None:
+    """The report is the receipt's job, run on the pinned PDK and models."""
+    env = rep["environment"]
+    rem = env["remote"]
+    stamp_cmp = pdk_stamp_comparison(env)
+    pdk_stamp = ((rem.get("worker_environment") or {}).get("pdk") or {}).get("stamp_text")
+    for what, got, want in (
+            ("remote job id", rem.get("job_id"), sub["job_id"]),
+            ("executed PDK stamp", pdk_stamp, f"open_pdks {PDK_PIN}"),
+            ("PDK stamp comparison", stamp_cmp.get("status"), "match"),
+            ("client model library", env.get("models_lib_sha256"), MODEL_LIB_SHA),
+            ("runner model library", rem.get("runner_models_lib_sha256"), MODEL_LIB_SHA),
+            ("submitted body", env.get("netlist_sha256"), body_sha)):
+        if got != want:
+            raise CollateError(f"{name}: {what} is {got!r}, expected {want!r}")
+
+
+def pdk_stamp_comparison(env: dict) -> dict:
+    rem = env["remote"]
+    return ((rem.get("worker_environment") or {}).get("pdk_stamp_comparison")
+            or rem.get("pdk_stamp_comparison") or env.get("pdk_stamp_comparison") or {})
+
+
+def read_point(name: str, bodies: dict, decks: dict, prior: dict | None) -> dict:
+    """One slot's row. `prior` is its published `collected` row, if any."""
     rep_path = WORK / "out" / name / "report.json"
     receipt = DATA / "jobs" / f"{name}.submit.json"
     if not receipt.exists():
+        if prior:
+            raise CollateError(f"{name}: published point has no receipt")
         wleg, tleg, proc, temp = re.match(r"^(w\d+)-(t\d+)-(ss|tt|ff)-(-?\d+)c-2p97v$", name).groups()
         return {"leg": f"{wleg}/{tleg}", "width": wleg, "scale": WIDTHS[wleg], "tone": tleg,
                 "corner_id": cid(proc, int(temp)), "n": N, "bin": TONES[tleg], "status": "not_submitted"}
@@ -93,18 +128,19 @@ def read_point(name: str) -> dict:
             "job_id": sub["job_id"], "launched_at": sub["launched_at"],
             "request_sha256": sub["request_sha256"],
             "body_sha256": bodies[name],
-            "netlist_sha256": json.loads((WORK / "decks.json").read_text())[f"{wleg}/{tleg}"]["deck_sha256"]}
+            "netlist_sha256": decks[f"{wleg}/{tleg}"]["deck_sha256"]}
+    if prior:
+        changed = [k for k in ("job_id", "launched_at", "request_sha256", "body_sha256", "netlist_sha256")
+                   if prior.get(k) != base[k]]
+        if changed:
+            raise CollateError(f"{name}: published point no longer matches its receipt/identity: {changed}")
     if not rep_path.exists():
-        return {**base, "status": "uncollected"}
+        return prior if prior else {**base, "status": "uncollected"}
     rep = json.loads(rep_path.read_text())
+    check_report(name, rep, sub, bodies[name])
     env = rep["environment"]
     rem = env["remote"]
-    assert env["models_lib_sha256"] == MODEL_LIB_SHA, (name, env["models_lib_sha256"])
-    assert rem["runner_models_lib_sha256"] == MODEL_LIB_SHA, (name, rem["runner_models_lib_sha256"])
-    assert env["netlist_sha256"] == bodies[name], (name, env["netlist_sha256"])
-    stamp_cmp = ((rem.get("worker_environment") or {}).get("pdk_stamp_comparison")
-                 or rem.get("pdk_stamp_comparison") or env.get("pdk_stamp_comparison") or {})
-    assert stamp_cmp.get("status") == "match", (name, stamp_cmp)
+    stamp_cmp = pdk_stamp_comparison(env)
     (c,) = rep["corners"]
     assert c["corner_id"] == f"{proc}/novdd/{temp}C", (name, c["corner_id"])
     sign = "n" if temp < 0 else ""
@@ -116,6 +152,9 @@ def read_point(name: str) -> dict:
     sig_lsb = math.hypot(noise[corner], ktc) / LSB_UV
     enob_c = af.analyze(codes, TONES[tleg], sigma_extra_lsb=sig_lsb)["enob_composed_bits"]
     h_end = [m["value"] for m in c["measurements"] if m["name"] == "h_end_1"]
+    log_sha = hashlib.sha256(log.read_bytes()).hexdigest()
+    if prior and prior["log_sha256"] != log_sha:
+        raise CollateError(f"{name}: log differs from the published point's")
     return {
         **base, "status": "collected",
         "sfdr_db": r["sfdr_db"], "thd_db": r["thd_db"], "sndr_db": r["sndr_db"],
@@ -126,12 +165,14 @@ def read_point(name: str) -> dict:
         "klt_status": c["status"], "runtime_s": c.get("runtime_s"),
         "peak_rss_gib": (c.get("peak_rss_bytes") or 0) / 2**30,
         "fleet_state": rem.get("state"), "fleet_exit_code": rem.get("exit_code"),
-        "log_sha256": hashlib.sha256(log.read_bytes()).hexdigest(),
+        "log_sha256": log_sha,
         "runner_netlist_closure_sha256": (rem.get("runner_netlist_closure") or [{}])[0].get("sha256"),
         "models_lib_sha256": env["models_lib_sha256"],
         "ngspice": env.get("engine_version"),
         "ngspice_binary_sha256": (env.get("engine_build") or {}).get("binary_sha256"),
-        "runner_klt": rem.get("runner_klt_version"), "client_klt": rem.get("client_klt_version"),
+        "runner_klt": rem.get("runner_klt_version"),
+        # A later re-attach of the same log keeps the publishing client's stamp.
+        "client_klt": prior["client_klt"] if prior else rem.get("client_klt_version"),
         "runner_compatibility": rem.get("runner_compatibility"),
         "instance_type": rem.get("instance_type"), "lifecycle": rem.get("lifecycle"),
         "pdk_stamp": ((rem.get("worker_environment") or {}).get("pdk") or {}).get("stamp_text"),
@@ -141,15 +182,26 @@ def read_point(name: str) -> dict:
 
 def verdict(lo: float, hi: float, row: float, strict: bool) -> str:
     ok = (lambda x: x > row) if strict else (lambda x: x >= row)
-    if ok(lo):
-        return "pass"
     if not ok(hi):
         return "fail"
+    if ok(lo) and lo - row > hi - lo:
+        return "pass"
     return "unresolved by capture"
 
 
 def main() -> int:
-    points = [read_point(slot(w, t, p, T)) for w in WIDTHS for t in TONES for p in PROCS for T in TEMPS]
+    bodies = json.loads((DATA / "bodies.json").read_text())
+    decks = json.loads((DATA / "decks.json").read_text())
+    published = {}
+    if (DATA / "points.json").exists():
+        for x in json.loads((DATA / "points.json").read_text()):
+            if x["status"] == "collected":
+                w, t = x["leg"].split("/")
+                proc, temp = re.match(r"^(ss|tt|ff)_(-?\d+)c_", x["corner_id"]).groups()
+                published[slot(w, t, proc, int(temp))] = x
+    # Every slot is read and verified before the first write.
+    points = [read_point(n, bodies, decks, published.get(n))
+              for n in (slot(w, t, p, T) for w in WIDTHS for t in TONES for p in PROCS for T in TEMPS)]
     (DATA / "points.json").write_text(json.dumps(points, indent=1) + "\n")
     with open(DATA / "points.md", "w") as f:
         f.write("| leg | corner-id | N/bin | SFDR dB | THD dB | dist-only ENOB | composed ENOB | gmin failed | fleet state | runtime s | peak RSS GiB | job id | log sha256 |\n")

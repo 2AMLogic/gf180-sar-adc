@@ -39,6 +39,15 @@ for sub in w150-t125 w150-t115 w175-t125 w175-t115; do
       rc=$?
       if [ $rc -eq 0 ] && has_job /tmp/issue1347-submit-$$.json; then
         cp /tmp/issue1347-submit-$$.json "$R"
+        # Record the body this receipt submitted; existing receipts' entries
+        # are never rewritten.
+        python3 - "$WT/sim/adc-enob-fft/investigations/20261221-issue-1347-data/bodies.json" "$N" "${j%.json}.spice" <<'PY'
+import hashlib, json, pathlib, sys
+p, name, body = pathlib.Path(sys.argv[1]), sys.argv[2], pathlib.Path(sys.argv[3])
+d = json.loads(p.read_text())
+d[name] = hashlib.sha256(body.read_bytes()).hexdigest()
+p.write_text(json.dumps(d, indent=1, sort_keys=True) + "\n")
+PY
         echo "$(date -u +%H:%M:%SZ) OK $N $(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['job_id'])" "$R")"
         ok=1; break
       fi

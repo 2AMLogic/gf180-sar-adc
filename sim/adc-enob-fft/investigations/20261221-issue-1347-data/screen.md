@@ -6,21 +6,21 @@ Points collected: 19 of 36. Complete width x corner cells (both tones): 7 of 18.
 
 | corner | SFDR 125 | SFDR 115 | SFDR min | spread | SFDR verdict | ENOB 125 | ENOB 115 | ENOB min | spread | ENOB verdict | gmin this run | gmin #430 | 1x #943 min SFDR | 1x #943 min ENOB | 1x #430 N=64 SFDR / ENOB |
 |---|---:|---:|---:|---:|---|---:|---:|---:|---:|---|---|---|---:|---:|---|
-| `ss_-40c_2.97v` | 61.92 | 65.28 | **61.92** | 3.37 | unresolved by capture | 9.052 | 9.320 | **9.052** | 0.268 | pass | no | no | 58.62 | 8.781 | 57.96 / 8.734 |
+| `ss_-40c_2.97v` | 61.92 | 65.28 | **61.92** | 3.37 | unresolved by capture | 9.052 | 9.320 | **9.052** | 0.268 | unresolved by capture | no | no | 58.62 | 8.781 | 57.96 / 8.734 |
 | `ss_27c_2.97v` | incomplete | | | | | | | | | | | no | | | 59.53 / 8.873 |
-| `ss_125c_2.97v` | 63.31 | 66.94 | **63.31** | 3.64 | pass | 9.067 | 9.288 | **9.067** | 0.221 | pass | no | no | 58.59 | 8.844 | 61.09 / 8.970 |
+| `ss_125c_2.97v` | 63.31 | 66.94 | **63.31** | 3.64 | unresolved by capture | 9.067 | 9.288 | **9.067** | 0.221 | unresolved by capture | no | no | 58.59 | 8.844 | 61.09 / 8.970 |
 | `tt_-40c_2.97v` | 64.08 | 65.26 | **64.08** | 1.18 | pass | 9.175 | 9.347 | **9.175** | 0.172 | pass | yes | yes | -- | -- | 64.37 / 9.173 |
 | `tt_27c_2.97v` | 64.87 | 65.57 | **64.87** | 0.70 | pass | 9.245 | 9.352 | **9.245** | 0.107 | pass | yes | yes | -- | -- | 65.45 / 9.433 |
 | `tt_125c_2.97v` | incomplete | | | | | | | | | | | no | | | 62.58 / 9.120 |
 | `ff_-40c_2.97v` | 64.23 | 64.08 | **64.08** | 0.16 | pass | 9.317 | 9.313 | **9.313** | 0.004 | pass | yes | yes | -- | -- | 62.06 / 9.184 |
-| `ff_27c_2.97v` | 63.02 | 64.99 | **63.02** | 1.97 | pass | 9.255 | 9.356 | **9.255** | 0.101 | pass | yes | yes | -- | -- | 62.65 / 9.241 |
-| `ff_125c_2.97v` | 63.10 | 62.48 | **62.48** | 0.62 | pass | 9.314 | 9.274 | **9.274** | 0.040 | pass | no | no | 61.81 | 9.114 | 60.41 / 9.247 |
+| `ff_27c_2.97v` | 63.02 | 64.99 | **63.02** | 1.97 | unresolved by capture | 9.255 | 9.356 | **9.255** | 0.101 | pass | yes | yes | -- | -- | 62.65 / 9.241 |
+| `ff_125c_2.97v` | 63.10 | 62.48 | **62.48** | 0.62 | unresolved by capture | 9.314 | 9.274 | **9.274** | 0.040 | pass | no | no | 61.81 | 9.114 | 60.41 / 9.247 |
 
-- Worst SFDR (min over tones): `ss_-40c_2.97v` 61.92 dB (unresolved by capture). Worst composed ENOB (min over tones): `ss_-40c_2.97v` 9.052 b (pass).
-- SFDR verdicts over the 7 complete corners: pass 6, fail 0, unresolved by capture 1. ENOB verdicts: pass 7, fail 0, unresolved by capture 0.
+- Worst SFDR (min over tones): `ss_-40c_2.97v` 61.92 dB (unresolved by capture). Worst composed ENOB (min over tones): `ss_-40c_2.97v` 9.052 b (unresolved by capture).
+- SFDR verdicts over the 7 complete corners: pass 3, fail 0, unresolved by capture 4. ENOB verdicts: pass 5, fail 0, unresolved by capture 2.
 - Tone band (SFDR, bin 115 minus bin 125) over the complete corners: -0.62 .. +3.64 dB; spread 0.16 .. 3.64 dB.
 
-**Governing point `ss_-40c_2.97v` at w150:** SFDR 61.92 / 65.28 dB -> min 61.92 dB vs the >= 62 dB row: **unresolved by capture**; composed ENOB 9.052 / 9.320 -> min 9.052 b vs the > 9.0 row: **pass**. 1x two-tone baseline (#943): min SFDR 58.62 dB, min ENOB 8.781 b.
+**Governing point `ss_-40c_2.97v` at w150:** SFDR 61.92 / 65.28 dB -> min 61.92 dB vs the >= 62 dB row: **unresolved by capture**; composed ENOB 9.052 / 9.320 -> min 9.052 b vs the > 9.0 row: **unresolved by capture**. 1x two-tone baseline (#943): min SFDR 58.62 dB, min ENOB 8.781 b.
 
 ## w175 (1.75x): 0 of 9 corners complete
 
