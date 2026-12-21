@@ -9,7 +9,9 @@ directory (``report.json`` beside the ``-o`` tree) or what
 
 ngspice's front end prints ``Reference value : <t>`` -- the simulated time in
 seconds -- at a wall-clock cadence while a control-block ``tran`` runs, so a
-killed unit's transcript still shows how far it had come.
+killed unit's transcript still shows how far it had come. A unit whose fleet
+job was reclaimed before the runner wrote anything has no transcript; its
+readout is empty and its progress is unknown.
 """
 
 from __future__ import annotations
@@ -76,6 +78,13 @@ def load(run_dir: Path) -> tuple[dict, Path]:
     return json.loads(report.read_text()), results
 
 
+def transcript_of(results: Path, unit: dict) -> str:
+    """A unit's transcript, or ``""`` when it never produced one: a unit whose
+    job was reclaimed before the runner wrote anything has no stdout file."""
+    path = results / unit["stdout"]
+    return path.read_text(errors="replace") if path.is_file() else ""
+
+
 def unit_order(report: dict) -> list[dict]:
     return sorted(report["units"], key=lambda unit: list(CARDS).index(unit["id"]))
 
@@ -101,13 +110,24 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     report, results = load(args.run_dir)
     remote = report.get("environment", {}).get("remote", {})
-    print(
-        f"job {remote.get('job_id')} | {remote.get('instance_type')}"
-        f" {remote.get('lifecycle')} | state {remote.get('state')}"
-        f" | client klt {remote.get('client_klt_version')}"
-        f" | runner klt {remote.get('runner_klt_version')}"
-        f" | max_workers {report['environment'].get('max_workers')}"
-    )
+    if remote.get("job_id"):
+        print(
+            f"job {remote.get('job_id')} | {remote.get('instance_type')}"
+            f" {remote.get('lifecycle')} | state {remote.get('state')}"
+            f" | client klt {remote.get('client_klt_version')}"
+            f" | runner klt {remote.get('runner_klt_version')}"
+            f" | max_workers {report['environment'].get('max_workers')}"
+        )
+    else:
+        print(
+            f"jobs {len(remote.get('shards', []))} | {remote.get('image_profile')}"
+            f" profile | max_workers {report['environment'].get('max_workers')}"
+        )
+        for shard in remote.get("shards", []):
+            print(
+                f"shard {shard['index']} {shard['job_id']} | {shard['state']}"
+                f" | units {', '.join(shard.get('unit_ids', []))}"
+            )
     print(
         f"status {report['status']}: {report['passed']} passed,"
         f" {report['errored']} errored, {report['timed_out']} timed_out"
@@ -121,14 +141,17 @@ def main(argv: list[str] | None = None) -> int:
     )
     print("|---|---|---|---:|---|---|---|")
     for unit in unit_order(report):
-        transcript = (results / unit["stdout"]).read_text(errors="replace")
+        transcript = transcript_of(results, unit)
         trace = [float(value) for value in REFERENCE.findall(transcript)]
         loaded[unit["id"]] = (unit, readout(transcript), trace)
         diagnostics = "; ".join(d["code"] for d in unit.get("diagnostics") or [])
+        deck = unit.get("deck_sha256")
+        deck_cell = f"`{deck[:12]}…`" if deck else "—"
         print(
             f"| `{unit['id']}` | `{CARDS[unit['id']]}` | {unit['status']}"
-            f" | {unit['duration_s']:.3f} | {unit.get('engine_version') or 'not probed'}"
-            f" | `{unit['deck_sha256'][:12]}…` | {diagnostics or 'none'} |"
+            f" | {cell(unit.get('duration_s'), 3)}"
+            f" | {unit.get('engine_version') or 'not probed'}"
+            f" | {deck_cell} | {diagnostics or 'none'} |"
         )
 
     print("\n| unit | " + " | ".join(MEASURED) + " | last_time | rows |")
@@ -153,7 +176,7 @@ def main(argv: list[str] | None = None) -> int:
     print(heading)
     walls = {}
     for name, (unit, _, trace) in loaded.items():
-        if len(trace) < 2:
+        if len(trace) < 2 or unit.get("duration_s") is None:
             walls[name] = []
             print(f"| `{name}` | {len(trace)} | — | — | — | — |")
             continue
