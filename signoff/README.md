@@ -300,8 +300,10 @@ T1: 20/22 items met, 1 not applicable
     grader**: its output depends on the pinned Yosys/OpenROAD/PDK build, so
     the row rests on the pinned hash and the committed flow, not on a
     reproduction the grader makes. (The generator was re-run at #1305, on the
-    Spot fleet's heavy image, and its output is the committed stream; two
-    jobs on two instance types produced the same bytes.) Item 2 says
+    Spot fleet's heavy image, and its output is the committed stream. Only
+    that job's receipt is committed; a second job reported with the same
+    hashes, on the same instance type, has none, so no independent
+    reproduction is claimed.) Item 2 says
     nothing about DRC or LVS cleanliness; items 3 and 4 grade that.
 
 [^item8]: **Read this before reading item 8 as good news.** It means *an

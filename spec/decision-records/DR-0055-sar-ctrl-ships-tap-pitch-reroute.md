@@ -12,8 +12,10 @@
   [DR-0052](DR-0052-osu-3v3-libraries-and-dr-0023-premise.md): the tooling
   pin, the cell library and the device stand unchanged. It amends none of
   [DR-0049](DR-0049-latch-up-tap-lattice.md), the analog block's own tap
-  lattice: the macro's 15 µm pitch is the same DRM DF.13 / DF.14 reach, set
-  in code by #1305.
+  lattice: both answer the same rule pair, DRM DF.13 / DF.14, in different
+  voltage columns — MV, 15 µm, here (the `mcu7t5v0` cells are
+  `Dualgate`-marked; `comp.tap_distance.*.mv.1`), LV, 20 µm, in DR-0049
+  (`comp.tap_distance.*.lv.1`). #1305 set the macro's pitch in code.
 - **Superseded by**: (none while this record stands)
 - **Related**: #1304 (this record's issue), #754 / PR #1306, #1305 / PR #1308,
   PR #1307 (closed unmerged: its DR-0053 pinned the route retired here),
@@ -114,11 +116,13 @@ therefore differ in coverage as well as in placement.
    hashes.
 2. **A and B are not shipped and are not to be restored.** Each fails
    DRM DF.13 / DF.14 on the deck that evaluates it.
-3. **The committed flow reproduces the shipped macro under the heavy
+3. **The shipped macro is the committed flow's output under the heavy
    image's pins** (klt 0.9.0 at `5dbbad05ff42`, OpenROAD
-   `26Q4-1310-g98c6045c72`, KLayout 0.30.13, open_pdks `f6eeac7`): two P&R
-   jobs minted C's three hashes. Reproduction under any other tool pin is
-   not claimed.
+   `26Q4-1310-g98c6045c72`, KLayout 0.30.13, open_pdks `f6eeac7`), on the
+   evidence of the one committed receipt, the kept job's
+   `rs-20261208T210336Z-7c1e260f-s00.fleet.json`. The committed bytes came
+   from that job, so **this record does not claim the macro has been
+   independently reproduced**, under these pins or any other.
 4. **Every record a GDS hash binds was re-taken on C by PR #1308 and
    stands.** This record re-takes nothing and edits no evidence.
 5. **No ratified spec line, bound, margin or budget changes.**
@@ -133,7 +137,8 @@ therefore differ in coverage as well as in placement.
   recommendation; DR-0053 in PR #1307, approved by Judge and closed unmerged
   as superseded) — not chosen. A carries 365 latch-up markers under the 0.9.0
   deck: a foundry rule, not a deck artifact (DR-0049's precedent). It is not
-  reproducible from the flow as committed, and its own P&R record was minted
+  what the flow as committed produced under the heavy image (#754 got B),
+  and its own P&R record was minted
   in a dirty tree under tools no longer installed. Pinning it would have
   kept a macro that cannot pass DRC.
 - **Re-run A's flow at the old 199.210 µm box with inputs frozen, to
@@ -166,8 +171,8 @@ therefore differ in coverage as well as in placement.
   timing checks.
 - **T1 item 2 (digital)** keeps the standing `signoff/README.md` gives it:
   the row rests on the pinned hash and the committed flow, which the grader
-  does not re-run. With C the committed flow does reproduce the shipped
-  bytes, which #754 had found false of A.
+  does not re-run. With C the shipped bytes are a recorded output of the
+  committed flow, which #754 had found was not shown for A.
 - **Bad: less room in the box.** The 78 tap cells raised utilization from
   67.34 % to 71.26 % and wirelength from 6880 to 7611 µm against B's
   placement. SPEF-annotated setup slack sits 0.03 to 0.05 ns below the
@@ -176,14 +181,13 @@ therefore differ in coverage as well as in placement.
   any request change that moves one of the three hashes voids item 1 and
   needs a superseding record plus the nine records and the signoff re-pin
   PR #1308 re-took.
-- **Bad: the reproduction evidence is thin.** Only the kept job's
-  `fleet.json` is committed. The second job
+- **Bad: no committed evidence of reproduction.** Only the kept job's
+  `fleet.json` is committed. The job table in
+  `sim/requalification-596-sar-logic.md` reports that an earlier job
   (`rs-20261208T205314Z-59c91328-s00`, its record discarded for a renderer
-  defect) is known from PR #1308 and from the job table in
-  `sim/requalification-596-sar-logic.md`, which lists both P&R jobs on
-  `m7i.4xlarge`; `layout/adc-top/sar_ctrl/README.md` and `signoff/README.md`
-  said "two instance types". This record relies on the hash equality alone,
-  which all of them agree on.
+  defect) produced the same three hashes, on the same `m7i.4xlarge` instance
+  type, but its receipt was not committed, so this record does not rely on
+  it. Showing reproduction takes a re-run whose receipt is committed.
 - **Bad: a hazard that stays.** `pnr_sar_ctrl.py` writes the trio in place
   and nothing refuses the overwrite. Run under other pins it replaces the
   shipped files in the working tree (`git checkout -- layout/adc-top/sar_ctrl/sar_ctrl.def

@@ -65,10 +65,10 @@ on this library (every 5 V device carries the `Dualgate` marker); before it
 took klt's built-in pitch, ORFS's 100 µm, and placed 6 `filltie` cells on a
 die where no diffusion may sit more than 15 µm from a tap. The re-route
 places 78, at 71.26 % utilization (from 67.34 %) in the same
-199.985 × 40 µm box, with 0 route and 0 antenna violations. The re-route is
-deterministic: two jobs on the heavy image produced the same three hashes
-([`sim/requalification-596-sar-logic.md`](../../../sim/requalification-596-sar-logic.md),
-issue #1305 section).
+199.985 × 40 µm box, with 0 route and 0 antenna violations. The job table in
+[`sim/requalification-596-sar-logic.md`](../../../sim/requalification-596-sar-logic.md)
+(issue #1305 section) reports the same three hashes from two jobs on the heavy
+image; only the kept job's receipt is committed.
 
 On this GDS, `klt drc --deck gf180mcu` (deck `sha256:cf44de63…`, klt 0.9.0)
 is **clean, 0 violations**: `comp.tap_distance.nwell.mv.1` 0 and
@@ -100,8 +100,10 @@ dated prose.
 **The shipped macro is route C below** — the three files in this directory,
 the `7c1e260f` re-route. It is a **fixed artifact**, fixed by
 [`DR-0055`](../../../spec/decision-records/DR-0055-sar-ctrl-ships-tap-pitch-reroute.md),
-and the committed flow reproduces it: `pnr_sar_ctrl.py` with the request as
-committed minted the same three hashes in two fleet jobs on the heavy image.
+and it is the output of `pnr_sar_ctrl.py`, with the request as committed, in
+the kept #1305 job on the heavy image. The committed bytes came from that job,
+so no independent reproduction is claimed: the second job the record reports
+has no committed receipt.
 
 Three routes of one synthesized netlist (`sha256:69d5e68d…`) and one seed (1)
 exist. Only C is in git.
@@ -136,11 +138,12 @@ that names `96c8e30a…`, `b2617195…` or `6d32ab0e…` describes route A, and
 each such record was superseded on C by PR #1308. B was never the shipped
 signoff reference.
 
-`pnr_sar_ctrl.py` writes `sar_ctrl.{def,gds,v}` in place. Under the heavy
-image's pins it re-mints the shipped files byte for byte; under other pins
-it would replace them, and `git checkout -- layout/adc-top/sar_ctrl/sar_ctrl.def
+`pnr_sar_ctrl.py` writes `sar_ctrl.{def,gds,v}` in place. A run that does
+not re-mint the same bytes replaces the shipped files, and
+`git checkout -- layout/adc-top/sar_ctrl/sar_ctrl.def
 layout/adc-top/sar_ctrl/sar_ctrl.gds layout/adc-top/sar_ctrl/sar_ctrl.v`
-restores them (the README is left alone). Nothing in the driver refuses the overwrite.
+restores them (the README is left alone). Nothing in the driver refuses the
+overwrite.
 
 ## What is and is not claimed
 
