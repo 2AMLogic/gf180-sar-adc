@@ -1,5 +1,7 @@
 # Exact-tie solver comparison at `sf_27c_2.97v`
 
+**Collected 2026-12-21.** The request below ran unchanged on fleet job `klt-sim-476e430d0ca5`: the default profile completed and the other three hit the 2400 s budget. See [the measured results](20261221-issue-1270-solver-comparison-results.md) and the [per-run record](../campaigns/20261221-solver-comparison-476e430d0ca5.md). Everything after this paragraph is the December 4 staging note.
+
 **Collection pending, 2026-12-04.** The November reference completed the 8.5 µs transient on ngspice-47 and reported a maximum deviation of 0 LSB and a five-interval mean period of 1000 ns. On December 4, `klt sim` validated the four-profile request. Its first input upload failed because the launcher lacked the `batch-runner-submit` AWS profile. All four transients remain unrun, so the effect of either solver setting on this GF180 corner is unknown. [November single-corner record](https://github.com/2AMLogic/gf180-sar-adc/blob/d1979a6dcf5f766d1761292feb84f361c7e14fe5/sim/sar-logic-timing-gates-tie/records/20261125-193834-c361768.md)
 
 | Profile | Extra SPICE card | Generated wrapper SHA-256 |
