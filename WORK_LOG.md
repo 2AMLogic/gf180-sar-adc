@@ -9,6 +9,11 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 
 ## Entries
 
+### 2026-12-22
+
+- **PR #1339**: Bump Repo Skills 0.29.20 -> 0.29.29
+- **Issue #1270** (closed): Compare ngspice defaults, tighter tolerance and Gear on the GF180 exact-tie deck
+
 ### 2026-12-21
 
 - **PR #1352**: feat(sim): add extracted acquisition-leg width two-tone screen tooling and first points
