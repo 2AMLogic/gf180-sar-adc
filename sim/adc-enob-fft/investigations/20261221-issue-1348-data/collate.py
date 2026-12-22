@@ -264,6 +264,7 @@ def new_rows() -> tuple[list, list]:
                 "request_sha256_file": c["request_sha256_file"],
                 "body_sha256": c["body_sha256"], "body_sha256_nopdk": c["body_sha256_nopdk"],
                 "staged_netlist_sha256": ident["netlist_sha256_runner"],
+                "design_include_sha256_runner": ident["design_include_sha256_runner"],
                 "log_sha256": sha256_file(dst),
                 "netlist_identity": env.get("netlist_identity"),
                 "netlist_closure_verified_by": ident["netlist_closure_verified_by"],
@@ -282,8 +283,12 @@ def new_rows() -> tuple[list, list]:
                 if old.get("log_sha256") and old["log_sha256"] != row["log_sha256"]:
                     raise CollateError(f"{name}: re-collected log {row['log_sha256']} is not the "
                                        f"published one {old['log_sha256']}")
-                if old.get("client_klt") and old["client_klt"] != row["client_klt"]:
-                    row["first_collected_by_klt"] = old["client_klt"]
+                # `client_klt` is the client that collected this report; the
+                # one that collected it first travels beside it.
+                first = old.get("first_collected_by_klt") or (
+                    old["client_klt"] if old.get("client_klt") != row["client_klt"] else None)
+                if first:
+                    row["first_collected_by_klt"] = first
             rows.append(row)
     return rows, missing
 

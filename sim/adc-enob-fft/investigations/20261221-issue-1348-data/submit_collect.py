@@ -287,15 +287,17 @@ def fleet_headroom_vcpu() -> int | None:
 
 def cycle() -> int:
     """One poll pass: collect what finished, then submit only what the fleet
-    can admit right now (its reported free vCPU budget, 16 vCPU per job).
+    can plausibly admit (its reported free vCPU budget, 16 vCPU per job).
 
     The fleet is shared and vCPU-budgeted; a submit the budget cannot admit
-    parks in --wait-for-capacity for its whole budget and then fails, so the
-    wave is sized from the fleet's own headroom instead of submitted blind.
+    parks in --wait-for-capacity for its whole budget and then fails. With
+    headroom the wave is sized to it; at zero headroom SUBMIT_WORKERS clients
+    still wait, because a slot frees only when another sweep's job ends and
+    the wait is what catches it.
     """
     collect()
     headroom = fleet_headroom_vcpu()
-    n = 0 if headroom is None else min(MAX_WAVE, headroom // VCPU_PER_JOB)
+    n = SUBMIT_WORKERS if headroom is None else min(MAX_WAVE, max(SUBMIT_WORKERS, headroom // VCPU_PER_JOB))
     print(f"fleet vcpu_headroom={headroom} -> submitting {n}")
     if n > 0:
         submit(n)

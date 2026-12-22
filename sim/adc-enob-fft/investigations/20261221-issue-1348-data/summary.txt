@@ -1,15 +1,15 @@
-captures: 27 new + 8 reused = 35 of 54; corners with both tones: 16/27; missing new captures: 19
-SFDR worst per tone: bin 125 57.13 dB `ss_27c_2.97v`; bin 115 60.46 dB `ss_-40c_2.97v`; min over tone set 57.13 dB `ss_27c_2.97v`
+captures: 36 new + 8 reused = 44 of 54; corners with both tones: 21/27; missing new captures: 10
+SFDR worst per tone: bin 125 57.13 dB `ss_27c_2.97v`; bin 115 60.11 dB `ff_-40c_3.63v`; min over tone set 57.13 dB `ss_27c_2.97v`
 composed ENOB worst per tone: bin 125 8.560 `ss_27c_2.97v`; bin 115 8.905 `ss_-40c_2.97v`; min over tone set 8.560 `ss_27c_2.97v`
-SFDR tone spread (115 - 125): min +0.10 (`tt_125c_2.97v`), max +4.64 (`ss_125c_2.97v`), mean +1.93 dB over 16 corners; per-corner |spread| 0.10 .. 4.64 dB
-composed-ENOB tone spread (115 - 125): min +0.088, max +0.376, mean +0.181 bits over 16 corners
-row failures at bin 125: SFDR < 62 dB at 9/18; composed ENOB <= 9.0 at 4/18
-row failures at bin 115: SFDR < 62 dB at 3/17; composed ENOB <= 9.0 at 2/17
-row failures on the min over the tone set: SFDR < 62 dB at 9/16; composed ENOB <= 9.0 at 4/16
-verdicts, SFDR row, straddle reading: pass 7, fail 3, unresolved by capture 6 over 16 corners
-verdicts, ENOB row, straddle reading: pass 12, fail 2, unresolved by capture 2 over 16 corners
-verdicts, SFDR row, #943 resolution rule: pass 2, fail 3, unresolved by capture 11 over 16 corners
-verdicts, ENOB row, #943 resolution rule: pass 4, fail 2, unresolved by capture 10 over 16 corners
+SFDR tone spread (115 - 125): min -0.22 (`ff_-40c_3.63v`), max +4.64 (`ss_125c_2.97v`), mean +1.55 dB over 21 corners; per-corner |spread| 0.10 .. 4.64 dB
+composed-ENOB tone spread (115 - 125): min -0.031, max +0.376, mean +0.157 bits over 21 corners
+row failures at bin 125: SFDR < 62 dB at 10/22; composed ENOB <= 9.0 at 4/22
+row failures at bin 115: SFDR < 62 dB at 4/22; composed ENOB <= 9.0 at 2/22
+row failures on the min over the tone set: SFDR < 62 dB at 10/21; composed ENOB <= 9.0 at 4/21
+verdicts, SFDR row, straddle reading: pass 11, fail 4, unresolved by capture 6 over 21 corners
+verdicts, ENOB row, straddle reading: pass 17, fail 2, unresolved by capture 2 over 21 corners
+verdicts, SFDR row, #943 resolution rule: pass 5, fail 4, unresolved by capture 12 over 21 corners
+verdicts, ENOB row, #943 resolution rule: pass 6, fail 2, unresolved by capture 13 over 21 corners
 governing `ss_-40c_2.97v` SFDR: 58.62 / 60.46 -> min 58.62 dB vs >= 62: margin -3.385 dB, tone spread 1.845 dB: fail
 governing `ss_-40c_2.97v` ENOB: 8.781 / 8.905 -> min 8.781 b vs > 9: margin -0.219 b, tone spread 0.124 b: fail
 governing `ss_27c_2.97v` SFDR: 57.13 / 60.55 -> min 57.13 dB vs >= 62: margin -4.869 dB, tone spread 3.420 dB: fail
