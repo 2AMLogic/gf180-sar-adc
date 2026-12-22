@@ -497,13 +497,16 @@ def _write_json(path: Path, payload) -> None:
 
 def _run_through_klt(
     args, tb, pdk, plan, corner_list, temperatures, supplies, points,
-    workdir, log_dir, stage_exp, record_id, no_write, progress, pins,
+    workdir, log_dir, stage_exp, record_id, no_write, progress, pins, pdk_root=None,
 ):
     """Submit the grid as a ``klt sim`` request and read the report back.
 
     Returns ``(results, execution, ngspice_label, fleet_toolchain_drifts)``.
     Raises :class:`batch.BatchError` on any failure to export or submit; there
-    is no local fallback (see ``harness/batch.py``).
+    is no local fallback (see ``harness/batch.py``). ``pdk_root`` is the root
+    under which the variant is the captured ``pdk`` tree
+    (``batch.klt_pdk_root``); the ``klt sim`` child gets it in ``PDK_ROOT`` so
+    its client PDK stamp describes that install (issue #1343).
     """
     save_vectors = runner.measured_vectors(tb) if args.save_measured_vectors else None
     block, requested = _klt_batch_and_backend(args)
@@ -527,6 +530,7 @@ def _run_through_klt(
         members, klt_dir, klt_dir / "out", requested, klt_cmd=args.klt_cmd,
         max_in_flight=args.max_in_flight,
         capacity_retries=args.capacity_retries,
+        pdk_root=pdk_root,
     )
     if envelope is not None:
         _write_json(klt_dir / "set-report.json", envelope)
@@ -573,7 +577,7 @@ def _run_through_klt(
 
 
 def _run_decks_through_klt(args, tb, pdk, points, workdir, log_dir, stage_exp, record_id,
-                           no_write, progress, pins):
+                           no_write, progress, pins, pdk_root=None):
     """Submit the grid as one ``klt sim`` deck-list request and score it back.
 
     The deck-transport twin of :func:`_run_through_klt`: nothing about the
@@ -582,7 +586,9 @@ def _run_decks_through_klt(args, tb, pdk, points, workdir, log_dir, stage_exp, r
     scores each unit with the local runner's own rule once it has verified
     that the deck which ran is the deck which was composed. Raises
     :class:`batch.BatchError` on any failure to submit; there is no local
-    fallback.
+    fallback. ``pdk_root`` is the root under which the variant is the
+    captured tree the model files were staged from (``batch.klt_pdk_root``);
+    the ``klt sim`` child gets it in ``PDK_ROOT`` (issue #1343).
 
     The report is attested once (:func:`batch.check_units`), right after it
     comes back; the scorer and the execution summary share that one
@@ -598,7 +604,8 @@ def _run_decks_through_klt(args, tb, pdk, points, workdir, log_dir, stage_exp, r
     deck_dir = workdir / "klt-decks"
     request_path = batch_mod.write_deck_request(build, deck_dir)
     outdir = deck_dir / "out"
-    klt_report = batch_mod.submit_decks(request_path, outdir, requested, klt_cmd=args.klt_cmd)
+    klt_report = batch_mod.submit_decks(request_path, outdir, requested, klt_cmd=args.klt_cmd,
+                                        pdk_root=pdk_root)
     attestation = batch_mod.check_units(build, klt_report, outdir)
     results = batch_mod.deck_results(
         tb, points, build, klt_report, outdir, log_dir or workdir, args.timeout,
@@ -664,7 +671,11 @@ def run(args: argparse.Namespace) -> int:
     try:
         # Capture the installer before anything is staged or read, so the
         # record names the install the grid used, not whatever the variant
-        # symlink points at when the grid returns.
+        # symlink points at when the grid returns. `klt sim` is told a root
+        # under which the variant is this captured (symlink-resolved) tree, so
+        # a variant link that moves mid-run cannot make klt stamp a different
+        # install than the one this run checked and prepared its requests
+        # from (batch.klt_pdk_root, at the submit below).
         pdk = find_pdk().capture_installer()
         pdk.mim_stack  # fail loudly here, not mid-grid  # noqa: B018
     except (PdkNotFound, UnknownVariant) as exc:
@@ -867,16 +878,22 @@ def run(args: argparse.Namespace) -> int:
     wall_start = time.monotonic()
     if route == "klt":
         try:
-            if decks:
-                results, execution, ngspice, fleet_drifts = _run_decks_through_klt(
-                    args, tb, pdk, points,
-                    workdir, log_dir, stage_exp, record_id, no_write, progress, pins,
-                )
-            else:
-                results, execution, ngspice, fleet_drifts = _run_through_klt(
-                    args, tb, pdk, plan, corner_list, temperatures, supplies, points,
-                    workdir, log_dir, stage_exp, record_id, no_write, progress, pins,
-                )
+            # klt opens $PDK_ROOT/<variant> by the variant's name; the captured
+            # directory's parent leads there only when that directory carries
+            # the name (a variant link may point at `<variant>-<rev>`).
+            with batch_mod.klt_pdk_root(pdk.path, pdk.variant) as pdk_root:
+                if decks:
+                    results, execution, ngspice, fleet_drifts = _run_decks_through_klt(
+                        args, tb, pdk, points,
+                        workdir, log_dir, stage_exp, record_id, no_write, progress, pins,
+                        pdk_root=pdk_root,
+                    )
+                else:
+                    results, execution, ngspice, fleet_drifts = _run_through_klt(
+                        args, tb, pdk, plan, corner_list, temperatures, supplies, points,
+                        workdir, log_dir, stage_exp, record_id, no_write, progress, pins,
+                        pdk_root=pdk_root,
+                    )
         except batch_mod.BatchError as exc:
             print(f"error: {exc}", file=sys.stderr)
             print("nothing was recorded, and no point was run on this host.", file=sys.stderr)
