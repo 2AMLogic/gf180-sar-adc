@@ -11,7 +11,9 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 
 ### 2026-12-22
 
+- **PR #1354**: feat(sim): complete the extracted width two-tone screen grid
 - **PR #1339**: Bump Repo Skills 0.29.20 -> 0.29.29
+- **Issue #1347** (closed): Compare 1.5× and 1.75× acquisition widths at 2.97 V with two extracted FFT tones
 - **Issue #1270** (closed): Compare ngspice defaults, tighter tolerance and Gear on the GF180 exact-tie deck
 
 ### 2026-12-21
