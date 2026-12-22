@@ -3,14 +3,13 @@
 Current queue from GitHub labels. Updated through Guide document maintenance.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-22T07:41:51Z (snapshot; compare against live labels)_
+_Generated: 2026-12-22T11:53:19Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
 - **#1322**: fix(sar-logic): read the gate deck's expected code from a retained copy of the hold node *(held: champion ratification hold)*
 - **#1336**: docs(spec): pin the tap-pitch re-route as the shipped sar_ctrl macro *(held: champion ratification hold)*
-- **#1339**: Bump Repo Skills 0.29.20 -> 0.29.29 *(held: champion merge-risk hold)*
 
 ## Very Important
 
@@ -36,8 +35,7 @@ _None._
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-- **#1347**: Compare 1.5× and 1.75× acquisition widths at 2.97 V with two extracted FFT tones
-- **#1348**: Complete the 1× extracted FFT baseline at both tones for the remaining 23 corners
+_None._
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -53,12 +51,14 @@ Issues currently being built (`loom:building`).
 - **#1304**: sar_ctrl: the f6eeac7 P&R re-route is byte-reproducible but differs from the committed macro — adopt it, or pin the committed trio as the shipped layout (from #754)
 - **#1319**: Resolve raw nside_cells_df overshoot at four functional gate-deck corners
 - **#1320**: Expected-code reference of the 64-conversion functional deck is biased +0.19 LSB by the ramp rate — err_* = −1 at ss_125c_2.97v
+- **#1347**: Compare 1.5× and 1.75× acquisition widths at 2.97 V with two extracted FFT tones
+- **#1348**: Complete the 1× extracted FFT baseline at both tones for the remaining 23 corners
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-_None._
+- **#1354**: feat(sim): complete the extracted width two-tone screen grid
 
 ## Approved (Awaiting Merge)
 
@@ -67,13 +67,11 @@ PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-me
 - **#1322**: fix(sar-logic): read the gate deck's expected code from a retained copy of the hold node *(held: champion ratification hold)*
 - **#1334**: build(layout): adopt klayout-tools 0.10.0 for DRC, LVS and parasitic extraction
 - **#1336**: docs(spec): pin the tap-pitch re-route as the shipped sar_ctrl macro — closes #1304 *(held: champion ratification hold)*
-- **#1339**: Bump Repo Skills 0.29.20 -> 0.29.29 *(held: champion merge-risk hold)*
 
 ## Proposed
 
 Issues carrying `loom:curated`.
 
-- **#303**: Execute the full 45-point mos grid for sim/sar-logic-timing-gates/ now that #296's convergence fix has landed *(curated)* *(held)*
 - **#464**: Auditor Capability Request: Python 3 unavailable on audit host *(curated)* *(held)*
 - **#593**: Re-qualify device/comparator characterization records under open_pdks f6eeac7 (part of #515) *(curated)* *(held)*
 - **#595**: Re-qualify timing/switching/sampling records under open_pdks f6eeac7 (part of #515) *(curated)* *(held)*
@@ -87,10 +85,10 @@ Issues carrying `loom:curated`.
 - **#863**: tb_kickback.spice header still calls the fixed-V_cm excitation the converter's 'actual operating condition' *(curated)* *(held)*
 - **#937**: T1 item 5 (analog), first increment of #643: cite the klt sim envelopes that already exist for campaigns re-qualified under open_pdks f6eeac7, declare every other ratified row a gap *(curated)* *(held)*
 - **#1067**: check_artifact_manifests.py verify stops at the artifact broker's per-caller rate limit after about 69 objects *(curated)* *(held)*
-- **#1270**: Compare ngspice defaults, tighter tolerance and Gear on the GF180 exact-tie deck *(curated)* *(held)*
 - **#1304**: sar_ctrl: the f6eeac7 P&R re-route is byte-reproducible but differs from the committed macro — adopt it, or pin the committed trio as the shipped layout (from #754) *(curated)*
 - **#1319**: Resolve raw nside_cells_df overshoot at four functional gate-deck corners *(curated)*
 - **#1320**: Expected-code reference of the 64-conversion functional deck is biased +0.19 LSB by the ramp rate — err_* = −1 at ss_125c_2.97v *(curated)*
+- **#1347**: Compare 1.5× and 1.75× acquisition widths at 2.97 V with two extracted FFT tones *(curated)*
 
 ## Proposed (Architect / Hermit)
 
@@ -104,15 +102,15 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 3 |
+| Operator merge-risk holds | 2 |
 | Very important | 0 |
 | Important | 9 |
-| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 2 |
-| In Progress (`loom:building`) | 4 |
-| Held, no other bucket | 6 |
-| PRs awaiting review | 0 |
-| Approved PRs awaiting merge | 4 |
-| Curated | 18 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
+| In Progress (`loom:building`) | 6 |
+| Held, no other bucket | 7 |
+| PRs awaiting review | 1 |
+| Approved PRs awaiting merge | 3 |
+| Curated | 17 |
 | Architect / Hermit proposals | 0 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
