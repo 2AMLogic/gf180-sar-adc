@@ -397,7 +397,7 @@ class PartialResumeTests(unittest.TestCase):
                 "netlist_sha256": cap["body_sha256"], "netlist_sha256_scope": "client-at-collection",
                 "remote": {
                     "job_id": sub["job_id"], "runner_models_lib_sha256": COLLATE.MODEL_LIB_SHA,
-                    "runner_netlist_closure": [{"sha256": sub.get("staged_netlist_sha256", "s" * 64)},
+                    "runner_netlist_closure": [{"sha256": COLLATE.staged_deck_sha(cap)},
                                                {"sha256": COLLATE.DESIGN_INCLUDE_SHA}],
                     "netlist_closure_verified_by": "worker",
                     "runner_klt_version": "0.10.0", "client_klt_version": "test",
@@ -420,6 +420,33 @@ class PartialResumeTests(unittest.TestCase):
             f"m_code_s{i:03d} = {round(512 + 480 * math.sin(2 * math.pi * k * i / 256))}\n"
             for i in range(256)))
         return cap
+
+    def misfile(self, name: str, slot: str) -> None:
+        """File `name`'s own receipt and a matching report and log of it in
+        `slot`: the pair agrees with itself and is another capture's."""
+        self.synthetic(name)
+        (self.work / "out" / name).rename(self.work / "out" / slot)
+        shutil.copyfile(self.data / "jobs" / f"{name}.submit.json",
+                        self.data / "jobs" / f"{slot}.submit.json")
+
+    def other_tone(self, cap: dict) -> dict:
+        """The capture of the same corner at the other tone."""
+        return next(c for c in COLLATE.CAPTURES
+                    if c["corner_id"] == cap["corner_id"] and c["leg"] != cap["leg"])
+
+    def refused_untouched(self, cap: dict, expect: str) -> None:
+        """The collation is refused naming `expect`, with the slot's stored
+        raw log and the four outputs byte-identical."""
+        stored = self.stored_log(cap)
+        stored.parent.mkdir(parents=True, exist_ok=True)
+        stored.write_bytes(b"the stored log\n")
+        before = self.snapshot()
+        with self.assertRaises(COLLATE.CollateError) as refusal:
+            self.collate()
+        self.assertIn(expect, str(refusal.exception))
+        self.assertEqual(stored.read_bytes(), b"the stored log\n")
+        self.assertEqual(self.snapshot(), before)
+        self.assertEqual(len({r["job_id"] for r in self.read_points()}), len(self.read_points()))
 
     def pending_slot(self) -> str:
         """Make one capture a submitted-but-uncollected slot, whatever the
@@ -525,6 +552,86 @@ class PartialResumeTests(unittest.TestCase):
             self.collate()
         self.assertEqual(self.snapshot(), before)
         self.assertFalse((self.data / "logs").exists())
+
+    def test_misfiled_pair_of_the_other_tone_is_refused_for_a_published_slot(self):
+        """The other tone's receipt with its matching report and log, filed in
+        a slot that has a published point: one job must not count for both
+        tones, and the published job, log and outputs stay."""
+        cap = next(c for c in COLLATE.CAPTURES if c["name"] == "t115-tt-27c-3p63v")
+        self.misfile(self.other_tone(cap)["name"], cap["name"])
+        self.refused_untouched(cap, "one job is the receipt of more than one capture")
+
+    def test_misfiled_pair_of_the_other_tone_is_refused_on_first_collection(self):
+        """The same misfiled pair in a slot with nothing published yet (a
+        partial resume): refused, not counted as the missing capture."""
+        name = self.pending_slot()
+        cap = next(c for c in COLLATE.CAPTURES if c["name"] == name)
+        self.misfile(self.other_tone(cap)["name"], name)
+        self.refused_untouched(cap, "one job is the receipt of more than one capture")
+
+    def test_moved_pair_of_another_capture_is_refused_in_either_path(self):
+        """The pair moved rather than copied, so no job is filed twice: the
+        receipt is still not this slot's request, body or staged deck."""
+        for publish in (True, False):
+            with self.subTest(published=publish):
+                self.setUp()
+                cap = next(c for c in COLLATE.CAPTURES if c["name"] == "t115-tt-27c-3p63v")
+                donor = self.other_tone(cap)
+                keep = [r for r in self.read_points() if r.get("source") != "new" or (
+                    (r["leg"], r["corner_id"]) != (donor["leg"], donor["corner_id"])
+                    and (publish or (r["leg"], r["corner_id"]) != (cap["leg"], cap["corner_id"])))]
+                (self.data / "points.json").write_text(json.dumps(keep, indent=1) + "\n")
+                self.misfile(donor["name"], cap["name"])
+                (self.data / "jobs" / f"{donor['name']}.submit.json").unlink()
+                self.refused_untouched(cap, "it is the receipt of another capture")
+
+    def test_report_of_another_tone_under_the_slots_own_receipt_is_refused(self):
+        """An envelope with no digests binds nothing by itself (the first
+        step's): the deck the runner staged still has to be this slot's, on a
+        first collection and against a published point."""
+        for publish in (True, False):
+            with self.subTest(published=publish):
+                self.setUp()
+                name = self.capture_of(self.published_new()[0])["name"] if publish else self.pending_slot()
+                cap = next(c for c in COLLATE.CAPTURES if c["name"] == name)
+                donor = self.other_tone(cap)
+                receipt = self.data / "jobs" / f"{cap['name']}.submit.json"
+                own = json.loads(receipt.read_text())
+                self.synthetic(donor["name"])
+                (self.work / "out" / donor["name"]).rename(self.work / "out" / cap["name"])
+                rep_path = self.work / "out" / cap["name"] / "report.json"
+                rep = json.loads(rep_path.read_text())
+                rep["environment"]["remote"]["job_id"] = own["job_id"]
+                rep_path.write_text(json.dumps(rep))
+                receipt.write_text(json.dumps({k: v for k, v in own.items() if k not in (
+                    "request_sha256", "body_sha256", "staged_netlist_sha256")}))
+                self.refused_untouched(cap, "the report is of another tone or supply")
+
+    def test_report_of_another_corner_is_refused_not_filed_under_that_corner(self):
+        """Same tone and supply, so the same staged deck: the report's corner
+        is not the slot's, and it is neither accepted nor re-keyed."""
+        name = self.pending_slot()
+        cap = self.synthetic(name)
+        rep_path = self.work / "out" / name / "report.json"
+        rep = json.loads(rep_path.read_text())
+        other = next(t for t in (-40, 27, 125) if t != cap["temp_c"])
+        rep["corners"][0]["corner_id"] = f"{cap['proc']}/novdd/{other}C"
+        rep_path.write_text(json.dumps(rep))
+        self.refused_untouched(cap, "this capture is the one corner")
+        rep["corners"] = rep["corners"] * 2
+        rep["corners"][0]["corner_id"] = f"{cap['proc']}/novdd/{cap['temp_c']}C"
+        rep_path.write_text(json.dumps(rep))
+        self.refused_untouched(cap, "this capture is the one corner")
+
+    def test_replaced_receipt_with_its_report_does_not_replace_a_published_point(self):
+        """A published point keeps its job when a report of the receipt's new
+        job is on the host: the collected-report path enforces it too."""
+        row = self.published_new()[0]
+        cap = self.capture_of(row)
+        receipt = self.data / "jobs" / f"{cap['name']}.submit.json"
+        receipt.write_text(json.dumps({**json.loads(receipt.read_text()), "job_id": "klt-sim-replacement"}))
+        self.synthetic(cap["name"])
+        self.refused_untouched(cap, f"published point is job {row['job_id']!r}")
 
     def test_recollecting_keeps_the_published_measurement(self):
         """A published point whose report is on the host is re-read from the
@@ -790,6 +897,28 @@ class DatasetConsistencyTests(unittest.TestCase):
             staged = receipt_of(c["name"]).get("staged_netlist_sha256")
             if staged is not None:
                 self.assertEqual(r["staged_netlist_sha256"], staged, c["name"])
+
+    def test_every_new_point_is_its_slots_request_and_staged_deck(self):
+        """What collate.py binds a slot to holds for every committed capture:
+        klt's hash of the committed request, the per-(tone, supply) staged
+        deck, and one job per capture over the whole grid."""
+        rows = {(r["leg"], r["corner_id"]): r for r in points() if r.get("source") == "new"}
+        probes = 0
+        for c in COLLATE.CAPTURES:
+            if c["governing"]:
+                continue
+            row, sub = rows[(c["leg"], c["corner_id"])], receipt_of(c["name"])
+            COLLATE.check_receipt(c["name"], c, sub)
+            self.assertEqual(row["staged_netlist_sha256"], COLLATE.staged_deck_sha(c), c["name"])
+            self.assertEqual(row["request_sha256"], sub["request_sha256"], c["name"])
+            if sub["request_sha256"] is None:
+                probes += 1     # the timing probe's reconstructed envelope
+            else:
+                self.assertEqual(sub["request_sha256"], COLLATE.request_sha256(c["name"]), c["name"])
+        self.assertEqual(probes, 1)
+        self.assertEqual(len(COLLATE.STAGED_DECK_SHA), len(set(COLLATE.STAGED_DECK_SHA.values())))
+        self.assertEqual(len({r["job_id"] for r in points()}), len(points()))
+        self.assertEqual(len(COLLATE.read_receipts()), 46)
 
     def test_reused_points_are_the_943_figures(self):
         ref = {(r["leg"], r["corner_id"], r["bin"]): r

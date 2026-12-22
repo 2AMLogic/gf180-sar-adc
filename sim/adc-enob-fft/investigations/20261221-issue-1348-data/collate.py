@@ -39,6 +39,16 @@ difference (`batch_netlist_digest_mismatch`) and otherwise records who verified
 it -- so a report is accepted only on a collection klt marked verified against
 the worker or the receipt, and a different local digest is fine on one.
 
+A receipt and a report are also checked against the slot they are filed in,
+on a first collection as on a later one, so a matching receipt and report of
+another capture cannot stand in for it: the receipt's request hash is klt's
+hash of the slot's committed requests/<name>.json, its body and staged-deck
+digests (when the envelope carries them) are the slot's, no job is the receipt
+of two slots, the report holds the slot's one corner, and the deck the runner
+staged is the slot's tone and supply. A slot with a published point keeps that
+point's job and log: a receipt naming another job, or a log with other bytes,
+is refused whether or not a report is on this host.
+
 A new capture with no report on this host keeps its published `points.json`
 row when that row is the receipt's job; the script writes nothing if a
 published point would be lost or no longer matches its receipt, so it is safe
@@ -122,6 +132,21 @@ MODEL_LIB_SHA = "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a2
 #: job (submit_collect.py, "Staging form"): the runner's closure lists it
 #: after the staged deck.
 DESIGN_INCLUDE_SHA = "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561"
+#: The committed request of each new capture. Not under DATA on purpose: a
+#: collation of a copied data tree still checks against the published requests.
+REQUESTS = DATA / "requests"
+#: The deck klt stages for a capture (submit_collect.py, "Staging form": the
+#: body with the PDK include replaced by the captured file's name). The body
+#: depends on the tone and the supply only -- process and temperature are the
+#: request's corner -- so there is one staged deck per (leg, supply).
+STAGED_DECK_SHA = {
+    ("t125", "2.97"): "13b4039b1a1dd2c809dfdf477c492c584b516956544d641fe933e2dbd2f94b88",
+    ("t125", "3.30"): "66ea0e7ec0fc5e862f4b6620a2b64949c4deccd34a88dde1c625537dcd72e663",
+    ("t125", "3.63"): "606e6f0c9498ba6fa4209ab4312eae5ec230e4611e0ffce5bf130bf7313e6eed",
+    ("t115", "2.97"): "d552c419c0d902f48ffc4391d65ed3865395f730b4afe5d20f9398cccae89829",
+    ("t115", "3.30"): "ea8f063b0ac8892b819acdb96a6e4dbcb323e0cef84397db8d4a446b49939b59",
+    ("t115", "3.63"): "2437d34476df5052321c5f9f285224061a843e80531c5d542ac3175825edc811",
+}
 
 
 class CollateError(RuntimeError):
@@ -227,9 +252,55 @@ def read_receipt(name: str):
     return json.loads(path.read_text()) if path.exists() else None
 
 
+def staged_deck_sha(c: dict) -> str:
+    """The digest of the deck klt stages for capture `c`."""
+    return STAGED_DECK_SHA[(c["leg"], f"{c['supply_v']:.2f}")]
+
+
+def request_sha256(name: str) -> str:
+    """klt's normalised hash of the committed requests/<name>.json -- the
+    sha256 of its JSON with sorted keys and no whitespace, which is what a
+    submit receipt records as `request_sha256`."""
+    req = json.loads((REQUESTS / f"{name}.json").read_text())
+    return hashlib.sha256(
+        json.dumps(req, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def read_receipts() -> dict:
+    """name -> receipt (or None) for the new captures; refuses one job filed
+    as the receipt of two slots, because a job is one capture."""
+    receipts = {c["name"]: read_receipt(c["name"]) for c in CAPTURES if not c["governing"]}
+    slots: dict = {}
+    for name, receipt in receipts.items():
+        if receipt is not None:
+            slots.setdefault(receipt.get("job_id"), []).append(name)
+    shared = {job: names for job, names in slots.items() if len(names) > 1}
+    if shared:
+        raise CollateError(f"one job is the receipt of more than one capture: {shared}")
+    return receipts
+
+
+def check_receipt(name: str, c: dict, receipt: dict) -> None:
+    """The receipt filed in `name`'s slot is that capture's submission.
+
+    A digest the envelope does not carry binds nothing: the first step's
+    envelopes have no body digests, and the timing probe's reconstructed one
+    has a null request hash. One it does carry must be this slot's."""
+    if not receipt.get("job_id"):
+        raise CollateError(f"{name}: the receipt names no job")
+    for what, got, want in (
+            ("request", receipt.get("request_sha256"), request_sha256(name)),
+            ("submitted body", receipt.get("body_sha256"), c["body_sha256"]),
+            ("staged deck", receipt.get("staged_netlist_sha256"), staged_deck_sha(c))):
+        if got is not None and got != want:
+            raise CollateError(f"{name}: the receipt's {what} is {got!r}, this capture's is "
+                               f"{want!r}; it is the receipt of another capture")
+
+
 def prior_row(name: str, c: dict, prior: dict, receipt: dict):
     """This capture's published row, if it is still the receipt's job and the
-    capture index's body; refuses a point that would be carried misattributed."""
+    capture index's body; refuses a point that would be carried misattributed
+    or replaced by another job."""
     row = prior.get((c["leg"], c["corner_id"]))
     if row is None:
         return None
@@ -239,7 +310,11 @@ def prior_row(name: str, c: dict, prior: dict, receipt: dict):
     if row["job_id"] != job:
         raise CollateError(
             f"{name}: published point is job {row['job_id']!r}, the receipt names "
-            f"{job!r}; re-collect before collating, or the point would be misattributed")
+            f"{job!r}; a published point is not replaced or re-attributed by a collation")
+    if receipt.get("request_sha256") not in (None, row.get("request_sha256")):
+        raise CollateError(
+            f"{name}: published point is request {row.get('request_sha256')!r}, the receipt "
+            f"names {receipt.get('request_sha256')!r}")
     if row.get("body_sha256_nopdk") != c["body_sha256_nopdk"]:
         raise CollateError(f"{name}: published point's path-free body digest no longer "
                            "matches the capture index")
@@ -254,12 +329,13 @@ def new_rows(published: dict) -> tuple[list, list, list]:
     prior = {(leg, cid): row for (source, leg, cid), row in published.items()
              if source == "new"}
     rows, missing, logs = [], [], []
+    receipts = read_receipts()
     for c in CAPTURES:
         if c["governing"]:
             continue
         name, leg, bin_ = c["name"], c["leg"], c["bin"]
         rep_path = OUT / name / "report.json"
-        receipt = read_receipt(name)
+        receipt = receipts[name]
         if receipt is None:
             # Only a slot with nothing published and nothing collected was
             # never submitted. Otherwise the receipt naming its job is what
@@ -274,23 +350,42 @@ def new_rows(published: dict) -> tuple[list, list, list]:
                     f"{name}: a report is collected, but jobs/{name}.submit.json is missing")
             missing.append(name)
             continue
+        # The receipt is this slot's submission, and -- when the slot has a
+        # published point -- that point's job. Checked with or without a
+        # report, so neither path attributes another capture's job to it.
+        check_receipt(name, c, receipt)
+        old = prior_row(name, c, prior, receipt)
         if not rep_path.exists():
             # No report on this host: keep the published point (if it is
             # still the receipt's job) rather than dropping it.
-            row = prior_row(name, c, prior, receipt)
-            if row is None:
+            if old is None:
                 missing.append(name)
             else:
-                row["report_on_host"] = False
-                rows.append(row)
+                old["report_on_host"] = False
+                rows.append(old)
             continue
         rep = json.loads(rep_path.read_text())
         ident = check_report(name, rep, receipt, c["body_sha256"])
         env, rem = rep["environment"], rep["environment"]["remote"]
+        # The report agrees with its receipt; it must also be this slot's
+        # capture, on a first collection too: the slot's tone and supply (the
+        # deck the runner staged), its request, and its one corner.
+        if ident["netlist_sha256_runner"] != staged_deck_sha(c):
+            raise CollateError(
+                f"{name}: the runner staged deck {ident['netlist_sha256_runner']!r}, this "
+                f"capture's is {staged_deck_sha(c)!r}; the report is of another tone or supply")
+        if rem.get("request_sha256") not in (None, request_sha256(name)):
+            raise CollateError(f"{name}: the report's request is {rem.get('request_sha256')!r}, "
+                               f"this capture's is {request_sha256(name)!r}")
+        ran = [cor["corner_id"] for cor in rep["corners"]]
+        want = f"{c['proc']}/novdd/{c['temp_c']}C"
+        if [(x.split("/")[0], x.split("/")[-1]) for x in ran] != [(c["proc"], f"{c['temp_c']}C")]:
+            raise CollateError(f"{name}: the report holds corners {ran}, this capture is "
+                               f"the one corner {want!r}")
         for cor in rep["corners"]:
             proc, _, tdir = cor["corner_id"].split("/")
             temp = int(tdir.replace("C", ""))
-            cid = f"{proc}_{temp}c_{c['supply_v']:.2f}v"
+            cid = c["corner_id"]
             src = next(OUT.joinpath(name).glob(
                 f"{proc}_novdd_{'n' if temp < 0 else ''}{abs(temp)}C/ngspice.log"))
             # Read once from the attach tree: these bytes are hashed, checked
@@ -331,9 +426,11 @@ def new_rows(published: dict) -> tuple[list, list, list]:
                 "launched_at": receipt.get("launched_at"),
                 "report_on_host": True,
             }
-            old = prior.get((leg, cid))
-            if old is not None and old.get("job_id") == rem["job_id"]:
-                if old.get("log_sha256") and old["log_sha256"] != row["log_sha256"]:
+            if old is not None:
+                # prior_row() has bound the published point to this receipt's
+                # job, and check_report() the report to it: the log must be
+                # the published bytes, whatever job the report names.
+                if old["log_sha256"] != row["log_sha256"]:
                     raise CollateError(f"{name}: re-collected log {row['log_sha256']} is not the "
                                        f"published one {old['log_sha256']}")
                 # `client_klt` is the client that collected this report; the
@@ -490,6 +587,12 @@ def main(argv: list | None = None) -> int:
     lost = sorted(set(published) - {(r["source"], r["leg"], r["corner_id"]) for r in rows})
     if lost:
         raise CollateError(f"published points would be lost: {lost}")
+    jobs: dict = {}
+    for r in rows:
+        jobs.setdefault(r["job_id"], []).append((r["leg"], r["corner_id"]))
+    shared = {job: keys for job, keys in jobs.items() if len(keys) > 1}
+    if shared:
+        raise CollateError(f"one job would count for more than one capture: {shared}")
 
     # ---- the 27-corner baseline table -----------------------------------
     by: dict = {}
