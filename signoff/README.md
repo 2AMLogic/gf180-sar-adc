@@ -7,7 +7,7 @@ signoff --manifest`, with the grader's own output committed under
 [`reports/`](reports/) and re-derived by CI on every pull request.
 
 Current verdict — record <!-- signoff:current-record -->
-[`20261220-055243-90d95f4d`](records/20261220-055243-90d95f4d.md):
+[`20261222-101445-82d38928`](records/20261222-101445-82d38928.md):
 
 ```
 block: gf180-sar-adc  kind: mixed-signal
@@ -329,7 +329,7 @@ footnotes above). Each row's
 reasoning — and every coverage disclosure the checklist requires the
 *claimant* to make, which a `met` verdict does not discharge — is not
 in <!-- signoff:current-record -->
-[`records/20261220-055243-90d95f4d.md`](records/20261220-055243-90d95f4d.md)
+[`records/20261222-101445-82d38928.md`](records/20261222-101445-82d38928.md)
 alone. Each record's own title says what it re-pinned or re-pointed and
 whether it moved a row, and its `**Supersedes:**` line links its predecessor,
 so the chain behind the citation above is read by walking it backwards from
@@ -394,6 +394,8 @@ stays true whichever record the citation above names:
 - [`20261220-055243-90d95f4d`](records/20261220-055243-90d95f4d.md) — item 9 (digital) re-attested on the
   generator and functional deck that load the CDAC control legs with the
   extracted T-gate (#1319). No row moved.
+- [`20261222-101445-82d38928`](records/20261222-101445-82d38928.md) — item 9 (digital) re-attested on the
+  per-array-side CDAC leg load (#1319). No simulation claim.
 
 ## What is here
 

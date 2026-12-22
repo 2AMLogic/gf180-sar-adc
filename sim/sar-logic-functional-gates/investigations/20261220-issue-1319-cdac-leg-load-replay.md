@@ -356,3 +356,24 @@ time(us)       raw sum      asserted legs   weights with both above VDD/2
 df_err over the scored portion: 0 to 0
 se_err over the scored portion: 0 to 0
 ```
+
+## Correction, 2026-12-22: the load above was cross-wired
+
+Everything above was measured with one `ADC_TGATE` wired between the p-side
+and n-side selects of each leg. Both are active-high selects, so that is not
+what the bit cell presents (EE-key review of PR #1337). The deck now gives
+each array side its own `adc_drv` inverter and T-gate (108 of each). The
+figures above are kept as measured and do not describe the corrected deck.
+
+Same replay script, one point per invocation, corrected deck:
+
+| Corner | Raw maximum, unloaded | Cross-wired load | Corrected load | Peak time, corrected (µs) | Sum with legs capped at VDD |
+|---|---:|---:|---:|---:|---:|
+| `ss_-40c_2.97v` | 9.16026 | 9.04803 | **9.02849** | 2.0008412543 | 9.00220 |
+| `ss_-40c_3.30v` | 9.15974 | 9.04625 | **9.02751** | 2.0007628134 | 9.00263 |
+| `sf_125c_2.97v` | 9.12987 | 9.04016 | **9.02426** | 2.0008581087 | 9.00265 |
+
+All three are inside 8.9–9.1, with nine n-side legs asserted and no weight
+with both legs above VDD/2 on any printed row; `df_err` and `se_err` read 0.
+`ss_27c_3.63v` had not finished when this was written. The 45-point grid on
+the corrected deck has not been run.
