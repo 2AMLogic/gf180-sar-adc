@@ -909,12 +909,16 @@ stopped it, and why it was hard to diagnose:
   Before this every host kept claiming through the 2026-12-21 block (92
   attempts in 30 minutes). The hold is soft state: a captain restart forgets
   it, and the next refused lease comment reports it again.
-- **The captain budgets content creation (#17578).** Behind the same gate as
-  the hold, the captain grants a permit per content-creating write, from one
-  bucket for the fleet's writer, at the fleet store's `fleetDispatch.writeBudgetPerHour`
-  (default 240, never above 400, under GitHub's 500 an hour). In fleet mode a
-  claim spends one on its lease comment and is refused `write_queued` with
-  `retry_after_s` when none is free; a direct write asks on `/v1/write-permit`
+- **The captain budgets content creation (#17578, sized by #17602).** Behind
+  the same gate as the hold, the captain grants a permit per content-creating
+  write, from one bucket for the fleet's writer, at the fleet store's
+  `fleetDispatch.writeBudgetPerHour` (default 1800, any rate up to 10000, or
+  `off` to stop pacing while the hold stands; a malformed value falls to the
+  default and never switches pacing off). The default is sized above the
+  fleet's measured ordinary demand, not under GitHub's 500 an hour, which the
+  measured hours contradict for this App. In fleet mode a claim spends one on
+  its lease comment and is refused `write_queued` with `retry_after_s` when
+  none is free; a direct write asks on `/v1/write-permit`
   (`loom-daemon fleet-dispatch write-permit acquire`). Which writes ask, and
   which still go unpaced: [content-creation-budget.md](content-creation-budget.md).
 
