@@ -9,6 +9,24 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 
 ## Entries
 
+### 2026-12-21
+
+- **PR #1352**: feat(sim): add extracted acquisition-leg width two-tone screen tooling and first points
+- **PR #1351**: feat: add reproducible SAR-reserve fit calculation for adc_block area
+- **PR #1350**: test(sim): record the isolated solver retry at sf_27c_2.97v
+- **PR #1345**: fix: pass the selected PDK root to klt sim children as PDK_ROOT
+- **PR #1346**: docs: refresh the roadmap to 2026-12-21
+- **PR #1342**: refactor: count layout hash pins during the validation pass
+- **PR #1340**: test(sim): record the exact-tie solver comparison results
+- **Issue #1349** (closed): Determine which sar_ctrl reserve dimensions can reduce the assembled ADC_BLOCK area
+- **Issue #1343** (closed): Harness: pass the pinned PDK to the klt client for batch stamp comparison
+- **Issue #1341** (closed): Count layout hash pins during validation
+
+### 2026-12-19
+
+- **Issue #1226** (closed): Route the next ADC offset collection pass to a batch launcher with artifact-store access
+- **Issue #1326** (closed): docs: three live cross-references still name the retired ERC pin 67d617f (and four controls, now five)
+
 ### 2026-12-18
 
 - **PR #1333**: feat(erc): grade the substrate tie through asserted well_boxes
