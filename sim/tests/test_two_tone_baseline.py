@@ -558,6 +558,23 @@ class DatasetConsistencyTests(unittest.TestCase):
             self.assertEqual(cells[9].strip("*"), f"{min(a['enob_composed'], b['enob_composed']):.3f}", cid)
         self.assertEqual(len(seen), 27)
 
+    def test_the_record_carries_the_generated_table_and_summary_verbatim(self):
+        record = (DATA.parent / "20261221-issue-1348-two-tone-baseline-27pt.md").read_text()
+        table = (DATA / "baseline.md").read_text()
+        summary = (DATA / "summary.txt").read_text()
+        self.assertIn(table, record)
+        self.assertIn("```\n" + summary + "```", record)
+        self.assertIn("**Status: COMPLETE -- 54 of 54 captures (46 new + 8 reused); 27 of 27 corners", record)
+
+    def test_every_published_log_is_pinned_by_the_artifact_manifest(self):
+        manifest = json.loads((REPO / "manifests/artifacts/adc-enob-fft-20261221-issue-1348.manifest.json").read_text())
+        pinned = {e["name"]: e["sha256"] for e in manifest["entries"]}
+        prefix = "sim/adc-enob-fft/investigations/20261221-issue-1348-data/logs/"
+        rows = [r for r in points() if r.get("source") == "new"]
+        self.assertEqual(len(pinned), len(rows))
+        for r in rows:
+            self.assertEqual(pinned.get(prefix + f"{r['leg']}/{r['corner_id']}.log"), r["log_sha256"], r["corner_id"])
+
     def test_summary_counts_agree_with_the_points(self):
         by = self.by_corner()
         complete = [cid for cid, d in by.items() if d.get("t125") and d.get("t115")]
