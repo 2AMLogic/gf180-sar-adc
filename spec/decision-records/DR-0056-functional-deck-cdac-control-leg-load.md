@@ -3,7 +3,9 @@
 - **Status**: proposed — approach selected by the design owner (operator
   ruling 2026-12-19 on #1319, `/fleet:decide` round `20261219-r44`, `r44-q01`);
   the record awaits sign-off
-- **Date**: 2026-12-20
+- **Date**: 2026-12-20 (load wiring corrected 2026-12-22; the sections
+  below dated by record `20261220-045145-1088783` describe the earlier,
+  cross-wired load)
 - **Decided by**: Design owner (@rjwalters), operator ruling 2026-12-19;
   recorded by Builder agent, issue #1319
 - **Supersedes**: none — first record for this decision. It executes the
@@ -58,17 +60,18 @@ that decision.
 **The deck's load model, and nothing else. No bound change, no controller
 change.**
 
-1. **The functional gate deck carries one extracted `ADC_TGATE` per
-   CDAC-array control leg of each loop** (rel / hi / lo × 9 weights ×
-   `se` / `df` = 54 instances), `gn` / `gp` on the leg's own
-   `<tag>_<leg>_<w>n` / `<tag>_<leg>_<w>p` nets exactly as the bit cells
-   drive them, the `vdd` pin on the DUT's own `vdd_gate`, both channel
-   terminals parked on one mid-rail node the deck never switches
-   (`vgcm vcm_tg 0 dc {vdd_val/2}` — the gate capacitance is the load),
-   `vsubs` grounded. Emitted by
+1. **The functional gate deck loads every CDAC-array control leg, on each
+   array side, as the bit cell does** (rel / hi / lo × 9 weights × p / n ×
+   `se` / `df` = 108 legs): a local `adc_drv` inverter
+   (`design/adc-top/adc_top.spice`, schematic level) and one extracted
+   `ADC_TGATE`, `gn` on the leg's active-high select `<tag>_<leg>_<w><p|n>`
+   and `gp` on the inverter output. The `p` / `n` suffix names the array
+   side, not a gate polarity. `vdd` sits on the DUT's own `vdd_gate`, both
+   channel terminals on one mid-rail node the deck never switches
+   (`vgcm vcm_tg 0 dc {vdd_val/2}`), `vsubs` grounded. Emitted by
    `design/sar-logic/flow/gen_sar_ctrl_gates_tb.py::functional_gates()` as
    one section; `sim/tests/test_sar_ctrl_gates_tb.py::CdacLegLoadTests`
-   pins the instance count, the wiring, the terminations and the section's
+   pins the counts, the wiring, the terminations and the section's
    isolation from the rest of the deck.
 2. **The leaf is pinned by content.** The inlined `.SUBCKT` block is that
    of `layout/adc-top/parasitics/reports/20261117-165510-3a3d361/adc_tgate.para.spice`
@@ -89,8 +92,14 @@ change.**
    (`sar_ctrl.mcu7t5v0.synth.v`, sha256 `69d5e68d…`) is unchanged. The six
    gate-level timing decks and the rung-1 ideal decks are not loaded: their
    committed records stay evidence for the decks as recorded.
-5. **Disposition of the four points:** re-scored on this deck by record
-   `20261220-045145-1088783`; `cc9f63b` keeps its text and verdicts as written.
+5. **Disposition of the four points: open.** Record
+   `20261220-045145-1088783` ran an earlier load that wired one T-gate
+   between the p-side and n-side selects (54 instances, no inverters), found
+   by the EE-key review of PR #1337. It is not evidence for the load in
+   item 1. The four-corner replay on the corrected deck is inside the bound
+   (see the replay investigation's correction section); **the 45-point grid
+   on the corrected deck has not been run.** `cc9f63b` keeps its text and
+   verdicts as written.
 6. **Stop condition (the owner's ruling):** the load is adopted to model
    what the select drivers see, not to hide an overshoot. If a raw
    `nside_cells_df` excursion above 9.1 survives this load, the cause is in
@@ -123,6 +132,10 @@ change.**
 
 ## Consequences
 
+*Every measured figure in this section, and the "Spec lines affected"
+hashes and instance count, was taken on the earlier cross-wired load (see
+Decision 5). It does not yet describe the corrected deck.*
+
 - **The four overshoots clear on the loaded deck, at the same instants.**
   The four-corner select replay
   (`sim/sar-logic-functional-gates/investigations/20261220-issue-1319-cdac-leg-load-replay.md`)
@@ -135,7 +148,7 @@ change.**
   20 accepted rows in the four windows. `ss_-40c_3.30v` reproduces issue
   #910's E1 re-verification (9.04625, worst leg 3.35159 V) to five
   significant figures.
-- **Full grid, record `20261220-045145-1088783`:** 45 of 45 points completed, 44 PASS / 1 FAIL; the record's overall verdict is FAIL for that one point, against the baseline's 40 PASS / 5 FAIL..
+- **Full grid, record `20261220-045145-1088783` (earlier cross-wired load, not evidence for item 1):** 45 of 45 points completed, 44 PASS / 1 FAIL; the record's overall verdict is FAIL for that one point, against the baseline's 40 PASS / 5 FAIL..
   `nside_cells_df` is inside 8.9–9.1 at all 45 points, spanning 9.00017 (`fs_125c_3.30v`) to 9.04803 (`ss_-40c_2.97v`, the grid maximum) against 9.0054–9.16026 unloaded: `ss_-40c_2.97v` 9.16026 → 9.04803, `ss_-40c_3.30v` 9.15974 → 9.04625, `ss_27c_3.63v` 9.14065 → 9.03905, `sf_125c_2.97v` 9.12987 → 9.04016, each reproducing its local replay to six significant figures. Every other previously passing check still passes: `code_*` and `conv_period_ns` are identical at all 45 points; `nside_cells_se` moves −0.014 … +0.006 (0.0287–0.0579 against a 0.1 bound); `sw_conflict_se` rises +1.76 … +2.47 at every point to 9.24–12.86 against its 15 budget (86 % used at `fs_-40c_2.97v`, 69 % unloaded) because the loaded legs change more slowly and the one-hot gap DR-0027 budgets is sampled wider; `sw_conflict_df` moves −2.42 … +2.71 to 9.65–13.33 against 20; `acq_window_ns`, `iso_gap_ns` and `iso_gap_df_ns` move by at most 0.017 ns; `iso_skew_ns` reads +0.0005 … +0.0017 against ±0.01.
 - **`err_*` against the baseline:** identical corner by corner. `err_se_max` and `err_df_max` are 0 everywhere in both records; `err_se_min` and `err_df_min` are 0 at 44 points in both and −1 at `ss_125c_2.97v` in both. Every baseline zero stays zero.
 - **What earlier records mean.** The deck's bytes changed (sha256

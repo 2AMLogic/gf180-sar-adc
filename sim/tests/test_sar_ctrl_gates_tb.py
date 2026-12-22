@@ -1051,9 +1051,9 @@ class CdacLegLoadTests(unittest.TestCase):
     bound or the driver. These tests pin what the change may and may not
     touch, on committed text and without a PDK:
 
-    * one extracted `ADC_TGATE` per control leg per loop (3 families x 9
-      weights x `se`/`df` = 54), `gn`/`gp` on the leg's own `_n`/`_p`
-      nets, wired by the leaf's own pin order;
+    * one local `adc_drv` inverter and one extracted `ADC_TGATE` per control
+      leg and array side per loop (3 families x 9 weights x p/n x `se`/`df`
+      = 108 of each), `gn` on the select and `gp` on the inverter output;
     * the inlined leaf is the extracted subckt verbatim, and a leaf that
       is not the pinned one is refused instead of silently loaded;
     * channels parked on one mid-rail node, body and substrate grounded,
@@ -1071,25 +1071,37 @@ class CdacLegLoadTests(unittest.TestCase):
         if not hasattr(gen_gates, "TGATE_LEAF"):
             _spec.loader.exec_module(gen_gates)
 
+    def _legs(self) -> list[str]:
+        return [f"{tag}_{leg}_{w}{side}"
+                for tag in ("se", "df") for leg in TGATE_LEGS
+                for w in TGATE_WEIGHTS for side in ("p", "n")]
+
     def _expected_instances(self) -> dict[str, list[str]]:
-        nets = {"gn": "{leg}n", "gp": "{leg}p", "vdd": "vdd_gate",
-                "vin": "vcm_tg", "vout": "vcm_tg", "vsubs": "vsubs"}
         return {
-            f"Xtg_{tag}_{leg}_{w}":
-                [nets[p].format(leg=f"{tag}_{leg}_{w}") for p in TGATE_PINS]
-                + ["ADC_TGATE"]
-            for tag in ("se", "df")
-            for leg in TGATE_LEGS
-            for w in TGATE_WEIGHTS
+            f"Xtg_{n}": [n, f"{n}_gp", "vdd_gate", "vcm_tg", "vcm_tg",
+                         "vsubs", "ADC_TGATE"]
+            for n in self._legs()
         }
 
-    def test_one_extracted_tgate_per_control_leg_per_loop(self):
+    def test_one_extracted_tgate_per_leg_and_array_side(self):
         got = _loaded_instances((REPO / FUNCTIONAL_GATES_DECK).read_text())
-        self.assertEqual(54, len(got), "3 families x 9 weights x 2 loops")
+        self.assertEqual(108, len(got), "3 families x 9 weights x p/n x 2 loops")
         self.assertEqual(self._expected_instances(), got)
 
-    def test_every_loaded_gate_net_is_a_leg_the_dut_port_drives(self):
-        """Each `gn`/`gp` net must be a port of that loop's own `x<tag>`
+    def test_every_leg_has_its_own_local_inverter(self):
+        lines = (REPO / FUNCTIONAL_GATES_DECK).read_text().splitlines()
+        got = [l for l in lines if l.startswith("Xdrv_")]
+        self.assertEqual(
+            sorted(f"Xdrv_{n} {n} {n}_gp vdd_gate 0 adc_drv"
+                   for n in self._legs()),
+            sorted(got))
+        design = (REPO / "design" / "adc-top" / "adc_top.spice").read_text()
+        block = gen_gates._driver_subckt_text()
+        self.assertIn(block, design)
+        self.assertEqual(1, "\n".join(lines).count(block))
+
+    def test_every_loaded_select_is_a_leg_the_dut_port_drives(self):
+        """Each load's select net must be a port of that loop's own `x<tag>`
         DUT instance -- a renamed leg would leave the gate on a floating
         node and load nothing."""
         deck = (REPO / FUNCTIONAL_GATES_DECK).read_text()
@@ -1102,10 +1114,8 @@ class CdacLegLoadTests(unittest.TestCase):
                 if line.rstrip().endswith("sar_ctrl_a"):
                     break
             for name, conns in _loaded_instances(deck).items():
-                if not name.startswith(f"Xtg_{tag}_"):
-                    continue
-                self.assertEqual(2, sum(n in port_nets for n in conns[:2]),
-                                 f"{name}: gn/gp not both DUT ports")
+                if name.startswith(f"Xtg_{tag}_"):
+                    self.assertIn(conns[0], port_nets, name)
 
     def test_inlined_leaf_is_the_extracted_subckt_verbatim(self):
         block = _leaf_subckt_block(TGATE_LEAF.read_text())

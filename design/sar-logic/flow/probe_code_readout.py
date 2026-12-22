@@ -166,6 +166,7 @@ from harness import corners as C  # noqa: E402
 from harness import pdk as P  # noqa: E402
 from harness import runner as R  # noqa: E402
 from harness import testbench as T  # noqa: E402
+from gen_sar_ctrl_gates_tb import _driver_subckt_text  # noqa: E402
 from probe_common import (  # noqa: E402  (issue #973: shared probe harness)
     _LOOP_BANNER_RE,
     add_pvt_args,
@@ -338,40 +339,38 @@ def _top_level_devices(text: str) -> set[str]:
 
 def _tgate_load_devices(tag: str) -> set[str]:
     """Every top-level device name `_tgate_load` emits (lower-cased): the
-    two tie sources and one `Xtg_*` per control leg."""
+    two tie sources, and one `Xtg_*` and one `Xdrv_*` per leg net."""
     return {"vgcm", "vsubsrc"} | {
-        f"xtg_{tag}_{leg}_{w}" for leg in TGATE_LEGS for w in TGATE_WEIGHTS}
+        f"{kind}_{net}".lower() for kind in ("xtg", "xdrv")
+        for net in _tgate_nets(tag)}
 
 
 def _tgate_load(tag: str, para: Path) -> str:
-    """The probe-only extracted T-gate gate load on the CDAC control legs.
+    """The probe-only CDAC control-leg load for one loop's legs.
 
-    One extracted `ADC_TGATE` per control-leg family per bit weight (3 x 9
-    = 27 instances), `gn`/`gp` on this deck's own `<tag>_<leg>_<w>n/p` leg
-    nets exactly as the real bit cells drive them, the `vdd` pin on the
-    DUT supply `vdd_gate`, both channel terminals parked on one common
-    mid-rail node the probe never switches (the gate capacitance is the
-    load under test), `vsubs` grounded the way the committed extracted
-    bench (`sim/device-switch-ron/testbench/tb_switch_ron_extracted.spice`)
-    grounds it. This rebuilds investigation #910's hand-edited E1 arm as a
-    flag (issue #913) so the note's benign-demonstration numbers re-derive
-    from the committed tree. Emitted into the THROWAWAY deck only -- the
-    committed testbench, the manifest and every bound are untouched.
+    Per control-leg family, bit weight and array side (3 x 9 x 2 = 54), as
+    `design/adc-top/adc_top.spice`'s `adc_cdac_cell` wires a leg: a local
+    `adc_drv` inverter on the active-high select, and one extracted
+    `ADC_TGATE` with `gn` on the select and `gp` on the inverter's output.
+    The `p`/`n` suffix of a leg net names the array side. `vdd` sits on the
+    DUT supply `vdd_gate`, both channel terminals on one common mid-rail
+    node the probe never switches, `vsubs` grounded. Emitted into the
+    THROWAWAY deck only -- the committed testbench, the manifest and every
+    bound are untouched.
     """
     lines = [
-        "* --tgate-load (issue #910 E1 via issue #913, this run only): one",
-        f"* extracted ADC_TGATE per CDAC control leg ({tag} loop, 27"
-        " instances),",
+        "* --tgate-load (issue #913, this run only): one local adc_drv and",
+        f"* one extracted ADC_TGATE per CDAC control leg ({tag} loop, 54 legs),",
         "* channels parked on a mid-rail vcm_tg the probe never switches.",
         f'.include "{para.resolve()}"',
+        *_driver_subckt_text().splitlines(),
         "vgcm vcm_tg 0 dc {vdd_val/2}",
         "vsubsrc vsubs 0 dc 0",
     ]
-    for leg in TGATE_LEGS:
-        for w in TGATE_WEIGHTS:
-            lines.append(f"Xtg_{tag}_{leg}_{w} {tag}_{leg}_{w}n "
-                         f"{tag}_{leg}_{w}p vdd_gate vcm_tg vcm_tg vsubs "
-                         f"ADC_TGATE")
+    for net in _tgate_nets(tag):
+        lines.append(f"Xdrv_{net} {net} {net}_gp vdd_gate 0 adc_drv")
+        lines.append(f"Xtg_{net} {net} {net}_gp vdd_gate vcm_tg vcm_tg vsubs "
+                     f"ADC_TGATE")
     return "\n".join(lines) + "\n"
 
 
@@ -569,10 +568,11 @@ def main(argv: list[str] | None = None) -> int:
                         "Probe-only readout; writes nothing")
     p.add_argument("--tgate-load", default=None, metavar="PARA.SPICE",
                    help="A/B knob (issue #910's E1, issue #913): append one "
-                        "extracted ADC_TGATE per CDAC-array control leg "
-                        "(rel/hi/lo x 9 weights, 27 instances) from the "
-                        "named parasitic leaf, gn/gp on this deck's own "
-                        "<tag>_<leg>_<w>n/p leg nets, vdd pin on vdd_gate, "
+                        "local adc_drv and one extracted ADC_TGATE per "
+                        "CDAC-array control leg and array side (rel/hi/lo x 9 "
+                        "weights x p/n, 54 legs) from the named parasitic "
+                        "leaf, gn on the <tag>_<leg>_<w><p|n> select, gp on "
+                        "the inverter output, vdd pin on vdd_gate, "
                         "channels parked on a mid-rail vcm_tg, vsubs "
                         "grounded -- the real post-P&R gate load. Since "
                         "DR-0056 the committed functional-gates deck "
@@ -707,7 +707,7 @@ def main(argv: list[str] | None = None) -> int:
                   + " forced to 0 in the operating point (writes nothing)")
         if tgate_para is not None:
             head += _tgate_load(tag, tgate_para)
-            print(f"--tgate-load: 27 extracted ADC_TGATE instances on the "
+            print(f"--tgate-load: 54 extracted ADC_TGATE instances (each with its adc_drv) on the "
                   f"{tag} control legs, leaf {tgate_para} (writes nothing)")
 
         deck = head + "\n".join(

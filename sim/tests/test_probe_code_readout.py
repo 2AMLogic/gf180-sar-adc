@@ -256,7 +256,7 @@ def _unloaded_functional_deck(dest: Path) -> Path:
         low = line.lower()
         if low.startswith(".subckt adc_tgate"):
             in_leaf = True
-        if not in_leaf and not re.match(r"(?i)(xtg_|vgcm\b|vsubsrc\b)", line):
+        if not in_leaf and not re.match(r"(?i)(xtg_|xdrv_|vgcm\b|vsubsrc\b)", line):
             out.append(line)
         if in_leaf and low.startswith(".ends"):
             in_leaf = False
@@ -277,11 +277,9 @@ class TgateLoadTests(unittest.TestCase):
                 for l in probe._tgate_load(tag, PARA_SPICE).splitlines()
                 if l.startswith("Xtg_")]
 
-    def test_one_instance_per_family_and_weight(self):
-        self.assertEqual(len(self._instances("df")), 27,
-                         "E1 is rel/hi/lo x 9 weights -- one transmission "
-                         "gate per control leg, each consuming the leg's "
-                         "own _n and _p gate legs")
+    def test_one_instance_per_leg_and_array_side(self):
+        self.assertEqual(len(self._instances("df")), 54,
+                         "rel/hi/lo x 9 weights x p/n array sides")
 
     def test_every_gate_net_exists_in_the_committed_functional_deck(self):
         """`gn`/`gp` must land on THIS deck's leg nets, for both loops the
@@ -295,25 +293,29 @@ class TgateLoadTests(unittest.TestCase):
                     f"{net} is gone from the committed deck -- "
                     f"--tgate-load would not load the leg it names")
 
-    def test_the_pin_wiring_matches_the_extracted_subckt(self):
-        """Positional pin order against the leaf's own `.SUBCKT ADC_TGATE`
-        line: gn<-<leg>n, gp<-<leg>p, vdd<-vdd_gate, vin/vout<-vcm_tg,
-        vsubs<-vsubs."""
+    def test_each_side_has_its_own_tgate_and_local_inverter(self):
+        """As `adc_cdac_cell` wires a leg: `adc_drv` makes `gp` from the
+        active-high select, and `gn` is that select. The two array sides
+        never share a gate."""
         subckt = next(l for l in PARA_SPICE.read_text().splitlines()
                       if l.lower().startswith(".subckt adc_tgate"))
-        pins = subckt.split()[2:]
-        self.assertEqual(pins,
-                         ["gn", "gp", "vdd", "vin", "vout", "vsubs"],
-                         "the extracted leaf's pin order changed -- "
-                         "_tgate_load's positional wiring must follow it")
+        self.assertEqual(subckt.split()[2:],
+                         ["gn", "gp", "vdd", "vin", "vout", "vsubs"])
+        lines = probe._tgate_load("df", PARA_SPICE).splitlines()
         for f in self._instances("df"):
-            name, model, conns = f[0], f[-1], f[1:-1]
-            self.assertEqual(model, "ADC_TGATE")
-            leg = name[len("Xtg_df_"):]
+            net = f[0][len("Xtg_"):]
             self.assertEqual(
-                conns, [f"df_{leg}n", f"df_{leg}p",
-                        "vdd_gate", "vcm_tg", "vcm_tg", "vsubs"],
-                f"{name}: pin wiring diverged from the E1 construction")
+                f[1:], [net, f"{net}_gp", "vdd_gate", "vcm_tg", "vcm_tg",
+                        "vsubs", "ADC_TGATE"])
+            self.assertIn(f"Xdrv_{net} {net} {net}_gp vdd_gate 0 adc_drv", lines)
+
+    def test_the_wiring_matches_the_integrated_design(self):
+        design = (REPO / "design" / "adc-top" / "adc_top.spice").read_text()
+        for line in (".subckt adc_drv a y vdd vss",
+                     "Xdh gn_hi  gp_hi  vdd vss adc_drv",
+                     "Xsh vref bp gn_hi  gp_hi  vdd adc_tgate_f",
+                     ".subckt adc_tgate_f vin vout gn gp vdd"):
+            self.assertIn(line, design.splitlines())
 
     def test_channels_body_and_supply_are_tied_as_the_note_describes(self):
         """Channels on one mid-rail node the probe never switches, `vsubs`
@@ -437,7 +439,7 @@ class TgateLoadTests(unittest.TestCase):
             lines.insert(at + 1, "Xtg_internal_inv a b vdd vss inv")
             deck.write_text("\n".join(lines) + "\n")
             written = self._run_with_tgate_load(deck)
-        self.assertIn("\nXtg_df_rel_n_256 ", written["deck"])
+        self.assertIn("\nXtg_df_rel_n_256p ", written["deck"])
 
     def test_top_level_devices_respect_scope_and_syntax(self):
         text = ("* c\n  Vtop a 0 dc 0\n.subckt cell a b\nXtg_in a b x\n"
@@ -505,7 +507,7 @@ class TgateLoadTests(unittest.TestCase):
                         "v(df_nside),df_drdy",
                         "--tgate-load", str(PARA_SPICE)])
         deck = written["deck"]
-        self.assertIn("\nXtg_df_rel_n_256 ", deck)
+        self.assertIn("\nXtg_df_rel_n_256p ", deck)
         self.assertLess(deck.index("Xtg_df_rel_n_256"),
                         deck.index(".control"),
                         "the load must be wired into the netlist, not the "
