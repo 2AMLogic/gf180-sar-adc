@@ -35,7 +35,14 @@ Identity check against #943 (the script refuses on any failure):
     #943's points.json recorded for that point because the body embeds this
     host's PDK include path (as the #943 record says of its own bodies vs
     #935's), so the path-free hash (body_sha256_nopdk) is what travels.
+
+captures.json is the submitted-body ledger: once published, a capture's raw
+body_sha256 is kept as published when the script is re-run on a host whose
+PDK sits on another path (see keep_published_bodies), so re-running this
+script never rewrites the identity of a body that was already submitted.
 """
+from __future__ import annotations
+
 import hashlib
 import importlib.util
 import json
@@ -173,12 +180,49 @@ def check_identity(index: list[dict]) -> None:
           "(minus h_end_1); raw body hashes differ by the host PDK path (recorded)")
 
 
+def keep_published_bodies(index: list[dict]) -> None:
+    """captures.json is the submitted-body ledger: a capture's raw body_sha256
+    embeds the building host's PDK include path, so it is written once and
+    then kept, whatever path the regenerating host has. The path-free
+    body_sha256_nopdk and the request file's sha256 must be unchanged -- that
+    is the proof the body and the request are the published ones -- or the
+    script refuses. The regenerating host's own hashes go to the work tree as
+    bodies.local.json, which is git-ignored.
+    """
+    path = DATA / "captures.json"
+    WORK.mkdir(parents=True, exist_ok=True)
+    (WORK / "bodies.local.json").write_text(json.dumps(
+        [{"name": e["name"], "body_sha256": e["body_sha256"],
+          "body_sha256_nopdk": e["body_sha256_nopdk"]} for e in index],
+        indent=1, sort_keys=True) + "\n")
+    if not path.exists():
+        return
+    old = {c["name"]: c for c in json.loads(path.read_text())["captures"]}
+    kept = 0
+    for e in index:
+        o = old.get(e["name"])
+        if o is None:
+            continue
+        for field in ("body_sha256_nopdk", "request_sha256_file"):
+            if o[field] != e[field]:
+                raise SystemExit(f"{e['name']}: {field} changed since it was published "
+                                 f"({o[field][:12]} -> {e[field][:12]})")
+        if o["body_sha256"] != e["body_sha256"]:
+            e["body_sha256"] = o["body_sha256"]
+            kept += 1
+    if kept:
+        print(f"bodies: {kept} raw body hashes kept from captures.json (this host's PDK "
+              f"include path differs from the submitting host's); local hashes in "
+              f"{(WORK / 'bodies.local.json').relative_to(SIM)}")
+
+
 def publish(index: list[dict]) -> None:
     OUT_REQ.mkdir(exist_ok=True)
     OUT_JOBS.mkdir(exist_ok=True)
     new = [e for e in index if not e["governing"]]
     for e in new:
         shutil.copyfile(REQ / e["leg"] / f"{e['name']}.json", OUT_REQ / f"{e['name']}.json")
+    keep_published_bodies(index)
     (DATA / "captures.json").write_text(json.dumps({
         "grid": {"process": list(PROCS), "temperature_c": list(TEMPS),
                  "supply_v": list(SUPPLIES), "n": 256, "bins": [125, 115],

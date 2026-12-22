@@ -2,17 +2,36 @@
 
 * the capture index covers exactly the 27-corner grid at two tones, with the
   four #943 governing corners marked reused and 46 left to run;
-* the #943 resolution rule: a row verdict is claimed only when both tones fall
-  on one side of it, and is `unresolved by capture` when they straddle it;
-* submission priority completes the low-supply set and whole corners first;
-* the request-name prefix maps each capture onto its tone's request directory.
+* the #943 resolution rule: the per-corner figure is the min over the tone
+  set, and a pass is claimed only when its margin to the row clears the
+  measured tone spread -- two passing tones whose margin the spread covers are
+  `unresolved by capture`, as is a straddling pair; the narrower straddle
+  reading is reported beside it;
+* a report is accepted only as the receipt's job, on the pinned PDK, models
+  and captured design kit, on inputs klt bound to the submit receipt or the
+  worker -- including a collection made on a host with another PDK path;
+* a partial resume keeps every published point and refuses to write when one
+  would be lost or no longer matches its receipt;
+* submission completes the low-supply set and whole corners first, runs klt
+  in the grid's staging form, and records the submitted digests on the receipt;
+* the committed table agrees with the rule recomputed from the committed
+  points.
 """
 
 from __future__ import annotations
 
+import contextlib
+import hashlib
+import io
 import json
+import math
+import os
+import re
+import shutil
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from _loadmod import load_module
 
@@ -23,6 +42,15 @@ COLLATE = load_module("issue1348_collate", DATA / "collate.py")
 SUBMIT = load_module("issue1348_submit", DATA / "submit_collect.py")
 
 GOVERNING = {"ss_-40c_2.97v", "ss_27c_2.97v", "ss_125c_2.97v", "ff_125c_2.97v"}
+PIN = json.loads((REPO / "sim/toolchain.json").read_text())["open_pdks"]
+
+
+def receipt_of(name: str) -> dict:
+    return json.loads((DATA / "jobs" / f"{name}.submit.json").read_text())
+
+
+def points() -> list:
+    return json.loads((DATA / "points.json").read_text())
 
 
 class CaptureIndexTests(unittest.TestCase):
@@ -48,6 +76,7 @@ class CaptureIndexTests(unittest.TestCase):
                          {p.stem for p in (DATA / "requests").glob("*.json")})
         self.assertEqual(COLLATE.GRID["n"], 256)
         self.assertEqual(COLLATE.GRID["timeout_s"], 3300)
+        self.assertEqual(COLLATE.GOVERNING_943, tuple(sorted(GOVERNING, key=COLLATE.sort_key)))
 
     def test_decks_are_the_943_record_hashes(self):
         self.assertEqual(COLLATE.CAPS["deck_sha256"], {
@@ -55,26 +84,61 @@ class CaptureIndexTests(unittest.TestCase):
             "t115": "7e209f47060d3893af748cf0f8c9e06f94c3af5909e0a2bdc708d901263fb646",
         })
 
+    def test_capture_index_pins_the_request_files(self):
+        for c in COLLATE.CAPTURES:
+            self.assertEqual(len(c["body_sha256_nopdk"]), 64, c["name"])
+            if c["governing"]:
+                continue
+            digest = hashlib.sha256((DATA / "requests" / f"{c['name']}.json").read_bytes()).hexdigest()
+            self.assertEqual(c["request_sha256_file"], digest, c["name"])
+
 
 class ResolutionRuleTests(unittest.TestCase):
-    def test_both_tones_one_side_is_that_verdict(self):
-        self.assertEqual(COLLATE.verdict(63.0, 64.0, 62.0, above=False), "pass")
-        self.assertEqual(COLLATE.verdict(58.0, 60.0, 62.0, above=False), "fail")
-        self.assertEqual(COLLATE.verdict(9.2, 9.4, 9.0, above=True), "pass")
-        self.assertEqual(COLLATE.verdict(8.7, 8.9, 9.0, above=True), "fail")
+    def test_margin_inside_spread_is_unresolved_even_when_both_tones_pass(self):
+        # tt_-40c_2.97v as measured: 62.07 / 64.99 dB, margin 0.07 dB, spread 2.92 dB
+        self.assertEqual(COLLATE.verdict(62.07, 64.99, 62.0, above=False),
+                         "unresolved by capture")
+        self.assertEqual(COLLATE.verdict(9.045, 9.269, 9.0, above=True),
+                         "unresolved by capture")
+        # bin 115 below bin 125 reads the same: the rule is on the spread, not its sign
+        self.assertEqual(COLLATE.verdict(63.10, 62.48, 62.0, above=False),
+                         "unresolved by capture")
 
-    def test_straddling_the_row_is_unresolved_by_capture(self):
+    def test_clear_pass_fail_and_straddle(self):
+        self.assertEqual(COLLATE.verdict(64.0, 65.0, 62.0, above=False), "pass")
+        self.assertEqual(COLLATE.verdict(58.0, 60.0, 62.0, above=False), "fail")
         self.assertEqual(COLLATE.verdict(58.59, 63.24, 62.0, above=False),
                          "unresolved by capture")
+        self.assertEqual(COLLATE.verdict(9.5, 9.6, 9.0, above=True), "pass")
+        self.assertEqual(COLLATE.verdict(8.7, 8.9, 9.0, above=True), "fail")
         self.assertEqual(COLLATE.verdict(8.844, 9.070, 9.0, above=True),
                          "unresolved by capture")
 
     def test_row_edges_follow_the_ratified_comparators(self):
-        """SFDR >= 62 passes at exactly 62; ENOB > 9.0 fails at exactly 9.0."""
-        self.assertEqual(COLLATE.verdict(62.0, 62.0, 62.0, above=False), "pass")
+        """SFDR >= 62 passes at exactly 62; ENOB > 9.0 fails at exactly 9.0.
+
+        Two tones reading exactly the SFDR row leave no margin to clear even a
+        zero spread, so the resolved verdict is unresolved by capture."""
+        self.assertEqual(COLLATE.per_tone(62.0, 62.0, 62.0, above=False), ("pass", "pass"))
+        self.assertEqual(COLLATE.verdict(62.0, 62.0, 62.0, above=False), "unresolved by capture")
         self.assertEqual(COLLATE.verdict(9.0, 9.0, 9.0, above=True), "fail")
         self.assertEqual(COLLATE.verdict(9.0, 9.1, 9.0, above=True),
                          "unresolved by capture")
+
+    def test_the_straddle_reading_is_reported_beside_the_rule(self):
+        self.assertEqual(COLLATE.straddle(62.07, 64.99, 62.0, above=False), "pass")
+        self.assertEqual(COLLATE.verdict(62.07, 64.99, 62.0, above=False),
+                         "unresolved by capture")
+        cases = ((58.59, 63.24, 62.0, False), (58.0, 60.0, 62.0, False), (64.0, 65.0, 62.0, False),
+                 (9.0, 9.1, 9.0, True), (9.5, 9.6, 9.0, True), (62.07, 64.99, 62.0, False))
+        for a, b, row, above in cases:
+            rule = COLLATE.verdict(a, b, row, above)
+            if COLLATE.straddle(a, b, row, above) != "pass":
+                self.assertEqual(rule, COLLATE.straddle(a, b, row, above), (a, b))
+                continue
+            lo, hi = min(a, b), max(a, b)
+            self.assertEqual(rule == "pass", (lo - row) > (hi - lo), (a, b))
+            self.assertIn(rule, ("pass", "unresolved by capture"), (a, b))
 
     def test_per_tone_reports_a_missing_tone_as_missing(self):
         self.assertEqual(COLLATE.per_tone(None, 63.0, 62.0, above=False), ("missing", "pass"))
@@ -101,6 +165,36 @@ class OrderingTests(unittest.TestCase):
         b = cap("ss", 27, 2.97, "t125")
         self.assertLess(max(SUBMIT.priority(a), SUBMIT.priority(a2)), SUBMIT.priority(b))
 
+
+class StagingFormTests(unittest.TestCase):
+    """Every job of the grid was staged with the design kit include captured
+    into the job (PDK_ROOT unset at submit); the tooling keeps that form."""
+
+    def test_klt_runs_without_pdk_root_whatever_the_caller_exported(self):
+        with mock.patch.dict(os.environ, {"PDK_ROOT": "/elsewhere/gf180mcuD"}):
+            env = SUBMIT.klt_env()
+        self.assertNotIn("PDK_ROOT", env)
+        self.assertIn("PATH", env)
+
+    def test_body_digests_replace_the_pdk_include_by_the_captured_name(self):
+        body = ('* deck\n.include "/some/where/gf180mcuD/libs.tech/ngspice/design.ngspice"\n'
+                '.tran 1n 258u\n')
+        with tempfile.TemporaryDirectory() as tmp:
+            req = Path(tmp) / "c1-x.spice"
+            req.with_suffix(".json").write_text("{}")
+            req.write_text(body)
+            body_sha, staged_sha = SUBMIT.body_digests(req.with_suffix(".json"))
+        self.assertEqual(body_sha, hashlib.sha256(body.encode()).hexdigest())
+        self.assertEqual(staged_sha, hashlib.sha256(
+            body.replace('.include "/some/where/gf180mcuD/libs.tech/ngspice/design.ngspice"',
+                         '.include "design.ngspice"').encode()).hexdigest())
+        with tempfile.TemporaryDirectory() as tmp:
+            req = Path(tmp) / "c1-x.spice"
+            req.with_suffix(".json").write_text("{}")
+            req.write_text("* no include here\n")
+            with self.assertRaises(SystemExit):
+                SUBMIT.body_digests(req.with_suffix(".json"))
+
     def test_request_prefix_selects_the_tone_directory(self):
         self.assertEqual(SUBMIT.LEGS, {"c1": "t125", "t115": "t115"})
         d = SUBMIT.leg_dir("t115-ss--40c-3p3v")
@@ -110,10 +204,375 @@ class OrderingTests(unittest.TestCase):
 
 class EnvelopeTests(unittest.TestCase):
     def test_every_envelope_names_its_job(self):
-        for env in sorted((DATA / "jobs").glob("*.submit.json")):
+        envs = sorted((DATA / "jobs").glob("*.submit.json"))
+        self.assertGreaterEqual(len(envs), 27)
+        self.assertLessEqual(len(envs), 46)
+        for env in envs:
             payload = json.loads(env.read_text())
             self.assertTrue(payload["job_id"].startswith("klt-sim-"), env.name)
             self.assertEqual(payload["unit_count"], 1, env.name)
+            self.assertTrue(payload["launched_at"], env.name)
+
+    def test_envelopes_written_by_the_tooling_carry_the_submitted_digests_together(self):
+        """A receipt naming the body digests has both, and its staged digest is
+        the one the runner reported for that capture."""
+        by_job = {r["job_id"]: r for r in points() if r.get("source") == "new"}
+        carried = 0
+        for env in sorted((DATA / "jobs").glob("*.submit.json")):
+            payload = json.loads(env.read_text())
+            if "body_sha256" not in payload:
+                continue
+            carried += 1
+            self.assertEqual(len(payload["body_sha256"]), 64, env.name)
+            self.assertEqual(len(payload["staged_netlist_sha256"]), 64, env.name)
+            row = by_job.get(payload["job_id"])
+            if row is not None:
+                self.assertEqual(row["staged_netlist_sha256"], payload["staged_netlist_sha256"], env.name)
+        self.assertGreater(carried, 0)
+
+    def test_the_first_steps_envelopes_are_left_as_the_fleet_wrote_them(self):
+        old = receipt_of("t115-tt--40c-2p97v")
+        self.assertEqual(old["job_id"], "klt-sim-15850ab33617")
+        self.assertIn("timing probe", old["note"])
+        archived = sorted((DATA / "jobs").glob("*.submit.interrupted-*.json"))
+        self.assertEqual(len(archived), 1)
+        self.assertEqual(json.loads(archived[0].read_text())["job_id"], "klt-sim-5613c652efe7")
+
+
+class ReportIdentityTests(unittest.TestCase):
+    NAME = "c1-tt--40c-2p97v"
+
+    def report(self, receipt=None, **over):
+        rec = receipt or {"job_id": "klt-sim-abc", "staged_netlist_sha256": "s" * 64}
+        rep = {
+            "environment": {
+                "models_lib_sha256": COLLATE.MODEL_LIB_SHA,
+                "netlist_sha256": "b" * 64,
+                "netlist_sha256_scope": "client-at-collection",
+                "remote": {
+                    "job_id": rec["job_id"],
+                    "runner_models_lib_sha256": COLLATE.MODEL_LIB_SHA,
+                    "runner_netlist_closure": [{"sha256": "s" * 64},
+                                               {"sha256": COLLATE.DESIGN_INCLUDE_SHA}],
+                    "netlist_closure_verified_by": "worker",
+                    "worker_environment": {
+                        "pdk": {"stamp_text": f"open_pdks {PIN}", "stamp_scope": "executed"},
+                        "pdk_stamp_comparison": {"status": "match"}},
+                },
+            },
+        }
+        env = over.pop("env", {})
+        rem = over.pop("remote", {})
+        we = over.pop("worker_environment", {})
+        rep["environment"].update(env)
+        rep["environment"]["remote"].update(rem)
+        rep["environment"]["remote"]["worker_environment"].update(we)
+        rep.update(over)
+        return rep
+
+    def check(self, rep, receipt=None):
+        return COLLATE.check_report(self.NAME, rep, receipt or {"job_id": "klt-sim-abc",
+                                                                "staged_netlist_sha256": "s" * 64},
+                                    "b" * 64)
+
+    def test_a_verified_collection_is_accepted_and_its_identity_returned(self):
+        ident = self.check(self.report())
+        self.assertEqual(ident["pdk_stamp"], f"open_pdks {PIN}")
+        self.assertEqual(ident["netlist_sha256_runner"], "s" * 64)
+        self.assertEqual(ident["design_include_sha256_runner"], COLLATE.DESIGN_INCLUDE_SHA)
+        self.assertEqual(ident["netlist_closure_verified_by"], "worker")
+
+    def test_cross_host_attach_with_another_pdk_path_is_accepted(self):
+        """The collecting host's body digest differs; klt bound the staged
+        inputs to the worker, so the report is the submitted body's."""
+        rep = self.report()
+        rep["environment"]["netlist_sha256"] = "0" * 64
+        self.assertEqual(self.check(rep)["netlist_closure_verified_by"], "worker")
+        rep["environment"]["remote"]["netlist_closure_verified_by"] = "receipt"
+        self.assertEqual(self.check(rep)["netlist_closure_verified_by"], "receipt")
+
+    def test_a_report_of_another_job_is_refused(self):
+        rep = self.report(remote={"job_id": "klt-sim-other"})
+        with self.assertRaises(COLLATE.CollateError):
+            self.check(rep)
+
+    def test_pdk_drift_is_refused_even_with_agreeing_stamps(self):
+        rep = self.report(worker_environment={"pdk": {"stamp_text": f"open_pdks {'f' * 40}",
+                                                      "stamp_scope": "executed"}})
+        with self.assertRaises(COLLATE.CollateError):
+            self.check(rep)
+
+    def test_another_design_kit_or_a_drifted_model_library_is_refused(self):
+        rep = self.report(remote={"runner_netlist_closure": [{"sha256": "s" * 64}, {"sha256": "d" * 64}]})
+        with self.assertRaises(COLLATE.CollateError):
+            self.check(rep)
+        rep = self.report(remote={"runner_models_lib_sha256": "0" * 64})
+        with self.assertRaises(COLLATE.CollateError):
+            self.check(rep)
+
+    def test_unverified_staged_inputs_are_refused(self):
+        rep = self.report(remote={"netlist_closure_verified_by": None})
+        with self.assertRaises(COLLATE.CollateError):
+            self.check(rep)
+        # a local digest that is not the submitted one, on a report klt did not mark
+        # client-at-collection, is a staged run of another body
+        rep = self.report(env={"netlist_sha256": "0" * 64, "netlist_sha256_scope": "staged"})
+        with self.assertRaises(COLLATE.CollateError):
+            self.check(rep)
+
+    def test_a_staged_deck_that_is_not_the_receipt_s_is_refused(self):
+        rep = self.report(remote={"runner_netlist_closure": [{"sha256": "e" * 64},
+                                                             {"sha256": COLLATE.DESIGN_INCLUDE_SHA}]})
+        with self.assertRaises(COLLATE.CollateError):
+            self.check(rep)
+        # receipts from before the field was recorded carry no staged digest: klt's
+        # own check is the evidence, and the report is still accepted
+        receipt = {"job_id": "klt-sim-abc"}
+        self.check(rep, receipt)
+
+
+class PartialResumeTests(unittest.TestCase):
+    """`collate.py` on a host that holds some, other or no reports."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.data = Path(tmp.name) / "data"
+        self.work = Path(tmp.name) / "work"
+        shutil.copytree(DATA, self.data, ignore=shutil.ignore_patterns("requests", "__pycache__", "logs"))
+        for name, value in (("DATA", self.data), ("WORK", self.work), ("OUT", self.work / "out"),
+                            ("STORE935", self.work / "store935")):
+            patcher = mock.patch.object(COLLATE, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def read_points(self):
+        return json.loads((self.data / "points.json").read_text())
+
+    def snapshot(self):
+        return {n: (self.data / n).read_bytes()
+                for n in ("points.json", "points.md", "baseline.md", "summary.txt")}
+
+    def collate(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            return COLLATE.main([])
+
+    def key(self, r):
+        return (r["leg"], r["corner_id"], r["job_id"], r["log_sha256"], r["sfdr_db"], r["enob_composed"])
+
+    def published_new(self):
+        return [r for r in self.read_points() if r.get("source") == "new"]
+
+    def synthetic(self, name: str) -> dict:
+        """A report and log for `name` from its receipt, with a synthetic
+        sample train at the leg's bin."""
+        sub = receipt_of(name)
+        cap = next(c for c in COLLATE.CAPTURES if c["name"] == name)
+        proc, temp = cap["proc"], cap["temp_c"]
+        rep = {
+            "environment": {
+                "models_lib_sha256": COLLATE.MODEL_LIB_SHA,
+                "netlist_sha256": cap["body_sha256"], "netlist_sha256_scope": "client-at-collection",
+                "remote": {
+                    "job_id": sub["job_id"], "runner_models_lib_sha256": COLLATE.MODEL_LIB_SHA,
+                    "runner_netlist_closure": [{"sha256": sub.get("staged_netlist_sha256", "s" * 64)},
+                                               {"sha256": COLLATE.DESIGN_INCLUDE_SHA}],
+                    "netlist_closure_verified_by": "worker",
+                    "runner_klt_version": "0.10.0", "client_klt_version": "test",
+                    "instance_type": "test.4xlarge",
+                    "worker_environment": {
+                        "pdk": {"stamp_text": f"open_pdks {PIN}", "stamp_scope": "executed"},
+                        "pdk_stamp_comparison": {"status": "match"}},
+                },
+                "engine_version": 47,
+            },
+            "corners": [{"corner_id": f"{proc}/novdd/{temp}C",
+                         "status": "error", "measurements": [], "runtime_s": 1.0}],
+        }
+        out = self.work / "out" / name
+        log = out / f"{proc}_novdd_{'n' if temp < 0 else ''}{abs(temp)}C" / "ngspice.log"
+        log.parent.mkdir(parents=True)
+        (out / "report.json").write_text(json.dumps(rep))
+        k = COLLATE.LEG_BIN[cap["leg"]]
+        log.write_text("".join(
+            f"m_code_s{i:03d} = {round(512 + 480 * math.sin(2 * math.pi * k * i / 256))}\n"
+            for i in range(256)))
+        return cap
+
+    def pending_slot(self) -> str:
+        """Make one capture a submitted-but-uncollected slot, whatever the
+        dataset holds: its published point is dropped from the temp copy, its
+        receipt stays, and no report exists for it under the temp work tree."""
+        row = self.published_new()[0]
+        name = next(c["name"] for c in COLLATE.CAPTURES
+                    if not c["governing"] and (c["leg"], c["corner_id"]) == (row["leg"], row["corner_id"]))
+        pts = [r for r in self.read_points()
+               if (r["leg"], r["corner_id"]) != (row["leg"], row["corner_id"])]
+        (self.data / "points.json").write_text(json.dumps(pts, indent=1) + "\n")
+        return name
+
+    def test_resume_without_any_report_keeps_every_published_point(self):
+        before = {self.key(r) for r in self.published_new()}
+        self.collate()
+        after = {self.key(r) for r in self.published_new()}
+        self.assertEqual(after, before)
+        self.assertTrue(all(r["report_on_host"] is False for r in self.published_new()))
+
+    def test_resume_with_only_a_new_report_adds_one_point(self):
+        name = self.pending_slot()
+        before = {self.key(r) for r in self.published_new()}
+        cap = self.synthetic(name)
+        self.collate()
+        rows = self.published_new()
+        after = {self.key(r) for r in rows}
+        self.assertTrue(before <= after)
+        self.assertEqual(len(after), len(before) + 1)
+        row = next(r for r in rows if (r["leg"], r["corner_id"]) == (cap["leg"], cap["corner_id"]))
+        self.assertTrue(row["report_on_host"])
+        self.assertEqual(row["job_id"], receipt_of(name)["job_id"])
+        self.assertEqual(row["body_sha256"], cap["body_sha256"])
+
+    def test_replaced_receipt_of_a_published_point_refuses_before_writing(self):
+        row = self.published_new()[0]
+        name = next(c["name"] for c in COLLATE.CAPTURES
+                    if not c["governing"] and (c["leg"], c["corner_id"]) == (row["leg"], row["corner_id"]))
+        receipt = self.data / "jobs" / f"{name}.submit.json"
+        sub = json.loads(receipt.read_text())
+        receipt.write_text(json.dumps({**sub, "job_id": "klt-sim-replacement"}))
+        before = self.snapshot()
+        with self.assertRaises(COLLATE.CollateError):
+            self.collate()
+        self.assertEqual(self.snapshot(), before)
+
+    def test_report_of_another_job_or_pdk_is_refused_before_writing(self):
+        name = self.pending_slot()
+        self.synthetic(name)
+        rep_path = self.work / "out" / name / "report.json"
+        good = json.loads(rep_path.read_text())
+        before = self.snapshot()
+        rep_path.write_text(json.dumps({**good, "environment": {
+            **good["environment"], "remote": {**good["environment"]["remote"],
+                                              "job_id": "klt-sim-other"}}}))
+        with self.assertRaises(COLLATE.CollateError):
+            self.collate()
+        drifted = json.loads(json.dumps(good))
+        drifted["environment"]["remote"]["worker_environment"]["pdk"]["stamp_text"] = f"open_pdks {'f' * 40}"
+        rep_path.write_text(json.dumps(drifted))
+        with self.assertRaises(COLLATE.CollateError):
+            self.collate()
+        self.assertEqual(self.snapshot(), before)
+
+    def test_recollecting_keeps_the_published_measurement(self):
+        """A published point whose report is on the host is re-read from the
+        log, and a different log for the same job is refused."""
+        row = next(r for r in self.published_new() if r.get("report_on_host"))
+        cap = next(c for c in COLLATE.CAPTURES
+                   if (c["leg"], c["corner_id"]) == (row["leg"], row["corner_id"]) and not c["governing"])
+        name = cap["name"]
+        self.work.joinpath("out", name).mkdir(parents=True)
+        real_log = DATA / "logs" / cap["leg"] / f"{row['corner_id']}.log"
+        real_rep = REPO / "sim/.work/issue-1348/out" / name / "report.json"
+        if not (real_log.exists() and real_rep.exists()):
+            self.skipTest("raw reports are not on this host")
+        proc, temp = cap["proc"], cap["temp_c"]
+        dst = self.work / "out" / name / f"{proc}_novdd_{'n' if temp < 0 else ''}{abs(temp)}C"
+        dst.mkdir(parents=True)
+        shutil.copyfile(real_log, dst / "ngspice.log")
+        shutil.copyfile(real_rep, self.work / "out" / name / "report.json")
+        before = self.key(row)
+        self.collate()
+        after = next(r for r in self.published_new() if (r["leg"], r["corner_id"]) == (row["leg"], row["corner_id"]))
+        self.assertEqual(self.key(after), before)
+        self.assertTrue(after["report_on_host"])
+        text = (dst / "ngspice.log").read_text()
+        (dst / "ngspice.log").write_text(
+            re.sub(r"^(s000\s*=\s*)", r"\g<1>1", text, count=1, flags=re.M))
+        self.assertNotEqual((dst / "ngspice.log").read_text(), text)
+        with self.assertRaises(COLLATE.CollateError):
+            self.collate()
+
+
+class DatasetConsistencyTests(unittest.TestCase):
+    """The committed table and points agree with the rule and the receipts."""
+
+    def by_corner(self) -> dict:
+        by = {}
+        for r in points():
+            by.setdefault(r["corner_id"], {})[r["leg"]] = r
+        return by
+
+    def test_every_new_point_is_its_receipt_s_job_on_the_pinned_pdk(self):
+        caps = {c["name"]: c for c in COLLATE.CAPTURES}
+        by_name = {(c["leg"], c["corner_id"]): c for c in COLLATE.CAPTURES}
+        rows = [r for r in points() if r.get("source") == "new"]
+        self.assertGreater(len(rows), 0)
+        for r in rows:
+            c = by_name[(r["leg"], r["corner_id"])]
+            self.assertEqual(r["job_id"], receipt_of(c["name"])["job_id"], c["name"])
+            self.assertEqual(r["body_sha256"], c["body_sha256"], c["name"])
+            self.assertEqual(r["body_sha256_nopdk"], c["body_sha256_nopdk"], c["name"])
+            self.assertEqual(r["pdk_stamp"], f"open_pdks {PIN}", c["name"])
+            self.assertEqual(r["pdk_stamp_comparison"], "match", c["name"])
+            self.assertEqual(r["models_lib_sha256"], COLLATE.MODEL_LIB_SHA, c["name"])
+            self.assertEqual(str(r["ngspice"]), "47", c["name"])
+            self.assertEqual(r["runner_klt"], "0.10.0", c["name"])
+            self.assertEqual(r["netlist_closure_verified_by"], "worker", c["name"])
+            self.assertEqual(r["n"], 256, c["name"])
+            self.assertEqual(r["bin"], COLLATE.LEG_BIN[r["leg"]], c["name"])
+            self.assertEqual(r["transient_end_s"], 258.0e-6, c["name"])
+            staged = receipt_of(c["name"]).get("staged_netlist_sha256")
+            if staged is not None:
+                self.assertEqual(r["staged_netlist_sha256"], staged, c["name"])
+
+    def test_reused_points_are_the_943_figures(self):
+        ref = {(r["leg"], r["corner_id"], r["bin"]): r
+               for r in json.loads((REPO / "sim/adc-enob-fft/investigations/20261123-issue-943-data/points.json").read_text())}
+        rows = [r for r in points() if r.get("source") == "reused:issue-943"]
+        self.assertEqual(len(rows), 8)
+        for r in rows:
+            leg = {"t125": "c1", "t115": "t115"}[r["leg"]]
+            o = ref[(leg, r["corner_id"], r["bin"])]
+            self.assertEqual((r["sfdr_db"], r["enob_composed"]), (o["sfdr_db"], o["enob_composed"]))
+            self.assertEqual(r["log_sha256"], o["log_sha256"])
+            self.assertIn(r["corner_id"], GOVERNING)
+
+    def test_table_resolved_columns_are_the_rule_recomputed_from_the_points(self):
+        by = self.by_corner()
+        header = None
+        seen = set()
+        for line in (DATA / "baseline.md").read_text().splitlines():
+            if not line.startswith("| `"):
+                continue
+            cells = [x.strip() for x in line.strip().strip("|").split("|")]
+            cid = cells[0].strip("`")
+            seen.add(cid)
+            a, b = by.get(cid, {}).get("t125"), by.get(cid, {}).get("t115")
+            self.assertEqual(len(cells), 19, cid)
+            if not (a and b):
+                self.assertEqual(cells[13].strip("*"), "incomplete", cid)
+                self.assertEqual(cells[16].strip("*"), "incomplete", cid)
+                continue
+            self.assertEqual(cells[13].strip("*"), COLLATE.verdict(a["sfdr_db"], b["sfdr_db"], 62.0, False), cid)
+            self.assertEqual(cells[16].strip("*"), COLLATE.verdict(a["enob_composed"], b["enob_composed"], 9.0, True), cid)
+            self.assertEqual(cells[4].strip("*"), f"{min(a['sfdr_db'], b['sfdr_db']):.2f}", cid)
+            self.assertEqual(cells[9].strip("*"), f"{min(a['enob_composed'], b['enob_composed']):.3f}", cid)
+        self.assertEqual(len(seen), 27)
+
+    def test_summary_counts_agree_with_the_points(self):
+        by = self.by_corner()
+        complete = [cid for cid, d in by.items() if d.get("t125") and d.get("t115")]
+        text = (DATA / "summary.txt").read_text()
+        m = re.search(r"corners with both tones: (\d+)/27; missing new captures: (\d+)", text)
+        self.assertEqual(int(m.group(1)), len(complete))
+        self.assertEqual(int(m.group(2)), 46 - sum(1 for r in points() if r.get("source") == "new"))
+        for metric, key, row, above in (("SFDR", "sfdr_db", 62.0, False), ("ENOB", "enob_composed", 9.0, True)):
+            vs = [COLLATE.verdict(by[c]["t125"][key], by[c]["t115"][key], row, above) for c in complete]
+            m = re.search(rf"verdicts, {metric} row, #943 resolution rule: pass (\d+), fail (\d+), "
+                          r"unresolved by capture (\d+) over (\d+) corners", text)
+            self.assertEqual([int(x) for x in m.groups()],
+                             [vs.count("pass"), vs.count("fail"), vs.count("unresolved by capture"), len(complete)])
+        for cid in sorted(GOVERNING, key=COLLATE.sort_key):
+            self.assertIn(f"governing `{cid}`", text)
 
 
 if __name__ == "__main__":

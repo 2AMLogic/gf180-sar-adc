@@ -13,6 +13,12 @@ Inputs
   20261123-issue-943-data/points.json         the eight reused captures
   20261105-issue-430-27pt-temperature-coverage-result.md
                                               the #430 N = 64 per-corner table
+  jobs/<name>.submit.json                     each new capture's batch receipt
+  captures.json                               the submitted-body ledger (the
+                                              harness-composed body's sha256 per
+                                              capture; written once by
+                                              build_requests.py and not
+                                              rewritten on another host)
 
 Each new corner's ngspice.log is copied to logs/<leg>/<corner-id>.log
 (git-ignored; stored with `klt artifact put`, see --store) and read with
@@ -20,18 +26,43 @@ sim/adc-enob-fft/testbench/analyze_fft.py's analyze() at the leg's bin.
 Composed ENOB uses the same noise terms compose_enob_by_corner.py uses
 (same-corner comparator noise record + same-temperature kT/C at C_side 8.827 pF).
 
+A report is accepted only if it is the receipt's job, the worker executed the
+sim/toolchain.json PDK pin (stamp `match`) with the pinned model library, and
+it ran the submitted body. `environment.netlist_sha256` is the digest of the
+body on the collecting host, which embeds that host's PDK include path; klt's
+`--attach` compares what it would stage with what the runner hashed, refuses a
+difference (`batch_netlist_digest_mismatch`) and otherwise records who verified
+it -- so a report is accepted only on a collection klt marked verified against
+the worker or the receipt, and a different local digest is fine on one.
+
+A new capture with no report on this host keeps its published `points.json`
+row when that row is the receipt's job; the script writes nothing if a
+published point would be lost or no longer matches its receipt, so it is safe
+to re-run from a fresh checkout or while the fleet is still draining. A
+capture that was never collected is reported missing and the table says so;
+nothing is interpolated, and no cell is filled from another corner or tone.
+
+Resolution rule (#943 Sec 5, as the sibling #1347 record applies it): the
+per-corner figure is the MIN over the tone set {bin 125, bin 115}, and a
+pass/fail verdict is claimed only when its margin to the row clears the
+measured tone spread at that corner. A pass needs min - row > spread; a fail
+needs neither tone to meet the row; everything else -- the tones straddling
+the row, or both meeting it by a margin the spread covers -- is "unresolved by
+capture". The narrower straddle reading (a verdict whenever both tones lie on
+one side of the row) is counted beside it for comparison.
+
 Outputs (this directory)
   points.json   one row per capture, 54 when the grid is complete
   points.md     the same as a table
   baseline.md   the 27-corner table: per-tone SFDR / composed ENOB, the
-                per-corner min over the tone set and the tone spread, each
-                ratified row's verdict per tone and under the #943 resolution
-                rule, and the grid summary
-
-A capture that has not been collected is reported missing and the table says
-so; nothing is interpolated, and the script never fills a cell from another
-corner or another tone.
+                per-corner min over the tone set, the tone spread and the
+                margin to each row, each ratified row's verdict per tone and
+                under the resolution rule
+  summary.txt   the grid summary (worst corners per metric, tone band,
+                verdict counts, the governing corners under the rule)
 """
+from __future__ import annotations
+
 import argparse
 import hashlib
 import json
@@ -63,6 +94,19 @@ ENOB_ROW_BITS = 9.0    # README: ENOB @ Nyquist > 9.0
 CAPS = json.loads((DATA / "captures.json").read_text())
 GRID = CAPS["grid"]
 CAPTURES = CAPS["captures"]
+#: The four 2.97 V governing points of #943 (its deciding-measurement corners).
+GOVERNING_943 = ("ss_-40c_2.97v", "ss_27c_2.97v", "ss_125c_2.97v", "ff_125c_2.97v")
+PDK_PIN = json.loads((SIM / "toolchain.json").read_text())["open_pdks"]
+MODEL_LIB_SHA = "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24"
+#: The pinned install's libs.tech/ngspice/design.ngspice, captured into every
+#: job (submit_collect.py, "Staging form"): the runner's closure lists it
+#: after the staged deck.
+DESIGN_INCLUDE_SHA = "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561"
+
+
+class CollateError(RuntimeError):
+    """Refuse to write: an unverifiable report, or a published point would be
+    lost or no longer matches its receipt."""
 
 
 def sha256_file(p: pathlib.Path) -> str:
@@ -86,20 +130,111 @@ def sort_key(cid: str):
     return (("tt", "ss", "ff").index(m.group(1)), int(m.group(2)), float(m.group(3)))
 
 
-def new_rows() -> list[dict]:
+def meets(v: float, row: float, above: bool) -> bool:
+    """The ratified comparators: SFDR >= row, composed ENOB > row."""
+    return v > row if above else v >= row
+
+
+def pdk_stamp_comparison(env: dict) -> dict:
+    rem = env["remote"]
+    return ((rem.get("worker_environment") or {}).get("pdk_stamp_comparison")
+            or rem.get("pdk_stamp_comparison") or env.get("pdk_stamp_comparison") or {})
+
+
+def check_report(name: str, rep: dict, receipt: dict, body_sha: str) -> dict:
+    """The report is the receipt's job, run on the pinned PDK and models, on
+    the submitted body. Returns the identity fields recorded per point."""
+    env = rep["environment"]
+    rem = env["remote"]
+    pdk = (rem.get("worker_environment") or {}).get("pdk") or {}
+    cmp_ = pdk_stamp_comparison(env)
+    closure = rem.get("runner_netlist_closure") or []
+    for what, got, want in (
+            ("remote job id", rem.get("job_id"), receipt["job_id"]),
+            ("executed PDK stamp", pdk.get("stamp_text"), f"open_pdks {PDK_PIN}"),
+            ("executed PDK stamp scope", pdk.get("stamp_scope"), "executed"),
+            ("PDK stamp comparison", cmp_.get("status"), "match"),
+            ("client model library", env.get("models_lib_sha256"), MODEL_LIB_SHA),
+            ("runner model library", rem.get("runner_models_lib_sha256"), MODEL_LIB_SHA),
+            ("captured design.ngspice", closure[1:2] and closure[1].get("sha256"),
+             DESIGN_INCLUDE_SHA)):
+        if got != want:
+            raise CollateError(f"{name}: {what} is {got!r}, expected {want!r}")
+    staged = receipt.get("staged_netlist_sha256")
+    if staged is not None and closure[0].get("sha256") != staged:
+        raise CollateError(f"{name}: runner staged netlist {closure[0].get('sha256')!r} "
+                           f"is not the receipt's {staged!r}")
+    # klt's --attach bound the staged inputs to what the runner hashed: by the
+    # runner's own report ("worker") or by the submit receipt ("receipt"). The
+    # local body digest may then differ from the submitted one (another host's
+    # PDK include path) and is not what identifies the body that ran.
+    verified_by = rem.get("netlist_closure_verified_by")
+    if verified_by not in ("worker", "receipt"):
+        raise CollateError(f"{name}: staged inputs verified by {verified_by!r}")
+    if env.get("netlist_sha256") != body_sha and \
+            env.get("netlist_sha256_scope") != "client-at-collection":
+        raise CollateError(f"{name}: submitted body is {body_sha!r}, a staged report has "
+                           f"{env.get('netlist_sha256')!r}")
+    return {"pdk_stamp": pdk.get("stamp_text"), "pdk_stamp_comparison": cmp_.get("status"),
+            "netlist_sha256_runner": closure[0].get("sha256"),
+            "design_include_sha256_runner": closure[1].get("sha256"),
+            "netlist_closure_verified_by": verified_by}
+
+
+def load_prior() -> dict:
+    """The published points.json's new-capture rows, by (leg, corner_id)."""
+    path = DATA / "points.json"
+    if not path.exists():
+        return {}
+    return {(r["leg"], r["corner_id"]): r for r in json.loads(path.read_text())
+            if r.get("source") == "new"}
+
+
+def prior_row(name: str, c: dict, prior: dict):
+    """This capture's published row, if it is still the receipt's job and the
+    capture index's body; refuses a point that would be carried misattributed."""
+    row = prior.get((c["leg"], c["corner_id"]))
+    if row is None:
+        return None
+    if not row.get("log_sha256") or not row.get("job_id"):
+        raise CollateError(f"{name}: published row carries no log sha256 or job id")
+    receipt = DATA / "jobs" / f"{name}.submit.json"
+    if receipt.exists():
+        job = json.loads(receipt.read_text()).get("job_id")
+        if row["job_id"] != job:
+            raise CollateError(
+                f"{name}: published point is job {row['job_id']!r}, the receipt names "
+                f"{job!r}; re-collect before collating, or the point would be misattributed")
+    if row.get("body_sha256_nopdk") != c["body_sha256_nopdk"]:
+        raise CollateError(f"{name}: published point's path-free body digest no longer "
+                           "matches the capture index")
+    return dict(row)
+
+
+def new_rows() -> tuple[list, list]:
     noise = ce.read_noise_rows(ce.DEFAULT_NOISE)
+    prior = load_prior()
     rows, missing = [], []
     for c in CAPTURES:
         if c["governing"]:
             continue
         name, leg, bin_ = c["name"], c["leg"], c["bin"]
         rep_path = OUT / name / "report.json"
+        receipt_path = DATA / "jobs" / f"{name}.submit.json"
         if not rep_path.exists():
-            missing.append(name)
+            # No report on this host: keep the published point (if it is
+            # still the receipt's job) rather than dropping it.
+            row = prior_row(name, c, prior) if receipt_path.exists() else None
+            if row is None:
+                missing.append(name)
+            else:
+                row["report_on_host"] = False
+                rows.append(row)
             continue
         rep = json.loads(rep_path.read_text())
+        receipt = json.loads(receipt_path.read_text())
+        ident = check_report(name, rep, receipt, c["body_sha256"])
         env, rem = rep["environment"], rep["environment"]["remote"]
-        env_sub = json.loads((DATA / "jobs" / f"{name}.submit.json").read_text())
         for cor in rep["corners"]:
             proc, _, tdir = cor["corner_id"].split("/")
             temp = int(tdir.replace("C", ""))
@@ -115,7 +250,7 @@ def new_rows() -> list[dict]:
             enob_c = composed(codes, bin_, temp, noise[cid]) if cid in noise else None
             h_end = next((m["value"] for m in cor.get("measurements", [])
                           if m.get("name") == "h_end_1"), None)
-            rows.append({
+            row = {
                 "source": "new",
                 "leg": leg, "corner_id": cid, "n": N, "bin": bin_,
                 "sfdr_db": r["sfdr_db"], "thd_db": r["thd_db"], "sndr_db": r["sndr_db"],
@@ -125,22 +260,35 @@ def new_rows() -> list[dict]:
                 "peak_rss_bytes": cor.get("peak_rss_bytes"),
                 "transient_end_s": h_end,
                 "job_id": rem["job_id"],
-                "request_sha256": env_sub.get("request_sha256") or rem.get("request_sha256"),
+                "request_sha256": receipt.get("request_sha256") or rem.get("request_sha256"),
+                "request_sha256_file": c["request_sha256_file"],
                 "body_sha256": c["body_sha256"], "body_sha256_nopdk": c["body_sha256_nopdk"],
+                "staged_netlist_sha256": ident["netlist_sha256_runner"],
                 "log_sha256": sha256_file(dst),
                 "netlist_identity": env.get("netlist_identity"),
-                "netlist_sha256_runner": (rem.get("runner_netlist_closure") or [{}])[0].get("sha256"),
+                "netlist_closure_verified_by": ident["netlist_closure_verified_by"],
                 "models_lib_sha256": env.get("models_lib_sha256"),
+                "pdk_stamp": ident["pdk_stamp"],
+                "pdk_stamp_comparison": ident["pdk_stamp_comparison"],
                 "ngspice": env.get("engine_version"),
                 "runner_klt": rem.get("runner_klt_version"),
                 "client_klt": rem.get("client_klt_version"),
                 "instance_type": rem.get("instance_type"),
-                "launched_at": env_sub.get("launched_at"),
-            })
+                "launched_at": receipt.get("launched_at"),
+                "report_on_host": True,
+            }
+            old = prior.get((leg, cid))
+            if old is not None and old.get("job_id") == rem["job_id"]:
+                if old.get("log_sha256") and old["log_sha256"] != row["log_sha256"]:
+                    raise CollateError(f"{name}: re-collected log {row['log_sha256']} is not the "
+                                       f"published one {old['log_sha256']}")
+                if old.get("client_klt") and old["client_klt"] != row["client_klt"]:
+                    row["first_collected_by_klt"] = old["client_klt"]
+            rows.append(row)
     return rows, missing
 
 
-def reused_rows() -> list[dict]:
+def reused_rows() -> list:
     noise = ce.read_noise_rows(ce.DEFAULT_NOISE)
     rows = []
     for r in json.loads((REF943 / "points.json").read_text()):
@@ -183,7 +331,7 @@ def reused_rows() -> list[dict]:
     return rows
 
 
-def rows_430() -> dict[str, dict]:
+def rows_430() -> dict:
     """corner-id -> {sfdr_db, enob_composed} from the #430 27-point table."""
     out = {}
     for line in REF430.read_text().splitlines():
@@ -194,13 +342,25 @@ def rows_430() -> dict[str, dict]:
     return out
 
 
-def verdict(lo: float, hi: float, row: float, above: bool) -> str:
-    """Both tones on one side -> that verdict; the row between them ->
-    'unresolved by capture' (the #943 resolution rule)."""
-    if above:
-        a, b = lo > row, hi > row
-    else:
-        a, b = lo >= row, hi >= row
+def verdict(v125: float, v115: float, row: float, above: bool) -> str:
+    """The #943 resolution rule (see the module docstring).
+
+    `v125`, `v115` are the corner's two tone readings against `row`; SFDR uses
+    `above=False` (>= row), composed ENOB `above=True` (> row).
+    """
+    lo, hi = min(v125, v115), max(v125, v115)
+    m_lo, m_hi = meets(lo, row, above), meets(hi, row, above)
+    if not m_lo and not m_hi:
+        return "fail"
+    if m_lo and (lo - row) > (hi - lo):
+        return "pass"
+    return "unresolved by capture"
+
+
+def straddle(v125: float, v115: float, row: float, above: bool) -> str:
+    """The narrower reading, reported for comparison only: both tones on one
+    side of the row is that verdict; the row between them is unresolved."""
+    a, b = meets(v125, row, above), meets(v115, row, above)
     if a and b:
         return "pass"
     if not a and not b:
@@ -208,33 +368,11 @@ def verdict(lo: float, hi: float, row: float, above: bool) -> str:
     return "unresolved by capture"
 
 
-def per_tone(v125: float | None, v115: float | None, row: float, above: bool) -> tuple[str, str]:
+def per_tone(v125, v115, row: float, above: bool) -> tuple:
     def one(v):
         if v is None:
             return "missing"
-        return "pass" if (v > row if above else v >= row) else "fail"
-    return one(v125), one(v115)
-
-
-def verdict(lo: float, hi: float, row: float, above: bool) -> str:
-    """Both tones on one side -> that verdict; the row between them ->
-    'unresolved by capture' (the #943 resolution rule)."""
-    if above:
-        a, b = lo > row, hi > row
-    else:
-        a, b = lo >= row, hi >= row
-    if a and b:
-        return "pass"
-    if not a and not b:
-        return "fail"
-    return "unresolved by capture"
-
-
-def per_tone(v125: float | None, v115: float | None, row: float, above: bool) -> tuple[str, str]:
-    def one(v):
-        if v is None:
-            return "missing"
-        return "pass" if (v > row if above else v >= row) else "fail"
+        return "pass" if meets(v, row, above) else "fail"
     return one(v125), one(v115)
 
 
@@ -246,37 +384,36 @@ def f3(v):
     return "—" if v is None else f"{v:.3f}"
 
 
-def main() -> int:
+def fs(v):
+    """A signed spread / margin in dB, or the em dash."""
+    return "—" if v is None else f"{v:+.2f}"
+
+
+def main(argv: list | None = None) -> int:
+    """`argv` None means the command line; the tests pass an empty list."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--store", action="store_true",
                     help="after collating, store logs/<leg>/*.log with `klt artifact put` "
                          "into manifests/artifacts/adc-enob-fft-20261221-issue-1348.manifest.json")
-    args = ap.parse_args()
+    args = ap.parse_args(sys.argv[1:] if argv is None else argv)
     new, missing = new_rows()
     reused = reused_rows()
     rows = new + reused
     rows.sort(key=lambda r: (*sort_key(r["corner_id"]), r["bin"]))
-    (DATA / "points.json").write_text(json.dumps(rows, indent=1) + "\n")
-
-    with open(DATA / "points.md", "w") as f:
-        f.write("| source | leg | corner-id | N/bin | SFDR dB | THD dB | dist-only ENOB | composed ENOB | gmin failed | klt | runtime s | transient end | job id | log sha256 |\n")
-        f.write("|---|---|---|---:|---:|---:|---:|---:|---|---|---:|---:|---|---|\n")
-        for x in rows:
-            ec = "n/a" if x["enob_composed"] is None else f"{x['enob_composed']:.3f}"
-            te = "n/a" if x.get("transient_end_s") is None else f"{x['transient_end_s'] * 1e6:.1f} us"
-            f.write(f"| {x['source']} | {x['leg']} | `{x['corner_id']}` | {x['n']}/{x['bin']} | {x['sfdr_db']:.2f} | {x['thd_db']:.2f} | "
-                    f"{x['enob_distortion_only']:.3f} | {ec} | {'yes' if x['gmin_stepping_failed'] else 'no'} | {x['klt_status']} | "
-                    f"{x['runtime_s'] or 0:.0f} | {te} | `{x['job_id']}` | `{x['log_sha256'][:12]}` |\n")
 
     # ---- the 27-corner baseline table -----------------------------------
-    by = {}
+    by: dict = {}
     for r in rows:
         by.setdefault(r["corner_id"], {})[r["leg"]] = r
     ref430 = rows_430()
     corners = sorted({c["corner_id"] for c in CAPTURES}, key=sort_key)
-    lines = []
-    lines.append("| corner-id | SFDR bin 125 | SFDR bin 115 | SFDR spread | **SFDR min** | ENOB bin 125 | ENOB bin 115 | ENOB spread | **ENOB min** | 62 dB @125 | 62 dB @115 | **62 dB resolved** | 9.0 @125 | 9.0 @115 | **9.0 resolved** | #430 N=64 SFDR / ENOB | captures (125 / 115) |\n")
-    lines.append("|---|---:|---:|---:|---:|---:|---:|---:|---:|---|---|---|---|---|---|---:|---|\n")
+    lines = [
+        "| corner-id | SFDR bin 125 | SFDR bin 115 | SFDR spread | **SFDR min** | SFDR margin | "
+        "ENOB bin 125 | ENOB bin 115 | ENOB spread | **ENOB min** | ENOB margin | 62 dB @125 | 62 dB @115 | "
+        "**62 dB resolved** | 9.0 @125 | 9.0 @115 | **9.0 resolved** | #430 N=64 SFDR / ENOB | "
+        "captures (125 / 115) |\n",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---|---|---|---|---|---:|---|\n",
+    ]
     summary = {"sfdr": {125: [], 115: []}, "enob": {125: [], 115: []}, "sfdr_min": [], "enob_min": []}
     spreads_sfdr, spreads_enob = [], []
     for cid in corners:
@@ -289,24 +426,43 @@ def main() -> int:
             summary["sfdr"][125].append((s125, cid)); summary["enob"][125].append((e125, cid))
         if b:
             summary["sfdr"][115].append((s115, cid)); summary["enob"][115].append((e115, cid))
-        if a and b:
+        both = bool(a and b)
+        if both:
             smin, emin = min(s125, s115), min(e125, e115)
             summary["sfdr_min"].append((smin, cid)); summary["enob_min"].append((emin, cid))
-            spreads_sfdr.append((s115 - s125, cid)); spreads_enob.append((e115 - e125, cid))
+            spreads_sfdr.append((s115 - s125, cid))
+            spreads_enob.append((e115 - e125, cid))
+            dsp, dep = f"{s115 - s125:+.2f}", f"{e115 - e125:+.3f}"
+            msp, mep = f"{smin - SFDR_ROW_DB:+.2f}", f"{emin - ENOB_ROW_BITS:+.3f}"
         else:
             smin = emin = None
+            dsp = dep = msp = mep = "—"
         v125s, v115s = per_tone(s125, s115, SFDR_ROW_DB, above=False)
         v125e, v115e = per_tone(e125, e115, ENOB_ROW_BITS, above=True)
-        rs = verdict(s125, s115, SFDR_ROW_DB, above=False) if (a and b) else "incomplete"
-        re_ = verdict(e125, e115, ENOB_ROW_BITS, above=True) if (a and b) else "incomplete"
-        src = f"{'new' if a and a['source'] == 'new' else ('reused' if a else 'missing')} / {'new' if b and b['source'] == 'new' else ('reused' if b else 'missing')}"
+        rs = verdict(s125, s115, SFDR_ROW_DB, above=False) if both else "incomplete"
+        re_ = verdict(e125, e115, ENOB_ROW_BITS, above=True) if both else "incomplete"
+        src = f"{'new' if a and a['source'] == 'new' else ('reused' if a else 'missing')} / " \
+              f"{'new' if b and b['source'] == 'new' else ('reused' if b else 'missing')}"
         r430 = ref430.get(cid, {})
-        c430 = (f"{r430['sfdr_db']:.2f} / {r430['enob_composed']:.3f}" if r430 else "—")
-        lines.append(f"| `{cid}` | {f2(s125)} | {f2(s115)} | {f2(s115 - s125) if (a and b) else '—'} | **{f2(smin)}** | "
-                     f"{f3(e125)} | {f3(e115)} | {f3(e115 - e125) if (a and b) else '—'} | **{f3(emin)}** | "
-                     f"{v125s} | {v115s} | **{rs}** | {v125e} | {v115e} | **{re_}** | {c430} | {src} |\n")
-    complete = sum(1 for cid in corners if by.get(cid, {}).get("t125") and by.get(cid, {}).get("t115"))
+        c430 = f"{r430['sfdr_db']:.2f} / {r430['enob_composed']:.3f}" if r430 else "—"
+        lines.append(
+            f"| `{cid}` | {f2(s125)} | {f2(s115)} | {dsp} | **{f2(smin)}** | {msp} | "
+            f"{f3(e125)} | {f3(e115)} | {dep} | **{f3(emin)}** | {mep} | "
+            f"{v125s} | {v115s} | **{rs}** | {v125e} | {v115e} | **{re_}** | {c430} | {src} |\n")
+    complete = [cid for cid in corners if by.get(cid, {}).get("t125") and by.get(cid, {}).get("t115")]
     (DATA / "baseline.md").write_text("".join(lines))
+
+    # ---- points.md -------------------------------------------------------
+    with open(DATA / "points.md", "w") as f:
+        f.write("| source | leg | corner-id | N/bin | SFDR dB | THD dB | dist-only ENOB | composed ENOB | gmin failed | klt | runtime s | transient end | job id | log sha256 |\n")
+        f.write("|---|---|---|---|---:|---:|---:|---:|---|---|---:|---:|---|---|\n")
+        for x in rows:
+            ec = "n/a" if x["enob_composed"] is None else f"{x['enob_composed']:.3f}"
+            te = "n/a" if x.get("transient_end_s") is None else f"{x['transient_end_s'] * 1e6:.1f} us"
+            f.write(f"| {x['source']} | {x['leg']} | `{x['corner_id']}` | {x['n']}/{x['bin']} | {x['sfdr_db']:.2f} | {x['thd_db']:.2f} | "
+                    f"{x['enob_distortion_only']:.3f} | {ec} | {'yes' if x['gmin_stepping_failed'] else 'no'} | {x['klt_status']} | "
+                    f"{x['runtime_s'] or 0:.0f} | {te} | `{x['job_id']}` | `{x['log_sha256'][:12]}` |\n")
+    (DATA / "points.json").write_text(json.dumps(rows, indent=1) + "\n")
 
     # ---- summary ---------------------------------------------------------
     def worst(lst):
@@ -316,7 +472,7 @@ def main() -> int:
     sminw, eminw = worst(summary["sfdr_min"]), worst(summary["enob_min"])
     out = []
     out.append(f"captures: {len(new)} new + {len(reused)} reused = {len(rows)} of 54; "
-               f"corners with both tones: {complete}/27; missing new captures: {len(missing)}")
+               f"corners with both tones: {len(complete)}/27; missing new captures: {len(missing)}")
     out.append(f"SFDR worst per tone: bin 125 {s125w[0] and f'{s125w[0]:.2f}'} dB `{s125w[1]}`; "
                f"bin 115 {s115w[0] and f'{s115w[0]:.2f}'} dB `{s115w[1]}`; "
                f"min over tone set {sminw[0] and f'{sminw[0]:.2f}'} dB `{sminw[1]}`")
@@ -325,8 +481,11 @@ def main() -> int:
                f"min over tone set {eminw[0] and f'{eminw[0]:.3f}'} `{eminw[1]}`")
     if spreads_sfdr:
         vals = [v for v, _ in spreads_sfdr]
-        out.append(f"SFDR tone spread (115 - 125): min {min(vals):+.2f} (`{min(spreads_sfdr)[1]}`), "
-                   f"max {max(vals):+.2f} (`{max(spreads_sfdr)[1]}`), mean {sum(vals) / len(vals):+.2f} dB over {len(vals)} corners")
+        lo_c = min(spreads_sfdr, key=lambda t: t[0])[1]
+        hi_c = max(spreads_sfdr, key=lambda t: t[0])[1]
+        out.append(f"SFDR tone spread (115 - 125): min {min(vals):+.2f} (`{lo_c}`), max {max(vals):+.2f} (`{hi_c}`), "
+                   f"mean {sum(vals) / len(vals):+.2f} dB over {len(vals)} corners; per-corner "
+                   f"|spread| {min(abs(v) for v in vals):.2f} .. {max(abs(v) for v in vals):.2f} dB")
         vals = [v for v, _ in spreads_enob]
         out.append(f"composed-ENOB tone spread (115 - 125): min {min(vals):+.3f}, max {max(vals):+.3f}, "
                    f"mean {sum(vals) / len(vals):+.3f} bits over {len(vals)} corners")
@@ -339,11 +498,27 @@ def main() -> int:
     ne = sum(1 for v, _ in summary["enob_min"] if v <= ENOB_ROW_BITS)
     out.append(f"row failures on the min over the tone set: SFDR < 62 dB at {ns}/{len(summary['sfdr_min'])}; "
                f"composed ENOB <= 9.0 at {ne}/{len(summary['enob_min'])}")
-    un_s = sum(1 for cid in corners if by.get(cid, {}).get("t125") and by.get(cid, {}).get("t115")
-               and verdict(by[cid]["t125"]["sfdr_db"], by[cid]["t115"]["sfdr_db"], SFDR_ROW_DB, False) == "unresolved by capture")
-    un_e = sum(1 for cid in corners if by.get(cid, {}).get("t125") and by.get(cid, {}).get("t115")
-               and verdict(by[cid]["t125"]["enob_composed"], by[cid]["t115"]["enob_composed"], ENOB_ROW_BITS, True) == "unresolved by capture")
-    out.append(f"unresolved by capture: SFDR row at {un_s} corners, ENOB row at {un_e} corners")
+    metrics = (("SFDR", "sfdr_db", SFDR_ROW_DB, False, "{:.2f}", "dB"),
+               ("ENOB", "enob_composed", ENOB_ROW_BITS, True, "{:.3f}", "b"))
+    for label, fn in (("straddle reading", straddle), ("#943 resolution rule", verdict)):
+        for metric, key, row_v, above, _, _ in metrics:
+            vs = [fn(by[cid]["t125"][key], by[cid]["t115"][key], row_v, above) for cid in complete]
+            out.append(f"verdicts, {metric} row, {label}: pass {vs.count('pass')}, fail {vs.count('fail')}, "
+                       f"unresolved by capture {vs.count('unresolved by capture')} over {len(complete)} corners")
+    for cid in GOVERNING_943:
+        if cid not in complete:
+            out.append(f"governing `{cid}`: incomplete")
+            continue
+        a, b = by[cid]["t125"], by[cid]["t115"]
+        for metric, key, row_v, above, fmt, unit in metrics:
+            lo, hi = min(a[key], b[key]), max(a[key], b[key])
+            op = ">" if above else ">="
+            out.append(f"governing `{cid}` {metric}: {fmt.format(a[key])} / {fmt.format(b[key])} -> min "
+                       f"{fmt.format(lo)} {unit} vs {op} {row_v:g}: margin {lo - row_v:+.3f} {unit}, tone "
+                       f"spread {hi - lo:.3f} {unit}: {verdict(a[key], b[key], row_v, above)}")
+    out.append(f"governing corners under the rule: lowest min-over-tone-set SFDR `{sminw[1]}` "
+               f"({sminw[0] and f'{sminw[0]:.2f}'} dB), lowest min-over-tone-set composed ENOB `{eminw[1]}` "
+               f"({eminw[0] and f'{eminw[0]:.3f}'}); their verdicts are the resolved columns of the table")
     text = "\n".join(out) + "\n"
     (DATA / "summary.txt").write_text(text)
     print(text)

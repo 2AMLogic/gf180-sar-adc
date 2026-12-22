@@ -1,9 +1,21 @@
-captures: 22 new + 8 reused = 30 of 54; corners with both tones: 13/27; missing new captures: 24
+captures: 27 new + 8 reused = 35 of 54; corners with both tones: 16/27; missing new captures: 19
 SFDR worst per tone: bin 125 57.13 dB `ss_27c_2.97v`; bin 115 60.46 dB `ss_-40c_2.97v`; min over tone set 57.13 dB `ss_27c_2.97v`
 composed ENOB worst per tone: bin 125 8.560 `ss_27c_2.97v`; bin 115 8.905 `ss_-40c_2.97v`; min over tone set 8.560 `ss_27c_2.97v`
-SFDR tone spread (115 - 125): min +0.10 (`tt_125c_2.97v`), max +4.64 (`ss_125c_2.97v`), mean +2.18 dB over 13 corners
-composed-ENOB tone spread (115 - 125): min +0.088, max +0.376, mean +0.189 bits over 13 corners
-row failures at bin 125: SFDR < 62 dB at 8/17; composed ENOB <= 9.0 at 4/17
-row failures at bin 115: SFDR < 62 dB at 3/13; composed ENOB <= 9.0 at 2/13
-row failures on the min over the tone set: SFDR < 62 dB at 8/13; composed ENOB <= 9.0 at 4/13
-unresolved by capture: SFDR row at 5 corners, ENOB row at 2 corners
+SFDR tone spread (115 - 125): min +0.10 (`tt_125c_2.97v`), max +4.64 (`ss_125c_2.97v`), mean +1.93 dB over 16 corners; per-corner |spread| 0.10 .. 4.64 dB
+composed-ENOB tone spread (115 - 125): min +0.088, max +0.376, mean +0.181 bits over 16 corners
+row failures at bin 125: SFDR < 62 dB at 9/18; composed ENOB <= 9.0 at 4/18
+row failures at bin 115: SFDR < 62 dB at 3/17; composed ENOB <= 9.0 at 2/17
+row failures on the min over the tone set: SFDR < 62 dB at 9/16; composed ENOB <= 9.0 at 4/16
+verdicts, SFDR row, straddle reading: pass 7, fail 3, unresolved by capture 6 over 16 corners
+verdicts, ENOB row, straddle reading: pass 12, fail 2, unresolved by capture 2 over 16 corners
+verdicts, SFDR row, #943 resolution rule: pass 2, fail 3, unresolved by capture 11 over 16 corners
+verdicts, ENOB row, #943 resolution rule: pass 4, fail 2, unresolved by capture 10 over 16 corners
+governing `ss_-40c_2.97v` SFDR: 58.62 / 60.46 -> min 58.62 dB vs >= 62: margin -3.385 dB, tone spread 1.845 dB: fail
+governing `ss_-40c_2.97v` ENOB: 8.781 / 8.905 -> min 8.781 b vs > 9: margin -0.219 b, tone spread 0.124 b: fail
+governing `ss_27c_2.97v` SFDR: 57.13 / 60.55 -> min 57.13 dB vs >= 62: margin -4.869 dB, tone spread 3.420 dB: fail
+governing `ss_27c_2.97v` ENOB: 8.560 / 8.936 -> min 8.560 b vs > 9: margin -0.440 b, tone spread 0.376 b: fail
+governing `ss_125c_2.97v` SFDR: 58.59 / 63.24 -> min 58.59 dB vs >= 62: margin -3.405 dB, tone spread 4.643 dB: unresolved by capture
+governing `ss_125c_2.97v` ENOB: 8.844 / 9.070 -> min 8.844 b vs > 9: margin -0.156 b, tone spread 0.227 b: unresolved by capture
+governing `ff_125c_2.97v` SFDR: 61.81 / 63.74 -> min 61.81 dB vs >= 62: margin -0.188 dB, tone spread 1.926 dB: unresolved by capture
+governing `ff_125c_2.97v` ENOB: 9.114 / 9.353 -> min 9.114 b vs > 9: margin +0.114 b, tone spread 0.239 b: unresolved by capture
+governing corners under the rule: lowest min-over-tone-set SFDR `ss_27c_2.97v` (57.13 dB), lowest min-over-tone-set composed ENOB `ss_27c_2.97v` (8.560); their verdicts are the resolved columns of the table
