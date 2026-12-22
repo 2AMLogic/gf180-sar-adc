@@ -3,9 +3,9 @@
 - **Status**: proposed — approach selected by the design owner (operator
   ruling 2026-12-19 on #1319, `/fleet:decide` round `20261219-r44`, `r44-q01`);
   the record awaits sign-off
-- **Date**: 2026-12-20 (load wiring corrected 2026-12-22; the sections
-  below dated by record `20261220-045145-1088783` describe the earlier,
-  cross-wired load)
+- **Date**: 2026-12-20
+- **Correction**: 2026-12-22, the load wiring (Decision 1). Text resting on
+  record `20261220-045145-1088783` describes the earlier, cross-wired load.
 - **Decided by**: Design owner (@rjwalters), operator ruling 2026-12-19;
   recorded by Builder agent, issue #1319
 - **Supersedes**: none — first record for this decision. It executes the
