@@ -10,6 +10,9 @@ Inputs
                                               restored from the artifact store
                                               (#935's manifest; byte-identical
                                               to #943's c1 leg) -- optional
+  manifests/artifacts/adc-enob-fft-20261121-issue-935.manifest.json
+                                              where those four logs are stored
+                                              (name and sha256 per log)
   20261123-issue-943-data/points.json         the eight reused captures
   20261105-issue-430-27pt-temperature-coverage-result.md
                                               the #430 N = 64 per-corner table
@@ -20,9 +23,10 @@ Inputs
                                               build_requests.py and not
                                               rewritten on another host)
 
-Each new corner's ngspice.log is copied to logs/<leg>/<corner-id>.log
-(git-ignored; stored with `klt artifact put`, see --store) and read with
-sim/adc-enob-fft/testbench/analyze_fft.py's analyze() at the leg's bin.
+Each new corner's ngspice.log is read from the attach tree with
+sim/adc-enob-fft/testbench/analyze_fft.py's analyze() at the leg's bin and,
+once the whole collation is accepted, copied to logs/<leg>/<corner-id>.log
+(git-ignored; stored with `klt artifact put`, see --store).
 Composed ENOB uses the same noise terms compose_enob_by_corner.py uses
 (same-corner comparator noise record + same-temperature kT/C at C_side 8.827 pF).
 
@@ -39,8 +43,19 @@ A new capture with no report on this host keeps its published `points.json`
 row when that row is the receipt's job; the script writes nothing if a
 published point would be lost or no longer matches its receipt, so it is safe
 to re-run from a fresh checkout or while the fleet is still draining. A
-capture that was never collected is reported missing and the table says so;
-nothing is interpolated, and no cell is filled from another corner or tone.
+published point whose receipt is gone is such a loss and is refused; a slot
+with neither a receipt nor a published point was never submitted. A capture
+that was never collected is reported missing and the table says so; nothing
+is interpolated, and no cell is filled from another corner or tone.
+
+A reused bin-125 capture's storage reference is read from #935's committed
+manifest, which pins its log on every checkout. Its restored bytes are
+re-analysed when they are on this host; when they are not, the published
+re-analysis values are kept and the row says so (`reanalysis_carried`).
+
+Nothing is replaced before the last check has passed: a re-collected log is
+verified against the published point and analysed from the attach tree, and
+the logs and the four outputs are then written, each in one rename.
 
 Resolution rule (#943 Sec 5, as the sibling #1347 record applies it): the
 per-corner figure is the MIN over the tone set {bin 125, bin 115}, and a
@@ -67,9 +82,9 @@ import argparse
 import hashlib
 import json
 import math
+import os
 import pathlib
 import re
-import shutil
 import subprocess
 import sys
 
@@ -80,6 +95,11 @@ OUT = WORK / "out"
 STORE935 = WORK / "store935"
 REF943 = DATA.parent / "20261123-issue-943-data"
 REF430 = DATA.parent / "20261105-issue-430-27pt-temperature-coverage-result.md"
+MANIFEST_935 = SIM.parent / "manifests" / "artifacts" / "adc-enob-fft-20261121-issue-935.manifest.json"
+#: Manifest name of #935's bin-125 logs, up to the corner id.
+LOGS_935 = "sim/adc-enob-fft/investigations/20261121-issue-935-data/logs/c1/"
+RAW_LOG_935 = "artifact store, manifest adc-enob-fft-20261121-issue-935"
+RAW_LOG_UNSTORED = "not stored (unstaged on the #943 host; #974 owns it)"
 sys.path.insert(0, str(SIM / "adc-enob-fft" / "testbench"))
 import analyze_fft as af  # noqa: E402
 import compose_enob_by_corner as ce  # noqa: E402
@@ -111,6 +131,17 @@ class CollateError(RuntimeError):
 
 def sha256_file(p: pathlib.Path) -> str:
     return hashlib.sha256(p.read_bytes()).hexdigest()
+
+
+def write_atomic(path: pathlib.Path, data: bytes) -> None:
+    """Replace `path` by `data` in one rename; a file already holding these
+    bytes is left as it is."""
+    if path.exists() and path.read_bytes() == data:
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_bytes(data)
+    os.replace(tmp, path)
 
 
 def composed(codes, bin_: int, temp: int, uv: float) -> float:
@@ -181,16 +212,22 @@ def check_report(name: str, rep: dict, receipt: dict, body_sha: str) -> dict:
             "netlist_closure_verified_by": verified_by}
 
 
-def load_prior() -> dict:
-    """The published points.json's new-capture rows, by (leg, corner_id)."""
+def load_published() -> dict:
+    """The published points.json's rows, by (source, leg, corner_id)."""
     path = DATA / "points.json"
     if not path.exists():
         return {}
-    return {(r["leg"], r["corner_id"]): r for r in json.loads(path.read_text())
-            if r.get("source") == "new"}
+    return {(r.get("source"), r["leg"], r["corner_id"]): r
+            for r in json.loads(path.read_text())}
 
 
-def prior_row(name: str, c: dict, prior: dict):
+def read_receipt(name: str):
+    """jobs/<name>.submit.json, or None when the slot has no receipt."""
+    path = DATA / "jobs" / f"{name}.submit.json"
+    return json.loads(path.read_text()) if path.exists() else None
+
+
+def prior_row(name: str, c: dict, prior: dict, receipt: dict):
     """This capture's published row, if it is still the receipt's job and the
     capture index's body; refuses a point that would be carried misattributed."""
     row = prior.get((c["leg"], c["corner_id"]))
@@ -198,33 +235,49 @@ def prior_row(name: str, c: dict, prior: dict):
         return None
     if not row.get("log_sha256") or not row.get("job_id"):
         raise CollateError(f"{name}: published row carries no log sha256 or job id")
-    receipt = DATA / "jobs" / f"{name}.submit.json"
-    if receipt.exists():
-        job = json.loads(receipt.read_text()).get("job_id")
-        if row["job_id"] != job:
-            raise CollateError(
-                f"{name}: published point is job {row['job_id']!r}, the receipt names "
-                f"{job!r}; re-collect before collating, or the point would be misattributed")
+    job = receipt.get("job_id")
+    if row["job_id"] != job:
+        raise CollateError(
+            f"{name}: published point is job {row['job_id']!r}, the receipt names "
+            f"{job!r}; re-collect before collating, or the point would be misattributed")
     if row.get("body_sha256_nopdk") != c["body_sha256_nopdk"]:
         raise CollateError(f"{name}: published point's path-free body digest no longer "
                            "matches the capture index")
     return dict(row)
 
 
-def new_rows() -> tuple[list, list]:
+def new_rows(published: dict) -> tuple[list, list, list]:
+    """`(rows, missing, logs)` for the 46 new captures. Writes nothing: `logs`
+    holds each accepted raw log as `(destination, bytes)` for main() to write
+    once every capture has been accepted."""
     noise = ce.read_noise_rows(ce.DEFAULT_NOISE)
-    prior = load_prior()
-    rows, missing = [], []
+    prior = {(leg, cid): row for (source, leg, cid), row in published.items()
+             if source == "new"}
+    rows, missing, logs = [], [], []
     for c in CAPTURES:
         if c["governing"]:
             continue
         name, leg, bin_ = c["name"], c["leg"], c["bin"]
         rep_path = OUT / name / "report.json"
-        receipt_path = DATA / "jobs" / f"{name}.submit.json"
+        receipt = read_receipt(name)
+        if receipt is None:
+            # Only a slot with nothing published and nothing collected was
+            # never submitted. Otherwise the receipt naming its job is what
+            # is missing, and the point cannot be attributed without it.
+            had = prior.get((leg, c["corner_id"]))
+            if had is not None:
+                raise CollateError(
+                    f"{name}: jobs/{name}.submit.json is missing, but points.json publishes "
+                    f"this capture (job {had.get('job_id')!r}); restore the receipt")
+            if rep_path.exists():
+                raise CollateError(
+                    f"{name}: a report is collected, but jobs/{name}.submit.json is missing")
+            missing.append(name)
+            continue
         if not rep_path.exists():
             # No report on this host: keep the published point (if it is
             # still the receipt's job) rather than dropping it.
-            row = prior_row(name, c, prior) if receipt_path.exists() else None
+            row = prior_row(name, c, prior, receipt)
             if row is None:
                 missing.append(name)
             else:
@@ -232,7 +285,6 @@ def new_rows() -> tuple[list, list]:
                 rows.append(row)
             continue
         rep = json.loads(rep_path.read_text())
-        receipt = json.loads(receipt_path.read_text())
         ident = check_report(name, rep, receipt, c["body_sha256"])
         env, rem = rep["environment"], rep["environment"]["remote"]
         for cor in rep["corners"]:
@@ -241,10 +293,11 @@ def new_rows() -> tuple[list, list]:
             cid = f"{proc}_{temp}c_{c['supply_v']:.2f}v"
             src = next(OUT.joinpath(name).glob(
                 f"{proc}_novdd_{'n' if temp < 0 else ''}{abs(temp)}C/ngspice.log"))
-            dst = DATA / "logs" / leg / f"{cid}.log"
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(src, dst)
-            text = dst.read_text()
+            # Read once from the attach tree: these bytes are hashed, checked
+            # against the published point and analysed, and they are what
+            # main() writes to logs/ if the collation is accepted.
+            data = src.read_bytes()
+            text = data.decode()
             codes = af.extract_codes(text, N)
             r = af.analyze(codes, bin_)
             enob_c = composed(codes, bin_, temp, noise[cid]) if cid in noise else None
@@ -265,7 +318,7 @@ def new_rows() -> tuple[list, list]:
                 "body_sha256": c["body_sha256"], "body_sha256_nopdk": c["body_sha256_nopdk"],
                 "staged_netlist_sha256": ident["netlist_sha256_runner"],
                 "design_include_sha256_runner": ident["design_include_sha256_runner"],
-                "log_sha256": sha256_file(dst),
+                "log_sha256": hashlib.sha256(data).hexdigest(),
                 "netlist_identity": env.get("netlist_identity"),
                 "netlist_closure_verified_by": ident["netlist_closure_verified_by"],
                 "models_lib_sha256": env.get("models_lib_sha256"),
@@ -290,11 +343,20 @@ def new_rows() -> tuple[list, list]:
                 if first:
                     row["first_collected_by_klt"] = first
             rows.append(row)
-    return rows, missing
+            logs.append((DATA / "logs" / leg / f"{cid}.log", data))
+    return rows, missing, logs
 
 
-def reused_rows() -> list:
+def pinned_935() -> dict:
+    """corner-id -> sha256 of each bin-125 log #935's committed manifest pins."""
+    entries = json.loads(MANIFEST_935.read_text())["entries"]
+    return {e["name"][len(LOGS_935):-len(".log")]: e["sha256"] for e in entries
+            if e["name"].startswith(LOGS_935) and e["name"].endswith(".log")}
+
+
+def reused_rows(published: dict) -> list:
     noise = ce.read_noise_rows(ce.DEFAULT_NOISE)
+    stored = pinned_935()
     rows = []
     for r in json.loads((REF943 / "points.json").read_text()):
         leg = {"c1": "t125", "t115": "t115"}[r["leg"]]
@@ -314,24 +376,43 @@ def reused_rows() -> list:
             "ngspice": r.get("ngspice"), "runner_klt": r.get("runner_klt"),
             "client_klt": r.get("client_klt"), "instance_type": r.get("instance_type"),
         }
+        if r["leg"] != "c1":
+            # The bin-115 governing logs were never stored (#974 owns that).
+            row["raw_log"] = RAW_LOG_UNSTORED
+            rows.append(row)
+            continue
         # The four bin-125 logs are in the artifact store under #935's manifest,
-        # byte-identical to #943's c1 leg: re-analyse the raw bytes and confirm.
+        # byte-identical to #943's c1 leg. The committed manifest says so on
+        # every checkout, whether or not this host restored a copy.
+        if stored.get(cid) != r["log_sha256"]:
+            raise CollateError(f"{cid}: #935's manifest pins {stored.get(cid)!r} for the bin-125 "
+                               f"log, #943 recorded {r['log_sha256']!r}")
         restored = (STORE935 / "sim" / "adc-enob-fft" / "investigations"
                     / "20261121-issue-935-data" / "logs" / "c1" / f"{cid}.log")
-        if r["leg"] == "c1" and restored.exists():
+        on_host = restored.exists()
+        if on_host:
+            # Re-analyse the raw bytes and confirm #943's figures.
             got = sha256_file(restored)
             if got != r["log_sha256"]:
                 raise SystemExit(f"{cid}: restored #935 log sha256 {got} != #943's {r['log_sha256']}")
             codes = af.extract_codes(restored.read_text(), N)
-            rr = af.analyze(codes, 125)
-            ec = composed(codes, 125, corner_temp(cid), noise[cid])
-            if abs(rr["sfdr_db"] - r["sfdr_db"]) > 5e-3 or abs(ec - r["enob_composed"]) > 5e-4:
-                raise SystemExit(f"{cid}: re-analysed #935 log disagrees with #943's recorded figure")
-            row["reanalysis_sfdr_db"] = rr["sfdr_db"]
-            row["reanalysis_enob_composed"] = ec
-            row["raw_log"] = "artifact store, manifest adc-enob-fft-20261121-issue-935"
+            again = (af.analyze(codes, 125)["sfdr_db"],
+                     composed(codes, 125, corner_temp(cid), noise[cid]))
         else:
-            row["raw_log"] = "not stored (unstaged on the #943 host; #974 owns it)"
+            # No copy on this host: keep the re-analysis the published row
+            # records for these same bytes, and say it was carried.
+            old = published.get((row["source"], leg, cid)) or {}
+            again = (old.get("reanalysis_sfdr_db"), old.get("reanalysis_enob_composed"))
+            if old.get("log_sha256") != r["log_sha256"] or None in again:
+                again = None
+        if again is not None:
+            if abs(again[0] - r["sfdr_db"]) > 5e-3 or abs(again[1] - r["enob_composed"]) > 5e-4:
+                raise SystemExit(f"{cid}: {'re-analysed #935 log' if on_host else 'published re-analysis'} "
+                                 "disagrees with #943's recorded figure")
+            row["reanalysis_sfdr_db"], row["reanalysis_enob_composed"] = again
+        row["raw_log"] = RAW_LOG_935
+        if again is not None and not on_host:
+            row["reanalysis_carried"] = True
         rows.append(row)
     return rows
 
@@ -401,10 +482,14 @@ def main(argv: list | None = None) -> int:
                     help="after collating, store logs/<leg>/*.log with `klt artifact put` "
                          "into manifests/artifacts/adc-enob-fft-20261221-issue-1348.manifest.json")
     args = ap.parse_args(sys.argv[1:] if argv is None else argv)
-    new, missing = new_rows()
-    reused = reused_rows()
+    published = load_published()
+    new, missing, logs = new_rows(published)
+    reused = reused_rows(published)
     rows = new + reused
     rows.sort(key=lambda r: (*sort_key(r["corner_id"]), r["bin"]))
+    lost = sorted(set(published) - {(r["source"], r["leg"], r["corner_id"]) for r in rows})
+    if lost:
+        raise CollateError(f"published points would be lost: {lost}")
 
     # ---- the 27-corner baseline table -----------------------------------
     by: dict = {}
@@ -455,19 +540,18 @@ def main(argv: list | None = None) -> int:
             f"{f3(e125)} | {f3(e115)} | {dep} | **{f3(emin)}** | {mep} | "
             f"{v125s} | {v115s} | **{rs}** | {v125e} | {v115e} | **{re_}** | {c430} | {src} |\n")
     complete = [cid for cid in corners if by.get(cid, {}).get("t125") and by.get(cid, {}).get("t115")]
-    (DATA / "baseline.md").write_text("".join(lines))
 
     # ---- points.md -------------------------------------------------------
-    with open(DATA / "points.md", "w") as f:
-        f.write("| source | leg | corner-id | N/bin | SFDR dB | THD dB | dist-only ENOB | composed ENOB | gmin failed | klt | runtime s | transient end | job id | log sha256 |\n")
-        f.write("|---|---|---|---|---:|---:|---:|---:|---|---|---:|---:|---|---|\n")
-        for x in rows:
-            ec = "n/a" if x["enob_composed"] is None else f"{x['enob_composed']:.3f}"
-            te = "n/a" if x.get("transient_end_s") is None else f"{x['transient_end_s'] * 1e6:.1f} us"
-            f.write(f"| {x['source']} | {x['leg']} | `{x['corner_id']}` | {x['n']}/{x['bin']} | {x['sfdr_db']:.2f} | {x['thd_db']:.2f} | "
-                    f"{x['enob_distortion_only']:.3f} | {ec} | {'yes' if x['gmin_stepping_failed'] else 'no'} | {x['klt_status']} | "
-                    f"{x['runtime_s'] or 0:.0f} | {te} | `{x['job_id']}` | `{x['log_sha256'][:12]}` |\n")
-    (DATA / "points.json").write_text(json.dumps(rows, indent=1) + "\n")
+    pmd = [
+        "| source | leg | corner-id | N/bin | SFDR dB | THD dB | dist-only ENOB | composed ENOB | gmin failed | klt | runtime s | transient end | job id | log sha256 |\n",
+        "|---|---|---|---|---:|---:|---:|---:|---|---|---:|---:|---|---|\n",
+    ]
+    for x in rows:
+        ec = "n/a" if x["enob_composed"] is None else f"{x['enob_composed']:.3f}"
+        te = "n/a" if x.get("transient_end_s") is None else f"{x['transient_end_s'] * 1e6:.1f} us"
+        pmd.append(f"| {x['source']} | {x['leg']} | `{x['corner_id']}` | {x['n']}/{x['bin']} | {x['sfdr_db']:.2f} | {x['thd_db']:.2f} | "
+                   f"{x['enob_distortion_only']:.3f} | {ec} | {'yes' if x['gmin_stepping_failed'] else 'no'} | {x['klt_status']} | "
+                   f"{x['runtime_s'] or 0:.0f} | {te} | `{x['job_id']}` | `{x['log_sha256'][:12]}` |\n")
 
     # ---- summary ---------------------------------------------------------
     def worst(lst):
@@ -525,7 +609,17 @@ def main(argv: list | None = None) -> int:
                f"({sminw[0] and f'{sminw[0]:.2f}'} dB), lowest min-over-tone-set composed ENOB `{eminw[1]}` "
                f"({eminw[0] and f'{eminw[0]:.3f}'}); their verdicts are the resolved columns of the table")
     text = "\n".join(out) + "\n"
-    (DATA / "summary.txt").write_text(text)
+
+    # ---- write -----------------------------------------------------------
+    # Everything above read and computed, and every refusal has been raised
+    # by now. Only here is anything replaced: the accepted raw logs, then
+    # the four outputs.
+    for dst, data in logs:
+        write_atomic(dst, data)
+    for fname, body in (("baseline.md", "".join(lines)), ("points.md", "".join(pmd)),
+                        ("points.json", json.dumps(rows, indent=1) + "\n"),
+                        ("summary.txt", text)):
+        write_atomic(DATA / fname, body.encode())
     print(text)
     if missing:
         print("missing:", missing)

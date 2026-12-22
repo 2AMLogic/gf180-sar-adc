@@ -40,6 +40,9 @@ captures.json is the submitted-body ledger: once published, a capture's raw
 body_sha256 is kept as published when the script is re-run on a host whose
 PDK sits on another path (see keep_published_bodies), so re-running this
 script never rewrites the identity of a body that was already submitted.
+The whole regenerated index is checked against that ledger before anything
+is published: a refused regeneration leaves requests/ and captures.json as
+they were (see publish).
 """
 from __future__ import annotations
 
@@ -47,7 +50,6 @@ import hashlib
 import importlib.util
 import json
 import pathlib
-import shutil
 import sys
 
 DATA = pathlib.Path(__file__).resolve().parent
@@ -183,7 +185,8 @@ def check_identity(index: list[dict]) -> None:
 def keep_published_bodies(index: list[dict]) -> None:
     """captures.json is the submitted-body ledger: a capture's raw body_sha256
     embeds the building host's PDK include path, so it is written once and
-    then kept, whatever path the regenerating host has. The path-free
+    then kept, whatever path the regenerating host has, together with what
+    the ledger notes about that hash against #943's. The path-free
     body_sha256_nopdk and the request file's sha256 must be unchanged -- that
     is the proof the body and the request are the published ones -- or the
     script refuses. The regenerating host's own hashes go to the work tree as
@@ -198,6 +201,9 @@ def keep_published_bodies(index: list[dict]) -> None:
     if not path.exists():
         return
     old = {c["name"]: c for c in json.loads(path.read_text())["captures"]}
+    lost = sorted(set(old) - {e["name"] for e in index})
+    if lost:
+        raise SystemExit(f"published captures are not in the regenerated index: {lost}")
     kept = 0
     for e in index:
         o = old.get(e["name"])
@@ -210,6 +216,13 @@ def keep_published_bodies(index: list[dict]) -> None:
         if o["body_sha256"] != e["body_sha256"]:
             e["body_sha256"] = o["body_sha256"]
             kept += 1
+        # The governing captures' comparison with #943's body hash describes
+        # the published hash, not this host's: it is kept with it.
+        for field in ("body_sha256_943", "body_sha256_note"):
+            if field in o:
+                e[field] = o[field]
+            else:
+                e.pop(field, None)
     if kept:
         print(f"bodies: {kept} raw body hashes kept from captures.json (this host's PDK "
               f"include path differs from the submitting host's); local hashes in "
@@ -217,12 +230,24 @@ def keep_published_bodies(index: list[dict]) -> None:
 
 
 def publish(index: list[dict]) -> None:
+    """Publish the 46 new requests and the ledger -- after the whole candidate
+    index has been accepted. Each generated request is read once, so the bytes
+    checked against the index are the bytes published, and the index is
+    checked against the published ledger before any file here is replaced."""
+    new = [e for e in index if not e["governing"]]
+    candidates = []
+    for e in new:
+        data = (REQ / e["leg"] / f"{e['name']}.json").read_bytes()
+        if sha256(data) != e["request_sha256_file"]:
+            raise SystemExit(f"{e['name']}: the generated request is not the file the index "
+                             f"names ({sha256(data)[:12]} != {e['request_sha256_file'][:12]})")
+        candidates.append((OUT_REQ / f"{e['name']}.json", data))
+    keep_published_bodies(index)
     OUT_REQ.mkdir(exist_ok=True)
     OUT_JOBS.mkdir(exist_ok=True)
-    new = [e for e in index if not e["governing"]]
-    for e in new:
-        shutil.copyfile(REQ / e["leg"] / f"{e['name']}.json", OUT_REQ / f"{e['name']}.json")
-    keep_published_bodies(index)
+    for dst, data in candidates:
+        if not (dst.exists() and dst.read_bytes() == data):
+            dst.write_bytes(data)
     (DATA / "captures.json").write_text(json.dumps({
         "grid": {"process": list(PROCS), "temperature_c": list(TEMPS),
                  "supply_v": list(SUPPLIES), "n": 256, "bins": [125, 115],

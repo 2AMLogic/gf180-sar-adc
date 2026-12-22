@@ -11,7 +11,11 @@
   and captured design kit, on inputs klt bound to the submit receipt or the
   worker -- including a collection made on a host with another PDK path;
 * a partial resume keeps every published point and refuses to write when one
-  would be lost or no longer matches its receipt;
+  would be lost or no longer matches its receipt -- a missing receipt included;
+* a reused capture keeps its storage reference and recorded re-analysis on a
+  host that has not restored its raw log;
+* a refused collation or request regeneration replaces nothing: not a stored
+  raw log, not an output, not a published request;
 * submission completes the low-supply set and whole corners first, runs klt
   in the grid's staging form, and records the submitted digests on the receipt;
 * the committed table agrees with the rule recomputed from the committed
@@ -40,6 +44,7 @@ DATA = REPO / "sim/adc-enob-fft/investigations/20261221-issue-1348-data"
 
 COLLATE = load_module("issue1348_collate", DATA / "collate.py")
 SUBMIT = load_module("issue1348_submit", DATA / "submit_collect.py")
+BUILD = load_module("issue1348_build", DATA / "build_requests.py")
 
 GOVERNING = {"ss_-40c_2.97v", "ss_27c_2.97v", "ss_125c_2.97v", "ff_125c_2.97v"}
 PIN = json.loads((REPO / "sim/toolchain.json").read_text())["open_pdks"]
@@ -363,6 +368,23 @@ class PartialResumeTests(unittest.TestCase):
     def published_new(self):
         return [r for r in self.read_points() if r.get("source") == "new"]
 
+    def reused(self):
+        return [r for r in self.read_points() if r.get("source") == "reused:issue-943"]
+
+    def capture_of(self, row: dict) -> dict:
+        return next(c for c in COLLATE.CAPTURES
+                    if not c["governing"] and (c["leg"], c["corner_id"]) == (row["leg"], row["corner_id"]))
+
+    def attached_log(self, cap: dict) -> Path:
+        """The capture's ngspice.log in the attach tree under the temp work tree."""
+        proc, temp = cap["proc"], cap["temp_c"]
+        return (self.work / "out" / cap["name"]
+                / f"{proc}_novdd_{'n' if temp < 0 else ''}{abs(temp)}C" / "ngspice.log")
+
+    def stored_log(self, cap: dict) -> Path:
+        """Where collate.py keeps the capture's raw log under the temp data tree."""
+        return self.data / "logs" / cap["leg"] / f"{cap['corner_id']}.log"
+
     def synthetic(self, name: str) -> dict:
         """A report and log for `name` from its receipt, with a synthetic
         sample train at the leg's bin."""
@@ -390,7 +412,7 @@ class PartialResumeTests(unittest.TestCase):
                          "status": "error", "measurements": [], "runtime_s": 1.0}],
         }
         out = self.work / "out" / name
-        log = out / f"{proc}_novdd_{'n' if temp < 0 else ''}{abs(temp)}C" / "ngspice.log"
+        log = self.attached_log(cap)
         log.parent.mkdir(parents=True)
         (out / "report.json").write_text(json.dumps(rep))
         k = COLLATE.LEG_BIN[cap["leg"]]
@@ -404,8 +426,7 @@ class PartialResumeTests(unittest.TestCase):
         dataset holds: its published point is dropped from the temp copy, its
         receipt stays, and no report exists for it under the temp work tree."""
         row = self.published_new()[0]
-        name = next(c["name"] for c in COLLATE.CAPTURES
-                    if not c["governing"] and (c["leg"], c["corner_id"]) == (row["leg"], row["corner_id"]))
+        name = self.capture_of(row)["name"]
         pts = [r for r in self.read_points()
                if (r["leg"], r["corner_id"]) != (row["leg"], row["corner_id"])]
         (self.data / "points.json").write_text(json.dumps(pts, indent=1) + "\n")
@@ -434,14 +455,56 @@ class PartialResumeTests(unittest.TestCase):
 
     def test_replaced_receipt_of_a_published_point_refuses_before_writing(self):
         row = self.published_new()[0]
-        name = next(c["name"] for c in COLLATE.CAPTURES
-                    if not c["governing"] and (c["leg"], c["corner_id"]) == (row["leg"], row["corner_id"]))
+        name = self.capture_of(row)["name"]
         receipt = self.data / "jobs" / f"{name}.submit.json"
         sub = json.loads(receipt.read_text())
         receipt.write_text(json.dumps({**sub, "job_id": "klt-sim-replacement"}))
         before = self.snapshot()
         with self.assertRaises(COLLATE.CollateError):
             self.collate()
+        self.assertEqual(self.snapshot(), before)
+
+    def test_missing_receipt_of_a_published_point_refuses_before_writing(self):
+        """Without its receipt a published point cannot be attributed: it is
+        neither dropped nor carried, and no output is rewritten."""
+        row = self.published_new()[0]
+        name = self.capture_of(row)["name"]
+        (self.data / "jobs" / f"{name}.submit.json").unlink()
+        before = self.snapshot()
+        with self.assertRaises(COLLATE.CollateError) as refusal:
+            self.collate()
+        self.assertIn(f"jobs/{name}.submit.json is missing", str(refusal.exception))
+        self.assertEqual(self.snapshot(), before)
+
+    def test_slot_with_neither_receipt_nor_published_point_is_reported_missing(self):
+        """The other case: nothing was published for the slot and it has no
+        receipt, so it was never submitted and the tables say one is missing."""
+        name = self.pending_slot()
+        (self.data / "jobs" / f"{name}.submit.json").unlink()
+        published = {self.key(r) for r in self.published_new()}
+        self.assertEqual(self.collate(), 0)
+        self.assertEqual({self.key(r) for r in self.published_new()}, published)
+        self.assertEqual(len(self.read_points()), 53)
+        self.assertIn("missing new captures: 1", (self.data / "summary.txt").read_text())
+
+    def test_report_without_a_receipt_is_refused_before_writing(self):
+        name = self.pending_slot()
+        self.synthetic(name)
+        (self.data / "jobs" / f"{name}.submit.json").unlink()
+        before = self.snapshot()
+        with self.assertRaises(COLLATE.CollateError):
+            self.collate()
+        self.assertEqual(self.snapshot(), before)
+        self.assertFalse((self.data / "logs").exists())
+
+    def test_published_point_outside_the_capture_index_is_refused_before_writing(self):
+        """No published row is dropped by a path that never looks it up."""
+        stray = {**self.published_new()[0], "corner_id": "ss_27c_2.97v"}
+        (self.data / "points.json").write_text(json.dumps(self.read_points() + [stray], indent=1) + "\n")
+        before = self.snapshot()
+        with self.assertRaises(COLLATE.CollateError) as refusal:
+            self.collate()
+        self.assertIn("would be lost", str(refusal.exception))
         self.assertEqual(self.snapshot(), before)
 
     def test_report_of_another_job_or_pdk_is_refused_before_writing(self):
@@ -461,35 +524,239 @@ class PartialResumeTests(unittest.TestCase):
         with self.assertRaises(COLLATE.CollateError):
             self.collate()
         self.assertEqual(self.snapshot(), before)
+        self.assertFalse((self.data / "logs").exists())
 
     def test_recollecting_keeps_the_published_measurement(self):
         """A published point whose report is on the host is re-read from the
-        log, and a different log for the same job is refused."""
-        row = next(r for r in self.published_new() if r.get("report_on_host"))
-        cap = next(c for c in COLLATE.CAPTURES
-                   if (c["leg"], c["corner_id"]) == (row["leg"], row["corner_id"]) and not c["governing"])
-        name = cap["name"]
-        self.work.joinpath("out", name).mkdir(parents=True)
-        real_log = DATA / "logs" / cap["leg"] / f"{row['corner_id']}.log"
-        real_rep = REPO / "sim/.work/issue-1348/out" / name / "report.json"
-        if not (real_log.exists() and real_rep.exists()):
-            self.skipTest("raw reports are not on this host")
-        proc, temp = cap["proc"], cap["temp_c"]
-        dst = self.work / "out" / name / f"{proc}_novdd_{'n' if temp < 0 else ''}{abs(temp)}C"
-        dst.mkdir(parents=True)
-        shutil.copyfile(real_log, dst / "ngspice.log")
-        shutil.copyfile(real_rep, self.work / "out" / name / "report.json")
-        before = self.key(row)
+        log; a different log for the same job is refused, and the refusal
+        replaces neither the stored log nor an output.
+
+        Runs on a fixture, so it does not depend on which reports this host
+        holds or on what an earlier collation left in `report_on_host`."""
+        cap = self.synthetic(self.pending_slot())
         self.collate()
-        after = next(r for r in self.published_new() if (r["leg"], r["corner_id"]) == (row["leg"], row["corner_id"]))
-        self.assertEqual(self.key(after), before)
-        self.assertTrue(after["report_on_host"])
-        text = (dst / "ngspice.log").read_text()
-        (dst / "ngspice.log").write_text(
-            re.sub(r"^(s000\s*=\s*)", r"\g<1>1", text, count=1, flags=re.M))
-        self.assertNotEqual((dst / "ngspice.log").read_text(), text)
+
+        def published():
+            return next(r for r in self.published_new()
+                        if (r["leg"], r["corner_id"]) == (cap["leg"], cap["corner_id"]))
+
+        accepted = self.attached_log(cap).read_bytes()
+        row = published()
+        self.assertEqual(row["log_sha256"], hashlib.sha256(accepted).hexdigest())
+        self.assertEqual(self.stored_log(cap).read_bytes(), accepted)
+        self.collate()
+        self.assertEqual(self.key(published()), self.key(row))
+        self.assertTrue(published()["report_on_host"])
+        self.assertEqual(self.stored_log(cap).read_bytes(), accepted)
+
+        before = self.snapshot()
+        self.attached_log(cap).write_bytes(accepted.replace(b"m_code_s000 = ", b"m_code_s000 = 1", 1))
+        self.assertNotEqual(self.attached_log(cap).read_bytes(), accepted)
         with self.assertRaises(COLLATE.CollateError):
             self.collate()
+        self.assertEqual(self.stored_log(cap).read_bytes(), accepted)
+        self.assertEqual(self.snapshot(), before)
+
+    def test_refused_recollection_of_a_published_log_leaves_the_stored_copy(self):
+        """logs/ holds a published capture's bytes and a report of the same
+        job arrives with other bytes: the digest mismatch is raised with the
+        stored copy still in place."""
+        row = self.published_new()[0]
+        cap = self.capture_of(row)
+        self.stored_log(cap).parent.mkdir(parents=True)
+        self.stored_log(cap).write_bytes(b"the published log\n")
+        self.synthetic(cap["name"])
+        before = self.snapshot()
+        with self.assertRaises(COLLATE.CollateError) as refusal:
+            self.collate()
+        self.assertIn(row["log_sha256"], str(refusal.exception))
+        self.assertEqual(self.stored_log(cap).read_bytes(), b"the published log\n")
+        self.assertEqual(self.snapshot(), before)
+
+    def test_refused_capture_leaves_every_accepted_log_unwritten(self):
+        """One capture is accepted and a later one refused: the accepted log
+        is not stored either, because nothing is written until all pass."""
+        order = [c["name"] for c in COLLATE.CAPTURES]
+        good, bad = sorted((self.pending_slot(), self.pending_slot()), key=order.index)
+        good, bad = self.synthetic(good), self.synthetic(bad)
+        self.assertLess(order.index(good["name"]), order.index(bad["name"]))
+        rep_path = self.work / "out" / bad["name"] / "report.json"
+        rep = json.loads(rep_path.read_text())
+        rep["environment"]["remote"]["job_id"] = "klt-sim-other"
+        rep_path.write_text(json.dumps(rep))
+        before = self.snapshot()
+        with self.assertRaises(COLLATE.CollateError):
+            self.collate()
+        self.assertFalse((self.data / "logs").exists())
+        self.assertEqual(self.snapshot(), before)
+
+    def test_clean_checkout_keeps_the_reused_storage_reference_and_reanalysis(self):
+        """No #935 log is restored on this host: each reused bin-125 row keeps
+        the manifest it is stored under and the two recorded re-analysis
+        values, marked as carried; the bin-115 rows stay unstored (#974)."""
+        before = {(r["leg"], r["corner_id"]): r for r in self.reused()}
+        self.collate()
+        first = self.reused()
+        self.assertEqual(len(first), 8)
+        for r in first:
+            old = dict(before[(r["leg"], r["corner_id"])])
+            old.pop("reanalysis_carried", None)
+            new = dict(r)
+            if r["leg"] == "t125":
+                self.assertEqual(r["raw_log"], COLLATE.RAW_LOG_935, r["corner_id"])
+                self.assertEqual(r["reanalysis_sfdr_db"], r["sfdr_db"], r["corner_id"])
+                self.assertEqual(r["reanalysis_enob_composed"], r["enob_composed"], r["corner_id"])
+                self.assertIs(new.pop("reanalysis_carried"), True, r["corner_id"])
+            else:
+                self.assertEqual(r["raw_log"], COLLATE.RAW_LOG_UNSTORED, r["corner_id"])
+                self.assertNotIn("reanalysis_sfdr_db", r)
+            self.assertEqual(list(new.items()), list(old.items()), r["corner_id"])
+        self.collate()
+        self.assertEqual(self.reused(), first)
+
+    def test_reused_log_the_935_manifest_does_not_pin_is_refused_before_writing(self):
+        manifest = json.loads(COLLATE.MANIFEST_935.read_text())
+        name = COLLATE.LOGS_935 + "ss_27c_2.97v.log"
+        self.assertEqual(sum(1 for e in manifest["entries"] if e["name"] == name), 1)
+        for e in manifest["entries"]:
+            if e["name"] == name:
+                e["sha256"] = "0" * 64
+        other = Path(self.work) / "935.manifest.json"
+        other.parent.mkdir(parents=True, exist_ok=True)
+        other.write_text(json.dumps(manifest))
+        before = self.snapshot()
+        with mock.patch.object(COLLATE, "MANIFEST_935", other):
+            with self.assertRaises(COLLATE.CollateError):
+                self.collate()
+        self.assertEqual(self.snapshot(), before)
+
+    def test_restored_935_log_with_other_bytes_is_refused_before_writing(self):
+        restored = (self.work / "store935" / COLLATE.LOGS_935 / "ss_27c_2.97v.log")
+        restored.parent.mkdir(parents=True)
+        restored.write_text("not the stored log\n")
+        before = self.snapshot()
+        with self.assertRaises(SystemExit):
+            self.collate()
+        self.assertEqual(self.snapshot(), before)
+
+    def test_restored_935_logs_reproduce_the_published_reused_rows(self):
+        """With the four #935 logs restored (Sec 6 of the record), the
+        re-analysis is repeated from the raw bytes and nothing is carried."""
+        real = REPO / "sim/.work/issue-1348/store935"
+        logs = [real / COLLATE.LOGS_935 / f"{cid}.log" for cid in sorted(GOVERNING)]
+        if not all(p.exists() for p in logs):
+            self.skipTest("the #935 logs are not restored on this host")
+        before = {(r["leg"], r["corner_id"]): r for r in self.reused()}
+        with mock.patch.object(COLLATE, "STORE935", real):
+            self.collate()
+        for r in self.reused():
+            old = dict(before[(r["leg"], r["corner_id"])])
+            old.pop("reanalysis_carried", None)
+            self.assertEqual(list(r.items()), list(old.items()), r["corner_id"])
+
+
+class RequestPublicationTests(unittest.TestCase):
+    """`build_requests.publish` on a regenerated index: nothing under the
+    published directory changes unless the whole index is accepted."""
+
+    NAME = "c1-tt--40c-2p97v"
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.data = Path(tmp.name) / "data"
+        self.work = Path(tmp.name) / "work"
+        shutil.copytree(DATA, self.data, ignore=shutil.ignore_patterns("__pycache__", "logs"))
+        self.index = json.loads((DATA / "captures.json").read_text())["captures"]
+        for e in self.index:
+            if not e["governing"]:
+                self.candidate(e).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(DATA / "requests" / f"{e['name']}.json", self.candidate(e))
+        for name, value in (("SIM", Path(tmp.name)), ("DATA", self.data), ("WORK", self.work),
+                            ("REQ", self.work / "req"), ("OUT_REQ", self.data / "requests"),
+                            ("OUT_JOBS", self.data / "jobs")):
+            patcher = mock.patch.object(BUILD, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def candidate(self, e: dict) -> Path:
+        """The regenerated request in the work tree, as build_all() leaves it."""
+        return self.work / "req" / e["leg"] / f"{e['name']}.json"
+
+    def entry(self, name: str) -> dict:
+        return next(e for e in self.index if e["name"] == name)
+
+    def published(self) -> dict:
+        files = [self.data / "captures.json", *sorted((self.data / "requests").iterdir())]
+        return {p.name: p.read_bytes() for p in files}
+
+    def publish(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            BUILD.publish(self.index)
+
+    def refused(self) -> str:
+        before = self.published()
+        with self.assertRaises(SystemExit) as refusal:
+            self.publish()
+        self.assertEqual(self.published(), before)
+        return str(refusal.exception)
+
+    def test_unchanged_regeneration_reproduces_the_published_files(self):
+        before = self.published()
+        self.assertEqual(len(before), 47)
+        self.publish()
+        self.assertEqual(self.published(), before)
+
+    def test_regeneration_on_the_943_hosts_pdk_path_keeps_the_ledger(self):
+        """A host whose PDK include path is #943's regenerates the governing
+        bodies with #943's raw hashes, so the identity check adds no note:
+        the ledger's hash and its recorded comparison with #943's are kept."""
+        governing = [e for e in self.index if e["governing"]]
+        self.assertEqual(len(governing), 8)
+        for e in governing:
+            e["body_sha256"] = e.pop("body_sha256_943")
+            del e["body_sha256_note"]
+        before = self.published()
+        self.publish()
+        self.assertEqual(self.published(), before)
+
+    def test_request_the_ledger_refuses_is_not_published(self):
+        """A regenerated request whose bytes changed, with the index naming
+        the new bytes: the ledger refuses it and requests/ keeps the old file."""
+        e = self.entry(self.NAME)
+        self.candidate(e).write_bytes(self.candidate(e).read_bytes() + b"\n")
+        e["request_sha256_file"] = hashlib.sha256(self.candidate(e).read_bytes()).hexdigest()
+        self.assertIn(f"{self.NAME}: request_sha256_file changed", self.refused())
+
+    def test_request_that_is_not_the_indexed_file_is_not_published(self):
+        e = self.entry(self.NAME)
+        self.candidate(e).write_bytes(self.candidate(e).read_bytes() + b"\n")
+        self.assertIn(f"{self.NAME}: the generated request is not the file the index names",
+                      self.refused())
+
+    def test_changed_body_is_refused_before_any_request_is_published(self):
+        """The refusal comes from the last entry of the index, after every
+        other candidate was accepted: still nothing is published, not even
+        a request the published directory lacks."""
+        new = [e for e in self.index if not e["governing"]]
+        (self.data / "requests" / f"{new[0]['name']}.json").unlink()
+        new[-1]["body_sha256_nopdk"] = "0" * 64
+        self.assertIn(f"{new[-1]['name']}: body_sha256_nopdk changed", self.refused())
+        self.assertFalse((self.data / "requests" / f"{new[0]['name']}.json").exists())
+
+    def test_index_without_a_published_capture_is_refused(self):
+        self.index.remove(self.entry(self.NAME))
+        self.assertIn(self.NAME, self.refused())
+
+    def test_first_publication_writes_the_requests_and_the_ledger(self):
+        shutil.rmtree(self.data / "requests")
+        (self.data / "captures.json").unlink()
+        self.publish()
+        self.assertEqual(len(self.published()), 47)
+        for e in self.index:
+            if not e["governing"]:
+                self.assertEqual((self.data / "requests" / f"{e['name']}.json").read_bytes(),
+                                 self.candidate(e).read_bytes(), e["name"])
 
 
 class DatasetConsistencyTests(unittest.TestCase):
@@ -535,6 +802,19 @@ class DatasetConsistencyTests(unittest.TestCase):
             self.assertEqual((r["sfdr_db"], r["enob_composed"]), (o["sfdr_db"], o["enob_composed"]))
             self.assertEqual(r["log_sha256"], o["log_sha256"])
             self.assertIn(r["corner_id"], GOVERNING)
+
+    def test_reused_bin_125_logs_are_the_ones_the_935_manifest_pins(self):
+        pinned = COLLATE.pinned_935()
+        rows = [r for r in points() if r.get("source") == "reused:issue-943"]
+        self.assertEqual({r["corner_id"] for r in rows if r["leg"] == "t125"}, GOVERNING)
+        for r in rows:
+            if r["leg"] == "t125":
+                self.assertEqual(pinned[r["corner_id"]], r["log_sha256"], r["corner_id"])
+                self.assertEqual(r["raw_log"], COLLATE.RAW_LOG_935, r["corner_id"])
+                self.assertEqual(r["reanalysis_sfdr_db"], r["sfdr_db"], r["corner_id"])
+                self.assertEqual(r["reanalysis_enob_composed"], r["enob_composed"], r["corner_id"])
+            else:
+                self.assertEqual(r["raw_log"], COLLATE.RAW_LOG_UNSTORED, r["corner_id"])
 
     def test_table_resolved_columns_are_the_rule_recomputed_from_the_points(self):
         by = self.by_corner()
