@@ -15,23 +15,60 @@ an input capacitor (issue #1359).
 
 ## Result
 
-**No grid has run yet, so there is no recorded result.** The testbench, its two
-cores, the sweep and the collation script are ready. The batch fleet was refusing
-launches when this was written
-([2am#10100](https://github.com/2AMLogic/2am/issues/10100)). Nothing below says
-whether the condition passes or fails.
+**Incomplete: schematic core only, and one supply is still missing.** So far the
+condition works at 8 bits, with one transition at the edge at 125 °C. Whether it
+meets the consumer's draft ± 2 LSB depends on how the 8 bits are taken.
 
-The runs still owed, all in `run_sweep.sh`:
+| Question | Answer so far |
+|---|---|
+| Highest `V_CM` source resistance that settles | **At least 8.7 kΩ.** Going from 1 to 8.7 kΩ moves no transition by more than 0.035 LSB. The limit itself is not found: 12, 16 and 22 kΩ have not run |
+| 10 kΩ input with no capacitor, 7.5 µs to sample | No sign of incomplete settling. It is part of every run here, not varied on its own |
+| Total error, top 8 bits taken directly | **2.33 LSB, outside ± 2** (2.08 LSB up to 27 °C) |
+| Total error, 2 added before dropping two bits | **1.83 LSB, inside ± 2** (1.57 LSB up to 27 °C) |
 
-| Points | Core | `V_CM` source | Grid |
+Worst values in LSB at 8 bits, with a 5 kΩ `V_CM` source, over 7 process corners,
+−40/27/125 °C, and 2.97 and 3.30 V (42 points):
+
+| | All temperatures | Up to 27 °C |
+|---|---|---|
+| Offset | +0.363 | +0.244 |
+| Gain error | −0.874 | −0.498 |
+| INL | 0.101 | 0.002 |
+| DNL | 0.044 | 0.003 |
+| Any transition, offset and gain left in | −0.505 | −0.253 |
+
+Every worst value in the first column is at `ff`, 125 °C.
+
+- **One check fails.** At `ff`, 125 °C, 3.30 V the last transition is 0.505 LSB
+  late, so an input in the middle of code 255 reads 254. All other codes are right.
+- **The extra error at 125 °C does not come from the `V_CM` source.** At `ff`,
+  2.97 V the last transition is off by −0.48 LSB with 1 kΩ and −0.49 LSB with
+  8.7 kΩ. Leakage while the top plate holds is the likely cause; no run separates
+  it. The consumer rates its part to 85 °C, which was not simulated: the nearest
+  points are 27 and 125 °C.
+- **Up to 27 °C the error hardly varies:** +0.24 LSB at the first transition and
+  −0.25 LSB at the last, at every process corner and both supplies.
+
+### Records
+
+| Record | `V_CM` source | Points | Status |
 |---|---|---|---|
-| `sch-r5000` | schematic | 5 kΩ | 7 process corners × −40/27/125 °C × 2.97/3.30/3.63 V |
-| `ext-r5000` | extracted | 5 kΩ | `tt`/`ss`/`ff` × the same temperatures and supplies |
-| `sch-r1000`, `sch-r8700`, `sch-r12000`, `sch-r16000`, `sch-r22000` | schematic | 1 to 22 kΩ | `tt`/`ss`/`ff` × three temperatures at 2.97 V |
-| `sch-r5000-err+1`, `sch-r5000-err-1` | schematic | 5 kΩ, off by ± 1 LSB at 8 bits | the same nine points |
+| [`20261223-083054-5538de3`](records/20261223-083054-5538de3.md) | 5 kΩ | 42 of 63; no 3.63 V | `ERROR`: the fleet refused the 3.63 V job. One check fails in the rest |
+| [`20261223-082845-5538de3`](records/20261223-082845-5538de3.md) | 1 kΩ | `tt`/`ss`/`ff` × three temperatures at 2.97 V | `PASS` |
+| [`20261223-082801-5538de3`](records/20261223-082801-5538de3.md) | 8.7 kΩ | the same nine | `PASS` |
 
-By hand, both array sides (36.5 pF) settling to ½ LSB at 8 bits in half a clock
-allow about 8.7 kΩ, so the sweep covers both sides of that value.
+### Still to run
+
+- `ext-r5000`: the extracted core. Nothing here shows what the layout adds.
+- 3.63 V at 5 kΩ.
+- `sch-r12000`, `sch-r16000`, `sch-r22000`: the resistance limit. By hand, both
+  array sides (36.5 pF) settling to ½ LSB in half a clock allow about 8.7 kΩ.
+- `sch-r5000-err+1`, `sch-r5000-err-1`: how accurate the `V_CM` source must be.
+
+```bash
+python3 sim/adc-low-rate-8bit/collate.py 20261223-082845-5538de3 \
+    20261223-082801-5538de3 20261223-083054-5538de3
+```
 
 ## The condition
 

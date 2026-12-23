@@ -97,6 +97,11 @@ Ratified 2026-07-31 ([DR-0006](spec/decision-records/DR-0006-spec-ratification.m
 
 These are targets, not results. Nothing here has been measured in silicon.
 
+**Extra condition, not a ratified row:** 8-bit conversions at 18 kSPS with the
+supply as reference and no external reference or input capacitors
+([`sim/adc-low-rate-8bit/`](sim/adc-low-rate-8bit/README.md)). Partly simulated,
+schematic only.
+
 **[a] The distortion and common-mode margins are derived, not asserted.** Both
 use the same "keep it a minority term" convention as DR-0003's jitter budget.
 SFDR ≥ required SNDR + 6 dB: `55.94 + 6 ≈ 62 dB` at the ENOB > 9.0 target,

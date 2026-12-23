@@ -47,9 +47,11 @@ def read(record_id: str) -> Points:
     path = HERE / "records" / f"{record_id}.md"
     points = corner_table.numeric_points(corner_table.parse_record(path))
     gaps = [c for c, row in points.items() if row.get("err_worst_lsb8") is None]
+    if len(gaps) == len(points):
+        raise SystemExit(f"{record_id}: no point has a result")
     if gaps:
-        raise SystemExit(f"{record_id}: no result at {', '.join(gaps)}")
-    return points
+        print(f"{record_id}: LEFT OUT, no result at {len(gaps)} points: {', '.join(gaps)}")
+    return {c: row for c, row in points.items() if c not in gaps}
 
 
 def cold(points: Points) -> Points:
