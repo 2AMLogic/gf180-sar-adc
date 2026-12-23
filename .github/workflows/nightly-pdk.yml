@@ -122,6 +122,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # Full history: stage 1 includes test_issue1347_width_variants.py,
+          # which reads its base deck from an older commit with `git show`
+          # (issue #1357).
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v5
