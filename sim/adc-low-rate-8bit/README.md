@@ -15,59 +15,122 @@ an input capacitor (issue #1359).
 
 ## Result
 
-**Incomplete: schematic core only, and one supply is still missing.** So far the
-condition works at 8 bits, with one transition at the edge at 125 °C. Whether it
-meets the consumer's draft ± 2 LSB depends on how the 8 bits are taken.
+**The block works this way at 8 bits. It meets the consumer's draft ± 2 LSB only
+if the result is rounded to 8 bits, not truncated.**
 
-| Question | Answer so far |
+| Question | Answer |
 |---|---|
-| Highest `V_CM` source resistance that settles | **At least 8.7 kΩ.** Going from 1 to 8.7 kΩ moves no transition by more than 0.035 LSB. The limit itself is not found: 12, 16 and 22 kΩ have not run |
+| Total error, top 8 bits taken directly | **2.32 LSB, outside ± 2** (2.08 LSB up to 27 °C, also outside) |
+| Total error, 2 added before dropping two bits | **1.81 LSB, inside ± 2** (1.57 LSB up to 27 °C) |
+| Highest `V_CM` source resistance that settles | **At least 22 kΩ**, the highest value run |
+| `V_CM` accuracy | **± 1 LSB (0.39 % of the supply) keeps the rounded total inside ± 2**, with 0.12 LSB left at 2.97 V. Truncated, it reaches 2.84 LSB |
 | 10 kΩ input with no capacitor, 7.5 µs to sample | No sign of incomplete settling. It is part of every run here, not varied on its own |
-| Total error, top 8 bits taken directly | **2.33 LSB, outside ± 2** (2.08 LSB up to 27 °C) |
-| Total error, 2 added before dropping two bits | **1.83 LSB, inside ± 2** (1.57 LSB up to 27 °C) |
 
-Worst values in LSB at 8 bits, with a 5 kΩ `V_CM` source, over 7 process corners,
-−40/27/125 °C, and 2.97 and 3.30 V (42 points):
+The two totals are for the extracted core with a 5 kΩ `V_CM` source;
+[Total error](#total-error) says what they add up. The two `V_CM` answers are from
+the schematic core at 2.97 V.
 
-| | All temperatures | Up to 27 °C |
-|---|---|---|
-| Offset | +0.363 | +0.244 |
-| Gain error | −0.874 | −0.498 |
-| INL | 0.101 | 0.002 |
-| DNL | 0.044 | 0.003 |
-| Any transition, offset and gain left in | −0.505 | −0.253 |
+### Offset, gain, INL and DNL
 
-Every worst value in the first column is at `ff`, 125 °C.
+Worst values in LSB at 8 bits, with a 5 kΩ `V_CM` source, at −40/27/125 °C and
+2.97/3.30/3.63 V. The extracted core ran at `tt`, `ss` and `ff` (27 points), the
+schematic at all 7 process corners (63 points).
 
-- **One check fails.** At `ff`, 125 °C, 3.30 V the last transition is 0.505 LSB
-  late, so an input in the middle of code 255 reads 254. All other codes are right.
-- **The extra error at 125 °C does not come from the `V_CM` source.** At `ff`,
-  2.97 V the last transition is off by −0.48 LSB with 1 kΩ and −0.49 LSB with
-  8.7 kΩ. Leakage while the top plate holds is the likely cause; no run separates
-  it. The consumer rates its part to 85 °C, which was not simulated: the nearest
-  points are 27 and 125 °C.
-- **Up to 27 °C the error hardly varies:** +0.24 LSB at the first transition and
-  −0.25 LSB at the last, at every process corner and both supplies.
+| | Extracted, all | Extracted, up to 27 °C | Schematic, all | Schematic, up to 27 °C |
+|---|---|---|---|---|
+| Offset | +0.350 | +0.229 | +0.369 | +0.244 |
+| Gain error | −0.856 | −0.487 | −0.910 | −0.499 |
+| INL | 0.102 | 0.012 | 0.102 | 0.002 |
+| DNL | 0.048 | 0.007 | 0.048 | 0.003 |
+| Any transition, offset and gain left in | −0.499 | −0.254 | −0.533 | −0.253 |
+
+- **Over all temperatures the worst case is always `ff`, 125 °C, 3.63 V**, for every
+  row and both cores. The four corners the extracted core did not run (`fs`, `sf`,
+  `mim_ff`, `mim_ss`) are milder than `ff` on the schematic.
+- **The layout hardly changes the result.** No transition moves by more than
+  0.034 LSB between the two cores, and at the worst corner the extracted one is
+  better. Single decisions are further off in the extracted core (up to 2.97 LSB,
+  against 1.14), but none of them changes a code.
+- **The top code is at its limit at `ff`, 125 °C.** On the schematic the last
+  transition is 0.505 LSB late at 3.30 V and 0.533 LSB late at 3.63 V, so an input
+  in the middle of code 255 reads 254 and the code check fails. The extracted core
+  passes every check, but its last transition is 0.499 LSB late against a limit of
+  0.5. All other codes are right in both.
+- **The extra error at 125 °C does not come from the `V_CM` source**: it is there
+  with 1 kΩ too (first row of the next table). Leakage while the top plate holds is
+  the likely cause; no run separates it.
+
+### `V_CM` source resistance
+
+Schematic core, `tt`/`ss`/`ff` at three temperatures, 2.97 V. "Largest move" is the
+largest change of any transition against the 1 kΩ run.
+
+| Source | Largest move | Largest move up to 27 °C | Last transition at `ff`, 125 °C | Rounded total |
+|---|---|---|---|---|
+| 1 kΩ | reference | reference | −0.481 | 1.80 |
+| 5 kΩ | 0.020 | 0.006 | −0.488 | 1.81 |
+| 8.7 kΩ | 0.035 | 0.006 | −0.492 | 1.81 |
+| 12 kΩ | 0.049 | 0.006 | −0.495 | 1.81 |
+| 16 kΩ | 0.065 | 0.010 | −0.499 | 1.81 |
+| 22 kΩ | 0.094 | 0.054 | −0.509 | 1.84 |
+
+- **Threshold: ½ LSB at 8 bits**, the same one the hand figure of 8.7 kΩ used. At
+  22 kΩ the largest move is still under a fifth of it. The hand figure assumed a
+  full-scale step on `V_CM`.
+- **Do not extrapolate past 22 kΩ.** Up to 27 °C the move stays within 0.010 LSB to
+  16 kΩ and is five times that at 22 kΩ, so settling starts to matter there.
+- **The 22 kΩ run fails one check**, code 255 at `ff`, 125 °C. That is the top-code
+  limit described above, reached after a move of 0.028 LSB, and not a settling
+  failure.
+- **Not run:** this sweep on the extracted core, or at 3.30 and 3.63 V.
+
+### `V_CM` accuracy
+
+The source was moved by ± 1 LSB at 8 bits (± 12.9 mV at 3.3 V), with 5 kΩ, on the
+same nine points.
+
+| `V_CM` error | Transition at code 128 | At codes 64 and 192 | Truncated total | Rounded total |
+|---|---|---|---|---|
+| none | reference | reference | 2.31 | 1.81 |
+| + 1 LSB | 0.99 later | 0.49 later | 2.84 | 1.84 |
+| − 1 LSB | 0.99 earlier | 0.49 earlier | 2.37 | 1.88 |
+
+- **The error goes straight into the first decisions.** With + 1 LSB, codes 128 and
+  192 read one low at all nine points. With − 1 LSB, codes 63 and 127 read one high.
+  Both runs therefore fail their code checks, and INL and DNL reach about 1 LSB.
+- **Rounding hides about half of it.** Adding 2 moves the output steps half an LSB
+  away from the decisions that a `V_CM` error disturbs.
+- **At 3.63 V there is less room.** That was not run. Without a `V_CM` error the
+  rounded total is 0.055 LSB higher there than at 2.97 V, which would put the
+  − 1 LSB case near 1.94. *Estimate.*
 
 ### Records
 
-| Record | `V_CM` source | Points | Status |
+| Record | Core, `V_CM` source | Points | Status |
 |---|---|---|---|
-| [`20261223-083054-5538de3`](records/20261223-083054-5538de3.md) | 5 kΩ | 42 of 63; no 3.63 V | `ERROR`: the fleet refused the 3.63 V job. One check fails in the rest |
-| [`20261223-082845-5538de3`](records/20261223-082845-5538de3.md) | 1 kΩ | `tt`/`ss`/`ff` × three temperatures at 2.97 V | `PASS` |
-| [`20261223-082801-5538de3`](records/20261223-082801-5538de3.md) | 8.7 kΩ | the same nine | `PASS` |
+| [`20261223-095250-b874f01`](records/20261223-095250-b874f01.md) | extracted, 5 kΩ | 27: `tt`/`ss`/`ff`, all temperatures and supplies | `PASS` |
+| [`20261223-095300-b874f01`](records/20261223-095300-b874f01.md) | schematic, 5 kΩ | all 63 | `FAIL`: code 255 at `ff`, 125 °C, 3.30 and 3.63 V |
+| [`20261223-082845-5538de3`](records/20261223-082845-5538de3.md) | schematic, 1 kΩ | 9: `tt`/`ss`/`ff`, all temperatures, 2.97 V | `PASS` |
+| [`20261223-082801-5538de3`](records/20261223-082801-5538de3.md) | schematic, 8.7 kΩ | the same nine | `PASS` |
+| [`20261223-095406-b874f01`](records/20261223-095406-b874f01.md) | schematic, 12 kΩ | the same nine | `PASS` |
+| [`20261223-100542-241911a`](records/20261223-100542-241911a.md) | schematic, 16 kΩ | the same nine | `PASS` |
+| [`20261223-100012-ad6a8d3`](records/20261223-100012-ad6a8d3.md) | schematic, 22 kΩ | the same nine | `FAIL`: code 255 at `ff`, 125 °C |
+| [`20261223-100945-87a4d6b`](records/20261223-100945-87a4d6b.md) | schematic, 5 kΩ, + 1 LSB | the same nine | `FAIL`: codes 128 and 192 |
+| [`20261223-100954-87a4d6b`](records/20261223-100954-87a4d6b.md) | schematic, 5 kΩ, − 1 LSB | the same nine | `FAIL`: codes 63 and 127 |
 
-### Still to run
+[`20261223-083054-5538de3`](records/20261223-083054-5538de3.md) is an earlier
+5 kΩ run without 3.63 V. `20261223-095300-b874f01` supersedes it.
 
-- `ext-r5000`: the extracted core. Nothing here shows what the layout adds.
-- 3.63 V at 5 kΩ.
-- `sch-r12000`, `sch-r16000`, `sch-r22000`: the resistance limit. By hand, both
-  array sides (36.5 pF) settling to ½ LSB in half a clock allow about 8.7 kΩ.
-- `sch-r5000-err+1`, `sch-r5000-err-1`: how accurate the `V_CM` source must be.
+The figures above come from these two commands. The first compares the resistances
+with 1 kΩ, the second compares the extracted core and the `V_CM` errors with the
+schematic 5 kΩ run:
 
 ```bash
 python3 sim/adc-low-rate-8bit/collate.py 20261223-082845-5538de3 \
-    20261223-082801-5538de3 20261223-083054-5538de3
+    20261223-095300-b874f01 20261223-082801-5538de3 20261223-095406-b874f01 \
+    20261223-100542-241911a 20261223-100012-ad6a8d3
+python3 sim/adc-low-rate-8bit/collate.py 20261223-095300-b874f01 \
+    20261223-095250-b874f01 20261223-100945-87a4d6b 20261223-100954-87a4d6b
 ```
 
 ## The condition
@@ -85,7 +148,9 @@ python3 sim/adc-low-rate-8bit/collate.py 20261223-082845-5538de3 \
 
 The consumer's numbers are from its draft,
 [gf180-tiny10-mcu PR #11](https://github.com/2AMLogic/gf180-tiny10-mcu/pull/11)
-at `26457bcc`, which was still open when this was written.
+at `c3431103`, which was still open when this was written. In that draft the 200 kHz
+ADC clock needs an external 6.4 MHz clock. From its own 8 MHz clock the part runs
+the ADC at 125 kHz (9.6 kSPS), which was [not simulated](#what-these-runs-cannot-show).
 
 **Which reading of 7.5 µs.** The block has four sample clocks, but its top-plate
 switch is closed for only three of them
@@ -143,6 +208,11 @@ prints both totals.
 
 ## What these runs cannot show
 
+- **A 125 kHz ADC clock, and 85 °C.** The consumer's draft uses both. At 125 kHz the
+  conversion takes 76 µs instead of 47.5 µs, so the top plate holds 1.6 times
+  longer. The nearest temperatures here are 27 and 125 °C.
+- **Several `V_CM` faults at once.** Resistance and DC error were varied one at a
+  time, on the schematic core at 2.97 V.
 - **Hold error is a lower bound.** The top plate holds for about 50 µs here, and
   the PDK models have no junction leakage
   ([devchar §2.3](../device-characterization-report.md)). About 5 nA on one side
@@ -163,10 +233,12 @@ prints both totals.
 | `testbench/tb.json`, `testbench/tb_adc_low_rate_8bit.spice` | written by `design/adc-top/gen_adc_top.py`; do not edit |
 | `testbench/tb_adc_low_rate_8bit_extracted.spice` | the same bench around the extracted core, from `layout/adc-top/parasitics/gen_extracted_low_rate_tb.py` |
 | `gen_variant.py` | the same decks with another `V_CM` resistance or DC error |
-| `run_sweep.sh` | every run below, one recorded harness run per point |
+| `run_sweep.sh` | every run above, one recorded harness run per point |
 | `collate.py` | the worst cases and totals quoted here, from the committed records alone |
 
 ```bash
 ./sim/adc-low-rate-8bit/run_sweep.sh                 # every point
 ./sim/adc-low-rate-8bit/run_sweep.sh sch-r5000       # one point
+# one point, whose record replaces an earlier one:
+SUPERSEDES=<record id> ./sim/adc-low-rate-8bit/run_sweep.sh sch-r5000
 ```

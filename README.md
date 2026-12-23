@@ -20,7 +20,7 @@ Pre-tapeout, and not a converged design: no silicon, and several ratified
 spec rows are failing or unmeasured (table below). The block is graded against
 the [design-evidence ladder](signoff/README.md) by `klt signoff`; as of record
 <!-- signoff:current-record -->
-`20261223-073600-99cf677a` the verdict is <!-- status:summary-begin -->
+`20261223-102246-9477ee4f` the verdict is <!-- status:summary-begin -->
 **`tier: none`**, **20 of 22 T1 evidence-checklist items met**
 <!-- status:summary-end -->, plus one recorded not applicable (6, digital)
 ([`signoff/README.md`](signoff/README.md)). Those counts grade whether
@@ -99,8 +99,9 @@ These are targets, not results. Nothing here has been measured in silicon.
 
 **Extra condition, not a ratified row:** 8-bit conversions at 18 kSPS with the
 supply as reference and no external reference or input capacitors
-([`sim/adc-low-rate-8bit/`](sim/adc-low-rate-8bit/README.md)). Partly simulated,
-schematic only.
+([`sim/adc-low-rate-8bit/`](sim/adc-low-rate-8bit/README.md)). Simulated over PVT
+with the extracted core: 1.81 LSB total error at 8 bits if the result is rounded,
+2.32 LSB if it is truncated, against that user's draft bound of ± 2 LSB.
 
 **[a] The distortion and common-mode margins are derived, not asserted.** Both
 use the same "keep it a minority term" convention as DR-0003's jitter budget.
@@ -452,7 +453,7 @@ is **graded, not asserted**: [`signoff/`](signoff/) holds the block manifest
 `klt signoff --manifest` reads, the grader's own committed output, and a
 repo-side check that re-derives every input behind it on each pull request. As
 of record <!-- signoff:current-record -->
-`20261223-073600-99cf677a` the verdict is `kind: mixed-signal`,
+`20261223-102246-9477ee4f` the verdict is `kind: mixed-signal`,
 `tier: none`, **20 of 22 T1 rows met** (plus one not applicable) — read
 [`signoff/README.md`](signoff/README.md) for what each unmet row does and does
 not mean, since several are structural rather than missing work.

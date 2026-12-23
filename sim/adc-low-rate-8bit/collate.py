@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Collate this experiment's records: per-record worst cases, how far each V_cm
-source moves the result, and the total error at 8 bits.
+"""Collate this experiment's records: per-record worst cases, how far each one
+moves the result from a reference run, and the total error at 8 bits.
 
     python3 sim/adc-low-rate-8bit/collate.py REFERENCE RECORD [RECORD ...]
 
-Arguments are record ids. REFERENCE is the run every other one is compared with
-(the lowest V_cm source resistance). Only committed records are read, so anyone
-can repeat it without a simulator.
+Arguments are record ids. REFERENCE is the run every other one is compared with:
+the lowest V_cm source resistance to find the settling limit, or the schematic
+5 kohm run for the extracted core and the V_cm DC error. Only committed records
+are read, so anyone can repeat it without a simulator.
 """
 
 from __future__ import annotations
@@ -110,6 +111,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("records", nargs="*")
     args = p.parse_args(argv)
     runs = {r: read(r) for r in [args.reference, *args.records]}
+    reference = runs[args.reference]
 
     for record_id, points in runs.items():
         print(f"\n== {record_id}: {len(points)} points")
@@ -119,15 +121,19 @@ def main(argv: list[str] | None = None) -> int:
                 value, corner = worst(subset, name)
                 cells.append(f"{name} {value:+.4f} ({corner})")
             print(f"  {label}: " + "; ".join(cells))
-        move, where = largest_move(points, runs[args.reference])
-        print(f"  largest move against {args.reference}: {move:+.4f} LSB ({where})")
+        for label, subset in (("all", points), ("up to 27 C", cold(points))):
+            move, where = largest_move(subset, reference)
+            print(f"  largest move against {args.reference} ({label}):"
+                  f" {move:+.4f} LSB ({where})")
         bad = wrong_codes(points)
         print(f"  wrong 8-bit codes: {len(bad)}" + (f" ({'; '.join(bad[:6])})" if bad else ""))
         for label, subset in (("all", points), ("up to 27 C", cold(points))):
             for name, total in total_errors(subset).items():
                 verdict = "inside" if total <= DRAFT_BOUND_LSB8 else "OUTSIDE"
+                shared = {c: r for c, r in reference.items() if c in subset}
                 print(f"  total ({label}), {name}: {total:.3f} LSB,"
-                      f" {verdict} +/- {DRAFT_BOUND_LSB8:g}")
+                      f" {verdict} +/- {DRAFT_BOUND_LSB8:g}"
+                      f" (reference at the same corners: {total_errors(shared)[name]:.3f})")
 
     print("\n== terms added to every total (LSB at 8 bits)")
     for name, value in OUTSIDE_TERMS.items():
