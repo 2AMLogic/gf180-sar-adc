@@ -1617,17 +1617,20 @@ def job_states(
 def attach_target(receipt: dict, outdir: Path) -> str:
     """What ``--attach`` takes for this receipt: its job id, or its shard map.
 
-    The map's recorded path is used when it is still there; otherwise the one
-    klt wrote under this member's ``-o`` (the fixed name ``batch-shards.json``).
+    The map is the one klt wrote under this member's ``-o`` (the fixed name
+    ``batch-shards.json``), so a submission collected from the directory it
+    was given -- moved or copied out of the work dir the submit used -- reads
+    its own. The path the receipt recorded is the fallback for an ``-o`` tree
+    that lost it (issue #1376).
     """
     if not receipt.get("sharded"):
         return receipt_jobs(receipt)[0]
     recorded = Path(str(receipt.get("manifest_path")))
-    if recorded.is_file():
-        return str(recorded)
     local = outdir / recorded.name
     if local.is_file():
         return str(local)
+    if recorded.is_file():
+        return str(recorded)
     raise BatchError(
         f"the shard map of this submission ({recorded}) is gone, and {local} has none; "
         "the split request cannot be collected"

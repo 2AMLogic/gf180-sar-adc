@@ -627,7 +627,15 @@ and marks the submission `failed`: it cannot be collected.
 
 **What the collect does.** `--collect <dir>` reads the submission and
 nothing else from the session: the experiment, the flags that shape the
-record and the files to attach come from it. It re-loads the testbench and
+record and the files to attach come from it. The bodies, the requests and
+each member's `--outdir` are taken from `<dir>/klt` -- the directory as
+given, not one rebuilt from this session's `sim/.work/` -- so a session in
+another checkout, or a submission directory moved or copied out of the work
+tree, collects from the path it was handed (issue #1376); a split member's
+shard map is likewise the one under `<dir>`, the path the receipt recorded
+being only a fallback. The testbench, and so the `records/` tree the record
+lands in, are still those of the submitting checkout, by the absolute paths
+the submission stores. The collect re-loads the testbench and
 refuses, writing nothing, if the netlist or the manifest no longer hashes to
 what was submitted, if a request or body on disk changed, or if the checkout
 now resolves another PDK revision. Then every job is read with `klt sim
@@ -871,7 +879,8 @@ git-ignored, so a failing corner can be reproduced by hand with
 A `--submit-only` run writes none of the table above: it exits `0` with the
 grid launched and leaves `submission.json` -- with the requests, bodies,
 receipts and shard maps it names -- under `sim/.work/<slug>/<record-id>/`
-for a later `--collect` of that same directory to turn into the record.
+for a later `--collect` of that same directory, wherever it is by then
+("Submit now, collect later"), to turn into the record.
 
 On the `klt sim` batch path, the deck of every point that did not score `ok`
 (error, timed out, failed) is also copied next to its committed log under
