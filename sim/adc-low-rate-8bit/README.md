@@ -224,7 +224,11 @@ prints both totals.
 - **The mid-supply source itself is not designed here.** It is an ideal voltage
   behind a resistor, with no noise and no drift of its own.
 - **The extracted core predates the layout re-extraction** in issue #867, which
-  was open when this was written.
+  was open when this was written. The recorded extracted-core runs used a deck
+  built from the klt 0.6.0 extraction (`20261223-095250-b874f01` names its
+  sha256, `0f3d6e6b…`). Issue #652 then regenerated the committed extracted deck
+  from the klt 0.10.0 extraction of the same GDS. That deck has not been
+  simulated, so no number here describes it.
 
 ## Files and re-running
 
