@@ -56,7 +56,30 @@
     "Numbers are for the DR-0014 four-leg bottom-plate topology as drawn on",
     "main at the time this manifest was minted (adc_block back to 0.09619 mm^2",
     "after #69, MiM stack fixed after #82/#87). They are NOT the superseded",
-    "DR-0011 224-device draw."
+    "DR-0011 224-device draw.",
+    "",
+    "RE-BASELINED AT THE ISSUE #652 PIN BUMP (`klayout-tools==0.6.0` ->",
+    "`0.10.0`): same committed GDS, same element and device counts; only the",
+    "two totals moved, each on an upstream model change that this manifest's",
+    "exact-value assertion exists to catch.",
+    "  total_resistance_ohm  0.7.0 counts squares per connected conductor",
+    "    fragment instead of over a net's merged area/perimeter",
+    "    (klayout-tools#2392; `parasitics.model_revision`, a field absent before",
+    "    0.8.0, is 2). adc_top 151455.7632 -> 135546.3109 ohm (-10.50 %),",
+    "    adc_block 162102.4773 -> 145054.0735 ohm (-10.52 %), adc_tgate",
+    "    757.833 -> 722.3805 ohm (-4.68 %). The direction depends on net shape:",
+    "    disjoint fragments no longer fuse into one long thin rectangle.",
+    "  total_capacitance_ff  0.8.0 stops charging a recognised capacitor's own",
+    "    plate overlap a second time as interconnect coupling",
+    "    (klayout-tools#3021): the device's `C` already is the capacitance",
+    "    there. adc_top 6626.946439 -> 6670.855558 fF (+0.66 %), adc_block",
+    "    6867.820972 -> 6911.730091 fF (+0.64 %); adc_tgate draws no capacitor",
+    "    and is unchanged.",
+    "Both totals are stable from 0.8.0 through 0.10.0 (measured on 0.7.0,",
+    "0.8.0, 0.9.0, 0.9.2 and 0.10.0 against this GDS). The runner's record for",
+    "this bump is records/20261218-223842-39959be2.md;",
+    "records/20261218-223925-39959be2.md is the adjudication record that",
+    "carries the release bisect and the per-net accounting."
   ],
   "deck": "gf180mcu",
   "blocks": {
@@ -76,8 +99,8 @@
         "parasitics": {
           "r_count": 3520,
           "c_count": 156,
-          "total_resistance_ohm": 151455.7632,
-          "total_capacitance_ff": 6626.946439
+          "total_resistance_ohm": 135546.3109,
+          "total_capacitance_ff": 6670.855558
         }
       }
     },
@@ -98,8 +121,8 @@
         "parasitics": {
           "r_count": 3634,
           "c_count": 172,
-          "total_resistance_ohm": 162102.4773,
-          "total_capacitance_ff": 6867.820972
+          "total_resistance_ohm": 145054.0735,
+          "total_capacitance_ff": 6911.730091
         }
       }
     },
@@ -118,7 +141,7 @@
         "parasitics": {
           "r_count": 7,
           "c_count": 5,
-          "total_resistance_ohm": 757.833,
+          "total_resistance_ohm": 722.3805,
           "total_capacitance_ff": 13.607496
         }
       }

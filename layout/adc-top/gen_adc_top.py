@@ -1844,7 +1844,21 @@ def write_reference(path: str, info: dict, cell_name: str, key: str) -> None:
     )
 
 
-def write_request(path: str, cell_name: str, key: str) -> None:
+def write_request(
+    path: str, cell_name: str, key: str, *, has_resistors: bool = False
+) -> None:
+    deck_note: list[str] = []
+    if has_resistors:
+        deck_note = [
+            "",
+            "`layout.deck` is the deck this netlist was extracted with. A fresh",
+            "klayout-tools 0.10.0 extraction of ADC_BLOCK writes the embedded",
+            "comparator's two drawn poly resistors as three-terminal `X` cards,",
+            "which the SPICE reader would otherwise take as calls to an",
+            "undefined `ppolyf_u_1k` subcircuit and report as a `topology`",
+            "mismatch against the `R` devices in the reference. Older committed",
+            "candidate netlists still carry `R` cards and match either way.",
+        ]
     nl.write_lvs_request(
         path,
         cell_name,
@@ -1859,7 +1873,9 @@ def write_request(path: str, cell_name: str, key: str) -> None:
             "parses both -- see layout/lvs/cells/lvs_request_match.json for the",
             "engine artifact that avoids. Paths resolve against THIS file's",
             "directory.",
+            *deck_note,
         ],
+        layout_deck=nl.EXTRACT_DECK if has_resistors else None,
     )
 
 
@@ -1906,7 +1922,14 @@ def emit_deliverables(
         write_reference(
             os.path.join(outdir, f"{key}.ref.spice"), info, cell_name, key
         )
-        write_request(os.path.join(outdir, f"{key}.lvs.json"), cell_name, key)
+        write_request(
+            os.path.join(outdir, f"{key}.lvs.json"),
+            cell_name,
+            key,
+            # The same condition `write_reference` above states the resistors
+            # under: the embedded comparator's two drawn poly resistors.
+            has_resistors=cmp_subckts is not None,
+        )
         box = layout.cell(cell_name).bbox()
         print(
             f"wrote {key}.gds  transistors={info['transistor_count']}  "

@@ -1,0 +1,1335 @@
+{
+  "schema_version": 3,
+  "engine": "klayout",
+  "layout": {
+    "path": "layout/adc-top/adc_top.spice",
+    "scope": "repo"
+  },
+  "reference": {
+    "path": "layout/adc-top/adc_top.ref.spice",
+    "scope": "repo"
+  },
+  "top": "ADC_TOP",
+  "reference_top": "ADC_TOP",
+  "parameter_tolerance": null,
+  "options": {
+    "combine_devices": false,
+    "combine_devices_per_circuit": null,
+    "combine_devices_max_attempts": 5,
+    "flatten_layout": false,
+    "flatten_reference": false,
+    "netgen_setup": null,
+    "parameter_tolerance": null,
+    "compare_parameters": null,
+    "power_connectivity": null,
+    "anchor_top_level_pins": null,
+    "strict_top_level_pin_count": false,
+    "compare_mos_flavour": false,
+    "ignore_mos_bulk": false,
+    "supply_nets": [
+      "GND",
+      "VCC",
+      "VDD",
+      "VGND",
+      "VPWR",
+      "VSS"
+    ],
+    "finfet_bulk": null,
+    "normalize_stacks": false
+  },
+  "hints_applied": null,
+  "constant_nets_applied": null,
+  "status": "match",
+  "power_connectivity": {
+    "status": "unchecked",
+    "reason": "reference.form is 'plain-element', whose reference netlist carries its own power/ground pins and nets -- they take part in the ordinary compare, so this check (which exists to cover the signal-only 'gate-level-verilog' form) does not apply",
+    "power_pins": [],
+    "power_pins_derivation": null,
+    "instance_count": 0,
+    "expected_nets": null,
+    "unchecked_expected_pins": [],
+    "excluded_pins": [],
+    "well_pin_method": null,
+    "substrate_pin_method": null,
+    "findings": [],
+    "finding_count": 0
+  },
+  "body_verification": {
+    "status": "unchecked",
+    "reason": "no request.layout.deck was given (the pre-extracted request.layout.netlist form), so nothing establishes this layout's substrate/well-tap convention and no synthesized body net can be told apart from a real one -- this run verified nothing about the device bodies either way",
+    "device_classes": [],
+    "device_count": 0,
+    "inspected_count": 0,
+    "findings": [],
+    "finding_count": 0
+  },
+  "top_level_pin_anchoring": {
+    "enabled": false,
+    "anchored_pin_count": 0
+  },
+  "device_parameter_coverage": [
+    {
+      "class": "cap_mim_2f0_m4m5_noshield",
+      "device_kind": "capacitor",
+      "layout_devices": 1024,
+      "reference_devices": 1024,
+      "compared": [
+        "C"
+      ],
+      "not_compared": [
+        {
+          "parameter": "A",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "P",
+          "reason": "secondary"
+        }
+      ]
+    },
+    {
+      "class": "NFET",
+      "device_kind": "mos",
+      "layout_devices": 148,
+      "reference_devices": 148,
+      "compared": [
+        "L",
+        "W"
+      ],
+      "not_compared": [
+        {
+          "parameter": "AS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "AD",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PD",
+          "reason": "secondary"
+        }
+      ]
+    },
+    {
+      "class": "PFET",
+      "device_kind": "mos",
+      "layout_devices": 220,
+      "reference_devices": 220,
+      "compared": [
+        "L",
+        "W"
+      ],
+      "not_compared": [
+        {
+          "parameter": "AS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "AD",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PD",
+          "reason": "secondary"
+        }
+      ]
+    }
+  ],
+  "mismatches_omitted": false,
+  "mismatch_count": 1,
+  "error_count": 0,
+  "category_counts": {
+    "device.geometry_not_compared": 1
+  },
+  "category_error_counts": {},
+  "counts": {
+    "nets": {
+      "layout": 156,
+      "reference": 156,
+      "matched": 156
+    },
+    "devices": {
+      "layout": 1392,
+      "reference": 1392,
+      "matched": 1392
+    },
+    "pins": {
+      "layout": 64,
+      "reference": 64,
+      "matched": 64
+    }
+  },
+  "pin_set_difference": {
+    "deck_synthesized_layout_pins": [],
+    "layout_only_pins": [],
+    "layout_only_pins_count": 0,
+    "layout_only_pins_truncated": false,
+    "reference_only_pins": [],
+    "reference_only_pins_count": 0,
+    "reference_only_pins_truncated": false
+  },
+  "ignored_layers": [],
+  "warnings": [],
+  "device_classes": null,
+  "environment": {
+    "engine": "klayout",
+    "engine_version": "0.30.13",
+    "netgen_binary": null,
+    "layout_sha256": "e609580f562edf942aec36a687d0111b2dbcb1874535ea51f073bf59a4c1914d",
+    "layout_netlist_closure": [
+      {
+        "path": "layout/adc-top/adc_top.spice",
+        "scope": "repo",
+        "sha256": "e609580f562edf942aec36a687d0111b2dbcb1874535ea51f073bf59a4c1914d"
+      }
+    ],
+    "reference_sha256": "4ffa35a25daca3448208295fdfe315f0142a2a9dcf6875296498da51c6abe298",
+    "extracted_netlist": null
+  },
+  "provenance": {
+    "klt_version": "0.10.0",
+    "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
+    "klt_reinstall_spec": "klayout-tools==0.10.0",
+    "klayout_version": "0.30.13",
+    "pdk": null,
+    "deck": null,
+    "input": {
+      "content_hash": "sha256:e609580f562edf942aec36a687d0111b2dbcb1874535ea51f073bf59a4c1914d",
+      "role": "netlist"
+    },
+    "klayout_version_mismatch": false
+  },
+  "mismatches": [
+    {
+      "category": "device.geometry_not_compared",
+      "severity": "warning",
+      "description": "device class 'cap_mim_2f0_m4m5_noshield' is a capacitor class, whose ['A', 'P'] parameter(s) KLayout declares *secondary*: kdb.NetlistComparer compares primary parameters only, so none of them took part in this compare and each is NOT verified -- this capacitor's geometry could differ between the two sides by any amount and this run would still report 'match'. The compared parameter(s) were ['C']. Name them in options.compare_parameters to compare them (see docs/cli/lvs.md, 'device.geometry_not_compared')",
+      "side": "both",
+      "net": null,
+      "device": {
+        "layout": null,
+        "reference": null,
+        "class": "cap_mim_2f0_m4m5_noshield"
+      },
+      "property": null,
+      "details": {
+        "device_kind": "capacitor",
+        "compared_parameters": [
+          "C"
+        ],
+        "not_compared_parameters": [
+          "A",
+          "P"
+        ],
+        "layout_devices": 1024,
+        "reference_devices": 1024
+      },
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    }
+  ],
+  "net_correspondence": [
+    {
+      "layout": "HI_128_N",
+      "layout_id": 0,
+      "reference": "HI_128_N",
+      "reference_id": 0,
+      "pin": true
+    },
+    {
+      "layout": "HI_128_P",
+      "layout_id": 1,
+      "reference": "HI_128_P",
+      "reference_id": 1,
+      "pin": true
+    },
+    {
+      "layout": "HI_16_N",
+      "layout_id": 2,
+      "reference": "HI_16_N",
+      "reference_id": 2,
+      "pin": true
+    },
+    {
+      "layout": "HI_16_P",
+      "layout_id": 3,
+      "reference": "HI_16_P",
+      "reference_id": 3,
+      "pin": true
+    },
+    {
+      "layout": "HI_1_N",
+      "layout_id": 4,
+      "reference": "HI_1_N",
+      "reference_id": 4,
+      "pin": true
+    },
+    {
+      "layout": "HI_1_P",
+      "layout_id": 5,
+      "reference": "HI_1_P",
+      "reference_id": 5,
+      "pin": true
+    },
+    {
+      "layout": "HI_256_N",
+      "layout_id": 6,
+      "reference": "HI_256_N",
+      "reference_id": 6,
+      "pin": true
+    },
+    {
+      "layout": "HI_256_P",
+      "layout_id": 7,
+      "reference": "HI_256_P",
+      "reference_id": 7,
+      "pin": true
+    },
+    {
+      "layout": "HI_2_N",
+      "layout_id": 8,
+      "reference": "HI_2_N",
+      "reference_id": 8,
+      "pin": true
+    },
+    {
+      "layout": "HI_2_P",
+      "layout_id": 9,
+      "reference": "HI_2_P",
+      "reference_id": 9,
+      "pin": true
+    },
+    {
+      "layout": "HI_32_N",
+      "layout_id": 10,
+      "reference": "HI_32_N",
+      "reference_id": 10,
+      "pin": true
+    },
+    {
+      "layout": "HI_32_P",
+      "layout_id": 11,
+      "reference": "HI_32_P",
+      "reference_id": 11,
+      "pin": true
+    },
+    {
+      "layout": "HI_4_N",
+      "layout_id": 12,
+      "reference": "HI_4_N",
+      "reference_id": 12,
+      "pin": true
+    },
+    {
+      "layout": "HI_4_P",
+      "layout_id": 13,
+      "reference": "HI_4_P",
+      "reference_id": 13,
+      "pin": true
+    },
+    {
+      "layout": "HI_64_N",
+      "layout_id": 14,
+      "reference": "HI_64_N",
+      "reference_id": 14,
+      "pin": true
+    },
+    {
+      "layout": "HI_64_P",
+      "layout_id": 15,
+      "reference": "HI_64_P",
+      "reference_id": 15,
+      "pin": true
+    },
+    {
+      "layout": "HI_8_N",
+      "layout_id": 16,
+      "reference": "HI_8_N",
+      "reference_id": 16,
+      "pin": true
+    },
+    {
+      "layout": "HI_8_P",
+      "layout_id": 17,
+      "reference": "HI_8_P",
+      "reference_id": 17,
+      "pin": true
+    },
+    {
+      "layout": "LO_128_N",
+      "layout_id": 18,
+      "reference": "LO_128_N",
+      "reference_id": 18,
+      "pin": true
+    },
+    {
+      "layout": "LO_128_P",
+      "layout_id": 19,
+      "reference": "LO_128_P",
+      "reference_id": 19,
+      "pin": true
+    },
+    {
+      "layout": "LO_16_N",
+      "layout_id": 20,
+      "reference": "LO_16_N",
+      "reference_id": 20,
+      "pin": true
+    },
+    {
+      "layout": "LO_16_P",
+      "layout_id": 21,
+      "reference": "LO_16_P",
+      "reference_id": 21,
+      "pin": true
+    },
+    {
+      "layout": "LO_1_N",
+      "layout_id": 22,
+      "reference": "LO_1_N",
+      "reference_id": 22,
+      "pin": true
+    },
+    {
+      "layout": "LO_1_P",
+      "layout_id": 23,
+      "reference": "LO_1_P",
+      "reference_id": 23,
+      "pin": true
+    },
+    {
+      "layout": "LO_256_N",
+      "layout_id": 24,
+      "reference": "LO_256_N",
+      "reference_id": 24,
+      "pin": true
+    },
+    {
+      "layout": "LO_256_P",
+      "layout_id": 25,
+      "reference": "LO_256_P",
+      "reference_id": 25,
+      "pin": true
+    },
+    {
+      "layout": "LO_2_N",
+      "layout_id": 26,
+      "reference": "LO_2_N",
+      "reference_id": 26,
+      "pin": true
+    },
+    {
+      "layout": "LO_2_P",
+      "layout_id": 27,
+      "reference": "LO_2_P",
+      "reference_id": 27,
+      "pin": true
+    },
+    {
+      "layout": "LO_32_N",
+      "layout_id": 28,
+      "reference": "LO_32_N",
+      "reference_id": 28,
+      "pin": true
+    },
+    {
+      "layout": "LO_32_P",
+      "layout_id": 29,
+      "reference": "LO_32_P",
+      "reference_id": 29,
+      "pin": true
+    },
+    {
+      "layout": "LO_4_N",
+      "layout_id": 30,
+      "reference": "LO_4_N",
+      "reference_id": 30,
+      "pin": true
+    },
+    {
+      "layout": "LO_4_P",
+      "layout_id": 31,
+      "reference": "LO_4_P",
+      "reference_id": 31,
+      "pin": true
+    },
+    {
+      "layout": "LO_64_N",
+      "layout_id": 32,
+      "reference": "LO_64_N",
+      "reference_id": 32,
+      "pin": true
+    },
+    {
+      "layout": "LO_64_P",
+      "layout_id": 33,
+      "reference": "LO_64_P",
+      "reference_id": 33,
+      "pin": true
+    },
+    {
+      "layout": "LO_8_N",
+      "layout_id": 34,
+      "reference": "LO_8_N",
+      "reference_id": 34,
+      "pin": true
+    },
+    {
+      "layout": "LO_8_P",
+      "layout_id": 35,
+      "reference": "LO_8_P",
+      "reference_id": 35,
+      "pin": true
+    },
+    {
+      "layout": "PINN",
+      "layout_id": 36,
+      "reference": "PINN",
+      "reference_id": 36,
+      "pin": true
+    },
+    {
+      "layout": "PINP",
+      "layout_id": 37,
+      "reference": "PINP",
+      "reference_id": 37,
+      "pin": true
+    },
+    {
+      "layout": "REL_128_N",
+      "layout_id": 38,
+      "reference": "REL_128_N",
+      "reference_id": 38,
+      "pin": true
+    },
+    {
+      "layout": "REL_128_P",
+      "layout_id": 39,
+      "reference": "REL_128_P",
+      "reference_id": 39,
+      "pin": true
+    },
+    {
+      "layout": "REL_16_N",
+      "layout_id": 40,
+      "reference": "REL_16_N",
+      "reference_id": 40,
+      "pin": true
+    },
+    {
+      "layout": "REL_16_P",
+      "layout_id": 41,
+      "reference": "REL_16_P",
+      "reference_id": 41,
+      "pin": true
+    },
+    {
+      "layout": "REL_1_N",
+      "layout_id": 42,
+      "reference": "REL_1_N",
+      "reference_id": 42,
+      "pin": true
+    },
+    {
+      "layout": "REL_1_P",
+      "layout_id": 43,
+      "reference": "REL_1_P",
+      "reference_id": 43,
+      "pin": true
+    },
+    {
+      "layout": "REL_256_N",
+      "layout_id": 44,
+      "reference": "REL_256_N",
+      "reference_id": 44,
+      "pin": true
+    },
+    {
+      "layout": "REL_256_P",
+      "layout_id": 45,
+      "reference": "REL_256_P",
+      "reference_id": 45,
+      "pin": true
+    },
+    {
+      "layout": "REL_2_N",
+      "layout_id": 46,
+      "reference": "REL_2_N",
+      "reference_id": 46,
+      "pin": true
+    },
+    {
+      "layout": "REL_2_P",
+      "layout_id": 47,
+      "reference": "REL_2_P",
+      "reference_id": 47,
+      "pin": true
+    },
+    {
+      "layout": "REL_32_N",
+      "layout_id": 48,
+      "reference": "REL_32_N",
+      "reference_id": 48,
+      "pin": true
+    },
+    {
+      "layout": "REL_32_P",
+      "layout_id": 49,
+      "reference": "REL_32_P",
+      "reference_id": 49,
+      "pin": true
+    },
+    {
+      "layout": "REL_4_N",
+      "layout_id": 50,
+      "reference": "REL_4_N",
+      "reference_id": 50,
+      "pin": true
+    },
+    {
+      "layout": "REL_4_P",
+      "layout_id": 51,
+      "reference": "REL_4_P",
+      "reference_id": 51,
+      "pin": true
+    },
+    {
+      "layout": "REL_64_N",
+      "layout_id": 52,
+      "reference": "REL_64_N",
+      "reference_id": 52,
+      "pin": true
+    },
+    {
+      "layout": "REL_64_P",
+      "layout_id": 53,
+      "reference": "REL_64_P",
+      "reference_id": 53,
+      "pin": true
+    },
+    {
+      "layout": "REL_8_N",
+      "layout_id": 54,
+      "reference": "REL_8_N",
+      "reference_id": 54,
+      "pin": true
+    },
+    {
+      "layout": "REL_8_P",
+      "layout_id": 55,
+      "reference": "REL_8_P",
+      "reference_id": 55,
+      "pin": true
+    },
+    {
+      "layout": "SEL_IN",
+      "layout_id": 56,
+      "reference": "SEL_IN",
+      "reference_id": 56,
+      "pin": true
+    },
+    {
+      "layout": "TOPN",
+      "layout_id": 57,
+      "reference": "TOPN",
+      "reference_id": 57,
+      "pin": true
+    },
+    {
+      "layout": "TOPP",
+      "layout_id": 58,
+      "reference": "TOPP",
+      "reference_id": 58,
+      "pin": true
+    },
+    {
+      "layout": "TP_GN",
+      "layout_id": 59,
+      "reference": "TP_GN",
+      "reference_id": 59,
+      "pin": true
+    },
+    {
+      "layout": "VCM",
+      "layout_id": 60,
+      "reference": "VCM",
+      "reference_id": 60,
+      "pin": true
+    },
+    {
+      "layout": "VDD",
+      "layout_id": 61,
+      "reference": "VDD",
+      "reference_id": 61,
+      "pin": true
+    },
+    {
+      "layout": "VREF",
+      "layout_id": 62,
+      "reference": "VREF",
+      "reference_id": 62,
+      "pin": true
+    },
+    {
+      "layout": "VSS",
+      "layout_id": 63,
+      "reference": "VSS",
+      "reference_id": 63,
+      "pin": true
+    },
+    {
+      "layout": "\\$95",
+      "layout_id": 118,
+      "reference": "XSN_X128_BP",
+      "reference_id": 118,
+      "pin": false
+    },
+    {
+      "layout": "\\$92",
+      "layout_id": 116,
+      "reference": "XSN_X128_GP_HI",
+      "reference_id": 116,
+      "pin": false
+    },
+    {
+      "layout": "\\$88",
+      "layout_id": 114,
+      "reference": "XSN_X128_GP_IN",
+      "reference_id": 114,
+      "pin": false
+    },
+    {
+      "layout": "\\$94",
+      "layout_id": 117,
+      "reference": "XSN_X128_GP_LO",
+      "reference_id": 117,
+      "pin": false
+    },
+    {
+      "layout": "\\$90",
+      "layout_id": 115,
+      "reference": "XSN_X128_GP_REL",
+      "reference_id": 115,
+      "pin": false
+    },
+    {
+      "layout": "\\$119",
+      "layout_id": 133,
+      "reference": "XSN_X16_BP",
+      "reference_id": 133,
+      "pin": false
+    },
+    {
+      "layout": "\\$116",
+      "layout_id": 131,
+      "reference": "XSN_X16_GP_HI",
+      "reference_id": 131,
+      "pin": false
+    },
+    {
+      "layout": "\\$112",
+      "layout_id": 129,
+      "reference": "XSN_X16_GP_IN",
+      "reference_id": 129,
+      "pin": false
+    },
+    {
+      "layout": "\\$118",
+      "layout_id": 132,
+      "reference": "XSN_X16_GP_LO",
+      "reference_id": 132,
+      "pin": false
+    },
+    {
+      "layout": "\\$114",
+      "layout_id": 130,
+      "reference": "XSN_X16_GP_REL",
+      "reference_id": 130,
+      "pin": false
+    },
+    {
+      "layout": "\\$151",
+      "layout_id": 153,
+      "reference": "XSN_X1_BP",
+      "reference_id": 153,
+      "pin": false
+    },
+    {
+      "layout": "\\$148",
+      "layout_id": 151,
+      "reference": "XSN_X1_GP_HI",
+      "reference_id": 151,
+      "pin": false
+    },
+    {
+      "layout": "\\$144",
+      "layout_id": 149,
+      "reference": "XSN_X1_GP_IN",
+      "reference_id": 149,
+      "pin": false
+    },
+    {
+      "layout": "\\$150",
+      "layout_id": 152,
+      "reference": "XSN_X1_GP_LO",
+      "reference_id": 152,
+      "pin": false
+    },
+    {
+      "layout": "\\$146",
+      "layout_id": 150,
+      "reference": "XSN_X1_GP_REL",
+      "reference_id": 150,
+      "pin": false
+    },
+    {
+      "layout": "\\$86",
+      "layout_id": 113,
+      "reference": "XSN_X256_BP",
+      "reference_id": 113,
+      "pin": false
+    },
+    {
+      "layout": "\\$83",
+      "layout_id": 111,
+      "reference": "XSN_X256_GP_HI",
+      "reference_id": 111,
+      "pin": false
+    },
+    {
+      "layout": "\\$79",
+      "layout_id": 109,
+      "reference": "XSN_X256_GP_IN",
+      "reference_id": 109,
+      "pin": false
+    },
+    {
+      "layout": "\\$85",
+      "layout_id": 112,
+      "reference": "XSN_X256_GP_LO",
+      "reference_id": 112,
+      "pin": false
+    },
+    {
+      "layout": "\\$81",
+      "layout_id": 110,
+      "reference": "XSN_X256_GP_REL",
+      "reference_id": 110,
+      "pin": false
+    },
+    {
+      "layout": "\\$143",
+      "layout_id": 148,
+      "reference": "XSN_X2_BP",
+      "reference_id": 148,
+      "pin": false
+    },
+    {
+      "layout": "\\$140",
+      "layout_id": 146,
+      "reference": "XSN_X2_GP_HI",
+      "reference_id": 146,
+      "pin": false
+    },
+    {
+      "layout": "\\$136",
+      "layout_id": 144,
+      "reference": "XSN_X2_GP_IN",
+      "reference_id": 144,
+      "pin": false
+    },
+    {
+      "layout": "\\$142",
+      "layout_id": 147,
+      "reference": "XSN_X2_GP_LO",
+      "reference_id": 147,
+      "pin": false
+    },
+    {
+      "layout": "\\$138",
+      "layout_id": 145,
+      "reference": "XSN_X2_GP_REL",
+      "reference_id": 145,
+      "pin": false
+    },
+    {
+      "layout": "\\$111",
+      "layout_id": 128,
+      "reference": "XSN_X32_BP",
+      "reference_id": 128,
+      "pin": false
+    },
+    {
+      "layout": "\\$108",
+      "layout_id": 126,
+      "reference": "XSN_X32_GP_HI",
+      "reference_id": 126,
+      "pin": false
+    },
+    {
+      "layout": "\\$104",
+      "layout_id": 124,
+      "reference": "XSN_X32_GP_IN",
+      "reference_id": 124,
+      "pin": false
+    },
+    {
+      "layout": "\\$110",
+      "layout_id": 127,
+      "reference": "XSN_X32_GP_LO",
+      "reference_id": 127,
+      "pin": false
+    },
+    {
+      "layout": "\\$106",
+      "layout_id": 125,
+      "reference": "XSN_X32_GP_REL",
+      "reference_id": 125,
+      "pin": false
+    },
+    {
+      "layout": "\\$135",
+      "layout_id": 143,
+      "reference": "XSN_X4_BP",
+      "reference_id": 143,
+      "pin": false
+    },
+    {
+      "layout": "\\$132",
+      "layout_id": 141,
+      "reference": "XSN_X4_GP_HI",
+      "reference_id": 141,
+      "pin": false
+    },
+    {
+      "layout": "\\$128",
+      "layout_id": 139,
+      "reference": "XSN_X4_GP_IN",
+      "reference_id": 139,
+      "pin": false
+    },
+    {
+      "layout": "\\$134",
+      "layout_id": 142,
+      "reference": "XSN_X4_GP_LO",
+      "reference_id": 142,
+      "pin": false
+    },
+    {
+      "layout": "\\$130",
+      "layout_id": 140,
+      "reference": "XSN_X4_GP_REL",
+      "reference_id": 140,
+      "pin": false
+    },
+    {
+      "layout": "\\$103",
+      "layout_id": 123,
+      "reference": "XSN_X64_BP",
+      "reference_id": 123,
+      "pin": false
+    },
+    {
+      "layout": "\\$100",
+      "layout_id": 121,
+      "reference": "XSN_X64_GP_HI",
+      "reference_id": 121,
+      "pin": false
+    },
+    {
+      "layout": "\\$96",
+      "layout_id": 119,
+      "reference": "XSN_X64_GP_IN",
+      "reference_id": 119,
+      "pin": false
+    },
+    {
+      "layout": "\\$102",
+      "layout_id": 122,
+      "reference": "XSN_X64_GP_LO",
+      "reference_id": 122,
+      "pin": false
+    },
+    {
+      "layout": "\\$98",
+      "layout_id": 120,
+      "reference": "XSN_X64_GP_REL",
+      "reference_id": 120,
+      "pin": false
+    },
+    {
+      "layout": "\\$127",
+      "layout_id": 138,
+      "reference": "XSN_X8_BP",
+      "reference_id": 138,
+      "pin": false
+    },
+    {
+      "layout": "\\$124",
+      "layout_id": 136,
+      "reference": "XSN_X8_GP_HI",
+      "reference_id": 136,
+      "pin": false
+    },
+    {
+      "layout": "\\$120",
+      "layout_id": 134,
+      "reference": "XSN_X8_GP_IN",
+      "reference_id": 134,
+      "pin": false
+    },
+    {
+      "layout": "\\$126",
+      "layout_id": 137,
+      "reference": "XSN_X8_GP_LO",
+      "reference_id": 137,
+      "pin": false
+    },
+    {
+      "layout": "\\$122",
+      "layout_id": 135,
+      "reference": "XSN_X8_GP_REL",
+      "reference_id": 135,
+      "pin": false
+    },
+    {
+      "layout": "\\$11",
+      "layout_id": 73,
+      "reference": "XSP_X128_BP",
+      "reference_id": 73,
+      "pin": false
+    },
+    {
+      "layout": "\\$40",
+      "layout_id": 71,
+      "reference": "XSP_X128_GP_HI",
+      "reference_id": 71,
+      "pin": false
+    },
+    {
+      "layout": "\\$71",
+      "layout_id": 69,
+      "reference": "XSP_X128_GP_IN",
+      "reference_id": 69,
+      "pin": false
+    },
+    {
+      "layout": "\\$10",
+      "layout_id": 72,
+      "reference": "XSP_X128_GP_LO",
+      "reference_id": 72,
+      "pin": false
+    },
+    {
+      "layout": "\\$38",
+      "layout_id": 70,
+      "reference": "XSP_X128_GP_REL",
+      "reference_id": 70,
+      "pin": false
+    },
+    {
+      "layout": "\\$20",
+      "layout_id": 88,
+      "reference": "XSP_X16_BP",
+      "reference_id": 88,
+      "pin": false
+    },
+    {
+      "layout": "\\$52",
+      "layout_id": 86,
+      "reference": "XSP_X16_GP_HI",
+      "reference_id": 86,
+      "pin": false
+    },
+    {
+      "layout": "\\$74",
+      "layout_id": 84,
+      "reference": "XSP_X16_GP_IN",
+      "reference_id": 84,
+      "pin": false
+    },
+    {
+      "layout": "\\$19",
+      "layout_id": 87,
+      "reference": "XSP_X16_GP_LO",
+      "reference_id": 87,
+      "pin": false
+    },
+    {
+      "layout": "\\$50",
+      "layout_id": 85,
+      "reference": "XSP_X16_GP_REL",
+      "reference_id": 85,
+      "pin": false
+    },
+    {
+      "layout": "\\$32",
+      "layout_id": 108,
+      "reference": "XSP_X1_BP",
+      "reference_id": 108,
+      "pin": false
+    },
+    {
+      "layout": "\\$68",
+      "layout_id": 106,
+      "reference": "XSP_X1_GP_HI",
+      "reference_id": 106,
+      "pin": false
+    },
+    {
+      "layout": "\\$78",
+      "layout_id": 104,
+      "reference": "XSP_X1_GP_IN",
+      "reference_id": 104,
+      "pin": false
+    },
+    {
+      "layout": "\\$31",
+      "layout_id": 107,
+      "reference": "XSP_X1_GP_LO",
+      "reference_id": 107,
+      "pin": false
+    },
+    {
+      "layout": "\\$66",
+      "layout_id": 105,
+      "reference": "XSP_X1_GP_REL",
+      "reference_id": 105,
+      "pin": false
+    },
+    {
+      "layout": "\\$8",
+      "layout_id": 68,
+      "reference": "XSP_X256_BP",
+      "reference_id": 68,
+      "pin": false
+    },
+    {
+      "layout": "\\$36",
+      "layout_id": 66,
+      "reference": "XSP_X256_GP_HI",
+      "reference_id": 66,
+      "pin": false
+    },
+    {
+      "layout": "\\$70",
+      "layout_id": 64,
+      "reference": "XSP_X256_GP_IN",
+      "reference_id": 64,
+      "pin": false
+    },
+    {
+      "layout": "\\$7",
+      "layout_id": 67,
+      "reference": "XSP_X256_GP_LO",
+      "reference_id": 67,
+      "pin": false
+    },
+    {
+      "layout": "\\$34",
+      "layout_id": 65,
+      "reference": "XSP_X256_GP_REL",
+      "reference_id": 65,
+      "pin": false
+    },
+    {
+      "layout": "\\$29",
+      "layout_id": 103,
+      "reference": "XSP_X2_BP",
+      "reference_id": 103,
+      "pin": false
+    },
+    {
+      "layout": "\\$64",
+      "layout_id": 101,
+      "reference": "XSP_X2_GP_HI",
+      "reference_id": 101,
+      "pin": false
+    },
+    {
+      "layout": "\\$77",
+      "layout_id": 99,
+      "reference": "XSP_X2_GP_IN",
+      "reference_id": 99,
+      "pin": false
+    },
+    {
+      "layout": "\\$28",
+      "layout_id": 102,
+      "reference": "XSP_X2_GP_LO",
+      "reference_id": 102,
+      "pin": false
+    },
+    {
+      "layout": "\\$62",
+      "layout_id": 100,
+      "reference": "XSP_X2_GP_REL",
+      "reference_id": 100,
+      "pin": false
+    },
+    {
+      "layout": "\\$17",
+      "layout_id": 83,
+      "reference": "XSP_X32_BP",
+      "reference_id": 83,
+      "pin": false
+    },
+    {
+      "layout": "\\$48",
+      "layout_id": 81,
+      "reference": "XSP_X32_GP_HI",
+      "reference_id": 81,
+      "pin": false
+    },
+    {
+      "layout": "\\$73",
+      "layout_id": 79,
+      "reference": "XSP_X32_GP_IN",
+      "reference_id": 79,
+      "pin": false
+    },
+    {
+      "layout": "\\$16",
+      "layout_id": 82,
+      "reference": "XSP_X32_GP_LO",
+      "reference_id": 82,
+      "pin": false
+    },
+    {
+      "layout": "\\$46",
+      "layout_id": 80,
+      "reference": "XSP_X32_GP_REL",
+      "reference_id": 80,
+      "pin": false
+    },
+    {
+      "layout": "\\$26",
+      "layout_id": 98,
+      "reference": "XSP_X4_BP",
+      "reference_id": 98,
+      "pin": false
+    },
+    {
+      "layout": "\\$60",
+      "layout_id": 96,
+      "reference": "XSP_X4_GP_HI",
+      "reference_id": 96,
+      "pin": false
+    },
+    {
+      "layout": "\\$76",
+      "layout_id": 94,
+      "reference": "XSP_X4_GP_IN",
+      "reference_id": 94,
+      "pin": false
+    },
+    {
+      "layout": "\\$25",
+      "layout_id": 97,
+      "reference": "XSP_X4_GP_LO",
+      "reference_id": 97,
+      "pin": false
+    },
+    {
+      "layout": "\\$58",
+      "layout_id": 95,
+      "reference": "XSP_X4_GP_REL",
+      "reference_id": 95,
+      "pin": false
+    },
+    {
+      "layout": "\\$14",
+      "layout_id": 78,
+      "reference": "XSP_X64_BP",
+      "reference_id": 78,
+      "pin": false
+    },
+    {
+      "layout": "\\$44",
+      "layout_id": 76,
+      "reference": "XSP_X64_GP_HI",
+      "reference_id": 76,
+      "pin": false
+    },
+    {
+      "layout": "\\$72",
+      "layout_id": 74,
+      "reference": "XSP_X64_GP_IN",
+      "reference_id": 74,
+      "pin": false
+    },
+    {
+      "layout": "\\$13",
+      "layout_id": 77,
+      "reference": "XSP_X64_GP_LO",
+      "reference_id": 77,
+      "pin": false
+    },
+    {
+      "layout": "\\$42",
+      "layout_id": 75,
+      "reference": "XSP_X64_GP_REL",
+      "reference_id": 75,
+      "pin": false
+    },
+    {
+      "layout": "\\$23",
+      "layout_id": 93,
+      "reference": "XSP_X8_BP",
+      "reference_id": 93,
+      "pin": false
+    },
+    {
+      "layout": "\\$56",
+      "layout_id": 91,
+      "reference": "XSP_X8_GP_HI",
+      "reference_id": 91,
+      "pin": false
+    },
+    {
+      "layout": "\\$75",
+      "layout_id": 89,
+      "reference": "XSP_X8_GP_IN",
+      "reference_id": 89,
+      "pin": false
+    },
+    {
+      "layout": "\\$22",
+      "layout_id": 92,
+      "reference": "XSP_X8_GP_LO",
+      "reference_id": 92,
+      "pin": false
+    },
+    {
+      "layout": "\\$54",
+      "layout_id": 90,
+      "reference": "XSP_X8_GP_REL",
+      "reference_id": 90,
+      "pin": false
+    },
+    {
+      "layout": "\\$154",
+      "layout_id": 155,
+      "reference": "XSWN_GP",
+      "reference_id": 155,
+      "pin": false
+    },
+    {
+      "layout": "\\$153",
+      "layout_id": 154,
+      "reference": "XSWP_GP",
+      "reference_id": 154,
+      "pin": false
+    }
+  ]
+}

@@ -7,19 +7,19 @@ signoff --manifest`, with the grader's own output committed under
 [`reports/`](reports/) and re-derived by CI on every pull request.
 
 Current verdict — record <!-- signoff:current-record -->
-[`20261223-113315-3f260342`](records/20261223-113315-3f260342.md):
+[`20261223-140031-307fd3ad`](records/20261223-140031-307fd3ad.md):
 
 ```
 block: gf180-sar-adc  kind: mixed-signal
 tier: none
-T1: 20/22 items met, 1 not applicable
+T1: 19/22 items met, 1 not applicable
 ```
 
 | # | T1 item | analog | digital |
 |---|---|---|---|
 | 1 | Design sources | **met** [^item1] | **met** [^item1] |
 | 2 | Layout | **met** [^item2] | **met** [^item2] |
-| 3 | DRC clean | **met** | **met** [^drcdig] |
+| 3 | DRC clean | `unmet` `check_failed` [^drcanalog] | **met** [^drcdig] |
 | 4 | LVS clean | **met** | **met** [^lvsdig] |
 | 5 | Full corner verification vs a ratified spec | `no_evidence` | **met** [^item5dig] |
 | 6 | Statistical claims carry Monte Carlo evidence | **met** | **`not_applicable`** [^item6] |
@@ -173,6 +173,29 @@ T1: 20/22 items met, 1 not applicable
     (`nplus.space.pcomp.1`, `pplus.enclosing.comp.1`; #520), another rule
     family under another deck.
 
+[^drcanalog]: **`unmet` / `check_failed` as of issue #652 — a real, open DRC
+    gap, not a structural one.** The citation is the pinned `klt` 0.10.0
+    deck's own `klt drc` report on the committed
+    `layout/adc-top/adc_block.gds`,
+    [`layout/drc/reports/20261218-223744-39959be2/adc_block.drc.json`](../layout/drc/reports/20261218-223744-39959be2/adc_block.drc.json):
+    `status: violations`, 28 markers, all of them
+    `poly2.enclosing.sab.1` (DRM SB.10, minimum Poly2 extension beyond
+    related SAB, 220 nm) and all of them from the comparator's two poly load
+    resistors, whose SAB marker is drawn coincident with the body. This row
+    read `met` through [`20261213-230923-da1f9790`](records/20261213-230923-da1f9790.md)
+    because the 0.6.0 deck carried no `SB` rules; the 28 were measured at the
+    same count on every release from 0.8.0 and adjudicated in
+    [`../layout/drc/records/20261115-215548-7760b9f1.md`](../layout/drc/records/20261115-215548-7760b9f1.md).
+    They are the finding [#838](https://github.com/2AMLogic/gf180-sar-adc/issues/838)
+    owns; its 220 nm Poly2 halo was ruled to wait for the release this pin
+    adopted. `adc_top` and the five leaf cells are clean under the same deck,
+    and `sab.space.1` (SB.2) reads 0. **What unblocks the row**: the #838
+    geometry, DRC re-run, and a `--regen` — nothing else. The deck's own
+    coverage on this stream (80 rules checked, 47 inapplicable, 210 foundry
+    rules unmodelled, 19 DRM chapters in scope, one text layer without a
+    rule) is quoted in the record, as item 3 requires whether or not the
+    status is clean.
+
 [^lvsdig]: **`met` as of issue #559; re-pinned at #754 and #1305.** The citation is the
     routed `sar_ctrl` macro's gate-level LVS,
     [`layout/lvs/sar_ctrl/reports/20261208-210607-7c1e260f/gatelevel.lvs.json`](../layout/lvs/sar_ctrl/reports/20261208-210607-7c1e260f/gatelevel.lvs.json)
@@ -322,7 +345,8 @@ T1: 20/22 items met, 1 not applicable
 are `unmet` for structural reasons that no amount of work on this block
 changes (items 1 and 2 were in that set until issue #560, items 9 and 10 until
 issue #561, and 3.digital until issue #1305), one (6.digital) is a recorded `not_applicable` rather than a `met`,
-and five are `met` on evidence narrower than the item's own text
+one (3.analog, since issue #652) is `unmet` on a real, open DRC gap that
+issue #838 owns, and five are `met` on evidence narrower than the item's own text
 (3.digital — clean against klt's curated deck, not a foundry's; 6.analog,
 7.analog — one stimulus, not the spec suite — 7.digital — no SDF
 timing-check path in Icarus, SPEF extraction-model limits carried over — and
@@ -331,7 +355,7 @@ footnotes above). Each row's
 reasoning — and every coverage disclosure the checklist requires the
 *claimant* to make, which a `met` verdict does not discharge — is not
 in <!-- signoff:current-record -->
-[`records/20261223-113315-3f260342.md`](records/20261223-113315-3f260342.md)
+[`records/20261223-140031-307fd3ad.md`](records/20261223-140031-307fd3ad.md)
 alone. Each record's own title says what it re-pinned or re-pointed and
 whether it moved a row, and its `**Supersedes:**` line links its predecessor,
 so the chain behind the citation above is read by walking it backwards from
@@ -393,6 +417,13 @@ stays true whichever record the citation above names:
   asserted `well_boxes` (#1327). The row stayed `met`; the record carries
   the asserted-region disclosure that the item-11 footnote above
   summarises.
+- [`20261218-225358-39959be2`](records/20261218-225358-39959be2.md) — item 3
+  (analog), item 4 (analog) and item 11's LVS part re-pointed at the klt
+  0.10.0 DRC and LVS runs on the unchanged GDS (#652); 3.analog moves
+  `met` -> `unmet` on the 28 open SB.10 markers of #838.
+- [`20261218-232129-9005d927`](records/20261218-232129-9005d927.md) — merge
+  re-grade of #652's DRC/LVS re-point with main's item 11 (analog) ERC
+  re-point (#1327); verdict unchanged at 19/22, no row moved.
 
 ## What is here
 

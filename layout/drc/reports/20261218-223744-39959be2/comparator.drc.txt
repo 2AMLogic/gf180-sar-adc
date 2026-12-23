@@ -1,0 +1,39 @@
+file: layout/adc-top/comparator.gds
+deck: gf180mcu
+dbu_um: 0.001
+status: violations
+violations: 28
+unchecked layers in stream: 1
+warning: 210 foundry rule(s) not enforced by this deck: CO.6a, CO.6b, DF.15a_MV, DF.15b_MV, DF.16_MV, DF.17_MV, DF.19_MV, DF.1b_MV, ... (202 more) (see coverage.unmodeled_rules)
+
+rule_counts:
+  poly2.enclosing.sab.1: 28
+
+poly2.enclosing.sab.1  COMPARATOR  Poly2  (94050,480)-(94050,37750)  minimum Poly2 extension beyond related SAB
+poly2.enclosing.sab.1  COMPARATOR  Poly2  (94050,37750)-(96650,37750)  minimum Poly2 extension beyond related SAB
+poly2.enclosing.sab.1  COMPARATOR  Poly2  (95050,480)-(95050,36750)  minimum Poly2 extension beyond related SAB
+poly2.enclosing.sab.1  COMPARATOR  Poly2  (95050,36750)-(95650,36750)  minimum Poly2 extension beyond related SAB
+poly2.enclosing.sab.1  COMPARATOR  Poly2  (95650,700)-(95650,36750)  minimum Poly2 extension beyond related SAB
+poly2.enclosing.sab.1  COMPARATOR  Poly2  (95650,700)-(98250,700)  minimum Poly2 extension beyond related SAB
+poly2.enclosing.sab.1  COMPARATOR  Poly2  (96650,1700)-(96650,37750)  minimum Poly2 extension beyond related SAB
+poly2.enclosing.sab.1  COMPARATOR  Poly2  (96650,1700)-(97250,1700)  minimum Poly2 extension beyond related SAB
+poly2.enclosing.sab.1  COMPARATOR  Poly2  (97250,1700)-(97250,37750)  minimum Poly2 extension beyond related SAB
+poly2.enclosing.sab.1  COMPARATOR  Poly2  (97250,37750)-(99850,37750)  minimum Poly2 extension beyond related SAB
+poly2.enclosing.sab.1  COMPARATOR  Poly2  (98250,700)-(98250,36750)  minimum Poly2 extension beyond related SAB
+poly2.enclosing.sab.1  COMPARATOR  Poly2  (98250,36750)-(98850,36750)  minimum Poly2 extension beyond related SAB
+poly2.enclosing.sab.1  COMPARATOR  Poly2  (98850,480)-(98850,36750)  minimum Poly2 extension beyond related SAB
+poly2.enclosing.sab.1  COMPARATOR  Poly2  (99850,480)-(99850,37750)  minimum Poly2 extension beyond related SAB
+poly2.enclosing.sab.1  COMPARATOR  Poly2  (100400,480)-(100400,37750)  minimum Poly2 extension beyond related SAB
+poly2.enclosing.sab.1  COMPARATOR  Poly2  (100400,37750)-(103000,37750)  minimum Poly2 extension beyond related SAB
+poly2.enclosing.sab.1  COMPARATOR  Poly2  (101400,480)-(101400,36750)  minimum Poly2 extension beyond related SAB
+poly2.enclosing.sab.1  COMPARATOR  Poly2  (101400,36750)-(102000,36750)  minimum Poly2 extension beyond related SAB
+poly2.enclosing.sab.1  COMPARATOR  Poly2  (102000,700)-(102000,36750)  minimum Poly2 extension beyond related SAB
+poly2.enclosing.sab.1  COMPARATOR  Poly2  (102000,700)-(104600,700)  minimum Poly2 extension beyond related SAB
+poly2.enclosing.sab.1  COMPARATOR  Poly2  (103000,1700)-(103000,37750)  minimum Poly2 extension beyond related SAB
+poly2.enclosing.sab.1  COMPARATOR  Poly2  (103000,1700)-(103600,1700)  minimum Poly2 extension beyond related SAB
+poly2.enclosing.sab.1  COMPARATOR  Poly2  (103600,1700)-(103600,37750)  minimum Poly2 extension beyond related SAB
+poly2.enclosing.sab.1  COMPARATOR  Poly2  (103600,37750)-(106200,37750)  minimum Poly2 extension beyond related SAB
+poly2.enclosing.sab.1  COMPARATOR  Poly2  (104600,700)-(104600,36750)  minimum Poly2 extension beyond related SAB
+poly2.enclosing.sab.1  COMPARATOR  Poly2  (104600,36750)-(105200,36750)  minimum Poly2 extension beyond related SAB
+poly2.enclosing.sab.1  COMPARATOR  Poly2  (105200,480)-(105200,36750)  minimum Poly2 extension beyond related SAB
+poly2.enclosing.sab.1  COMPARATOR  Poly2  (106200,480)-(106200,37750)  minimum Poly2 extension beyond related SAB
