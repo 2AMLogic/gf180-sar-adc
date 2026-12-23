@@ -657,11 +657,17 @@ jobs:
     # `xschem-smoke`: it needs no PDK, no ngspice and no cache, and its red
     # must not be confused with theirs.
     #
-    # Two throwaway venvs, because the repo deliberately pins two klt builds
-    # (layout/toolchain.json's issue #426 paragraph says why):
-    #   A: layout/toolchain.json's `klt_install` (PyPI release) -> DRC, LVS,
-    #      IR/EM (power); the same build layout/power/toolchain.json pins.
+    # Three throwaway venvs, one per toolchain file, because each flow pins
+    # its klt build on its own: today A and B name the same build and C an
+    # older one (layout/toolchain.json's issue #652 paragraph and
+    # layout/power/toolchain.json's _comment say why):
+    #   A: layout/toolchain.json's `klt_install` and `klayout_package` ->
+    #      DRC and LVS.
     #   B: layout/erc/toolchain.json's PyPI release and KLayout engine -> ERC.
+    #   C: layout/power/toolchain.json's PyPI release and KLayout engine ->
+    #      IR/EM (power). Since issue #652 moved A to 0.10.0 it is no longer
+    #      the build power pins (`run_power.py` asserts its own commit), so
+    #      power gets a venv of its own instead of failing under A.
     # Every pin is READ from those files, never restated here.
     #
     # Drift detection is each runner's own `--check` (run the cells, assert
@@ -708,28 +714,38 @@ jobs:
           read_pin() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))[sys.argv[2]])' "$1" "$2"; }
           klt_a="$(read_pin layout/toolchain.json klt_install)"
           klt_a_commit="$(read_pin layout/toolchain.json klt_last_verified_commit)"
+          layout_klayout_pkg="$(read_pin layout/toolchain.json klayout_package)"
           klt_b="$(read_pin layout/erc/toolchain.json klt_install)"
           erc_klayout_pkg="$(read_pin layout/erc/toolchain.json klayout_package)"
-          klayout_pkg="$(read_pin layout/power/toolchain.json klayout_package)"
-          for v in "$klt_a" "$klt_a_commit" "$klt_b" "$erc_klayout_pkg" "$klayout_pkg"; do
+          klt_c="$(read_pin layout/power/toolchain.json klt_install)"
+          power_klayout_pkg="$(read_pin layout/power/toolchain.json klayout_package)"
+          for v in "$klt_a" "$klt_a_commit" "$layout_klayout_pkg" "$klt_b" "$erc_klayout_pkg" "$klt_c" "$power_klayout_pkg"; do
             test -n "$v" || { echo "::error::a klt/klayout pin is empty"; exit 1; }
           done
 
           python3 -m venv "$RUNNER_TEMP/klt-a"
-          "$RUNNER_TEMP/klt-a/bin/pip" install --quiet "$klt_a" "klayout==$klayout_pkg"
+          "$RUNNER_TEMP/klt-a/bin/pip" install --quiet "$klt_a" "klayout==$layout_klayout_pkg"
 
           python3 -m venv "$RUNNER_TEMP/klt-b"
           "$RUNNER_TEMP/klt-b/bin/pip" install --quiet "$klt_b" "klayout==$erc_klayout_pkg"
 
-          # Provenance, in the log and the step summary.
+          python3 -m venv "$RUNNER_TEMP/klt-c"
+          "$RUNNER_TEMP/klt-c/bin/pip" install --quiet "$klt_c" "klayout==$power_klayout_pkg"
+
+          # Provenance, in the log and the step summary. Each build's
+          # `--version` line is printed as well as its JSON identity.
           {
             echo '### klt builds under test'
             echo '```'
-            echo "A (DRC/LVS/power): $klt_a  (expect commit $klt_a_commit)"
+            echo "A (DRC/LVS): $klt_a  (expect commit $klt_a_commit)"
+            "$RUNNER_TEMP/klt-a/bin/klt" --version
             "$RUNNER_TEMP/klt-a/bin/klt" version --format json
             echo "B (ERC): $klt_b"
             "$RUNNER_TEMP/klt-b/bin/klt" --version
             "$RUNNER_TEMP/klt-b/bin/klt" version --format json
+            echo "C (power): $klt_c"
+            "$RUNNER_TEMP/klt-c/bin/klt" --version
+            "$RUNNER_TEMP/klt-c/bin/klt" version --format json
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
@@ -745,12 +761,17 @@ jobs:
           raise SystemExit(not result.wasSuccessful())
           PY
 
-      - name: DRC, LVS and IR/EM runners (klt A)
+      - name: DRC and LVS runners (klt A)
         run: |
           set -euo pipefail
           export PATH="$RUNNER_TEMP/klt-a/bin:$PATH"
           python3 layout/drc/run_drc.py --check
           python3 layout/lvs/run_lvs.py --check
+
+      - name: IR/EM (power) runner (klt C)
+        run: |
+          set -euo pipefail
+          export PATH="$RUNNER_TEMP/klt-c/bin:$PATH"
           python3 layout/power/run_power.py --check
           python3 layout/power/run_power.py --verify
 
@@ -861,8 +882,8 @@ jobs:
     # and `xschem-smoke` -- GitHub Actions cache entries are shared across the
     # repo's jobs, so whichever of the three misses first saves the others the
     # download -- and the same `klt-a` throwaway venv as `klt-layout`
-    # (layout/toolchain.json's `klt_install` + layout/power/toolchain.json's
-    # `klayout_package`; no `klt-b`, ERC stays in `klt-layout`). Every pin is
+    # (layout/toolchain.json's `klt_install` and its `klayout_package`; no
+    # `klt-b`/`klt-c`, ERC and power stay in `klt-layout`). Every pin is
     # READ from those files, never restated here.
     #
     # Nothing is written: `--check` stages every netlist into a
@@ -916,7 +937,7 @@ jobs:
           read_pin() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))[sys.argv[2]])' "$1" "$2"; }
           klt_install="$(read_pin layout/toolchain.json klt_install)"
           klt_commit="$(read_pin layout/toolchain.json klt_last_verified_commit)"
-          klayout_pkg="$(read_pin layout/power/toolchain.json klayout_package)"
+          klayout_pkg="$(read_pin layout/toolchain.json klayout_package)"
           for v in "$klt_install" "$klt_commit" "$klayout_pkg"; do
             test -n "$v" || { echo "::error::a klt/klayout pin is empty"; exit 1; }
           done
@@ -958,6 +979,7 @@ jobs:
             echo '### klt build under test'
             echo '```'
             echo "A (parasitics): $klt_install  (expect commit ${{ steps.pins.outputs.klt_last_verified_commit }})"
+            "$RUNNER_TEMP/klt-a/bin/klt" --version
             "$RUNNER_TEMP/klt-a/bin/klt" version --format json
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
@@ -1071,7 +1093,7 @@ jobs:
               '```',
               '',
               'Reproduce locally: install `layout/toolchain.json`\'s `klt_install` and ' +
-                '`layout/power/toolchain.json`\'s `klayout_package` into a venv and put ' +
+                '`klayout_package` into a venv and put ' +
                 'it on PATH, point `PDK_ROOT` at the pinned gf180mcuD install ' +
                 '(docs/environment-setup.md §3), then from the repo root:',
               '',

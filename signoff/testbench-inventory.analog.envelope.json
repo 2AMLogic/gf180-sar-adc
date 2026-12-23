@@ -87,7 +87,7 @@
         "role": "testbench",
         "path": "sim/adc-enob-fft/testbench/tb_adc_enob_fft_extracted.spice",
         "passed": true,
-        "content_hash": "sha256:5865e66660927f1ce4577a7c880cae89546bc6ed889c15b089b05c730ada1d66"
+        "content_hash": "sha256:f9a8de7bb920fe69b0a686f954daa7f62c3676ba9fdea7caf98181083f3c7666"
       },
       {
         "check": "present",
@@ -108,7 +108,7 @@
         "role": "testbench",
         "path": "sim/adc-inl-dnl/testbench/tb_adc_inl_dnl_extracted.spice",
         "passed": true,
-        "content_hash": "sha256:f7c162d7d67b8e07c81d99dd6bd6e0dc37e0185e27ec4d3b225e19c90abd0cbb"
+        "content_hash": "sha256:acbabe92ebf6ac0fef47811ac0e446c49381b5163adf8eeb958d902802c0b2eb"
       },
       {
         "check": "present",
@@ -150,7 +150,7 @@
         "role": "testbench",
         "path": "sim/adc-low-rate-8bit/testbench/tb_adc_low_rate_8bit_extracted.spice",
         "passed": true,
-        "content_hash": "sha256:0f3d6e6b6347438a64a083de92aa06979588f4629f02d8cc408fcf5e1c5ecb78"
+        "content_hash": "sha256:d4062d29e0dd7a4515ea49ae6abf26a29d2417749fae23d131e5ca424812486e"
       },
       {
         "check": "present",
@@ -612,7 +612,7 @@
         "role": "testbench",
         "path": "sim/adc-power/testbench/tb_adc_power_extracted.spice",
         "passed": true,
-        "content_hash": "sha256:2d41e5b1a56572bcd7fe91e13b3215961f50fc75594b30e773d91abcc29d3320"
+        "content_hash": "sha256:e387fa66cf453e01b4d8e80b64ac40c6a7575836521753957b259feb923054a3"
       },
       {
         "check": "present",
@@ -850,7 +850,7 @@
         "role": "testbench",
         "path": "sim/device-switch-ron/testbench/tb_switch_ron_extracted.spice",
         "passed": true,
-        "content_hash": "sha256:98d83044d7e7ee7c3210b10d84428b03328c4cd4911f131d8c8e7417f30cf60c"
+        "content_hash": "sha256:93a4d7ffb46d3bb5bea6b138392790ad9b4c693dc08b356861059ec41dca72b4"
       },
       {
         "check": "present",
@@ -864,7 +864,7 @@
         "role": "testbench",
         "path": "sim/dr0014-sampling/testbench-extracted/tb_dr0014_sampling_extracted.spice",
         "passed": true,
-        "content_hash": "sha256:77a6632433abff6d64801cc80b17833b2fab11e7460b1b2071c0e344428af001"
+        "content_hash": "sha256:0607d96a74590b0ca58083a673cd5d9674379bf1c1cc9b1e085bd8db2768b899"
       },
       {
         "check": "present",

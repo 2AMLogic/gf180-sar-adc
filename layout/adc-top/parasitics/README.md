@@ -1,8 +1,9 @@
 # Post-layout parasitic extraction of the adc-top block
 
 This directory is issue #17's **Scope item 1**: parasitic extraction of the
-DRC/LVS-clean `layout/adc-top/` block (the DR-0014 four-leg bottom-plate
-sampling topology) to a netlist, done reproducibly, with the extraction path
+`layout/adc-top/` block (the DR-0014 four-leg bottom-plate
+sampling topology; its DRC and LVS status is `../drc/`'s and `../lvs/`'s to
+state) to a netlist, done reproducibly, with the extraction path
 recorded so an outside reader can re-run it and reach the same numbers.
 
 It is the parasitic-extraction half of the flow `layout/lvs/` stood up for LVS
@@ -13,6 +14,19 @@ first-order lumped RC the schematic-equivalent LVS extraction deliberately
 omits.
 
 ## Reproduce
+> **⚠️ UPDATE 2026-12-18 (issue #652, the klt 0.10.0 pin).** The current
+> extraction is
+> [`records/20261218-223842-39959be2.md`](records/20261218-223842-39959be2.md),
+> taken on the same GDS as `20261121-133413` under the new pin; its R/C
+> totals differ from that record's for model reasons, accounted net by net
+> in [`records/20261218-223925-39959be2.md`](records/20261218-223925-39959be2.md).
+> The six `gen_extracted_*_tb.py` decks are regenerated from it. **Every
+> extracted-campaign record under `sim/` predates it**: those campaigns ran
+> on decks built from the 0.6.0 extraction, and re-running them on this one
+> is tracked in
+> [#867](https://github.com/2AMLogic/gf180-sar-adc/issues/867). The banner
+> below is the earlier history, kept as written.
+>
 > **⚠️ EXTRACTION CURRENT, CAMPAIGNS STALE AS OF ISSUES #836 AND #885 —
 > read this before citing a post-layout sim number.** Two layout moves have
 > landed since the fleet campaigns last ran, and this directory's

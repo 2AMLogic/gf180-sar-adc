@@ -424,12 +424,22 @@ recipe. The layout/signoff flows pin their own builds (`klt` is on PyPI):
 
 | Flow | Pin | Source of truth |
 |---|---|---|
-| DRC, LVS, parasitic extraction (`layout/`) and IR/EM (`layout/power/`) | `uv tool install klayout-tools==0.6.0` (plus pip `klayout==0.30.10`) | `layout/toolchain.json`, `layout/power/toolchain.json` |
+| DRC, LVS, parasitic extraction (`layout/`) | `pip install klayout-tools==0.10.0 klayout==0.30.13` | `layout/toolchain.json` (`klt_install`, `klayout_package`) |
 | ERC (`layout/erc/`) | `pip install klayout-tools==0.10.0 klayout==0.30.13` | `layout/erc/toolchain.json` |
+| IR/EM (`layout/power/`) | `pip install klayout-tools==0.6.0 klayout==0.30.10` | `layout/power/toolchain.json` |
 | T1 signoff (`signoff/`) | git commit `44cc42323184` (`0.7.1.dev1744+g44cc42323184`) | `signoff/toolchain.json` |
 
+The layout, ERC and power flows pin two different `klt` builds between them
+(layout and ERC share one), so one install cannot serve all of them. The ERC and power runners refuse a `klt`
+whose `klt version --format json` identity is not their pinned build; the
+DRC, LVS and parasitic-extraction runners probe capabilities only, so under
+another build they run and their committed expectations fail instead.
+`klayout` is the KLayout engine each wheel was tested against
+(`klt version --format json` prints it as `klayout_version_expected`).
+
 The nightly workflow (`.github/workflows/nightly-pdk.yml`, job `klt-layout`)
-installs the layout and ERC pins into throwaway venvs and re-runs the layout runners.
+installs the layout, power and ERC pins into three throwaway venvs and
+re-runs each runner under its own.
 
 **Why an exact Yosys pin, and not a floor.** `klt synthesize`'s output is a
 function of the RTL *and* of the exact Yosys/ABC build that maps it. Two

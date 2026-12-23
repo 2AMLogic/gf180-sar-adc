@@ -11,6 +11,15 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 
 ### 2026-12-23
 
+- **PR #1336**: docs(spec): pin the tap-pitch re-route as the shipped sar_ctrl macro
+- **PR #1377**: fix(harness): collect a deferred submission from the directory given
+- **Issue #1304** (closed): sar_ctrl: the f6eeac7 P&R re-route is byte-reproducible but differs from the committed macro — adopt it, or pin the committed trio as the shipped layout (from #754)
+- **Issue #1376** (closed): sim harness: resolve deferred batch files from the --collect directory
+- **PR #1375**: feat(harness): submit a batch PVT grid now and collect its record later
+- **Issue #1373** (closed): sim harness: submit a batch PVT grid and write its record from a later session
+- **PR #1372**: fix: record a deck submission digest that covers file contents
+- **PR #1370**: test(sim): re-qualify comparator offset benches at f6eeac7 on the fleet
+- **Issue #1371** (closed): sim/harness: a deck-transport record's request sha256 is identical across different experiments
 - **PR #1366**: test: complete the low-rate 8-bit ADC runs on the extracted core
 - **PR #1364**: feat(sim): add an 8-bit low-rate testbench and its first schematic results
 - **Issue #1359** (closed): Characterize a low-rate 8-bit condition with no external reference parts

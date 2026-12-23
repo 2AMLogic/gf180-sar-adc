@@ -15,7 +15,9 @@ fixed request document. The **reviewable source** is
 [`design/sar-logic/flow/sar_ctrl/reports/`](../../../design/sar-logic/flow/sar_ctrl/reports/)
 — the files in *this* directory are that run's output, exactly the same
 "generated, not hand-edited" convention the rest of `layout/adc-top/`
-follows for its own `.gds`/`.spice` pairs.
+follows for its own `.gds`/`.spice` pairs. The run in question is the
+`7c1e260f` one; "Which route ships" below names the two earlier routes it
+replaces.
 
 ```
 layout/adc-top/sar_ctrl/
@@ -63,8 +65,10 @@ on this library (every 5 V device carries the `Dualgate` marker); before it
 took klt's built-in pitch, ORFS's 100 µm, and placed 6 `filltie` cells on a
 die where no diffusion may sit more than 15 µm from a tap. The re-route
 places 78, at 71.26 % utilization (from 67.34 %) in the same
-199.985 × 40 µm box, with 0 route and 0 antenna violations. The re-route is
-deterministic: two jobs on two instance types produced the same three hashes.
+199.985 × 40 µm box, with 0 route and 0 antenna violations. The job table in
+[`sim/requalification-596-sar-logic.md`](../../../sim/requalification-596-sar-logic.md)
+(issue #1305 section) reports the same three hashes from two jobs on the heavy
+image; only the kept job's receipt is committed.
 
 On this GDS, `klt drc --deck gf180mcu` (deck `sha256:cf44de63…`, klt 0.9.0)
 is **clean, 0 violations**: `comp.tap_distance.nwell.mv.1` 0 and
@@ -90,6 +94,56 @@ that names `96c8e30a…`, `b2617195…`, `6d32ab0e…`, 1852 devices or 208
 violations describes the superseded 100 µm macro**; where a passage states
 the live claim it has been re-taken, and the history it replaced stays as
 dated prose.
+
+## Which route ships (DR-0055, issue #1304)
+
+**The shipped macro is route C below** — the three files in this directory,
+the `7c1e260f` re-route. It is a **fixed artifact**, fixed by
+[`DR-0055`](../../../spec/decision-records/DR-0055-sar-ctrl-ships-tap-pitch-reroute.md),
+and it is the output of `pnr_sar_ctrl.py`, with the request as committed, in
+the kept #1305 job on the heavy image. The committed bytes came from that job,
+so no independent reproduction is claimed: the second job the record reports
+has no committed receipt.
+
+Three routes of one synthesized netlist (`sha256:69d5e68d…`) and one seed (1)
+exist. Only C is in git.
+
+| | A — `0a0ab20b` (2026-10-15) | B — `4fb91900` (#754, 2026-12-08) | C — `7c1e260f` (#1305, 2026-12-08) |
+|---|---|---|---|
+| P&R record | [`20261015-221946-0a0ab20b`](../../../design/sar-logic/flow/sar_ctrl/records/20261015-221946-0a0ab20b.mcu7t5v0.pnr.md) | [`20261208-195221-4fb91900`](../../../design/sar-logic/flow/sar_ctrl/records/20261208-195221-4fb91900.mcu7t5v0.pnr.md) | [`20261208-210523-7c1e260f`](../../../design/sar-logic/flow/sar_ctrl/records/20261208-210523-7c1e260f.mcu7t5v0.pnr.md) |
+| request | 100 µm tap pitch, 199.210 × 40 µm box | 100 µm tap pitch, 199.985 × 40 µm box | **15 µm tap pitch**, 199.985 × 40 µm box |
+| open_pdks / OpenROAD / klt | `c6d73a3` / `26Q3-1510-g6cb3f2b704` / 0.7.1 | `f6eeac7` / `26Q4-1310-g98c6045c72` / 0.9.0 | the same image as B |
+| `sar_ctrl.def` | `96c8e30acde436cbcbf6f700f057f3eba68983b16acce69611ccc970cd87e53f` | `2bcf9d6ec4c0205fcdc95cad30f82870d204d47a78f0542a9a39befb14691859` | `7887ab644bcac4ebe81d544ca7831f64d0e510ee7e98fb0603bd5d9adb73c772` |
+| `sar_ctrl.gds` | `b261719520ff0c769bd76c0851718ee4269e2ca27834dd263d4b0ebed205081a` | `e225bf81786d0e259c467819de3c070c32c29ce1652146a90c7d69f0a01299e4` | `6463fa6be608980981e6d4a0ca1391106f0022d0bea36a9f0d7e26a59d6bc168` |
+| `sar_ctrl.v` | `6d32ab0ed1cd1ccb4b1d2c953060afbe3e5947bf634398661c2a04423023304b` | `e2fa406da2bf5c3d1e888dc9281bcf75b558717ed5b583eb790c26057f9d2016` | `acea9f2576b55347b5ab9b2941961a2fd5e391f99c6c095979fccbf70bcd63fa` |
+| `klt drc --deck gf180mcu` (klt 0.9.0 deck) | 365 | 391 | **0** |
+| status | **superseded**: in the tree until PR #1308 (`6772bace`) | **never committed, not adopted** | **ships**: the files in this directory |
+
+Hash sources: A and B are `routed_trio_sha256` in the #754 job's
+[`fleet.json`](../../../design/sar-logic/flow/sar_ctrl/reports/rs-20261208T194806Z-4fb91900-s00.fleet.json);
+C is `routed_trio_sha256.regenerated` in the #1305 job's
+[`fleet.json`](../../../design/sar-logic/flow/sar_ctrl/reports/rs-20261208T210336Z-7c1e260f-s00.fleet.json)
+and the table above.
+
+**Why neither A nor B ships.** Both were routed at klt's built-in 100 µm tap
+pitch against DRM DF.13 / DF.14's 15 µm reach, and both fail latch-up on the
+deck that evaluates those rules (#1305). B reproduced across two jobs, but
+adopting it would have re-taken nine records onto a macro with 391 markers.
+The issue #1304 choice — adopt B, or pin A as a fixed artifact — was made
+moot by the #1305 re-route, which is the route that ships. The full
+comparison of the three routes is in `DR-0055`.
+
+What this means for the rest of this page: every hash, count and claim below
+that names `96c8e30a…`, `b2617195…` or `6d32ab0e…` describes route A, and
+each such record was superseded on C by PR #1308. B was never the shipped
+signoff reference.
+
+`pnr_sar_ctrl.py` writes `sar_ctrl.{def,gds,v}` in place. A run that does
+not re-mint the same bytes replaces the shipped files, and
+`git checkout -- layout/adc-top/sar_ctrl/sar_ctrl.def
+layout/adc-top/sar_ctrl/sar_ctrl.gds layout/adc-top/sar_ctrl/sar_ctrl.v`
+restores them (the README is left alone). Nothing in the driver refuses the
+overwrite.
 
 ## What is and is not claimed
 

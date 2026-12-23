@@ -68,6 +68,14 @@ Fidelity rules (the record must not get weaker)
 * **No local fallback.** :func:`resolve_backend` sends any multi-point grid to
   ``klt sim`` when ``KLT_SIM_BACKEND`` names an off-host backend. A failed
   submit is an error, never a quiet retry on this host's cores.
+* **A grid that outlasts one session is still one record.** ``--submit-only``
+  launches the per-supply requests (:func:`submit_only`) and exits; a later
+  ``--collect`` attaches to the jobs (:func:`collect_set`) and builds the
+  record from what the submitting session laid down (:class:`Submission`) --
+  its record id, git state, start time and flags, and the netlist and manifest
+  digests it exported, which the collection refuses on mismatch. Only a
+  finished grid is recorded: a job still running waits, a unit whose result
+  was never observed is lost, and either writes no record (issue #1373).
 * **The klt client stamps the PDK the harness selected.** klt compares the
   worker's PDK stamp with a client stamp it takes from
   ``$PDK_ROOT/<variant>/SOURCES`` (batch refuses a host path in
@@ -91,7 +99,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 from decimal import Decimal
 from pathlib import Path
 
@@ -992,24 +1000,35 @@ def klt_pdk_root(variant_dir: Path, variant: str):
                 private.rmdir()
 
 
-def _run_klt_sim(
-    request_path: Path, outdir: Path, requested_backend: str, klt_cmd: str,
-    pdk_root: Path | None = None,
-) -> tuple[subprocess.CompletedProcess[str], object]:
-    """One ``klt sim`` on a single request, refusing an implicit backend: the
-    process and its stdout's JSON payload, or ``None`` when it is not JSON.
-    The child's environment is :func:`klt_child_env` of ``pdk_root``."""
+def _klt_sim_argv(
+    request_path: Path, outdir: Path | None, requested_backend: str, klt_cmd: str,
+    *, capacity_wait: bool = True, extra: list[str] | tuple[str, ...] = (),
+) -> list[str]:
+    """The argv of one ``klt sim`` on a single request, refusing an implicit backend.
+
+    ``capacity_wait`` adds the blocking submit's ``--wait-for-capacity`` (the
+    capacity wait applies to ``--submit-only`` too, but ``--attach`` and
+    ``--job-status`` refuse it); ``extra`` is appended after the backend.
+    """
     if requested_backend not in OFFHOST_BACKENDS:
         raise BatchError(
             f"refusing to call `klt sim` without an explicit off-host backend "
             f"(got {requested_backend!r}); an implicit backend could run the grid here"
         )
-    cmd = [
+    return [
         *klt_available(klt_cmd), "sim", str(request_path),
-        "--outdir", str(outdir), "--format", "json",
-        "--wait-for-capacity", str(CAPACITY_WAIT_S),
+        *(["--outdir", str(outdir)] if outdir is not None else []),
+        "--format", "json",
+        *(["--wait-for-capacity", str(CAPACITY_WAIT_S)] if capacity_wait else []),
         *klt_backend_flag(requested_backend),
+        *extra,
     ]
+
+
+def _run_klt_cmd(cmd: list[str], pdk_root: Path | None = None):
+    """Run one ``klt sim`` argv: the process and its stdout's JSON payload, or
+    ``None`` when it is not JSON. The child's environment is
+    :func:`klt_child_env` of ``pdk_root``."""
     proc = subprocess.run(
         cmd, capture_output=True, text=True, check=False, env=klt_child_env(pdk_root)
     )
@@ -1018,6 +1037,22 @@ def _run_klt_sim(
     except json.JSONDecodeError:
         payload = None
     return proc, payload
+
+
+def _klt_said(proc) -> str:
+    """klt's own words for a run that produced no usable document."""
+    return (proc.stderr or proc.stdout or "").strip()[-4000:]
+
+
+def _run_klt_sim(
+    request_path: Path, outdir: Path, requested_backend: str, klt_cmd: str,
+    pdk_root: Path | None = None,
+) -> tuple[subprocess.CompletedProcess[str], object]:
+    """One blocking ``klt sim`` on a single request: the process and its
+    stdout's JSON payload, or ``None`` when it is not JSON."""
+    return _run_klt_cmd(
+        _klt_sim_argv(request_path, outdir, requested_backend, klt_cmd), pdk_root
+    )
 
 
 def submit(
@@ -1160,6 +1195,522 @@ def _outcome_from_entry(member: SupplyRequest, path: Path, entry: dict) -> Suppl
             error=(f"{code}: {message}" if code else str(message)),
         )
     return SupplyOutcome(member.supply_v, path.name, report=report)
+
+
+# --------------------------------------------------------------------------
+# Submit now, collect later (issue #1373)
+# --------------------------------------------------------------------------
+
+#: The document a ``--submit-only`` run writes at the root of its work
+#: directory and a later ``--collect`` run reads back.
+SUBMISSION_NAME = "submission.json"
+SUBMISSION_SCHEMA = 1
+#: ``Submission.state``: members are being launched; every member launched;
+#: a launch failed after earlier members may already be running.
+SUBMISSION_SUBMITTING = "submitting"
+SUBMISSION_SUBMITTED = "submitted"
+SUBMISSION_FAILED = "failed"
+
+#: ``--job-status`` states klt marks ``terminal: true``. A collection attaches
+#: to those alone; any other state (``pending``, ``running``, ``interrupted``,
+#: which the fleet may still finish or re-launch) waits, never records.
+TERMINAL_JOB_STATES = frozenset({"done", "failed", "timeout", "cancelled"})
+
+#: Per-unit diagnostic codes through which ``klt sim`` says a unit's result was
+#: never observed from the job it was submitted in: the job is still unfinished
+#: on the fleet (``batch_poll_timeout``, ``batch_job_interrupted``,
+#: ``batch_shard_unfinished``), was killed at the whole-job ceiling, failed
+#: outside ``klt sim``'s own verdict exits, was cancelled, or never launched
+#: (``lost_shard``, ``batch_launch_credentials``). A unit ``timeout`` is not
+#: among them: that is a verdict on a unit that ran to its budget.
+UNFINISHED_UNIT_CODES = frozenset({
+    "batch_poll_timeout", "batch_job_interrupted", "batch_shard_unfinished",
+    "batch_job_timeout", "batch_job_failed", "batch_job_cancelled",
+    "lost_shard", "batch_launch_credentials",
+})
+
+
+def receipt_jobs(receipt: dict) -> list[str]:
+    """Every job id a ``--submit-only`` receipt names: one, or one per shard."""
+    shards = receipt.get("shards") if receipt.get("sharded") else None
+    entries = shards if isinstance(shards, list) else [receipt]
+    return [str(e["job_id"]) for e in entries if isinstance(e, dict) and e.get("job_id")]
+
+
+def receipt_complete(receipt) -> bool:
+    """Is this a ``--submit-only`` receipt that names every job it launched?"""
+    if not isinstance(receipt, dict) or receipt.get("status") != "submitted":
+        return False
+    if not receipt.get("sharded"):
+        return len(receipt_jobs(receipt)) == 1
+    shards = receipt.get("shards")
+    return (
+        isinstance(shards, list) and bool(shards)
+        and len(receipt_jobs(receipt)) == len(shards)
+        and bool(receipt.get("manifest_path"))
+    )
+
+
+def describe_receipt(receipt: dict) -> str:
+    """One line for a receipt: its job, or its shard jobs and their count."""
+    jobs = receipt_jobs(receipt)
+    units = receipt.get("unit_count")
+    tail = f" ({units} units)" if units is not None else ""
+    if len(jobs) == 1:
+        return f"job {jobs[0]}{tail}"
+    return f"{len(jobs)} shard jobs {', '.join(jobs)}{tail}"
+
+
+def job_finished(state: dict) -> bool:
+    """Did ``--job-status`` report the job as terminal? ``terminal`` is
+    authoritative; a klt that omits it is read by the known terminal states
+    alone, so an unrecognised one waits rather than attaches."""
+    terminal = state.get("terminal")
+    if terminal is not None:
+        return bool(terminal)
+    return state.get("state") in TERMINAL_JOB_STATES
+
+
+def unfinished_units(report: dict) -> list[str]:
+    """The corner ids in ``report`` whose result was never observed
+    (:data:`UNFINISHED_UNIT_CODES`), in report order."""
+    lost = []
+    for corner in report.get("corners") or []:
+        if not isinstance(corner, dict):
+            continue
+        codes = {
+            diag.get("code") for diag in corner.get("diagnostics") or [] if isinstance(diag, dict)
+        }
+        if codes & UNFINISHED_UNIT_CODES:
+            lost.append(str(
+                corner.get("corner_id") or f"{corner.get('process')}/{corner.get('temperature_c')}C"
+            ))
+    return lost
+
+
+@dataclass(frozen=True)
+class MemberSubmission:
+    """One member of a submitted set: its file digests, and klt's receipt."""
+
+    supply_v: float
+    stem: str
+    body_sha256: str
+    request_sha256: str
+    #: ``klt sim --submit-only``'s receipt -- a ``job_id``, or ``shards[]`` and
+    #: a ``manifest_path`` when the request was split -- or ``None`` until the
+    #: member launched.
+    receipt: dict | None = None
+
+    @classmethod
+    def of(cls, member: SupplyRequest) -> MemberSubmission:
+        return cls(member.supply_v, member.stem, _sha256(member.body),
+                   _sha256(request_text(member.request)))
+
+    @property
+    def body_name(self) -> str:
+        return f"{self.stem}.spice"
+
+    @property
+    def request_name(self) -> str:
+        return f"{self.stem}.json"
+
+    @property
+    def outdir_name(self) -> str:
+        """The member's own ``-o``, relative to the submission's ``klt/`` tree.
+
+        It is the directory ``klt sim --batch-set`` gives a member, so klt's
+        receipt and shard map -- which ``--attach`` reads from ``-o`` -- are
+        where the submit left them.
+        """
+        return f"out/{self.stem}"
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, data) -> MemberSubmission:
+        return cls(
+            supply_v=float(data["supply_v"]), stem=str(data["stem"]),
+            body_sha256=str(data["body_sha256"]), request_sha256=str(data["request_sha256"]),
+            receipt=data.get("receipt"),
+        )
+
+
+@dataclass
+class Submission:
+    """What a ``--submit-only`` run laid down for a later ``--collect``.
+
+    ``sim/.work/`` is git-ignored scratch that outlives the step that wrote
+    it, and that is the point: a grid longer than an agent step is submitted
+    by one process that exits and collected into an ordinary record by a
+    later one (issue #1373). The collecting session builds the record from
+    what the submitting one knew -- the record id it reserved, the git state
+    and start time it ran under, the flags that shape the record, the netlist
+    and manifest it exported, and each member's receipt -- never from its own.
+    Receipts are recorded as each arrives so a submit that fails after earlier
+    members launched leaves their job ids on disk.
+    """
+
+    experiment: str
+    testbench_path: str
+    record_id: str
+    started_utc: str
+    git: dict
+    args: dict
+    netlist_path: str
+    netlist_sha256: str
+    manifest_sha256: str
+    pdk_variant: str
+    pdk_version: str
+    requested_backend: str
+    members: list[MemberSubmission]
+    state: str = SUBMISSION_SUBMITTING
+    error: str | None = None
+    submit_wall_s: float = 0.0
+
+    def record_receipt(self, stem: str, receipt: dict) -> None:
+        """Note a member's receipt; the caller writes the document right after."""
+        self.members = [
+            replace(m, receipt=receipt) if m.stem == stem else m for m in self.members
+        ]
+
+    def fail(self, error: str, wall_s: float) -> None:
+        self.state, self.error, self.submit_wall_s = SUBMISSION_FAILED, error, wall_s
+
+    def finish(self, wall_s: float) -> None:
+        self.state, self.error, self.submit_wall_s = SUBMISSION_SUBMITTED, None, wall_s
+
+    def receipts(self) -> list[dict | None]:
+        return [m.receipt for m in self.members]
+
+    def launched_jobs(self) -> list[str]:
+        """Every fleet job id this submission launched, member by member."""
+        return [job for receipt in self.receipts() if receipt for job in receipt_jobs(receipt)]
+
+    def to_dict(self) -> dict:
+        return {
+            "schema": SUBMISSION_SCHEMA,
+            "kind": "klt-sim-submit-only",
+            "experiment": self.experiment,
+            "testbench_path": self.testbench_path,
+            "record_id": self.record_id,
+            "started_utc": self.started_utc,
+            "git": self.git,
+            "args": self.args,
+            "netlist_path": self.netlist_path,
+            "netlist_sha256": self.netlist_sha256,
+            "manifest_sha256": self.manifest_sha256,
+            "pdk_variant": self.pdk_variant,
+            "pdk_version": self.pdk_version,
+            "requested_backend": self.requested_backend,
+            "members": [m.to_dict() for m in self.members],
+            "state": self.state,
+            "error": self.error,
+            "submit_wall_s": self.submit_wall_s,
+        }
+
+    @classmethod
+    def from_dict(cls, data) -> Submission:
+        if not isinstance(data, dict) or data.get("schema") != SUBMISSION_SCHEMA \
+                or data.get("kind") != "klt-sim-submit-only":
+            raise BatchError(
+                f"not a harness submission document (schema {data.get('schema')!r}, "
+                f"kind {data.get('kind')!r}); a --submit-only run writes schema "
+                f"{SUBMISSION_SCHEMA}, kind 'klt-sim-submit-only'"
+            )
+        members = data.get("members")
+        required = ("experiment", "testbench_path", "record_id", "started_utc", "git", "args",
+                    "netlist_path", "netlist_sha256", "manifest_sha256", "pdk_variant",
+                    "pdk_version", "requested_backend", "state")
+        missing = [key for key in required if not data.get(key)]
+        if missing or not isinstance(members, list) or not members:
+            raise BatchError(
+                "the submission document is incomplete (missing: "
+                + ", ".join(missing + (["members"] if not members else [])) + ")"
+            )
+        return cls(
+            experiment=str(data["experiment"]), testbench_path=str(data["testbench_path"]),
+            record_id=str(data["record_id"]), started_utc=str(data["started_utc"]),
+            git=dict(data["git"]), args=dict(data["args"]),
+            netlist_path=str(data["netlist_path"]), netlist_sha256=str(data["netlist_sha256"]),
+            manifest_sha256=str(data["manifest_sha256"]),
+            pdk_variant=str(data["pdk_variant"]), pdk_version=str(data["pdk_version"]),
+            requested_backend=str(data["requested_backend"]),
+            members=[MemberSubmission.from_dict(m) for m in members],
+            state=str(data["state"]), error=data.get("error"),
+            submit_wall_s=float(data.get("submit_wall_s") or 0.0),
+        )
+
+
+def write_submission(submission: Submission, path: Path) -> None:
+    """Write the submission by rename, so a submit killed mid-write leaves the
+    previous whole document -- and every receipt it had recorded -- in place."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(submission.to_dict(), indent=2, sort_keys=True) + "\n")
+    os.replace(tmp, path)
+
+
+def load_submission(directory: Path) -> Submission:
+    """The submission a ``--submit-only`` run left in ``directory``."""
+    path = directory / SUBMISSION_NAME
+    try:
+        data = json.loads(path.read_text())
+    except (OSError, ValueError) as exc:
+        raise BatchError(
+            f"{path} is not a readable submission ({exc}); a --submit-only run writes one"
+        ) from exc
+    try:
+        return Submission.from_dict(data)
+    except (KeyError, TypeError, ValueError) as exc:
+        raise BatchError(f"{path} is not a usable submission: {exc!r}") from exc
+
+
+def _read_bound(path: Path, digest: str, what: str) -> str:
+    """The file's text, or :class:`BatchError` naming it when it is gone or
+    no longer hashes to what was submitted."""
+    try:
+        text = path.read_text()
+    except OSError as exc:
+        raise BatchError(
+            f"{what} {path} is gone ({exc.strerror}); the submitted grid cannot be collected"
+        ) from exc
+    found = _sha256(text)
+    if found != digest:
+        raise BatchError(
+            f"{what} {path} changed since the grid was submitted (sha256 {found}, "
+            f"submitted {digest}); refusing to collect a grid other than the one submitted"
+        )
+    return text
+
+
+def check_submission_inputs(submission: Submission, tb: Testbench) -> None:
+    """Refuse unless the netlist and the manifest are byte-for-byte what was submitted.
+
+    The request was exported from these two files; a record collected over an
+    edited one would describe a testbench that never ran.
+    """
+    if tb.netlist_sha256 != submission.netlist_sha256:
+        raise BatchError(
+            f"{tb.netlist} changed since the grid was submitted (sha256 {tb.netlist_sha256}, "
+            f"submitted {submission.netlist_sha256}); refusing to collect a grid other than "
+            "the one submitted"
+        )
+    if tb.manifest_sha256 != submission.manifest_sha256:
+        manifest = tb.directory / MANIFEST_NAME
+        raise BatchError(
+            f"{manifest} changed since the grid was submitted (sha256 {tb.manifest_sha256}, "
+            f"submitted {submission.manifest_sha256}); refusing to collect a grid other than "
+            "the one submitted"
+        )
+
+
+def check_submission_pdk(submission: Submission, pdk: Pdk) -> None:
+    """Refuse unless this checkout resolves the PDK revision the grid was
+    submitted from: the record names that install, pin-checked at the submit."""
+    if (pdk.variant, pdk.version) != (submission.pdk_variant, submission.pdk_version):
+        raise BatchError(
+            f"this checkout resolves {pdk.variant} @ {pdk.version}, not the "
+            f"{submission.pdk_variant} @ {submission.pdk_version} the grid was submitted "
+            "from; refusing to record the grid under another PDK"
+        )
+
+
+def load_submitted_set(submission: Submission, request_dir: Path) -> list[SupplyRequest]:
+    """The submitted members' files, read back and checked against their digests.
+
+    These are the bytes ``--attach`` hands klt (which checks them against its
+    own receipt in turn), so a file that no longer hashes to what was submitted
+    is refused here, by name, before any job is read.
+    """
+    members = []
+    for entry in submission.members:
+        body = _read_bound(request_dir / entry.body_name, entry.body_sha256, "generated body")
+        request_text_ = _read_bound(
+            request_dir / entry.request_name, entry.request_sha256, "request"
+        )
+        members.append(SupplyRequest(
+            supply_v=entry.supply_v, stem=entry.stem, body=body, request=json.loads(request_text_),
+        ))
+    return members
+
+
+def submit_member(
+    request_path: Path, outdir: Path, requested_backend: str, klt_cmd: str = KLT,
+    pdk_root: Path | None = None,
+) -> dict:
+    """``klt sim --submit-only`` on one member; return klt's receipt.
+
+    The blocking submit's pre-submit gates run (the capacity wait included),
+    then the job is launched and klt returns -- no polling, no collection.
+    A receipt that does not name the job(s) it launched is refused: nothing
+    is simulated locally, ever.
+    """
+    proc, receipt = _run_klt_cmd(
+        _klt_sim_argv(request_path, outdir, requested_backend, klt_cmd, extra=["--submit-only"]),
+        pdk_root,
+    )
+    if not receipt_complete(receipt):
+        raise BatchError(
+            f"`klt sim --submit-only` did not launch {request_path.name} completely -- no "
+            f"receipt naming every job (exit {proc.returncode}); nothing was simulated "
+            f"locally. klt said:\n{_klt_said(proc)}"
+        )
+    return receipt
+
+
+def submit_only(
+    members: list[SupplyRequest],
+    request_dir: Path,
+    outdir: Path,
+    requested_backend: str,
+    klt_cmd: str = KLT,
+    pdk_root: Path | None = None,
+    on_receipt=None,
+) -> list[dict]:
+    """Launch every member with ``klt sim --submit-only``; return the receipts in order.
+
+    ``--submit-only`` is refused with ``--batch-set``, so each member is its
+    own invocation. Each gets its own ``-o`` (a directory holds one shard
+    map, and ``--attach`` reads the receipt from it). ``on_receipt(member,
+    receipt)`` runs as each receipt arrives, before the next member is
+    launched, so a submit that fails part-way leaves the job ids of what did
+    launch on disk. A failure raises :class:`BatchError` after the earlier
+    receipts were handed over.
+    """
+    receipts = []
+    for member in members:
+        receipt = submit_member(
+            request_dir / member.request_name, outdir / member.stem,
+            requested_backend, klt_cmd, pdk_root,
+        )
+        receipts.append(receipt)
+        if on_receipt is not None:
+            on_receipt(member, receipt)
+    return receipts
+
+
+def job_states(
+    request_path: Path, receipt: dict, requested_backend: str, klt_cmd: str = KLT,
+    pdk_root: Path | None = None,
+) -> list[dict]:
+    """``--job-status`` of every job the receipt names, in shard order: one
+    status.json read each, submitting and launching nothing."""
+    states = []
+    for job_id in receipt_jobs(receipt):
+        cmd = [
+            *klt_available(klt_cmd), "sim", str(request_path),
+            "--job-status", job_id, "--format", "json",
+            *klt_backend_flag(requested_backend),
+        ]
+        proc, state = _run_klt_cmd(cmd, pdk_root)
+        if not isinstance(state, dict) or not state.get("state"):
+            raise BatchError(
+                f"`klt sim --job-status {job_id}` read no state for {request_path.name} "
+                f"(exit {proc.returncode}): the job is lost or unknown to the fleet. "
+                f"Nothing was recorded. klt said:\n{_klt_said(proc)}"
+            )
+        states.append(state)
+    return states
+
+
+def attach_target(receipt: dict, outdir: Path) -> str:
+    """What ``--attach`` takes for this receipt: its job id, or its shard map.
+
+    The map is the one klt wrote under this member's ``-o`` (the fixed name
+    ``batch-shards.json``), so a submission collected from the directory it
+    was given -- moved or copied out of the work dir the submit used -- reads
+    its own. The path the receipt recorded is the fallback for an ``-o`` tree
+    that lost it (issue #1376).
+    """
+    if not receipt.get("sharded"):
+        return receipt_jobs(receipt)[0]
+    recorded = Path(str(receipt.get("manifest_path")))
+    local = outdir / recorded.name
+    if local.is_file():
+        return str(local)
+    if recorded.is_file():
+        return str(recorded)
+    raise BatchError(
+        f"the shard map of this submission ({recorded}) is gone, and {local} has none; "
+        "the split request cannot be collected"
+    )
+
+
+def attach(
+    request_path: Path, outdir: Path, receipt: dict, requested_backend: str,
+    klt_cmd: str = KLT, pdk_root: Path | None = None,
+) -> dict:
+    """``klt sim --attach`` one submitted member; return its corner report.
+
+    Attaches to what was launched and never re-launches: no capacity wait
+    (``--attach`` refuses it), the same request, backend and ``-o`` as the
+    submit. A run that yields no corner report, or a report in which any
+    unit's result was never observed (:data:`UNFINISHED_UNIT_CODES`), raises
+    :class:`BatchError`: that unit is lost, and a partial grid is not recorded.
+    """
+    target = attach_target(receipt, outdir)
+    proc, report = _run_klt_cmd(
+        _klt_sim_argv(request_path, outdir, requested_backend, klt_cmd,
+                      capacity_wait=False, extra=["--attach", target]),
+        pdk_root,
+    )
+    if not isinstance(report, dict) or "corners" not in report:
+        raise BatchError(
+            f"`klt sim --attach {target}` returned no corner report for {request_path.name} "
+            f"(exit {proc.returncode}); nothing was recorded, and no point was run on this "
+            f"host. klt said:\n{_klt_said(proc)}"
+        )
+    lost = unfinished_units(report)
+    if lost:
+        raise BatchError(
+            f"{request_path.name}: {len(lost)} of its units never reported a result "
+            f"({', '.join(lost[:6])}{', ...' if len(lost) > 6 else ''}): the fleet job was "
+            "reclaimed, killed or never launched. Nothing was recorded; submit the grid again."
+        )
+    return report
+
+
+def collect_set(
+    members: list[SupplyRequest],
+    receipts: list[dict | None],
+    request_dir: Path,
+    outdir: Path,
+    requested_backend: str,
+    klt_cmd: str = KLT,
+    pdk_root: Path | None = None,
+) -> list[SupplyOutcome]:
+    """Collect a submitted set: one :class:`SupplyOutcome` per member, in order.
+
+    Every job is read with ``--job-status`` before any report is downloaded,
+    so a member still running on the fleet refuses the whole collection
+    without blocking -- collect again later. A job that is gone is lost. Then
+    each member is attached (:func:`attach`), which refuses a unit whose
+    result was never observed. Either refusal writes no record; nothing here
+    re-launches anything.
+    """
+    if len(receipts) != len(members) or not all(receipt_complete(r) for r in receipts):
+        raise BatchError("the submission does not hold a complete receipt for every member")
+    waiting = []
+    for member, receipt in zip(members, receipts, strict=True):
+        request_path = request_dir / member.request_name
+        states = job_states(request_path, receipt, requested_backend, klt_cmd, pdk_root)
+        for job_id, state in zip(receipt_jobs(receipt), states, strict=True):
+            if not job_finished(state):
+                waiting.append(f"{member.request_name}: {job_id} {state.get('state')}")
+    if waiting:
+        raise BatchError(
+            "the fleet has not finished this grid (" + "; ".join(waiting) + "); collect again "
+            "later. Nothing was attached or recorded."
+        )
+    return [
+        SupplyOutcome(
+            member.supply_v, member.request_name,
+            report=attach(request_dir / member.request_name, outdir / member.stem, receipt,
+                          requested_backend, klt_cmd, pdk_root),
+        )
+        for member, receipt in zip(members, receipts, strict=True)
+    ]
 
 
 # --------------------------------------------------------------------------
@@ -1495,6 +2046,7 @@ def execution_summary(
     members: list[SupplyRequest],
     requested_backend: str,
     identity=None,
+    deferred: dict | None = None,
 ) -> dict:
     """What actually ran the points -- the ``environment.execution`` record block.
 
@@ -1506,6 +2058,10 @@ def execution_summary(
     came back without one, and never one whose points are not in the record,
     issue #760); ``remote`` is kept for single-job readers. The per-request
     entries below still report what each member itself said, scored or not.
+
+    ``deferred`` marks a grid submitted in an earlier session
+    (``{"submitted_utc", "collected_utc"}``, issue #1373): the ``submission``
+    line then names both times instead of the blocking submit's invocation.
     """
     reports = _reports(outcomes)
     first = _identity_report(reports, identity)
@@ -1527,12 +2083,19 @@ def execution_summary(
             "remote": renv.get("remote"),
             "error": outcome.error,
         })
+    if deferred:
+        submission = (
+            f"klt sim --submit-only at {deferred.get('submitted_utc')}, one request per "
+            f"{SUPPLY_PARAM} value; collected with --attach at {deferred.get('collected_utc')}"
+        )
+    else:
+        submission = (
+            "klt sim --batch-set" if requested_backend == "batch" else "klt sim per request"
+        ) + f", one request per {SUPPLY_PARAM} value"
     return {
         "backend": _remote_provider(remote) or requested_backend or "klt-default",
         "requested_backend": requested_backend or "(KLT_SIM_BACKEND)",
-        "submission": (
-            "klt sim --batch-set" if requested_backend == "batch" else "klt sim per request"
-        ) + f", one request per {SUPPLY_PARAM} value",
+        "submission": submission,
         "klt_status": _set_status(outcomes),
         "klt_version": prov.get("klt_version"),
         "engine": env.get("engine"),

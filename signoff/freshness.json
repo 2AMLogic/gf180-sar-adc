@@ -64,10 +64,42 @@
   ],
   "citations": {
     "3.analog": {
-      "file": "layout/drc/reports/20261121-133250-c352caca/adc_block.drc.json",
+      "report_citation_note": [
+        "THE ROW GRADES `unmet` SINCE ISSUE #652, and `klt signoff` renders NO",
+        "`citation` object for an `unmet` DRC row -- the grader records what it",
+        "read only on the `met` path -- so `--check`'s row-vs-manifest comparison",
+        "cannot reach this citation. What still covers it: `envelope_asserts`",
+        "below reads the cited report's own `status`, `rule_counts` and",
+        "`violation_count` straight from the committed file, `artifacts` pins the",
+        "GDS it was run on, and `expected_rows` pins `T1#3.analog` at",
+        "`unmet`/`check_failed` -- so the report cannot stop saying what it said,",
+        "the GDS cannot move, and the row cannot flip back to `met`, without CI",
+        "failing."
+      ],
+      "file": "layout/drc/reports/20261218-223744-39959be2/adc_block.drc.json",
       "manifest_pins": "sha256:b70635c8b3a7ced119222048716f297c289857d8435559f9bee5148d5c5fbf79",
       "manifest_pin_note": null,
       "note": [
+        "ISSUE #652 (2026-12-18) RE-POINTED THIS CITATION AND THE ROW MOVED:",
+        "`met` -> `unmet` / `check_failed`. The citation is now the klt 0.10.0 DRC",
+        "run on the same layout/adc-top/adc_block.gds",
+        "(layout/drc/reports/20261218-223744-39959be2). That deck carries the SB",
+        "section, which the 0.6.0 deck the previous citation was minted under did",
+        "not, and adc_block reports 28 `poly2.enclosing.sab.1` markers (DRM SB.10):",
+        "`draw_poly_resistor` draws each comparator load resistor's SAB marker",
+        "coincident with its Poly2 body, so the extension beyond SAB is 0 nm",
+        "against 220 nm. Every marker comes from COMPARATOR. This is the open",
+        "finding issue #838 owns -- its 220 nm Poly2 halo was ruled to wait for",
+        "this very release -- and the row stays `unmet` until that geometry lands",
+        "and DRC is re-run. No other rule fires: `adc_top` and the five leaf cells",
+        "are clean under the same deck, and `sab.space.1` (SB.2) reads 0 on the",
+        "550 nm column gap issue #890 drew. The deck's own coverage on this",
+        "stream (the report's `coverage` block): 80 rules checked, 47",
+        "inapplicable, 210 DRM rules it does not model, four documented",
+        "tap-distance approximations, and one drawn layer with no rule (34/10,",
+        "the Metal1 text labels). The paragraphs below are the earlier history;",
+        "their coverage figures are the 0.6.0 deck's.",
+        "",
         "T1 item 3 (DRC clean), ANALOG partition. Item 3 is kind-independent",
         "in the checklist, so a bare `3` key would render this one citation in",
         "both partitions' rows -- see the manifest's own _comment on why each",
@@ -86,11 +118,15 @@
         "discharges the claimant-enforced disclosure the item requires."
       ],
       "envelope_asserts": {
-        "status": "clean",
-        "file": "layout/adc-top/adc_block.gds",
+        "status": "violations",
+        "file.path": "layout/adc-top/adc_block.gds",
         "deck": "gf180mcu",
+        "rule_counts": {
+          "poly2.enclosing.sab.1": 28
+        },
+        "violation_count": 28,
         "provenance.input.content_hash": "sha256:b70635c8b3a7ced119222048716f297c289857d8435559f9bee5148d5c5fbf79",
-        "provenance.deck.content_hash": "sha256:95c2eb9148b29ded02182aeca4222287ff57f813691d5e2f9f8d7a675f6cb637"
+        "provenance.deck.content_hash": "sha256:09232d1d451d53937b8796d243788049c5f3b124531b0d089f9e37b1fe1c5ea9"
       },
       "artifacts": {
         "layout/adc-top/adc_block.gds": "sha256:b70635c8b3a7ced119222048716f297c289857d8435559f9bee5148d5c5fbf79"
@@ -123,10 +159,25 @@
       }
     },
     "4.analog": {
-      "file": "layout/lvs/reports/20261127-223321-a7958c95/adc_block.lvs.json",
-      "manifest_pins": "sha256:1ce6b978e06b6ec7d13b64a3ee2ecfd9f5e09f66b05f326fa3a8a82d522e69d5",
+      "file": "layout/lvs/reports/20261218-223801-39959be2/adc_block.lvs.json",
+      "manifest_pins": "sha256:de5fea11f39731df829020d6179c9b7bd5b5322bdb12698d1f4b18ae964ed8a4",
       "manifest_pin_note": null,
       "note": [
+        "ISSUE #652 (2026-12-18) RE-POINTED THIS CITATION TO THE klt 0.10.0 LVS",
+        "RUN (layout/lvs/reports/20261218-223801-39959be2) on the same GDS and the",
+        "same reference; the row stays `met`. Two things in the report moved and",
+        "are pinned below. `mismatch_count` is 2, not 0: since klayout-tools#2461",
+        "`klt lvs` emits one WARNING-severity `device.geometry_not_compared` entry",
+        "per non-MOS device class, and `category_counts` shows those two are the",
+        "whole count (`error_count` 0) -- the MiM capacitors' A/P and the poly",
+        "resistors' A/L/P/W were never compared by KLayout's comparer, in any",
+        "release; only the disclosure is new. And `environment.layout_sha256`",
+        "moved because the hashed layout netlist, layout/adc-top/adc_block.spice,",
+        "was re-extracted: `klt extract` now writes the two poly resistors as",
+        "three-terminal `X` cards, and the request adc_block.lvs.json names",
+        "`layout.deck` so `klt lvs` recovers them as `ppolyf_u_1k` devices. The",
+        "layout change is nil: every device, net and pin count is unchanged.",
+        "",
         "T1 item 4 (LVS clean), ANALOG partition: the drawn analog block's",
         "extraction compared against its flat SPICE reference. `status: match`,",
         "klayout engine, mismatch_count 0.",
@@ -175,14 +226,18 @@
         "status": "match",
         "engine": "klayout",
         "top": "ADC_BLOCK",
-        "mismatch_count": 0,
-        "environment.layout_sha256": "1ce6b978e06b6ec7d13b64a3ee2ecfd9f5e09f66b05f326fa3a8a82d522e69d5",
+        "mismatch_count": 2,
+        "environment.layout_sha256": "de5fea11f39731df829020d6179c9b7bd5b5322bdb12698d1f4b18ae964ed8a4",
         "environment.reference_sha256": "004f38dcb8b007efc98118505fbf213b4b3d710d3589a144ad897d7c5ac0b91c",
-        "provenance.input.content_hash": "sha256:1ce6b978e06b6ec7d13b64a3ee2ecfd9f5e09f66b05f326fa3a8a82d522e69d5",
-        "provenance.input.role": "netlist"
+        "provenance.input.content_hash": "sha256:de5fea11f39731df829020d6179c9b7bd5b5322bdb12698d1f4b18ae964ed8a4",
+        "provenance.input.role": "netlist",
+        "error_count": 0,
+        "category_counts": {
+          "device.geometry_not_compared": 2
+        }
       },
       "artifacts": {
-        "layout/adc-top/adc_block.spice": "sha256:1ce6b978e06b6ec7d13b64a3ee2ecfd9f5e09f66b05f326fa3a8a82d522e69d5",
+        "layout/adc-top/adc_block.spice": "sha256:de5fea11f39731df829020d6179c9b7bd5b5322bdb12698d1f4b18ae964ed8a4",
         "layout/adc-top/adc_block.ref.spice": "sha256:004f38dcb8b007efc98118505fbf213b4b3d710d3589a144ad897d7c5ac0b91c"
       }
     },
@@ -378,7 +433,8 @@
             "20261213-230903-da1f9790, which stands as minted, append-only).",
             "All 25 wells pass the checked n-well tie rule and all six asserted",
             "substrate regions pass the checked substrate rule; the wrong-rail",
-            "controls report 25 and 6 missing ties.",
+            "controls report 25 and 6 missing ties. Issue #652 only re-pointed",
+            "the LVS part of this item.",
             "The earlier `klt erc` run against `ADC_BLOCK` was re-minted at issue",
             "#378 against the Metal2-strapped geometry (record",
             "20260923-084733-5f13cf9; the prior 20260923-071448-e84ad26,",
@@ -421,17 +477,18 @@
         },
         {
           "role": "lvs",
-          "file": "layout/lvs/reports/20261127-223321-a7958c95/adc_block.lvs.json",
-          "manifest_pins": "sha256:1ce6b978e06b6ec7d13b64a3ee2ecfd9f5e09f66b05f326fa3a8a82d522e69d5",
-          "manifest_pin_note": [
-            "SAME REPORT, SAME REASON 4.analog's `manifest_pins` is null -- see",
-            "that citation's own `manifest_pin_note` for the full explanation",
-            "(the 0.2.0-era report predates `provenance.input`,",
-            "klayout-tools#1969). Pinned independently here via",
-            "`environment.layout_sha256`/`environment.reference_sha256` below,",
-            "exactly as 4.analog is."
-          ],
+          "file": "layout/lvs/reports/20261218-223801-39959be2/adc_block.lvs.json",
+          "manifest_pins": "sha256:de5fea11f39731df829020d6179c9b7bd5b5322bdb12698d1f4b18ae964ed8a4",
+          "manifest_pin_note": null,
           "note": [
+            "Issue #652 re-pointed this part at the same klt 0.10.0 LVS report",
+            "4.analog cites (layout/lvs/reports/20261218-223801-39959be2); the row",
+            "stays `met`. The report carries `provenance.input.content_hash`, so the",
+            "manifest pin is the hashed layout netlist and the earlier",
+            "`manifest_pin_note` no longer applied and was dropped. `mismatch_count` 2",
+            "and `category_counts` are the two `device.geometry_not_compared`",
+            "disclosures; `error_count` is 0.",
+            "",
             "The same LVS report item 4's `4.analog` citation grades --",
             "`_grade_power_delivery` requires item 11's cited set to include",
             "'the same report item 4 grades' explicitly, so this is a second,",
@@ -442,12 +499,16 @@
             "status": "match",
             "engine": "klayout",
             "top": "ADC_BLOCK",
-            "mismatch_count": 0,
-            "environment.layout_sha256": "1ce6b978e06b6ec7d13b64a3ee2ecfd9f5e09f66b05f326fa3a8a82d522e69d5",
-            "environment.reference_sha256": "004f38dcb8b007efc98118505fbf213b4b3d710d3589a144ad897d7c5ac0b91c"
+            "mismatch_count": 2,
+            "environment.layout_sha256": "de5fea11f39731df829020d6179c9b7bd5b5322bdb12698d1f4b18ae964ed8a4",
+            "environment.reference_sha256": "004f38dcb8b007efc98118505fbf213b4b3d710d3589a144ad897d7c5ac0b91c",
+            "error_count": 0,
+            "category_counts": {
+              "device.geometry_not_compared": 2
+            }
           },
           "artifacts": {
-            "layout/adc-top/adc_block.spice": "sha256:1ce6b978e06b6ec7d13b64a3ee2ecfd9f5e09f66b05f326fa3a8a82d522e69d5",
+            "layout/adc-top/adc_block.spice": "sha256:de5fea11f39731df829020d6179c9b7bd5b5322bdb12698d1f4b18ae964ed8a4",
             "layout/adc-top/adc_block.ref.spice": "sha256:004f38dcb8b007efc98118505fbf213b4b3d710d3589a144ad897d7c5ac0b91c"
           }
         }
@@ -862,10 +923,10 @@
         "sim/adc-enob-fft/testbench/compose_enob_by_corner.py": "sha256:08afd1242dde3b99c885bb05b1fe7c94d9dca1e018285db973f5927dfe2544b5",
         "sim/adc-enob-fft/testbench/tb.json": "sha256:c02a11ba305a560e9ba63adc88e2aef6ae60c0a549335211c4c7dee99b8aacc7",
         "sim/adc-enob-fft/testbench/tb_adc_enob_fft.spice": "sha256:16a53f2696f1c538d2bd6b3b0f557213cd8fd4054f436a6b6a9ac03acba30b1d",
-        "sim/adc-enob-fft/testbench/tb_adc_enob_fft_extracted.spice": "sha256:5865e66660927f1ce4577a7c880cae89546bc6ed889c15b089b05c730ada1d66",
+        "sim/adc-enob-fft/testbench/tb_adc_enob_fft_extracted.spice": "sha256:f9a8de7bb920fe69b0a686f954daa7f62c3676ba9fdea7caf98181083f3c7666",
         "sim/adc-inl-dnl/testbench/tb.json": "sha256:24043c607f2ee998783d6483d8c5e25f1e65318c706279ad343193648ebc6332",
         "sim/adc-inl-dnl/testbench/tb_adc_inl_dnl.spice": "sha256:93735f7f04788222e19c7c0f513c744d0b7d890ea865cbb4fa0b49ae86c400cd",
-        "sim/adc-inl-dnl/testbench/tb_adc_inl_dnl_extracted.spice": "sha256:f7c162d7d67b8e07c81d99dd6bd6e0dc37e0185e27ec4d3b225e19c90abd0cbb",
+        "sim/adc-inl-dnl/testbench/tb_adc_inl_dnl_extracted.spice": "sha256:acbabe92ebf6ac0fef47811ac0e446c49381b5163adf8eeb958d902802c0b2eb",
         "sim/adc-offset-mc/testbench/analyze_campaign.py": "sha256:bf8a69ae423638b5a627eb62f61c8fa3a333f478d768a6510b3c532204d6a1ca",
         "sim/adc-offset-mc/testbench/analyze_pilot.py": "sha256:e30748cbccda8e6b2816dbe811b571ee50d530e6b3b2d7ee3ca5164177c1b73a",
         "sim/adc-offset-mc/testbench/gen_pilot.py": "sha256:2d7729ffa441f325747306b7ffef7b08345115d2fa1b81a43061726124e3d64f",
@@ -931,7 +992,7 @@
         "sim/adc-offset-mc/yield-evidence/build_yield_evidence.py": "sha256:e871185a8ca1d9ff9b84a3746b886a3a9e1e9a74d88144f347ad855dfe117cc4",
         "sim/adc-power/testbench/tb.json": "sha256:ebd5850b1774c5955d6d4acd7ad5b75ed679a9ca230d729af24c6db3f15e5b0b",
         "sim/adc-power/testbench/tb_adc_power.spice": "sha256:0456d5e1153c58f7d14134ab35fe784c4d8693c85aa5e36145d8d4f5b83ef880",
-        "sim/adc-power/testbench/tb_adc_power_extracted.spice": "sha256:2d41e5b1a56572bcd7fe91e13b3215961f50fc75594b30e773d91abcc29d3320",
+        "sim/adc-power/testbench/tb_adc_power_extracted.spice": "sha256:e387fa66cf453e01b4d8e80b64ac40c6a7575836521753957b259feb923054a3",
         "sim/adc-rail-current/testbench/tb.json": "sha256:c2fde52f79b61971d36161b743259c25ce771669d9e5009e7726074af8f7178d",
         "sim/cdac-bit-settling/testbench/tb.json": "sha256:103e258a89049905b0e7e2f900047c39d70c56abfc6e1da3a41007768bb921c0",
         "sim/cdac-bit-settling/testbench/tb_cdac_bit_settling.spice": "sha256:f52cbc6ee096faa17e73f3137d6f1a689eddd2773b4ef10fedb45d56ceeea412",
@@ -965,9 +1026,9 @@
         "sim/device-switch-leakage/testbench/tb_switch_leakage.spice": "sha256:77ec31fd61770bc60b7c1b22c625e4acc7c48428ad89d3f41f5e9d71a70f0c92",
         "sim/device-switch-ron/testbench/tb.json": "sha256:71b1ed2e9d0c2b5088ad22e2d04639e44972a38b61ba8cf7cf02ee79700ab28d",
         "sim/device-switch-ron/testbench/tb_switch_ron.spice": "sha256:e45511ad069f4f7254e5e39ce7f4d294599fa3c882552cd504da2e57af0dd629",
-        "sim/device-switch-ron/testbench/tb_switch_ron_extracted.spice": "sha256:98d83044d7e7ee7c3210b10d84428b03328c4cd4911f131d8c8e7417f30cf60c",
+        "sim/device-switch-ron/testbench/tb_switch_ron_extracted.spice": "sha256:93a4d7ffb46d3bb5bea6b138392790ad9b4c693dc08b356861059ec41dca72b4",
         "sim/dr0014-sampling/testbench-extracted/tb.json": "sha256:8eab6926ae7baacd94d66a255fc9556ce345440fa089562f72458e15392a8819",
-        "sim/dr0014-sampling/testbench-extracted/tb_dr0014_sampling_extracted.spice": "sha256:77a6632433abff6d64801cc80b17833b2fab11e7460b1b2071c0e344428af001",
+        "sim/dr0014-sampling/testbench-extracted/tb_dr0014_sampling_extracted.spice": "sha256:0607d96a74590b0ca58083a673cd5d9674379bf1c1cc9b1e085bd8db2768b899",
         "sim/dr0014-sampling/testbench/tb.json": "sha256:113b6329e27e02d4eb1b9919b027945a138ddc86ec93df1a5c1efcd220fa98b8",
         "sim/dr0014-sampling/testbench/tb_dr0014_sampling.spice": "sha256:6894745751dca0d398790025af6850e3155f635770119ee56b4636fbd8587dff",
         "sim/dr0019-cu-sweep/analyze_sweep.py": "sha256:1e74d03cc0e29524e7a5eb66876021172b54b887b4279fce6d1b2e3b2d927fe2",
@@ -1013,7 +1074,7 @@
         "sim/adc-low-rate-8bit/run_sweep.sh": "sha256:4fedf1fae29d692ffb80b8c9c874161b54a6939804dea926db252b6bbb761533",
         "sim/adc-low-rate-8bit/testbench/tb.json": "sha256:c30f4612dff6627205ee9d036cf81e4e863bb25a6d59caf81dddcdc4416bc415",
         "sim/adc-low-rate-8bit/testbench/tb_adc_low_rate_8bit.spice": "sha256:e5306f87cfcc09bde87d1eb4925d6a19879235ddf8b3fcaa252add97815e2fee",
-        "sim/adc-low-rate-8bit/testbench/tb_adc_low_rate_8bit_extracted.spice": "sha256:0f3d6e6b6347438a64a083de92aa06979588f4629f02d8cc408fcf5e1c5ecb78"
+        "sim/adc-low-rate-8bit/testbench/tb_adc_low_rate_8bit_extracted.spice": "sha256:d4062d29e0dd7a4515ea49ae6abf26a29d2417749fae23d131e5ca424812486e"
       }
     },
     "9.digital": {
@@ -1084,7 +1145,7 @@
         "LICENSE": "sha256:15d2f103b1977f0f7406dbb20944453b53acb5f40966bf4aa5262a972f90d25b",
         ".github/workflows/ci.yml": "sha256:a4eec5b8bb01aef8aed55d3beb788ab05c596b43b4f1afd50c0349acff3c2155",
         "sim/README.md": "sha256:088cda189908aa45b74617fff6e63a1b8fde565dd8d254c229f7049de30b3bdd",
-        "docs/environment-setup.md": "sha256:1dcf66d4e2f8109bb40b6f4a4e04a287f6161b30877862d75d91b7f9bcff7917",
+        "docs/environment-setup.md": "sha256:e8448897b38057359f699a2f34940f0a21c8b7edc0cb34296d7be8341596c51b",
         "signoff/repo-hygiene-inventory.json": "sha256:f9f9c49e450d934c94b9ae8a6e3b9abbffb3d4fd2e3a8a864513b6d9675b9b0d"
       }
     },
@@ -1113,7 +1174,7 @@
         "LICENSE": "sha256:15d2f103b1977f0f7406dbb20944453b53acb5f40966bf4aa5262a972f90d25b",
         ".github/workflows/ci.yml": "sha256:a4eec5b8bb01aef8aed55d3beb788ab05c596b43b4f1afd50c0349acff3c2155",
         "sim/README.md": "sha256:088cda189908aa45b74617fff6e63a1b8fde565dd8d254c229f7049de30b3bdd",
-        "docs/environment-setup.md": "sha256:1dcf66d4e2f8109bb40b6f4a4e04a287f6161b30877862d75d91b7f9bcff7917",
+        "docs/environment-setup.md": "sha256:e8448897b38057359f699a2f34940f0a21c8b7edc0cb34296d7be8341596c51b",
         "signoff/repo-hygiene-inventory.json": "sha256:f9f9c49e450d934c94b9ae8a6e3b9abbffb3d4fd2e3a8a864513b6d9675b9b0d"
       }
     },
@@ -1240,8 +1301,8 @@
       "reason": null
     },
     "T1#3.analog": {
-      "status": "met",
-      "reason": null
+      "status": "unmet",
+      "reason": "check_failed"
     },
     "T1#3.digital": {
       "status": "met",
@@ -1325,14 +1386,14 @@
     }
   },
   "report": {
-    "record_id": "20261223-135448-555d25a8",
-    "json": "signoff/reports/20261223-135448-555d25a8/signoff.json",
-    "text": "signoff/reports/20261223-135448-555d25a8/signoff.txt",
-    "sha256": "sha256:c45f2069915bd6ada1793094ed52d111cbad54a766ddb19faeeff2350fc49e72",
-    "text_sha256": "sha256:57f4a8173716f1a100f333d35cdf3469c02486a328642d568e75ad3bf2ab4adf",
+    "record_id": "20261223-230937-ef3e19e5",
+    "json": "signoff/reports/20261223-230937-ef3e19e5/signoff.json",
+    "text": "signoff/reports/20261223-230937-ef3e19e5/signoff.txt",
+    "sha256": "sha256:e0b95bdb7872bc36ebc9116e6e2a9410e3e7a1ba5001d5fc8f80242c02cfe8e1",
+    "text_sha256": "sha256:07d1defe1b196e5606f9598a569845ad6b66682116fbfd25b6b7010f24a42ec5",
     "tier": null,
     "t1_item_count": 22,
-    "t1_met_count": 20,
+    "t1_met_count": 19,
     "t1_not_applicable_count": 1,
     "graded_by": "0.7.1.dev1744+g44cc42323184"
   }
