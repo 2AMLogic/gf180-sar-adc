@@ -508,6 +508,15 @@ harness that already renders its own decks":
   engine, the staged PDK revision, each staged file's sha256 and the two
   counts above. Every deck is stored as a netlist snapshot
   (`<record-id>.deck.<corner-id>.spice`) beside the request and klt's report.
+- **Identified by `submission sha256`.** It is the sha256 of a `sha256sum`
+  listing, one `<sha256>  <name>` line per file in byte order of the name,
+  over what klt was handed: `decks.json` (stored as `klt-request.json`), each
+  `<corner-id>.spice` and each staged file under the name the record lists.
+  It changes when any deck's text or any staged byte does. The
+  `request sha256` beside it does not: the request document only names those
+  files, so two grids with the same corner ids and options share it whatever
+  they simulate. Records written before issue #1371 print `request sha256`
+  alone; compare their per-deck and staged-file digests instead.
 
 Deck transport is for decks the corner request cannot carry, and nothing else:
 the corner path's smaller job and its `klt_sim` pin should not be bypassed by
