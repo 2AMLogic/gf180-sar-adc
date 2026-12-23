@@ -41,6 +41,11 @@ runs:
       # run on an older engine is not something this repo has verified. So
       # build exactly the pinned major from the upstream release tarball.
       #
+      # The URL uses upstream's old-releases/ folder. When a newer release
+      # comes out, upstream removes the top-level <version>/ folder, and the
+      # download then fails with a 404 on the next cache miss. old-releases/
+      # also carries the current release, so it works before and after that.
+      #
       # Build options deliberately differ from the macOS/Homebrew reference
       # build in docs/environment-setup.md §1 only where a headless runner
       # forces it (no X11, no readline). XSPICE and CIDER are enabled to match
@@ -53,7 +58,7 @@ runs:
         sudo apt-get install -y --no-install-recommends build-essential bison flex
         workdir="$(mktemp -d)"
         curl -fsSL --retry 3 --retry-delay 5 \
-          "https://sourceforge.net/projects/ngspice/files/ng-spice-rework/${version}/ngspice-${version}.tar.gz/download" \
+          "https://sourceforge.net/projects/ngspice/files/ng-spice-rework/old-releases/${version}/ngspice-${version}.tar.gz/download" \
           -o "${workdir}/ngspice.tar.gz"
         tar -xzf "${workdir}/ngspice.tar.gz" -C "${workdir}"
         cd "${workdir}/ngspice-${version}"
