@@ -901,7 +901,7 @@ class SharedLibraryAndCoreTests(unittest.TestCase):
     test compares against; the helpers' own skeleton and CLI are
     `SharedSeDeckTests`'."""
 
-    SE_DECKS = ("inl_dnl", "enob_fft", "power")
+    SE_DECKS = ("inl_dnl", "enob_fft", "power", "low_rate")
 
     FORK_TELLS = (
         "G.core_pins(",
@@ -953,13 +953,18 @@ class SharedLibraryAndCoreTests(unittest.TestCase):
                     )
 
     def test_each_se_deck_carries_the_helpers_se_text_once(self):
-        """What the three decks are made of: `library_and_core(tag="se")`,
+        """What these decks are made of: `library_and_core(tag="se")`,
         inserted verbatim, single terminating newline included, so its
         library and chain occur once, under the `se` names the manifests
         read."""
-        text, _pins = core_tb.library_and_core("ADC_TOP", tag="se")
+        # The low-rate deck (issue #1359) brings its own input network; the
+        # others use the helper's default one.
+        drives = {"low_rate": core_tb.gtop.low_rate_drive("se")}
         for name in self.SE_DECKS:
             with self.subTest(deck=name):
+                text, _pins = core_tb.library_and_core(
+                    "ADC_TOP", tag="se", drive=drives.get(name)
+                )
                 deck = (REPO / GENERATORS[name][1]).read_text()
                 self.assertEqual(
                     deck.count(text),
