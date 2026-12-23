@@ -3,13 +3,12 @@
 Current queue from GitHub labels. Updated through Guide document maintenance.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-23T20:06:37Z (snapshot; compare against live labels)_
+_Generated: 2026-12-23T22:35:54Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
 - **#1334**: build(layout): adopt klayout-tools 0.10.0 for DRC, LVS and parasitic extraction *(held: champion critical-file hold)*
-- **#1336**: docs(spec): pin the tap-pitch re-route as the shipped sar_ctrl macro *(held: champion ratification hold)*
 - **#1362**: refactor: share nightly ngspice and PDK setup through local actions *(held: champion critical-file hold)*
 
 ## Very Important
@@ -50,12 +49,10 @@ _None._
 Issues currently being built (`loom:building`).
 
 - **#652**: Adopt klayout-tools 0.10.0 for shared layout, power, and signoff
-- **#1304**: sar_ctrl: the f6eeac7 P&R re-route is byte-reproducible but differs from the committed macro — adopt it, or pin the committed trio as the shipped layout (from #754)
 - **#1319**: Resolve raw nside_cells_df overshoot at four functional gate-deck corners
 - **#1320**: Expected-code reference of the 64-conversion functional deck is biased +0.19 LSB by the ramp rate — err_* = −1 at ss_125c_2.97v
 - **#1348**: Complete the 1× extracted FFT baseline at both tones for the remaining 23 corners
 - **#1360**: Share the ngspice and PDK setup steps across the nightly-pdk.yml jobs
-- **#1376**: sim harness: resolve deferred batch files from the --collect directory
 
 ## PRs Awaiting Review
 
@@ -68,9 +65,7 @@ _None._
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
 - **#1334**: build(layout): adopt klayout-tools 0.10.0 for DRC, LVS and parasitic extraction *(held: champion critical-file hold)*
-- **#1336**: docs(spec): pin the tap-pitch re-route as the shipped sar_ctrl macro — closes #1304 *(held: champion ratification hold)*
 - **#1362**: refactor: share nightly ngspice and PDK setup through local actions — closes #1360 *(held: champion critical-file hold)*
-- **#1377**: fix(harness): collect a deferred submission from the directory given — closes #1376
 
 ## Proposed
 
@@ -89,11 +84,9 @@ Issues carrying `loom:curated`.
 - **#863**: tb_kickback.spice header still calls the fixed-V_cm excitation the converter's 'actual operating condition' *(curated)* *(held)*
 - **#937**: T1 item 5 (analog), first increment of #643: cite the klt sim envelopes that already exist for campaigns re-qualified under open_pdks f6eeac7, declare every other ratified row a gap *(curated)* *(held)*
 - **#1067**: check_artifact_manifests.py verify stops at the artifact broker's per-caller rate limit after about 69 objects *(curated)* *(held)*
-- **#1304**: sar_ctrl: the f6eeac7 P&R re-route is byte-reproducible but differs from the committed macro — adopt it, or pin the committed trio as the shipped layout (from #754) *(curated)*
 - **#1319**: Resolve raw nside_cells_df overshoot at four functional gate-deck corners *(curated)*
 - **#1320**: Expected-code reference of the 64-conversion functional deck is biased +0.19 LSB by the ramp rate — err_* = −1 at ss_125c_2.97v *(curated)*
 - **#1357**: Fetch Git history for the nightly stage 1 width-variant tests *(curated)*
-- **#1376**: sim harness: resolve deferred batch files from the --collect directory *(curated)*
 
 ## Proposed (Architect / Hermit)
 
@@ -108,15 +101,15 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 3 |
+| Operator merge-risk holds | 2 |
 | Very important | 0 |
 | Important | 10 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 7 |
+| In Progress (`loom:building`) | 5 |
 | Held, no other bucket | 9 |
 | PRs awaiting review | 0 |
-| Approved PRs awaiting merge | 4 |
-| Curated | 18 |
+| Approved PRs awaiting merge | 2 |
+| Curated | 16 |
 | Architect / Hermit proposals | 2 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
