@@ -31,7 +31,7 @@ runs:
         # -v1 is this action's build recipe. Bump it when the configure
         # flags below change, so a cached binary built the old way is not
         # reused under the same ngspice version.
-        key: ngspice-${{ inputs.version }}-${{ runner.os }}-${{ runner.arch }}-v1
+        key: ngspice-${{ inputs.version }}-${{ runner.os }}-${{ runner.arch }}-v1-coldcheck
 
     - name: Build ngspice from source
       if: steps.cache.outputs.cache-hit != 'true'
