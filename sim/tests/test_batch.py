@@ -3775,7 +3775,8 @@ class FakeFleet:
     klt's receipt (and, for a sharded submit, its shard map) under ``-o``.
     ``--job-status`` reads a job's state from :attr:`jobs`, which the test
     edits between the submit and the collect. ``--attach`` lays each corner's
-    deck and log under ``-o`` the way klt does and prints the member's report.
+    deck and log under ``-o`` the way klt does and prints the member's report;
+    a shard map is known by its text, so it is found wherever it has moved to.
     Every other command (git, ``klt env-provenance``) runs for real.
     """
 
@@ -3785,6 +3786,7 @@ class FakeFleet:
         self.reports = reports
         self.jobs: dict[str, dict] = {}
         self.targets: dict[str, str] = {}
+        self.shard_maps: dict[str, str] = {}
         self.launches: list[list[str]] = []
         self.fail_submit: set[str] = set()
         self.sharded: set[str] = set()
@@ -3842,6 +3844,7 @@ class FakeFleet:
             ]}
             manifest.write_text(json.dumps({"request_sha256": common["request_sha256"]}))
             self.targets[str(manifest)] = request.name
+            self.shard_maps[manifest.read_text()] = request.name
         else:
             job_id = launch()
             receipt = {**common, "job_id": job_id}
@@ -3862,6 +3865,8 @@ class FakeFleet:
         if target in self.attach_error:
             return self._error(*self.attach_error[target])
         request_name = self.targets.get(target)
+        if request_name is None and Path(target).is_file():
+            request_name = self.shard_maps.get(Path(target).read_text())
         if request_name is None:
             return self._error("batch_unknown_job", f"{target} is not a job")
         report = self.reports[request_name]
@@ -3951,20 +3956,29 @@ class DeferredHelperTests(unittest.TestCase):
             {"process": "tt", "temperature_c": 27, "diagnostics": [{"code": "batch_job_failed"}]}
         ]}), ["tt/27C"])
 
-    def test_attach_target_takes_the_shard_map_from_the_members_outdir_when_the_recorded_path_moved(
+    def test_attach_target_takes_the_shard_map_from_the_members_outdir_before_the_recorded_path(
             self):
+        """The map under the member's ``-o`` is the one used, over a recorded
+        path that still resolves; that path is what an ``-o`` tree that lost
+        its own falls back to."""
         self.assertEqual(batch.attach_target({"job_id": "j1"}, Path("/o")), "j1")
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         outdir = Path(tmp.name) / "vdd0-2p97v"
         outdir.mkdir()
-        (outdir / "batch-shards.json").write_text("{}")
-        receipt = {"sharded": True, "manifest_path": str(outdir / "batch-shards.json")}
-        self.assertEqual(batch.attach_target(receipt, outdir), receipt["manifest_path"])
-        moved = {**receipt, "manifest_path": "/elsewhere/on/the/submitting/host/batch-shards.json"}
-        self.assertEqual(batch.attach_target(moved, outdir), str(outdir / "batch-shards.json"))
+        local = str(outdir / "batch-shards.json")
+        moved = {"sharded": True, "manifest_path": "/elsewhere/on/the/submitting/host/batch-shards.json"}
         with self.assertRaisesRegex(batch.BatchError, "shard map"):
-            batch.attach_target(moved, Path(tmp.name) / "nowhere")
+            batch.attach_target(moved, outdir)
+        (outdir / "batch-shards.json").write_text("{}")
+        self.assertEqual(batch.attach_target(moved, outdir), local)
+        original = Path(tmp.name) / "original" / "vdd0-2p97v"
+        original.mkdir(parents=True)
+        (original / "batch-shards.json").write_text("{}")
+        copied = {"sharded": True, "manifest_path": str(original / "batch-shards.json")}
+        self.assertEqual(batch.attach_target(copied, outdir), local)
+        (outdir / "batch-shards.json").unlink()
+        self.assertEqual(batch.attach_target(copied, outdir), copied["manifest_path"])
 
     def test_a_submission_round_trips_its_receipts_and_refuses_a_foreign_document(self):
         members = [batch.MemberSubmission(2.97, "vdd0-2p97v", "b" * 64, "r" * 64),
@@ -4077,6 +4091,110 @@ class SubmitCollectTests(unittest.TestCase):
     def _record_files(self):
         records = self.experiment / "records"
         return sorted(p.name for p in records.glob("*.md")) if records.is_dir() else []
+
+    def _assert_collected_through(self, directory, jobs=3, since=0):
+        """Every job was read, and every member attached, through ``directory``:
+        its requests, and the ``-o`` the submit gave each member under it.
+        ``since`` skips the klt commands recorded before the collect at hand."""
+        directory = Path(directory).resolve()
+        launches = self.fleet.launches[since:]
+        reads = [a for a in launches if "--job-status" in a]
+        attaches = [a for a in launches if "--attach" in a]
+        self.assertEqual((len(reads), len(attaches)), (jobs, 3))
+        for argv in reads + attaches:
+            self.assertEqual(Path(argv[2]).parent, directory / "klt")
+        for argv in attaches:
+            self.assertEqual(Path(argv[argv.index("--outdir") + 1]).parent, directory / "klt" / "out")
+
+    def test_a_collect_from_a_session_with_another_work_dir_reads_the_submission_where_it_is(self):
+        """The bodies and requests are under the directory ``--collect`` names.
+        A session whose ``WORK_DIR`` is another checkout's must not go looking
+        for them under its own."""
+        code, out, _ = self._submit()
+        directory = self._submission_dir(out)
+        self.fleet.finish()
+        other = self.root / "other-checkout" / "sim" / ".work"
+        with mock.patch.object(cli, "WORK_DIR", other), \
+                mock.patch.object(cli, "STAGE_DIR", other / ".stage"):
+            code, _, err = self._collect(directory)
+        self.assertEqual(code, cli.EXIT_OK, err)
+        self.assertEqual(len(self.records), 1)
+        self.assertEqual(self.records[0]["grid"]["points_ok"], 6)
+        self.assertEqual(len(self._record_files()), 1)
+        self._assert_collected_through(directory)
+
+    def test_a_submission_moved_out_of_the_work_dir_collects_from_its_new_path(self):
+        code, out, _ = self._submit()
+        directory = self._submission_dir(out)
+        self.fleet.finish()
+        moved = self.root / "kept" / directory.name
+        shutil.move(directory, moved)
+        code, out, err = self._collect(moved)
+        self.assertEqual(code, cli.EXIT_OK, err)
+        self.assertEqual(len(self.records), 1)
+        self.assertEqual(self.records[0]["grid"]["points_ok"], 6)
+        self.assertEqual(len(self._record_files()), 1)
+        self._assert_collected_through(moved)
+        self.assertIn(f"work dir  : {moved.resolve()}", out)
+
+    def test_a_moved_submission_keeps_its_digest_and_unfinished_job_refusals(self):
+        """Relocating the directory changes where the files are read from and
+        nothing else: an edited request is refused before any job is read, a
+        job the fleet has not finished waits, and neither writes a record."""
+        code, out, _ = self._submit()
+        directory = self._submission_dir(out)
+        moved = self.root / "kept" / directory.name
+        shutil.move(directory, moved)
+        request = moved / "klt" / f"{self.STEMS[1]}.json"
+        submitted = request.read_text()
+        request.write_text("{}\n")
+        code, _, err = self._collect(moved)
+        self.assertEqual(code, cli.EXIT_ENVIRONMENT)
+        self.assertIn(f"{self.STEMS[1]}.json changed since the grid was submitted", err)
+        self.assertEqual(self.fleet.argv_with("--job-status"), [])
+        request.write_text(submitted)
+        code, _, err = self._collect(moved)
+        self.assertEqual(code, cli.EXIT_ENVIRONMENT)
+        self.assertIn("the fleet has not finished this grid", err)
+        self.assertEqual(self.fleet.argv_with("--attach"), [])
+        self.assertEqual(self.records, [])
+        self.assertEqual(self._record_files(), [])
+        self.fleet.finish()
+        since = len(self.fleet.launches)
+        self.assertEqual(self._collect(moved)[0], cli.EXIT_OK)
+        self._assert_collected_through(moved, since=since)
+
+    def test_a_relocated_split_member_attaches_through_the_shard_map_under_the_directory_given(self):
+        """The receipt records the shard map by the absolute path the submit
+        wrote it at. Once the submission leaves its work dir -- moved, or
+        copied and the original left behind, edited -- everything is taken
+        from the directory given: its bodies, and the map that travelled
+        with it."""
+        stem = self.STEMS[1]
+        for how in ("moved", "copied"):
+            with self.subTest(how=how):
+                self.setUp()
+                self.fleet.sharded.add(f"{stem}.json")
+                code, out, _ = self._submit()
+                directory = self._submission_dir(out)
+                recorded = batch.load_submission(directory).members[1].receipt["manifest_path"]
+                self.fleet.finish()
+                relocated = self.root / "kept" / directory.name
+                if how == "moved":
+                    shutil.move(directory, relocated)
+                else:
+                    shutil.copytree(directory, relocated)
+                    (directory / "klt" / f"{stem}.spice").write_text("* edited\n")
+                code, _, err = self._collect(relocated)
+                self.assertEqual(code, cli.EXIT_OK, err)
+                self.assertEqual(self.records[0]["grid"]["points_ok"], 6)
+                self._assert_collected_through(relocated, jobs=4)
+                [split] = [a for a in self.fleet.argv_with("--attach")
+                           if Path(a[2]).name == f"{stem}.json"]
+                self.assertEqual(
+                    split[split.index("--attach") + 1],
+                    str(relocated.resolve() / "klt" / "out" / stem / "batch-shards.json"))
+                self.assertNotEqual(split[split.index("--attach") + 1], recorded)
 
     def test_submit_launches_each_member_once_and_writes_no_record(self):
         code, out, _ = self._submit(extra=["--note", "deferred"])

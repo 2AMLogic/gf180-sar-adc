@@ -828,7 +828,9 @@ def _clear_staged(stage_exp: Path, log_dir: Path, record_id: str) -> int:
 def run(args: argparse.Namespace, submission: batch_mod.Submission | None = None) -> int:
     """One grid. With ``submission`` this is the collecting half of a
     ``--submit-only`` run (issue #1373): the record is built from what the
-    submitting session laid down, and the reports come from ``--attach``."""
+    submitting session laid down, and the reports come from ``--attach``.
+    ``args.collect`` names the directory holding it and is this run's work
+    dir, whatever this session's ``WORK_DIR`` (issue #1376)."""
     collecting = submission is not None
     tb_path = Path(submission.testbench_path) if collecting else _resolve_tb_path(args.testbench)
     tb = tb_mod.load(tb_path)
@@ -1026,6 +1028,7 @@ def run(args: argparse.Namespace, submission: batch_mod.Submission | None = None
         record_id = submission.record_id
         git = submission.git
         started_utc = submission.started_utc
+        workdir = Path(args.collect).resolve()
     else:
         started = _dt.datetime.now(_dt.timezone.utc)
         # Sample git state *before* the run: the harness writes its own per-corner
@@ -1043,7 +1046,7 @@ def run(args: argparse.Namespace, submission: batch_mod.Submission | None = None
             REPO_ROOT, records_dir, started, git=git, reserve_dir=work_base
         )
         started_utc = started.isoformat(timespec="seconds")
-    workdir = work_base / record_id
+        workdir = work_base / record_id
     log_dir = None if no_write else stage_exp / report.CORNERS_DIR / record_id
     if collecting and not no_write:
         cleared = _clear_staged(stage_exp, log_dir, record_id)
@@ -1332,7 +1335,10 @@ def collect(args: argparse.Namespace) -> int:
     the record and the files ``--attach`` needs all come from it, and
     :func:`run` builds the record under the submitting run's flags. Only
     ``--quiet`` is this invocation's. An ``EXPERIMENT`` given beside
-    ``--collect`` must name the same experiment.
+    ``--collect`` must name the same experiment. The bodies, requests and
+    attach outputs are read from ``<dir>/klt`` -- the directory as given, not
+    one rebuilt from this session's ``WORK_DIR`` -- so a submission collects
+    from wherever it is handed over (issue #1376).
     """
     directory = Path(args.collect).resolve()
     try:
