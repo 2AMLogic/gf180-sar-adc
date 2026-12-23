@@ -3,7 +3,7 @@
 Current queue from GitHub labels. Updated through Guide document maintenance.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-23T18:36:16Z (snapshot; compare against live labels)_
+_Generated: 2026-12-23T20:06:37Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -55,7 +55,7 @@ Issues currently being built (`loom:building`).
 - **#1320**: Expected-code reference of the 64-conversion functional deck is biased +0.19 LSB by the ramp rate — err_* = −1 at ss_125c_2.97v
 - **#1348**: Complete the 1× extracted FFT baseline at both tones for the remaining 23 corners
 - **#1360**: Share the ngspice and PDK setup steps across the nightly-pdk.yml jobs
-- **#1373**: sim harness: submit a batch PVT grid and write its record from a later session
+- **#1376**: sim harness: resolve deferred batch files from the --collect directory
 
 ## PRs Awaiting Review
 
@@ -70,6 +70,7 @@ PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-me
 - **#1334**: build(layout): adopt klayout-tools 0.10.0 for DRC, LVS and parasitic extraction *(held: champion critical-file hold)*
 - **#1336**: docs(spec): pin the tap-pitch re-route as the shipped sar_ctrl macro — closes #1304 *(held: champion ratification hold)*
 - **#1362**: refactor: share nightly ngspice and PDK setup through local actions — closes #1360 *(held: champion critical-file hold)*
+- **#1377**: fix(harness): collect a deferred submission from the directory given — closes #1376
 
 ## Proposed
 
@@ -92,7 +93,7 @@ Issues carrying `loom:curated`.
 - **#1319**: Resolve raw nside_cells_df overshoot at four functional gate-deck corners *(curated)*
 - **#1320**: Expected-code reference of the 64-conversion functional deck is biased +0.19 LSB by the ramp rate — err_* = −1 at ss_125c_2.97v *(curated)*
 - **#1357**: Fetch Git history for the nightly stage 1 width-variant tests *(curated)*
-- **#1373**: sim harness: submit a batch PVT grid and write its record from a later session *(curated)*
+- **#1376**: sim harness: resolve deferred batch files from the --collect directory *(curated)*
 
 ## Proposed (Architect / Hermit)
 
@@ -114,7 +115,7 @@ _None._
 | In Progress (`loom:building`) | 7 |
 | Held, no other bucket | 9 |
 | PRs awaiting review | 0 |
-| Approved PRs awaiting merge | 3 |
+| Approved PRs awaiting merge | 4 |
 | Curated | 18 |
 | Architect / Hermit proposals | 2 |
 | Active epics | 0 |

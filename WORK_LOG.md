@@ -11,6 +11,8 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 
 ### 2026-12-23
 
+- **PR #1375**: feat(harness): submit a batch PVT grid now and collect its record later
+- **Issue #1373** (closed): sim harness: submit a batch PVT grid and write its record from a later session
 - **PR #1372**: fix: record a deck submission digest that covers file contents
 - **PR #1370**: test(sim): re-qualify comparator offset benches at f6eeac7 on the fleet
 - **Issue #1371** (closed): sim/harness: a deck-transport record's request sha256 is identical across different experiments
