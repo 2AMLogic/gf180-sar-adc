@@ -21,23 +21,28 @@ TIMEOUT="${TIMEOUT:-1800}"
 source "$(dirname "${BASH_SOURCE[0]}")/../sweep_common.sh"
 
 # tag, core, V_cm source resistance (ohm), its DC error (8-bit LSB), grid.
-# `full` is the manifest's 63 points. `sweep` is tt/ss/ff over the same
-# temperatures and supplies: 27 points.
+#   full  the manifest's own 63 points
+#   pvt   tt/ss/ff over every temperature and supply: 27 points
+#   vcm   tt/ss/ff over every temperature at 2.97 V: 9 points
 POINTS=(
   "sch-r5000 schematic 5000 0 full"
-  "ext-r5000 extracted 5000 0 full"
-  "sch-r1000 schematic 1000 0 sweep"
-  "sch-r8700 schematic 8700 0 sweep"
-  "sch-r12000 schematic 12000 0 sweep"
-  "sch-r16000 schematic 16000 0 sweep"
-  "sch-r22000 schematic 22000 0 sweep"
-  "sch-r5000-err+1 schematic 5000 1 sweep"
-  "sch-r5000-err-1 schematic 5000 -1 sweep"
+  "ext-r5000 extracted 5000 0 pvt"
+  "sch-r1000 schematic 1000 0 vcm"
+  "sch-r8700 schematic 8700 0 vcm"
+  "sch-r12000 schematic 12000 0 vcm"
+  "sch-r16000 schematic 16000 0 vcm"
+  "sch-r22000 schematic 22000 0 vcm"
+  "sch-r5000-err+1 schematic 5000 1 vcm"
+  "sch-r5000-err-1 schematic 5000 -1 vcm"
 )
 
-SUBSET_REASON="tt/ss/ff only, over the full temperature and supply axes. The \
-sweep varies the V_cm source; the ss and ff bundles carry the MiM extremes \
-that set the settling time. The full 7-corner grid is run at 5 kohm."
+PVT_REASON="tt/ss/ff over the full temperature and supply axes, the grid this \
+repository's other extracted ADC records use. The ss and ff bundles carry the \
+MiM extremes."
+VCM_REASON="tt/ss/ff over the full temperature axis at 2.97 V only. This run \
+varies the V_cm source, whose settling is set by its resistance and the array \
+capacitance; the ss and ff bundles carry the MiM extremes. The supply axis is \
+covered at 5 kohm by the 63-point run."
 
 sweep_describe() { read -r SWEEP_TAG _ <<<"$1"; SWEEP_ALIASES=(); }
 
@@ -50,13 +55,18 @@ sweep_run_point() {
     --core "$core" --r-vcm "$r" --vcm-err-lsb8 "$err" --out "$variant" || return $?
   args=(
     --capacity-retries "${CAPACITY_RETRIES:-3}"
+    --max-in-flight "${MAX_IN_FLIGHT:-1}"
     --netlist "$variant"
     --netlist-provenance "${core} (V_cm source: ${r} ohm, no capacitor, DC error ${err} LSB at 8 bits; sim/adc-low-rate-8bit/gen_variant.py)"
     --note "V_cm SOURCE of this record: ${r} ohm, no capacitor, DC error ${err} LSB at 8 bits."
   )
-  if [ "$grid" = sweep ]; then
-    args+=(--corners tt ss ff --subset-reason "$SUBSET_REASON")
-  fi
+  case "$grid" in
+    full) ;;
+    pvt) args+=(--corners tt ss ff --subset-reason "$PVT_REASON") ;;
+    vcm) args+=(--corners tt ss ff --supply 2.97 --supply-tol 0
+                --subset-reason "$VCM_REASON") ;;
+    *) echo "unknown grid ${grid}" >&2; return 2 ;;
+  esac
   if [ "$core" = extracted ]; then
     args+=(--note "EXTRACTED core: the layout re-extraction issue #867 was still open when this ran.")
   fi
