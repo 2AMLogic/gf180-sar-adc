@@ -1159,7 +1159,11 @@ def _deck_execution_lines(execution: dict) -> list[str]:
     lines += [
         f"  - one deck per PVT point ({units.get('decks')}), each the deck the local "
         "runner composes with its file references spelled relative to the staged "
-        f"files; request sha256 `{execution.get('request_sha256')}`",
+        "files",
+        f"  - submission sha256 `{execution.get('submission_sha256')}` covers the request, "
+        "every deck and every staged file (sim/harness/README.md, \"Deck transport\"); "
+        f"the request document alone is request sha256 `{execution.get('request_sha256')}`, "
+        "which names the decks and files but does not cover their contents",
         f"  - {units.get('reported')} of {units.get('decks')} decks reported; "
         f"{units.get('with_transcript')} returned their engine streams, and the deck "
         f"sha256 the runner executed equals the composed one for "

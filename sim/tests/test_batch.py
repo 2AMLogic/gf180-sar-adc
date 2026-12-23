@@ -1551,6 +1551,56 @@ class DeckTransportTests(unittest.TestCase):
             self.assertNotIn(absent, environment)
         self.assertIn("deck sha256 the runner executed equals the composed one for 2", environment)
 
+    def test_the_recorded_submission_digest_follows_deck_text_and_staged_bytes(self):
+        """Issue #1371: the request document names decks and staged files but
+        carries none of their bytes, so its sha256 is shared by every grid
+        with the same corner ids. The record needs a digest that is not."""
+        def recorded():
+            build = self._build()
+            units = [self._unit(p, "m_n = 3\nm_vout_mv = 1.5\n", build=build) for p in self.points]
+            results, klt_report, attested = self._deck_results(build, units)
+            execution = batch.deck_execution_summary(build, klt_report, self.pdk, "batch", attested)
+            md = report.render_record(
+                report_mod_record(self.tb, self.pdk, self.points, results, execution), "exp")
+            self.assertIn(f"submission sha256 `{execution['submission_sha256']}`", md)
+            self.assertIn(f"request sha256 `{execution['request_sha256']}`, which names "
+                          "the decks and files but does not cover their contents", md)
+            return build, execution
+
+        base, first = recorded()
+        self.assertEqual(recorded()[1]["submission_sha256"], first["submission_sha256"])
+
+        # What the digest is, recomputed from the tree klt was handed: the
+        # sha256 of its `sha256sum` listing in name order.
+        tree = self.work / "klt-decks"
+        batch.write_deck_request(base, tree)
+        names = sorted(p.relative_to(tree).as_posix() for p in tree.rglob("*") if p.is_file())
+        listing = "".join(f"{batch._sha256_raw((tree / n).read_bytes())}  {n}\n" for n in names)
+        self.assertEqual(first["submission_sha256"], batch._sha256(listing))
+
+        def other_deck_text():
+            self.tb = make_tb(self.root, {
+                **DECK_MANIFEST, "analyses": ["setseed 1", *DECK_MANIFEST["analyses"][1:]]})
+
+        def other_netlist():
+            self.tb.netlist.write_text(self.tb.netlist.read_text() + "* other testbench\n")
+
+        def other_model():
+            model = self.pdk.ngspice_dir / "smbb000149.spice"
+            model.write_text(model.read_text() + "* other model\n")
+
+        seen = {first["submission_sha256"]}
+        for change, new_decks in ((other_deck_text, True), (other_netlist, False), (other_model, False)):
+            with self.subTest(change=change.__name__):
+                before = self._build().decks
+                change()
+                build, execution = recorded()
+                self.assertEqual(list(build.decks), list(base.decks))  # same corner ids
+                self.assertEqual(build.decks != before, new_decks)
+                self.assertEqual(execution["request_sha256"], first["request_sha256"])
+                self.assertNotIn(execution["submission_sha256"], seen)
+                seen.add(execution["submission_sha256"])
+
     def test_the_engine_pin_is_checked_on_what_the_fleet_reported(self):
         """The PDK is the launcher's own bytes, pin-checked before the run, so
         only the engine can differ from what was checked on this host."""
