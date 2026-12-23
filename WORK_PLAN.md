@@ -3,7 +3,7 @@
 Current queue from GitHub labels. Updated through Guide document maintenance.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-22T15:22:08Z (snapshot; compare against live labels)_
+_Generated: 2026-12-23T06:22:56Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -51,6 +51,7 @@ Issues currently being built (`loom:building`).
 - **#1319**: Resolve raw nside_cells_df overshoot at four functional gate-deck corners
 - **#1320**: Expected-code reference of the 64-conversion functional deck is biased +0.19 LSB by the ramp rate — err_* = −1 at ss_125c_2.97v
 - **#1348**: Complete the 1× extracted FFT baseline at both tones for the remaining 23 corners
+- **#1359**: Characterize a low-rate 8-bit condition with no external reference parts
 
 ## PRs Awaiting Review
 
@@ -87,10 +88,11 @@ Issues carrying `loom:curated`.
 - **#1319**: Resolve raw nside_cells_df overshoot at four functional gate-deck corners *(curated)*
 - **#1320**: Expected-code reference of the 64-conversion functional deck is biased +0.19 LSB by the ramp rate — err_* = −1 at ss_125c_2.97v *(curated)*
 - **#1357**: Fetch Git history for the nightly stage 1 width-variant tests *(curated)*
+- **#1359**: Characterize a low-rate 8-bit condition with no external reference parts *(curated)*
 
 ## Proposed (Architect / Hermit)
 
-_None._
+- **#1360**: Share the ngspice and PDK setup steps across the nightly-pdk.yml jobs *(hermit)*
 
 ## Epics
 
@@ -104,11 +106,11 @@ _None._
 | Very important | 0 |
 | Important | 8 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 5 |
+| In Progress (`loom:building`) | 6 |
 | Held, no other bucket | 7 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 3 |
-| Curated | 17 |
-| Architect / Hermit proposals | 0 |
+| Curated | 18 |
+| Architect / Hermit proposals | 1 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
