@@ -3,14 +3,14 @@
   "kind": "generic",
   "status": "pass",
   "t1_item": 9,
-  "summary": "T1 item 9 (Testbenches shipped): 159/159 attestation checks passed (klt signoff --attest)",
+  "summary": "T1 item 9 (Testbenches shipped): 165/165 attestation checks passed (klt signoff --attest)",
   "source": "signoff/testbench-inventory.analog.json",
   "attestation": {
     "producer": "klt signoff --attest",
     "inventory_schema_version": 1,
     "hash_algorithm": "sha256-raw-bytes",
-    "check_count": 159,
-    "passed_count": 159,
+    "check_count": 165,
+    "passed_count": 165,
     "checks": [
       {
         "check": "present",
@@ -109,6 +109,48 @@
         "path": "sim/adc-inl-dnl/testbench/tb_adc_inl_dnl_extracted.spice",
         "passed": true,
         "content_hash": "sha256:f7c162d7d67b8e07c81d99dd6bd6e0dc37e0185e27ec4d3b225e19c90abd0cbb"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/adc-low-rate-8bit/collate.py",
+        "passed": true,
+        "content_hash": "sha256:ba963b3da3ad64754d629e918df41c7db446614465b120be7c12e831e05731b0"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/adc-low-rate-8bit/gen_variant.py",
+        "passed": true,
+        "content_hash": "sha256:8158a40f60044e8f2b06794cd34d38bbc68931d103126202188ab31d5f6d1db5"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/adc-low-rate-8bit/run_sweep.sh",
+        "passed": true,
+        "content_hash": "sha256:4fedf1fae29d692ffb80b8c9c874161b54a6939804dea926db252b6bbb761533"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/adc-low-rate-8bit/testbench/tb.json",
+        "passed": true,
+        "content_hash": "sha256:c30f4612dff6627205ee9d036cf81e4e863bb25a6d59caf81dddcdc4416bc415"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/adc-low-rate-8bit/testbench/tb_adc_low_rate_8bit.spice",
+        "passed": true,
+        "content_hash": "sha256:e5306f87cfcc09bde87d1eb4925d6a19879235ddf8b3fcaa252add97815e2fee"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/adc-low-rate-8bit/testbench/tb_adc_low_rate_8bit_extracted.spice",
+        "passed": true,
+        "content_hash": "sha256:0f3d6e6b6347438a64a083de92aa06979588f4629f02d8cc408fcf5e1c5ecb78"
       },
       {
         "check": "present",
@@ -1153,7 +1195,7 @@
         "path": "signoff/testbench-inventory.analog.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:988d79101f2b8aa3db244e835b6a35bd1498e41e5c436c519d76127e944a5750"
+      "content_hash": "sha256:16b47b59f9b23a680f57dccb63852e51c90c46100388283ec29d961cf3493872"
     }
   }
 }
