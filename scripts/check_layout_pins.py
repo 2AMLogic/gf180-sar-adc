@@ -188,10 +188,15 @@ def _hash_file(path: Path, cache: dict[Path, str]) -> str:
     return cached
 
 
-def manifest_problems(repo: Path, rel: str, cache: dict[Path, str]) -> list[str]:
-    """Every bad pin in one manifest: unrecognised pairing, unresolvable or
-    missing sibling path, malformed pin, or a pin that does not match the
-    committed bytes."""
+def manifest_problems(repo: Path, rel: str,
+                      cache: dict[Path, str]) -> tuple[list[str], int]:
+    """Every bad pin in one manifest, plus how many pins it carries:
+    ``(problems, pin_count)``. A bad pin is an unrecognised pairing, an
+    unresolvable or missing sibling path, a malformed pin, or a pin that does
+    not match the committed bytes. The count comes from the same walk that
+    validates the pins (issue #1341: a second read of every manifest, outside
+    the ``RepoError`` handler, used to supply the OK line's number), so the
+    report can only describe manifests this function actually read."""
     path = repo / rel
     try:
         with path.open(encoding="utf-8") as fh:
@@ -200,7 +205,9 @@ def manifest_problems(repo: Path, rel: str, cache: dict[Path, str]) -> list[str]
         raise RepoError(f"{rel}: unreadable manifest: {exc}") from None
     manifest_dir = path.parent
     problems = []
+    pin_count = 0
     for json_path, parent, key in iter_pins(manifest):
+        pin_count += 1
         label = f"{rel}: {json_path}"
         if key == "sha256":
             sibling = next((s for s in BARE_SHA_SIBLINGS if s in parent), None)
@@ -242,7 +249,7 @@ def manifest_problems(repo: Path, rel: str, cache: dict[Path, str]) -> list[str]
                 f"{label}: pinned sha256 {pin} != actual {actual} "
                 f"for '{target}' (re-run the flow that mints this manifest "
                 "with its --regen, or fix the pin)")
-    return problems
+    return problems, pin_count
 
 
 def _declared_record_name(family_rel: Path, name: str) -> bool:
@@ -340,12 +347,11 @@ def record_problems(repo: Path) -> tuple[list[str],
 def check(repo: Path) -> int:
     cache: dict[Path, str] = {}
     errors: list[str] = []
-    for rel in MANIFESTS:
-        errors += manifest_problems(repo, rel, cache)
     pin_count = 0
     for rel in MANIFESTS:
-        with (repo / rel).open(encoding="utf-8") as fh:
-            pin_count += sum(1 for _ in iter_pins(json.load(fh)))
+        problems, pins = manifest_problems(repo, rel, cache)
+        errors += problems
+        pin_count += pins
     v_errors, families_report = record_problems(repo)
     errors += v_errors
     if errors:

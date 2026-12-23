@@ -9,6 +9,31 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 
 ## Entries
 
+### 2026-12-22
+
+- **PR #1354**: feat(sim): complete the extracted width two-tone screen grid
+- **PR #1339**: Bump Repo Skills 0.29.20 -> 0.29.29
+- **Issue #1347** (closed): Compare 1.5× and 1.75× acquisition widths at 2.97 V with two extracted FFT tones
+- **Issue #1270** (closed): Compare ngspice defaults, tighter tolerance and Gear on the GF180 exact-tie deck
+
+### 2026-12-21
+
+- **PR #1352**: feat(sim): add extracted acquisition-leg width two-tone screen tooling and first points
+- **PR #1351**: feat: add reproducible SAR-reserve fit calculation for adc_block area
+- **PR #1350**: test(sim): record the isolated solver retry at sf_27c_2.97v
+- **PR #1345**: fix: pass the selected PDK root to klt sim children as PDK_ROOT
+- **PR #1346**: docs: refresh the roadmap to 2026-12-21
+- **PR #1342**: refactor: count layout hash pins during the validation pass
+- **PR #1340**: test(sim): record the exact-tie solver comparison results
+- **Issue #1349** (closed): Determine which sar_ctrl reserve dimensions can reduce the assembled ADC_BLOCK area
+- **Issue #1343** (closed): Harness: pass the pinned PDK to the klt client for batch stamp comparison
+- **Issue #1341** (closed): Count layout hash pins during validation
+
+### 2026-12-19
+
+- **Issue #1226** (closed): Route the next ADC offset collection pass to a batch launcher with artifact-store access
+- **Issue #1326** (closed): docs: three live cross-references still name the retired ERC pin 67d617f (and four controls, now five)
+
 ### 2026-12-18
 
 - **PR #1333**: feat(erc): grade the substrate tie through asserted well_boxes
@@ -665,81 +690,4 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 
 - **PR #637**: feat(sim): store new run evidence in the artifact store, commit manifests
 - **Issue #636** (closed): Adopt the common artifact store for sim evidence (manifests in git, bytes via klt artifact)
-
-### 2026-10-21
-
-- **PR #630**: Bump Repo Skills 0.24.3 -> 0.24.7
-- **PR #577**: ci: drop loom-ui OIDC result step from nightly-pdk
-- **Issue #576** (closed): Drop the loom-ui result step from nightly-pdk (CI pushes nothing; no OIDC)
-- **PR #626**: sim(dr0014-sampling): narrow the Linux-vs-macOS tp_inj offset to the host ngspice environment
-- **Issue #623** (closed): Explain ~0.007 LSB tp_inj offset between extracted dr0014-sampling records 20261007-0719/0721 and 20260923-1044 (same deck bytes)
-- **PR #624**: sim(dr0014-sampling): re-qualify the 7 live records under open_pdks f6eeac7 on the batch fleet
-- **Issue #615** (closed): Re-qualify dr0014-sampling records under open_pdks f6eeac7 (part of #595)
-- **PR #620**: docs: record #617 re-qualification refused by saturated batch fleet
-
-### 2026-10-20
-
-- **PR #619**: test: collect qualification-request seed-schedule test under unittest
-- **Issue #613** (closed): Fix inert test: qualification-request test in test_adc_offset_mc.py is never collected
-- **PR #612**: sim(harness): export klt_sim analysis steps; record blocked fleet re-run of comparator noise/offset decks
-- **PR #611**: sim(comparator): re-qualify offset and regeneration under f6eeac7 on the batch fleet
-- **Issue #600** (closed): Re-qualify comparator-* characterization records under open_pdks f6eeac7 (part of #593)
-- **PR #604**: sim(comparator-kickback): re-qualify under open_pdks f6eeac7 via batch fleet
-- **PR #603**: sim: re-qualify timing-budget-closure and acq-leg-width-sweep x1.0 under open_pdks f6eeac7 (partial)
-- **PR #602**: fix(signoff): re-pin T1 evidence after #517 changed pinned files
-- **Issue #598** (closed): main CI red: signoff freshness check fails with 4 stale evidence pins
-- **PR #597**: ci: request standard-cell library in ciel enable and guard its SPICE file
-- **PR #517**: feat(pdk): re-pin open_pdks to f6eeac7 and move PDK install/search to ciel
-- **Issue #514** (closed): Re-pin open_pdks to f6eeac7 and move PDK install/search to ciel (part of #513)
-- **PR #590**: refactor: consolidate evidence-record helpers into layout/klt_env
-- **Issue #589** (closed): Dedupe git()/record_id()/klt_version()/sha256() between layout/klt_env.py and design/sar-logic/flow/flow_env.py
-- **PR #587**: fix(sim): surface ngspice abort on error corners and retain non-ok decks
-- **Issue #585** (closed): sim/harness/batch.py: abort scan is unreachable for klt error corners, and the generated corner deck is not kept as evidence
-- **PR #586**: docs(sim): reconcile the bad-loop grid with its raw logs and plan a capped one-point pilot
-- **Issue #584** (closed): Diagnose #303 bad-loop aborts from existing evidence and prepare a costed one-point pilot
-- **PR #582**: sim(sar-logic-timing-gates-bad): batch-fleet 45-point grid ran, 0 of 45 scored
-- **PR #581**: refactor(layout): retire comparator-only klt pex runner with verified recovery recipe
-- **Issue #550** (closed): Remove or de-duplicate run_pex_comparator.py: superseded by run_pex_adc_block.py
-
-### 2026-10-17
-
-- **PR #573**: refactor: import sar_ctrl flow constants from flow_env in signoff-pinned drivers
-- **Issue #572** (closed): Finish hoisting sar_ctrl constants into flow_env.py for signoff-pinned drivers
-- **PR #570**: refactor: hoist shared sar_ctrl flow constants into flow_env.py
-- **Issue #569** (closed): Consolidate duplicated sar_ctrl flow constants into flow_env.py
-- **PR #568**: docs(signoff): drop hard-coded tampered-input count from prose
-- **Issue #567** (closed): signoff: selftest control count in docs drifts from run_signoff.py --selftest
-- **PR #566**: signoff: record T1 item 6 not applicable for the digital partition
-- **Issue #562** (closed): signoff: record T1 item 6 as not applicable for the digital partition, with every digital row classified
-- **PR #565**: feat(signoff): attest T1 items 9 and 10 with klt signoff --attest
-- **Issue #561** (closed): signoff: attest T1 items 9 and 10 for both partitions with klt signoff --attest envelopes
-- **PR #564**: feat(signoff): attest T1 items 1 and 2 for both partitions, bump grader pin
-- **Issue #560** (closed): signoff: attest T1 items 1 and 2 for both partitions with artifact-anchored envelopes
-- **PR #563**: signoff: cite sar_ctrl gate-level LVS and ERC supply run for digital items 4 and 11
-- **Issue #559** (closed): signoff: cite the routed sar_ctrl gate-level LVS and add its klt erc supply run (T1 items 4 and 11, digital)
-- **PR #547**: refactor(sim/tests): share one import-by-path helper across tests
-- **Issue #544** (closed): Remove 17 copies of the importlib load-by-path boilerplate in sim/tests: share one helper
-- **PR #553**: refactor: share one stair-PWL stimulus helper across extracted-core deck generators
-- **Issue #552** (closed): Consolidate copy-pasted stair-PWL stimulus loop across five extracted-core deck generators
-- **PR #546**: refactor(layout): share klt JSON+text report runner in klt_env
-- **Issue #542** (closed): Dedupe run_case() klt-report runner between run_erc.py and run_power.py into klt_env.py
-- **PR #551**: feat(spef-audit): record and regression-test no-net prover on committed sar_ctrl
-- **PR #545**: refactor(parasitics): share one ngspice -b runner across extraction scripts
-- **Issue #548** (closed): Record and regression-test the no-net prover on the committed sar_ctrl inputs
-- **Issue #541** (closed): Dedupe NGSPICE constant and ngspice -b wrapper across parasitics scripts
-- **PR #543**: feat(spef-audit): exempt unannotated outputs only with an independent no-net proof
-- **PR #539**: refactor(signoff): import klt provenance helpers from klt_env instead of forking them
-- **Issue #538** (closed): Dedupe klt_env helpers still forked in signoff/run_signoff.py
-- **PR #540**: refactor(flow): share klt JSON runner and STA result classes in flow_env
-- **Issue #537** (closed): Consolidate duplicated klt runner and CornerResult in sar_ctrl flow drivers
-
-### 2026-10-16
-
-- **PR #536**: fix(sta): condition SPEF record prose on audit data
-- **Issue #533** (closed): sta_postroute_spef record template emits stale/contradictory prose when annotation is complete
-- **PR #532**: docs(sta): record third gated SPEF retry, rejected only by repo floating-driver gate
-- **PR #530**: docs(sta): record second gated SPEF retry, still rejected on annotation
-- **PR #528**: docs: record extracted-SPEF timing retry on fixed klt, still rejected on annotation_complete
-- **Issue #376** (closed): README: embed the fleet burndown chart (one line)
-- **PR #523**: Bump Repo Skills 0.24.1 -> 0.24.3
 

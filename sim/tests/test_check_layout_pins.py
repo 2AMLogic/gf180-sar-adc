@@ -18,6 +18,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location(
@@ -111,6 +112,12 @@ class PinTests(unittest.TestCase):
         fn(doc)
         self.fx.save(rel, doc)
 
+    def run_full(self):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stderr(err), contextlib.redirect_stdout(out):
+            rc = chk.main(["--repo", str(self.fx.root)])
+        return rc, out.getvalue(), err.getvalue()
+
     def test_clean_tree_passes(self):
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stderr(err), contextlib.redirect_stdout(out):
@@ -119,6 +126,30 @@ class PinTests(unittest.TestCase):
         self.assertEqual(err.getvalue(), "")
         self.assertIn("hash pin(s)", out.getvalue())
         self.assertIn("re-derived from the committed bytes", out.getvalue())
+
+    def test_ok_line_counts_every_pin_in_the_validated_manifests(self):
+        # LVS extract (sha256, netlist_sha256), LVS case (request_sha256,
+        # sha256), DRC cell (sha256), parasitics block (gds_sha256).
+        rc, out, err = self.run_full()
+        self.assertEqual((rc, err), (0, ""))
+        self.assertIn("OK: 6 hash pin(s) across 3 manifest(s)", out)
+
+    def test_each_manifest_is_opened_exactly_once(self):
+        # The count must describe the bytes the validation walk read: a second
+        # read of a manifest is a report on content nothing validated.
+        manifests = [self.fx.root / rel for rel in (LVS, DRC, PARA)]
+        opened = []
+        real_open = Path.open
+
+        def counting_open(path, *args, **kwargs):
+            opened.append(path)
+            return real_open(path, *args, **kwargs)
+
+        with mock.patch.object(Path, "open", counting_open):
+            rc, out, err = self.run_full()
+        self.assertEqual((rc, err), (0, ""))
+        self.assertIn("OK: 6 hash pin(s) across 3 manifest(s)", out)
+        self.assertEqual([opened.count(m) for m in manifests], [1, 1, 1])
 
     def test_stale_pin_fails_naming_manifest_key_and_both_digests(self):
         self.mutate(LVS, lambda d: d["lvs_cases"][0].__setitem__(
