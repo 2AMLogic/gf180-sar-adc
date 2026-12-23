@@ -80,6 +80,32 @@ gate voltages. `--max-step` sets the transient's maximum step. Run the six probe
    an interior point of its offset trace caused the corresponding assertion
    to fail in each loop.
 
+## Decomposition of the baseline bias (2026-12-23)
+
+Two further probes of the delayed arm (deck sha256 `3a386afe…a914c`), local, ngspice-47,
+`ss_125c_2.97v`, SE loop, the sample scored as conversion 2, with the second run adding `--max-step 1n`:
+
+```sh
+python3 design/sar-logic/flow/probe_code_readout.py sar-logic-functional-gates \
+  --tag se --corner ss --temp 125 --vdd 2.97 --until 1.45u --netlist <baseline>.spice \
+  --nodes se_shp,se_shxp,se_vinp,se_samp_tp_n,se_sampd --keep <dir> [--max-step 1n]
+```
+
+Times are linear interpolations of the printed table. "Input time" is when the `se_vinp`
+ramp equals the value the hold node or reference retained.
+
+| quantity (ns) | 20 ns | 1 ns |
+|---|---|---|
+| `samp_tp_n` falls through 90 % / 50 % / 10 % | 1313.85 / 1335.54 / 1383.91 | 1313.85 / 1335.57 / 1383.94 |
+| `se_sampd` falls through mid-rail | 1346.10 | 1346.08 |
+| input time of the real hold | 1334.48 | 1335.25 |
+| input time of the reference | 1346.29 | 1346.29 |
+| reference minus real | 11.81 | 11.04 |
+
+The bias is the RC copy's mid-rail lag (10.56 / 10.51 ns), plus the reference freezing
+0.19 / 0.20 ns after its crossing, plus the real sampler freezing 1.07 / 0.32 ns before
+its own. The lag exceeds the 6.93 ns step response because `samp_tp_n` falls slowly.
+
 ## Fleet grid for the earlier candidate without the sampling-control RC loads
 
 The earlier candidate was submitted as a 45-point grid on the batch fleet

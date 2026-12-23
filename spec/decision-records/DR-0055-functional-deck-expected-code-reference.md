@@ -36,10 +36,17 @@ sample-and-hold, clocked by a 10 kΩ·1 pF RC copy of the DUT's `samp_tp_n`
 instead of from the loop's own hold node. That delay exists so the
 reference outlives the `drdy` window (`samp_tp_n` rises as `drdy` falls,
 and a live hold node would re-acquire while the window closes). It was
-sized against the rung-1 deck, which converts 1024 times in 1024 µs: at
-1 LSB/µs the 6.93 ns to the switch threshold is 0.007 LSB. The gate deck
-converts 64 times in 64 µs, so its ramp is 16 LSB/µs, and the same
-instrument is worth 0.19 LSB. Measured on the pinned toolchain at
+sized against the rung-1 deck, which converts 1024 times in 1024 µs, using
+the 6.93 ns step response (`τ·ln 2`, 0.007 LSB at 1 LSB/µs). The gate deck
+converts 64 times in 64 µs, so its ramp is 16 LSB/µs, and the step figure
+alone would be 0.11 LSB. The measured bias is larger, 0.19 LSB, because
+`samp_tp_n` does not step: it takes 70 ns to fall from 90 % to 10 %, so the
+RC copy crosses mid-rail 10.5 ns after it, close to `τ` = 10 ns. The rest is
+where each switch freezes relative to its own control crossing. At 20 ns the
+reference sample corresponds to the input 0.19 ns after the delayed crossing
+and the real sample to the input 1.07 ns before the real one:
+10.56 + 0.19 + 1.07 = 11.81 ns, or 0.189 LSB. At 1 ns the same terms are
+10.51 + 0.20 + 0.32 = 11.04 ns, or 0.176 LSB. Measured on the pinned toolchain at
 `ss_125c_2.97v`, conversion 2 (the first one the manifest scores):
 
 | arm | maximum step | real hold (LSB) | reference (LSB) | reference − real | expected | converted | `err` |
@@ -206,8 +213,18 @@ correct code at both steps.
   through `err_*`; it could not before either, because the old reference
   had the same dependence. Sampling timing is asserted by
   `acq_window_ns` / `iso_gap_ns` / `iso_gap_df_ns`, which do not change.
+- **`err_*` no longer witnesses the `<t>_vinp` → hold-node path.** The old
+  reference sampled `<t>_vinp` through its own switches, so a hold node that
+  failed to acquire, drooped or was disturbed could disagree with it. The copy
+  follows the hold node, so such an error moves the expected and converted
+  codes together. `acq_window_ns` / `iso_gap_ns` / `iso_gap_df_ns` cover the
+  timing of the controls on that path, not the voltage it delivers. The
+  `code_*` range witnesses would catch only an error that moves the run's
+  lowest or highest code out of bounds. No measurement in this deck compares
+  the hold node with `<t>_vinp`. The sampler and hold capacitor are deck
+  elements (ideal switch, 1 pF), not part of the gate netlist under test.
 - **Records before and after are not digit-for-digit comparable on
-  `err_*`.** The deck's netlist sha256 changed (`3d813847…`), so every
+  `err_*`.** The deck's netlist sha256 changed (`ad16b106…`), so every
   earlier `sar-logic-functional-gates` record is evidence for the old
   instrument and stays committed as written.
 - The RC node `<t>_sampd` remains as a load. The expected-code switches use
@@ -216,10 +233,17 @@ correct code at both steps.
   switches per loop. The earlier fleet run took 883–1428 s per completed
   unit (median 1061 s). The baseline grid used one unit per job and a
   3300 s timeout.
-- The committed deck still carries the `pulse(...)` clock card; the fleet
-  evidence is for the pinned explicit-edge A/B input (issue #854 owns the
-  clock card), and the matched regression builds both arms from the
-  generator at run time.
+- The committed deck carries DR-0054's explicit-edge (`PWL`) clock card and
+  is byte-identical to the candidate A/B arm (sha256 `ad16b106…`). The
+  matched regression builds both arms from the generator at run time; the
+  delayed arm hashes to the pinned `3a386afe…`.
+- **This record is proposed ahead of its grid.** The committed deck has no
+  `sim/` record at any corner. The A/B above is a single-corner investigation,
+  and the 40-unit fleet extract is for a different netlist. The sibling
+  harness decision sky130-sar-adc DR-023 was proposed with its supporting
+  runs committed as `sim/` records; this record departs from that. The
+  45-point record stays owed under #1320, and the `err_*` result is not
+  established over PVT until it lands.
 
 ## Spec lines affected
 
