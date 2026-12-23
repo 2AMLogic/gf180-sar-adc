@@ -150,7 +150,7 @@
         "role": "testbench",
         "path": "sim/adc-low-rate-8bit/testbench/tb_adc_low_rate_8bit_extracted.spice",
         "passed": true,
-        "content_hash": "sha256:0f3d6e6b6347438a64a083de92aa06979588f4629f02d8cc408fcf5e1c5ecb78"
+        "content_hash": "sha256:d4062d29e0dd7a4515ea49ae6abf26a29d2417749fae23d131e5ca424812486e"
       },
       {
         "check": "present",

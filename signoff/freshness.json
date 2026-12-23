@@ -1074,7 +1074,7 @@
         "sim/adc-low-rate-8bit/run_sweep.sh": "sha256:4fedf1fae29d692ffb80b8c9c874161b54a6939804dea926db252b6bbb761533",
         "sim/adc-low-rate-8bit/testbench/tb.json": "sha256:c30f4612dff6627205ee9d036cf81e4e863bb25a6d59caf81dddcdc4416bc415",
         "sim/adc-low-rate-8bit/testbench/tb_adc_low_rate_8bit.spice": "sha256:e5306f87cfcc09bde87d1eb4925d6a19879235ddf8b3fcaa252add97815e2fee",
-        "sim/adc-low-rate-8bit/testbench/tb_adc_low_rate_8bit_extracted.spice": "sha256:0f3d6e6b6347438a64a083de92aa06979588f4629f02d8cc408fcf5e1c5ecb78"
+        "sim/adc-low-rate-8bit/testbench/tb_adc_low_rate_8bit_extracted.spice": "sha256:d4062d29e0dd7a4515ea49ae6abf26a29d2417749fae23d131e5ca424812486e"
       }
     },
     "9.digital": {
@@ -1386,11 +1386,11 @@
     }
   },
   "report": {
-    "record_id": "20261223-094450-0c0823d1",
-    "json": "signoff/reports/20261223-094450-0c0823d1/signoff.json",
-    "text": "signoff/reports/20261223-094450-0c0823d1/signoff.txt",
-    "sha256": "sha256:8627287e2aabde924a977de975f05e7e2dab9664e6ddb931a8111f2952393b35",
-    "text_sha256": "sha256:deb0a49d902f0684dbb0d965f3597e8b208c4d4a8b64883cb4012b196a2c4f72",
+    "record_id": "20261223-140031-307fd3ad",
+    "json": "signoff/reports/20261223-140031-307fd3ad/signoff.json",
+    "text": "signoff/reports/20261223-140031-307fd3ad/signoff.txt",
+    "sha256": "sha256:e0b95bdb7872bc36ebc9116e6e2a9410e3e7a1ba5001d5fc8f80242c02cfe8e1",
+    "text_sha256": "sha256:07d1defe1b196e5606f9598a569845ad6b66682116fbfd25b6b7010f24a42ec5",
     "tier": null,
     "t1_item_count": 22,
     "t1_met_count": 19,
