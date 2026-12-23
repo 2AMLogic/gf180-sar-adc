@@ -9,6 +9,12 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 
 ## Entries
 
+### 2026-12-23
+
+- **PR #1366**: test: complete the low-rate 8-bit ADC runs on the extracted core
+- **PR #1364**: feat(sim): add an 8-bit low-rate testbench and its first schematic results
+- **Issue #1359** (closed): Characterize a low-rate 8-bit condition with no external reference parts
+
 ### 2026-12-22
 
 - **PR #1354**: feat(sim): complete the extracted width two-tone screen grid
@@ -685,9 +691,4 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 - **PR #648**: feat(signoff): cite multi-corner STA and cocotb suite as 5.digital
 - **Issue #646** (closed): Consolidate duplicated liberty_path/working_tree_dirty helpers into flow_env.py
 - **Issue #642** (closed): T1 item 5 (corner verification, digital): one multi-corner klt sta citation and a klt functional-verification envelope for sar_ctrl
-
-### 2026-10-23
-
-- **PR #637**: feat(sim): store new run evidence in the artifact store, commit manifests
-- **Issue #636** (closed): Adopt the common artifact store for sim evidence (manifests in git, bytes via klt artifact)
 
