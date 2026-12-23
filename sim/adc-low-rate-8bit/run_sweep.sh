@@ -4,6 +4,8 @@
 #
 #   ./sim/adc-low-rate-8bit/run_sweep.sh              # every point, in series
 #   ./sim/adc-low-rate-8bit/run_sweep.sh sch-r5000    # one point
+#   SUPERSEDES=<record id> ./sim/adc-low-rate-8bit/run_sweep.sh sch-r5000
+#                                    # one point, whose record replaces another
 #
 # A point that FAILS a check is data: the points above the settling limit are
 # meant to fail. The exit status is the number of points that did not pass
@@ -16,6 +18,12 @@ set -euo pipefail
 VARIANT_DIR="sim/.work/adc-low-rate-8bit/variants"
 NGSPICE_THREADS="${NGSPICE_THREADS:-1}"
 TIMEOUT="${TIMEOUT:-1800}"
+SUPERSEDES="${SUPERSEDES:-}"
+
+if [ -n "$SUPERSEDES" ] && [ -z "${1:-}" ]; then
+  echo "run_sweep.sh: SUPERSEDES names one record, so it needs one point" >&2
+  exit 2
+fi
 
 # shellcheck source=sim/sweep_common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/../sweep_common.sh"
@@ -70,6 +78,7 @@ sweep_run_point() {
   if [ "$core" = extracted ]; then
     args+=(--note "EXTRACTED core: the layout re-extraction issue #867 was still open when this ran.")
   fi
+  if [ -n "$SUPERSEDES" ]; then args+=(--supersedes "$SUPERSEDES"); fi
   sweep_run_corners adc-low-rate-8bit "${args[@]}"
 }
 

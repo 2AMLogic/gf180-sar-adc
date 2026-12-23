@@ -1756,10 +1756,28 @@ class DeckRequest:
     decks: dict[str, str]
     #: request-relative staged name -> the local file whose bytes it carries
     staged: dict[str, Path]
+    #: sha256 of the request document alone. It names the decks and the staged
+    #: files but carries none of their bytes, so unrelated grids share it.
     request_sha256: str
 
     def deck_sha256(self, corner_id: str) -> str:
         return _sha256(self.decks[corner_id])
+
+    def submission_sha256(self, staged: dict[str, str]) -> str:
+        """Identity of everything klt was handed: request, decks, staged files.
+
+        The sha256 of the ``sha256sum`` listing (``<sha256>  <name>`` lines in
+        name order) of the tree :func:`write_deck_request` lays down.
+        ``staged`` maps each staged name to its sha256, as
+        :class:`DeckAttestation` holds it. Every line is a digest the record
+        or its stored evidence also states, so a reader can recompute it.
+        """
+        files = {
+            DECK_REQUEST_NAME: self.request_sha256,
+            **{f"{corner_id}.spice": self.deck_sha256(corner_id) for corner_id in self.decks},
+            **staged,
+        }
+        return _sha256("".join(f"{files[name]}  {name}\n" for name in sorted(files)))
 
 
 def build_deck_request(
@@ -2112,6 +2130,7 @@ def deck_execution_summary(
             {"name": name, "sha256": digest} for name, digest in attestation.staged.items()
         ],
         "request_sha256": build.request_sha256,
+        "submission_sha256": build.submission_sha256(attestation.staged),
         "remote": remote,
         "units": {
             "decks": len(build.decks),
