@@ -1,0 +1,200 @@
+# DR-0056: The gate-level functional deck loads every CDAC-array control leg with the extracted T-gate's gate — the four raw `nside_cells_df` overshoots were a zero-load witness amplifying a real driver coupling, and the raw 8.9–9.1 check is unchanged
+
+- **Status**: proposed — approach selected by the design owner (operator
+  ruling 2026-12-19 on #1319, `/fleet:decide` round `20261219-r44`, `r44-q01`);
+  the record awaits sign-off
+- **Date**: 2026-12-20
+- **Correction**: 2026-12-22, the load wiring (Decision 1). Text resting on
+  record `20261220-045145-1088783` describes the earlier, cross-wired load.
+- **Decided by**: Design owner (@rjwalters), operator ruling 2026-12-19;
+  recorded by Builder agent, issue #1319
+- **Supersedes**: none — first record for this decision. It executes the
+  "realistic-load deck variant" that [DR-0048](DR-0048-nside-witness-above-rail-attribution.md)
+  left as a follow-up instrument change and does not supersede it, nor
+  [DR-0027](DR-0027-gate-decode-one-hot-hazard-budget.md),
+  [DR-0046](DR-0046-one-hot-checks-power-up-window.md) or
+  [DR-0054](DR-0054-gate-deck-clock-edge-resolution.md): no bound, window or
+  clock card moves.
+- **Superseded by**: (none while this record stands)
+- **Related**: #1319 (this record's own issue), #910 / #913 (DR-0048's
+  measurement and the committed `--tgate-load` reconstruction of it),
+  #854 / DR-0054 (the first complete grid this record re-scores), #1320
+  (the independent expected-code reference failure, untouched here),
+  sim records
+  [`20261210-110820-cc9f63b`](../../sim/sar-logic-functional-gates/records/20261210-110820-cc9f63b.md)
+  (the unloaded baseline) and
+  [`20261220-045145-1088783`](../../sim/sar-logic-functional-gates/records/20261220-045145-1088783.md)
+  (the loaded deck's 45-point grid), and
+  `sim/sar-logic-functional-gates/investigations/20261220-issue-1319-cdac-leg-load-replay.md`
+  (the four-corner select replay, both decks).
+
+## Context
+
+Record `20261210-110820-cc9f63b`, the first complete 45-point grid of the
+explicit-clock functional gate deck, scores 40 PASS / 5 FAIL. Four
+slow-NMOS points fail `nside_cells_df` above its 9.1 ceiling:
+`ss_-40c_2.97v` 9.16026, `ss_-40c_3.30v` 9.15974, `ss_27c_3.63v` 9.14065
+and `sf_125c_2.97v` 9.12987. The committed select replay locates each peak
+after 1.5 µs and reads the nine `sel_hi_n` / `sel_lo_n` pairs separately:
+at every peak exactly one leg per weight is above VDD/2 and no weight has
+both legs above it on any accepted row within ±0.4 ns. The boolean one-hot
+pattern is intact; the raw voltage sum is over the bound only because the
+rising drivers sit above the supply rail (worst leg 3.4855 V on a 3.30 V
+rail at `ss_-40c_3.30v`).
+
+DR-0048 derived the mechanism on the earlier deck: gate-drain overlap
+capacitance inside the driver couples its own input edge onto its output,
+and the deck amplifies it about fourfold because the select legs drive
+*nothing physical* — `bdftopn` / `bdfnside` / `bdfconf` read them inside
+B-source expressions, which sense voltage with infinite impedance. The real
+bit cell (`design/cdac/cdac_array.sch`) loads every control leg with one
+transmission gate. Issue #910's E1 arm hung that extracted cell on all 27
+legs and measured the same excursion fall to 9.0463, inside the bound
+(`sim/sar-logic-functional-gates/investigations/20261118-issue-910-above-rail-ringing.md`
+§5; committed as `probe_code_readout.py --tgate-load` by #913). DR-0048
+left the deck change as a dedicated instrument decision. This record is
+that decision.
+
+## Decision
+
+**The deck's load model, and nothing else. No bound change, no controller
+change.**
+
+1. **The functional gate deck loads every CDAC-array control leg, on each
+   array side, as the bit cell does** (rel / hi / lo × 9 weights × p / n ×
+   `se` / `df` = 108 legs): a local `adc_drv` inverter
+   (`design/adc-top/adc_top.spice`, schematic level) and one extracted
+   `ADC_TGATE`, `gn` on the leg's active-high select `<tag>_<leg>_<w><p|n>`
+   and `gp` on the inverter output. The `p` / `n` suffix names the array
+   side, not a gate polarity. `vdd` sits on the DUT's own `vdd_gate`, both
+   channel terminals on one mid-rail node the deck never switches
+   (`vgcm vcm_tg 0 dc {vdd_val/2}`), `vsubs` grounded. Emitted by
+   `design/sar-logic/flow/gen_sar_ctrl_gates_tb.py::functional_gates()` as
+   one section; `sim/tests/test_sar_ctrl_gates_tb.py::CdacLegLoadTests`
+   pins the counts, the wiring, the terminations and the section's
+   isolation from the rest of the deck.
+2. **The leaf is pinned by content.** The inlined `.SUBCKT` block is that
+   of `layout/adc-top/parasitics/reports/20261117-165510-3a3d361/adc_tgate.para.spice`
+   (sha256 `44e9023872ae42b77b0139abdd4ce8fa46360015806a435fd56aa7fdeb6f9acf`),
+   byte-identical to the `20261121-133413-c352cac` leaf
+   `sim/device-switch-ron/testbench/tb_switch_ron_extracted.spice` inlines.
+   It is inlined rather than included because the harness owns every
+   `.include` of a committed fragment (`sim/harness/testbench.py`,
+   `FORBIDDEN_DIRECTIVES`), and the generator refuses a leaf whose digest
+   or pin order differs from the pinned ones.
+3. **The raw sum stays the pass/fail measure.** `meas tran nside_df MAX
+   v(df_nside) FROM=1.5u` and the `nside_cells_df` check at 8.9–9.1 are
+   byte-identical; above-rail samples stay in the measurement, and no
+   thresholded or rail-capped count substitutes for the raw sum. A
+   thresholded one-hot count may accompany it as a diagnostic only.
+4. **Nothing else in the deck moves.** No bound, measurement window,
+   supply, stimulus, `tran` line or clock card; the controller gate netlist
+   (`sar_ctrl.mcu7t5v0.synth.v`, sha256 `69d5e68d…`) is unchanged. The six
+   gate-level timing decks and the rung-1 ideal decks are not loaded: their
+   committed records stay evidence for the decks as recorded.
+5. **Disposition of the four points: open.** Record
+   `20261220-045145-1088783` ran an earlier load that wired one T-gate
+   between the p-side and n-side selects (54 instances, no inverters), found
+   by the EE-key review of PR #1337. It is not evidence for the load in
+   item 1. The four-corner replay on the corrected deck is inside the bound
+   (see the replay investigation's correction section); **the 45-point grid
+   on the corrected deck has not been run.** `cc9f63b` keeps its text and
+   verdicts as written.
+6. **Stop condition (the owner's ruling):** the load is adopted to model
+   what the select drivers see, not to hide an overshoot. If a raw
+   `nside_cells_df` excursion above 9.1 survives this load, the cause is in
+   the select driver; the work stops and returns to the design owner for a
+   driver-path decision rather than tuning the load model.
+
+## Alternatives considered
+
+- **Change the select drivers (`driver-change`).** Not chosen by the design
+  owner: it changes the circuit and re-opens timing, function and one-hot
+  behaviour, to answer an excursion that the extracted load already brings
+  inside the bound without touching silicon. It stays the option the stop
+  condition in Decision 6 routes to.
+- **A thresholded boolean one-hot witness alone.** Rejected: it diagnoses
+  the hazard family the check was derived for, but under the ratified
+  scoring rule (DR-0027, DR-0054) the raw sum is the check, and a parallel
+  count leaves the four raw failures in place.
+- **Move the ceiling** (to 9.2 or the measured cold envelope). Rejected:
+  relaxing a ratified bound to pass a result (CLAUDE.md), and the cold
+  envelope is set by the zero-load witness, a deck-model quantity.
+- **Load the `df` loop only.** Rejected: both loops drive the same array
+  legs with the same cells; a one-loop load would leave the `se` loop's
+  witness with the artifact this record removes and make the deck
+  asymmetric for no physical reason.
+- **`.include` the leaf from the committed fragment.** Not available: the
+  harness forbids `.include` in a fragment so one netlist sweeps the whole
+  grid, and a deck that leaves the host spells only three file references.
+- **Cap the legs at the rail inside the measurement.** Rejected: it would
+  delete the above-rail term the raw sum exists to carry.
+
+## Consequences
+
+*Every measured figure in this section, and the "Spec lines affected"
+hashes and instance count, was taken on the earlier cross-wired load (see
+Decision 5). It does not yet describe the corrected deck.*
+
+- **The four overshoots clear on the loaded deck, at the same instants.**
+  The four-corner select replay
+  (`sim/sar-logic-functional-gates/investigations/20261220-issue-1319-cdac-leg-load-replay.md`)
+  reproduces the baseline maxima to six significant figures and reads on
+  the loaded deck: `ss_-40c_2.97v` **9.04803** at 2.0008412539 µs,
+  `ss_-40c_3.30v` **9.04625** at 2.0007628136 µs, `ss_27c_3.63v` **9.03905**
+  at 33.0007809670 µs, `sf_125c_2.97v` **9.04016** at 2.0008581105 µs — all
+  inside 8.9–9.1, the above-rail term at the peak shrunk 3.5–3.8×, one leg
+  per weight asserted at every peak and no high/low overlap on any of the
+  20 accepted rows in the four windows. `ss_-40c_3.30v` reproduces issue
+  #910's E1 re-verification (9.04625, worst leg 3.35159 V) to five
+  significant figures.
+- **Full grid, record `20261220-045145-1088783` (earlier cross-wired load, not evidence for item 1):** 45 of 45 points completed, 44 PASS / 1 FAIL; the record's overall verdict is FAIL for that one point, against the baseline's 40 PASS / 5 FAIL..
+  `nside_cells_df` is inside 8.9–9.1 at all 45 points, spanning 9.00017 (`fs_125c_3.30v`) to 9.04803 (`ss_-40c_2.97v`, the grid maximum) against 9.0054–9.16026 unloaded: `ss_-40c_2.97v` 9.16026 → 9.04803, `ss_-40c_3.30v` 9.15974 → 9.04625, `ss_27c_3.63v` 9.14065 → 9.03905, `sf_125c_2.97v` 9.12987 → 9.04016, each reproducing its local replay to six significant figures. Every other previously passing check still passes: `code_*` and `conv_period_ns` are identical at all 45 points; `nside_cells_se` moves −0.014 … +0.006 (0.0287–0.0579 against a 0.1 bound); `sw_conflict_se` rises +1.76 … +2.47 at every point to 9.24–12.86 against its 15 budget (86 % used at `fs_-40c_2.97v`, 69 % unloaded) because the loaded legs change more slowly and the one-hot gap DR-0027 budgets is sampled wider; `sw_conflict_df` moves −2.42 … +2.71 to 9.65–13.33 against 20; `acq_window_ns`, `iso_gap_ns` and `iso_gap_df_ns` move by at most 0.017 ns; `iso_skew_ns` reads +0.0005 … +0.0017 against ±0.01.
+- **`err_*` against the baseline:** identical corner by corner. `err_se_max` and `err_df_max` are 0 everywhere in both records; `err_se_min` and `err_df_min` are 0 at 44 points in both and −1 at `ss_125c_2.97v` in both. Every baseline zero stays zero.
+- **What earlier records mean.** The deck's bytes changed (sha256
+  `3a386afe…` → `9d823880…`), so every record of this experiment through
+  `cc9f63b` is evidence for the unloaded instrument. They are not edited.
+  Their `nside_cells_df` FAIL rows measured what the simulator was asked to
+  solve — a leg driving no load — and are not decode failures of the
+  controller (DR-0048's attribution; the one-hot pattern is intact at each
+  recorded peak).
+- **A residual stays, stated.** Into the real load the rising legs still
+  cross the rail at the peak sample (the worst leg, `sel_hi_n_4n`, by 46.4, 51.6, 48.6 and 40.2 mV at the four replayed corners), the family every corner
+  already carried at nominal temperature inside the bound. The load
+  models the bit cells' gate, not the select routing: no interconnect RC
+  of the controller-to-array path, no place-and-route, and the channels are
+  parked rather than switched. This record is not evidence about silicon
+  overshoot; that is the post-route record's claim.
+- **Cost.** The 45-point grid took 2649.78 s of harness wall against 1951.35 s; 401–652 s of ngspice per point, median 488 s (331–512 s, median 387 s unloaded), 22 871 s against 18 035 s summed — about a quarter more simulation time for 108 extra devices and their parasitics.
+- **`probe_code_readout.py --tgate-load`** keeps its E1 construction and
+  is now an A/B knob against an *unloaded* `--netlist` fragment: on the
+  committed deck it would add a second load. Its help text says so.
+- **#1320 is untouched.** The `ss_125c_2.97v` `err_se_min` / `err_df_min`
+  failure is the expected-code reference's own instrument bias; whether it
+  reads −1 or 0 here depends only on whether #1320's fix is in the tested
+  base (it does not: PR #1322 was unmerged when record `20261220-045145-1088783` ran, and both minima read −1 there, as in the baseline.).
+
+## Spec lines affected
+
+- `README.md#target-specification` — **none changed**. No row is added,
+  widened, relaxed or removed.
+- `sim/sar-logic-functional-gates/testbench/tb_sar_logic_functional_gates.spice`
+  — **new** control-leg load section (54 `ADC_TGATE` instances, the leaf
+  subckt, two tie sources); every other line unchanged. sha256
+  `3a386afe…` → `9d823880…`.
+- `sim/sar-logic-functional-gates/testbench/tb.json` — `netlist_provenance`,
+  `checks.nside_cells_df.description`, `evidence.notes` — **clarified (no
+  value change)**: the deck names its load and the check states that the
+  bound, window and raw sum are unchanged. `analyses`, every bound, the
+  corner set and the `tran` line are byte-identical (manifest sha256
+  `a9e8b4e7…` → `589add00…`).
+- `design/sar-logic/flow/gen_sar_ctrl_gates_tb.py` — emits the load
+  (`functional_gates()`); every timing target byte-identical.
+- `design/sar-logic/flow/probe_code_readout.py` — `--tgate-load` help
+  **clarified (no construction change)**.
+- `sim/sar-logic-functional-gates/records/*` — `cc9f63b` and earlier
+  **untouched**; `20261220-045145-1088783` is new and supersedes `cc9f63b`.
+- `spec/decision-records/DR-0048-nside-witness-above-rail-attribution.md`,
+  `DR-0027-gate-decode-one-hot-hazard-budget.md`,
+  `DR-0054-gate-deck-clock-edge-resolution.md` — **not superseded, not
+  edited**.

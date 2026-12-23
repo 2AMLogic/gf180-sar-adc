@@ -183,6 +183,41 @@ slower than a single loop's own per-ns cost
 (`sim/sar-logic-timing-gates/investigations/
 20260917-issue-303-five-loop-composition-cost.md`).
 
+## CDAC control-leg load (issue #1319)
+
+The FUNCTIONAL deck's select legs drive nothing physical: the behavioural
+CDAC reads them inside B-source expressions, which sense voltage with
+infinite impedance, so each leg's only load is its driver's own parasitics.
+Into that near-zero load the driver's gate-drain coupling puts a rising
+leg tenths of a volt above the rail, and `nside_cells_df` -- the raw
+18-leg voltage sum DR-0027 bounds at 8.9-9.1 -- overshot 9.1 at four
+slow-NMOS points of record `20261210-110820-cc9f63b` (9.1299-9.1603) with
+the boolean one-hot pattern intact at every peak. The real bit cell
+(`design/cdac/cdac_array.sch`) loads every control leg with one
+transmission gate; DR-0048 measured the same excursion at 9.0463 into that
+load (issue #910's E1, re-runnable as `probe_code_readout.py
+--tgate-load`).
+
+`functional_gates()` therefore emits, per CDAC-array control leg and array
+side of each loop (rel/hi/lo x 9 weights x p/n x `se`/`df`), one local
+`adc_drv` inverter and one extracted `ADC_TGATE` (108 of each), as
+`design/adc-top/adc_top.spice`'s `adc_cdac_cell` wires them: `gn` on the
+active-high select, `gp` on the inverter's output. The `p`/`n` suffix of a
+leg net names the array side, not a gate polarity. The leaf's `.SUBCKT`
+block is inlined verbatim (the harness owns every `.include`, so a
+committed fragment cannot include the leaf) and pinned by sha256 so an
+edited or re-extracted leaf is refused rather than silently loaded.
+Channels are parked on one mid-rail node the deck never switches (the gate
+capacitance is the load), `vsubs` is grounded and the `vdd` pin sits on the
+DUT's own `vdd_gate`. The design owner
+selected this over a driver change (issue #1319, operator ruling
+2026-12-19; `spec/decision-records/
+DR-0056-functional-deck-cdac-control-leg-load.md`). It is a deck change
+only: no bound, measurement window, stimulus, `tran` line or controller
+netlist moves, the raw sum stays the pass/fail measure, and the timing
+decks and the rung-1 ideal decks are not loaded (their committed records
+stay evidence for the decks as recorded).
+
 ## Per-loop timing decomposition (issue #311)
 
 Nothing in the five loops' measurement definitions requires them to share
@@ -243,7 +278,7 @@ from sim.harness.pdk import Pdk, PdkNotFound, find_pdk  # noqa: E402
 
 import gate_netlist_to_spice as g2s  # noqa: E402
 import gen_sar_logic as gen  # noqa: E402
-from flow_env import LIB_TAG, TOP  # noqa: E402
+from flow_env import LIB_TAG, TOP, sha256  # noqa: E402
 
 #: The chosen library, per ../rtl/README.md -- see module docstring.
 LIBRARY = "gf180mcu_fd_sc_mcu7t5v0"
@@ -278,6 +313,54 @@ FUNCTIONAL_CLOCK_STOP_NS = 64_500
 #: order as a gf180mcu 5 V standard cell's own output transition, and
 #: 0.35 % of the 62.5 ns bit cycle these decks measure margins in.
 CMP_OUT_RC = ("1k", "100f")
+
+#: The extracted CDAC T-gate leaf whose gate loads the FUNCTIONAL deck's
+#: control legs (issue #1319 -- see module docstring, "CDAC control-leg
+#: load"): the leaf DR-0048's E1 measurement was taken with and the one
+#: `probe_code_readout.py --tgate-load` names. Its `.SUBCKT` block is
+#: inlined, and its digest is pinned so the deck cannot drift with a later
+#: re-extraction of the same path.
+TGATE_LEAF = (
+    REPO / "layout" / "adc-top" / "parasitics" / "reports"
+    / "20261117-165510-3a3d361" / "adc_tgate.para.spice"
+)
+TGATE_LEAF_SHA256 = "44e9023872ae42b77b0139abdd4ce8fa46360015806a435fd56aa7fdeb6f9acf"
+TGATE_MODEL = "ADC_TGATE"
+
+#: The leaf's pin order, which every instance below wires positionally. The
+#: generator refuses a leaf whose `.SUBCKT` line differs rather than
+#: connecting a reordered pin set to the wrong net.
+TGATE_PINS = ("gn", "gp", "vdd", "vin", "vout", "vsubs")
+
+#: The CDAC-array control-leg families, as the committed testbench names
+#: them (`<tag>_<leg>_<w><n|p>`), and the nine bit weights -- the legs
+#: `design/cdac/cdac_array.sch` loads with one transmission gate each.
+TGATE_LEGS = ("rel_n", "sel_hi_n", "sel_lo_n")
+TGATE_WEIGHTS = (256, 128, 64, 32, 16, 8, 4, 2, 1)
+
+#: Where the instances' channel terminals park (a mid-rail source the deck
+#: never switches -- the gate capacitance is the load) and the substrate
+#: net the leaf's parasitic capacitors return to (grounded).
+TGATE_PARK_NET = "vcm_tg"
+TGATE_SUBS_NET = "vsubs"
+
+#: The loops `gen_sar_logic._functional_body` composes (`se`, `df`), each
+#: of which drives its own full set of CDAC control legs. Mirrors that
+#: function's two `_loop(...)` calls -- deliberately restated, so a loop
+#: added there without a load here is a test failure, not a silent gap.
+TGATE_LOADED_LOOPS = ("se", "df")
+
+#: Where each leg's local driver inverter comes from, and its subckt name:
+#: `adc_cdac_cell` gives every leg of every array side its own `adc_drv`,
+#: which makes the T-gate's PMOS gate from the routed active-high select.
+DRIVER_SOURCE = REPO / "design" / "adc-top" / "adc_top.spice"
+DRIVER_MODEL = "adc_drv"
+
+#: The two array sides. A leg net's `p`/`n` suffix names the side, not a
+#: transistor gate polarity: both selects are active-high NMOS gate drives.
+TGATE_SIDES = ("p", "n")
+
+TGATE_LOAD_BANNER = "* ---- CDAC control-leg load (issue #1319, DR-0056) ----"
 
 GENERATOR_PATH = "design/sar-logic/flow/gen_sar_ctrl_gates_tb.py"
 
@@ -348,6 +431,116 @@ def _assert_supply_is_globally_scoped(text: str) -> None:
     )
 
 
+def _tgate_subckt_text() -> str:
+    """The pinned leaf's `.SUBCKT <TGATE_MODEL> ... .ENDS` block, verbatim.
+
+    The leaf is read by content and refused unless its sha256 is the pinned
+    one: every record of this deck rests on exactly that gate load, so an
+    edited or re-extracted leaf must be re-pinned deliberately, not picked
+    up by the next regeneration (issue #1319).
+    """
+    raw = TGATE_LEAF.read_bytes()
+    digest = sha256(TGATE_LEAF)
+    if digest != TGATE_LEAF_SHA256:
+        raise GateTbError(
+            f"{TGATE_LEAF} sha256 {digest} is not the pinned leaf "
+            f"{TGATE_LEAF_SHA256} -- the functional deck's control-leg load "
+            "would change under every record; re-pin it deliberately"
+        )
+    lines = raw.decode().splitlines()
+    model = TGATE_MODEL.lower()
+    starts = [i for i, line in enumerate(lines)
+              if line.lower().startswith(f".subckt {model}")]
+    ends = [i for i, line in enumerate(lines)
+            if line.lower().startswith(f".ends {model}")]
+    if len(starts) != 1 or len(ends) != 1 or ends[0] < starts[0]:
+        raise GateTbError(
+            f"{TGATE_LEAF} does not carry exactly one {TGATE_MODEL} subckt "
+            f"(starts {starts}, ends {ends})"
+        )
+    return "\n".join(lines[starts[0]:ends[0] + 1])
+
+
+def _tgate_leaf_pins() -> tuple[str, ...]:
+    """The inlined leaf's pin order, as its own `.SUBCKT` line declares it."""
+    return tuple(_tgate_subckt_text().splitlines()[0].split()[2:])
+
+
+def _driver_subckt_text() -> str:
+    """The integrated design's `.subckt adc_drv ... .ends` block, verbatim."""
+    lines = DRIVER_SOURCE.read_text().splitlines()
+    starts = [i for i, line in enumerate(lines)
+              if line.lower().split()[:2] == [".subckt", DRIVER_MODEL]]
+    if len(starts) != 1:
+        raise GateTbError(
+            f"{DRIVER_SOURCE} does not carry exactly one {DRIVER_MODEL} subckt"
+        )
+    if lines[starts[0]].split()[2:] != ["a", "y", "vdd", "vss"]:
+        raise GateTbError(
+            f"{DRIVER_MODEL}'s pin order is not a y vdd vss -- the instance "
+            "lines wire it positionally"
+        )
+    for end in range(starts[0], len(lines)):
+        if lines[end].lower().startswith(".ends"):
+            return "\n".join(lines[starts[0]:end + 1])
+    raise GateTbError(f"{DRIVER_SOURCE}: {DRIVER_MODEL} has no .ends")
+
+
+def _tgate_load_lines() -> list[str]:
+    """The control-leg load emitted after `TGATE_LOAD_BANNER` -- see the
+    module docstring's "CDAC control-leg load". Per leg and per array side,
+    as `adc_cdac_cell` wires it: one local `adc_drv` inverter on the select
+    and one extracted `ADC_TGATE` with `gn` on the select and `gp` on the
+    inverter's output. Same construction as
+    `probe_code_readout._tgate_load`.
+    """
+    pins = _tgate_leaf_pins()
+    if pins != TGATE_PINS:
+        raise GateTbError(
+            f"the leaf's pin order {list(pins)} is not {list(TGATE_PINS)} -- "
+            "the instance lines wire it positionally; reorder TGATE_PINS "
+            "deliberately"
+        )
+    nets = {"gn": "{leg}", "gp": "{leg}_gp", "vdd": SUPPLY_NET,
+            "vin": TGATE_PARK_NET, "vout": TGATE_PARK_NET,
+            "vsubs": TGATE_SUBS_NET}
+    L: list[str] = []
+    a = L.append
+    a("* Every CDAC-array control leg of both loops, on each array side,")
+    a("* drives what one design/adc-top/adc_top.spice adc_cdac_cell leg")
+    a("* puts on it: the local adc_drv inverter's input and the NMOS gate of")
+    a("* its own T-gate. The inverter output drives that T-gate's PMOS gate.")
+    a("* Without a load a leg drives only B-source expressions (infinite")
+    a("* impedance), and its driver's gate-drain coupling puts a rising leg")
+    a("* tenths of a volt above the rail: nside_cells_df's raw sum")
+    a("* overshot 9.1 at four slow-NMOS points (record")
+    a("* 20261210-110820-cc9f63b). The 8.9-9.1 bound, the 1.5 us window and")
+    a("* the raw sum are unchanged; the load is the whole change")
+    a("* (issue #1319, DR-0056).")
+    a(f"* Leaf: {TGATE_LEAF.relative_to(REPO)}")
+    a("* (klt extract --parasitics), sha256")
+    a(f"* {TGATE_LEAF_SHA256}.")
+    a(f"* Driver: {DRIVER_SOURCE.relative_to(REPO)} (schematic level).")
+    a("* Both .subckt blocks are inlined verbatim: the harness owns every")
+    a("* .include of a committed fragment.")
+    a("* Channels parked on vcm_tg = VDD/2 and never switched. vsubs")
+    a("* grounded, vdd on the DUT's vdd_gate.")
+    L += _tgate_subckt_text().splitlines()
+    L += _driver_subckt_text().splitlines()
+    a(f"vgcm {TGATE_PARK_NET} 0 dc {{vdd_val/2}}")
+    a(f"vsubsrc {TGATE_SUBS_NET} 0 dc 0")
+    for tag in TGATE_LOADED_LOOPS:
+        for leg in TGATE_LEGS:
+            for w in TGATE_WEIGHTS:
+                for side in TGATE_SIDES:
+                    name = f"{tag}_{leg}_{w}{side}"
+                    a(f"Xdrv_{name} {name} {name}_gp {SUPPLY_NET} {GROUND_NET} "
+                      f"{DRIVER_MODEL}")
+                    a(f"Xtg_{name} " + " ".join(nets[p].format(leg=name) for p in pins)
+                      + f" {TGATE_MODEL}")
+    return L
+
+
 def functional_gates(pdk: Pdk | None = None) -> str:
     pdk = pdk or find_pdk()
     subckt_text, used = _gate_subckt_text(pdk)
@@ -359,6 +552,7 @@ def functional_gates(pdk: Pdk | None = None) -> str:
         cmp_out_rc=CMP_OUT_RC,
         clock_lines=gen.explicit_edge_clock(FUNCTIONAL_CLOCK_STOP_NS),
     )
+    body += ["", TGATE_LOAD_BANNER, *_tgate_load_lines()]
     return _assemble(body, subckt_text, used)
 
 

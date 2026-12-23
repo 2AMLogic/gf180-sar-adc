@@ -1204,6 +1204,283 @@ vdfn df_vinn 0 pwl(0 {vcm+vref/2-lsbdf/4} 64000.0n {vcm-vref/2-lsbdf/4})
 bdfexp df_exp 0 V = min(max(512+floor((v(df_shxp)-v(df_shxn))/lsbdf),0),1023)
 bdferr df_err 0 V = min(v(df_drdy),v(df_drdyg))>vth ? v(df_code)-v(df_exp) : 0
 
+* ---- CDAC control-leg load (issue #1319, DR-0056) ----
+* Every CDAC-array control leg of both loops, on each array side,
+* drives what one design/adc-top/adc_top.spice adc_cdac_cell leg
+* puts on it: the local adc_drv inverter's input and the NMOS gate of
+* its own T-gate. The inverter output drives that T-gate's PMOS gate.
+* Without a load a leg drives only B-source expressions (infinite
+* impedance), and its driver's gate-drain coupling puts a rising leg
+* tenths of a volt above the rail: nside_cells_df's raw sum
+* overshot 9.1 at four slow-NMOS points (record
+* 20261210-110820-cc9f63b). The 8.9-9.1 bound, the 1.5 us window and
+* the raw sum are unchanged; the load is the whole change
+* (issue #1319, DR-0056).
+* Leaf: layout/adc-top/parasitics/reports/20261117-165510-3a3d361/adc_tgate.para.spice
+* (klt extract --parasitics), sha256
+* 44e9023872ae42b77b0139abdd4ce8fa46360015806a435fd56aa7fdeb6f9acf.
+* Driver: design/adc-top/adc_top.spice (schematic level).
+* Both .subckt blocks are inlined verbatim: the harness owns every
+* .include of a committed fragment.
+* Channels parked on vcm_tg = VDD/2 and never switched. vsubs
+* grounded, vdd on the DUT's vdd_gate.
+.SUBCKT ADC_TGATE gn gp vdd vin vout vsubs
+* device instance $1 r0 *1 1.24,5 nfet
+X$1 vin__t0 gn__t0 vout__t0 vsubs nfet_03v3 L=0.28U W=10U AS=11P AD=11P
++ PS=22.2U PD=22.2U
+* device instance $2 r0 *1 5.02,10 pfet
+X$2 vin__t1 gp__t0 vout__t1 vdd__t0 pfet_03v3 L=0.28U W=20U AS=22P AD=22P
++ PS=42.2U PD=42.2U
+* device instance gn_t0 r0 *1 0,0 
+Rgn_t0 gn__t0 gn 52.9302
+* device instance gn r0 *1 0,0 
+Cgn gn vsubs 5.86084e-16
+* device instance gp_t0 r0 *1 0,0 
+Rgp_t0 gp__t0 gp 75.8294
+* device instance gp r0 *1 0,0 
+Cgp gp vsubs 7.64977e-16
+* device instance vdd_t0 r0 *1 0,0 
+Rvdd_t0 vdd__t0 vdd 433.8957
+* device instance vdd r0 *1 0,0 
+Cvdd vdd vsubs 4.208107e-15
+* device instance vin_t0 r0 *1 0,0 
+Rvin_t0 vin__t0 vin 59.6585
+* device instance vin_t1 r0 *1 0,0 
+Rvin_t1 vin__t1 vin 59.6585
+* device instance vin r0 *1 0,0 
+Cvin vin vsubs 4.203056e-15
+* device instance vout_t0 r0 *1 0,0 
+Rvout_t0 vout__t0 vout 37.93035
+* device instance vout_t1 r0 *1 0,0 
+Rvout_t1 vout__t1 vout 37.93035
+* device instance vout r0 *1 0,0 
+Cvout vout vsubs 3.845272e-15
+* device instance vsubs_dctie r0 *1 0,0 
+Rvsubs_dctie vsubs 0 1e+12
+.ENDS ADC_TGATE
+.subckt adc_drv a y vdd vss
+Xp y a vdd vdd pfet_03v3 w=8u l=0.35u
+Xn y a vss vss nfet_03v3 w=4u l=0.35u
+.ends adc_drv
+vgcm vcm_tg 0 dc {vdd_val/2}
+vsubsrc vsubs 0 dc 0
+Xdrv_se_rel_n_256p se_rel_n_256p se_rel_n_256p_gp vdd_gate 0 adc_drv
+Xtg_se_rel_n_256p se_rel_n_256p se_rel_n_256p_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_se_rel_n_256n se_rel_n_256n se_rel_n_256n_gp vdd_gate 0 adc_drv
+Xtg_se_rel_n_256n se_rel_n_256n se_rel_n_256n_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_se_rel_n_128p se_rel_n_128p se_rel_n_128p_gp vdd_gate 0 adc_drv
+Xtg_se_rel_n_128p se_rel_n_128p se_rel_n_128p_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_se_rel_n_128n se_rel_n_128n se_rel_n_128n_gp vdd_gate 0 adc_drv
+Xtg_se_rel_n_128n se_rel_n_128n se_rel_n_128n_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_se_rel_n_64p se_rel_n_64p se_rel_n_64p_gp vdd_gate 0 adc_drv
+Xtg_se_rel_n_64p se_rel_n_64p se_rel_n_64p_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_se_rel_n_64n se_rel_n_64n se_rel_n_64n_gp vdd_gate 0 adc_drv
+Xtg_se_rel_n_64n se_rel_n_64n se_rel_n_64n_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_se_rel_n_32p se_rel_n_32p se_rel_n_32p_gp vdd_gate 0 adc_drv
+Xtg_se_rel_n_32p se_rel_n_32p se_rel_n_32p_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_se_rel_n_32n se_rel_n_32n se_rel_n_32n_gp vdd_gate 0 adc_drv
+Xtg_se_rel_n_32n se_rel_n_32n se_rel_n_32n_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_se_rel_n_16p se_rel_n_16p se_rel_n_16p_gp vdd_gate 0 adc_drv
+Xtg_se_rel_n_16p se_rel_n_16p se_rel_n_16p_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_se_rel_n_16n se_rel_n_16n se_rel_n_16n_gp vdd_gate 0 adc_drv
+Xtg_se_rel_n_16n se_rel_n_16n se_rel_n_16n_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_se_rel_n_8p se_rel_n_8p se_rel_n_8p_gp vdd_gate 0 adc_drv
+Xtg_se_rel_n_8p se_rel_n_8p se_rel_n_8p_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_se_rel_n_8n se_rel_n_8n se_rel_n_8n_gp vdd_gate 0 adc_drv
+Xtg_se_rel_n_8n se_rel_n_8n se_rel_n_8n_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_se_rel_n_4p se_rel_n_4p se_rel_n_4p_gp vdd_gate 0 adc_drv
+Xtg_se_rel_n_4p se_rel_n_4p se_rel_n_4p_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_se_rel_n_4n se_rel_n_4n se_rel_n_4n_gp vdd_gate 0 adc_drv
+Xtg_se_rel_n_4n se_rel_n_4n se_rel_n_4n_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_se_rel_n_2p se_rel_n_2p se_rel_n_2p_gp vdd_gate 0 adc_drv
+Xtg_se_rel_n_2p se_rel_n_2p se_rel_n_2p_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_se_rel_n_2n se_rel_n_2n se_rel_n_2n_gp vdd_gate 0 adc_drv
+Xtg_se_rel_n_2n se_rel_n_2n se_rel_n_2n_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_se_rel_n_1p se_rel_n_1p se_rel_n_1p_gp vdd_gate 0 adc_drv
+Xtg_se_rel_n_1p se_rel_n_1p se_rel_n_1p_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_se_rel_n_1n se_rel_n_1n se_rel_n_1n_gp vdd_gate 0 adc_drv
+Xtg_se_rel_n_1n se_rel_n_1n se_rel_n_1n_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_se_sel_hi_n_256p se_sel_hi_n_256p se_sel_hi_n_256p_gp vdd_gate 0 adc_drv
+Xtg_se_sel_hi_n_256p se_sel_hi_n_256p se_sel_hi_n_256p_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_se_sel_hi_n_256n se_sel_hi_n_256n se_sel_hi_n_256n_gp vdd_gate 0 adc_drv
+Xtg_se_sel_hi_n_256n se_sel_hi_n_256n se_sel_hi_n_256n_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_se_sel_hi_n_128p se_sel_hi_n_128p se_sel_hi_n_128p_gp vdd_gate 0 adc_drv
+Xtg_se_sel_hi_n_128p se_sel_hi_n_128p se_sel_hi_n_128p_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_se_sel_hi_n_128n se_sel_hi_n_128n se_sel_hi_n_128n_gp vdd_gate 0 adc_drv
+Xtg_se_sel_hi_n_128n se_sel_hi_n_128n se_sel_hi_n_128n_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_se_sel_hi_n_64p se_sel_hi_n_64p se_sel_hi_n_64p_gp vdd_gate 0 adc_drv
+Xtg_se_sel_hi_n_64p se_sel_hi_n_64p se_sel_hi_n_64p_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_se_sel_hi_n_64n se_sel_hi_n_64n se_sel_hi_n_64n_gp vdd_gate 0 adc_drv
+Xtg_se_sel_hi_n_64n se_sel_hi_n_64n se_sel_hi_n_64n_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_se_sel_hi_n_32p se_sel_hi_n_32p se_sel_hi_n_32p_gp vdd_gate 0 adc_drv
+Xtg_se_sel_hi_n_32p se_sel_hi_n_32p se_sel_hi_n_32p_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_se_sel_hi_n_32n se_sel_hi_n_32n se_sel_hi_n_32n_gp vdd_gate 0 adc_drv
+Xtg_se_sel_hi_n_32n se_sel_hi_n_32n se_sel_hi_n_32n_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_se_sel_hi_n_16p se_sel_hi_n_16p se_sel_hi_n_16p_gp vdd_gate 0 adc_drv
+Xtg_se_sel_hi_n_16p se_sel_hi_n_16p se_sel_hi_n_16p_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_se_sel_hi_n_16n se_sel_hi_n_16n se_sel_hi_n_16n_gp vdd_gate 0 adc_drv
+Xtg_se_sel_hi_n_16n se_sel_hi_n_16n se_sel_hi_n_16n_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_se_sel_hi_n_8p se_sel_hi_n_8p se_sel_hi_n_8p_gp vdd_gate 0 adc_drv
+Xtg_se_sel_hi_n_8p se_sel_hi_n_8p se_sel_hi_n_8p_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_se_sel_hi_n_8n se_sel_hi_n_8n se_sel_hi_n_8n_gp vdd_gate 0 adc_drv
+Xtg_se_sel_hi_n_8n se_sel_hi_n_8n se_sel_hi_n_8n_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_se_sel_hi_n_4p se_sel_hi_n_4p se_sel_hi_n_4p_gp vdd_gate 0 adc_drv
+Xtg_se_sel_hi_n_4p se_sel_hi_n_4p se_sel_hi_n_4p_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_se_sel_hi_n_4n se_sel_hi_n_4n se_sel_hi_n_4n_gp vdd_gate 0 adc_drv
+Xtg_se_sel_hi_n_4n se_sel_hi_n_4n se_sel_hi_n_4n_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_se_sel_hi_n_2p se_sel_hi_n_2p se_sel_hi_n_2p_gp vdd_gate 0 adc_drv
+Xtg_se_sel_hi_n_2p se_sel_hi_n_2p se_sel_hi_n_2p_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_se_sel_hi_n_2n se_sel_hi_n_2n se_sel_hi_n_2n_gp vdd_gate 0 adc_drv
+Xtg_se_sel_hi_n_2n se_sel_hi_n_2n se_sel_hi_n_2n_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_se_sel_hi_n_1p se_sel_hi_n_1p se_sel_hi_n_1p_gp vdd_gate 0 adc_drv
+Xtg_se_sel_hi_n_1p se_sel_hi_n_1p se_sel_hi_n_1p_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_se_sel_hi_n_1n se_sel_hi_n_1n se_sel_hi_n_1n_gp vdd_gate 0 adc_drv
+Xtg_se_sel_hi_n_1n se_sel_hi_n_1n se_sel_hi_n_1n_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_se_sel_lo_n_256p se_sel_lo_n_256p se_sel_lo_n_256p_gp vdd_gate 0 adc_drv
+Xtg_se_sel_lo_n_256p se_sel_lo_n_256p se_sel_lo_n_256p_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_se_sel_lo_n_256n se_sel_lo_n_256n se_sel_lo_n_256n_gp vdd_gate 0 adc_drv
+Xtg_se_sel_lo_n_256n se_sel_lo_n_256n se_sel_lo_n_256n_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_se_sel_lo_n_128p se_sel_lo_n_128p se_sel_lo_n_128p_gp vdd_gate 0 adc_drv
+Xtg_se_sel_lo_n_128p se_sel_lo_n_128p se_sel_lo_n_128p_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_se_sel_lo_n_128n se_sel_lo_n_128n se_sel_lo_n_128n_gp vdd_gate 0 adc_drv
+Xtg_se_sel_lo_n_128n se_sel_lo_n_128n se_sel_lo_n_128n_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_se_sel_lo_n_64p se_sel_lo_n_64p se_sel_lo_n_64p_gp vdd_gate 0 adc_drv
+Xtg_se_sel_lo_n_64p se_sel_lo_n_64p se_sel_lo_n_64p_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_se_sel_lo_n_64n se_sel_lo_n_64n se_sel_lo_n_64n_gp vdd_gate 0 adc_drv
+Xtg_se_sel_lo_n_64n se_sel_lo_n_64n se_sel_lo_n_64n_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_se_sel_lo_n_32p se_sel_lo_n_32p se_sel_lo_n_32p_gp vdd_gate 0 adc_drv
+Xtg_se_sel_lo_n_32p se_sel_lo_n_32p se_sel_lo_n_32p_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_se_sel_lo_n_32n se_sel_lo_n_32n se_sel_lo_n_32n_gp vdd_gate 0 adc_drv
+Xtg_se_sel_lo_n_32n se_sel_lo_n_32n se_sel_lo_n_32n_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_se_sel_lo_n_16p se_sel_lo_n_16p se_sel_lo_n_16p_gp vdd_gate 0 adc_drv
+Xtg_se_sel_lo_n_16p se_sel_lo_n_16p se_sel_lo_n_16p_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_se_sel_lo_n_16n se_sel_lo_n_16n se_sel_lo_n_16n_gp vdd_gate 0 adc_drv
+Xtg_se_sel_lo_n_16n se_sel_lo_n_16n se_sel_lo_n_16n_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_se_sel_lo_n_8p se_sel_lo_n_8p se_sel_lo_n_8p_gp vdd_gate 0 adc_drv
+Xtg_se_sel_lo_n_8p se_sel_lo_n_8p se_sel_lo_n_8p_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_se_sel_lo_n_8n se_sel_lo_n_8n se_sel_lo_n_8n_gp vdd_gate 0 adc_drv
+Xtg_se_sel_lo_n_8n se_sel_lo_n_8n se_sel_lo_n_8n_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_se_sel_lo_n_4p se_sel_lo_n_4p se_sel_lo_n_4p_gp vdd_gate 0 adc_drv
+Xtg_se_sel_lo_n_4p se_sel_lo_n_4p se_sel_lo_n_4p_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_se_sel_lo_n_4n se_sel_lo_n_4n se_sel_lo_n_4n_gp vdd_gate 0 adc_drv
+Xtg_se_sel_lo_n_4n se_sel_lo_n_4n se_sel_lo_n_4n_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_se_sel_lo_n_2p se_sel_lo_n_2p se_sel_lo_n_2p_gp vdd_gate 0 adc_drv
+Xtg_se_sel_lo_n_2p se_sel_lo_n_2p se_sel_lo_n_2p_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_se_sel_lo_n_2n se_sel_lo_n_2n se_sel_lo_n_2n_gp vdd_gate 0 adc_drv
+Xtg_se_sel_lo_n_2n se_sel_lo_n_2n se_sel_lo_n_2n_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_se_sel_lo_n_1p se_sel_lo_n_1p se_sel_lo_n_1p_gp vdd_gate 0 adc_drv
+Xtg_se_sel_lo_n_1p se_sel_lo_n_1p se_sel_lo_n_1p_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_se_sel_lo_n_1n se_sel_lo_n_1n se_sel_lo_n_1n_gp vdd_gate 0 adc_drv
+Xtg_se_sel_lo_n_1n se_sel_lo_n_1n se_sel_lo_n_1n_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_df_rel_n_256p df_rel_n_256p df_rel_n_256p_gp vdd_gate 0 adc_drv
+Xtg_df_rel_n_256p df_rel_n_256p df_rel_n_256p_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_df_rel_n_256n df_rel_n_256n df_rel_n_256n_gp vdd_gate 0 adc_drv
+Xtg_df_rel_n_256n df_rel_n_256n df_rel_n_256n_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_df_rel_n_128p df_rel_n_128p df_rel_n_128p_gp vdd_gate 0 adc_drv
+Xtg_df_rel_n_128p df_rel_n_128p df_rel_n_128p_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_df_rel_n_128n df_rel_n_128n df_rel_n_128n_gp vdd_gate 0 adc_drv
+Xtg_df_rel_n_128n df_rel_n_128n df_rel_n_128n_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_df_rel_n_64p df_rel_n_64p df_rel_n_64p_gp vdd_gate 0 adc_drv
+Xtg_df_rel_n_64p df_rel_n_64p df_rel_n_64p_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_df_rel_n_64n df_rel_n_64n df_rel_n_64n_gp vdd_gate 0 adc_drv
+Xtg_df_rel_n_64n df_rel_n_64n df_rel_n_64n_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_df_rel_n_32p df_rel_n_32p df_rel_n_32p_gp vdd_gate 0 adc_drv
+Xtg_df_rel_n_32p df_rel_n_32p df_rel_n_32p_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_df_rel_n_32n df_rel_n_32n df_rel_n_32n_gp vdd_gate 0 adc_drv
+Xtg_df_rel_n_32n df_rel_n_32n df_rel_n_32n_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_df_rel_n_16p df_rel_n_16p df_rel_n_16p_gp vdd_gate 0 adc_drv
+Xtg_df_rel_n_16p df_rel_n_16p df_rel_n_16p_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_df_rel_n_16n df_rel_n_16n df_rel_n_16n_gp vdd_gate 0 adc_drv
+Xtg_df_rel_n_16n df_rel_n_16n df_rel_n_16n_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_df_rel_n_8p df_rel_n_8p df_rel_n_8p_gp vdd_gate 0 adc_drv
+Xtg_df_rel_n_8p df_rel_n_8p df_rel_n_8p_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_df_rel_n_8n df_rel_n_8n df_rel_n_8n_gp vdd_gate 0 adc_drv
+Xtg_df_rel_n_8n df_rel_n_8n df_rel_n_8n_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_df_rel_n_4p df_rel_n_4p df_rel_n_4p_gp vdd_gate 0 adc_drv
+Xtg_df_rel_n_4p df_rel_n_4p df_rel_n_4p_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_df_rel_n_4n df_rel_n_4n df_rel_n_4n_gp vdd_gate 0 adc_drv
+Xtg_df_rel_n_4n df_rel_n_4n df_rel_n_4n_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_df_rel_n_2p df_rel_n_2p df_rel_n_2p_gp vdd_gate 0 adc_drv
+Xtg_df_rel_n_2p df_rel_n_2p df_rel_n_2p_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_df_rel_n_2n df_rel_n_2n df_rel_n_2n_gp vdd_gate 0 adc_drv
+Xtg_df_rel_n_2n df_rel_n_2n df_rel_n_2n_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_df_rel_n_1p df_rel_n_1p df_rel_n_1p_gp vdd_gate 0 adc_drv
+Xtg_df_rel_n_1p df_rel_n_1p df_rel_n_1p_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_df_rel_n_1n df_rel_n_1n df_rel_n_1n_gp vdd_gate 0 adc_drv
+Xtg_df_rel_n_1n df_rel_n_1n df_rel_n_1n_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_df_sel_hi_n_256p df_sel_hi_n_256p df_sel_hi_n_256p_gp vdd_gate 0 adc_drv
+Xtg_df_sel_hi_n_256p df_sel_hi_n_256p df_sel_hi_n_256p_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_df_sel_hi_n_256n df_sel_hi_n_256n df_sel_hi_n_256n_gp vdd_gate 0 adc_drv
+Xtg_df_sel_hi_n_256n df_sel_hi_n_256n df_sel_hi_n_256n_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_df_sel_hi_n_128p df_sel_hi_n_128p df_sel_hi_n_128p_gp vdd_gate 0 adc_drv
+Xtg_df_sel_hi_n_128p df_sel_hi_n_128p df_sel_hi_n_128p_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_df_sel_hi_n_128n df_sel_hi_n_128n df_sel_hi_n_128n_gp vdd_gate 0 adc_drv
+Xtg_df_sel_hi_n_128n df_sel_hi_n_128n df_sel_hi_n_128n_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_df_sel_hi_n_64p df_sel_hi_n_64p df_sel_hi_n_64p_gp vdd_gate 0 adc_drv
+Xtg_df_sel_hi_n_64p df_sel_hi_n_64p df_sel_hi_n_64p_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_df_sel_hi_n_64n df_sel_hi_n_64n df_sel_hi_n_64n_gp vdd_gate 0 adc_drv
+Xtg_df_sel_hi_n_64n df_sel_hi_n_64n df_sel_hi_n_64n_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_df_sel_hi_n_32p df_sel_hi_n_32p df_sel_hi_n_32p_gp vdd_gate 0 adc_drv
+Xtg_df_sel_hi_n_32p df_sel_hi_n_32p df_sel_hi_n_32p_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_df_sel_hi_n_32n df_sel_hi_n_32n df_sel_hi_n_32n_gp vdd_gate 0 adc_drv
+Xtg_df_sel_hi_n_32n df_sel_hi_n_32n df_sel_hi_n_32n_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_df_sel_hi_n_16p df_sel_hi_n_16p df_sel_hi_n_16p_gp vdd_gate 0 adc_drv
+Xtg_df_sel_hi_n_16p df_sel_hi_n_16p df_sel_hi_n_16p_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_df_sel_hi_n_16n df_sel_hi_n_16n df_sel_hi_n_16n_gp vdd_gate 0 adc_drv
+Xtg_df_sel_hi_n_16n df_sel_hi_n_16n df_sel_hi_n_16n_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_df_sel_hi_n_8p df_sel_hi_n_8p df_sel_hi_n_8p_gp vdd_gate 0 adc_drv
+Xtg_df_sel_hi_n_8p df_sel_hi_n_8p df_sel_hi_n_8p_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_df_sel_hi_n_8n df_sel_hi_n_8n df_sel_hi_n_8n_gp vdd_gate 0 adc_drv
+Xtg_df_sel_hi_n_8n df_sel_hi_n_8n df_sel_hi_n_8n_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_df_sel_hi_n_4p df_sel_hi_n_4p df_sel_hi_n_4p_gp vdd_gate 0 adc_drv
+Xtg_df_sel_hi_n_4p df_sel_hi_n_4p df_sel_hi_n_4p_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_df_sel_hi_n_4n df_sel_hi_n_4n df_sel_hi_n_4n_gp vdd_gate 0 adc_drv
+Xtg_df_sel_hi_n_4n df_sel_hi_n_4n df_sel_hi_n_4n_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_df_sel_hi_n_2p df_sel_hi_n_2p df_sel_hi_n_2p_gp vdd_gate 0 adc_drv
+Xtg_df_sel_hi_n_2p df_sel_hi_n_2p df_sel_hi_n_2p_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_df_sel_hi_n_2n df_sel_hi_n_2n df_sel_hi_n_2n_gp vdd_gate 0 adc_drv
+Xtg_df_sel_hi_n_2n df_sel_hi_n_2n df_sel_hi_n_2n_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_df_sel_hi_n_1p df_sel_hi_n_1p df_sel_hi_n_1p_gp vdd_gate 0 adc_drv
+Xtg_df_sel_hi_n_1p df_sel_hi_n_1p df_sel_hi_n_1p_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_df_sel_hi_n_1n df_sel_hi_n_1n df_sel_hi_n_1n_gp vdd_gate 0 adc_drv
+Xtg_df_sel_hi_n_1n df_sel_hi_n_1n df_sel_hi_n_1n_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_df_sel_lo_n_256p df_sel_lo_n_256p df_sel_lo_n_256p_gp vdd_gate 0 adc_drv
+Xtg_df_sel_lo_n_256p df_sel_lo_n_256p df_sel_lo_n_256p_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_df_sel_lo_n_256n df_sel_lo_n_256n df_sel_lo_n_256n_gp vdd_gate 0 adc_drv
+Xtg_df_sel_lo_n_256n df_sel_lo_n_256n df_sel_lo_n_256n_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_df_sel_lo_n_128p df_sel_lo_n_128p df_sel_lo_n_128p_gp vdd_gate 0 adc_drv
+Xtg_df_sel_lo_n_128p df_sel_lo_n_128p df_sel_lo_n_128p_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_df_sel_lo_n_128n df_sel_lo_n_128n df_sel_lo_n_128n_gp vdd_gate 0 adc_drv
+Xtg_df_sel_lo_n_128n df_sel_lo_n_128n df_sel_lo_n_128n_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_df_sel_lo_n_64p df_sel_lo_n_64p df_sel_lo_n_64p_gp vdd_gate 0 adc_drv
+Xtg_df_sel_lo_n_64p df_sel_lo_n_64p df_sel_lo_n_64p_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_df_sel_lo_n_64n df_sel_lo_n_64n df_sel_lo_n_64n_gp vdd_gate 0 adc_drv
+Xtg_df_sel_lo_n_64n df_sel_lo_n_64n df_sel_lo_n_64n_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_df_sel_lo_n_32p df_sel_lo_n_32p df_sel_lo_n_32p_gp vdd_gate 0 adc_drv
+Xtg_df_sel_lo_n_32p df_sel_lo_n_32p df_sel_lo_n_32p_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_df_sel_lo_n_32n df_sel_lo_n_32n df_sel_lo_n_32n_gp vdd_gate 0 adc_drv
+Xtg_df_sel_lo_n_32n df_sel_lo_n_32n df_sel_lo_n_32n_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_df_sel_lo_n_16p df_sel_lo_n_16p df_sel_lo_n_16p_gp vdd_gate 0 adc_drv
+Xtg_df_sel_lo_n_16p df_sel_lo_n_16p df_sel_lo_n_16p_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_df_sel_lo_n_16n df_sel_lo_n_16n df_sel_lo_n_16n_gp vdd_gate 0 adc_drv
+Xtg_df_sel_lo_n_16n df_sel_lo_n_16n df_sel_lo_n_16n_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_df_sel_lo_n_8p df_sel_lo_n_8p df_sel_lo_n_8p_gp vdd_gate 0 adc_drv
+Xtg_df_sel_lo_n_8p df_sel_lo_n_8p df_sel_lo_n_8p_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_df_sel_lo_n_8n df_sel_lo_n_8n df_sel_lo_n_8n_gp vdd_gate 0 adc_drv
+Xtg_df_sel_lo_n_8n df_sel_lo_n_8n df_sel_lo_n_8n_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_df_sel_lo_n_4p df_sel_lo_n_4p df_sel_lo_n_4p_gp vdd_gate 0 adc_drv
+Xtg_df_sel_lo_n_4p df_sel_lo_n_4p df_sel_lo_n_4p_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_df_sel_lo_n_4n df_sel_lo_n_4n df_sel_lo_n_4n_gp vdd_gate 0 adc_drv
+Xtg_df_sel_lo_n_4n df_sel_lo_n_4n df_sel_lo_n_4n_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_df_sel_lo_n_2p df_sel_lo_n_2p df_sel_lo_n_2p_gp vdd_gate 0 adc_drv
+Xtg_df_sel_lo_n_2p df_sel_lo_n_2p df_sel_lo_n_2p_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_df_sel_lo_n_2n df_sel_lo_n_2n df_sel_lo_n_2n_gp vdd_gate 0 adc_drv
+Xtg_df_sel_lo_n_2n df_sel_lo_n_2n df_sel_lo_n_2n_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_df_sel_lo_n_1p df_sel_lo_n_1p df_sel_lo_n_1p_gp vdd_gate 0 adc_drv
+Xtg_df_sel_lo_n_1p df_sel_lo_n_1p df_sel_lo_n_1p_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+Xdrv_df_sel_lo_n_1n df_sel_lo_n_1n df_sel_lo_n_1n_gp vdd_gate 0 adc_drv
+Xtg_df_sel_lo_n_1n df_sel_lo_n_1n df_sel_lo_n_1n_gp vdd_gate vcm_tg vcm_tg vsubs ADC_TGATE
+
 * Externally-supplied net(s) this subckt's cells bind but nothing
 * inside it drives. Without .global, SPICE scopes these LOCALLY to
 * each instance -- the DUT would sit unpowered at ~0 V and every
