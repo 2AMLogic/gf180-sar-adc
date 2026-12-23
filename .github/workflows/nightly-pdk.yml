@@ -815,8 +815,9 @@ jobs:
     # `xschem-smoke`: it needs no PDK, no ngspice and no cache, and its red
     # must not be confused with theirs.
     #
-    # Three throwaway venvs, because the repo deliberately pins three klt
-    # builds (layout/toolchain.json's issue #652 paragraph and
+    # Three throwaway venvs, one per toolchain file, because each flow pins
+    # its klt build on its own: today A and B name the same build and C an
+    # older one (layout/toolchain.json's issue #652 paragraph and
     # layout/power/toolchain.json's _comment say why):
     #   A: layout/toolchain.json's `klt_install` and `klayout_package` ->
     #      DRC and LVS.

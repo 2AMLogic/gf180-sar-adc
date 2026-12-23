@@ -426,8 +426,8 @@ recipe. The layout/signoff flows pin their own builds (`klt` is on PyPI):
 | IR/EM (`layout/power/`) | `pip install klayout-tools==0.6.0 klayout==0.30.10` | `layout/power/toolchain.json` |
 | T1 signoff (`signoff/`) | git commit `44cc42323184` (`0.7.1.dev1744+g44cc42323184`) | `signoff/toolchain.json` |
 
-The layout, ERC and power flows pin three different `klt` builds, so one
-install cannot serve all of them. The ERC and power runners refuse a `klt`
+The layout, ERC and power flows pin two different `klt` builds between them
+(layout and ERC share one), so one install cannot serve all of them. The ERC and power runners refuse a `klt`
 whose `klt version --format json` identity is not their pinned build; the
 DRC, LVS and parasitic-extraction runners probe capabilities only, so under
 another build they run and their committed expectations fail instead.

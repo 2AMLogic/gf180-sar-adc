@@ -7,7 +7,7 @@ signoff --manifest`, with the grader's own output committed under
 [`reports/`](reports/) and re-derived by CI on every pull request.
 
 Current verdict — record <!-- signoff:current-record -->
-[`20261218-232129-9005d927`](records/20261218-232129-9005d927.md):
+[`20261223-094450-0c0823d1`](records/20261223-094450-0c0823d1.md):
 
 ```
 block: gf180-sar-adc  kind: mixed-signal
@@ -353,7 +353,7 @@ footnotes above). Each row's
 reasoning — and every coverage disclosure the checklist requires the
 *claimant* to make, which a `met` verdict does not discharge — is not
 in <!-- signoff:current-record -->
-[`records/20261218-232129-9005d927.md`](records/20261218-232129-9005d927.md)
+[`records/20261223-094450-0c0823d1.md`](records/20261223-094450-0c0823d1.md)
 alone. Each record's own title says what it re-pinned or re-pointed and
 whether it moved a row, and its `**Supersedes:**` line links its predecessor,
 so the chain behind the citation above is read by walking it backwards from
@@ -410,6 +410,11 @@ stays true whichever record the citation above names:
   `5.digital` cited on a multi-corner post-route `klt sta` run plus a
   bit-exact cocotb `klt functional-verification` run (#642), moving that row
   `no_evidence` -> `met`.
+- [`20261218-224947-47ca8944`](records/20261218-224947-47ca8944.md) — item 11
+  (analog) re-pointed at the ERC run that grades the substrate tie over
+  asserted `well_boxes` (#1327). The row stayed `met`; the record carries
+  the asserted-region disclosure that the item-11 footnote above
+  summarises.
 - [`20261218-225358-39959be2`](records/20261218-225358-39959be2.md) — item 3
   (analog), item 4 (analog) and item 11's LVS part re-pointed at the klt
   0.10.0 DRC and LVS runs on the unchanged GDS (#652); 3.analog moves
