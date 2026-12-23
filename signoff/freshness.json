@@ -730,7 +730,7 @@
     },
     "8.analog": {
       "file": "signoff/evidence/characterization-summary.analog.json",
-      "manifest_pins": "sha256:9730f97ad7966c0e0a5d491c5e1a1e17d47446c6322e80d0b830f5d1e3ec2fe8",
+      "manifest_pins": "sha256:1c6d562fe8e6eb43c41eabc865be955abc809ff2871d5dae77cd93f356cf0617",
       "manifest_pin_note": null,
       "note": [
         "T1 item 8 (Characterization report), ANALOG partition. Issue #339.",
@@ -774,15 +774,15 @@
         "source": "sim/characterization-summary.md",
         "assertion.partition": "analog",
         "assertion.reread_commit": "93ddfe3",
-        "provenance.input.content_hash": "sha256:9730f97ad7966c0e0a5d491c5e1a1e17d47446c6322e80d0b830f5d1e3ec2fe8"
+        "provenance.input.content_hash": "sha256:1c6d562fe8e6eb43c41eabc865be955abc809ff2871d5dae77cd93f356cf0617"
       },
       "artifacts": {
-        "sim/characterization-summary.md": "sha256:9730f97ad7966c0e0a5d491c5e1a1e17d47446c6322e80d0b830f5d1e3ec2fe8"
+        "sim/characterization-summary.md": "sha256:1c6d562fe8e6eb43c41eabc865be955abc809ff2871d5dae77cd93f356cf0617"
       }
     },
     "8.digital": {
       "file": "signoff/evidence/characterization-summary.digital.json",
-      "manifest_pins": "sha256:9730f97ad7966c0e0a5d491c5e1a1e17d47446c6322e80d0b830f5d1e3ec2fe8",
+      "manifest_pins": "sha256:1c6d562fe8e6eb43c41eabc865be955abc809ff2871d5dae77cd93f356cf0617",
       "manifest_pin_note": null,
       "note": [
         "T1 item 8 (Characterization report), DIGITAL partition. Issue #339.",
@@ -824,15 +824,15 @@
         "source": "sim/characterization-summary.md",
         "assertion.partition": "digital",
         "assertion.reread_commit": "93ddfe3",
-        "provenance.input.content_hash": "sha256:9730f97ad7966c0e0a5d491c5e1a1e17d47446c6322e80d0b830f5d1e3ec2fe8"
+        "provenance.input.content_hash": "sha256:1c6d562fe8e6eb43c41eabc865be955abc809ff2871d5dae77cd93f356cf0617"
       },
       "artifacts": {
-        "sim/characterization-summary.md": "sha256:9730f97ad7966c0e0a5d491c5e1a1e17d47446c6322e80d0b830f5d1e3ec2fe8"
+        "sim/characterization-summary.md": "sha256:1c6d562fe8e6eb43c41eabc865be955abc809ff2871d5dae77cd93f356cf0617"
       }
     },
     "9.analog": {
       "file": "signoff/testbench-inventory.analog.envelope.json",
-      "manifest_pins": "sha256:988d79101f2b8aa3db244e835b6a35bd1498e41e5c436c519d76127e944a5750",
+      "manifest_pins": "sha256:16b47b59f9b23a680f57dccb63852e51c90c46100388283ec29d961cf3493872",
       "manifest_pin_note": null,
       "note": [
         "T1 item 9 (Testbenches shipped), ANALOG partition. Issue #561.",
@@ -846,12 +846,12 @@
         "t1_item": 9,
         "source": "signoff/testbench-inventory.analog.json",
         "attestation.producer": "klt signoff --attest",
-        "attestation.check_count": 159,
-        "attestation.passed_count": 159,
-        "provenance.input.content_hash": "sha256:988d79101f2b8aa3db244e835b6a35bd1498e41e5c436c519d76127e944a5750"
+        "attestation.check_count": 165,
+        "attestation.passed_count": 165,
+        "provenance.input.content_hash": "sha256:16b47b59f9b23a680f57dccb63852e51c90c46100388283ec29d961cf3493872"
       },
       "artifacts": {
-        "signoff/testbench-inventory.analog.json": "sha256:988d79101f2b8aa3db244e835b6a35bd1498e41e5c436c519d76127e944a5750",
+        "signoff/testbench-inventory.analog.json": "sha256:16b47b59f9b23a680f57dccb63852e51c90c46100388283ec29d961cf3493872",
         "sim/acq-leg-width-sweep/analyze_width_sweep.py": "sha256:a2675bab61f653c1bb05a664b74faab4bba773fa44c16b5404a78f1e5ec99881",
         "sim/acq-leg-width-sweep/run_sweep.sh": "sha256:a99cf016f10b81bdbadfcdabd18365d5749434738882dfbd92de2d13c6c34f4f",
         "sim/acq-leg-width-sweep/testbench/tb.json": "sha256:bf9ce5af2ea561aea38e3db14c407dd570650e43d641a3896ed73c70e4ab4713",
@@ -1007,7 +1007,13 @@
         "sim/vdd-switching-event/testbench/request_3v63.json": "sha256:350a75c90cada430a36c9f256ff2f5e26cfb47f7e233ff9e1828bc352c8fc6aa",
         "sim/vdd-switching-event/testbench/tb_vdd_event_2v97.spice": "sha256:2933628adfa465f102a50ce3b98f13684c9a5e3c838979e571b5784b09234f40",
         "sim/vdd-switching-event/testbench/tb_vdd_event_3v30.spice": "sha256:8d5833436dd8683f23be1a96a890441e25935305d8e7349be956faa4c3bd7365",
-        "sim/vdd-switching-event/testbench/tb_vdd_event_3v63.spice": "sha256:4c0483aa6e5186e7a8374e78ea7fe31b2b6871663162f1f955c06e739028d1db"
+        "sim/vdd-switching-event/testbench/tb_vdd_event_3v63.spice": "sha256:4c0483aa6e5186e7a8374e78ea7fe31b2b6871663162f1f955c06e739028d1db",
+        "sim/adc-low-rate-8bit/collate.py": "sha256:ba963b3da3ad64754d629e918df41c7db446614465b120be7c12e831e05731b0",
+        "sim/adc-low-rate-8bit/gen_variant.py": "sha256:8158a40f60044e8f2b06794cd34d38bbc68931d103126202188ab31d5f6d1db5",
+        "sim/adc-low-rate-8bit/run_sweep.sh": "sha256:4fedf1fae29d692ffb80b8c9c874161b54a6939804dea926db252b6bbb761533",
+        "sim/adc-low-rate-8bit/testbench/tb.json": "sha256:c30f4612dff6627205ee9d036cf81e4e863bb25a6d59caf81dddcdc4416bc415",
+        "sim/adc-low-rate-8bit/testbench/tb_adc_low_rate_8bit.spice": "sha256:e5306f87cfcc09bde87d1eb4925d6a19879235ddf8b3fcaa252add97815e2fee",
+        "sim/adc-low-rate-8bit/testbench/tb_adc_low_rate_8bit_extracted.spice": "sha256:0f3d6e6b6347438a64a083de92aa06979588f4629f02d8cc408fcf5e1c5ecb78"
       }
     },
     "9.digital": {
@@ -1134,7 +1140,7 @@
       },
       "artifacts": {
         "design/adc-top/adc_top.spice": "sha256:3715b712694b03f444fbb4e9ea786dc324b00ff27ed02587e376d65594677364",
-        "design/adc-top/gen_adc_top.py": "sha256:9a7f21c914034b1a4432a2e4ee5c0f6cecd65a684ceb4e378d1b3ad2d2e22ba8",
+        "design/adc-top/gen_adc_top.py": "sha256:d1761aab5a9c96f49f806e2797875bb65e8da31ddc747766a1ea20bf3746cd3e",
         "design/cdac/cdac_array.sch": "sha256:6c061cbc8c36d9e5cf6ddce37312703e5eb83b92415f73d6e8f7801c886d77e5",
         "design/comparator/comparator.sch": "sha256:3524074b3ea1a6d26453d0f600c49a29b7636d8305cf403a2eda5d435f44f89e",
         "design/comparator/comparator.spice": "sha256:e729c3f132cb38565013b7dd47eda3ddad757b030788fae255b298f2da5cd03e",
@@ -1319,11 +1325,11 @@
     }
   },
   "report": {
-    "record_id": "20261219-153439-0f546de9",
-    "json": "signoff/reports/20261219-153439-0f546de9/signoff.json",
-    "text": "signoff/reports/20261219-153439-0f546de9/signoff.txt",
-    "sha256": "sha256:79d340bf21bd492975088e7ccc7c8dd63dd54d13dda39d2aff9ed26d963a865d",
-    "text_sha256": "sha256:45ff7b2202ab938a0a6c8c7c1f054acbfc0d552e5a471854b6800397c8989235",
+    "record_id": "20261223-113315-3f260342",
+    "json": "signoff/reports/20261223-113315-3f260342/signoff.json",
+    "text": "signoff/reports/20261223-113315-3f260342/signoff.txt",
+    "sha256": "sha256:c45f2069915bd6ada1793094ed52d111cbad54a766ddb19faeeff2350fc49e72",
+    "text_sha256": "sha256:57f4a8173716f1a100f333d35cdf3469c02486a328642d568e75ad3bf2ab4adf",
     "tier": null,
     "t1_item_count": 22,
     "t1_met_count": 20,

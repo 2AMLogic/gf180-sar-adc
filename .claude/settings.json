@@ -114,7 +114,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PROJECT_DIR}/.claude/skills/repo/hooks/session-start-handoff.sh"
+            "command": "\"${CLAUDE_PROJECT_DIR}/.claude/skills/repo/hooks/session-start-handoff.sh\""
           }
         ]
       },
@@ -123,7 +123,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PROJECT_DIR}/.claude/skills/repo/hooks/session-start-handoff.sh"
+            "command": "\"${CLAUDE_PROJECT_DIR}/.claude/skills/repo/hooks/session-start-handoff.sh\""
           }
         ]
       },
