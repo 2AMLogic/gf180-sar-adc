@@ -79,6 +79,10 @@ GENERATORS = {
         "gen_extracted_timing_budget_tb.py",
         "sim/timing-budget-closure/testbench/tb_timing_budget_closure_extracted.spice",
     ),
+    "low_rate": (
+        "gen_extracted_low_rate_tb.py",
+        "sim/adc-low-rate-8bit/testbench/tb_adc_low_rate_8bit_extracted.spice",
+    ),
 }
 
 #: Every name the committed `ADC_BLOCK` extractions give the comparator's two
@@ -1800,7 +1804,10 @@ class SharedSeDeckTests(unittest.TestCase):
         self.assertEqual(shadow_call, ((), {"tag": "se", "gated": True}))
         self.assertEqual(seen["saved_vectors_lines"], ((manifest,), {}))
         self.assertEqual(seen["_preamble"], (("{vdd_val/1024}",), {}))
-        self.assertEqual(seen["library_and_core"], (("ADC_BLOCK",), {"tag": "se"}))
+        self.assertEqual(
+            seen["library_and_core"],
+            (("ADC_BLOCK",), {"tag": "se", "drive": None}),
+        )
 
     def test_se_deck_main_passes_each_flag_to_emit_generated(self):
         """The CLI is the three flags the generators always had, no more:

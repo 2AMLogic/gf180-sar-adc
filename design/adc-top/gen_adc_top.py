@@ -2733,7 +2733,7 @@ LR_TRANSITIONS = [
 LR_DNL_PAIRS = [(a, b) for a, b in zip(LR_TRANSITIONS, LR_TRANSITIONS[1:]) if b - a == 4]
 
 #: Conversion order: lower and upper half alternate, so every conversion starts
-#: from an input step of about half scale. A multiplexed input does that.
+#: from an input step of at least 0.38 of full scale, as a multiplexed input can.
 LR_ORDER = [k for pair in zip(LR_TRANSITIONS[:9], LR_TRANSITIONS[9:]) for k in pair]
 LR_WARMUP_CONV = 1
 #: An earlier decision further than this from the probed transition cannot move
@@ -2890,9 +2890,10 @@ def _tree(fn: str, items: list[str]) -> str:
     return items[0]
 
 
-def _lr_transition_expr(k: int) -> str:
+def _lr_transition_expr(k: int, conv: int | None = None) -> str:
     """Input-referred error of transition `k` in 10-bit LSB, from the ten
-    decision errors `e<k>_<trial>`.
+    decision errors `e<conv>_<trial>` of the conversion probed at `conv`
+    (default: `k` itself).
 
     With no redundancy (DR-0009) a transition is not only set by the decision
     that resolves it. An earlier decision with its own error can take the wrong
@@ -2902,15 +2903,16 @@ def _lr_transition_expr(k: int) -> str:
     down. In terms of the error (positive = the converter reads high) that is a
     MIN or a MAX of `error + distance`.
     """
+    conv = k if conv is None else conv
     decide = 10 - _first_differing_bit(k)
-    expr = f"e{k}_{decide}"
+    expr = f"e{conv}_{decide}"
     for trial in range(decide - 1, 0, -1):
         bit = 10 - trial
         threshold = ((k >> (bit + 1)) << (bit + 1)) + 2 ** bit
         distance = k - threshold
         if abs(distance) > LR_FOLD_LSB10:
             continue
-        expr = f"{'min' if distance > 0 else 'max'}({expr},e{k}_{trial}+({distance}))"
+        expr = f"{'min' if distance > 0 else 'max'}({expr},e{conv}_{trial}+({distance}))"
     return expr
 
 
@@ -2947,6 +2949,10 @@ def low_rate_manifest() -> dict:
             f"0.25*{_tree('max', [f'abs(e{k}_{t})' for t in range(1, 11)])}"
         )
         measure[f"err_t{k}_lsb8"] = f"0.25*({_lr_transition_expr(k)})"
+        # Adding 2 to the 10-bit code before dropping two bits moves each 8-bit
+        # transition half an LSB down, onto the code this same conversion's
+        # input sits at.
+        measure[f"rnd_t{k + 2}_lsb8"] = f"0.25*({_lr_transition_expr(k + 2, k)})"
     for k in ks[1:-1]:
         frac = (k - lo) / (hi - lo)
         measure[f"inl_t{k}_lsb8"] = (
@@ -2963,10 +2969,13 @@ def low_rate_manifest() -> dict:
         "inl_worst_lsb8": [f"inl_t{k}" for k in ks[1:-1]],
         "dnl_worst_lsb8": [f"dnl_t{a_}_t{b_}" for a_, b_ in LR_DNL_PAIRS],
         "err_worst_lsb8": [f"err_t{k}" for k in ks],
+        "rnd_worst_lsb8": [f"rnd_t{k + 2}" for k in ks],
         "dec_worst_lsb8": [f"dec_t{k}" for k in ks],
     }
     for name, parts in worst.items():
         measure[name] = _tree("max", [f"abs(m_{p}_lsb8)" for p in parts])
+    for fn in ("min", "max"):
+        measure[f"err_{fn}_lsb8"] = _tree(fn, [f"m_err_t{k}_lsb8" for k in ks])
     checks["inl_worst_lsb8"] = {
         "max": 1.0,
         "description": (
@@ -2985,6 +2994,13 @@ def low_rate_manifest() -> dict:
             "in. The consumer's draft bound is +/- 2 LSB in total, and dropping "
             "two bits uses 1 LSB of it (README.md, Total error). This is what "
             "is left before device mismatch."
+        ),
+    }
+    checks["rnd_worst_lsb8"] = {
+        "max": 1.0,
+        "description": (
+            "The same for the transitions of a rounded result: 2 is added to the "
+            "10-bit code before two bits are dropped."
         ),
     }
     checks["dec_worst_lsb8"] = {

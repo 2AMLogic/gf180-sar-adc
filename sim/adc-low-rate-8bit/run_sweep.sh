@@ -49,6 +49,7 @@ sweep_run_point() {
   sweep_gen_variant "$tag" python3 sim/adc-low-rate-8bit/gen_variant.py \
     --core "$core" --r-vcm "$r" --vcm-err-lsb8 "$err" --out "$variant" || return $?
   args=(
+    --capacity-retries "${CAPACITY_RETRIES:-3}"
     --netlist "$variant"
     --netlist-provenance "${core} (V_cm source: ${r} ohm, no capacitor, DC error ${err} LSB at 8 bits; sim/adc-low-rate-8bit/gen_variant.py)"
     --note "V_cm SOURCE of this record: ${r} ohm, no capacitor, DC error ${err} LSB at 8 bits."
