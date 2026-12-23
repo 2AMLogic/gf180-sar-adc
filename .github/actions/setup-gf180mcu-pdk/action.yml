@@ -42,7 +42,7 @@ runs:
         # standard-cell library explicitly) records that shape -- narrow the kept tree further
         # and you must bump this suffix, or a testbench that needs the newly
         # -pruned files would silently run against a cache missing them.
-        key: gf180mcu-ciel-${{ inputs.open-pdks }}-${{ inputs.variant }}-v4
+        key: gf180mcu-ciel-${{ inputs.open-pdks }}-${{ inputs.variant }}-v4-coldcheck2
 
     - name: Fetch gf180mcu PDK (ciel)
       if: steps.cache.outputs.cache-hit != 'true'
