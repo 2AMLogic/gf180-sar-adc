@@ -431,6 +431,9 @@ A manifest the corner request cannot carry can instead opt into **deck
 transport** (`"klt_decks": true`, below), which ships the composed decks
 themselves. A run whose export is refused names that route in its error.
 
+A grid too long for one session is launched with `--submit-only` and recorded
+by a later `--collect` ("Submit now, collect later", below).
+
 ### Two scopes for a derived measurement
 
 `klt sim` runs one analysis, then evaluates every measurement in one of two
@@ -583,6 +586,95 @@ carry any of this: that file's bytes are attested by T1 item 10
 plus `signoff/run_signoff.py --regen` under the pinned `klt` build
 (`signoff/toolchain.json`) -- a signoff-owning change rather than a harness
 one.
+
+### Submit now, collect later (`--submit-only`, `--collect`)
+
+A blocking `klt sim` run writes its record only if the same process is still
+alive when the last fleet job ends. A grid that outlasts the agent step which
+launched it (the 45-point `sar-logic-functional-gates` grid is estimated at
+70 to 90 minutes; a Doctor step is limited to 1800 s) therefore spent fleet
+time and left no evidence (issue #1373, finding F1 on PR #1322). The
+deferred path splits the run in two at the only seam that matters -- the
+fleet job -- and keeps it one record:
+
+```
+# session 1: launch, and exit (no record written)
+python3 sim/run_corners.py sar-logic-functional-gates \
+    --timeout 600 --max-units-per-job 5 --max-concurrent-jobs 3 --submit-only
+#   submission: sim/.work/sar-logic-functional-gates/<record-id>
+#   collect   : python3 sim/run_corners.py --collect sim/.work/sar-logic-functional-gates/<record-id>
+
+# session 2, any later time: attach, score, record
+python3 sim/run_corners.py --collect sim/.work/sar-logic-functional-gates/<record-id>
+```
+
+**What the submit does.** Every per-supply request is launched on its own
+with `klt sim <request> --submit-only` -- the same pre-submit gates as the
+blocking path, the `--wait-for-capacity 600` included -- and klt returns a
+receipt (a `job_id`, or `shards[]` and a `batch-shards.json` map when
+`--max-units-per-job` split the request) without polling. Nothing is
+simulated on this host and nothing is recorded. Before the first launch, and
+again as each receipt arrives, the run writes `submission.json` at the root
+of its work directory: the record id it reserved, its git state and start
+time, its flags, the sha256 of the netlist and manifest it exported, the PDK
+it resolved, and one entry per member with the generated body's and
+request's sha256 and klt's receipt. `sim/.work/` is git-ignored scratch that
+outlives the step, which is exactly what the collecting session needs and
+cannot reconstruct. A submit that fails after earlier members launched
+(`batch_no_capacity` on a later supply, say) keeps their receipts, names
+their job ids with the `klt sim --cancel <job-id>` line to withdraw them,
+and marks the submission `failed`: it cannot be collected.
+
+**What the collect does.** `--collect <dir>` reads the submission and
+nothing else from the session: the experiment, the flags that shape the
+record and the files to attach come from it. It re-loads the testbench and
+refuses, writing nothing, if the netlist or the manifest no longer hashes to
+what was submitted, if a request or body on disk changed, or if the checkout
+now resolves another PDK revision. Then every job is read with `klt sim
+--job-status` *before any report is downloaded*: a job the fleet has not
+finished (`pending`, `running`, `interrupted`) refuses the whole collection
+without blocking -- collect again later. A job the fleet no longer knows is
+lost. Each member is then attached with `klt sim <request> --backend batch
+--attach <job id | shard map> -o <the submit's own -o>`: no capacity wait
+(`--attach` refuses it), nothing re-launched, klt itself checking the
+request and body against its receipt. From the reports on, the path is the
+blocking one: the same `to_point_results`, the same execution block, the
+same pin check against what the fleet reported, the same store.
+
+**Only a finished grid is recorded.** A collected report in which any unit's
+result was never observed -- `batch_job_interrupted` (Spot reclaim),
+`batch_job_timeout` (whole-job ceiling), `batch_job_failed`,
+`batch_poll_timeout`, `lost_shard`, `batch_shard_unfinished`,
+`batch_job_cancelled`, `batch_launch_credentials` -- writes no record; the
+grid is submitted again. This is deliberately stricter than the blocking
+path, which banks a partially reclaimed set with the lost supplies as
+`error` points, because here the unfinished units are the reason to wait
+and collect again, not a result to bank. A unit that *ran* to its own
+`timeout`, or errored inside a finished job, is still an `error` point in an
+ordinary record, as on the blocking path.
+
+**The record says both sessions.** It carries the submitting run's record id,
+`started_utc` and git provenance; `wall_seconds` is the submit's launch plus
+the collect's attach, not the hours the fleet ran unattended in between;
+and the *Executed via* block reads `submitted as klt sim --submit-only at
+<utc>, one request per vdd_val value; collected with --attach at <utc>`.
+Record-shaping flags (`--supersedes`, `--subset-reason`, `--note`,
+`--allow-toolchain-drift`, `--max-units-per-job`, ...) are the submit's and
+are replayed; only `--quiet` is the collector's. A collect that failed after
+staging (the store refused, exit 10) can be run again on the same
+submission: it clears its own leftovers for that record id from the
+git-ignored stage tree first.
+
+**What the deferred path does not carry.** It is refused by name before
+anything launches: deck transport (`klt_decks: true`), `--backend remote`
+(an instance provisioned for one blocking run has nothing to attach to), a
+run that resolves to the local runner, and `--max-in-flight` /
+`--capacity-retries`, which bound `klt sim --batch-set` -- a form
+`--submit-only` cannot be combined with. Every request is launched at once,
+so bound what the grid occupies with `--max-concurrent-jobs`, and remember
+the fleet's vCPU budget: a launch the fleet refuses once its capacity wait
+is spent fails the submit right there, with the jobs it did launch named
+for cancellation.
 
 ## Writing a testbench
 
@@ -775,6 +867,11 @@ fields).
 Generated decks land in `sim/.work/<experiment-slug>/<record-id>/` and are
 git-ignored, so a failing corner can be reproduced by hand with
 `ngspice -b sim/.work/<slug>/<record-id>/<corner-id>.spice`.
+
+A `--submit-only` run writes none of the table above: it exits `0` with the
+grid launched and leaves `submission.json` -- with the requests, bodies,
+receipts and shard maps it names -- under `sim/.work/<slug>/<record-id>/`
+for a later `--collect` of that same directory to turn into the record.
 
 On the `klt sim` batch path, the deck of every point that did not score `ok`
 (error, timed out, failed) is also copied next to its committed log under
