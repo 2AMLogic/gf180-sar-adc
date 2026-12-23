@@ -10,6 +10,10 @@ Single source of truth for the committed artifacts listed in ``TARGETS``:
   sim/adc-enob-fft/testbench/tb.json
   sim/adc-power/testbench/tb_adc_power.spice          power breakdown
   sim/adc-power/testbench/tb.json
+  sim/adc-low-rate-8bit/testbench/tb_adc_low_rate_8bit.spice
+                                                      8-bit low-rate condition
+  sim/adc-low-rate-8bit/testbench/tb.json             (issue #1359, not a
+                                                      ratified row)
 
 ``sim/harness/testbench.py`` rejects ``.include`` inside a testbench fragment
 (the harness owns the includes so one fragment can sweep the whole PVT grid
@@ -448,11 +452,30 @@ def shadow_gated_error(tag: str) -> list[str]:
 # ---------------------------------------------------------------------------
 
 
-def _core(tag: str, mode: str) -> list[str]:
+def _input_drive(tag: str) -> list[str]:
+    """DR-0013's input drive network on both inputs, the default `_core()` uses."""
+    L: list[str] = []
+    a = L.append
+    a("* Input drive network, DR-0013: series source resistance and a pin")
+    a("* capacitor, at the compliant point sim/track-switch-sampling/")
+    a(f"* measured the ratified gain-error number at ({TRACK_RS_OHM} ohm,"
+      f" {TRACK_CPIN}). DR-0014 leaves that contract standing and removes the")
+    a("* DEDICATED sampling switch that used to sit behind it: the pin now")
+    a("* drives the array's fourth-leg T-gates directly, nine per side.")
+    for s in ("p", "n"):
+        a(f"R{tag}s{s} {tag}_vin{s} {tag}_pin{s} {TRACK_RS_OHM}")
+        a(f"C{tag}x{s} {tag}_pin{s} 0 {TRACK_CPIN}")
+    return L
+
+
+def _core(tag: str, mode: str, drive: list[str] | None = None) -> list[str]:
     """One complete ADC: front end, array, comparator, rung-1 controller.
 
     `mode` is "0" (single-ended) or "{vdd_val}" (differential), the same
     encoding `sar_ctrl_a`'s `mode` pin takes.
+
+    `drive` replaces the lines that connect the sources `<tag>_vin<p|n>` to the
+    array's input pins `<tag>_pin<p|n>`. The default is DR-0013's network.
 
     Supplies are brought out as four separate nodes so a power record can
     attribute current per block rather than reporting one lump:
@@ -482,15 +505,7 @@ def _core(tag: str, mode: str) -> list[str]:
     L += sar._wrap(f"x{tag}ctrl", ports + ["sar_ctrl_a"])
 
     # --- input drive network + DR-0014's top-plate switches -----------------
-    a("* Input drive network, DR-0013: series source resistance and a pin")
-    a("* capacitor, at the compliant point sim/track-switch-sampling/")
-    a(f"* measured the ratified gain-error number at ({TRACK_RS_OHM} ohm,"
-      f" {TRACK_CPIN}). DR-0014 leaves that contract standing and removes the")
-    a("* DEDICATED sampling switch that used to sit behind it: the pin now")
-    a("* drives the array's fourth-leg T-gates directly, nine per side.")
-    for s in ("p", "n"):
-        a(f"R{tag}s{s} {tag}_vin{s} {tag}_pin{s} {TRACK_RS_OHM}")
-        a(f"C{tag}x{s} {tag}_pin{s} 0 {TRACK_CPIN}")
+    L += _input_drive(tag) if drive is None else drive
     a("* The top-plate V_cm switch, one per side (DR-0014). It opens on the")
     a("* edge into ph3 -- one whole bit cycle before the bottom plates leave")
     a("* V_in -- and THAT edge is the sampling instant. Both sides are driven")
@@ -2690,6 +2705,352 @@ def dr14_manifest() -> dict:
 
 
 # ---------------------------------------------------------------------------
+# deck 6: 8-bit, low-rate, no external reference parts (issue #1359)
+# ---------------------------------------------------------------------------
+
+#: The condition gf180-tiny10-mcu asks for. None of these values is a ratified
+#: row of this block; the ratified external-pin contract is unchanged.
+#: 1.5 cycles of a 200 kHz ADC clock to sample, 9.5 cycles for the rest
+#: (gf180-tiny10-mcu PR #11 at 26457bcc, DR-0002). All FOUR sample clocks are
+#: placed inside the 7.5 us, so the top-plate switch opens after three of them.
+LR_SAMPLE_NS = 7500.0
+LR_CONVERT_NS = 47500.0
+LR_CONV_NS = LR_SAMPLE_NS + LR_CONVERT_NS  # 55 us
+LR_RS_OHM = 10_000  # no pin capacitor
+#: Source resistance of the on-chip V_cm source in the committed deck.
+LR_RVCM_OHM = 5_000
+#: DR-0036's V_DD budget (proposed). The consumer states no supply network.
+LR_VDD_Z_OHM = 3.0
+LR_VDD_CDEC = "40n"
+LR_VDD_CORNER_HZ = 1e6  # as sim/vdd-drive-impedance/gen_vdd_variant.py
+
+#: 8-bit transitions, as 10-bit codes (all multiples of 4). Same carries as
+#: INL_TRANSITIONS, with neighbours one 8-bit code apart.
+LR_TRANSITIONS = [
+    4, 8, 128, 132, 252, 256, 260, 384, 508,
+    512, 516, 640, 764, 768, 772, 896, 1016, 1020,
+]
+LR_DNL_PAIRS = [(a, b) for a, b in zip(LR_TRANSITIONS, LR_TRANSITIONS[1:]) if b - a == 4]
+
+#: Conversion order: lower and upper half alternate, so every conversion starts
+#: from an input step of about half scale. A multiplexed input does that.
+LR_ORDER = [k for pair in zip(LR_TRANSITIONS[:9], LR_TRANSITIONS[9:]) for k in pair]
+LR_WARMUP_CONV = 1
+#: An earlier decision further than this from the probed transition cannot move
+#: it. Valid while every decision error is smaller, which `dec_worst_lsb8`
+#: checks.
+LR_FOLD_LSB10 = 32
+
+
+def _lr_phase_ns(ph: int) -> tuple[float, float]:
+    """(start, length) of clock phase `ph` (0..15) within one conversion."""
+    t_s, t_c = LR_SAMPLE_NS / 4, LR_CONVERT_NS / 12
+    return (ph * t_s, t_s) if ph < 4 else (LR_SAMPLE_NS + (ph - 4) * t_c, t_c)
+
+
+def _lr_conv_start_ns(k: int) -> float:
+    return (LR_WARMUP_CONV + LR_ORDER.index(k)) * LR_CONV_NS
+
+
+def _lr_strobe_ns(trial: int) -> float:
+    """Time from the start of a conversion to trial `trial`'s strobe edge."""
+    start, length = _lr_phase_ns(3 + trial)
+    return start + length / 2
+
+
+def _lr_end_ns() -> float:
+    return (LR_WARMUP_CONV + len(LR_ORDER)) * LR_CONV_NS
+
+
+def _lr_clock(name: str, half_shift: bool) -> list[str]:
+    """A 16-phase clock with unequal periods: one PULSE source per phase, in
+    series. Each repeats once per conversion."""
+    L: list[str] = []
+    for ph in range(16):
+        start, length = _lr_phase_ns(ph)
+        delay = start + (length / 2 if half_shift else 0.0)
+        lo = "0" if ph == 0 else f"{name}_{ph}"
+        hi = name if ph == 15 else f"{name}_{ph + 1}"
+        L.append(
+            f"v{name}{ph} {hi} {lo} pulse(0 {{vdd_val}} {delay:.4f}n 100p 100p"
+            f" {length / 2:.4f}n {LR_CONV_NS:.1f}n)"
+        )
+    return L
+
+
+def low_rate_preamble(
+    r_vcm_ohm: float = LR_RVCM_OHM, vcm_err_lsb8: float = 0.0
+) -> list[str]:
+    """Rails, clocks and the on-chip reference condition."""
+    l_uh = LR_VDD_Z_OHM / (2 * math.pi * LR_VDD_CORNER_HZ) * 1e6
+    return [
+        "* ---- rails: V_REF is the V_DD node, V_cm is half the supply --------",
+        ".param vref={vdd_val}",
+        ".param vcm={vdd_val/2}",
+        ".param vth={vdd_val/2}",
+        ".param lsb={vdd_val/1024}",
+        f".param r_vcm={r_vcm_ohm:g}",
+        "* DC error of the V_cm source, in 8-bit LSB (0.390625 % of V_DD each).",
+        f".param vcm_err_lsb8={vcm_err_lsb8:g}",
+        "",
+        "* ---- clocks --------------------------------------------------------",
+        f"* {LR_SAMPLE_NS / 1000:g} us for the 4 sample clocks, then"
+        f" {LR_CONVERT_NS / 1000:g} us for the other 12. The strobe",
+        "* rises in the middle of each clock, as in the 1 MS/s decks.",
+        *_lr_clock("clk", half_shift=False),
+        *_lr_clock("cmpclk", half_shift=True),
+        "",
+        "* ---- one supply node for V_DD and V_REF ----------------------------",
+        f"* DR-0036's budget ({LR_VDD_Z_OHM:g} ohm, {LR_VDD_CDEC}F), in the network form of",
+        "* sim/vdd-drive-impedance/gen_vdd_variant.py. An ASSUMPTION: the",
+        "* consumer does not state a supply network. V_REF has none of its own.",
+        "vddsup vdd_ext 0 dc {vdd_val}",
+        f"rvddpin vdd_ext vdd_pin {LR_VDD_Z_OHM:g}",
+        f"lvddpin vdd_ext vdd_pin {l_uh:.6f}u",
+        f"cvddpin vdd_pin 0 {LR_VDD_CDEC}",
+        "vddt vddt vdd_pin dc 0",
+        "vddd vddd vdd_pin dc 0",
+        "vddc vddc vdd_pin dc 0",
+        "vrefa vrefn vdd_pin dc 0",
+        "",
+        "* ---- on-chip V_cm: a source behind a resistor, NO capacitor --------",
+        "vcms vcms 0 dc {vcm+vcm_err_lsb8*4*lsb}",
+        "rvcm vcms vcmn {r_vcm}",
+    ]
+
+
+def low_rate_stimulus() -> list[str]:
+    """The input ladder.
+
+    The input sits half an 8-bit LSB above the probed transition, in the middle
+    of an 8-bit code, so the top 8 bits must come out exact.
+    """
+    order = [LR_TRANSITIONS[-1]] + LR_ORDER
+    levels = [f"{{({k}+2)*lsb}}" for k in order]
+    starts = [0.0] + [_lr_conv_start_ns(k) for k in LR_ORDER]
+    return [
+        "* ---- input ladder: one conversion per probed 8-bit transition ------",
+        *stair_pwl("vseinp", "se_vinp", levels, starts, _lr_end_ns()),
+        "* The next source is read ONLY by the ideal shadow. The real negative",
+        "* input is the resistive V_cm node, so that node's error is counted.",
+    ]
+
+
+def low_rate_drive(tag: str) -> list[str]:
+    """`drive` for `_core()`: 10 kohm and no pin capacitor on the positive
+    input, the V_cm node on the negative one."""
+    return [
+        f"* Input: {LR_RS_OHM / 1000:g} kohm and no pin capacitor. The negative input is the",
+        "* on-chip V_cm node itself.",
+        f"R{tag}sp {tag}_vinp {tag}_pinp {LR_RS_OHM}",
+        f"V{tag}sn {tag}_pinn vcmn dc 0",
+    ]
+
+
+LR_HEADER = [
+    "* ==================================================================",
+    "* 8-bit conversions at a low rate with no external reference parts:",
+    "* a condition gf180-tiny10-mcu asks for (issue #1359). It is NOT a",
+    "* ratified row and it changes none.",
+    "*",
+    "* GENERATED -- do not edit. See sim/adc-low-rate-8bit/README.md.",
+    "*",
+    "* The converter is the one the 1 MS/s decks carry. Only the rails, the",
+    "* clock, the input network and the V_cm source differ. As in",
+    "* sim/adc-inl-dnl/, `se_err` is the input-referred error in 10-bit LSB",
+    "* against an ideal DAC that follows the converter's own decisions; here",
+    "* it also contains the V_cm source's error. It does not contain the",
+    "* comparator's own offset.",
+    "* ==================================================================",
+]
+
+
+def low_rate_netlist(
+    r_vcm_ohm: float = LR_RVCM_OHM, vcm_err_lsb8: float = 0.0
+) -> str:
+    return "\n".join([
+        *LR_HEADER,
+        "",
+        *low_rate_preamble(r_vcm_ohm, vcm_err_lsb8),
+        "",
+        *low_rate_stimulus(),
+        "vsevinn se_vinn 0 dc {vcm}",
+        "",
+        *_core("se", "0", drive=low_rate_drive("se")),
+    ]) + "\n"
+
+
+def _tree(fn: str, items: list[str]) -> str:
+    """`fn` over all items as a balanced nest of two-argument calls."""
+    while len(items) > 1:
+        items = [
+            f"{fn}({','.join(items[i:i + 2])})" if i + 1 < len(items) else items[i]
+            for i in range(0, len(items), 2)
+        ]
+    return items[0]
+
+
+def _lr_transition_expr(k: int) -> str:
+    """Input-referred error of transition `k` in 10-bit LSB, from the ten
+    decision errors `e<k>_<trial>`.
+
+    With no redundancy (DR-0009) a transition is not only set by the decision
+    that resolves it. An earlier decision with its own error can take the wrong
+    half first, and then the transition sits at that decision's threshold. The
+    transition is therefore the deciding threshold, limited by every earlier
+    one: from below where the path to `k` went up, from above where it went
+    down. In terms of the error (positive = the converter reads high) that is a
+    MIN or a MAX of `error + distance`.
+    """
+    decide = 10 - _first_differing_bit(k)
+    expr = f"e{k}_{decide}"
+    for trial in range(decide - 1, 0, -1):
+        bit = 10 - trial
+        threshold = ((k >> (bit + 1)) << (bit + 1)) + 2 ** bit
+        distance = k - threshold
+        if abs(distance) > LR_FOLD_LSB10:
+            continue
+        expr = f"{'min' if distance > 0 else 'max'}({expr},e{k}_{trial}+({distance}))"
+    return expr
+
+
+def low_rate_manifest() -> dict:
+    analyses = [f"tran 10n {_lr_end_ns() / 1000:.3f}u 0 50n"]
+    measure: dict[str, str] = {}
+    checks: dict[str, dict] = {}
+    ks = LR_TRANSITIONS
+    lo, hi = ks[0], ks[-1]
+    for k in ks:
+        t0 = _lr_conv_start_ns(k)
+        for trial in range(1, 11):
+            analyses.append(
+                f"meas tran e{k}_{trial} FIND v(se_err)"
+                f" AT={t0 + _lr_strobe_ns(trial) - 0.05:.3f}n"
+            )
+        analyses.append(
+            f"meas tran cd{k} FIND v(se_code)"
+            f" AT={t0 + sum(_lr_phase_ns(15)) - 100:.3f}n"
+        )
+    for k in ks:
+        measure[f"code_t{k}"] = f"cd{k}"
+        checks[f"code_t{k}"] = {
+            "min": k - 0.5,
+            "max": k + 3.5,
+            "description": (
+                f"The top 8 bits must be exactly {k // 4}: the 10-bit code must "
+                f"be {k}..{k + 3} for an input in the middle of that 8-bit code. "
+                f"One wrong early decision fails this."
+            ),
+        }
+    for k in ks:
+        measure[f"dec_t{k}_lsb8"] = (
+            f"0.25*{_tree('max', [f'abs(e{k}_{t})' for t in range(1, 11)])}"
+        )
+        measure[f"err_t{k}_lsb8"] = f"0.25*({_lr_transition_expr(k)})"
+    for k in ks[1:-1]:
+        frac = (k - lo) / (hi - lo)
+        measure[f"inl_t{k}_lsb8"] = (
+            f"m_err_t{k}_lsb8-(m_err_t{lo}_lsb8"
+            f"+({frac!r})*(m_err_t{hi}_lsb8-m_err_t{lo}_lsb8))"
+        )
+    for a_, b_ in LR_DNL_PAIRS:
+        measure[f"dnl_t{a_}_t{b_}_lsb8"] = f"m_err_t{a_}_lsb8-m_err_t{b_}_lsb8"
+    measure["offset_lsb8"] = f"m_err_t{lo}_lsb8"
+    measure["gain_err_lsb8"] = (
+        f"(m_err_t{hi}_lsb8-m_err_t{lo}_lsb8)*({(1024 / (hi - lo))!r})"
+    )
+    worst = {
+        "inl_worst_lsb8": [f"inl_t{k}" for k in ks[1:-1]],
+        "dnl_worst_lsb8": [f"dnl_t{a_}_t{b_}" for a_, b_ in LR_DNL_PAIRS],
+        "err_worst_lsb8": [f"err_t{k}" for k in ks],
+        "dec_worst_lsb8": [f"dec_t{k}" for k in ks],
+    }
+    for name, parts in worst.items():
+        measure[name] = _tree("max", [f"abs(m_{p}_lsb8)" for p in parts])
+    checks["inl_worst_lsb8"] = {
+        "max": 1.0,
+        "description": (
+            "Largest |INL| at 8 bits, end-point fit. The bound is the consumer's "
+            "draft row A4 (+/- 1 LSB), not a row of this block."
+        ),
+    }
+    checks["dnl_worst_lsb8"] = {
+        "max": 1.0,
+        "description": "Largest |DNL| at 8 bits. Same draft bound as INL.",
+    }
+    checks["err_worst_lsb8"] = {
+        "max": 1.0,
+        "description": (
+            "Largest error of any probed transition, with offset and gain left "
+            "in. The consumer's draft bound is +/- 2 LSB in total, and dropping "
+            "two bits uses 1 LSB of it (README.md, Total error). This is what "
+            "is left before device mismatch."
+        ),
+    }
+    checks["dec_worst_lsb8"] = {
+        "max": LR_FOLD_LSB10 / 4,
+        "description": (
+            "Largest error at any of the ten decisions of any conversion. Above "
+            "this bound the err_t* expressions leave out a decision that could "
+            "matter, so their values would not be valid."
+        ),
+    }
+    window = f"FROM={LR_WARMUP_CONV * LR_CONV_NS:.1f}n TO={_lr_end_ns():.1f}n"
+    for node, name in (("vcmn", "vcm"), ("vrefn", "vref")):
+        analyses.append(f"meas tran {name}hi MAX v({node}) {window}")
+        analyses.append(f"meas tran {name}lo MIN v({node}) {window}")
+        measure[f"{name}_move_mv"] = f"({name}hi-{name}lo)*1e3"
+    return {
+        "name": "adc-low-rate-8bit",
+        "description": (
+            "Static accuracy at 8 bits in a low-rate condition with no external "
+            "reference parts (issue #1359): V_REF on the V_DD node, V_cm from a "
+            "half-supply source behind a resistor with no capacitor, a 10 kohm "
+            "input source with no pin capacitor, 7.5 us to sample and 55 us per "
+            "conversion."
+        ),
+        "claim": (
+            "None of README.md's ratified rows. An extra condition requested by "
+            "gf180-tiny10-mcu and judged against that project's draft bound of "
+            "+/- 2 LSB total error at 8 bits. The ratified external-pin contract "
+            "(DR-0002, DR-0013, DR-0026) is unchanged."
+        ),
+        "netlist": "tb_adc_low_rate_8bit.spice",
+        "nominal_supply_v": 3.3,
+        "supply_tolerance": 0.1,
+        "temperatures_c": [-40, 27, 125],
+        "corners": ["mos", "mim_ff", "mim_ss"],
+        "analyses": analyses,
+        "measure": measure,
+        "checks": checks,
+        "evidence": {
+            "record_kind": "corner-matrix",
+            "linearity_method": (
+                "reduced-code-set-major-carry -- 18 of the 255 8-bit "
+                "transitions, given as 10-bit codes: "
+                + ", ".join(str(k) for k in ks)
+                + ". One transistor-level conversion each. All ten decision "
+                "errors are read, and each transition is the deciding threshold "
+                "limited by every earlier decision, because the converter has no "
+                "redundancy (DR-0009)."
+            ),
+            "notes": [
+                "Units: *_lsb8 is LSB at 8 bits (V_DD/256). Transitions and "
+                "codes are 10-bit. A positive error means the converter reads "
+                "high.",
+                "Not in these numbers: comparator offset, device mismatch, noise "
+                "and quantization. README.md of this experiment adds them.",
+                "The hold error is a LOWER BOUND: the PDK models have no junction "
+                "leakage (sim/device-characterization-report.md Sec 2.3), and the "
+                "top plate holds for about 50 us here.",
+                "The V_DD network (3 ohm, 40 nF) is DR-0036's proposed budget, "
+                "used as an assumption. The consumer states none.",
+            ],
+        },
+    }
+
+
+# ---------------------------------------------------------------------------
 # assembly
 # ---------------------------------------------------------------------------
 
@@ -2760,6 +3121,16 @@ def dr14_json() -> str:
     return _json(dr14_manifest())
 
 
+def low_rate_deck(
+    r_vcm_ohm: float = LR_RVCM_OHM, vcm_err_lsb8: float = 0.0
+) -> str:
+    return _deck(low_rate_netlist(r_vcm_ohm, vcm_err_lsb8))
+
+
+def low_rate_json() -> str:
+    return _json(low_rate_manifest())
+
+
 TARGETS = {
     "library": ("design/adc-top/adc_top.spice", library),
     "inl": ("sim/adc-inl-dnl/testbench/tb_adc_inl_dnl.spice", inl_deck),
@@ -2772,6 +3143,11 @@ TARGETS = {
     "cpar-json": ("sim/top-plate-cpar/testbench/tb.json", cpar_json),
     "dr14": ("sim/dr0014-sampling/testbench/tb_dr0014_sampling.spice", dr14_deck),
     "dr14-json": ("sim/dr0014-sampling/testbench/tb.json", dr14_json),
+    "low-rate": (
+        "sim/adc-low-rate-8bit/testbench/tb_adc_low_rate_8bit.spice",
+        low_rate_deck,
+    ),
+    "low-rate-json": ("sim/adc-low-rate-8bit/testbench/tb.json", low_rate_json),
 }
 
 
