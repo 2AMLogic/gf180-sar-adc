@@ -730,7 +730,7 @@
     },
     "8.analog": {
       "file": "signoff/evidence/characterization-summary.analog.json",
-      "manifest_pins": "sha256:9730f97ad7966c0e0a5d491c5e1a1e17d47446c6322e80d0b830f5d1e3ec2fe8",
+      "manifest_pins": "sha256:1c6d562fe8e6eb43c41eabc865be955abc809ff2871d5dae77cd93f356cf0617",
       "manifest_pin_note": null,
       "note": [
         "T1 item 8 (Characterization report), ANALOG partition. Issue #339.",
@@ -774,15 +774,15 @@
         "source": "sim/characterization-summary.md",
         "assertion.partition": "analog",
         "assertion.reread_commit": "93ddfe3",
-        "provenance.input.content_hash": "sha256:9730f97ad7966c0e0a5d491c5e1a1e17d47446c6322e80d0b830f5d1e3ec2fe8"
+        "provenance.input.content_hash": "sha256:1c6d562fe8e6eb43c41eabc865be955abc809ff2871d5dae77cd93f356cf0617"
       },
       "artifacts": {
-        "sim/characterization-summary.md": "sha256:9730f97ad7966c0e0a5d491c5e1a1e17d47446c6322e80d0b830f5d1e3ec2fe8"
+        "sim/characterization-summary.md": "sha256:1c6d562fe8e6eb43c41eabc865be955abc809ff2871d5dae77cd93f356cf0617"
       }
     },
     "8.digital": {
       "file": "signoff/evidence/characterization-summary.digital.json",
-      "manifest_pins": "sha256:9730f97ad7966c0e0a5d491c5e1a1e17d47446c6322e80d0b830f5d1e3ec2fe8",
+      "manifest_pins": "sha256:1c6d562fe8e6eb43c41eabc865be955abc809ff2871d5dae77cd93f356cf0617",
       "manifest_pin_note": null,
       "note": [
         "T1 item 8 (Characterization report), DIGITAL partition. Issue #339.",
@@ -824,10 +824,10 @@
         "source": "sim/characterization-summary.md",
         "assertion.partition": "digital",
         "assertion.reread_commit": "93ddfe3",
-        "provenance.input.content_hash": "sha256:9730f97ad7966c0e0a5d491c5e1a1e17d47446c6322e80d0b830f5d1e3ec2fe8"
+        "provenance.input.content_hash": "sha256:1c6d562fe8e6eb43c41eabc865be955abc809ff2871d5dae77cd93f356cf0617"
       },
       "artifacts": {
-        "sim/characterization-summary.md": "sha256:9730f97ad7966c0e0a5d491c5e1a1e17d47446c6322e80d0b830f5d1e3ec2fe8"
+        "sim/characterization-summary.md": "sha256:1c6d562fe8e6eb43c41eabc865be955abc809ff2871d5dae77cd93f356cf0617"
       }
     },
     "9.analog": {
@@ -1325,11 +1325,11 @@
     }
   },
   "report": {
-    "record_id": "20261223-102246-9477ee4f",
-    "json": "signoff/reports/20261223-102246-9477ee4f/signoff.json",
-    "text": "signoff/reports/20261223-102246-9477ee4f/signoff.txt",
-    "sha256": "sha256:5d91c22aa45b4255bd07655bc95d9acccac34ec3586417d27c7369b2d1e8ff68",
-    "text_sha256": "sha256:04114cea400ec6c839276afa0461db3f0601a5b588b4c0166cea4cc1cdd0272f",
+    "record_id": "20261223-113315-3f260342",
+    "json": "signoff/reports/20261223-113315-3f260342/signoff.json",
+    "text": "signoff/reports/20261223-113315-3f260342/signoff.txt",
+    "sha256": "sha256:c45f2069915bd6ada1793094ed52d111cbad54a766ddb19faeeff2350fc49e72",
+    "text_sha256": "sha256:57f4a8173716f1a100f333d35cdf3469c02486a328642d568e75ad3bf2ab4adf",
     "tier": null,
     "t1_item_count": 22,
     "t1_met_count": 20,
