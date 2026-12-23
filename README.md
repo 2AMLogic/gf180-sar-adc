@@ -99,8 +99,9 @@ These are targets, not results. Nothing here has been measured in silicon.
 
 **Extra condition, not a ratified row:** 8-bit conversions at 18 kSPS with the
 supply as reference and no external reference or input capacitors
-([`sim/adc-low-rate-8bit/`](sim/adc-low-rate-8bit/README.md)). Partly simulated,
-schematic only.
+([`sim/adc-low-rate-8bit/`](sim/adc-low-rate-8bit/README.md)). Simulated over PVT
+with the extracted core: 1.81 LSB total error at 8 bits if the result is rounded,
+2.32 LSB if it is truncated, against that user's draft bound of ± 2 LSB.
 
 **[a] The distortion and common-mode margins are derived, not asserted.** Both
 use the same "keep it a minority term" convention as DR-0003's jitter budget.
