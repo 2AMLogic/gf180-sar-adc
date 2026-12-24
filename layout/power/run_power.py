@@ -636,6 +636,14 @@ def check_case(
         if not close(actual, expected):
             failures.append(f"{name}: expected {expected!r}, got {actual!r}")
 
+    # Live and committed reports alike: a partial solved field still reaches
+    # the same verdicts, but cannot be compared with another run's.
+    if not solved_covers_network(report):
+        failures.append(
+            "ir_drop_map does not hold exactly one solved sample for every "
+            "node and edge in `networks`"
+        )
+
     cmp("exit_code", exit_code)
     cmp("status", report.get("status"))
     cmp("budget_status", derived["budget_status"])

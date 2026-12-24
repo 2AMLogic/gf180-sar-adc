@@ -925,6 +925,17 @@ def check(root: str, verbose: bool = True) -> list:
         want = report_spec.get(field, 0 if field == "t1_not_applicable_count" else None)
         if got != want:
             fail(f"report {field} is {got!r}, freshness records {want!r}")
+    # `spec_rows` changes how rows are graded but leaves no trace in the
+    # citations step 4b compares, so `--regen` records the declaration it
+    # graded under. An absent record means none was declared.
+    graded_rows = report_spec.get("spec_rows", {})
+    declared_rows = manifest.get("spec_rows", {})
+    if graded_rows != declared_rows:
+        fail(
+            f"the manifest declares spec_rows {declared_rows!r}, but the "
+            f"committed report was graded under {graded_rows!r} -- re-run "
+            "`--regen`"
+        )
     ok(
         f"report: {report_spec['t1_met_count']}/{report_spec['t1_item_count']} "
         f"T1 rows met ({report_spec.get('t1_not_applicable_count', 0)} not "
@@ -1403,6 +1414,7 @@ def regen(root: str, klt: str | None) -> int:
             )
         return proc.stdout
 
+    graded_spec_rows = load_json(root, MANIFEST_REL).get("spec_rows", {})
     report_json_text = run("json")
     report_text = _ANSI_RE.sub("", run("text"))
     report = json.loads(report_json_text)
@@ -1455,6 +1467,7 @@ def regen(root: str, klt: str | None) -> int:
         "t1_met_count": report.get("t1_met_count"),
         "t1_not_applicable_count": report.get("t1_not_applicable_count", 0),
         "graded_by": report.get("build", {}).get("version"),
+        "spec_rows": graded_spec_rows,
     }
     _write_json(root, FRESHNESS_REL, freshness)
 
@@ -1931,6 +1944,27 @@ def selftest(root: str) -> int:
         lambda d, _s=stale_record: _mutate_json(
             os.path.join(d, FRESHNESS_REL),
             lambda doc: doc["report"].update({"record_id": _s}),
+        ),
+    )
+
+    # Qualified `spec_rows` keys change the grade without moving a citation.
+    scratch_rows = {"5.digital": [{"id": "selftest-row"}]}
+    case(
+        "spec_rows added to the manifest after the report was graded",
+        lambda d: _mutate_json(
+            os.path.join(d, MANIFEST_REL),
+            lambda doc: doc.update(
+                {"spec_rows": {**doc.get("spec_rows", {}), **scratch_rows}}
+            ),
+        ),
+    )
+    case(
+        "spec_rows the report was graded under removed from the manifest",
+        lambda d: _mutate_json(
+            os.path.join(d, FRESHNESS_REL),
+            lambda doc: doc["report"].update(
+                {"spec_rows": {**doc["report"].get("spec_rows", {}), **scratch_rows}}
+            ),
         ),
     )
 

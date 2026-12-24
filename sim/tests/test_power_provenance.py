@@ -72,6 +72,23 @@ class CommittedReportFixture(unittest.TestCase):
         return [f for f in failures if "provenance" in f or "_layout_sha256" in f]
 
 
+class SolvedSampleTests(CommittedReportFixture):
+    def test_an_omitted_zero_current_sample_is_refused(self):
+        report = copy.deepcopy(self.report)
+        report["provenance"] = provenance_block(self.layout_sha)
+        coverage = lambda: [f for f in self.failures(report) if "solved sample" in f]
+        self.assertEqual(coverage(), [])
+        samples, index = next(
+            (island["edges"], i)
+            for net in report["ir_drop_map"]["nets"]
+            for island in net["islands"]
+            for i, edge in enumerate(island["edges"])
+            if edge["current_a"] == 0
+        )
+        del samples[index]
+        self.assertEqual(len(coverage()), 1)
+
+
 class ProvenanceAssertionTests(CommittedReportFixture):
     def test_matching_provenance_is_asserted_not_refused(self):
         report = dict(self.report, provenance=provenance_block(self.layout_sha))

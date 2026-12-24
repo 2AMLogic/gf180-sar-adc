@@ -60,7 +60,9 @@
     "                    signoff.json (the artifact of record) and",
     "                    `text_sha256` for signoff.txt (what a reviewer reads",
     "                    as a diff). Both are `--regen` output; neither is",
-    "                    hand-edited."
+    "                    hand-edited. `spec_rows` is the manifest's",
+    "                    declaration as graded; `--check` fails if the",
+    "                    manifest's has since differed."
   ],
   "citations": {
     "3.analog": {
