@@ -1314,16 +1314,6 @@ class MemberSubmission:
     def request_name(self) -> str:
         return f"{self.stem}.json"
 
-    @property
-    def outdir_name(self) -> str:
-        """The member's own ``-o``, relative to the submission's ``klt/`` tree.
-
-        It is the directory ``klt sim --batch-set`` gives a member, so klt's
-        receipt and shard map -- which ``--attach`` reads from ``-o`` -- are
-        where the submit left them.
-        """
-        return f"out/{self.stem}"
-
     def to_dict(self) -> dict:
         return asdict(self)
 
