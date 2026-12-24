@@ -890,7 +890,6 @@ def run(*, check: bool, markdown: bool, klt_override: str | None) -> int:
     entries, withheld = build_entries(layout, top, labels, ports, layer_map)
     socket = socket_document(layout, top, entries)
 
-    box = top.bbox()
     flat = top.flatten(-1)
     islands, net_count = label_islands(layout, flat, labels, layer_map)
     check_islands(islands, {entry.label.name for entry in entries})
