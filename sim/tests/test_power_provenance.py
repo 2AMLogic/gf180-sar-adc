@@ -1,0 +1,189 @@
+"""`layout/power/run_power.py` asserts the `provenance` block `klt power`
+emits since klayout-tools#2349 (in the pinned 0.10.0), and records what
+moved against the previous record.
+
+Until that release `klt power` echoed `file`/`spec` as bare paths and nothing
+else, so the runner stamped its own `_layout_sha256` and failed any report
+that carried a `provenance` block -- a stand-in designed to be retired the
+day the tool grew the real thing. These tests pin the retired form: the
+tool's own `provenance.input.content_hash` and `provenance.spec.content_hash`
+are what tie a report to the bytes it read, and the runner's stamp is gone.
+
+No `klt` needed: every case replays a committed report.
+"""
+
+import copy
+import io
+import json
+import sys
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+from unittest import mock
+
+from _loadmod import load_module
+
+POWER = Path(__file__).resolve().parents[2] / "layout" / "power"
+power = load_module("power_provenance", POWER / "run_power.py")
+
+# run_power.py puts layout/ on sys.path for its own klt_env import.
+from klt_env import latest_record, sha256  # noqa: E402
+
+LAYOUT_SHA = "0" * 64
+SPEC_SHA = "1" * 64
+
+
+def provenance_block(layout_sha: str = LAYOUT_SHA, spec_sha: str = SPEC_SHA) -> dict:
+    return {
+        "klt_version": "0.10.0",
+        "klayout_version": "0.30.13",
+        "input": {"content_hash": f"sha256:{layout_sha}", "role": "layout"},
+        "spec": {"content_hash": f"sha256:{spec_sha}"},
+    }
+
+
+class CommittedReportFixture(unittest.TestCase):
+    """One committed report, re-composed spec and manifest, loaded once."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.manifest = power.load_manifest(power.CASES)
+        cls.case = cls.manifest["cases"][0]
+        cls.report_dir = Path(power.REPORTS_DIR) / latest_record(power.REPORTS_DIR)
+        name = cls.case["name"]
+        with open(cls.report_dir / f"{name}.power.json", encoding="utf-8") as fh:
+            cls.report = json.load(fh)
+        cls.report.pop("_klt_exit_code", None)
+        cls.report.pop("_layout_sha256", None)
+        # Each test supplies the provenance block it asserts against.
+        cls.report.pop("provenance", None)
+        with open(cls.report_dir / f"{name}.power-spec.json", encoding="utf-8") as fh:
+            cls.spec = json.load(fh)
+        cls.layout_sha = cls.manifest["layout_sha256"]
+
+    def failures(self, report, spec_path=None):
+        failures, _derived = power.check_case(
+            self.case, report, 0, self.spec, self.manifest, self.layout_sha,
+            spec_path=spec_path,
+        )
+        return failures
+
+    def only_provenance_failures(self, failures):
+        return [f for f in failures if "provenance" in f or "_layout_sha256" in f]
+
+
+class ProvenanceAssertionTests(CommittedReportFixture):
+    def test_matching_provenance_is_asserted_not_refused(self):
+        report = dict(self.report, provenance=provenance_block(self.layout_sha))
+        self.assertEqual(self.only_provenance_failures(self.failures(report)), [])
+
+    def test_the_tool_hash_is_compared_to_the_committed_geometry(self):
+        report = dict(self.report, provenance=provenance_block("f" * 64))
+        failures = self.only_provenance_failures(self.failures(report))
+        self.assertEqual(len(failures), 1, failures)
+        self.assertIn("provenance.input.content_hash", failures[0])
+        self.assertIn(f"sha256:{self.layout_sha}", failures[0])
+
+    def test_a_report_without_provenance_is_refused(self):
+        failures = self.only_provenance_failures(self.failures(dict(self.report)))
+        self.assertEqual(len(failures), 1, failures)
+        self.assertIn("provenance", failures[0])
+
+    def test_the_spec_hash_is_compared_to_the_spec_file_the_tool_read(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            spec_path = Path(tmp) / "case.power-spec.json"
+            with open(spec_path, "w", encoding="utf-8") as fh:
+                json.dump(self.spec, fh, indent=2)
+                fh.write("\n")
+            good = dict(
+                self.report,
+                provenance=provenance_block(self.layout_sha, sha256(spec_path)),
+            )
+            self.assertEqual(self.only_provenance_failures(self.failures(good, spec_path)), [])
+
+            bad = dict(
+                self.report,
+                provenance=provenance_block(self.layout_sha, "e" * 64),
+            )
+            failures = self.only_provenance_failures(self.failures(bad, spec_path))
+            self.assertEqual(len(failures), 1, failures)
+            self.assertIn("provenance.spec.content_hash", failures[0])
+
+    def test_the_runners_own_layout_stamp_is_retired(self):
+        report = dict(self.report, provenance=provenance_block(self.layout_sha))
+        self.assertNotIn("_layout_sha256", report)
+        self.assertEqual(self.only_provenance_failures(self.failures(report)), [])
+
+
+class MainStampsNoStandInTests(CommittedReportFixture):
+    def test_check_no_longer_writes_a_layout_sha_into_the_report(self):
+        seen = []
+        real_check = power.check_case
+
+        def capture(case, report, exit_code, spec, manifest, layout_sha, previous=None, **kw):
+            seen.append(dict(report))
+            return real_check(case, report, exit_code, spec, manifest, layout_sha, previous, **kw)
+
+        def replay(_klt, _layout, spec_path):
+            name = Path(spec_path).name.removesuffix(".power-spec.json")
+            with open(
+                self.report_dir / f"{name}.power.json", encoding="utf-8"
+            ) as fh:
+                report = json.load(fh)
+            report.pop("_layout_sha256", None)
+            exit_code = report.pop("_klt_exit_code", None)
+            report["provenance"] = provenance_block(self.layout_sha, sha256(spec_path))
+            return report, "", exit_code
+
+        with (
+            mock.patch.object(power, "resolve_klt", return_value=("klt", {})),
+            mock.patch.object(power, "run_case", replay),
+            mock.patch.object(power, "check_case", capture),
+            mock.patch.object(sys, "argv", ["run_power.py", "--check"]),
+            redirect_stdout(io.StringIO()),
+        ):
+            self.assertEqual(power.main(), power.EXIT_OK)
+        self.assertEqual(len(seen), len(self.manifest["cases"]))
+        for report in seen:
+            self.assertNotIn("_layout_sha256", report)
+            self.assertEqual(
+                report["provenance"]["input"]["content_hash"], f"sha256:{self.layout_sha}"
+            )
+
+
+class ReportDeltaTests(CommittedReportFixture):
+    def test_identical_reports_delta_zero_everywhere(self):
+        deltas = power.report_deltas(self.report, copy.deepcopy(self.report))
+        self.assertEqual(set(deltas), {"droop_mv", "voltage_v", "current_a",
+                                       "resistance_ohm", "pad_current_a"})
+        for field, value in deltas.items():
+            self.assertEqual(value, 0.0, field)
+
+    def test_a_moved_droop_is_reported_under_its_own_field(self):
+        moved = copy.deepcopy(self.report)
+        node = moved["ir_drop_map"]["nets"][0]["islands"][0]["nodes"][0]
+        node["droop_mv"] = node["droop_mv"] + 0.5
+        deltas = power.report_deltas(self.report, moved)
+        self.assertAlmostEqual(deltas["droop_mv"], 0.5)
+        self.assertEqual(deltas["current_a"], 0.0)
+        self.assertEqual(deltas["resistance_ohm"], 0.0)
+
+    def test_a_moved_edge_resistance_is_reported(self):
+        moved = copy.deepcopy(self.report)
+        edge = moved["networks"][0]["islands"][0]["edges"][0]
+        edge["resistance_ohm"] = edge["resistance_ohm"] + 2.0
+        self.assertAlmostEqual(power.report_deltas(self.report, moved)["resistance_ohm"], 2.0)
+
+    def test_a_changed_network_shape_is_not_a_number(self):
+        moved = copy.deepcopy(self.report)
+        moved["networks"][0]["islands"][0]["edges"].pop()
+        self.assertIsNone(power.report_deltas(self.report, moved))
+
+    def test_no_previous_report_is_no_delta(self):
+        self.assertIsNone(power.report_deltas(None, self.report))
+
+
+if __name__ == "__main__":
+    unittest.main()

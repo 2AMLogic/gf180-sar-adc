@@ -136,7 +136,34 @@
     "layer this block puts text on. Four `vdd` labels and four `vss` labels,",
     "one pair each in ADC_DECODE_BANK_N, ADC_DECODE_BANK_P, ADC_TOP_SW and",
     "COMPARATOR. VSUBS is again not declared, for the same reason the ERC",
-    "spec does not declare it: it carries no label text in this stream."
+    "spec does not declare it: it carries no label text in this stream.",
+    "",
+    "--------------------------------------------------------------------",
+    "PROVENANCE KEYS -- first-class since klayout-tools 0.10.0 (issue #652)",
+    "--------------------------------------------------------------------",
+    "Every citation below rides a key the tool itself defines. Up to 0.6.0",
+    "`klt power` accepted only `_comment` beside a role's numbers, so the",
+    "sheet-resistance and via-resistance citations and the two no-published-",
+    "limit statements were parked in `_sheet_resistance_source`,",
+    "`_resistance_source` and `_current_limit_absent` -- private keys the tool",
+    "ignored (recorded in layout/power/records/",
+    "20261115-035520-784b4d3b.md, issue #799). 0.10.0 rejects an unknown key,",
+    "and carries first-class fields for each (klayout-tools#5791 for the",
+    "resistance provenance, released before v0.10.0):",
+    "",
+    "  _sheet_resistance_source -> stackup[].sheet_resistance_source",
+    "  _resistance_source        -> vias[].resistance_ohm_source",
+    "  _current_limit_absent     -> current_limit_source, with NO",
+    "                               current_limit_a_per_um / current_limit_a",
+    "",
+    "The strings moved verbatim; no number changed. A `current_limit_source`",
+    "without a limit is the honest form for Poly2 and Contact: the citation",
+    "now says why there is no number to cite, the roles' edges still come",
+    "back `unchecked`, and the tool echoes the citation on every edge as",
+    "`resistance_ohm_source` / `current_limit_source`. The solve is bit-",
+    "identical to the 0.6.0 record (records/20261121-134351-c352caca.md);",
+    "records/20261223-235854-67541419.md carries the field-by-field",
+    "comparison, recomputed by the runner over every solved node and edge."
   ],
   "power_nets": ["vdd", "vss"],
   "stackup": [
@@ -144,8 +171,8 @@
       "name": "Poly2",
       "layer": "30/0",
       "sheet_resistance_ohm_per_sq": 7.3,
-      "_sheet_resistance_source": "gf180mcuD.tech `resist (allpolynonres)/active 7300` (milliohms/sq), variants () nominal; foundry doc 180MCU_YI-141-EP059-01_10.pdf",
-      "_current_limit_absent": "gf180mcuD publishes no DCCURRENTDENSITY for Poly2 (TYPE MASTERSLICE in the standard-cell tech LEF, no entry anywhere else in the install) -- edges on this role are reported unchecked, never guessed"
+      "sheet_resistance_source": "gf180mcuD.tech `resist (allpolynonres)/active 7300` (milliohms/sq), variants () nominal; foundry doc 180MCU_YI-141-EP059-01_10.pdf",
+      "current_limit_source": "gf180mcuD publishes no DCCURRENTDENSITY for Poly2 (TYPE MASTERSLICE in the standard-cell tech LEF, no entry anywhere else in the install) -- edges on this role are reported unchecked, never guessed"
     },
     {
       "name": "Metal1",
@@ -154,7 +181,7 @@
       "sheet_resistance_ohm_per_sq": 0.09,
       "current_limit_a_per_um": 0.00067,
       "current_limit_source": "gf180mcu_fd_sc_mcu9t5v0__nom.tlef LAYER Metal1 DCCURRENTDENSITY AVERAGE 0.67 (UNITS CURRENT MILLIAMPS 1)",
-      "_sheet_resistance_source": "gf180mcuD.tech `resist (allm1)/metal1 90`; cross-checked against the same tech LEF's RESISTANCE RPERSQ 0.090"
+      "sheet_resistance_source": "gf180mcuD.tech `resist (allm1)/metal1 90`; cross-checked against the same tech LEF's RESISTANCE RPERSQ 0.090"
     },
     {
       "name": "Metal2",
@@ -191,8 +218,8 @@
       "layer": "33/0",
       "between": ["Poly2", "Metal1"],
       "resistance_ohm": 8.0,
-      "_resistance_source": "gf180mcuD.tech `contact pc 8000` (milliohms), variants () nominal",
-      "_current_limit_absent": "gf180mcuD publishes no DCCURRENTDENSITY for CON (33/0)"
+      "resistance_ohm_source": "gf180mcuD.tech `contact pc 8000` (milliohms), variants () nominal",
+      "current_limit_source": "gf180mcuD publishes no DCCURRENTDENSITY for CON (33/0)"
     },
     {
       "name": "Via1",
@@ -201,7 +228,7 @@
       "resistance_ohm": 4.5,
       "current_limit_a": 0.00018,
       "current_limit_source": "gf180mcu_fd_sc_mcu9t5v0__nom.tlef LAYER Via1 DCCURRENTDENSITY AVERAGE 0.18 (per cut)",
-      "_resistance_source": "gf180mcuD.tech `contact m2c 4500` (milliohms)"
+      "resistance_ohm_source": "gf180mcuD.tech `contact m2c 4500` (milliohms)"
     },
     {
       "name": "Via2",
@@ -210,7 +237,7 @@
       "resistance_ohm": 4.5,
       "current_limit_a": 0.00018,
       "current_limit_source": "gf180mcu_fd_sc_mcu9t5v0__nom.tlef LAYER Via2 DCCURRENTDENSITY AVERAGE 0.18 (per cut)",
-      "_resistance_source": "gf180mcuD.tech `contact m3c 4500` (milliohms)"
+      "resistance_ohm_source": "gf180mcuD.tech `contact m3c 4500` (milliohms)"
     },
     {
       "name": "Via3",
@@ -219,7 +246,7 @@
       "resistance_ohm": 4.5,
       "current_limit_a": 0.00018,
       "current_limit_source": "gf180mcu_fd_sc_mcu9t5v0__nom.tlef LAYER Via3 DCCURRENTDENSITY AVERAGE 0.18 (per cut)",
-      "_resistance_source": "gf180mcuD.tech `contact via3 4500` (milliohms)"
+      "resistance_ohm_source": "gf180mcuD.tech `contact via3 4500` (milliohms)"
     },
     {
       "name": "Via4",
@@ -228,7 +255,7 @@
       "resistance_ohm": 4.5,
       "current_limit_a": 0.00018,
       "current_limit_source": "gf180mcu_fd_sc_mcu9t5v0__nom.tlef LAYER Via4 DCCURRENTDENSITY AVERAGE 0.18 (per cut)",
-      "_resistance_source": "gf180mcuD.tech `contact via4 4500` (milliohms)"
+      "resistance_ohm_source": "gf180mcuD.tech `contact via4 4500` (milliohms)"
     }
   ],
   "devices": [

@@ -27,7 +27,7 @@ part that makes a run *evidence* rather than a screenful of output:
   * it reports what `klt power` cannot: the solved **current density in the
     Poly2 risers**, in A/um, by recovering each segment's drawn width from
     its own reported resistance and endpoint nodes (see `poly_width_um`
-    below and README.md's "What klt power does not report");
+    below and README.md's "What klt power did not report");
   * it verifies the committed GDS hash against `cases.json` AND against each
     report's own `provenance.input.content_hash`;
   * it refuses to run under a `klt` that is not the build `toolchain.json`
@@ -113,6 +113,7 @@ from klt_env import (  # noqa: E402  (import follows the sys.path setup above)
     reserve_record_slot,
     resolve_klt as _resolve_klt,
     run_klt_report,
+    sha256,
     timestamp_line,
     toolchain_section,
     verify_committed_reports,
@@ -299,13 +300,18 @@ def droop_index(report: dict, net: str) -> dict:
 def poly_width_um(edge: dict, index: dict, sheet_r: float) -> float | None:
     """Recover a metal segment's own drawn cross-width, in um.
 
-    `klt power` reports a segment's `resistance_ohm` and its two endpoint
-    nodes but NOT the `length_um`/`cross_um` it computed them from, so a
-    role whose PDK publishes no EM limit (Poly2 and Contact here) has no
-    reported current density at all. The model is documented and invertible:
-    the endpoints sit at the merged polygon's bounding-box ends along its
-    longer axis, so `length_um` is their separation and
+    A role whose PDK publishes no EM limit (Poly2 and Contact here) has no
+    reported current density, so the width is recovered from the segment's
+    own `resistance_ohm` and two endpoint nodes. The model is documented
+    and invertible: the endpoints sit at the merged polygon's bounding-box
+    ends along its longer axis, so `length_um` is their separation and
     `cross_um = sheet_r * length_um / resistance_ohm`.
+
+    `klt power` reports `length_um`/`cross_um` directly since
+    klayout-tools#2345 (in the pinned 0.10.0); the inversion is kept
+    because it is the derivation the committed Poly2 densities rest on,
+    and at the 0.10.0 re-baseline it agreed with the tool's own
+    `cross_um` on every metal edge to 1.5e-8 relative.
 
     Validated on this very report rather than assumed: for every Metal1
     edge -- the role that DOES declare a limit -- this expression reproduces
@@ -313,7 +319,7 @@ def poly_width_um(edge: dict, index: dict, sheet_r: float) -> float | None:
     `check_case`'s width cross-check, which asserts it every run).
 
     Returns None for a zero-resistance edge (an ideal short, no width to
-    recover). Reported upstream as a gap; see README.md.
+    recover). See README.md.
     """
     if not edge.get("resistance_ohm"):
         return None
@@ -424,6 +430,69 @@ def analyze(report: dict, manifest: dict, case: dict, spec: dict) -> dict:
     return out
 
 
+def _island(nets: list, net: str) -> dict:
+    return next(n for n in nets if n["net"] == net)["islands"][0]
+
+
+def report_deltas(previous: dict | None, report: dict) -> dict | None:
+    """Largest absolute change in every solved field, old report to new.
+
+    Compares the whole solved field rather than the handful of sites the
+    record tables show: every node's droop and voltage, every edge's
+    current and resistance, each net's pad current. A sum or a checksum
+    would also move for any single edit, but this names WHICH quantity
+    moved and by how much, which is what a pin bump has to record. Returns
+    None when the two reports do not describe the same network (a node or
+    edge id present on one side only) -- there is no number to report then,
+    and the record says so instead of comparing unlike networks.
+    """
+    if previous is None:
+        return None
+    deltas = {
+        "droop_mv": 0.0,
+        "voltage_v": 0.0,
+        "current_a": 0.0,
+        "resistance_ohm": 0.0,
+        "pad_current_a": 0.0,
+    }
+
+    def widest(key: str, old, new) -> bool:
+        """Widen `key`'s delta; False when only one side is null, so the
+        two reports are not comparable on that field at all."""
+        if (old is None) != (new is None):
+            return False
+        if old is not None:
+            deltas[key] = max(deltas[key], abs(old - new))
+        return True
+
+    try:
+        for net in ("vdd", "vss"):
+            old_geo = _island(previous["networks"], net)
+            new_geo = _island(report["networks"], net)
+            old_sol = _island(previous["ir_drop_map"]["nets"], net)
+            new_sol = _island(report["ir_drop_map"]["nets"], net)
+            if not widest("pad_current_a", old_sol["pad_current_a"], new_sol["pad_current_a"]):
+                return None
+            if {n["id"] for n in old_geo["nodes"]} != {n["id"] for n in new_geo["nodes"]}:
+                return None
+            for old, new, fields in (
+                (old_geo["edges"], new_geo["edges"], ("resistance_ohm",)),
+                (old_sol["nodes"], new_sol["nodes"], ("droop_mv", "voltage_v")),
+                (old_sol["edges"], new_sol["edges"], ("current_a",)),
+            ):
+                new_by_id = {entry["id"]: entry for entry in new}
+                if {entry["id"] for entry in old} != set(new_by_id):
+                    return None
+                for entry in old:
+                    other = new_by_id[entry["id"]]
+                    for field in fields:
+                        if not widest(field, entry.get(field), other.get(field)):
+                            return None
+    except (KeyError, TypeError, StopIteration):
+        return None
+    return deltas
+
+
 # --------------------------------------------------------------------------- #
 # the run
 # --------------------------------------------------------------------------- #
@@ -454,12 +523,15 @@ def check_case(
     manifest: dict,
     layout_sha: str,
     previous: dict | None = None,
+    spec_path: str | None = None,
 ) -> tuple[list[str], dict]:
     """Return (failures, derived); an empty list means the case matched.
 
     `previous` maps already-checked case names to their `derived` blocks, so
     a case whose `expect` declares `scales_case` can be asserted against the
-    case it is a seeded perturbation of.
+    case it is a seeded perturbation of. `spec_path` is the composed spec
+    file `klt power` was handed, whose bytes the report's own
+    `provenance.spec.content_hash` is checked against.
     """
     failures: list[str] = []
     expect = case["expect"]
@@ -570,26 +642,40 @@ def check_case(
                 break
 
     # The report must describe the committed geometry, not some other
-    # stream. `klt power` emits NO provenance block at all -- unlike
-    # `klt erc`, which carries `provenance.input.content_hash` and
-    # `provenance.spec.content_hash` (klayout-tools#1968/#2036). Filed
-    # upstream as klayout-tools#2349; until it lands, `run_power.py` hashes
-    # the inputs itself and stamps `_layout_sha256` into the committed
-    # report. That is this RUNNER's attestation, not the tool's, and it is
-    # weaker for exactly that reason: it proves the committed report has
-    # not been separated from the geometry it was minted against, not that
-    # `klt power` read those bytes.
-    if report.get("provenance") is not None:
+    # stream -- and the bytes it read are now the TOOL's own attestation:
+    # `klt power` carries the shared `provenance` block since
+    # klayout-tools#2349 (in the pinned 0.10.0), the same one `klt erc` has
+    # carried since klayout-tools#1968/#2036. Before that the runner hashed
+    # the inputs itself and stamped `_layout_sha256` into the committed
+    # report, which proved only that the report had not been separated from
+    # the geometry it was minted against, not that `klt power` read those
+    # bytes. That stand-in is retired here rather than left to rot.
+    provenance = report.get("provenance")
+    if not isinstance(provenance, dict):
         failures.append(
-            "this report carries a `provenance` block -- klt power grew one "
-            "(klayout-tools#2349). Assert it directly and drop the "
-            "_layout_sha256 stand-in below."
+            "report carries no `provenance` block (klayout-tools#2349) -- it "
+            "cannot be tied to the bytes it was solved against"
         )
-    stamped = report.get("_layout_sha256")
-    if stamped != layout_sha:
-        failures.append(
-            f"_layout_sha256 {stamped!r} != committed layout {layout_sha!r}"
-        )
+    else:
+        reported = (provenance.get("input") or {}).get("content_hash")
+        if reported != f"sha256:{layout_sha}":
+            failures.append(
+                f"provenance.input.content_hash {reported!r} != committed layout "
+                f"sha256:{layout_sha}"
+            )
+        spec_hash = (provenance.get("spec") or {}).get("content_hash")
+        if not spec_hash:
+            failures.append(
+                "report carries no provenance.spec.content_hash -- it cannot be "
+                "re-verified against the spec it was handed"
+            )
+        elif spec_path is not None:
+            actual = f"sha256:{sha256(spec_path)}"
+            if spec_hash != actual:
+                failures.append(
+                    f"provenance.spec.content_hash {spec_hash!r} != the composed "
+                    f"spec {spec_path} it was handed ({actual})"
+                )
     if report.get("file") != manifest["layout"]:
         failures.append(
             f"report `file` {report.get('file')!r} != {manifest['layout']!r}"
@@ -621,6 +707,7 @@ def verify(manifest: dict, rec_id: str | None) -> int:
     the spec re-composed from the committed base spec + `cases.json`.
     """
     base = load_manifest(os.path.join(HERE, manifest["base_spec"]))
+    pin = load_manifest(TOOLCHAIN)
     previous: dict = {}
 
     def budget_present(failures: list[str]) -> None:
@@ -654,6 +741,21 @@ def verify(manifest: dict, rec_id: str | None) -> int:
                 "report -- an input moved after the report was minted"
             )
         exit_code = report.pop("_klt_exit_code", None)
+        # The report's own `provenance` names the build that produced it.
+        # Hold it to the pin here, in the stdlib-only check CI runs, so a
+        # report minted under any other build is refused on re-read and not
+        # only by `resolve_klt` at mint time.
+        provenance = report.get("provenance") or {}
+        for field, pinned in (
+            ("klt_version", pin["klt_version"]),
+            ("klt_git_commit", pin["klt_git_commit"]),
+            ("klayout_version", pin["klayout_package"]),
+        ):
+            if provenance.get(field) != pinned:
+                case_failures.append(
+                    f"provenance.{field} {provenance.get(field)!r} is not the "
+                    f"build layout/power/toolchain.json pins ({pinned!r})"
+                )
         more, derived = check_case(
             case,
             report,
@@ -662,6 +764,7 @@ def verify(manifest: dict, rec_id: str | None) -> int:
             manifest,
             manifest["layout_sha256"],
             previous,
+            spec_path=spec_path,
         )
         previous[name] = derived
         case_failures.extend(more)
@@ -686,6 +789,120 @@ def verify(manifest: dict, rec_id: str | None) -> int:
 # --------------------------------------------------------------------------- #
 # the record
 # --------------------------------------------------------------------------- #
+
+
+def _moved(old, new, fmt: str = "{:.3f}") -> str:
+    """`new` with `=` when it did not move, else `new (was old)`."""
+    if old is None or new is None:
+        return "n/a"
+    same = close(old, new) if isinstance(new, float) else old == new
+    return fmt.format(new) + (" =" if same else f" (was {fmt.format(old)})")
+
+
+def change_against_previous(rec_id: str, manifest: dict, results: list[dict]) -> list[str]:
+    """The record's comparison against the record before it.
+
+    A pin bump is reviewable only if what moved is written where the
+    numbers live, so the previous slot's reports are re-read and each case
+    is compared on three levels: the verdict a reader acts on (budget, EM,
+    worst site), the headline numbers, and -- through `report_deltas` --
+    every solved node and edge on both nets. Mechanical for the same reason
+    the tables above are: a hand-copied "unchanged" is a claim, a recomputed
+    one is evidence.
+    """
+    slots = sorted(
+        name
+        for name in os.listdir(REPORTS_DIR)
+        if name != rec_id and os.path.isdir(os.path.join(REPORTS_DIR, name))
+    )
+    lines = ["", "## Change against the previous record", ""]
+    if not slots:
+        lines += [
+            "No earlier record exists under `layout/power/reports/`; this is "
+            "the first.",
+            "",
+        ]
+        return lines
+
+    prev_id = slots[-1]
+    prev_dir = os.path.join(REPORTS_DIR, prev_id)
+    prev_chain = load_manifest(os.path.join(prev_dir, "toolchain.json"))
+    lines += [
+        f"Previous record `{prev_id}` (klt `{prev_chain.get('klt_version')}`, "
+        f"KLayout `{prev_chain.get('klayout_package')}`), re-read from its "
+        "committed reports and compared with this run case by case. `=` means "
+        "the value did not move; the last three columns are the largest "
+        "absolute change over EVERY solved node and edge on both nets "
+        "(`report_deltas`), not only the sites tabulated above.",
+        "",
+        "| Case | Worst combined, mV | Budget | EM | Worst site | "
+        "max abs Δ droop, mV | max abs Δ current, A | max abs Δ R, Ω |",
+        "|---|---|---|---|---|---:|---:|---:|",
+    ]
+    widest: dict = {}
+    moved_verdicts: list[str] = []
+    for result in results:
+        name = result["name"]
+        path = os.path.join(prev_dir, f"{name}.power.json")
+        if not os.path.exists(path):
+            lines.append(f"| `{name}` | absent from `{prev_id}` | | | | | | |")
+            continue
+        old = load_manifest(path)
+        old.pop("_klt_exit_code", None)
+        new = result["derived"]
+        deltas = report_deltas(old, result["report"])
+        try:
+            old_spec = load_manifest(os.path.join(prev_dir, f"{name}.power-spec.json"))
+            before = analyze(old, manifest, result["case"], old_spec)
+        except (ToolingError, OSError, KeyError, StopIteration):
+            before = None
+        if deltas is None:
+            cells = ["n/a"] * 3
+        else:
+            cells = [f"{deltas[k]:.3g}" for k in ("droop_mv", "current_a", "resistance_ohm")]
+            for key, value in deltas.items():
+                widest[key] = max(widest.get(key, 0.0), value)
+        if before is None:
+            lines.append(
+                f"| `{name}` | n/a | n/a | n/a | n/a | " + " | ".join(cells) + " |"
+            )
+            continue
+        verdict = (
+            f"budget {before['budget_status']} / em {before['em']['status']} / "
+            f"worst {before['worst_site']}"
+        )
+        now = (
+            f"budget {new['budget_status']} / em {new['em']['status']} / "
+            f"worst {new['worst_site']}"
+        )
+        if verdict != now:
+            moved_verdicts.append(f"`{name}`: {verdict} -> {now}")
+        lines.append(
+            "| `{name}` | {mv} | {budget} | {em} | {site} | {d} |".format(
+                name=name,
+                mv=_moved(before["worst_combined_mv"], new["worst_combined_mv"]),
+                budget=_moved(before["budget_status"], new["budget_status"], "{}"),
+                em=_moved(before["em"]["status"], new["em"]["status"], "{}"),
+                site=_moved(before["worst_site"], new["worst_site"], "{}"),
+                d=" | ".join(cells),
+            )
+        )
+    if widest:
+        lines += [
+            "",
+            "Largest absolute change in any solved field, over every case: "
+            f"droop {widest.get('droop_mv', 0.0):.3g} mV, pad current "
+            f"{widest.get('pad_current_a', 0.0):.3g} A, edge current "
+            f"{widest.get('current_a', 0.0):.3g} A, edge resistance "
+            f"{widest.get('resistance_ohm', 0.0):.3g} Ω.",
+        ]
+    lines.append("")
+    if moved_verdicts:
+        lines += ["Verdicts that moved:"] + [f"- {v}" for v in moved_verdicts]
+    else:
+        lines.append("No budget, EM or worst-site verdict moved in any case.")
+    lines.append("")
+    return lines
 
 
 def write_record(
@@ -846,6 +1063,8 @@ def write_record(
             )
         )
 
+    lines += change_against_previous(rec_id, manifest, results)
+
     first = results[0]["derived"]
     lines += [
         "",
@@ -915,19 +1134,21 @@ def write_record(
         "",
         "The JSON report is the stable contract; the `.txt` capture beside "
         "it is a courtesy view, not the source of truth. Each committed "
-        "JSON carries two added keys that are **this runner's** record, not "
+        "JSON carries one added key that is **this runner's** record, not "
         "part of `klt power`'s own envelope: `_klt_exit_code` (the process "
-        "exit status, which `--verify` strips before asserting) and "
-        "`_layout_sha256`. The second exists because `klt power` emits no "
-        "`provenance` block at all — unlike `klt erc`, whose "
-        "`provenance.input.content_hash` is the tool's own attestation of "
-        "the bytes it read (klayout-tools#1968/#2036). Filed upstream as "
-        "klayout-tools#2349; until it lands, this digest proves only that "
-        "the committed report has not been separated from the geometry it "
-        "was minted against. The composed spec committed beside each report "
-        "is the exact file `klt power` was handed, and `--verify` "
-        "re-composes it from `adc_block.power-spec.json` + `cases.json` and "
-        "compares it byte for byte.",
+        "exit status, which `--verify` strips before asserting). The bytes "
+        "each report was solved against are the TOOL's own attestation: "
+        "`provenance.input.content_hash` is the sha256 of the layout it read "
+        "and `provenance.spec.content_hash` the sha256 of the composed spec "
+        "it was handed (klayout-tools#2349). `--check` and `--verify` assert "
+        "both against the files on disk, and `--verify` holds the build "
+        "identity in the same block against `toolchain.json`. Before the "
+        "0.10.0 pin the runner stamped its own `_layout_sha256` instead, "
+        "which proved only that a report had not been separated from the "
+        "geometry it was minted against. The composed spec committed beside "
+        "each report is the exact file `klt power` was handed, and "
+        "`--verify` re-composes it from `adc_block.power-spec.json` + "
+        "`cases.json` and compares it byte for byte.",
         "",
         timestamp_line(),
         author_line(issue),
@@ -989,12 +1210,18 @@ def main() -> int:
                     fh.write("\n")
 
                 report, text, exit_code = run_case(klt, layout_rel, spec_path)
-                # klt power emits no provenance block (klayout-tools#2349);
-                # stamp the geometry digest on so the committed report can
-                # be tied to the bytes it was solved against.
-                report["_layout_sha256"] = layout_sha
+                # Nothing is stamped: the report's own `provenance` block
+                # (klayout-tools#2349) ties it to the layout bytes and to
+                # this very spec file, and `check_case` asserts both.
                 failures, derived = check_case(
-                    case, report, exit_code, spec, manifest, layout_sha, previous
+                    case,
+                    report,
+                    exit_code,
+                    spec,
+                    manifest,
+                    layout_sha,
+                    previous,
+                    spec_path=spec_path,
                 )
                 previous[case["name"]] = derived
                 if failures:

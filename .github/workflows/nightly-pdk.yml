@@ -816,16 +816,16 @@ jobs:
     # must not be confused with theirs.
     #
     # Three throwaway venvs, one per toolchain file, because each flow pins
-    # its klt build on its own: today A and B name the same build and C an
-    # older one (layout/toolchain.json's issue #652 paragraph and
-    # layout/power/toolchain.json's _comment say why):
+    # its klt build on its own file. Since issue #652's last increment all
+    # three name the same build (klayout-tools 0.10.0, KLayout 0.30.13):
     #   A: layout/toolchain.json's `klt_install` and `klayout_package` ->
     #      DRC and LVS.
     #   B: layout/erc/toolchain.json's PyPI release and KLayout engine -> ERC.
     #   C: layout/power/toolchain.json's PyPI release and KLayout engine ->
-    #      IR/EM (power). Since issue #652 moved A to 0.10.0 it is no longer
-    #      the build power pins (`run_power.py` asserts its own commit), so
-    #      power gets a venv of its own instead of failing under A.
+    #      IR/EM (power). `run_power.py` asserts its own file's commit and
+    #      KLayout engine, so C must follow that file, not A's.
+    # They stay separate so a pin that moves alone moves in its own venv
+    # instead of dragging the other two flows with it.
     # Every pin is READ from those files, never restated here.
     #
     # Drift detection is each runner's own `--check` (run the cells, assert
