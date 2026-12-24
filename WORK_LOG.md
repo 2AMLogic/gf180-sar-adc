@@ -9,6 +9,11 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 
 ## Entries
 
+### 2026-12-24
+
+- **PR #1383**: docs(spec): record offset goodness-of-fit check as not met
+- **Issue #1369** (closed): Comparator offset goodness-of-fit: Anderson-Darling crosses its 5% critical value on the Linux seeded population
+
 ### 2026-12-23
 
 - **PR #1334**: build(layout): adopt klayout-tools 0.10.0 for DRC, LVS and parasitic extraction
