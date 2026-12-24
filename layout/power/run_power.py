@@ -882,13 +882,89 @@ def recorded_verdicts(record_path: str) -> dict:
     return out
 
 
+def _em_edge(edge: dict | None) -> str:
+    return f"{edge['net']}/{edge['edge_id']}" if edge else "none"
+
+
+def _em_edge_moved(old: dict | None, new: dict | None) -> bool:
+    """Whether two EM edge entries name a different edge or different numbers."""
+    if old is None or new is None:
+        return old is not new
+    if any(old.get(k) != new.get(k) for k in ("net", "island_id", "edge_id", "status")):
+        return True
+    return any(
+        not close(old[k], new[k]) for k in ("current_a", "current_limit_a", "margin_a")
+    )
+
+
+def em_changes(old: dict, new: dict) -> list[str]:
+    """What moved between two reports' `em_verdict`s, beyond its status.
+
+    A case that grades `fail` on both sides can still have gained or lost
+    failing edges, or moved its worst one, with every solved field unchanged
+    (a current limit is an input, not a solved value). Empty means the two
+    verdicts agree.
+    """
+    before, after = old.get("em_verdict"), new.get("em_verdict")
+    if before is None or after is None:
+        return [] if before is after else ["`em_verdict` on one side only"]
+    out = [
+        f"{label} {before[key]} -> {after[key]}"
+        for key, label in (
+            ("fail_count", "failing edges"),
+            ("checked_edge_count", "checked edges"),
+            ("unchecked_edge_count", "unchecked edges"),
+        )
+        if before[key] != after[key]
+    ]
+    nets_before = {n["net"]: n for n in before["nets"]}
+    nets_after = {n["net"]: n for n in after["nets"]}
+    scopes = [("worst edge", before, after)]
+    for net in sorted(set(nets_before) | set(nets_after)):
+        was, now = nets_before.get(net, {}), nets_after.get(net, {})
+        if was.get("status") != now.get("status"):
+            out.append(f"{net} status {was.get('status')} -> {now.get('status')}")
+        scopes.append((f"{net} worst edge", was, now))
+    for label, was, now in scopes:
+        a, b = was.get("worst_case"), now.get("worst_case")
+        if _em_edge_moved(a, b):
+            same = _em_edge(a) == _em_edge(b)
+            out.append(
+                f"{label} {_em_edge(a)} values changed"
+                if same
+                else f"{label} {_em_edge(a)} -> {_em_edge(b)}"
+            )
+
+    def failing(nets: dict) -> dict:
+        return {
+            (e["net"], e["island_id"], e["edge_id"]): e
+            for n in nets.values()
+            for e in n.get("failing_edges", [])
+        }
+
+    was, now = failing(nets_before), failing(nets_after)
+    for label, keys in (
+        ("newly failing", now.keys() - was.keys()),
+        ("no longer failing", was.keys() - now.keys()),
+        ("still failing with changed values", {
+            k for k in was.keys() & now.keys() if _em_edge_moved(was[k], now[k])
+        }),
+    ):
+        if keys:
+            names = [_em_edge(was.get(k) or now[k]) for k in sorted(keys)]
+            more = f" and {len(names) - 5} more" if len(names) > 5 else ""
+            out.append(f"{len(names)} {label}: {', '.join(names[:5])}{more}")
+    return out
+
+
 def change_against_previous(rec_id: str, manifest: dict, results: list[dict]) -> list[str]:
     """The record's comparison against the record before it.
 
     A pin bump is reviewable only if what moved is written where the
     numbers live, so the previous slot's reports are re-read and each case
     is compared on three levels: the verdict a reader acts on (budget, EM,
-    worst site), the headline numbers, and -- through `report_deltas` --
+    worst site), the headline numbers, through `em_changes` the failing and
+    worst EM edges behind an unchanged status, and through `report_deltas`
     every solved node and edge on both nets. Mechanical for the same reason
     the tables above are: a hand-copied "unchanged" is a claim, a recomputed
     one is evidence.
@@ -911,8 +987,9 @@ def change_against_previous(rec_id: str, manifest: dict, results: list[dict]) ->
         f"KLayout `{prev_chain.get('klayout_package')}`), compared with this "
         "run case by case. The verdict columns compare with what that record "
         "itself reported; `=` means "
-        "the value did not move; the last three columns, re-read from its "
-        "committed reports, are the largest "
+        "the value did not move (for EM that covers the status and, re-read "
+        "from its committed reports, the failing and worst edges); the last "
+        "three columns, from the same reports, are the largest "
         "absolute change over EVERY solved node and edge on both nets "
         "(`report_deltas`), not only the sites tabulated above.",
         "",
@@ -943,6 +1020,9 @@ def change_against_previous(rec_id: str, manifest: dict, results: list[dict]) ->
             cells = [f"{deltas[k]:.3g}" for k in ("droop_mv", "current_a", "resistance_ohm")]
             for key, value in deltas.items():
                 widest[key] = max(widest.get(key, 0.0), value)
+        em_moved = em_changes(old, result["report"])
+        if em_moved:
+            moved_verdicts.append(f"`{name}` EM detail: {'; '.join(em_moved)}")
         before = recorded.get(name)
         if before is None:
             unavailable.append(f"`{name}`")
@@ -960,6 +1040,9 @@ def change_against_previous(rec_id: str, manifest: dict, results: list[dict]) ->
         )
         if verdict != now:
             moved_verdicts.append(f"`{name}`: {verdict} -> {now}")
+        em_cell = _moved(before["em_status"], new["em"]["status"], "{}")
+        if em_moved:
+            em_cell = em_cell.removesuffix(" =") + " (detail moved)"
         lines.append(
             "| `{name}` | {mv} | {budget} | {em} | {site} | {d} |".format(
                 name=name,
@@ -969,7 +1052,7 @@ def change_against_previous(rec_id: str, manifest: dict, results: list[dict]) ->
                     "{}",
                 ),
                 budget=_moved(before["budget_status"], new["budget_status"], "{}"),
-                em=_moved(before["em_status"], new["em"]["status"], "{}"),
+                em=em_cell,
                 site=_moved(before["worst_site"], new["worst_site"], "{}"),
                 d=" | ".join(cells),
             )

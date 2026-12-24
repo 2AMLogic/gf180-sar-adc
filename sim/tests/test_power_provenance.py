@@ -185,5 +185,67 @@ class ReportDeltaTests(CommittedReportFixture):
         self.assertIsNone(power.report_deltas(None, self.report))
 
 
+class EmChangeTests(CommittedReportFixture):
+    """A case that grades `fail` on both sides can still have moved."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        name = "peak-upper-bound.COMPARATOR"
+        cls.case = next(c for c in cls.manifest["cases"] if c["name"] == name)
+        with open(cls.report_dir / f"{name}.power.json", encoding="utf-8") as fh:
+            cls.report = json.load(fh)
+        cls.report.pop("_klt_exit_code", None)
+        with open(cls.report_dir / f"{name}.power-spec.json", encoding="utf-8") as fh:
+            cls.spec = json.load(fh)
+
+    def moved_report(self):
+        """One failing `vdd` edge stops failing; `vss`'s worst edge is renamed."""
+        moved = copy.deepcopy(self.report)
+        verdict = moved["em_verdict"]
+        nets = {n["net"]: n for n in verdict["nets"]}
+        gone = nets["vdd"]["failing_edges"].pop(0)
+        nets["vdd"]["fail_count"] -= 1
+        verdict["fail_count"] -= 1
+        nets["vss"]["worst_case"]["edge_id"] = "e-moved"
+        return moved, f"vdd/{gone['edge_id']}"
+
+    def test_identical_verdicts_report_nothing(self):
+        self.assertEqual(power.em_changes(self.report, copy.deepcopy(self.report)), [])
+
+    def test_changed_failures_under_the_same_status_are_named(self):
+        self.assertEqual(self.report["em_verdict"]["status"], "fail")
+        moved, gone = self.moved_report()
+        text = "; ".join(power.em_changes(self.report, moved))
+        count = self.report["em_verdict"]["fail_count"]
+        self.assertIn(f"failing edges {count} -> {count - 1}", text)
+        self.assertIn(f"1 no longer failing: {gone}", text)
+        self.assertIn("-> vss/e-moved", text)
+
+    def test_the_record_comparison_does_not_call_it_unchanged(self):
+        moved, gone = self.moved_report()
+        name = self.case["name"]
+        derived = self.check_derived()
+        prev_id = self.report_dir.name
+        lines = "\n".join(
+            power.change_against_previous(
+                "99999999-999999-00000000",
+                self.manifest,
+                [{"name": name, "report": moved, "derived": derived}],
+            )
+        )
+        self.assertIn(prev_id, lines)
+        self.assertIn("fail (detail moved)", lines)
+        self.assertIn(f"`{name}` EM detail:", lines)
+        self.assertIn(gone, lines)
+        self.assertNotIn("No budget, EM or worst-site verdict moved", lines)
+
+    def check_derived(self):
+        _failures, derived = power.check_case(
+            self.case, self.report, 0, self.spec, self.manifest, self.layout_sha
+        )
+        return derived
+
+
 if __name__ == "__main__":
     unittest.main()
