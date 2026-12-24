@@ -33,7 +33,7 @@
         "pads on the south edge)",
         "--------------------------------------------------------------------",
         "`layout_sha256` and every `expect` figure below were re-derived from a",
-        "live `klt power` solve against the edge-pinned geometry (`241c91b0\u2026`).",
+        "live `klt power` solve against the edge-pinned geometry (`ce0a4a8d\u2026`).",
         "The change drew two `vdd`/`vss` stubs -- a Metal2 drop and one Via1",
         "each, from decode bank P's rail trunks to pads on the south boundary --",
         "so both solved networks grew: `vdd` 476 -> 487 nodes, `vss` 743 -> 754,",

@@ -1020,7 +1020,6 @@ def _strap_guard_rings(
         analog_hole.bottom,
     )
     x = vss_trunk.left + RING_STRAP_VIA_INSET
-    x = vss_trunk.left + RING_STRAP_VIA_INSET
     geo.stitch_metal2(top, layers, x, [band, vss_trunk])
 
 
