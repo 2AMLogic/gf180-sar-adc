@@ -9,8 +9,18 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 
 ## Entries
 
+### 2026-12-24
+
+- **PR #1389**: feat(layout): move ADC_BLOCK's interface to its edges
+- **Issue #1382** (closed): ADC_BLOCK: redraw so the analog inputs enter at one end of the strip and digital outputs on one long side
+- **PR #1386**: feat: emit a LEF abstract of ADC_BLOCK from the as-drawn GDS
+- **Issue #1381** (closed): ADC_BLOCK: the cell outline, a LEF abstract, and the analog pins at one end
+- **PR #1383**: docs(spec): record offset goodness-of-fit check as not met
+- **Issue #1369** (closed): Comparator offset goodness-of-fit: Anderson-Darling crosses its 5% critical value on the Linux seeded population
+
 ### 2026-12-23
 
+- **PR #1334**: build(layout): adopt klayout-tools 0.10.0 for DRC, LVS and parasitic extraction
 - **PR #1336**: docs(spec): pin the tap-pitch re-route as the shipped sar_ctrl macro
 - **PR #1377**: fix(harness): collect a deferred submission from the directory given
 - **Issue #1304** (closed): sar_ctrl: the f6eeac7 P&R re-route is byte-reproducible but differs from the committed macro — adopt it, or pin the committed trio as the shipped layout (from #754)

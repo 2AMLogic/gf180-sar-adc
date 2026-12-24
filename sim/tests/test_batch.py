@@ -4266,7 +4266,7 @@ class SubmitCollectTests(unittest.TestCase):
         self.assertIn("collected with --attach at", execution["submission"])
         self.assertEqual([r["supply_v"] for r in execution["requests"]], list(self.SUPPLIES))
         # the submit's launch time is part of the collected run's wall
-        self.assertGreaterEqual(record["wall_seconds"], sub.submit_wall_s)
+        self.assertGreaterEqual(record["wall_seconds"], round(sub.submit_wall_s, 2))
 
     def test_collect_replays_the_submitting_runs_flags(self):
         code, out, _ = self._submit(extra=["--supersedes", "20260101-000000-0000000",

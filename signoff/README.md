@@ -7,7 +7,7 @@ signoff --manifest`, with the grader's own output committed under
 [`reports/`](reports/) and re-derived by CI on every pull request.
 
 Current verdict — record <!-- signoff:current-record -->
-[`20261223-230937-ef3e19e5`](records/20261223-230937-ef3e19e5.md):
+[`20261224-131640-1e1e44fb`](records/20261224-131640-1e1e44fb.md):
 
 ```
 block: gf180-sar-adc  kind: mixed-signal
@@ -355,7 +355,7 @@ footnotes above). Each row's
 reasoning — and every coverage disclosure the checklist requires the
 *claimant* to make, which a `met` verdict does not discharge — is not
 in <!-- signoff:current-record -->
-[`records/20261223-230937-ef3e19e5.md`](records/20261223-230937-ef3e19e5.md)
+[`records/20261224-131640-1e1e44fb.md`](records/20261224-131640-1e1e44fb.md)
 alone. Each record's own title says what it re-pinned or re-pointed and
 whether it moved a row, and its `**Supersedes:**` line links its predecessor,
 so the chain behind the citation above is read by walking it backwards from
@@ -424,6 +424,11 @@ stays true whichever record the citation above names:
 - [`20261218-232129-9005d927`](records/20261218-232129-9005d927.md) — merge
   re-grade of #652's DRC/LVS re-point with main's item 11 (analog) ERC
   re-point (#1327); verdict unchanged at 19/22, no row moved.
+- [`20261224-131640-1e1e44fb`](records/20261224-131640-1e1e44fb.md) —
+  items 3/4/11 (analog) re-pointed at the issue #1382 DRC, LVS and ERC
+  records on the edge-pin stream; item 9 (analog) re-attested over six
+  regenerated extracted decks. Verdict unchanged at 19/22, no row moved;
+  item 7's `input: CHANGED` now covers one more moved GDS.
 
 ## What is here
 

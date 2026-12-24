@@ -1,0 +1,859 @@
+{
+  "schema": "klt.socket/1",
+  "name": "ADC_BLOCK",
+  "outline": {
+    "x0": -9.46,
+    "y0": -14.22,
+    "x1": 662.245,
+    "y1": 160.58
+  },
+  "pins": [
+    {
+      "name": "hi_128_n",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 77.645,
+      "y": 19.99,
+      "direction": "INPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "hi_128_p",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 77.645,
+      "y": -4.97,
+      "direction": "INPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "hi_16_n",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 252.725,
+      "y": 19.99,
+      "direction": "INPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "hi_16_p",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 252.725,
+      "y": -4.97,
+      "direction": "INPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "hi_1_n",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 486.165,
+      "y": 19.99,
+      "direction": "INPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "hi_1_p",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 486.165,
+      "y": -4.97,
+      "direction": "INPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "hi_256_n",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 19.285,
+      "y": 19.99,
+      "direction": "INPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "hi_256_p",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 19.285,
+      "y": -4.97,
+      "direction": "INPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "hi_2_n",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 427.805,
+      "y": 19.99,
+      "direction": "INPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "hi_2_p",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 427.805,
+      "y": -4.97,
+      "direction": "INPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "hi_32_n",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 194.365,
+      "y": 19.99,
+      "direction": "INPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "hi_32_p",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 194.365,
+      "y": -4.97,
+      "direction": "INPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "hi_4_n",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 369.445,
+      "y": 19.99,
+      "direction": "INPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "hi_4_p",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 369.445,
+      "y": -4.97,
+      "direction": "INPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "hi_64_n",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 136.005,
+      "y": 19.99,
+      "direction": "INPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "hi_64_p",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 136.005,
+      "y": -4.97,
+      "direction": "INPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "hi_8_n",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 311.085,
+      "y": 19.99,
+      "direction": "INPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "hi_8_p",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 311.085,
+      "y": -4.97,
+      "direction": "INPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "ibias",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 488.73,
+      "y": 41.85,
+      "direction": "INPUT",
+      "use": "ANALOG"
+    },
+    {
+      "name": "lo_128_n",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 80.595,
+      "y": 18.75,
+      "direction": "INPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "lo_128_p",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 80.595,
+      "y": -6.21,
+      "direction": "INPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "lo_16_n",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 255.675,
+      "y": 18.75,
+      "direction": "INPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "lo_16_p",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 255.675,
+      "y": -6.21,
+      "direction": "INPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "lo_1_n",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 489.115,
+      "y": 18.75,
+      "direction": "INPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "lo_1_p",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 489.115,
+      "y": -6.21,
+      "direction": "INPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "lo_256_n",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 22.235,
+      "y": 18.75,
+      "direction": "INPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "lo_256_p",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 22.235,
+      "y": -6.21,
+      "direction": "INPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "lo_2_n",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 430.755,
+      "y": 18.75,
+      "direction": "INPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "lo_2_p",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 430.755,
+      "y": -6.21,
+      "direction": "INPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "lo_32_n",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 197.315,
+      "y": 18.75,
+      "direction": "INPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "lo_32_p",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 197.315,
+      "y": -6.21,
+      "direction": "INPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "lo_4_n",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 372.395,
+      "y": 18.75,
+      "direction": "INPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "lo_4_p",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 372.395,
+      "y": -6.21,
+      "direction": "INPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "lo_64_n",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 138.955,
+      "y": 18.75,
+      "direction": "INPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "lo_64_p",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 138.955,
+      "y": -6.21,
+      "direction": "INPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "lo_8_n",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 314.035,
+      "y": 18.75,
+      "direction": "INPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "lo_8_p",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 314.035,
+      "y": -6.21,
+      "direction": "INPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "rel_128_n",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 74.695,
+      "y": 21.23,
+      "direction": "INPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "rel_128_p",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 74.695,
+      "y": -3.73,
+      "direction": "INPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "rel_16_n",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 249.775,
+      "y": 21.23,
+      "direction": "INPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "rel_16_p",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 249.775,
+      "y": -3.73,
+      "direction": "INPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "rel_1_n",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 483.215,
+      "y": 21.23,
+      "direction": "INPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "rel_1_p",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 483.215,
+      "y": -3.73,
+      "direction": "INPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "rel_256_n",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 16.335,
+      "y": 21.23,
+      "direction": "INPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "rel_256_p",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 16.335,
+      "y": -3.73,
+      "direction": "INPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "rel_2_n",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 424.855,
+      "y": 21.23,
+      "direction": "INPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "rel_2_p",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 424.855,
+      "y": -3.73,
+      "direction": "INPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "rel_32_n",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 191.415,
+      "y": 21.23,
+      "direction": "INPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "rel_32_p",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 191.415,
+      "y": -3.73,
+      "direction": "INPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "rel_4_n",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 366.495,
+      "y": 21.23,
+      "direction": "INPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "rel_4_p",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 366.495,
+      "y": -3.73,
+      "direction": "INPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "rel_64_n",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 133.055,
+      "y": 21.23,
+      "direction": "INPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "rel_64_p",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 133.055,
+      "y": -3.73,
+      "direction": "INPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "rel_8_n",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 308.135,
+      "y": 21.23,
+      "direction": "INPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "rel_8_p",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 308.135,
+      "y": -3.73,
+      "direction": "INPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "sel_in",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 265.607,
+      "y": -2.49,
+      "direction": "INPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "sel_in",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 265.607,
+      "y": 22.47,
+      "direction": "INPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "tp_gn",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 454.17,
+      "y": 47.43,
+      "direction": "INPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "vcm",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 460.165,
+      "y": 45.57,
+      "direction": "INPUT",
+      "use": "ANALOG"
+    },
+    {
+      "name": "vdd",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 276.755,
+      "y": -9.93,
+      "direction": "INOUT",
+      "use": "POWER"
+    },
+    {
+      "name": "vdd",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 276.755,
+      "y": 15.03,
+      "direction": "INOUT",
+      "use": "POWER"
+    },
+    {
+      "name": "vdd",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 550.405,
+      "y": 38.75,
+      "direction": "INOUT",
+      "use": "POWER"
+    },
+    {
+      "name": "vdd",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 460.65,
+      "y": 44.95,
+      "direction": "INOUT",
+      "use": "POWER"
+    },
+    {
+      "name": "vss",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 265.13,
+      "y": -1.87,
+      "direction": "INOUT",
+      "use": "GROUND"
+    },
+    {
+      "name": "vss",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 265.13,
+      "y": 23.09,
+      "direction": "INOUT",
+      "use": "GROUND"
+    },
+    {
+      "name": "vss",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 533.23,
+      "y": 42.47,
+      "direction": "INOUT",
+      "use": "GROUND"
+    },
+    {
+      "name": "vss",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 456.735,
+      "y": 48.05,
+      "direction": "INOUT",
+      "use": "GROUND"
+    },
+    {
+      "name": "vss",
+      "layer": [
+        34,
+        10
+      ],
+      "x": 560.692,
+      "y": 118.32,
+      "direction": "INOUT",
+      "use": "GROUND"
+    },
+    {
+      "name": "cmpclk",
+      "layer": [
+        36,
+        10
+      ],
+      "x": 512.44,
+      "y": -13.22,
+      "direction": "INPUT",
+      "use": "CLOCK"
+    },
+    {
+      "name": "dout",
+      "layer": [
+        36,
+        10
+      ],
+      "x": 567.3,
+      "y": -13.22,
+      "direction": "OUTPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "doutb",
+      "layer": [
+        36,
+        10
+      ],
+      "x": 573.3,
+      "y": -13.22,
+      "direction": "OUTPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "pinn",
+      "layer": [
+        36,
+        10
+      ],
+      "x": -8.46,
+      "y": 20.96,
+      "direction": "INPUT",
+      "use": "ANALOG"
+    },
+    {
+      "name": "pinp",
+      "layer": [
+        36,
+        10
+      ],
+      "x": -8.46,
+      "y": -4.0,
+      "direction": "INPUT",
+      "use": "ANALOG"
+    },
+    {
+      "name": "vcm",
+      "layer": [
+        36,
+        10
+      ],
+      "x": -8.46,
+      "y": -6.0,
+      "direction": "INPUT",
+      "use": "ANALOG"
+    },
+    {
+      "name": "vdd",
+      "layer": [
+        36,
+        10
+      ],
+      "x": 518.44,
+      "y": -13.22,
+      "direction": "INOUT",
+      "use": "POWER"
+    },
+    {
+      "name": "vref",
+      "layer": [
+        36,
+        10
+      ],
+      "x": -8.46,
+      "y": -8.0,
+      "direction": "INPUT",
+      "use": "ANALOG"
+    },
+    {
+      "name": "vss",
+      "layer": [
+        36,
+        10
+      ],
+      "x": 524.44,
+      "y": -13.22,
+      "direction": "INOUT",
+      "use": "GROUND"
+    }
+  ]
+}
