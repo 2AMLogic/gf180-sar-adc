@@ -97,6 +97,10 @@
     "    and no budget, EM or worst-site verdict moved. The new record's",
     "    'Change against the previous record' table is that comparison,",
     "    recomputed by the runner rather than copied.",
+    "  * RE-RUN (2026-12-24). After merging issue #1382's edge-pin stream,",
+    "    records/20261224-131719-da2a7a0f.md re-ran all 15 cases under this",
+    "    pin; every solved field differs from the 0.6.0 record",
+    "    20261224-034552-8379d190 by exactly 0.",
     "",
     "Everything above this paragraph describes the 0.6.0 pin as written",
     "at the time and is left as history."

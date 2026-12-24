@@ -461,8 +461,8 @@ install one build again.
 
 ### Resistance citations in the corner and control cases
 
-Record `records/20261224-031519-c0fcaecf.md` is the current one and
-supersedes `20261223-235854-67541419`. That record's numbers stand, but
+Record `records/20261224-031519-c0fcaecf.md` supersedes
+`20261223-235854-67541419`. That record's numbers stand, but
 where a corner or seeded control overrode a resistance, its composed specs
 and reports still cited the nominal value. `compose_spec` now keeps the base
 citation only where the number is unchanged and otherwise cites the
@@ -472,13 +472,21 @@ The record's comparison section also changed: it reads the verdicts the
 previous completed record reported, instead of re-grading that record's
 reports with the current sites and budget.
 
+### The edge-pin stream under 0.10.0
+
+Record `records/20261224-131719-da2a7a0f.md` is the current one. It re-runs
+all 15 cases of the issue #1382 stream (`adc_block.gds` sha256
+`ce0a4a8d…`) under `klayout-tools==0.10.0`. Against the 0.6.0 record
+`20261224-034552-8379d190`, the largest absolute change in any solved field
+is 0 and no budget, EM or worst-site verdict moved.
+
 ## What `klt power` did not report (and what was done about it)
 
 Two gaps were found standing this flow up. Both were filed upstream per this
 repo's friction protocol and worked around here in a way that failed loudly
 if the workaround stopped being valid. **Both are closed in the pinned
-0.10.0, and both stand-ins are retired** — each by the bump that first
-carried the fix (issue #652).
+0.10.0** (issue #652). The layout-hash stamp is retired; the Poly2 width
+calculation is retained, as item 1 explains.
 
 1. **Per-edge geometry** —
    [klayout-tools#2345][ktp2345]. Before 0.10.0 an edge carried
