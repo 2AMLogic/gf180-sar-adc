@@ -336,8 +336,8 @@ def poly_width_um(edge: dict, index: dict, sheet_r: float) -> float | None:
     """Recover a metal segment's own drawn cross-width, in um.
 
     A role whose PDK publishes no EM limit (Poly2 and Contact here) has no
-    reported current density, so the width is recovered from the segment's
-    own `resistance_ohm` and two endpoint nodes. The model is documented
+    pass/fail threshold, though `klt power` still reports its current
+    density. The width is recovered from the segment's own `resistance_ohm` and two endpoint nodes. The model is documented
     and invertible: the endpoints sit at the merged polygon's bounding-box
     ends along its longer axis, so `length_um` is their separation and
     `cross_um = sheet_r * length_um / resistance_ohm`.
@@ -923,11 +923,13 @@ def change_against_previous(rec_id: str, manifest: dict, results: list[dict]) ->
     widest: dict = {}
     moved_verdicts: list[str] = []
     unavailable: list[str] = []
+    uncompared: list[str] = []
     for result in results:
         name = result["name"]
         path = os.path.join(prev_dir, f"{name}.power.json")
         if not os.path.exists(path):
             unavailable.append(f"`{name}`")
+            uncompared.append(f"`{name}`")
             lines.append(f"| `{name}` | absent from `{prev_id}` | | | | | | |")
             continue
         old = load_manifest(path)
@@ -936,6 +938,7 @@ def change_against_previous(rec_id: str, manifest: dict, results: list[dict]) ->
         deltas = report_deltas(old, result["report"])
         if deltas is None:
             cells = ["n/a"] * 3
+            uncompared.append(f"`{name}`")
         else:
             cells = [f"{deltas[k]:.3g}" for k in ("droop_mv", "current_a", "resistance_ohm")]
             for key, value in deltas.items():
@@ -972,13 +975,25 @@ def change_against_previous(rec_id: str, manifest: dict, results: list[dict]) ->
             )
         )
     if widest:
+        scope = (
+            f"the {len(results) - len(uncompared)} of {len(results)} cases compared"
+            if uncompared
+            else "every case"
+        )
         lines += [
             "",
-            "Largest absolute change in any solved field, over every case: "
-            f"droop {widest.get('droop_mv', 0.0):.3g} mV, pad current "
+            f"Largest absolute change in any solved field, over {scope}: "
+            f"droop {widest.get('droop_mv', 0.0):.3g} mV, node voltage "
+            f"{widest.get('voltage_v', 0.0):.3g} V, pad current "
             f"{widest.get('pad_current_a', 0.0):.3g} A, edge current "
             f"{widest.get('current_a', 0.0):.3g} A, edge resistance "
             f"{widest.get('resistance_ohm', 0.0):.3g} Ω.",
+        ]
+    if uncompared:
+        lines += [
+            "",
+            f"Not compared: {', '.join(uncompared)} (absent from `{prev_id}`, "
+            "or the solved fields do not line up).",
         ]
     lines.append("")
     if moved_verdicts:

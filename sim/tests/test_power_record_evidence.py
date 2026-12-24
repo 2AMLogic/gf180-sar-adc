@@ -5,6 +5,7 @@ and the record's "change against the previous record" must read an earlier,
 completed record's own verdicts. No `klt` needed.
 """
 
+import json
 import os
 import tempfile
 import unittest
@@ -99,6 +100,64 @@ class PreviousRecordTests(unittest.TestCase):
         text = self.compare()
         self.assertIn("Verdict comparison unavailable for: `a`", text)
         self.assertNotIn("verdict moved", text)
+
+    def test_the_largest_change_names_the_cases_it_covers(self):
+        def report(droop, node="n1"):
+            node_row = {"id": node, "droop_mv": droop, "voltage_v": 3.3}
+            nets = ("vdd", "vss")
+            return {
+                "networks": [
+                    {"net": n, "islands": [{"nodes": [{"id": node}], "edges": []}]}
+                    for n in nets
+                ],
+                "ir_drop_map": {
+                    "nets": [
+                        {
+                            "net": n,
+                            "islands": [
+                                {"pad_current_a": 0.0, "nodes": [node_row], "edges": []}
+                            ],
+                        }
+                        for n in nets
+                    ]
+                },
+            }
+
+        self.slot("1-a", RECORD)
+        for name in ("a", "reshaped"):
+            (self.reports / "1-a" / f"{name}.power.json").write_text(
+                json.dumps(report(1.0))
+            )
+        derived = {
+            "worst_combined_mv": 24.399,
+            "budget_status": "pass",
+            "em": {"status": "pass_partial"},
+            "worst_site": "COMPARATOR",
+        }
+
+        def compare(*cases):
+            results = [
+                {"name": name, "derived": derived, "report": new}
+                for name, new in cases
+            ]
+            return "\n".join(power.change_against_previous("3-c", {}, results))
+
+        full = compare(("a", report(1.5)))
+        self.assertIn("over every case: droop 0.5 mV", full)
+        self.assertNotIn("Not compared", full)
+
+        partial = compare(
+            ("a", report(1.5)),
+            ("reshaped", report(1.0, node="n2")),
+            ("new-landing", report(1.0)),
+        )
+        self.assertNotIn("every case", partial)
+        self.assertIn("over the 1 of 3 cases compared: droop 0.5 mV", partial)
+        self.assertIn("Not compared: `reshaped`, `new-landing`", partial)
+
+        none = compare(("new-landing", report(1.0)))
+        self.assertNotIn("Largest absolute change", none)
+        self.assertIn("Not compared: `new-landing`", none)
 
 
 if __name__ == "__main__":
