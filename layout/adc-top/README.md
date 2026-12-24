@@ -1733,7 +1733,19 @@ this on every run and writes nothing if any of it fails:
 
 * **Byte-reproducible.** Generated twice; `--check` regenerates both files
   in a temporary directory and finds them byte-identical (exit 0). The
-  committed command is the one above without `--check`.
+  committed command is the one above without `--check`. **It runs every
+  night** (issue #1387): `--check` is a step of the `klt-parasitics` job in
+  `.github/workflows/nightly-pdk.yml` — the one job with both the pinned
+  `klt` and a real gf180mcuD install, which the script needs for the PDK's
+  `gf180mcu.map` and the standard-cell library's tech LEF — beside the
+  parasitics runner, and it still runs when that runner fails. Any non-zero
+  exit fails the job and, on a scheduled run, files its own `loom:triage`
+  issue, so a GDS edit, a hand edit or a `klt` pin bump that moves either
+  file is noticed the next night. The step's negative control, run once
+  (2026-12-24, Linux x86_64, the pinned build, open_pdks `f6eeac7`): with
+  one byte appended to the committed `adc_block.lef`, `--check` exits 2 and
+  names that file; restored byte-identical afterwards (sha256
+  `863fd80f…`).
 * **No GDS changed.** `adc_block.gds` is `b70635c8…` before and after, and
   a regeneration leaves `git status` empty.
 * **Pins are the reference's ports.** The 84 `Metal1.label` texts in the
