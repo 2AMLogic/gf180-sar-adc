@@ -1586,7 +1586,6 @@ def build(
     # is where `layout/floorplan-matching-plan.md` Sec 1.5 puts them: at the
     # array's input edge, NOT inside the tiled array.
     bank_h = bank_cells["p"].bbox().height()
-    bank_w = bank_cells["p"].bbox().width()
     bank_p_y = 0
     bank_n_y = bank_p_y + bank_h + REGION_GAP
     top.insert(kdb.CellInstArray(bank_cells["p"], kdb.Vector(0, bank_p_y)))
@@ -1594,7 +1593,6 @@ def build(
 
     array_h = array_cell_p.bbox().height()
     array_w = array_cell_p.bbox().width()
-    switch_h = switch_cell.bbox().height()
     switch_w = switch_cell.bbox().width()
     array_y = bank_n_y + bank_h + REGION_GAP
     top.insert(kdb.CellInstArray(array_cell_p, kdb.Vector(0, array_y)))
@@ -2087,7 +2085,7 @@ def build(
         core.right,
         core.top,
     )
-    analog_ring = geo.draw_notched_guard_ring(
+    geo.draw_notched_guard_ring(
         top, layers, core, notch, GUARD_RING_W, label_net="vss"
     )
 
@@ -2195,9 +2193,8 @@ def build(
             # file carried a decode_bank width (441.17) its own
             # `decode_bank_per_side` area (480.66 x 32.46) already
             # contradicted -- economy record 20261120-191014-2dd7403e
-            # Part 0. `bank_w`/`switch_w` themselves stay the early
-            # reads: placement consumes them and must not see the later
-            # growth.
+            # Part 0. `switch_w` itself stays the early read: placement
+            # consumes it and must not see the later growth.
             "block": [top.bbox().width() * geo.DBU_UM, top.bbox().height() * geo.DBU_UM],
             "cdac_array": [array_w * geo.DBU_UM, array_h * geo.DBU_UM],
             "decode_bank": [
