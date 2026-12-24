@@ -425,6 +425,19 @@ install one build again.
   **proposed**; the pessimistic-corner failures above are unchanged and
   are still the open power-delivery finding.
 
+### Resistance citations in the corner and control cases
+
+Record `records/20261224-031519-c0fcaecf.md` is the current one and
+supersedes `20261223-235854-67541419`. That record's numbers stand, but
+where a corner or seeded control overrode a resistance, its composed specs
+and reports still cited the nominal value. `compose_spec` now keeps the base
+citation only where the number is unchanged and otherwise cites the
+`cases.json` `resistance_corners` entry that set it. No solved value moved.
+
+The record's comparison section also changed: it reads the verdicts the
+previous completed record reported, instead of re-grading that record's
+reports with the current sites and budget.
+
 ## What `klt power` did not report (and what was done about it)
 
 Two gaps were found standing this flow up. Both were filed upstream per this
