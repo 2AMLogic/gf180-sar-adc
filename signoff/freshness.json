@@ -1376,15 +1376,16 @@
     }
   },
   "report": {
-    "record_id": "20261224-131813-da2a7a0f",
-    "json": "signoff/reports/20261224-131813-da2a7a0f/signoff.json",
-    "text": "signoff/reports/20261224-131813-da2a7a0f/signoff.txt",
+    "record_id": "20261224-205620-0e6f2062",
+    "json": "signoff/reports/20261224-205620-0e6f2062/signoff.json",
+    "text": "signoff/reports/20261224-205620-0e6f2062/signoff.txt",
     "sha256": "sha256:bbd0249557eaea7f2edcc783f52e3f2b38924908dd6303de014d77d166a5eb99",
     "text_sha256": "sha256:1b171380e3946b83073266babca7fd93d33f24ef5c18ada66679434f638cab96",
     "tier": null,
     "t1_item_count": 22,
     "t1_met_count": 19,
     "t1_not_applicable_count": 1,
-    "graded_by": "0.10.0"
+    "graded_by": "0.10.0",
+    "spec_rows": {}
   }
 }
