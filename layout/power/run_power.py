@@ -469,6 +469,37 @@ def _island(nets: list, net: str) -> dict:
     return next(n for n in nets if n["net"] == net)["islands"][0]
 
 
+def same_network(previous: dict, report: dict) -> bool:
+    """Whether both reports' node and edge ids name the same physical things.
+
+    `klt power` numbers nodes and edges per solve, so a changed layout can
+    hand an old id to different metal while the id sets still match. An id
+    corresponds only if the node sits on the same layer at the same point,
+    and the edge has the same kind, layer and endpoints.
+    """
+
+    def shape(run: dict) -> dict:
+        return {
+            (net["net"], island["island_id"]): (
+                {
+                    n["id"]: (n["layer"], n["x_um"], n["y_um"])
+                    for n in island["nodes"]
+                },
+                {
+                    e["id"]: (e["kind"], e["layer"], e["from"], e["to"])
+                    for e in island["edges"]
+                },
+            )
+            for net in run["networks"]
+            for island in net["islands"]
+        }
+
+    try:
+        return shape(previous) == shape(report)
+    except (KeyError, TypeError):
+        return False
+
+
 def report_deltas(previous: dict | None, report: dict) -> dict | None:
     """Largest absolute change in every solved field, old report to new.
 
@@ -477,11 +508,11 @@ def report_deltas(previous: dict | None, report: dict) -> dict | None:
     current and resistance, each net's pad current. A sum or a checksum
     would also move for any single edit, but this names WHICH quantity
     moved and by how much, which is what a pin bump has to record. Returns
-    None when the two reports do not describe the same network (a node or
-    edge id present on one side only) -- there is no number to report then,
-    and the record says so instead of comparing unlike networks.
+    None when the two reports do not describe the same network (see
+    `same_network`) -- there is no number to report then, and the record
+    says so instead of comparing unlike networks.
     """
-    if previous is None:
+    if previous is None or not same_network(previous, report):
         return None
     deltas = {
         "droop_mv": 0.0,
@@ -508,16 +539,12 @@ def report_deltas(previous: dict | None, report: dict) -> dict | None:
             new_sol = _island(report["ir_drop_map"]["nets"], net)
             if not widest("pad_current_a", old_sol["pad_current_a"], new_sol["pad_current_a"]):
                 return None
-            if {n["id"] for n in old_geo["nodes"]} != {n["id"] for n in new_geo["nodes"]}:
-                return None
             for old, new, fields in (
                 (old_geo["edges"], new_geo["edges"], ("resistance_ohm",)),
                 (old_sol["nodes"], new_sol["nodes"], ("droop_mv", "voltage_v")),
                 (old_sol["edges"], new_sol["edges"], ("current_a",)),
             ):
                 new_by_id = {entry["id"]: entry for entry in new}
-                if {entry["id"] for entry in old} != set(new_by_id):
-                    return None
                 for entry in old:
                     other = new_by_id[entry["id"]]
                     for field in fields:
@@ -869,6 +896,8 @@ def recorded_verdicts(record_path: str) -> dict:
             if header is None:
                 header = cells
                 continue
+            if all(c and not c.strip("-: ") for c in cells):
+                continue  # the header's `|---|` separator is not a case
             row = dict(zip(header, cells))
             try:
                 out[row["Case"]] = {
@@ -903,7 +932,9 @@ def em_changes(old: dict, new: dict) -> list[str]:
     A case that grades `fail` on both sides can still have gained or lost
     failing edges, or moved its worst one, with every solved field unchanged
     (a current limit is an input, not a solved value). Empty means the two
-    verdicts agree.
+    verdicts agree. Edges are named by id, so worst and failing edges are
+    compared only when `same_network` holds; otherwise only the counts and
+    statuses are.
     """
     before, after = old.get("em_verdict"), new.get("em_verdict")
     if before is None or after is None:
@@ -919,13 +950,14 @@ def em_changes(old: dict, new: dict) -> list[str]:
     ]
     nets_before = {n["net"]: n for n in before["nets"]}
     nets_after = {n["net"]: n for n in after["nets"]}
+    matched = same_network(old, new)
     scopes = [("worst edge", before, after)]
     for net in sorted(set(nets_before) | set(nets_after)):
         was, now = nets_before.get(net, {}), nets_after.get(net, {})
         if was.get("status") != now.get("status"):
             out.append(f"{net} status {was.get('status')} -> {now.get('status')}")
         scopes.append((f"{net} worst edge", was, now))
-    for label, was, now in scopes:
+    for label, was, now in scopes if matched else []:
         a, b = was.get("worst_case"), now.get("worst_case")
         if _em_edge_moved(a, b):
             same = _em_edge(a) == _em_edge(b)
@@ -934,6 +966,9 @@ def em_changes(old: dict, new: dict) -> list[str]:
                 if same
                 else f"{label} {_em_edge(a)} -> {_em_edge(b)}"
             )
+
+    if not matched:
+        return out
 
     def failing(nets: dict) -> dict:
         return {
@@ -965,7 +1000,9 @@ def change_against_previous(rec_id: str, manifest: dict, results: list[dict]) ->
     is compared on three levels: the verdict a reader acts on (budget, EM,
     worst site), the headline numbers, through `em_changes` the failing and
     worst EM edges behind an unchanged status, and through `report_deltas`
-    every solved node and edge on both nets. Mechanical for the same reason
+    every solved node and edge on both nets. Cases are the union of the two
+    runs', and node or edge values are matched only where `same_network`
+    holds. Mechanical for the same reason
     the tables above are: a hand-copied "unchanged" is a claim, a recomputed
     one is evidence.
     """
@@ -991,7 +1028,10 @@ def change_against_previous(rec_id: str, manifest: dict, results: list[dict]) ->
         "from its committed reports, the failing and worst edges); the last "
         "three columns, from the same reports, are the largest "
         "absolute change over EVERY solved node and edge on both nets "
-        "(`report_deltas`), not only the sites tabulated above.",
+        "(`report_deltas`), not only the sites tabulated above. Ids are "
+        "matched only where every node keeps its layer and position and "
+        "every edge its kind, layer and endpoints; otherwise those columns "
+        "read n/a and no edge is compared.",
         "",
         "| Case | Worst combined, mV | Budget | EM | Worst site | "
         "max abs Δ droop, mV | max abs Δ current, A | max abs Δ R, Ω |",
@@ -1001,6 +1041,8 @@ def change_against_previous(rec_id: str, manifest: dict, results: list[dict]) ->
     moved_verdicts: list[str] = []
     unavailable: list[str] = []
     uncompared: list[str] = []
+    unmatched: list[str] = []
+    matched_count = 0
     for result in results:
         name = result["name"]
         path = os.path.join(prev_dir, f"{name}.power.json")
@@ -1012,6 +1054,8 @@ def change_against_previous(rec_id: str, manifest: dict, results: list[dict]) ->
         old = load_manifest(path)
         old.pop("_klt_exit_code", None)
         new = result["derived"]
+        if not same_network(old, result["report"]):
+            unmatched.append(f"`{name}`")
         deltas = report_deltas(old, result["report"])
         if deltas is None:
             cells = ["n/a"] * 3
@@ -1030,6 +1074,7 @@ def change_against_previous(rec_id: str, manifest: dict, results: list[dict]) ->
                 f"| `{name}` | n/a | n/a | n/a | n/a | " + " | ".join(cells) + " |"
             )
             continue
+        matched_count += 1
         verdict = (
             f"budget {before['budget_status']} / em {before['em_status']} / "
             f"worst {before['worst_site']}"
@@ -1041,8 +1086,11 @@ def change_against_previous(rec_id: str, manifest: dict, results: list[dict]) ->
         if verdict != now:
             moved_verdicts.append(f"`{name}`: {verdict} -> {now}")
         em_cell = _moved(before["em_status"], new["em"]["status"], "{}")
-        if em_moved:
-            em_cell = em_cell.removesuffix(" =") + " (detail moved)"
+        notes = ["detail moved"] if em_moved else []
+        if f"`{name}`" in unmatched:
+            notes.append("edges n/a")
+        if notes:
+            em_cell = em_cell.removesuffix(" =") + f" ({'; '.join(notes)})"
         lines.append(
             "| `{name}` | {mv} | {budget} | {em} | {site} | {d} |".format(
                 name=name,
@@ -1057,10 +1105,32 @@ def change_against_previous(rec_id: str, manifest: dict, results: list[dict]) ->
                 d=" | ".join(cells),
             )
         )
+    current = {result["name"] for result in results}
+    previous_cases = set(recorded) | {
+        f.removesuffix(".power.json")
+        for f in os.listdir(prev_dir)
+        if f.endswith(".power.json")
+    }
+    removed = sorted(previous_cases - current)
+    for name in removed:
+        before = recorded.get(name)
+        was = (
+            [
+                f"{before['worst_combined_mv']} mV",
+                before["budget_status"],
+                before["em_status"],
+                before["worst_site"],
+            ]
+            if before
+            else ["n/a"] * 4
+        )
+        cells = [f"{v} -> removed" for v in was] + ["n/a"] * 3
+        lines.append(f"| `{name}` | " + " | ".join(cells) + " |")
+    total = len(results) + len(removed)
     if widest:
         scope = (
-            f"the {len(results) - len(uncompared)} of {len(results)} cases compared"
-            if uncompared
+            f"the {len(results) - len(uncompared)} of {total} cases compared"
+            if uncompared or removed
             else "every case"
         )
         lines += [
@@ -1078,11 +1148,29 @@ def change_against_previous(rec_id: str, manifest: dict, results: list[dict]) ->
             f"Not compared: {', '.join(uncompared)} (absent from `{prev_id}`, "
             "or the solved fields do not line up).",
         ]
+    if removed:
+        lines += [
+            "",
+            f"Removed cases (in `{prev_id}`, not in this run): "
+            f"{', '.join(f'`{n}`' for n in removed)}.",
+        ]
+    if unmatched:
+        lines += [
+            "",
+            "Node and edge ids do not correspond, so no per-node or per-edge "
+            f"value or EM edge was compared for: {', '.join(unmatched)}.",
+        ]
     lines.append("")
     if moved_verdicts:
         lines += ["Verdicts that moved:"] + [f"- {v}" for v in moved_verdicts]
-    elif not unavailable:
+    elif not (unavailable or removed or unmatched):
         lines.append("No budget, EM or worst-site verdict moved in any case.")
+    elif matched_count:
+        lines.append(
+            f"Among the {matched_count} cases matched by name, no budget, EM "
+            "status or worst-site verdict moved"
+            + (" (EM edges as noted above)." if unmatched else ".")
+        )
     if unavailable:
         lines.append(f"Verdict comparison unavailable for: {', '.join(unavailable)}.")
     lines.append("")

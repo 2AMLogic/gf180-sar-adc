@@ -181,6 +181,32 @@ class ReportDeltaTests(CommittedReportFixture):
         moved["networks"][0]["islands"][0]["edges"].pop()
         self.assertIsNone(power.report_deltas(self.report, moved))
 
+    def test_a_reused_id_is_not_a_number(self):
+        """Same id sets, different metal: nothing may be subtracted."""
+        for kind, field, value in (
+            ("nodes", "x_um", 9999.0),
+            ("nodes", "layer", "Metal9"),
+            ("edges", "layer", "Metal9"),
+            ("edges", "kind", "other"),
+            ("edges", "to", "n-other"),
+        ):
+            with self.subTest(kind=kind, field=field):
+                moved = copy.deepcopy(self.report)
+                moved["networks"][0]["islands"][0][kind][0][field] = value
+                self.assertIsNone(power.report_deltas(self.report, moved))
+
+    def test_the_historical_renumbered_pair_is_not_compared(self):
+        old, new = (
+            power.load_manifest(
+                str(Path(power.REPORTS_DIR) / slot / "landed.COMPARATOR.power.json")
+            )
+            for slot in ("20260923-070149-e84ad26", "20260923-084734-5f13cf9")
+        )
+        self.assertIsNone(power.report_deltas(old, new))
+        text = "; ".join(power.em_changes(old, new))
+        for claim in ("newly failing", "no longer failing", "still failing", "worst edge"):
+            self.assertNotIn(claim, text)
+
     def test_no_previous_report_is_no_delta(self):
         self.assertIsNone(power.report_deltas(None, self.report))
 
@@ -239,6 +265,42 @@ class EmChangeTests(CommittedReportFixture):
         self.assertIn(f"`{name}` EM detail:", lines)
         self.assertIn(gone, lines)
         self.assertNotIn("No budget, EM or worst-site verdict moved", lines)
+
+    def comparison(self, report):
+        return "\n".join(
+            power.change_against_previous(
+                "99999999-999999-00000000",
+                self.manifest,
+                [
+                    {
+                        "name": self.case["name"],
+                        "report": report,
+                        "derived": self.check_derived(),
+                    }
+                ],
+            )
+        )
+
+    def test_cases_only_in_the_previous_run_are_reported(self):
+        """This run holds one case, so every other previous one is removed."""
+        text = self.comparison(copy.deepcopy(self.report))
+        names = [c["name"] for c in self.manifest["cases"]]
+        gone = next(n for n in names if n != self.case["name"])
+        self.assertIn("Removed cases", text)
+        self.assertIn(f"| `{gone}` | ", text)
+        self.assertIn("-> removed", text)
+        self.assertIn("cases compared", text)
+        self.assertNotIn("over every case", text)
+        self.assertNotIn("verdict moved in any case", text)
+        self.assertIn("Among the 1 cases matched by name", text)
+
+    def test_unmatched_networks_are_marked_in_the_record(self):
+        moved = copy.deepcopy(self.report)
+        moved["networks"][0]["islands"][0]["nodes"][0]["x_um"] = 9999.0
+        text = self.comparison(moved)
+        self.assertIn("fail (edges n/a)", text)
+        self.assertIn("do not correspond", text)
+        self.assertNotIn("verdict moved in any case", text)
 
     def check_derived(self):
         _failures, derived = power.check_case(

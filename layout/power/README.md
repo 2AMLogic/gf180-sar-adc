@@ -445,6 +445,9 @@ install one build again.
   reports rather than copied by hand.
   Records minted from here on also name changed failing and worst EM edges
   (from each report's `em_verdict`) where a case's EM status is unchanged.
+  They also match nodes and edges by id only where layer, position, kind and
+  endpoints agree (otherwise the comparison reads n/a), and list cases that
+  only the previous run had.
 - **Spec schema.** 0.10.0 rejects the private `_sheet_resistance_source`,
   `_resistance_source` and `_current_limit_absent` keys (#799 counted nine
   in a composed spec, reported one per run). They moved to the tool's

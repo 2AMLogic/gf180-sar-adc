@@ -66,7 +66,7 @@ class PreviousRecordTests(unittest.TestCase):
         if record is not None:
             (self.records / f"{rec_id}.md").write_text(record, encoding="utf-8")
             (self.reports / rec_id / "toolchain.json").write_text("{}")
-            (self.reports / rec_id / "a.power.json").write_text("{}")
+            (self.reports / rec_id / "a.power.json").write_text('{"networks": []}')
 
     def compare(self, budget_status="pass"):
         derived = {
@@ -75,7 +75,7 @@ class PreviousRecordTests(unittest.TestCase):
             "em": {"status": "pass_partial"},
             "worst_site": "COMPARATOR",
         }
-        results = [{"name": "a", "derived": derived, "report": {}}]
+        results = [{"name": "a", "derived": derived, "report": {"networks": []}}]
         return "\n".join(power.change_against_previous("3-c", {}, results))
 
     def test_interrupted_and_later_slots_are_not_the_previous_record(self):
@@ -107,7 +107,18 @@ class PreviousRecordTests(unittest.TestCase):
             nets = ("vdd", "vss")
             return {
                 "networks": [
-                    {"net": n, "islands": [{"nodes": [{"id": node}], "edges": []}]}
+                    {
+                        "net": n,
+                        "islands": [
+                            {
+                                "island_id": f"{n}#0",
+                                "nodes": [
+                                    {"id": node, "layer": "M1", "x_um": 0, "y_um": 0}
+                                ],
+                                "edges": [],
+                            }
+                        ],
+                    }
                     for n in nets
                 ],
                 "ir_drop_map": {
@@ -142,7 +153,7 @@ class PreviousRecordTests(unittest.TestCase):
             ]
             return "\n".join(power.change_against_previous("3-c", {}, results))
 
-        full = compare(("a", report(1.5)))
+        full = compare(("a", report(1.5)), ("reshaped", report(1.0)))
         self.assertIn("over every case: droop 0.5 mV", full)
         self.assertNotIn("Not compared", full)
 
