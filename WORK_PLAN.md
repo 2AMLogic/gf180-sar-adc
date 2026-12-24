@@ -3,12 +3,14 @@
 Current queue from GitHub labels. Updated through Guide document maintenance.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-24T03:20:40Z (snapshot; compare against live labels)_
+_Generated: 2026-12-24T04:35:58Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
 - **#1362**: refactor: share nightly ngspice and PDK setup through local actions *(held: champion critical-file hold)*
+- **#1385**: build: adopt klayout-tools 0.10.0 for power IR/EM and signoff *(held: champion critical-file hold)*
+- **#1390**: feat: check the ADC_BLOCK LEF abstract nightly for drift *(held: champion merge-risk hold)*
 
 ## Very Important
 
@@ -52,7 +54,7 @@ Issues currently being built (`loom:building`).
 - **#1320**: Expected-code reference of the 64-conversion functional deck is biased +0.19 LSB by the ramp rate — err_* = −1 at ss_125c_2.97v
 - **#1348**: Complete the 1× extracted FFT baseline at both tones for the remaining 23 corners
 - **#1360**: Share the ngspice and PDK setup steps across the nightly-pdk.yml jobs
-- **#1382**: ADC_BLOCK: redraw so the analog inputs enter at one end of the strip and digital outputs on one long side
+- **#1387**: CI: run gen_adc_block_lef.py --check in the nightly job that has both the pinned klt and the PDK
 
 ## PRs Awaiting Review
 
@@ -65,6 +67,8 @@ _None._
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
 - **#1362**: refactor: share nightly ngspice and PDK setup through local actions — closes #1360 *(held: champion critical-file hold)*
+- **#1385**: build: adopt klayout-tools 0.10.0 for power IR/EM and signoff — closes #652 *(held: champion critical-file hold)*
+- **#1390**: feat: check the ADC_BLOCK LEF abstract nightly for drift — closes #1387 *(held: champion merge-risk hold)*
 
 ## Proposed
 
@@ -86,7 +90,7 @@ Issues carrying `loom:curated`.
 - **#1319**: Resolve raw nside_cells_df overshoot at four functional gate-deck corners *(curated)*
 - **#1320**: Expected-code reference of the 64-conversion functional deck is biased +0.19 LSB by the ramp rate — err_* = −1 at ss_125c_2.97v *(curated)*
 - **#1357**: Fetch Git history for the nightly stage 1 width-variant tests *(curated)*
-- **#1382**: ADC_BLOCK: redraw so the analog inputs enter at one end of the strip and digital outputs on one long side *(curated)*
+- **#1387**: CI: run gen_adc_block_lef.py --check in the nightly job that has both the pinned klt and the PDK *(curated)*
 
 ## Proposed (Architect / Hermit)
 
@@ -101,14 +105,14 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 1 |
+| Operator merge-risk holds | 3 |
 | Very important | 0 |
 | Important | 10 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 6 |
 | Held, no other bucket | 8 |
 | PRs awaiting review | 0 |
-| Approved PRs awaiting merge | 1 |
+| Approved PRs awaiting merge | 3 |
 | Curated | 17 |
 | Architect / Hermit proposals | 2 |
 | Active epics | 0 |
