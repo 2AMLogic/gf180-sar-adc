@@ -3,7 +3,7 @@
 Current queue from GitHub labels. Updated through Guide document maintenance.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-24T01:50:45Z (snapshot; compare against live labels)_
+_Generated: 2026-12-24T03:20:40Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -35,7 +35,7 @@ _None._
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-- **#652**: Adopt klayout-tools 0.10.0 for power analysis and the signoff grader
+_None._
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -47,11 +47,12 @@ _None._
 
 Issues currently being built (`loom:building`).
 
+- **#652**: Adopt klayout-tools 0.10.0 for power analysis and the signoff grader
 - **#1319**: Resolve raw nside_cells_df overshoot at four functional gate-deck corners
 - **#1320**: Expected-code reference of the 64-conversion functional deck is biased +0.19 LSB by the ramp rate — err_* = −1 at ss_125c_2.97v
 - **#1348**: Complete the 1× extracted FFT baseline at both tones for the remaining 23 corners
 - **#1360**: Share the ngspice and PDK setup steps across the nightly-pdk.yml jobs
-- **#1369**: Comparator offset goodness-of-fit: Anderson-Darling crosses its 5% critical value on the Linux seeded population
+- **#1382**: ADC_BLOCK: redraw so the analog inputs enter at one end of the strip and digital outputs on one long side
 
 ## PRs Awaiting Review
 
@@ -85,7 +86,7 @@ Issues carrying `loom:curated`.
 - **#1319**: Resolve raw nside_cells_df overshoot at four functional gate-deck corners *(curated)*
 - **#1320**: Expected-code reference of the 64-conversion functional deck is biased +0.19 LSB by the ramp rate — err_* = −1 at ss_125c_2.97v *(curated)*
 - **#1357**: Fetch Git history for the nightly stage 1 width-variant tests *(curated)*
-- **#1369**: Comparator offset goodness-of-fit: Anderson-Darling crosses its 5% critical value on the Linux seeded population *(curated)*
+- **#1382**: ADC_BLOCK: redraw so the analog inputs enter at one end of the strip and digital outputs on one long side *(curated)*
 
 ## Proposed (Architect / Hermit)
 
@@ -103,8 +104,8 @@ _None._
 | Operator merge-risk holds | 1 |
 | Very important | 0 |
 | Important | 10 |
-| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 1 |
-| In Progress (`loom:building`) | 5 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
+| In Progress (`loom:building`) | 6 |
 | Held, no other bucket | 8 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 1 |
