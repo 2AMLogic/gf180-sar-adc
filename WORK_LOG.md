@@ -11,6 +11,8 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 
 ### 2026-12-24
 
+- **PR #1389**: feat(layout): move ADC_BLOCK's interface to its edges
+- **Issue #1382** (closed): ADC_BLOCK: redraw so the analog inputs enter at one end of the strip and digital outputs on one long side
 - **PR #1386**: feat: emit a LEF abstract of ADC_BLOCK from the as-drawn GDS
 - **Issue #1381** (closed): ADC_BLOCK: the cell outline, a LEF abstract, and the analog pins at one end
 - **PR #1383**: docs(spec): record offset goodness-of-fit check as not met
