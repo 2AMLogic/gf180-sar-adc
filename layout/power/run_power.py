@@ -182,6 +182,29 @@ def resolve_klt(pin: dict, override: str | None) -> tuple[str, dict]:
 # --------------------------------------------------------------------------- #
 
 
+def _set_resistance(
+    entry: dict,
+    value_key: str,
+    source_key: str,
+    value: float,
+    corner_name: str,
+    corner: dict,
+) -> None:
+    """Set one role's resistance and keep its citation true.
+
+    `klt power` echoes the citation onto every edge it solves. The base
+    spec's citation describes the base number, so it stays only while the
+    corner leaves that number alone; an overridden value cites the corner
+    (or seeded control) that set it.
+    """
+    if value != entry[value_key]:
+        entry[value_key] = value
+        entry[source_key] = (
+            f"layout/power/cases.json resistance_corners.{corner_name}: "
+            f"{corner['source']}"
+        )
+
+
 def compose_spec(base: dict, manifest: dict, case: dict) -> dict:
     """Return the full `klt power` spec for one case.
 
@@ -202,16 +225,28 @@ def compose_spec(base: dict, manifest: dict, case: dict) -> dict:
                 f"resistance corner {corner_name!r} declares no sheet "
                 f"resistance for stackup role {entry['name']!r}"
             )
-        entry["sheet_resistance_ohm_per_sq"] = corner[
-            "sheet_resistance_ohm_per_sq"
-        ][entry["name"]]
+        _set_resistance(
+            entry,
+            "sheet_resistance_ohm_per_sq",
+            "sheet_resistance_source",
+            corner["sheet_resistance_ohm_per_sq"][entry["name"]],
+            corner_name,
+            corner,
+        )
     for entry in spec["vias"]:
         if entry["name"] not in corner["via_resistance_ohm"]:
             raise ToolingError(
                 f"resistance corner {corner_name!r} declares no resistance "
                 f"for via role {entry['name']!r}"
             )
-        entry["resistance_ohm"] = corner["via_resistance_ohm"][entry["name"]]
+        _set_resistance(
+            entry,
+            "resistance_ohm",
+            "resistance_ohm_source",
+            corner["via_resistance_ohm"][entry["name"]],
+            corner_name,
+            corner,
+        )
 
     sites = manifest["sites"]
     pad_site = sites[case["pad_site"]]
@@ -799,6 +834,54 @@ def _moved(old, new, fmt: str = "{:.3f}") -> str:
     return fmt.format(new) + (" =" if same else f" (was {fmt.format(old)})")
 
 
+def previous_record_id(rec_id: str) -> str | None:
+    """The latest completed record preceding `rec_id`, or None.
+
+    A slot is reserved before the solve runs, so a report directory alone
+    may belong to an interrupted or still-running mint. The record file is
+    written last.
+    """
+    done = [
+        name
+        for name in os.listdir(REPORTS_DIR)
+        if name < rec_id and os.path.isfile(os.path.join(RECORDS_DIR, f"{name}.md"))
+    ]
+    return max(done, default=None)
+
+
+def recorded_verdicts(record_path: str) -> dict:
+    """`{case: verdict}` as a committed record's Result table states it.
+
+    Read from the record rather than re-graded: today's sites and budget
+    are not necessarily the ones that record was graded against. A record
+    without that table yields `{}`.
+    """
+    header = None
+    out: dict = {}
+    with open(record_path, encoding="utf-8") as fh:
+        for line in fh:
+            if not line.startswith("|"):
+                if out:
+                    break
+                header = None
+                continue
+            cells = [c.strip().strip("`*") for c in line.strip().strip("|").split("|")]
+            if header is None:
+                header = cells
+                continue
+            row = dict(zip(header, cells))
+            try:
+                out[row["Case"]] = {
+                    "worst_combined_mv": row["Worst combined"].removesuffix(" mV"),
+                    "budget_status": row["Budget"].lower(),
+                    "em_status": row["EM"],
+                    "worst_site": row["Worst site"],
+                }
+            except KeyError:
+                continue
+    return out
+
+
 def change_against_previous(rec_id: str, manifest: dict, results: list[dict]) -> list[str]:
     """The record's comparison against the record before it.
 
@@ -810,28 +893,26 @@ def change_against_previous(rec_id: str, manifest: dict, results: list[dict]) ->
     the tables above are: a hand-copied "unchanged" is a claim, a recomputed
     one is evidence.
     """
-    slots = sorted(
-        name
-        for name in os.listdir(REPORTS_DIR)
-        if name != rec_id and os.path.isdir(os.path.join(REPORTS_DIR, name))
-    )
+    prev_id = previous_record_id(rec_id)
     lines = ["", "## Change against the previous record", ""]
-    if not slots:
+    if prev_id is None:
         lines += [
-            "No earlier record exists under `layout/power/reports/`; this is "
+            "No earlier record exists under `layout/power/records/`; this is "
             "the first.",
             "",
         ]
         return lines
 
-    prev_id = slots[-1]
     prev_dir = os.path.join(REPORTS_DIR, prev_id)
     prev_chain = load_manifest(os.path.join(prev_dir, "toolchain.json"))
+    recorded = recorded_verdicts(os.path.join(RECORDS_DIR, f"{prev_id}.md"))
     lines += [
         f"Previous record `{prev_id}` (klt `{prev_chain.get('klt_version')}`, "
-        f"KLayout `{prev_chain.get('klayout_package')}`), re-read from its "
-        "committed reports and compared with this run case by case. `=` means "
-        "the value did not move; the last three columns are the largest "
+        f"KLayout `{prev_chain.get('klayout_package')}`), compared with this "
+        "run case by case. The verdict columns compare with what that record "
+        "itself reported; `=` means "
+        "the value did not move; the last three columns, re-read from its "
+        "committed reports, are the largest "
         "absolute change over EVERY solved node and edge on both nets "
         "(`report_deltas`), not only the sites tabulated above.",
         "",
@@ -841,34 +922,33 @@ def change_against_previous(rec_id: str, manifest: dict, results: list[dict]) ->
     ]
     widest: dict = {}
     moved_verdicts: list[str] = []
+    unavailable: list[str] = []
     for result in results:
         name = result["name"]
         path = os.path.join(prev_dir, f"{name}.power.json")
         if not os.path.exists(path):
+            unavailable.append(f"`{name}`")
             lines.append(f"| `{name}` | absent from `{prev_id}` | | | | | | |")
             continue
         old = load_manifest(path)
         old.pop("_klt_exit_code", None)
         new = result["derived"]
         deltas = report_deltas(old, result["report"])
-        try:
-            old_spec = load_manifest(os.path.join(prev_dir, f"{name}.power-spec.json"))
-            before = analyze(old, manifest, result["case"], old_spec)
-        except (ToolingError, OSError, KeyError, StopIteration):
-            before = None
         if deltas is None:
             cells = ["n/a"] * 3
         else:
             cells = [f"{deltas[k]:.3g}" for k in ("droop_mv", "current_a", "resistance_ohm")]
             for key, value in deltas.items():
                 widest[key] = max(widest.get(key, 0.0), value)
+        before = recorded.get(name)
         if before is None:
+            unavailable.append(f"`{name}`")
             lines.append(
                 f"| `{name}` | n/a | n/a | n/a | n/a | " + " | ".join(cells) + " |"
             )
             continue
         verdict = (
-            f"budget {before['budget_status']} / em {before['em']['status']} / "
+            f"budget {before['budget_status']} / em {before['em_status']} / "
             f"worst {before['worst_site']}"
         )
         now = (
@@ -880,9 +960,13 @@ def change_against_previous(rec_id: str, manifest: dict, results: list[dict]) ->
         lines.append(
             "| `{name}` | {mv} | {budget} | {em} | {site} | {d} |".format(
                 name=name,
-                mv=_moved(before["worst_combined_mv"], new["worst_combined_mv"]),
+                mv=_moved(
+                    before["worst_combined_mv"],
+                    f"{new['worst_combined_mv']:.3f}",
+                    "{}",
+                ),
                 budget=_moved(before["budget_status"], new["budget_status"], "{}"),
-                em=_moved(before["em"]["status"], new["em"]["status"], "{}"),
+                em=_moved(before["em_status"], new["em"]["status"], "{}"),
                 site=_moved(before["worst_site"], new["worst_site"], "{}"),
                 d=" | ".join(cells),
             )
@@ -899,8 +983,10 @@ def change_against_previous(rec_id: str, manifest: dict, results: list[dict]) ->
     lines.append("")
     if moved_verdicts:
         lines += ["Verdicts that moved:"] + [f"- {v}" for v in moved_verdicts]
-    else:
+    elif not unavailable:
         lines.append("No budget, EM or worst-site verdict moved in any case.")
+    if unavailable:
+        lines.append(f"Verdict comparison unavailable for: {', '.join(unavailable)}.")
     lines.append("")
     return lines
 
