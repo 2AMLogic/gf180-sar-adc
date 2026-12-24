@@ -33,7 +33,7 @@ class ResistanceCitationTests(unittest.TestCase):
                 for before, after in zip(base[section], spec[section]):
                     with self.subTest(case=case["name"], role=before["name"]):
                         if after[value] == before[value]:
-                            self.assertEqual(after[source], before[source])
+                            self.assertEqual(after.get(source), before.get(source))
                         else:
                             self.assertIn(case["resistance_corner"], after[source])
                             self.assertIn(corner["source"], after[source])
