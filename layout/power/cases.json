@@ -29,6 +29,31 @@
         "`signoff/gf180-sar-adc.manifest.json` pin.",
         "",
         "--------------------------------------------------------------------",
+        "RE-BASELINED AT ISSUE #1382 (analog pins on the west end, supply",
+        "pads on the south edge)",
+        "--------------------------------------------------------------------",
+        "`layout_sha256` and every `expect` figure below were re-derived from a",
+        "live `klt power` solve against the edge-pinned geometry (`241c91b0\u2026`).",
+        "The change drew two `vdd`/`vss` stubs -- a Metal2 drop and one Via1",
+        "each, from decode bank P's rail trunks to pads on the south boundary --",
+        "so both solved networks grew: `vdd` 476 -> 487 nodes, `vss` 743 -> 754,",
+        "13 and 14 Metal2 edges (was 3 and 4), 473 EM-checked edges (was 451).",
+        "The droop at each of the four sub-block sites is unchanged to the",
+        "printed digit in every case landed elsewhere, because a stub carries no",
+        "current until the supply is landed on it. No verdict moved.",
+        "",
+        "A fifth site and two cases were ADDED so the entry the block now offers",
+        "is checked rather than inferred. `ADC_BLOCK` is the label pair on the",
+        "two south-edge pads; `landed.ADC_BLOCK` and `pessimistic.ADC_BLOCK`",
+        "land the supply there. Worst combined droop is 14.468 mV at the",
+        "nominal corner and 28.763 mV at the pessimistic corner, both at",
+        "COMPARATOR and both under DR-0034's 33 mV -- on the geometry where",
+        "the same pessimistic corner exceeds the budget at three of the four",
+        "sub-block landings. Every other case now also reports the droop at",
+        "the `ADC_BLOCK` site itself (0-12 mV with the supply landed",
+        "elsewhere).",
+        "",
+        "--------------------------------------------------------------------",
         "RE-BASELINED AT ISSUE #836 (source/drain implants, DR-0047)",
         "--------------------------------------------------------------------",
         "`layout_sha256` and every `expect` figure below were re-derived from a",
@@ -44,15 +69,19 @@
         "same published-limit reason as before.",
         "",
         "--------------------------------------------------------------------",
-        "SITES -- the four places this block's supply is reachable",
+        "SITES -- the five places this block's supply is reachable",
         "--------------------------------------------------------------------",
-        "`ADC_BLOCK` has no supply pad. It has EIGHT label texts on Metal1_Label",
-        "34/10 -- one `vdd` and one `vss` in each of four sub-blocks -- and that",
-        "is the whole of its declared supply interface. The coordinates below",
-        "are those label positions, read out of `layout/adc-top/adc_block.gds`",
-        "itself (`klayout.db`, top cell ADC_BLOCK, layer 34/10, text string",
-        "matched exactly), and each was mapped to its sub-block by the",
-        "instance bounding boxes of the same top cell.",
+        "`ADC_BLOCK` has EIGHT label texts on Metal1_Label 34/10 -- one `vdd` and",
+        "one `vss` in each of four sub-blocks -- and, since issue #1382, a ninth",
+        "pair on Metal2_Label 36/10 on the two supply pads it draws on its south",
+        "boundary. The coordinates below are those label positions, read out of",
+        "`layout/adc-top/adc_block.gds` itself (`klayout.db`, top cell",
+        "ADC_BLOCK, text string matched exactly on 34/10, and on 36/10 for",
+        "`ADC_BLOCK`), and each sub-block site was mapped by the instance",
+        "bounding boxes of the same top cell. `ADC_BLOCK` is a pad-only site: no",
+        "`current_model` names it, so it is only ever a place to land the",
+        "supply, and its column in a case landed elsewhere is the droop at",
+        "those pads.",
         "",
         "Each site is therefore BOTH a candidate place to land the supply (a",
         "`pads[]` entry) AND the place that sub-block's own current leaves the",
@@ -234,7 +263,7 @@
     ],
     "layout": "layout/adc-top/adc_block.gds",
     "layout_top": "ADC_BLOCK",
-    "layout_sha256": "b70635c8b3a7ced119222048716f297c289857d8435559f9bee5148d5c5fbf79",
+    "layout_sha256": "ce0a4a8d9cc71a601097ca1d9adc9c1bd5f187c94176156ad71c2193e8fe3388",
     "base_spec": "adc_block.power-spec.json",
     "supply": {
         "pad_voltage_v": 3.3,
@@ -286,6 +315,16 @@
             "vss": [
                 532.085,
                 58.85
+            ]
+        },
+        "ADC_BLOCK": {
+            "vdd": [
+                518.44,
+                -13.22
+            ],
+            "vss": [
+                524.44,
+                -13.22
             ]
         }
     },
@@ -444,6 +483,11 @@
                 "worst_combined_mv": 24.398800131,
                 "worst_case_droop_mv": 15.83911792,
                 "sites": {
+                    "ADC_BLOCK": {
+                        "vdd": 5.065033635,
+                        "vss": 5.32879184,
+                        "combined_mv": 10.393825475
+                    },
                     "ADC_DECODE_BANK_N": {
                         "vdd": 5.885143253,
                         "vss": 6.173053951,
@@ -468,40 +512,40 @@
                 "em": {
                     "status": "pass_partial",
                     "fail_count": 0,
-                    "checked_edge_count": 451,
+                    "checked_edge_count": 473,
                     "unchecked_edge_count": 772
                 },
                 "nets": {
                     "vdd": {
                         "island_count": 1,
-                        "node_count": 476,
-                        "edge_count": 477,
+                        "node_count": 487,
+                        "edge_count": 488,
                         "edge_count_by_layer": {
                             "Poly2": 130,
                             "Metal1": 114,
-                            "Metal2": 3,
+                            "Metal2": 13,
                             "Contact": 222,
-                            "Via1": 8
+                            "Via1": 9
                         },
                         "solved": true,
                         "pad_current_a": 4.0120045e-05,
-                        "droop_sum_mv": 2149.449813698,
+                        "droop_sum_mv": 2205.165183683,
                         "abs_current_sum_a": 0.000354222359
                     },
                     "vss": {
                         "island_count": 1,
-                        "node_count": 743,
-                        "edge_count": 746,
+                        "node_count": 754,
+                        "edge_count": 757,
                         "edge_count_by_layer": {
                             "Poly2": 140,
                             "Metal1": 312,
-                            "Metal2": 4,
+                            "Metal2": 14,
                             "Contact": 280,
-                            "Via1": 10
+                            "Via1": 11
                         },
                         "solved": true,
                         "pad_current_a": -4.0120045e-05,
-                        "droop_sum_mv": 2616.770645364,
+                        "droop_sum_mv": 2675.387355483,
                         "abs_current_sum_a": 0.000363062159
                     }
                 },
@@ -527,6 +571,11 @@
                 "worst_combined_mv": 25.566124283,
                 "worst_case_droop_mv": 15.719233982,
                 "sites": {
+                    "ADC_BLOCK": {
+                        "vdd": 5.136106601,
+                        "vss": 6.80124118,
+                        "combined_mv": 11.937347781
+                    },
                     "ADC_DECODE_BANK_N": {
                         "vdd": 0.0,
                         "vss": 1.75756098,
@@ -551,40 +600,40 @@
                 "em": {
                     "status": "pass_partial",
                     "fail_count": 0,
-                    "checked_edge_count": 451,
+                    "checked_edge_count": 473,
                     "unchecked_edge_count": 772
                 },
                 "nets": {
                     "vdd": {
                         "island_count": 1,
-                        "node_count": 476,
-                        "edge_count": 477,
+                        "node_count": 487,
+                        "edge_count": 488,
                         "edge_count_by_layer": {
                             "Poly2": 130,
                             "Metal1": 114,
-                            "Metal2": 3,
+                            "Metal2": 13,
                             "Contact": 222,
-                            "Via1": 8
+                            "Via1": 9
                         },
                         "solved": true,
                         "pad_current_a": 4.0120045e-05,
-                        "droop_sum_mv": 2118.998525951,
+                        "droop_sum_mv": 2175.495698562,
                         "abs_current_sum_a": 0.00031820569
                     },
                     "vss": {
                         "island_count": 1,
-                        "node_count": 743,
-                        "edge_count": 746,
+                        "node_count": 754,
+                        "edge_count": 757,
                         "edge_count_by_layer": {
                             "Poly2": 140,
                             "Metal1": 312,
-                            "Metal2": 4,
+                            "Metal2": 14,
                             "Contact": 280,
-                            "Via1": 10
+                            "Via1": 11
                         },
                         "solved": true,
                         "pad_current_a": -4.0120045e-05,
-                        "droop_sum_mv": 4588.994061888,
+                        "droop_sum_mv": 4663.807714867,
                         "abs_current_sum_a": 0.00044831443
                     }
                 },
@@ -610,6 +659,11 @@
                 "worst_combined_mv": 24.53695427,
                 "worst_case_droop_mv": 17.032060501,
                 "sites": {
+                    "ADC_BLOCK": {
+                        "vdd": 6.353454668,
+                        "vss": 4.366624024,
+                        "combined_mv": 10.720078692000001
+                    },
                     "ADC_DECODE_BANK_N": {
                         "vdd": 7.050498879,
                         "vss": 5.089714145,
@@ -634,40 +688,40 @@
                 "em": {
                     "status": "pass_partial",
                     "fail_count": 0,
-                    "checked_edge_count": 451,
+                    "checked_edge_count": 473,
                     "unchecked_edge_count": 772
                 },
                 "nets": {
                     "vdd": {
                         "island_count": 1,
-                        "node_count": 476,
-                        "edge_count": 477,
+                        "node_count": 487,
+                        "edge_count": 488,
                         "edge_count_by_layer": {
                             "Poly2": 130,
                             "Metal1": 114,
-                            "Metal2": 3,
+                            "Metal2": 13,
                             "Contact": 222,
-                            "Via1": 8
+                            "Via1": 9
                         },
                         "solved": true,
                         "pad_current_a": 4.0120045e-05,
-                        "droop_sum_mv": 3190.494164303,
+                        "droop_sum_mv": 3260.38216565,
                         "abs_current_sum_a": 0.000680682548
                     },
                     "vss": {
                         "island_count": 1,
-                        "node_count": 743,
-                        "edge_count": 746,
+                        "node_count": 754,
+                        "edge_count": 757,
                         "edge_count_by_layer": {
                             "Poly2": 140,
                             "Metal1": 312,
-                            "Metal2": 4,
+                            "Metal2": 14,
                             "Contact": 280,
-                            "Via1": 10
+                            "Via1": 11
                         },
                         "solved": true,
                         "pad_current_a": -4.0120045e-05,
-                        "droop_sum_mv": 3521.078893073,
+                        "droop_sum_mv": 3569.111757337,
                         "abs_current_sum_a": 0.000720784713
                     }
                 },
@@ -693,6 +747,11 @@
                 "worst_combined_mv": 7.21431243,
                 "worst_case_droop_mv": 5.400522654,
                 "sites": {
+                    "ADC_BLOCK": {
+                        "vdd": 3.265469812,
+                        "vss": 2.629766037,
+                        "combined_mv": 5.8952358490000005
+                    },
                     "ADC_DECODE_BANK_N": {
                         "vdd": 3.894622526,
                         "vss": 3.288786897,
@@ -717,44 +776,132 @@
                 "em": {
                     "status": "pass_partial",
                     "fail_count": 0,
-                    "checked_edge_count": 451,
+                    "checked_edge_count": 473,
                     "unchecked_edge_count": 772
                 },
                 "nets": {
                     "vdd": {
                         "island_count": 1,
-                        "node_count": 476,
-                        "edge_count": 477,
+                        "node_count": 487,
+                        "edge_count": 488,
                         "edge_count_by_layer": {
                             "Poly2": 130,
                             "Metal1": 114,
-                            "Metal2": 3,
+                            "Metal2": 13,
                             "Contact": 222,
-                            "Via1": 8
+                            "Via1": 9
                         },
                         "solved": true,
                         "pad_current_a": 4.0120045e-05,
-                        "droop_sum_mv": 1639.205775821,
+                        "droop_sum_mv": 1675.125943753,
                         "abs_current_sum_a": 9.3736984e-05
                     },
                     "vss": {
                         "island_count": 1,
-                        "node_count": 743,
-                        "edge_count": 746,
+                        "node_count": 754,
+                        "edge_count": 757,
                         "edge_count_by_layer": {
                             "Poly2": 140,
                             "Metal1": 312,
-                            "Metal2": 4,
+                            "Metal2": 14,
                             "Contact": 280,
-                            "Via1": 10
+                            "Via1": 11
                         },
                         "solved": true,
                         "pad_current_a": -4.0120045e-05,
-                        "droop_sum_mv": 2241.277677958,
+                        "droop_sum_mv": 2270.205104365,
                         "abs_current_sum_a": 0.000361090721
                     }
                 },
                 "poly2_worst_current_density_a_per_um": 0.0001003001125,
+                "device_body_area_um2": {
+                    "comparator_poly_load_resistor": 300.0,
+                    "cdac_mim_unit_capacitor": 69.2224
+                }
+            }
+        },
+        {
+            "name": "landed.ADC_BLOCK",
+            "role": "supply landed on the block's own south-edge pads (the entry ADC_BLOCK draws)",
+            "pad_site": "ADC_BLOCK",
+            "resistance_corner": "nominal",
+            "current_model": "pvt_worst_average",
+            "claim": "static droop at every labelled site when the parent lands this block's supply where ADC_BLOCK says it may be entered (issue #1382): the vdd and vss pads on the south boundary",
+            "expect": {
+                "exit_code": 0,
+                "status": "pass_partial",
+                "budget_status": "pass",
+                "worst_site": "COMPARATOR",
+                "worst_combined_mv": 14.467558774,
+                "worst_case_droop_mv": 10.978429047,
+                "sites": {
+                    "ADC_BLOCK": {
+                        "vdd": 0.0,
+                        "vss": 0.0,
+                        "combined_mv": 0.0
+                    },
+                    "ADC_DECODE_BANK_N": {
+                        "vdd": 1.02445438,
+                        "vss": 1.102501467,
+                        "combined_mv": 2.126955847
+                    },
+                    "ADC_DECODE_BANK_P": {
+                        "vdd": 0.849396532,
+                        "vss": 0.932264169,
+                        "combined_mv": 1.7816607009999998
+                    },
+                    "ADC_TOP_SW": {
+                        "vdd": 0.344936251,
+                        "vss": 0.379882471,
+                        "combined_mv": 0.724818722
+                    },
+                    "COMPARATOR": {
+                        "vdd": 10.978429047,
+                        "vss": 3.489129727,
+                        "combined_mv": 14.467558774
+                    }
+                },
+                "em": {
+                    "status": "pass_partial",
+                    "fail_count": 0,
+                    "checked_edge_count": 473,
+                    "unchecked_edge_count": 772
+                },
+                "nets": {
+                    "vdd": {
+                        "island_count": 1,
+                        "node_count": 487,
+                        "edge_count": 488,
+                        "edge_count_by_layer": {
+                            "Poly2": 130,
+                            "Metal1": 114,
+                            "Metal2": 13,
+                            "Contact": 222,
+                            "Via1": 9
+                        },
+                        "solved": true,
+                        "pad_current_a": 4.0120045e-05,
+                        "droop_sum_mv": 359.83661801,
+                        "abs_current_sum_a": 0.000452591429
+                    },
+                    "vss": {
+                        "island_count": 1,
+                        "node_count": 754,
+                        "edge_count": 757,
+                        "edge_count_by_layer": {
+                            "Poly2": 140,
+                            "Metal1": 312,
+                            "Metal2": 14,
+                            "Contact": 280,
+                            "Via1": 11
+                        },
+                        "solved": true,
+                        "pad_current_a": -4.0120045e-05,
+                        "droop_sum_mv": 555.731266539,
+                        "abs_current_sum_a": 0.000452366739
+                    }
+                },
+                "poly2_worst_current_density_a_per_um": 7.68115e-05,
                 "device_body_area_um2": {
                     "comparator_poly_load_resistor": 300.0,
                     "cdac_mim_unit_capacitor": 69.2224
@@ -776,6 +923,11 @@
                 "worst_combined_mv": 39.888523591,
                 "worst_case_droop_mv": 27.52607733,
                 "sites": {
+                    "ADC_BLOCK": {
+                        "vdd": 6.057755316,
+                        "vss": 6.388628163,
+                        "combined_mv": 12.446383479
+                    },
                     "ADC_DECODE_BANK_N": {
                         "vdd": 7.256408648,
                         "vss": 7.611130717,
@@ -800,40 +952,40 @@
                 "em": {
                     "status": "pass_partial",
                     "fail_count": 0,
-                    "checked_edge_count": 451,
+                    "checked_edge_count": 473,
                     "unchecked_edge_count": 772
                 },
                 "nets": {
                     "vdd": {
                         "island_count": 1,
-                        "node_count": 476,
-                        "edge_count": 477,
+                        "node_count": 487,
+                        "edge_count": 488,
                         "edge_count_by_layer": {
                             "Poly2": 130,
                             "Metal1": 114,
-                            "Metal2": 3,
+                            "Metal2": 13,
                             "Contact": 222,
-                            "Via1": 8
+                            "Via1": 9
                         },
                         "solved": true,
                         "pad_current_a": 4.0120045e-05,
-                        "droop_sum_mv": 2700.699032157,
+                        "droop_sum_mv": 2767.334340633,
                         "abs_current_sum_a": 0.000349149574
                     },
                     "vss": {
                         "island_count": 1,
-                        "node_count": 743,
-                        "edge_count": 746,
+                        "node_count": 754,
+                        "edge_count": 757,
                         "edge_count_by_layer": {
                             "Poly2": 140,
                             "Metal1": 312,
-                            "Metal2": 4,
+                            "Metal2": 14,
                             "Contact": 280,
-                            "Via1": 10
+                            "Via1": 11
                         },
                         "solved": true,
                         "pad_current_a": -4.0120045e-05,
-                        "droop_sum_mv": 3283.701904776,
+                        "droop_sum_mv": 3353.976814569,
                         "abs_current_sum_a": 0.000358204466
                     }
                 },
@@ -859,6 +1011,11 @@
                 "worst_combined_mv": 13.411218706,
                 "worst_case_droop_mv": 10.044087641,
                 "sites": {
+                    "ADC_BLOCK": {
+                        "vdd": 6.495881182,
+                        "vss": 5.338900076,
+                        "combined_mv": 11.834781258
+                    },
                     "ADC_DECODE_BANK_N": {
                         "vdd": 7.243020455,
                         "vss": 6.121311657,
@@ -883,40 +1040,40 @@
                 "em": {
                     "status": "pass_partial",
                     "fail_count": 0,
-                    "checked_edge_count": 451,
+                    "checked_edge_count": 473,
                     "unchecked_edge_count": 772
                 },
                 "nets": {
                     "vdd": {
                         "island_count": 1,
-                        "node_count": 476,
-                        "edge_count": 477,
+                        "node_count": 487,
+                        "edge_count": 488,
                         "edge_count_by_layer": {
                             "Poly2": 130,
                             "Metal1": 114,
-                            "Metal2": 3,
+                            "Metal2": 13,
                             "Contact": 222,
-                            "Via1": 8
+                            "Via1": 9
                         },
                         "solved": true,
                         "pad_current_a": 4.0120045e-05,
-                        "droop_sum_mv": 3169.247825028,
+                        "droop_sum_mv": 3240.702518014,
                         "abs_current_sum_a": 9.2765041e-05
                     },
                     "vss": {
                         "island_count": 1,
-                        "node_count": 743,
-                        "edge_count": 746,
+                        "node_count": 754,
+                        "edge_count": 757,
                         "edge_count_by_layer": {
                             "Poly2": 140,
                             "Metal1": 312,
-                            "Metal2": 4,
+                            "Metal2": 14,
                             "Contact": 280,
-                            "Via1": 10
+                            "Via1": 11
                         },
                         "solved": true,
                         "pad_current_a": -4.0120045e-05,
-                        "droop_sum_mv": 4290.167336754,
+                        "droop_sum_mv": 4348.89523759,
                         "abs_current_sum_a": 0.000360158569
                     }
                 },
@@ -942,6 +1099,11 @@
                 "worst_combined_mv": 42.259761952000005,
                 "worst_case_droop_mv": 27.342549976,
                 "sites": {
+                    "ADC_BLOCK": {
+                        "vdd": 6.32574202,
+                        "vss": 9.38348485,
+                        "combined_mv": 15.70922687
+                    },
                     "ADC_DECODE_BANK_N": {
                         "vdd": 0.0,
                         "vss": 3.394562545,
@@ -966,40 +1128,40 @@
                 "em": {
                     "status": "pass_partial",
                     "fail_count": 0,
-                    "checked_edge_count": 451,
+                    "checked_edge_count": 473,
                     "unchecked_edge_count": 772
                 },
                 "nets": {
                     "vdd": {
                         "island_count": 1,
-                        "node_count": 476,
-                        "edge_count": 477,
+                        "node_count": 487,
+                        "edge_count": 488,
                         "edge_count_by_layer": {
                             "Poly2": 130,
                             "Metal1": 114,
-                            "Metal2": 3,
+                            "Metal2": 13,
                             "Contact": 222,
-                            "Via1": 8
+                            "Via1": 9
                         },
                         "solved": true,
                         "pad_current_a": 4.0120045e-05,
-                        "droop_sum_mv": 2654.081909104,
+                        "droop_sum_mv": 2723.665071324,
                         "abs_current_sum_a": 0.000321809681
                     },
                     "vss": {
                         "island_count": 1,
-                        "node_count": 743,
-                        "edge_count": 746,
+                        "node_count": 754,
+                        "edge_count": 757,
                         "edge_count_by_layer": {
                             "Poly2": 140,
                             "Metal1": 312,
-                            "Metal2": 4,
+                            "Metal2": 14,
                             "Contact": 280,
-                            "Via1": 10
+                            "Via1": 11
                         },
                         "solved": true,
                         "pad_current_a": -4.0120045e-05,
-                        "droop_sum_mv": 6402.6831317450005,
+                        "droop_sum_mv": 6505.901465095,
                         "abs_current_sum_a": 0.000451782923
                     }
                 },
@@ -1025,6 +1187,11 @@
                 "worst_combined_mv": 46.772457643,
                 "worst_case_droop_mv": 33.290075827,
                 "sites": {
+                    "ADC_BLOCK": {
+                        "vdd": 12.047510842,
+                        "vss": 7.728609204,
+                        "combined_mv": 19.776120046
+                    },
                     "ADC_DECODE_BANK_N": {
                         "vdd": 12.898583528,
                         "vss": 8.607300587,
@@ -1049,44 +1216,132 @@
                 "em": {
                     "status": "pass_partial",
                     "fail_count": 0,
-                    "checked_edge_count": 451,
+                    "checked_edge_count": 473,
                     "unchecked_edge_count": 772
                 },
                 "nets": {
                     "vdd": {
                         "island_count": 1,
-                        "node_count": 476,
-                        "edge_count": 477,
+                        "node_count": 487,
+                        "edge_count": 488,
                         "edge_count_by_layer": {
                             "Poly2": 130,
                             "Metal1": 114,
-                            "Metal2": 3,
+                            "Metal2": 13,
                             "Contact": 222,
-                            "Via1": 8
+                            "Via1": 9
                         },
                         "solved": true,
                         "pad_current_a": 4.0120045e-05,
-                        "droop_sum_mv": 5958.648880313,
+                        "droop_sum_mv": 6091.171499575,
                         "abs_current_sum_a": 0.000683751747
                     },
                     "vss": {
                         "island_count": 1,
-                        "node_count": 743,
-                        "edge_count": 746,
+                        "node_count": 754,
+                        "edge_count": 757,
                         "edge_count_by_layer": {
                             "Poly2": 140,
                             "Metal1": 312,
-                            "Metal2": 4,
+                            "Metal2": 14,
                             "Contact": 280,
-                            "Via1": 10
+                            "Via1": 11
                         },
                         "solved": true,
                         "pad_current_a": -4.0120045e-05,
-                        "droop_sum_mv": 6065.5340921239995,
+                        "droop_sum_mv": 6150.548793368,
                         "abs_current_sum_a": 0.000723724326
                     }
                 },
                 "poly2_worst_current_density_a_per_um": 9.947272500000014e-05,
+                "device_body_area_um2": {
+                    "comparator_poly_load_resistor": 300.0,
+                    "cdac_mim_unit_capacitor": 69.2224
+                }
+            }
+        },
+        {
+            "name": "pessimistic.ADC_BLOCK",
+            "role": "the block's own supply pads x pessimistic resistance corner",
+            "pad_site": "ADC_BLOCK",
+            "resistance_corner": "pessimistic",
+            "current_model": "pvt_worst_average",
+            "claim": "the south-edge supply pads at the PDK's high-resistance corner -- the entry an integrator is told to use, at the corner that decides whether the block is usable as drawn",
+            "expect": {
+                "exit_code": 0,
+                "status": "pass_partial",
+                "budget_status": "pass",
+                "worst_site": "COMPARATOR",
+                "worst_combined_mv": 28.763034643,
+                "worst_case_droop_mv": 22.097630181,
+                "sites": {
+                    "ADC_BLOCK": {
+                        "vdd": 0.0,
+                        "vss": 0.0,
+                        "combined_mv": 0.0
+                    },
+                    "ADC_DECODE_BANK_N": {
+                        "vdd": 1.827961499,
+                        "vss": 1.914088918,
+                        "combined_mv": 3.7420504169999997
+                    },
+                    "ADC_DECODE_BANK_P": {
+                        "vdd": 1.400786911,
+                        "vss": 1.496545068,
+                        "combined_mv": 2.897331979
+                    },
+                    "ADC_TOP_SW": {
+                        "vdd": 0.943434452,
+                        "vss": 0.964949436,
+                        "combined_mv": 1.908383888
+                    },
+                    "COMPARATOR": {
+                        "vdd": 22.097630181,
+                        "vss": 6.665404462,
+                        "combined_mv": 28.763034642999997
+                    }
+                },
+                "em": {
+                    "status": "pass_partial",
+                    "fail_count": 0,
+                    "checked_edge_count": 473,
+                    "unchecked_edge_count": 772
+                },
+                "nets": {
+                    "vdd": {
+                        "island_count": 1,
+                        "node_count": 487,
+                        "edge_count": 488,
+                        "edge_count_by_layer": {
+                            "Poly2": 130,
+                            "Metal1": 114,
+                            "Metal2": 13,
+                            "Contact": 222,
+                            "Via1": 9
+                        },
+                        "solved": true,
+                        "pad_current_a": 4.0120045e-05,
+                        "droop_sum_mv": 723.279281678,
+                        "abs_current_sum_a": 0.000447518644
+                    },
+                    "vss": {
+                        "island_count": 1,
+                        "node_count": 754,
+                        "edge_count": 757,
+                        "edge_count_by_layer": {
+                            "Poly2": 140,
+                            "Metal1": 312,
+                            "Metal2": 14,
+                            "Contact": 280,
+                            "Via1": 11
+                        },
+                        "solved": true,
+                        "pad_current_a": -4.0120045e-05,
+                        "droop_sum_mv": 1023.541679719,
+                        "abs_current_sum_a": 0.000447509046
+                    }
+                },
+                "poly2_worst_current_density_a_per_um": 7.68115e-05,
                 "device_body_area_um2": {
                     "comparator_poly_load_resistor": 300.0,
                     "cdac_mim_unit_capacitor": 69.2224
@@ -1108,6 +1363,11 @@
                 "worst_combined_mv": 1.9432096159999999,
                 "worst_case_droop_mv": 1.252515958,
                 "sites": {
+                    "ADC_BLOCK": {
+                        "vdd": 0.615856442,
+                        "vss": 0.274701948,
+                        "combined_mv": 0.89055839
+                    },
                     "ADC_DECODE_BANK_N": {
                         "vdd": 1.129948993,
                         "vss": 0.813260623,
@@ -1132,40 +1392,40 @@
                 "em": {
                     "status": "pass_partial",
                     "fail_count": 0,
-                    "checked_edge_count": 433,
-                    "unchecked_edge_count": 790
+                    "checked_edge_count": 453,
+                    "unchecked_edge_count": 792
                 },
                 "nets": {
                     "vdd": {
                         "island_count": 1,
-                        "node_count": 476,
-                        "edge_count": 477,
+                        "node_count": 487,
+                        "edge_count": 488,
                         "edge_count_by_layer": {
                             "Poly2": 130,
                             "Metal1": 114,
-                            "Metal2": 3,
+                            "Metal2": 13,
                             "Contact": 222,
-                            "Via1": 8
+                            "Via1": 9
                         },
                         "solved": true,
                         "pad_current_a": 4.0120045e-05,
-                        "droop_sum_mv": 379.457863547,
+                        "droop_sum_mv": 386.232284409,
                         "abs_current_sum_a": 3.89056e-05
                     },
                     "vss": {
                         "island_count": 1,
-                        "node_count": 743,
-                        "edge_count": 746,
+                        "node_count": 754,
+                        "edge_count": 757,
                         "edge_count_by_layer": {
                             "Poly2": 140,
                             "Metal1": 312,
-                            "Metal2": 4,
+                            "Metal2": 14,
                             "Contact": 280,
-                            "Via1": 10
+                            "Via1": 11
                         },
                         "solved": true,
                         "pad_current_a": -4.0120045e-05,
-                        "droop_sum_mv": 454.190504214,
+                        "droop_sum_mv": 457.212225642,
                         "abs_current_sum_a": 0.00018346411
                     }
                 },
@@ -1191,6 +1451,11 @@
                 "worst_combined_mv": 18111.440822047,
                 "worst_case_droop_mv": 13389.443360286,
                 "sites": {
+                    "ADC_BLOCK": {
+                        "vdd": 11240.250465135,
+                        "vss": 2476.271760504,
+                        "combined_mv": 13716.522225638999
+                    },
                     "ADC_DECODE_BANK_N": {
                         "vdd": 13334.716360386,
                         "vss": 4670.351547018,
@@ -1215,40 +1480,40 @@
                 "em": {
                     "status": "fail",
                     "fail_count": 36,
-                    "checked_edge_count": 451,
+                    "checked_edge_count": 473,
                     "unchecked_edge_count": 772
                 },
                 "nets": {
                     "vdd": {
                         "island_count": 1,
-                        "node_count": 476,
-                        "edge_count": 477,
+                        "node_count": 487,
+                        "edge_count": 488,
                         "edge_count_by_layer": {
                             "Poly2": 130,
                             "Metal1": 114,
-                            "Metal2": 3,
+                            "Metal2": 13,
                             "Contact": 222,
-                            "Via1": 8
+                            "Via1": 9
                         },
                         "solved": true,
                         "pad_current_a": 0.03438398,
-                        "droop_sum_mv": 5630933.9725715155,
+                        "droop_sum_mv": 5754576.727620606,
                         "abs_current_sum_a": 0.330658530592
                     },
                     "vss": {
                         "island_count": 1,
-                        "node_count": 743,
-                        "edge_count": 746,
+                        "node_count": 754,
+                        "edge_count": 757,
                         "edge_count_by_layer": {
                             "Poly2": 140,
                             "Metal1": 312,
-                            "Metal2": 4,
+                            "Metal2": 14,
                             "Contact": 280,
-                            "Via1": 10
+                            "Via1": 11
                         },
                         "solved": true,
                         "pad_current_a": -0.03438398,
-                        "droop_sum_mv": 2736688.274957945,
+                        "droop_sum_mv": 2763927.264313858,
                         "abs_current_sum_a": 0.318492876606
                     }
                 },
@@ -1274,6 +1539,11 @@
                 "worst_combined_mv": 14.428624861,
                 "worst_case_droop_mv": 10.801045307,
                 "sites": {
+                    "ADC_BLOCK": {
+                        "vdd": 6.530939624,
+                        "vss": 5.259532074,
+                        "combined_mv": 11.790471698000001
+                    },
                     "ADC_DECODE_BANK_N": {
                         "vdd": 7.789245052,
                         "vss": 6.577573795,
@@ -1298,40 +1568,40 @@
                 "em": {
                     "status": "pass_partial",
                     "fail_count": 0,
-                    "checked_edge_count": 451,
+                    "checked_edge_count": 473,
                     "unchecked_edge_count": 772
                 },
                 "nets": {
                     "vdd": {
                         "island_count": 1,
-                        "node_count": 476,
-                        "edge_count": 477,
+                        "node_count": 487,
+                        "edge_count": 488,
                         "edge_count_by_layer": {
                             "Poly2": 130,
                             "Metal1": 114,
-                            "Metal2": 3,
+                            "Metal2": 13,
                             "Contact": 222,
-                            "Via1": 8
+                            "Via1": 9
                         },
                         "solved": true,
                         "pad_current_a": 8.024009e-05,
-                        "droop_sum_mv": 3278.411551812,
+                        "droop_sum_mv": 3350.251887676,
                         "abs_current_sum_a": 0.000187473972
                     },
                     "vss": {
                         "island_count": 1,
-                        "node_count": 743,
-                        "edge_count": 746,
+                        "node_count": 754,
+                        "edge_count": 757,
                         "edge_count_by_layer": {
                             "Poly2": 140,
                             "Metal1": 312,
-                            "Metal2": 4,
+                            "Metal2": 14,
                             "Contact": 280,
-                            "Via1": 10
+                            "Via1": 11
                         },
                         "solved": true,
                         "pad_current_a": -8.024009e-05,
-                        "droop_sum_mv": 4482.555356023,
+                        "droop_sum_mv": 4540.410208837,
                         "abs_current_sum_a": 0.000722181442
                     }
                 },
@@ -1361,6 +1631,11 @@
                 "worst_combined_mv": 2.641111752,
                 "worst_case_droop_mv": 2.118697607,
                 "sites": {
+                    "ADC_BLOCK": {
+                        "vdd": 0.55320504,
+                        "vss": 0.768830131,
+                        "combined_mv": 1.322035171
+                    },
                     "ADC_DECODE_BANK_N": {
                         "vdd": 1.185732742,
                         "vss": 1.430997244,
@@ -1385,40 +1660,40 @@
                 "em": {
                     "status": "pass_partial",
                     "fail_count": 0,
-                    "checked_edge_count": 451,
+                    "checked_edge_count": 473,
                     "unchecked_edge_count": 772
                 },
                 "nets": {
                     "vdd": {
                         "island_count": 1,
-                        "node_count": 476,
-                        "edge_count": 477,
+                        "node_count": 487,
+                        "edge_count": 488,
                         "edge_count_by_layer": {
                             "Poly2": 130,
                             "Metal1": 114,
-                            "Metal2": 3,
+                            "Metal2": 13,
                             "Contact": 222,
-                            "Via1": 8
+                            "Via1": 9
                         },
                         "solved": true,
                         "pad_current_a": 4.0120045e-05,
-                        "droop_sum_mv": 357.098848537,
+                        "droop_sum_mv": 363.184103977,
                         "abs_current_sum_a": 9.4448231e-05
                     },
                     "vss": {
                         "island_count": 1,
-                        "node_count": 743,
-                        "edge_count": 746,
+                        "node_count": 754,
+                        "edge_count": 757,
                         "edge_count_by_layer": {
                             "Poly2": 140,
                             "Metal1": 312,
-                            "Metal2": 4,
+                            "Metal2": 14,
                             "Contact": 280,
-                            "Via1": 10
+                            "Via1": 11
                         },
                         "solved": true,
                         "pad_current_a": -4.0120045e-05,
-                        "droop_sum_mv": 860.822118,
+                        "droop_sum_mv": 869.279249441,
                         "abs_current_sum_a": 0.00036176979
                     }
                 },
@@ -1444,6 +1719,11 @@
                 "worst_combined_mv": 24.818837275,
                 "worst_case_droop_mv": 16.045578679,
                 "sites": {
+                    "ADC_BLOCK": {
+                        "vdd": 5.065033635,
+                        "vss": 5.32879184,
+                        "combined_mv": 10.393825475
+                    },
                     "ADC_DECODE_BANK_N": {
                         "vdd": 6.021931276,
                         "vss": 6.314556344,
@@ -1468,40 +1748,40 @@
                 "em": {
                     "status": "pass_partial",
                     "fail_count": 0,
-                    "checked_edge_count": 451,
+                    "checked_edge_count": 473,
                     "unchecked_edge_count": 772
                 },
                 "nets": {
                     "vdd": {
                         "island_count": 1,
-                        "node_count": 476,
-                        "edge_count": 477,
+                        "node_count": 487,
+                        "edge_count": 488,
                         "edge_count_by_layer": {
                             "Poly2": 130,
                             "Metal1": 114,
-                            "Metal2": 3,
+                            "Metal2": 13,
                             "Contact": 222,
-                            "Via1": 8
+                            "Via1": 9
                         },
                         "solved": true,
                         "pad_current_a": 4.0120045e-05,
-                        "droop_sum_mv": 2266.288401217,
+                        "droop_sum_mv": 2322.003771202,
                         "abs_current_sum_a": 0.00036998935
                     },
                     "vss": {
                         "island_count": 1,
-                        "node_count": 743,
-                        "edge_count": 746,
+                        "node_count": 754,
+                        "edge_count": 757,
                         "edge_count_by_layer": {
                             "Poly2": 140,
                             "Metal1": 312,
-                            "Metal2": 4,
+                            "Metal2": 14,
                             "Contact": 280,
-                            "Via1": 10
+                            "Via1": 11
                         },
                         "solved": true,
                         "pad_current_a": -4.0120045e-05,
-                        "droop_sum_mv": 2718.423957329,
+                        "droop_sum_mv": 2777.040667569,
                         "abs_current_sum_a": 0.000379372557
                     }
                 },

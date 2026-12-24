@@ -1,0 +1,14 @@
+{
+  "klt_version": "klt 0.10.0",
+  "klt_path": "/tmp/issue-1382-klt/bin/klt",
+  "klt_required_commands": [
+    "drc",
+    "extract",
+    "lvs"
+  ],
+  "klayout_package": "0.30.13",
+  "python": "3.12.3",
+  "platform": "Linux x86_64",
+  "repo_git_sha": "8379d190fabfc00b7d234ec0e05dcf4baf5109f4",
+  "repo_dirty": true
+}

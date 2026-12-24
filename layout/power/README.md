@@ -72,7 +72,7 @@ assumptions. They are kept in separate files on purpose.
 | Layer numbers, device carve-outs | `adc_block.power-spec.json` | identical to `layout/erc/adc_block.supply-spec.json`'s, derived there from the PDK's own `gf180mcu.lyp` |
 | Sheet resistance, via resistance | `adc_block.power-spec.json` (nominal) + `cases.json` `resistance_corners` (all three) | `gf180mcuD.tech` § *Layer resistance*, its own three `variants` blocks, citing foundry doc `180MCU_YI-141-EP059-01_10.pdf`; metals cross-checked against `gf180mcu_fd_sc_mcu9t5v0__{nom,max,min}.tlef`'s `RESISTANCE RPERSQ` |
 | EM current-density limits | `adc_block.power-spec.json` | `gf180mcu_fd_sc_mcu9t5v0__nom.tlef` `DCCURRENTDENSITY AVERAGE` (`UNITS CURRENT MILLIAMPS 1`) |
-| Where the supply is landed | `cases.json` `sites` + each case's `pad_site` | the eight `Metal1_Label` 34/10 texts in `adc_block.gds` itself — this block's entire declared supply interface |
+| Where the supply is landed | `cases.json` `sites` + each case's `pad_site` | the eight `Metal1_Label` 34/10 texts in `adc_block.gds` itself, and, since issue #1382, the `vdd`/`vss` labels on the two supply pads the block draws on its south boundary (36/10) — this block's entire declared supply interface |
 | What each sub-block draws | `cases.json` `current_models` | measured: `sim/adc-rail-current/`, 27-point PVT grid |
 | The budget it is graded against | `cases.json` `budget` | [DR-0034][dr0034] — **proposed**, not ratified |
 
@@ -390,6 +390,40 @@ one island, same per-layer edge histogram) — only geometry moved.
   at the reference landing: the poly term is ~10 % of the block-level
   droop — the Metal1 trunk and Contact now carry it, consistent with the
   in-bank attribution above).
+
+## Re-baseline at the edge pins (issue #1382)
+
+Record `records/20261224-034552-8379d190.md` re-runs every case on
+`adc_block.gds` sha256 `ce0a4a8d…` (pinned `klayout-tools==0.6.0`, klayout
+0.30.10). Issue #1382 drew two supply pads on the block's south boundary,
+each a Metal2 drop with one Via1 onto decode bank P's own `vdd`/`vss` trunk,
+and labelled them on 36/10. The solved networks grew (`vdd` 476 → 487
+nodes, `vss` 743 → 754; 13 and 14 Metal2 edges, was 3 and 4; 473
+EM-checked edges, was 451, unchecked unchanged at 772) and `cases.json`
+gained a fifth site, `ADC_BLOCK`, and two cases.
+
+**No existing figure moved.** With the supply landed at any of the four
+sub-block sites, the droop at every site is the figure in the tables above,
+to the printed digit: the new stubs carry no current unless the supply is
+landed on them. All thirteen pre-existing verdicts stand, including the
+three pessimistic-corner failures the fold left.
+
+**The pads are the second-best landing at the nominal corner and the only
+other one under budget at the pessimistic corner.** The two cases added,
+with the supply on the pads:
+
+| Supply landed at | R corner | Worst site | `vdd` + `vss` | Budget |
+|---|---|---|---:|---|
+| `ADC_BLOCK` (south-edge pads) | nominal | `COMPARATOR` | 14.468 mV | PASS (2.3×) |
+| `ADC_BLOCK` (south-edge pads) | pessimistic | `COMPARATOR` | 28.763 mV | PASS (1.1×) |
+
+At the nominal corner that sits between `COMPARATOR` (7.214 mV) and the
+three other sub-block sites (24.4–25.6 mV); at the pessimistic corner it
+is the only landing other than `COMPARATOR` under the budget, at 1.1×
+rather than over it. The margin is thin and [DR-0034][dr0034] remains
+**proposed**. The pads are where `layout/adc-top/README.md` ("The interface
+as drawn") tells an integrator to enter the supply; these two cases are
+the check that the entry offered is one that meets the budget.
 
 ## What `klt power` does not report (and what is done about it)
 

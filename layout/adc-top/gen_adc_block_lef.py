@@ -19,13 +19,15 @@ Nothing here writes the GDS: `adc_block.gds` is read, hashed before and
 after, and never opened for writing.
 
 Pin entries come from the labels `adc_block.gds` already carries on
-`Metal1.label` (34/10), most of them inside subcells, read here in the top
-cell's frame. `klt lef-abstract` does not read labels: it takes each pin's
-declared point and emits the bounding box of every drawn polygon containing
-it as that pin's `PORT`, and cuts those boxes out of `OBS`. A label is
-therefore offered as a pin entry only when the metal under it fills its
-bounding box, and withheld otherwise, with the reason printed by every run
-and recorded in `README.md`:
+`Metal1.label` (34/10), most of them inside subcells, and, since issue
+#1382, on `Metal2.label` (36/10) for the nine pins the block draws as pads
+on its boundary; both are read here in the top cell's frame, and a pin
+entry's declared layer is its label's. `klt lef-abstract` does not read
+labels: it takes each pin's declared point and emits the bounding box of
+every drawn polygon containing it as that pin's `PORT`, and cuts those
+boxes out of `OBS`. A label is therefore offered as a pin entry only when
+the metal under it fills its bounding box, and withheld otherwise, with the
+reason printed by every run and recorded in `README.md`:
 
 * `topp`, `topn`, `XCMP.pon`, `XCMP.pop` are ports of the flat LVS
   reference that an integrator must not wire at chip level
@@ -112,6 +114,10 @@ NOT_CHIP_LEVEL = {
 
 MIN_PORT_FILL = 0.5
 
+#: The GDS label purposes pin entries are read from: `Metal1.label`, and
+#: `Metal2.label` for the boundary pads issue #1382 draws.
+PIN_LABEL_LAYERS = (geo.L_METAL1_LABEL, geo.L_METAL2_LABEL)
+
 SKY_CLEARANCE_NM = 300
 
 VIA_CUT_MARGIN_NM = 20
@@ -127,12 +133,14 @@ class AbstractError(Exception):
 
 @dataclass(frozen=True)
 class Label:
-    """One text label, positioned in the top cell's frame (micrometres)."""
+    """One text label, positioned in the top cell's frame (micrometres), on
+    the GDS `(layer, datatype)` it is drawn on."""
 
     name: str
     x: float
     y: float
     cell: str
+    layer: tuple[int, int]
 
 
 @dataclass(frozen=True)
@@ -162,8 +170,10 @@ def read_bytes(path: str) -> bytes:
         return handle.read()
 
 
-def collect_labels(layout: kdb.Layout, top: kdb.Cell, layer: int) -> list[Label]:
-    """Every text on `layer` in `top`'s tree, in `top`'s own frame."""
+def collect_labels(
+    layout: kdb.Layout, top: kdb.Cell, layer: int, spec: tuple[int, int]
+) -> list[Label]:
+    """Every text on `spec` in `top`'s tree, in `top`'s own frame."""
     dbu = layout.dbu
     labels: list[Label] = []
     iterator = kdb.RecursiveShapeIterator(layout, top, layer)
@@ -181,10 +191,16 @@ def collect_labels(layout: kdb.Layout, top: kdb.Cell, layer: int) -> list[Label]
                 round(text.x * dbu, 3),
                 round(text.y * dbu, 3),
                 iterator.cell().name,
+                spec,
             )
         )
         iterator.next()
-    return sorted(labels, key=lambda label: (label.name, label.y, label.x))
+    return sorted(labels, key=lambda label: (label.name, label.layer, label.y, label.x))
+
+
+def lef_layers(layer_map: dict[str, list[tuple[int, int]]]) -> dict[tuple[int, int], str]:
+    """`{GDS (layer, datatype): LEF layer}` from the PDK layer map."""
+    return {pair: name for name, pairs in layer_map.items() for pair in pairs}
 
 
 def reference_ports(path: str) -> list[str]:
@@ -268,7 +284,7 @@ def build_entries(
     labelled = {label.name for label in labels}
     if labelled != set(ports):
         raise ToolingError(
-            "the labels on Metal1.label and the ports of the reference"
+            "the pin labels and the ports of the reference"
             f" disagree: only labelled {sorted(labelled - set(ports))},"
             f" only ports {sorted(set(ports) - labelled)}"
         )
@@ -276,16 +292,10 @@ def build_entries(
     if stale:
         raise ToolingError(f"NOT_CHIP_LEVEL names ports the reference lacks: {stale}")
 
-    lef_of_label = {
-        pair: name for name, pairs in layer_map.items() for pair in pairs
-    }.get(geo.L_METAL1_LABEL)
-    if lef_of_label is None:
-        raise ToolingError("the PDK layer map does not resolve the label layer")
-    search_layers = []
-    for layer, datatype in layer_map[lef_of_label]:
-        index = layout.find_layer(layer, datatype)
-        if index is not None:
-            search_layers.append(index)
+    lef_of = lef_layers(layer_map)
+    for spec in PIN_LABEL_LAYERS:
+        if spec not in lef_of:
+            raise ToolingError(f"the PDK layer map does not resolve label layer {spec}")
 
     entries: list[Entry] = []
     withheld: list[Withheld] = []
@@ -293,6 +303,11 @@ def build_entries(
         if label.name in NOT_CHIP_LEVEL:
             withheld.append(Withheld(label, "not_chip_level", NOT_CHIP_LEVEL[label.name]))
             continue
+        search_layers = []
+        for layer, datatype in layer_map[lef_of[label.layer]]:
+            index = layout.find_layer(layer, datatype)
+            if index is not None:
+                search_layers.append(index)
         metal = port_metal(layout, top, search_layers, label)
         if metal.is_empty():
             raise ToolingError(
@@ -338,7 +353,7 @@ def socket_document(layout: kdb.Layout, top: kdb.Cell, entries: list[Entry]) -> 
         "pins": [
             {
                 "name": entry.label.name,
-                "layer": list(geo.L_METAL1_LABEL),
+                "layer": list(entry.label.layer),
                 "x": entry.label.x,
                 "y": entry.label.y,
                 "direction": entry.direction,
@@ -440,7 +455,10 @@ def run_klt_json(klt: str, repo_root: str, args: list[str]) -> dict:
 
 
 def label_islands(
-    layout: kdb.Layout, flat: kdb.Cell, labels: list[Label]
+    layout: kdb.Layout,
+    flat: kdb.Cell,
+    labels: list[Label],
+    layer_map: dict[str, list[tuple[int, int]]],
 ) -> tuple[dict[str, set[int]], int]:
     """For each label name, the conductor islands its labels lie on, and the
     number of conductor islands in the block.
@@ -457,6 +475,8 @@ def label_islands(
 
     One island per name is what lets several labels share one LEF `PIN`: a
     router that connects one `PORT` of a PIN has then connected all of them.
+    Each label is probed on its own metal: a `Metal2` pad sits over the
+    guard ring's `Metal1`, and probing it there would find `vss`.
     """
 
     def drawn(layer: tuple[int, int]) -> kdb.Region:
@@ -522,10 +542,17 @@ def label_islands(
         extractor.connect(wires[lower], wires[upper])
     extractor.extract_netlist()
 
+    lef_of = lef_layers(layer_map)
     islands: dict[str, set[int]] = {}
     for label in labels:
+        wire = wires.get(lef_of[label.layer])
+        if wire is None:
+            raise ToolingError(
+                f"label {label.name!r} on {label.layer} is not on a conductor"
+                " this wire model carries"
+            )
         net = extractor.probe_net(
-            wires[metal1], kdb.Point(to_dbu(layout, label.x), to_dbu(layout, label.y))
+            wire, kdb.Point(to_dbu(layout, label.x), to_dbu(layout, label.y))
         )
         if net is None:
             raise ToolingError(f"label {label.name!r} at ({label.x}, {label.y}) is on no wire")
@@ -710,15 +737,18 @@ def verify_abstract(
     }
 
 
-def sky_per_port(report: dict, layout: kdb.Layout, top: kdb.Cell, upper: kdb.Region) -> list:
-    """`[(pin name, PORT rect, open-sky length in um)]` for every PORT."""
+def sky_per_port(
+    report: dict, layout: kdb.Layout, top: kdb.Cell, above: dict[str, kdb.Region]
+) -> list:
+    """`[(pin name, PORT rect, open-sky length in um)]` for every PORT, each
+    against the metals drawn above its own (`above[...]`)."""
     box = top.bbox()
     origin_um = (box.left * layout.dbu, box.bottom * layout.dbu)
     return [
         (
             pin["name"],
             rect,
-            open_sky_um(layout, rect, origin_um, upper, box),
+            open_sky_um(layout, rect, origin_um, above[pin["layer"]], box),
         )
         for pin in report["pins"]
         for rect in pin["rects_um"]
@@ -745,8 +775,13 @@ def print_summary(
         f" tech LEF of {cell_library}"
     )
     print(f"adc_block.gds sha256 {gds_hash}")
+    per_layer = {
+        spec: sum(1 for label in labels if label.layer == spec)
+        for spec in PIN_LABEL_LAYERS
+    }
     print(
-        f"labels {len(labels)}; {report['pin_count']} PORTs on"
+        f"labels {len(labels)} ({', '.join(f'{a}/{b}: {n}' for (a, b), n in per_layer.items())});"
+        f" {report['pin_count']} PORTs on"
         f" {len({pin['name'] for pin in report['pins']})} PINs; withheld {len(withheld)}"
     )
     for item in withheld:
@@ -777,6 +812,8 @@ def print_summary(
 def markdown_table(report: dict, figures: dict) -> str:
     """The pin table `README.md` carries: every `PIN` with its `PORT`
     rectangles in the LEF's frame and the outline edge each is nearest to.
+    A `PIN` with `PORT`s on more than one metal (`vcm`, `vdd`, `vss`: a bar
+    in a subcell and a pad on the boundary) marks each group with its metal.
     """
     lines = [
         "| PIN | DIRECTION | USE | `PORT` rects, LEF frame (µm) | nearest edge |",
@@ -787,27 +824,39 @@ def markdown_table(report: dict, figures: dict) -> str:
         by_name.setdefault(pin["name"], []).append(pin)
     for name in sorted(by_name):
         pins = by_name[name]
-        stacked = sorted({tuple(rect) for pin in pins for rect in pin["rects_um"]})
-        rects, edges = [], []
-        for x0, y0, x1, y1 in stacked:
-            inside = any(
-                other != (x0, y0, x1, y1)
-                and other[0] <= x0 and other[1] <= y0 and other[2] >= x1 and other[3] >= y1
-                for other in stacked
+        metals = sorted({pin["layer"] for pin in pins})
+        segments, edges = [], []
+        for metal in metals:
+            stacked = sorted(
+                {
+                    tuple(rect)
+                    for pin in pins
+                    if pin["layer"] == metal
+                    for rect in pin["rects_um"]
+                }
             )
-            if inside:
-                continue
-            rects.append(f"{x0:g}–{x1:g} × {y0:g}–{y1:g}")
-            distance = {
-                "W": x0,
-                "S": y0,
-                "E": figures["width_um"] - x1,
-                "N": figures["height_um"] - y1,
-            }
-            edges.append(min(distance, key=distance.get))
+            rects = []
+            for x0, y0, x1, y1 in stacked:
+                inside = any(
+                    other != (x0, y0, x1, y1)
+                    and other[0] <= x0 and other[1] <= y0
+                    and other[2] >= x1 and other[3] >= y1
+                    for other in stacked
+                )
+                if inside:
+                    continue
+                rects.append(f"{x0:g}–{x1:g} × {y0:g}–{y1:g}")
+                distance = {
+                    "W": x0,
+                    "S": y0,
+                    "E": figures["width_um"] - x1,
+                    "N": figures["height_um"] - y1,
+                }
+                edges.append(min(distance, key=distance.get))
+            segments.append(", ".join(rects) if len(metals) == 1 else f"{metal}: " + ", ".join(rects))
         lines.append(
             f"| `{name}` | {pins[0]['direction']} | {pins[0]['use']} |"
-            f" {', '.join(rects)} | {'/'.join(edges)} |"
+            f" {'; '.join(segments)} | {'/'.join(edges)} |"
         )
     return "\n".join(lines)
 
@@ -828,22 +877,38 @@ def run(*, check: bool, markdown: bool, klt_override: str | None) -> int:
     layout = kdb.Layout()
     layout.read(gds_path)
     top = layout.cell(TOP)
-    label_layer = layout.find_layer(*geo.L_METAL1_LABEL)
-    if top is None or label_layer is None:
-        raise ToolingError(f"{GDS_NAME} has no cell {TOP} with {geo.L_METAL1_LABEL} text")
-    labels = collect_labels(layout, top, label_layer)
+    if top is None:
+        raise ToolingError(f"{GDS_NAME} has no cell {TOP}")
+    labels: list[Label] = []
+    for spec in PIN_LABEL_LAYERS:
+        label_layer = layout.find_layer(*spec)
+        if label_layer is not None:
+            labels += collect_labels(layout, top, label_layer, spec)
+    if not labels:
+        raise ToolingError(f"{GDS_NAME} carries no pin label text")
     ports = reference_ports(os.path.join(HERE, REF_NAME))
     entries, withheld = build_entries(layout, top, labels, ports, layer_map)
     socket = socket_document(layout, top, entries)
 
     box = top.bbox()
     flat = top.flatten(-1)
-    islands, net_count = label_islands(layout, flat, labels)
+    islands, net_count = label_islands(layout, flat, labels, layer_map)
     check_islands(islands, {entry.label.name for entry in entries})
-    upper = kdb.Region()
-    for layer in (geo.L_METAL2, geo.L_METAL3, geo.L_METAL4, geo.L_METAL5):
-        upper += kdb.Region(flat.begin_shapes_rec(layout.find_layer(*layer)))
-    upper = upper.merged()
+    drawn = {
+        geo.LAYER_NAMES[layer]: kdb.Region(
+            flat.begin_shapes_rec(layout.find_layer(*layer))
+        ).merged()
+        for layer in (geo.L_METAL2, geo.L_METAL3, geo.L_METAL4, geo.L_METAL5)
+    }
+    stack = [geo.LAYER_NAMES[layer] for layer in (
+        geo.L_METAL1, geo.L_METAL2, geo.L_METAL3, geo.L_METAL4, geo.L_METAL5,
+    )]
+    above = {}
+    for index, name in enumerate(stack[:-1]):
+        region = kdb.Region()
+        for higher in stack[index + 1:]:
+            region += drawn[higher]
+        above[name] = region.merged()
 
     with tempfile.TemporaryDirectory() as scratch:
         scratch_socket = os.path.join(scratch, SOCKET_NAME)
@@ -897,7 +962,7 @@ def run(*, check: bool, markdown: bool, klt_override: str | None) -> int:
         if socket_check["status"] != "pass" or failed:
             raise AbstractError(f"klt socket-check failed: {failed or socket_check}")
 
-        sky = sky_per_port(report, layout, top, upper)
+        sky = sky_per_port(report, layout, top, above)
         print_summary(
             identity, pdk, cell_library, labels, withheld, islands, net_count, report,
             figures, sky, gds_hash,

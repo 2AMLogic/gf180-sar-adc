@@ -9,39 +9,6 @@
   },
   "pins": [
     {
-      "name": "cmpclk",
-      "layer": [
-        34,
-        10
-      ],
-      "x": 514.655,
-      "y": 41.85,
-      "direction": "INPUT",
-      "use": "CLOCK"
-    },
-    {
-      "name": "dout",
-      "layer": [
-        34,
-        10
-      ],
-      "x": 561.407,
-      "y": 40.61,
-      "direction": "OUTPUT",
-      "use": "SIGNAL"
-    },
-    {
-      "name": "doutb",
-      "layer": [
-        34,
-        10
-      ],
-      "x": 562.882,
-      "y": 39.99,
-      "direction": "OUTPUT",
-      "use": "SIGNAL"
-    },
-    {
       "name": "hi_128_n",
       "layer": [
         34,
@@ -449,28 +416,6 @@
       "use": "SIGNAL"
     },
     {
-      "name": "pinn",
-      "layer": [
-        34,
-        10
-      ],
-      "x": 259.83,
-      "y": 16.89,
-      "direction": "INPUT",
-      "use": "ANALOG"
-    },
-    {
-      "name": "pinp",
-      "layer": [
-        34,
-        10
-      ],
-      "x": 259.83,
-      "y": -8.07,
-      "direction": "INPUT",
-      "use": "ANALOG"
-    },
-    {
       "name": "rel_128_n",
       "layer": [
         34,
@@ -707,28 +652,6 @@
         34,
         10
       ],
-      "x": 273.39,
-      "y": -8.69,
-      "direction": "INPUT",
-      "use": "ANALOG"
-    },
-    {
-      "name": "vcm",
-      "layer": [
-        34,
-        10
-      ],
-      "x": 273.39,
-      "y": 16.27,
-      "direction": "INPUT",
-      "use": "ANALOG"
-    },
-    {
-      "name": "vcm",
-      "layer": [
-        34,
-        10
-      ],
       "x": 460.165,
       "y": 45.57,
       "direction": "INPUT",
@@ -777,28 +700,6 @@
       "y": 44.95,
       "direction": "INOUT",
       "use": "POWER"
-    },
-    {
-      "name": "vref",
-      "layer": [
-        34,
-        10
-      ],
-      "x": 274.83,
-      "y": -9.31,
-      "direction": "INPUT",
-      "use": "ANALOG"
-    },
-    {
-      "name": "vref",
-      "layer": [
-        34,
-        10
-      ],
-      "x": 274.83,
-      "y": 15.65,
-      "direction": "INPUT",
-      "use": "ANALOG"
     },
     {
       "name": "vss",
@@ -852,6 +753,105 @@
       ],
       "x": 560.692,
       "y": 118.32,
+      "direction": "INOUT",
+      "use": "GROUND"
+    },
+    {
+      "name": "cmpclk",
+      "layer": [
+        36,
+        10
+      ],
+      "x": 512.44,
+      "y": -13.22,
+      "direction": "INPUT",
+      "use": "CLOCK"
+    },
+    {
+      "name": "dout",
+      "layer": [
+        36,
+        10
+      ],
+      "x": 567.3,
+      "y": -13.22,
+      "direction": "OUTPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "doutb",
+      "layer": [
+        36,
+        10
+      ],
+      "x": 573.3,
+      "y": -13.22,
+      "direction": "OUTPUT",
+      "use": "SIGNAL"
+    },
+    {
+      "name": "pinn",
+      "layer": [
+        36,
+        10
+      ],
+      "x": -8.46,
+      "y": 20.96,
+      "direction": "INPUT",
+      "use": "ANALOG"
+    },
+    {
+      "name": "pinp",
+      "layer": [
+        36,
+        10
+      ],
+      "x": -8.46,
+      "y": -4.0,
+      "direction": "INPUT",
+      "use": "ANALOG"
+    },
+    {
+      "name": "vcm",
+      "layer": [
+        36,
+        10
+      ],
+      "x": -8.46,
+      "y": -6.0,
+      "direction": "INPUT",
+      "use": "ANALOG"
+    },
+    {
+      "name": "vdd",
+      "layer": [
+        36,
+        10
+      ],
+      "x": 518.44,
+      "y": -13.22,
+      "direction": "INOUT",
+      "use": "POWER"
+    },
+    {
+      "name": "vref",
+      "layer": [
+        36,
+        10
+      ],
+      "x": -8.46,
+      "y": -8.0,
+      "direction": "INPUT",
+      "use": "ANALOG"
+    },
+    {
+      "name": "vss",
+      "layer": [
+        36,
+        10
+      ],
+      "x": 524.44,
+      "y": -13.22,
       "direction": "INOUT",
       "use": "GROUND"
     }
