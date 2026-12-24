@@ -114,7 +114,7 @@
             "name": "adc_top",
             "generator": "../../adc-top/gen_adc_top.py",
             "gds": "../../adc-top/adc_top.gds",
-            "sha256": "30a230b941ecffae58e436f31b1bf790cc542acb261c64a9a45d665238d6dea6",
+            "sha256": "10b537c1a41314464fbe72d598c136d0e625a971727085936d9da6edd7fb2910",
             "role": "BLOCK: everything design/adc-top/adc_top.spice defines -- two CDAC array sides (1024 common-centroid unit caps + dummy rings), their decode banks, the two per-side top-plate V_cm switches (DR-0014), guard rings and the reserved SAR-logic region -- expected DRC-clean, but see layout/README.md and layout/adc-top/README.md: the deck covers only Comp/Poly2/Contact/Metal1/Nwell, so a clean report says NOTHING about the MiM capacitor stack",
             "expect_status": "clean",
             "expect": {}
@@ -123,7 +123,7 @@
             "name": "adc_block",
             "generator": "../../adc-top/gen_adc_top.py",
             "gds": "../../adc-top/adc_block.gds",
-            "sha256": "b70635c8b3a7ced119222048716f297c289857d8435559f9bee5148d5c5fbf79",
+            "sha256": "ce0a4a8d9cc71a601097ca1d9adc9c1bd5f187c94176156ad71c2193e8fe3388",
             "role": "BLOCK: the assembled block -- adc_top plus the comparator, strapped to the top plates and the analog rails -- expected DRC-clean, but see layout/README.md and layout/adc-top/README.md: the deck covers only Comp/Poly2/Contact/Metal1/Nwell, so a clean report says NOTHING about the MiM capacitor stack -- RE-BASELINED at issue #890 (the rebuild of issue #838's fix on current main) for the same resistor-column-gap reason as the `comparator` entry above (400 -> 550 nm, SB.2's 420 nm SAB-to-SAB minimum under the 0.8.0 deck); against the PINNED deck this block still reports exactly `clean`/`{}` -- RE-BASELINED at the issue #652 pin bump (`0.6.0` -> `0.10.0`), which is the event the sentence above was waiting for: the pinned deck now carries the `SB` section, so this cell reports exactly `poly2.enclosing.sab.1` x 28 (DRM SB.10, minimum Poly2 extension beyond related SAB, 220 nm; `draw_poly_resistor` draws SAB coincident with the body) and NOTHING else -- `sab.space.1` stays clear on the 550 nm column gap that issue #890 drew. These 28 markers are a KNOWN, OPEN finding, not a clean claim: issue #838 owns the operator-ruled 220 nm Poly2 halo and was blocked on exactly this release. Pinning the count here records the finding and its size so that the halo's landing shows up as a reviewed re-baseline rather than a silent one. The count is stable: 28 on every release 0.8.0 through 0.10.0, adjudicated in layout/drc/records/20261115-215548-7760b9f1.md",
             "expect_status": "violations",
             "expect": {

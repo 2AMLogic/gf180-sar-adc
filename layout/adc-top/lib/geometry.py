@@ -177,6 +177,7 @@ L_NPLUS = (32, 0)  # n+ implant -- NMOS S/D, Nwell taps (`klt erc` ties[].tap_re
 # Anything drawn on them is real connectivity, not decoration.
 L_VIA1 = (35, 0)
 L_METAL2 = (36, 0)
+L_METAL2_LABEL = (36, 10)  # text/label purpose -- EXTRACTION_DECK.metal_labels
 L_VIA2 = (38, 0)
 L_METAL3 = (42, 0)
 L_VIA3 = (40, 0)
@@ -225,6 +226,7 @@ LAYER_NAMES = {
     L_NPLUS: "Nplus",
     L_VIA1: "Via1",
     L_METAL2: "Metal2",
+    L_METAL2_LABEL: "Metal2.label",
     L_VIA2: "Via2",
     L_METAL3: "Metal3",
     L_VIA3: "Via3",
@@ -1340,19 +1342,19 @@ class Channel:
                 spans[net] = (lo, hi)
         return spans
 
-    def extend_drawn(self, net: str, x: int) -> kdb.Box:
-        """Grow an already-drawn trunk out to `x` in Metal1, for a top-level
-        strap corridor.
+    def extend_span(self, net: str, x: int) -> kdb.Box:
+        """The trunk `extend_drawn(net, x)` would leave behind, computed and
+        checked but NOT drawn -- the same track-mate assertion included.
 
-        **Asserts no other net shares the track over the new span.** Tracks
-        here are left-edge packed, so one track usually carries several
-        nets; growing a trunk along its own track without checking is a
-        direct short to whichever net sits next along it. That is not
-        hypothetical -- it produced `cmpclk,ibias,topn` in the extracted
-        block netlist the first time this strap was drawn.
+        For a caller that has to carry the extension somewhere other than
+        this cell: `gen_adc_top._route_edge_pins` continues a bank trunk out
+        to a block-edge pin with a top-level Metal1 bar, so the bank cell --
+        and with it the committed `area.json` entry measured from its bbox --
+        does not move. Deferring to the same arithmetic keeps the two paths
+        from disagreeing about where the grown trunk ends.
         """
         if not self._finished:
-            raise RuntimeError("Channel.extend_drawn() before finish()")
+            raise RuntimeError("Channel.extend_span() before finish()")
         box = self._boxes[net]
         track = self._tracks[net]
         # Pad past `x` so a stitch corridor centred on `x` lands fully inside
@@ -1369,7 +1371,20 @@ class Channel:
                     f"cannot extend trunk {net!r} to x={x}: net {other!r} "
                     f"shares its track at {ob.left}..{ob.right}"
                 )
-        grown = kdb.Box(lo, box.bottom, hi, box.top)
+        return kdb.Box(lo, box.bottom, hi, box.top)
+
+    def extend_drawn(self, net: str, x: int) -> kdb.Box:
+        """Grow an already-drawn trunk out to `x` in Metal1, for a top-level
+        strap corridor.
+
+        **Asserts no other net shares the track over the new span.** Tracks
+        here are left-edge packed, so one track usually carries several
+        nets; growing a trunk along its own track without checking is a
+        direct short to whichever net sits next along it. That is not
+        hypothetical -- it produced `cmpclk,ibias,topn` in the extracted
+        block netlist the first time this strap was drawn.
+        """
+        grown = self.extend_span(net, x)
         self.cell.shapes(self.layers[L_METAL1]).insert(grown)
         self._boxes[net] = grown
         return grown
@@ -2092,6 +2107,151 @@ def label_metal5(
     the MiM top plate's terminal is reached on Metal5, so that is where its
     pin name has to be drawn."""
     cell.shapes(layers[L_METAL5_LABEL]).insert(kdb.Text(name, kdb.Trans(box.center())))
+
+
+# --------------------------------------------------------------------------- #
+# block-edge pins (issue #1382)
+# --------------------------------------------------------------------------- #
+
+#: Width of the Metal2 strap that carries a block-edge pin in from the trunk
+#: it lands on: the same via-landing width the CDAC plate routes use
+#: (`VIA_SIDE + 2 * VIA_METAL_MARGIN`), so every strap encloses its Via1 by
+#: 140 nm a side against `metal2.enclosing.via1.1`'s 10 and clears
+#: `metal2.width.1` (280) by 260.
+PIN_STRAP_W = VIA_SIDE + 2 * VIA_METAL_MARGIN
+assert (PIN_STRAP_W - VIA_SIDE) // 2 >= _METAL2_VIA1_ENCLOSURE_MIN, (
+    "edge-pin strap too narrow to enclose its Via1 (metal2.enclosing.via1.1)"
+)
+assert PIN_STRAP_W >= _METAL2_WIDTH_MIN, "edge-pin strap violates metal2.width.1"
+
+#: Clearance an edge-pin strap keeps from every other net's Metal2:
+#: `metal2.space.1` plus the 100 nm of headroom `stitch_metal2` demands of
+#: its own corridors.
+PIN_METAL2_CLEARANCE = _METAL2_SPACE_MIN + 100
+
+#: How far short of the pad's centre a strap entering the pad stops. The
+#: pad's centre carries the label, and `klt lef-abstract` makes a pin's
+#: `PORT` the bounding box of every drawn polygon containing the declared
+#: point: with the strap running through the centre that box would be the
+#: whole drop, advertising metal that is not there (issue #1381's
+#: `port_box_unfaithful`). Stopping here leaves the pad itself as the
+#: `PORT`, overlapping the strap by the same 500 nm on the way in.
+PAD_STRAP_STOP = 500
+
+
+def draw_via1(
+    cell: kdb.Cell, layers: dict[tuple[int, int], int], x: int, y: int
+) -> kdb.Box:
+    """One square Via1 of the block's standard `VIA_SIDE`, centred at
+    `(x, y)`."""
+    half = VIA_SIDE // 2
+    box = kdb.Box(x - half, y - half, x + half, y + half)
+    cell.shapes(layers[L_VIA1]).insert(box)
+    return box
+
+
+def draw_edge_pin(
+    cell: kdb.Cell,
+    layers: dict[tuple[int, int], int],
+    name: str,
+    pad: kdb.Box,
+    trunk: kdb.Box,
+    via_x: int,
+) -> list[kdb.Box]:
+    """A block-edge pin: a Metal2 pad named by a Metal2 label, carried in to
+    ONE Via1 on `trunk` by a Metal2 strap.
+
+    The strap is an "L" with its corner at `(via_x, pad`'s centre line)`: a
+    vertical leg from the Via1 on `trunk`'s own track up or down to that
+    line, and a horizontal leg along it into the pad. For a pad centred on
+    the Via1's own column the horizontal leg has no length and only the
+    vertical leg is drawn. Every leg is `PIN_STRAP_W` wide, so the Via1 is
+    enclosed by 140 nm on every side. The leg that enters the pad stops
+    short of the pad's centre (`PAD_STRAP_STOP` at the leg's end, or at its
+    centre line for a straight drop), which leaves the centre -- where the
+    label goes -- on the pad alone.
+
+    Metal2 over the guard ring is what makes a pad on the block BOUNDARY
+    possible at all: the ring is the outermost drawn geometry on every edge
+    and its Metal1 annulus is `vss`, and a Metal2 pad sits over it without
+    connecting to it (no Via1 there), the same property every other top-level
+    Metal2 strap in this block relies on.
+
+    Asserts the cut lands inside `trunk` -- a Via1 on empty substrate is
+    silent (DRC-clean, and simply leaves the pad unconnected), the failure
+    `stitch`'s own docstring records from this block's first assembled run.
+
+    Returns the boxes drawn (pad first), for the caller's clearance check
+    and pin manifest.
+    """
+    half = PIN_STRAP_W // 2
+    via_y = trunk.center().y
+    via = draw_via1(cell, layers, via_x, via_y)
+    if not trunk.contains(via.p1) or not trunk.contains(via.p2):
+        raise RuntimeError(
+            f"edge pin {name!r}: Via1 at {via} is not inside its trunk "
+            f"{trunk} -- the pad would connect to nothing"
+        )
+    pad_c = pad.center()
+    cell.shapes(layers[L_METAL2]).insert(pad)
+    if via_x == pad_c.x:
+        corner_y = pad_c.y + (PAD_STRAP_STOP if via_y > pad_c.y else -PAD_STRAP_STOP)
+    else:
+        corner_y = pad_c.y
+    vertical = kdb.Box(
+        via_x - half, min(via_y, corner_y) - half,
+        via_x + half, max(via_y, corner_y) + half,
+    )
+    cell.shapes(layers[L_METAL2]).insert(vertical)
+    drawn = [pad, vertical]
+    if via_x != pad_c.x:
+        toward_via = PAD_STRAP_STOP if via_x > pad_c.x else -PAD_STRAP_STOP
+        horizontal = kdb.Box(
+            pad_c.x + toward_via, pad_c.y - half, via_x, pad_c.y + half
+        )
+        cell.shapes(layers[L_METAL2]).insert(horizontal)
+        drawn.append(horizontal)
+    cell.shapes(layers[L_METAL2_LABEL]).insert(kdb.Text(name, kdb.Trans(pad_c)))
+    return drawn
+
+
+def assert_metal2_clear(
+    before: kdb.Region, groups: list[tuple[str, list[kdb.Box]]]
+) -> None:
+    """Fail if two Metal2 boxes of DIFFERENT nets come within
+    `PIN_METAL2_CLEARANCE` of each other, or if any of them comes within it
+    of `before` -- every Metal2 shape that was already drawn.
+
+    The edge-pin straps are laid out by hand (an L per pin, at chosen
+    columns), outside any `Channel`, so nothing downstream would notice two
+    differently-named nets' straps landing on top of each other -- and a
+    Metal2-over-Metal2 touch is a merged net that `klt lvs` reports, not a
+    DRC violation. This is the same "searched or asserted, never assumed"
+    discipline `_pick_column` and `geo.assert_no_bar_shorts` apply to the
+    Metal1 routes, one metal level up. Same-net shapes may overlap freely
+    (the legs of one pin's L do); different nets must keep the clearance.
+    """
+    for index, (net, boxes) in enumerate(groups):
+        grown = kdb.Region()
+        for box in boxes:
+            grown.insert(box.enlarged(PIN_METAL2_CLEARANCE, PIN_METAL2_CLEARANCE))
+        hit = before & grown
+        if not hit.is_empty():
+            raise RuntimeError(
+                f"edge pin {net!r} comes within {PIN_METAL2_CLEARANCE} nm of "
+                f"Metal2 already drawn at {hit.bbox()} -- move its strap"
+            )
+        for other_net, other_boxes in groups[index + 1:]:
+            other = kdb.Region()
+            for box in other_boxes:
+                other.insert(box)
+            hit = other & grown
+            if not hit.is_empty():
+                raise RuntimeError(
+                    f"edge pin straps for {net!r} and {other_net!r} come "
+                    f"within {PIN_METAL2_CLEARANCE} nm of each other at "
+                    f"{hit.bbox()} -- they would merge"
+                )
 
 
 def area_um2(box: kdb.Box) -> float:

@@ -224,21 +224,21 @@ M$71 vref hi_1_p \$14 vss nfet L=0.28U W=10U AS=11P AD=11P PS=22.2U PD=22.2U
 * device instance $72 r0 *1 488.56,5 nfet
 M$72 vss lo_1_p \$14 vss nfet L=0.28U W=10U AS=11P AD=11P PS=22.2U PD=22.2U
 * device instance $73 r0 *1 1.275,26.96 nfet
-M$73 \$79 sel_in vss vss nfet L=0.35U W=4U AS=4.4P AD=4.4P PS=10.2U PD=10.2U
+M$73 \$80 sel_in vss vss nfet L=0.35U W=4U AS=4.4P AD=4.4P PS=10.2U PD=10.2U
 * device instance $74 r0 *1 4.225,26.96 nfet
-M$74 \$81 rel_256_n vss vss nfet L=0.35U W=4U AS=4.4P AD=4.4P PS=10.2U PD=10.2U
+M$74 \$82 rel_256_n vss vss nfet L=0.35U W=4U AS=4.4P AD=4.4P PS=10.2U PD=10.2U
 * device instance $75 r0 *1 7.175,26.96 nfet
-M$75 \$83 hi_256_n vss vss nfet L=0.35U W=4U AS=4.4P AD=4.4P PS=10.2U PD=10.2U
+M$75 \$84 hi_256_n vss vss nfet L=0.35U W=4U AS=4.4P AD=4.4P PS=10.2U PD=10.2U
 * device instance $76 r0 *1 10.125,26.96 nfet
-M$76 \$85 lo_256_n vss vss nfet L=0.35U W=4U AS=4.4P AD=4.4P PS=10.2U PD=10.2U
+M$76 \$86 lo_256_n vss vss nfet L=0.35U W=4U AS=4.4P AD=4.4P PS=10.2U PD=10.2U
 * device instance $77 r0 *1 13.04,29.96 nfet
-M$77 pinn sel_in \$86 vss nfet L=0.28U W=10U AS=11P AD=11P PS=22.2U PD=22.2U
+M$77 pinn sel_in \$87 vss nfet L=0.28U W=10U AS=11P AD=11P PS=22.2U PD=22.2U
 * device instance $78 r0 *1 15.92,29.96 nfet
-M$78 vcm rel_256_n \$86 vss nfet L=0.28U W=10U AS=11P AD=11P PS=22.2U PD=22.2U
+M$78 vcm rel_256_n \$87 vss nfet L=0.28U W=10U AS=11P AD=11P PS=22.2U PD=22.2U
 * device instance $79 r0 *1 18.8,29.96 nfet
-M$79 vref hi_256_n \$86 vss nfet L=0.28U W=10U AS=11P AD=11P PS=22.2U PD=22.2U
+M$79 vref hi_256_n \$87 vss nfet L=0.28U W=10U AS=11P AD=11P PS=22.2U PD=22.2U
 * device instance $80 r0 *1 21.68,29.96 nfet
-M$80 vss lo_256_n \$86 vss nfet L=0.28U W=10U AS=11P AD=11P PS=22.2U PD=22.2U
+M$80 vss lo_256_n \$87 vss nfet L=0.28U W=10U AS=11P AD=11P PS=22.2U PD=22.2U
 * device instance $81 r0 *1 59.635,26.96 nfet
 M$81 \$88 sel_in vss vss nfet L=0.35U W=4U AS=4.4P AD=4.4P PS=10.2U PD=10.2U
 * device instance $82 r0 *1 62.585,26.96 nfet
@@ -625,29 +625,29 @@ M$270 vss \$59 \$14 vdd pfet L=0.28U W=10U AS=11P AD=11P PS=22.2U PD=12.2U
 * device instance $271 r0 *1 522.7,5 pfet
 M$271 \$14 \$59 vss vdd pfet L=0.28U W=10U AS=11P AD=11P PS=12.2U PD=22.2U
 * device instance $272 r0 *1 25.495,28.96 pfet
-M$272 \$79 sel_in vdd vdd pfet L=0.35U W=8U AS=8.8P AD=8.8P PS=18.2U PD=18.2U
+M$272 \$80 sel_in vdd vdd pfet L=0.35U W=8U AS=8.8P AD=8.8P PS=18.2U PD=18.2U
 * device instance $273 r0 *1 28.445,28.96 pfet
-M$273 \$81 rel_256_n vdd vdd pfet L=0.35U W=8U AS=8.8P AD=8.8P PS=18.2U PD=18.2U
+M$273 \$82 rel_256_n vdd vdd pfet L=0.35U W=8U AS=8.8P AD=8.8P PS=18.2U PD=18.2U
 * device instance $274 r0 *1 31.395,28.96 pfet
-M$274 \$83 hi_256_n vdd vdd pfet L=0.35U W=8U AS=8.8P AD=8.8P PS=18.2U PD=18.2U
+M$274 \$84 hi_256_n vdd vdd pfet L=0.35U W=8U AS=8.8P AD=8.8P PS=18.2U PD=18.2U
 * device instance $275 r0 *1 34.345,28.96 pfet
-M$275 \$85 lo_256_n vdd vdd pfet L=0.35U W=8U AS=8.8P AD=8.8P PS=18.2U PD=18.2U
+M$275 \$86 lo_256_n vdd vdd pfet L=0.35U W=8U AS=8.8P AD=8.8P PS=18.2U PD=18.2U
 * device instance $276 r0 *1 37.26,29.96 pfet
-M$276 pinn \$79 \$86 vdd pfet L=0.28U W=10U AS=11P AD=11P PS=22.2U PD=12.2U
+M$276 pinn \$80 \$87 vdd pfet L=0.28U W=10U AS=11P AD=11P PS=22.2U PD=12.2U
 * device instance $277 r0 *1 39.74,29.96 pfet
-M$277 \$86 \$79 pinn vdd pfet L=0.28U W=10U AS=11P AD=11P PS=12.2U PD=22.2U
+M$277 \$87 \$80 pinn vdd pfet L=0.28U W=10U AS=11P AD=11P PS=12.2U PD=22.2U
 * device instance $278 r0 *1 42.62,29.96 pfet
-M$278 vcm \$81 \$86 vdd pfet L=0.28U W=10U AS=11P AD=11P PS=22.2U PD=12.2U
+M$278 vcm \$82 \$87 vdd pfet L=0.28U W=10U AS=11P AD=11P PS=22.2U PD=12.2U
 * device instance $279 r0 *1 45.1,29.96 pfet
-M$279 \$86 \$81 vcm vdd pfet L=0.28U W=10U AS=11P AD=11P PS=12.2U PD=22.2U
+M$279 \$87 \$82 vcm vdd pfet L=0.28U W=10U AS=11P AD=11P PS=12.2U PD=22.2U
 * device instance $280 r0 *1 47.98,29.96 pfet
-M$280 vref \$83 \$86 vdd pfet L=0.28U W=10U AS=11P AD=11P PS=22.2U PD=12.2U
+M$280 vref \$84 \$87 vdd pfet L=0.28U W=10U AS=11P AD=11P PS=22.2U PD=12.2U
 * device instance $281 r0 *1 50.46,29.96 pfet
-M$281 \$86 \$83 vref vdd pfet L=0.28U W=10U AS=11P AD=11P PS=12.2U PD=22.2U
+M$281 \$87 \$84 vref vdd pfet L=0.28U W=10U AS=11P AD=11P PS=12.2U PD=22.2U
 * device instance $282 r0 *1 53.34,29.96 pfet
-M$282 vss \$85 \$86 vdd pfet L=0.28U W=10U AS=11P AD=11P PS=22.2U PD=12.2U
+M$282 vss \$86 \$87 vdd pfet L=0.28U W=10U AS=11P AD=11P PS=22.2U PD=12.2U
 * device instance $283 r0 *1 55.82,29.96 pfet
-M$283 \$86 \$85 vss vdd pfet L=0.28U W=10U AS=11P AD=11P PS=12.2U PD=22.2U
+M$283 \$87 \$86 vss vdd pfet L=0.28U W=10U AS=11P AD=11P PS=12.2U PD=22.2U
 * device instance $284 r0 *1 83.855,28.96 pfet
 M$284 \$88 sel_in vdd vdd pfet L=0.35U W=8U AS=8.8P AD=8.8P PS=18.2U PD=18.2U
 * device instance $285 r0 *1 86.805,28.96 pfet
@@ -937,67 +937,67 @@ C$426 \$6 topp 3.56528e-14
 * device instance $427 r0 *1 201,52.52 cap_mim_2f0_m4m5_noshield
 C$427 \$9 topp 3.56528e-14
 * device instance $428 r0 *1 224,52.52 cap_mim_2f0_m4m5_noshield
-C$428 \$86 topn 3.56528e-14
+C$428 \$87 topn 3.56528e-14
 * device instance $429 r0 *1 230.4,52.52 cap_mim_2f0_m4m5_noshield
 C$429 \$143 topn 3.56528e-14
 * device instance $430 r0 *1 236.8,52.52 cap_mim_2f0_m4m5_noshield
-C$430 \$86 topn 3.56528e-14
+C$430 \$87 topn 3.56528e-14
 * device instance $431 r0 *1 243.2,52.52 cap_mim_2f0_m4m5_noshield
 C$431 \$135 topn 3.56528e-14
 * device instance $432 r0 *1 249.6,52.52 cap_mim_2f0_m4m5_noshield
-C$432 \$86 topn 3.56528e-14
+C$432 \$87 topn 3.56528e-14
 * device instance $433 r0 *1 256,52.52 cap_mim_2f0_m4m5_noshield
 C$433 \$127 topn 3.56528e-14
 * device instance $434 r0 *1 262.4,52.52 cap_mim_2f0_m4m5_noshield
-C$434 \$86 topn 3.56528e-14
+C$434 \$87 topn 3.56528e-14
 * device instance $435 r0 *1 268.8,52.52 cap_mim_2f0_m4m5_noshield
 C$435 \$127 topn 3.56528e-14
 * device instance $436 r0 *1 275.2,52.52 cap_mim_2f0_m4m5_noshield
-C$436 \$86 topn 3.56528e-14
+C$436 \$87 topn 3.56528e-14
 * device instance $437 r0 *1 281.6,52.52 cap_mim_2f0_m4m5_noshield
 C$437 \$119 topn 3.56528e-14
 * device instance $438 r0 *1 288,52.52 cap_mim_2f0_m4m5_noshield
-C$438 \$86 topn 3.56528e-14
+C$438 \$87 topn 3.56528e-14
 * device instance $439 r0 *1 294.4,52.52 cap_mim_2f0_m4m5_noshield
 C$439 \$119 topn 3.56528e-14
 * device instance $440 r0 *1 300.8,52.52 cap_mim_2f0_m4m5_noshield
-C$440 \$86 topn 3.56528e-14
+C$440 \$87 topn 3.56528e-14
 * device instance $441 r0 *1 307.2,52.52 cap_mim_2f0_m4m5_noshield
 C$441 \$119 topn 3.56528e-14
 * device instance $442 r0 *1 313.6,52.52 cap_mim_2f0_m4m5_noshield
-C$442 \$86 topn 3.56528e-14
+C$442 \$87 topn 3.56528e-14
 * device instance $443 r0 *1 320,52.52 cap_mim_2f0_m4m5_noshield
 C$443 \$119 topn 3.56528e-14
 * device instance $444 r0 *1 326.4,52.52 cap_mim_2f0_m4m5_noshield
-C$444 \$86 topn 3.56528e-14
+C$444 \$87 topn 3.56528e-14
 * device instance $445 r0 *1 332.8,52.52 cap_mim_2f0_m4m5_noshield
 C$445 \$111 topn 3.56528e-14
 * device instance $446 r0 *1 339.2,52.52 cap_mim_2f0_m4m5_noshield
-C$446 \$86 topn 3.56528e-14
+C$446 \$87 topn 3.56528e-14
 * device instance $447 r0 *1 345.6,52.52 cap_mim_2f0_m4m5_noshield
 C$447 \$111 topn 3.56528e-14
 * device instance $448 r0 *1 352,52.52 cap_mim_2f0_m4m5_noshield
-C$448 \$86 topn 3.56528e-14
+C$448 \$87 topn 3.56528e-14
 * device instance $449 r0 *1 358.4,52.52 cap_mim_2f0_m4m5_noshield
 C$449 \$111 topn 3.56528e-14
 * device instance $450 r0 *1 364.8,52.52 cap_mim_2f0_m4m5_noshield
-C$450 \$86 topn 3.56528e-14
+C$450 \$87 topn 3.56528e-14
 * device instance $451 r0 *1 371.2,52.52 cap_mim_2f0_m4m5_noshield
 C$451 \$111 topn 3.56528e-14
 * device instance $452 r0 *1 377.6,52.52 cap_mim_2f0_m4m5_noshield
-C$452 \$86 topn 3.56528e-14
+C$452 \$87 topn 3.56528e-14
 * device instance $453 r0 *1 384,52.52 cap_mim_2f0_m4m5_noshield
 C$453 \$111 topn 3.56528e-14
 * device instance $454 r0 *1 390.4,52.52 cap_mim_2f0_m4m5_noshield
-C$454 \$86 topn 3.56528e-14
+C$454 \$87 topn 3.56528e-14
 * device instance $455 r0 *1 396.8,52.52 cap_mim_2f0_m4m5_noshield
 C$455 \$111 topn 3.56528e-14
 * device instance $456 r0 *1 403.2,52.52 cap_mim_2f0_m4m5_noshield
-C$456 \$86 topn 3.56528e-14
+C$456 \$87 topn 3.56528e-14
 * device instance $457 r0 *1 409.6,52.52 cap_mim_2f0_m4m5_noshield
 C$457 \$111 topn 3.56528e-14
 * device instance $458 r0 *1 416,52.52 cap_mim_2f0_m4m5_noshield
-C$458 \$86 topn 3.56528e-14
+C$458 \$87 topn 3.56528e-14
 * device instance $459 r0 *1 422.4,52.52 cap_mim_2f0_m4m5_noshield
 C$459 \$111 topn 3.56528e-14
 * device instance $460 r0 *1 2.6,58.92 cap_mim_2f0_m4m5_noshield
@@ -1065,67 +1065,67 @@ C$490 \$6 topp 3.56528e-14
 * device instance $491 r0 *1 201,58.92 cap_mim_2f0_m4m5_noshield
 C$491 \$8 topp 3.56528e-14
 * device instance $492 r0 *1 224,58.92 cap_mim_2f0_m4m5_noshield
-C$492 \$86 topn 3.56528e-14
+C$492 \$87 topn 3.56528e-14
 * device instance $493 r0 *1 230.4,58.92 cap_mim_2f0_m4m5_noshield
 C$493 \$103 topn 3.56528e-14
 * device instance $494 r0 *1 236.8,58.92 cap_mim_2f0_m4m5_noshield
-C$494 \$86 topn 3.56528e-14
+C$494 \$87 topn 3.56528e-14
 * device instance $495 r0 *1 243.2,58.92 cap_mim_2f0_m4m5_noshield
 C$495 \$103 topn 3.56528e-14
 * device instance $496 r0 *1 249.6,58.92 cap_mim_2f0_m4m5_noshield
-C$496 \$86 topn 3.56528e-14
+C$496 \$87 topn 3.56528e-14
 * device instance $497 r0 *1 256,58.92 cap_mim_2f0_m4m5_noshield
 C$497 \$103 topn 3.56528e-14
 * device instance $498 r0 *1 262.4,58.92 cap_mim_2f0_m4m5_noshield
-C$498 \$86 topn 3.56528e-14
+C$498 \$87 topn 3.56528e-14
 * device instance $499 r0 *1 268.8,58.92 cap_mim_2f0_m4m5_noshield
 C$499 \$103 topn 3.56528e-14
 * device instance $500 r0 *1 275.2,58.92 cap_mim_2f0_m4m5_noshield
-C$500 \$86 topn 3.56528e-14
+C$500 \$87 topn 3.56528e-14
 * device instance $501 r0 *1 281.6,58.92 cap_mim_2f0_m4m5_noshield
 C$501 \$103 topn 3.56528e-14
 * device instance $502 r0 *1 288,58.92 cap_mim_2f0_m4m5_noshield
-C$502 \$86 topn 3.56528e-14
+C$502 \$87 topn 3.56528e-14
 * device instance $503 r0 *1 294.4,58.92 cap_mim_2f0_m4m5_noshield
 C$503 \$103 topn 3.56528e-14
 * device instance $504 r0 *1 300.8,58.92 cap_mim_2f0_m4m5_noshield
-C$504 \$86 topn 3.56528e-14
+C$504 \$87 topn 3.56528e-14
 * device instance $505 r0 *1 307.2,58.92 cap_mim_2f0_m4m5_noshield
 C$505 \$103 topn 3.56528e-14
 * device instance $506 r0 *1 313.6,58.92 cap_mim_2f0_m4m5_noshield
-C$506 \$86 topn 3.56528e-14
+C$506 \$87 topn 3.56528e-14
 * device instance $507 r0 *1 320,58.92 cap_mim_2f0_m4m5_noshield
 C$507 \$103 topn 3.56528e-14
 * device instance $508 r0 *1 326.4,58.92 cap_mim_2f0_m4m5_noshield
-C$508 \$86 topn 3.56528e-14
+C$508 \$87 topn 3.56528e-14
 * device instance $509 r0 *1 332.8,58.92 cap_mim_2f0_m4m5_noshield
 C$509 \$103 topn 3.56528e-14
 * device instance $510 r0 *1 339.2,58.92 cap_mim_2f0_m4m5_noshield
-C$510 \$86 topn 3.56528e-14
+C$510 \$87 topn 3.56528e-14
 * device instance $511 r0 *1 345.6,58.92 cap_mim_2f0_m4m5_noshield
 C$511 \$103 topn 3.56528e-14
 * device instance $512 r0 *1 352,58.92 cap_mim_2f0_m4m5_noshield
-C$512 \$86 topn 3.56528e-14
+C$512 \$87 topn 3.56528e-14
 * device instance $513 r0 *1 358.4,58.92 cap_mim_2f0_m4m5_noshield
 C$513 \$103 topn 3.56528e-14
 * device instance $514 r0 *1 364.8,58.92 cap_mim_2f0_m4m5_noshield
-C$514 \$86 topn 3.56528e-14
+C$514 \$87 topn 3.56528e-14
 * device instance $515 r0 *1 371.2,58.92 cap_mim_2f0_m4m5_noshield
 C$515 \$103 topn 3.56528e-14
 * device instance $516 r0 *1 377.6,58.92 cap_mim_2f0_m4m5_noshield
-C$516 \$86 topn 3.56528e-14
+C$516 \$87 topn 3.56528e-14
 * device instance $517 r0 *1 384,58.92 cap_mim_2f0_m4m5_noshield
 C$517 \$103 topn 3.56528e-14
 * device instance $518 r0 *1 390.4,58.92 cap_mim_2f0_m4m5_noshield
-C$518 \$86 topn 3.56528e-14
+C$518 \$87 topn 3.56528e-14
 * device instance $519 r0 *1 396.8,58.92 cap_mim_2f0_m4m5_noshield
 C$519 \$103 topn 3.56528e-14
 * device instance $520 r0 *1 403.2,58.92 cap_mim_2f0_m4m5_noshield
-C$520 \$86 topn 3.56528e-14
+C$520 \$87 topn 3.56528e-14
 * device instance $521 r0 *1 409.6,58.92 cap_mim_2f0_m4m5_noshield
 C$521 \$103 topn 3.56528e-14
 * device instance $522 r0 *1 416,58.92 cap_mim_2f0_m4m5_noshield
-C$522 \$86 topn 3.56528e-14
+C$522 \$87 topn 3.56528e-14
 * device instance $523 r0 *1 422.4,58.92 cap_mim_2f0_m4m5_noshield
 C$523 \$103 topn 3.56528e-14
 * device instance $524 r0 *1 2.6,65.32 cap_mim_2f0_m4m5_noshield
@@ -1193,67 +1193,67 @@ C$554 \$6 topp 3.56528e-14
 * device instance $555 r0 *1 201,65.32 cap_mim_2f0_m4m5_noshield
 C$555 \$7 topp 3.56528e-14
 * device instance $556 r0 *1 224,65.32 cap_mim_2f0_m4m5_noshield
-C$556 \$86 topn 3.56528e-14
+C$556 \$87 topn 3.56528e-14
 * device instance $557 r0 *1 230.4,65.32 cap_mim_2f0_m4m5_noshield
 C$557 \$95 topn 3.56528e-14
 * device instance $558 r0 *1 236.8,65.32 cap_mim_2f0_m4m5_noshield
-C$558 \$86 topn 3.56528e-14
+C$558 \$87 topn 3.56528e-14
 * device instance $559 r0 *1 243.2,65.32 cap_mim_2f0_m4m5_noshield
 C$559 \$95 topn 3.56528e-14
 * device instance $560 r0 *1 249.6,65.32 cap_mim_2f0_m4m5_noshield
-C$560 \$86 topn 3.56528e-14
+C$560 \$87 topn 3.56528e-14
 * device instance $561 r0 *1 256,65.32 cap_mim_2f0_m4m5_noshield
 C$561 \$95 topn 3.56528e-14
 * device instance $562 r0 *1 262.4,65.32 cap_mim_2f0_m4m5_noshield
-C$562 \$86 topn 3.56528e-14
+C$562 \$87 topn 3.56528e-14
 * device instance $563 r0 *1 268.8,65.32 cap_mim_2f0_m4m5_noshield
 C$563 \$95 topn 3.56528e-14
 * device instance $564 r0 *1 275.2,65.32 cap_mim_2f0_m4m5_noshield
-C$564 \$86 topn 3.56528e-14
+C$564 \$87 topn 3.56528e-14
 * device instance $565 r0 *1 281.6,65.32 cap_mim_2f0_m4m5_noshield
 C$565 \$95 topn 3.56528e-14
 * device instance $566 r0 *1 288,65.32 cap_mim_2f0_m4m5_noshield
-C$566 \$86 topn 3.56528e-14
+C$566 \$87 topn 3.56528e-14
 * device instance $567 r0 *1 294.4,65.32 cap_mim_2f0_m4m5_noshield
 C$567 \$95 topn 3.56528e-14
 * device instance $568 r0 *1 300.8,65.32 cap_mim_2f0_m4m5_noshield
-C$568 \$86 topn 3.56528e-14
+C$568 \$87 topn 3.56528e-14
 * device instance $569 r0 *1 307.2,65.32 cap_mim_2f0_m4m5_noshield
 C$569 \$95 topn 3.56528e-14
 * device instance $570 r0 *1 313.6,65.32 cap_mim_2f0_m4m5_noshield
-C$570 \$86 topn 3.56528e-14
+C$570 \$87 topn 3.56528e-14
 * device instance $571 r0 *1 320,65.32 cap_mim_2f0_m4m5_noshield
 C$571 \$95 topn 3.56528e-14
 * device instance $572 r0 *1 326.4,65.32 cap_mim_2f0_m4m5_noshield
-C$572 \$86 topn 3.56528e-14
+C$572 \$87 topn 3.56528e-14
 * device instance $573 r0 *1 332.8,65.32 cap_mim_2f0_m4m5_noshield
 C$573 \$95 topn 3.56528e-14
 * device instance $574 r0 *1 339.2,65.32 cap_mim_2f0_m4m5_noshield
-C$574 \$86 topn 3.56528e-14
+C$574 \$87 topn 3.56528e-14
 * device instance $575 r0 *1 345.6,65.32 cap_mim_2f0_m4m5_noshield
 C$575 \$95 topn 3.56528e-14
 * device instance $576 r0 *1 352,65.32 cap_mim_2f0_m4m5_noshield
-C$576 \$86 topn 3.56528e-14
+C$576 \$87 topn 3.56528e-14
 * device instance $577 r0 *1 358.4,65.32 cap_mim_2f0_m4m5_noshield
 C$577 \$95 topn 3.56528e-14
 * device instance $578 r0 *1 364.8,65.32 cap_mim_2f0_m4m5_noshield
-C$578 \$86 topn 3.56528e-14
+C$578 \$87 topn 3.56528e-14
 * device instance $579 r0 *1 371.2,65.32 cap_mim_2f0_m4m5_noshield
 C$579 \$95 topn 3.56528e-14
 * device instance $580 r0 *1 377.6,65.32 cap_mim_2f0_m4m5_noshield
-C$580 \$86 topn 3.56528e-14
+C$580 \$87 topn 3.56528e-14
 * device instance $581 r0 *1 384,65.32 cap_mim_2f0_m4m5_noshield
 C$581 \$95 topn 3.56528e-14
 * device instance $582 r0 *1 390.4,65.32 cap_mim_2f0_m4m5_noshield
-C$582 \$86 topn 3.56528e-14
+C$582 \$87 topn 3.56528e-14
 * device instance $583 r0 *1 396.8,65.32 cap_mim_2f0_m4m5_noshield
 C$583 \$95 topn 3.56528e-14
 * device instance $584 r0 *1 403.2,65.32 cap_mim_2f0_m4m5_noshield
-C$584 \$86 topn 3.56528e-14
+C$584 \$87 topn 3.56528e-14
 * device instance $585 r0 *1 409.6,65.32 cap_mim_2f0_m4m5_noshield
 C$585 \$95 topn 3.56528e-14
 * device instance $586 r0 *1 416,65.32 cap_mim_2f0_m4m5_noshield
-C$586 \$86 topn 3.56528e-14
+C$586 \$87 topn 3.56528e-14
 * device instance $587 r0 *1 422.4,65.32 cap_mim_2f0_m4m5_noshield
 C$587 \$95 topn 3.56528e-14
 * device instance $588 r0 *1 2.6,71.72 cap_mim_2f0_m4m5_noshield
@@ -1321,67 +1321,67 @@ C$618 \$6 topp 3.56528e-14
 * device instance $619 r0 *1 201,71.72 cap_mim_2f0_m4m5_noshield
 C$619 \$7 topp 3.56528e-14
 * device instance $620 r0 *1 224,71.72 cap_mim_2f0_m4m5_noshield
-C$620 \$86 topn 3.56528e-14
+C$620 \$87 topn 3.56528e-14
 * device instance $621 r0 *1 230.4,71.72 cap_mim_2f0_m4m5_noshield
 C$621 \$95 topn 3.56528e-14
 * device instance $622 r0 *1 236.8,71.72 cap_mim_2f0_m4m5_noshield
-C$622 \$86 topn 3.56528e-14
+C$622 \$87 topn 3.56528e-14
 * device instance $623 r0 *1 243.2,71.72 cap_mim_2f0_m4m5_noshield
 C$623 \$95 topn 3.56528e-14
 * device instance $624 r0 *1 249.6,71.72 cap_mim_2f0_m4m5_noshield
-C$624 \$86 topn 3.56528e-14
+C$624 \$87 topn 3.56528e-14
 * device instance $625 r0 *1 256,71.72 cap_mim_2f0_m4m5_noshield
 C$625 \$95 topn 3.56528e-14
 * device instance $626 r0 *1 262.4,71.72 cap_mim_2f0_m4m5_noshield
-C$626 \$86 topn 3.56528e-14
+C$626 \$87 topn 3.56528e-14
 * device instance $627 r0 *1 268.8,71.72 cap_mim_2f0_m4m5_noshield
 C$627 \$95 topn 3.56528e-14
 * device instance $628 r0 *1 275.2,71.72 cap_mim_2f0_m4m5_noshield
-C$628 \$86 topn 3.56528e-14
+C$628 \$87 topn 3.56528e-14
 * device instance $629 r0 *1 281.6,71.72 cap_mim_2f0_m4m5_noshield
 C$629 \$95 topn 3.56528e-14
 * device instance $630 r0 *1 288,71.72 cap_mim_2f0_m4m5_noshield
-C$630 \$86 topn 3.56528e-14
+C$630 \$87 topn 3.56528e-14
 * device instance $631 r0 *1 294.4,71.72 cap_mim_2f0_m4m5_noshield
 C$631 \$95 topn 3.56528e-14
 * device instance $632 r0 *1 300.8,71.72 cap_mim_2f0_m4m5_noshield
-C$632 \$86 topn 3.56528e-14
+C$632 \$87 topn 3.56528e-14
 * device instance $633 r0 *1 307.2,71.72 cap_mim_2f0_m4m5_noshield
 C$633 \$95 topn 3.56528e-14
 * device instance $634 r0 *1 313.6,71.72 cap_mim_2f0_m4m5_noshield
-C$634 \$86 topn 3.56528e-14
+C$634 \$87 topn 3.56528e-14
 * device instance $635 r0 *1 320,71.72 cap_mim_2f0_m4m5_noshield
 C$635 \$95 topn 3.56528e-14
 * device instance $636 r0 *1 326.4,71.72 cap_mim_2f0_m4m5_noshield
-C$636 \$86 topn 3.56528e-14
+C$636 \$87 topn 3.56528e-14
 * device instance $637 r0 *1 332.8,71.72 cap_mim_2f0_m4m5_noshield
 C$637 \$95 topn 3.56528e-14
 * device instance $638 r0 *1 339.2,71.72 cap_mim_2f0_m4m5_noshield
-C$638 \$86 topn 3.56528e-14
+C$638 \$87 topn 3.56528e-14
 * device instance $639 r0 *1 345.6,71.72 cap_mim_2f0_m4m5_noshield
 C$639 \$95 topn 3.56528e-14
 * device instance $640 r0 *1 352,71.72 cap_mim_2f0_m4m5_noshield
-C$640 \$86 topn 3.56528e-14
+C$640 \$87 topn 3.56528e-14
 * device instance $641 r0 *1 358.4,71.72 cap_mim_2f0_m4m5_noshield
 C$641 \$95 topn 3.56528e-14
 * device instance $642 r0 *1 364.8,71.72 cap_mim_2f0_m4m5_noshield
-C$642 \$86 topn 3.56528e-14
+C$642 \$87 topn 3.56528e-14
 * device instance $643 r0 *1 371.2,71.72 cap_mim_2f0_m4m5_noshield
 C$643 \$95 topn 3.56528e-14
 * device instance $644 r0 *1 377.6,71.72 cap_mim_2f0_m4m5_noshield
-C$644 \$86 topn 3.56528e-14
+C$644 \$87 topn 3.56528e-14
 * device instance $645 r0 *1 384,71.72 cap_mim_2f0_m4m5_noshield
 C$645 \$95 topn 3.56528e-14
 * device instance $646 r0 *1 390.4,71.72 cap_mim_2f0_m4m5_noshield
-C$646 \$86 topn 3.56528e-14
+C$646 \$87 topn 3.56528e-14
 * device instance $647 r0 *1 396.8,71.72 cap_mim_2f0_m4m5_noshield
 C$647 \$95 topn 3.56528e-14
 * device instance $648 r0 *1 403.2,71.72 cap_mim_2f0_m4m5_noshield
-C$648 \$86 topn 3.56528e-14
+C$648 \$87 topn 3.56528e-14
 * device instance $649 r0 *1 409.6,71.72 cap_mim_2f0_m4m5_noshield
 C$649 \$95 topn 3.56528e-14
 * device instance $650 r0 *1 416,71.72 cap_mim_2f0_m4m5_noshield
-C$650 \$86 topn 3.56528e-14
+C$650 \$87 topn 3.56528e-14
 * device instance $651 r0 *1 422.4,71.72 cap_mim_2f0_m4m5_noshield
 C$651 \$95 topn 3.56528e-14
 * device instance $652 r0 *1 2.6,78.12 cap_mim_2f0_m4m5_noshield
@@ -1451,67 +1451,67 @@ C$683 \$6 topp 3.56528e-14
 * device instance $684 r0 *1 224,78.12 cap_mim_2f0_m4m5_noshield
 C$684 \$95 topn 3.56528e-14
 * device instance $685 r0 *1 230.4,78.12 cap_mim_2f0_m4m5_noshield
-C$685 \$86 topn 3.56528e-14
+C$685 \$87 topn 3.56528e-14
 * device instance $686 r0 *1 236.8,78.12 cap_mim_2f0_m4m5_noshield
 C$686 \$95 topn 3.56528e-14
 * device instance $687 r0 *1 243.2,78.12 cap_mim_2f0_m4m5_noshield
-C$687 \$86 topn 3.56528e-14
+C$687 \$87 topn 3.56528e-14
 * device instance $688 r0 *1 249.6,78.12 cap_mim_2f0_m4m5_noshield
 C$688 \$95 topn 3.56528e-14
 * device instance $689 r0 *1 256,78.12 cap_mim_2f0_m4m5_noshield
-C$689 \$86 topn 3.56528e-14
+C$689 \$87 topn 3.56528e-14
 * device instance $690 r0 *1 262.4,78.12 cap_mim_2f0_m4m5_noshield
 C$690 \$95 topn 3.56528e-14
 * device instance $691 r0 *1 268.8,78.12 cap_mim_2f0_m4m5_noshield
-C$691 \$86 topn 3.56528e-14
+C$691 \$87 topn 3.56528e-14
 * device instance $692 r0 *1 275.2,78.12 cap_mim_2f0_m4m5_noshield
 C$692 \$95 topn 3.56528e-14
 * device instance $693 r0 *1 281.6,78.12 cap_mim_2f0_m4m5_noshield
-C$693 \$86 topn 3.56528e-14
+C$693 \$87 topn 3.56528e-14
 * device instance $694 r0 *1 288,78.12 cap_mim_2f0_m4m5_noshield
 C$694 \$95 topn 3.56528e-14
 * device instance $695 r0 *1 294.4,78.12 cap_mim_2f0_m4m5_noshield
-C$695 \$86 topn 3.56528e-14
+C$695 \$87 topn 3.56528e-14
 * device instance $696 r0 *1 300.8,78.12 cap_mim_2f0_m4m5_noshield
 C$696 \$95 topn 3.56528e-14
 * device instance $697 r0 *1 307.2,78.12 cap_mim_2f0_m4m5_noshield
-C$697 \$86 topn 3.56528e-14
+C$697 \$87 topn 3.56528e-14
 * device instance $698 r0 *1 313.6,78.12 cap_mim_2f0_m4m5_noshield
 C$698 \$95 topn 3.56528e-14
 * device instance $699 r0 *1 320,78.12 cap_mim_2f0_m4m5_noshield
-C$699 \$86 topn 3.56528e-14
+C$699 \$87 topn 3.56528e-14
 * device instance $700 r0 *1 326.4,78.12 cap_mim_2f0_m4m5_noshield
 C$700 \$95 topn 3.56528e-14
 * device instance $701 r0 *1 332.8,78.12 cap_mim_2f0_m4m5_noshield
-C$701 \$86 topn 3.56528e-14
+C$701 \$87 topn 3.56528e-14
 * device instance $702 r0 *1 339.2,78.12 cap_mim_2f0_m4m5_noshield
 C$702 \$95 topn 3.56528e-14
 * device instance $703 r0 *1 345.6,78.12 cap_mim_2f0_m4m5_noshield
-C$703 \$86 topn 3.56528e-14
+C$703 \$87 topn 3.56528e-14
 * device instance $704 r0 *1 352,78.12 cap_mim_2f0_m4m5_noshield
 C$704 \$95 topn 3.56528e-14
 * device instance $705 r0 *1 358.4,78.12 cap_mim_2f0_m4m5_noshield
-C$705 \$86 topn 3.56528e-14
+C$705 \$87 topn 3.56528e-14
 * device instance $706 r0 *1 364.8,78.12 cap_mim_2f0_m4m5_noshield
 C$706 \$95 topn 3.56528e-14
 * device instance $707 r0 *1 371.2,78.12 cap_mim_2f0_m4m5_noshield
-C$707 \$86 topn 3.56528e-14
+C$707 \$87 topn 3.56528e-14
 * device instance $708 r0 *1 377.6,78.12 cap_mim_2f0_m4m5_noshield
 C$708 \$95 topn 3.56528e-14
 * device instance $709 r0 *1 384,78.12 cap_mim_2f0_m4m5_noshield
-C$709 \$86 topn 3.56528e-14
+C$709 \$87 topn 3.56528e-14
 * device instance $710 r0 *1 390.4,78.12 cap_mim_2f0_m4m5_noshield
 C$710 \$95 topn 3.56528e-14
 * device instance $711 r0 *1 396.8,78.12 cap_mim_2f0_m4m5_noshield
-C$711 \$86 topn 3.56528e-14
+C$711 \$87 topn 3.56528e-14
 * device instance $712 r0 *1 403.2,78.12 cap_mim_2f0_m4m5_noshield
 C$712 \$95 topn 3.56528e-14
 * device instance $713 r0 *1 409.6,78.12 cap_mim_2f0_m4m5_noshield
-C$713 \$86 topn 3.56528e-14
+C$713 \$87 topn 3.56528e-14
 * device instance $714 r0 *1 416,78.12 cap_mim_2f0_m4m5_noshield
 C$714 \$95 topn 3.56528e-14
 * device instance $715 r0 *1 422.4,78.12 cap_mim_2f0_m4m5_noshield
-C$715 \$86 topn 3.56528e-14
+C$715 \$87 topn 3.56528e-14
 * device instance $716 r0 *1 2.6,84.52 cap_mim_2f0_m4m5_noshield
 C$716 \$7 topp 3.56528e-14
 * device instance $717 r0 *1 9,84.52 cap_mim_2f0_m4m5_noshield
@@ -1579,67 +1579,67 @@ C$747 \$6 topp 3.56528e-14
 * device instance $748 r0 *1 224,84.52 cap_mim_2f0_m4m5_noshield
 C$748 \$95 topn 3.56528e-14
 * device instance $749 r0 *1 230.4,84.52 cap_mim_2f0_m4m5_noshield
-C$749 \$86 topn 3.56528e-14
+C$749 \$87 topn 3.56528e-14
 * device instance $750 r0 *1 236.8,84.52 cap_mim_2f0_m4m5_noshield
 C$750 \$95 topn 3.56528e-14
 * device instance $751 r0 *1 243.2,84.52 cap_mim_2f0_m4m5_noshield
-C$751 \$86 topn 3.56528e-14
+C$751 \$87 topn 3.56528e-14
 * device instance $752 r0 *1 249.6,84.52 cap_mim_2f0_m4m5_noshield
 C$752 \$95 topn 3.56528e-14
 * device instance $753 r0 *1 256,84.52 cap_mim_2f0_m4m5_noshield
-C$753 \$86 topn 3.56528e-14
+C$753 \$87 topn 3.56528e-14
 * device instance $754 r0 *1 262.4,84.52 cap_mim_2f0_m4m5_noshield
 C$754 \$95 topn 3.56528e-14
 * device instance $755 r0 *1 268.8,84.52 cap_mim_2f0_m4m5_noshield
-C$755 \$86 topn 3.56528e-14
+C$755 \$87 topn 3.56528e-14
 * device instance $756 r0 *1 275.2,84.52 cap_mim_2f0_m4m5_noshield
 C$756 \$95 topn 3.56528e-14
 * device instance $757 r0 *1 281.6,84.52 cap_mim_2f0_m4m5_noshield
-C$757 \$86 topn 3.56528e-14
+C$757 \$87 topn 3.56528e-14
 * device instance $758 r0 *1 288,84.52 cap_mim_2f0_m4m5_noshield
 C$758 \$95 topn 3.56528e-14
 * device instance $759 r0 *1 294.4,84.52 cap_mim_2f0_m4m5_noshield
-C$759 \$86 topn 3.56528e-14
+C$759 \$87 topn 3.56528e-14
 * device instance $760 r0 *1 300.8,84.52 cap_mim_2f0_m4m5_noshield
 C$760 \$95 topn 3.56528e-14
 * device instance $761 r0 *1 307.2,84.52 cap_mim_2f0_m4m5_noshield
-C$761 \$86 topn 3.56528e-14
+C$761 \$87 topn 3.56528e-14
 * device instance $762 r0 *1 313.6,84.52 cap_mim_2f0_m4m5_noshield
 C$762 \$95 topn 3.56528e-14
 * device instance $763 r0 *1 320,84.52 cap_mim_2f0_m4m5_noshield
-C$763 \$86 topn 3.56528e-14
+C$763 \$87 topn 3.56528e-14
 * device instance $764 r0 *1 326.4,84.52 cap_mim_2f0_m4m5_noshield
 C$764 \$95 topn 3.56528e-14
 * device instance $765 r0 *1 332.8,84.52 cap_mim_2f0_m4m5_noshield
-C$765 \$86 topn 3.56528e-14
+C$765 \$87 topn 3.56528e-14
 * device instance $766 r0 *1 339.2,84.52 cap_mim_2f0_m4m5_noshield
 C$766 \$95 topn 3.56528e-14
 * device instance $767 r0 *1 345.6,84.52 cap_mim_2f0_m4m5_noshield
-C$767 \$86 topn 3.56528e-14
+C$767 \$87 topn 3.56528e-14
 * device instance $768 r0 *1 352,84.52 cap_mim_2f0_m4m5_noshield
 C$768 \$95 topn 3.56528e-14
 * device instance $769 r0 *1 358.4,84.52 cap_mim_2f0_m4m5_noshield
-C$769 \$86 topn 3.56528e-14
+C$769 \$87 topn 3.56528e-14
 * device instance $770 r0 *1 364.8,84.52 cap_mim_2f0_m4m5_noshield
 C$770 \$95 topn 3.56528e-14
 * device instance $771 r0 *1 371.2,84.52 cap_mim_2f0_m4m5_noshield
-C$771 \$86 topn 3.56528e-14
+C$771 \$87 topn 3.56528e-14
 * device instance $772 r0 *1 377.6,84.52 cap_mim_2f0_m4m5_noshield
 C$772 \$95 topn 3.56528e-14
 * device instance $773 r0 *1 384,84.52 cap_mim_2f0_m4m5_noshield
-C$773 \$86 topn 3.56528e-14
+C$773 \$87 topn 3.56528e-14
 * device instance $774 r0 *1 390.4,84.52 cap_mim_2f0_m4m5_noshield
 C$774 \$95 topn 3.56528e-14
 * device instance $775 r0 *1 396.8,84.52 cap_mim_2f0_m4m5_noshield
-C$775 \$86 topn 3.56528e-14
+C$775 \$87 topn 3.56528e-14
 * device instance $776 r0 *1 403.2,84.52 cap_mim_2f0_m4m5_noshield
 C$776 \$95 topn 3.56528e-14
 * device instance $777 r0 *1 409.6,84.52 cap_mim_2f0_m4m5_noshield
-C$777 \$86 topn 3.56528e-14
+C$777 \$87 topn 3.56528e-14
 * device instance $778 r0 *1 416,84.52 cap_mim_2f0_m4m5_noshield
 C$778 \$95 topn 3.56528e-14
 * device instance $779 r0 *1 422.4,84.52 cap_mim_2f0_m4m5_noshield
-C$779 \$86 topn 3.56528e-14
+C$779 \$87 topn 3.56528e-14
 * device instance $780 r0 *1 2.6,90.92 cap_mim_2f0_m4m5_noshield
 C$780 \$8 topp 3.56528e-14
 * device instance $781 r0 *1 9,90.92 cap_mim_2f0_m4m5_noshield
@@ -1707,67 +1707,67 @@ C$811 \$6 topp 3.56528e-14
 * device instance $812 r0 *1 224,90.92 cap_mim_2f0_m4m5_noshield
 C$812 \$103 topn 3.56528e-14
 * device instance $813 r0 *1 230.4,90.92 cap_mim_2f0_m4m5_noshield
-C$813 \$86 topn 3.56528e-14
+C$813 \$87 topn 3.56528e-14
 * device instance $814 r0 *1 236.8,90.92 cap_mim_2f0_m4m5_noshield
 C$814 \$103 topn 3.56528e-14
 * device instance $815 r0 *1 243.2,90.92 cap_mim_2f0_m4m5_noshield
-C$815 \$86 topn 3.56528e-14
+C$815 \$87 topn 3.56528e-14
 * device instance $816 r0 *1 249.6,90.92 cap_mim_2f0_m4m5_noshield
 C$816 \$103 topn 3.56528e-14
 * device instance $817 r0 *1 256,90.92 cap_mim_2f0_m4m5_noshield
-C$817 \$86 topn 3.56528e-14
+C$817 \$87 topn 3.56528e-14
 * device instance $818 r0 *1 262.4,90.92 cap_mim_2f0_m4m5_noshield
 C$818 \$103 topn 3.56528e-14
 * device instance $819 r0 *1 268.8,90.92 cap_mim_2f0_m4m5_noshield
-C$819 \$86 topn 3.56528e-14
+C$819 \$87 topn 3.56528e-14
 * device instance $820 r0 *1 275.2,90.92 cap_mim_2f0_m4m5_noshield
 C$820 \$103 topn 3.56528e-14
 * device instance $821 r0 *1 281.6,90.92 cap_mim_2f0_m4m5_noshield
-C$821 \$86 topn 3.56528e-14
+C$821 \$87 topn 3.56528e-14
 * device instance $822 r0 *1 288,90.92 cap_mim_2f0_m4m5_noshield
 C$822 \$103 topn 3.56528e-14
 * device instance $823 r0 *1 294.4,90.92 cap_mim_2f0_m4m5_noshield
-C$823 \$86 topn 3.56528e-14
+C$823 \$87 topn 3.56528e-14
 * device instance $824 r0 *1 300.8,90.92 cap_mim_2f0_m4m5_noshield
 C$824 \$103 topn 3.56528e-14
 * device instance $825 r0 *1 307.2,90.92 cap_mim_2f0_m4m5_noshield
-C$825 \$86 topn 3.56528e-14
+C$825 \$87 topn 3.56528e-14
 * device instance $826 r0 *1 313.6,90.92 cap_mim_2f0_m4m5_noshield
 C$826 \$103 topn 3.56528e-14
 * device instance $827 r0 *1 320,90.92 cap_mim_2f0_m4m5_noshield
-C$827 \$86 topn 3.56528e-14
+C$827 \$87 topn 3.56528e-14
 * device instance $828 r0 *1 326.4,90.92 cap_mim_2f0_m4m5_noshield
 C$828 \$103 topn 3.56528e-14
 * device instance $829 r0 *1 332.8,90.92 cap_mim_2f0_m4m5_noshield
-C$829 \$86 topn 3.56528e-14
+C$829 \$87 topn 3.56528e-14
 * device instance $830 r0 *1 339.2,90.92 cap_mim_2f0_m4m5_noshield
 C$830 \$103 topn 3.56528e-14
 * device instance $831 r0 *1 345.6,90.92 cap_mim_2f0_m4m5_noshield
-C$831 \$86 topn 3.56528e-14
+C$831 \$87 topn 3.56528e-14
 * device instance $832 r0 *1 352,90.92 cap_mim_2f0_m4m5_noshield
 C$832 \$103 topn 3.56528e-14
 * device instance $833 r0 *1 358.4,90.92 cap_mim_2f0_m4m5_noshield
-C$833 \$86 topn 3.56528e-14
+C$833 \$87 topn 3.56528e-14
 * device instance $834 r0 *1 364.8,90.92 cap_mim_2f0_m4m5_noshield
 C$834 \$103 topn 3.56528e-14
 * device instance $835 r0 *1 371.2,90.92 cap_mim_2f0_m4m5_noshield
-C$835 \$86 topn 3.56528e-14
+C$835 \$87 topn 3.56528e-14
 * device instance $836 r0 *1 377.6,90.92 cap_mim_2f0_m4m5_noshield
 C$836 \$103 topn 3.56528e-14
 * device instance $837 r0 *1 384,90.92 cap_mim_2f0_m4m5_noshield
-C$837 \$86 topn 3.56528e-14
+C$837 \$87 topn 3.56528e-14
 * device instance $838 r0 *1 390.4,90.92 cap_mim_2f0_m4m5_noshield
 C$838 \$103 topn 3.56528e-14
 * device instance $839 r0 *1 396.8,90.92 cap_mim_2f0_m4m5_noshield
-C$839 \$86 topn 3.56528e-14
+C$839 \$87 topn 3.56528e-14
 * device instance $840 r0 *1 403.2,90.92 cap_mim_2f0_m4m5_noshield
 C$840 \$103 topn 3.56528e-14
 * device instance $841 r0 *1 409.6,90.92 cap_mim_2f0_m4m5_noshield
-C$841 \$86 topn 3.56528e-14
+C$841 \$87 topn 3.56528e-14
 * device instance $842 r0 *1 416,90.92 cap_mim_2f0_m4m5_noshield
 C$842 \$103 topn 3.56528e-14
 * device instance $843 r0 *1 422.4,90.92 cap_mim_2f0_m4m5_noshield
-C$843 \$86 topn 3.56528e-14
+C$843 \$87 topn 3.56528e-14
 * device instance $844 r0 *1 2.6,97.32 cap_mim_2f0_m4m5_noshield
 C$844 \$9 topp 3.56528e-14
 * device instance $845 r0 *1 9,97.32 cap_mim_2f0_m4m5_noshield
@@ -1835,67 +1835,67 @@ C$875 \$6 topp 3.56528e-14
 * device instance $876 r0 *1 224,97.32 cap_mim_2f0_m4m5_noshield
 C$876 \$111 topn 3.56528e-14
 * device instance $877 r0 *1 230.4,97.32 cap_mim_2f0_m4m5_noshield
-C$877 \$86 topn 3.56528e-14
+C$877 \$87 topn 3.56528e-14
 * device instance $878 r0 *1 236.8,97.32 cap_mim_2f0_m4m5_noshield
 C$878 \$111 topn 3.56528e-14
 * device instance $879 r0 *1 243.2,97.32 cap_mim_2f0_m4m5_noshield
-C$879 \$86 topn 3.56528e-14
+C$879 \$87 topn 3.56528e-14
 * device instance $880 r0 *1 249.6,97.32 cap_mim_2f0_m4m5_noshield
 C$880 \$111 topn 3.56528e-14
 * device instance $881 r0 *1 256,97.32 cap_mim_2f0_m4m5_noshield
-C$881 \$86 topn 3.56528e-14
+C$881 \$87 topn 3.56528e-14
 * device instance $882 r0 *1 262.4,97.32 cap_mim_2f0_m4m5_noshield
 C$882 \$111 topn 3.56528e-14
 * device instance $883 r0 *1 268.8,97.32 cap_mim_2f0_m4m5_noshield
-C$883 \$86 topn 3.56528e-14
+C$883 \$87 topn 3.56528e-14
 * device instance $884 r0 *1 275.2,97.32 cap_mim_2f0_m4m5_noshield
 C$884 \$111 topn 3.56528e-14
 * device instance $885 r0 *1 281.6,97.32 cap_mim_2f0_m4m5_noshield
-C$885 \$86 topn 3.56528e-14
+C$885 \$87 topn 3.56528e-14
 * device instance $886 r0 *1 288,97.32 cap_mim_2f0_m4m5_noshield
 C$886 \$111 topn 3.56528e-14
 * device instance $887 r0 *1 294.4,97.32 cap_mim_2f0_m4m5_noshield
-C$887 \$86 topn 3.56528e-14
+C$887 \$87 topn 3.56528e-14
 * device instance $888 r0 *1 300.8,97.32 cap_mim_2f0_m4m5_noshield
 C$888 \$111 topn 3.56528e-14
 * device instance $889 r0 *1 307.2,97.32 cap_mim_2f0_m4m5_noshield
-C$889 \$86 topn 3.56528e-14
+C$889 \$87 topn 3.56528e-14
 * device instance $890 r0 *1 313.6,97.32 cap_mim_2f0_m4m5_noshield
 C$890 \$111 topn 3.56528e-14
 * device instance $891 r0 *1 320,97.32 cap_mim_2f0_m4m5_noshield
-C$891 \$86 topn 3.56528e-14
+C$891 \$87 topn 3.56528e-14
 * device instance $892 r0 *1 326.4,97.32 cap_mim_2f0_m4m5_noshield
 C$892 \$119 topn 3.56528e-14
 * device instance $893 r0 *1 332.8,97.32 cap_mim_2f0_m4m5_noshield
-C$893 \$86 topn 3.56528e-14
+C$893 \$87 topn 3.56528e-14
 * device instance $894 r0 *1 339.2,97.32 cap_mim_2f0_m4m5_noshield
 C$894 \$119 topn 3.56528e-14
 * device instance $895 r0 *1 345.6,97.32 cap_mim_2f0_m4m5_noshield
-C$895 \$86 topn 3.56528e-14
+C$895 \$87 topn 3.56528e-14
 * device instance $896 r0 *1 352,97.32 cap_mim_2f0_m4m5_noshield
 C$896 \$119 topn 3.56528e-14
 * device instance $897 r0 *1 358.4,97.32 cap_mim_2f0_m4m5_noshield
-C$897 \$86 topn 3.56528e-14
+C$897 \$87 topn 3.56528e-14
 * device instance $898 r0 *1 364.8,97.32 cap_mim_2f0_m4m5_noshield
 C$898 \$119 topn 3.56528e-14
 * device instance $899 r0 *1 371.2,97.32 cap_mim_2f0_m4m5_noshield
-C$899 \$86 topn 3.56528e-14
+C$899 \$87 topn 3.56528e-14
 * device instance $900 r0 *1 377.6,97.32 cap_mim_2f0_m4m5_noshield
 C$900 \$127 topn 3.56528e-14
 * device instance $901 r0 *1 384,97.32 cap_mim_2f0_m4m5_noshield
-C$901 \$86 topn 3.56528e-14
+C$901 \$87 topn 3.56528e-14
 * device instance $902 r0 *1 390.4,97.32 cap_mim_2f0_m4m5_noshield
 C$902 \$127 topn 3.56528e-14
 * device instance $903 r0 *1 396.8,97.32 cap_mim_2f0_m4m5_noshield
-C$903 \$86 topn 3.56528e-14
+C$903 \$87 topn 3.56528e-14
 * device instance $904 r0 *1 403.2,97.32 cap_mim_2f0_m4m5_noshield
 C$904 \$135 topn 3.56528e-14
 * device instance $905 r0 *1 409.6,97.32 cap_mim_2f0_m4m5_noshield
-C$905 \$86 topn 3.56528e-14
+C$905 \$87 topn 3.56528e-14
 * device instance $906 r0 *1 416,97.32 cap_mim_2f0_m4m5_noshield
 C$906 \$151 topn 3.56528e-14
 * device instance $907 r0 *1 422.4,97.32 cap_mim_2f0_m4m5_noshield
-C$907 \$86 topn 3.56528e-14
+C$907 \$87 topn 3.56528e-14
 * device instance $908 r0 *1 2.6,103.72 cap_mim_2f0_m4m5_noshield
 C$908 \$6 topp 3.56528e-14
 * device instance $909 r0 *1 9,103.72 cap_mim_2f0_m4m5_noshield
@@ -1961,67 +1961,67 @@ C$938 \$6 topp 3.56528e-14
 * device instance $939 r0 *1 201,103.72 cap_mim_2f0_m4m5_noshield
 C$939 \$9 topp 3.56528e-14
 * device instance $940 r0 *1 224,103.72 cap_mim_2f0_m4m5_noshield
-C$940 \$86 topn 3.56528e-14
+C$940 \$87 topn 3.56528e-14
 * device instance $941 r0 *1 230.4,103.72 cap_mim_2f0_m4m5_noshield
 C$941 vcm topn 3.56528e-14
 * device instance $942 r0 *1 236.8,103.72 cap_mim_2f0_m4m5_noshield
-C$942 \$86 topn 3.56528e-14
+C$942 \$87 topn 3.56528e-14
 * device instance $943 r0 *1 243.2,103.72 cap_mim_2f0_m4m5_noshield
 C$943 \$135 topn 3.56528e-14
 * device instance $944 r0 *1 249.6,103.72 cap_mim_2f0_m4m5_noshield
-C$944 \$86 topn 3.56528e-14
+C$944 \$87 topn 3.56528e-14
 * device instance $945 r0 *1 256,103.72 cap_mim_2f0_m4m5_noshield
 C$945 \$127 topn 3.56528e-14
 * device instance $946 r0 *1 262.4,103.72 cap_mim_2f0_m4m5_noshield
-C$946 \$86 topn 3.56528e-14
+C$946 \$87 topn 3.56528e-14
 * device instance $947 r0 *1 268.8,103.72 cap_mim_2f0_m4m5_noshield
 C$947 \$127 topn 3.56528e-14
 * device instance $948 r0 *1 275.2,103.72 cap_mim_2f0_m4m5_noshield
-C$948 \$86 topn 3.56528e-14
+C$948 \$87 topn 3.56528e-14
 * device instance $949 r0 *1 281.6,103.72 cap_mim_2f0_m4m5_noshield
 C$949 \$119 topn 3.56528e-14
 * device instance $950 r0 *1 288,103.72 cap_mim_2f0_m4m5_noshield
-C$950 \$86 topn 3.56528e-14
+C$950 \$87 topn 3.56528e-14
 * device instance $951 r0 *1 294.4,103.72 cap_mim_2f0_m4m5_noshield
 C$951 \$119 topn 3.56528e-14
 * device instance $952 r0 *1 300.8,103.72 cap_mim_2f0_m4m5_noshield
-C$952 \$86 topn 3.56528e-14
+C$952 \$87 topn 3.56528e-14
 * device instance $953 r0 *1 307.2,103.72 cap_mim_2f0_m4m5_noshield
 C$953 \$119 topn 3.56528e-14
 * device instance $954 r0 *1 313.6,103.72 cap_mim_2f0_m4m5_noshield
-C$954 \$86 topn 3.56528e-14
+C$954 \$87 topn 3.56528e-14
 * device instance $955 r0 *1 320,103.72 cap_mim_2f0_m4m5_noshield
 C$955 \$119 topn 3.56528e-14
 * device instance $956 r0 *1 326.4,103.72 cap_mim_2f0_m4m5_noshield
-C$956 \$86 topn 3.56528e-14
+C$956 \$87 topn 3.56528e-14
 * device instance $957 r0 *1 332.8,103.72 cap_mim_2f0_m4m5_noshield
 C$957 \$111 topn 3.56528e-14
 * device instance $958 r0 *1 339.2,103.72 cap_mim_2f0_m4m5_noshield
-C$958 \$86 topn 3.56528e-14
+C$958 \$87 topn 3.56528e-14
 * device instance $959 r0 *1 345.6,103.72 cap_mim_2f0_m4m5_noshield
 C$959 \$111 topn 3.56528e-14
 * device instance $960 r0 *1 352,103.72 cap_mim_2f0_m4m5_noshield
-C$960 \$86 topn 3.56528e-14
+C$960 \$87 topn 3.56528e-14
 * device instance $961 r0 *1 358.4,103.72 cap_mim_2f0_m4m5_noshield
 C$961 \$111 topn 3.56528e-14
 * device instance $962 r0 *1 364.8,103.72 cap_mim_2f0_m4m5_noshield
-C$962 \$86 topn 3.56528e-14
+C$962 \$87 topn 3.56528e-14
 * device instance $963 r0 *1 371.2,103.72 cap_mim_2f0_m4m5_noshield
 C$963 \$111 topn 3.56528e-14
 * device instance $964 r0 *1 377.6,103.72 cap_mim_2f0_m4m5_noshield
-C$964 \$86 topn 3.56528e-14
+C$964 \$87 topn 3.56528e-14
 * device instance $965 r0 *1 384,103.72 cap_mim_2f0_m4m5_noshield
 C$965 \$111 topn 3.56528e-14
 * device instance $966 r0 *1 390.4,103.72 cap_mim_2f0_m4m5_noshield
-C$966 \$86 topn 3.56528e-14
+C$966 \$87 topn 3.56528e-14
 * device instance $967 r0 *1 396.8,103.72 cap_mim_2f0_m4m5_noshield
 C$967 \$111 topn 3.56528e-14
 * device instance $968 r0 *1 403.2,103.72 cap_mim_2f0_m4m5_noshield
-C$968 \$86 topn 3.56528e-14
+C$968 \$87 topn 3.56528e-14
 * device instance $969 r0 *1 409.6,103.72 cap_mim_2f0_m4m5_noshield
 C$969 \$111 topn 3.56528e-14
 * device instance $970 r0 *1 416,103.72 cap_mim_2f0_m4m5_noshield
-C$970 \$86 topn 3.56528e-14
+C$970 \$87 topn 3.56528e-14
 * device instance $971 r0 *1 422.4,103.72 cap_mim_2f0_m4m5_noshield
 C$971 \$111 topn 3.56528e-14
 * device instance $972 r0 *1 2.6,110.12 cap_mim_2f0_m4m5_noshield
@@ -2089,67 +2089,67 @@ C$1002 \$6 topp 3.56528e-14
 * device instance $1003 r0 *1 201,110.12 cap_mim_2f0_m4m5_noshield
 C$1003 \$8 topp 3.56528e-14
 * device instance $1004 r0 *1 224,110.12 cap_mim_2f0_m4m5_noshield
-C$1004 \$86 topn 3.56528e-14
+C$1004 \$87 topn 3.56528e-14
 * device instance $1005 r0 *1 230.4,110.12 cap_mim_2f0_m4m5_noshield
 C$1005 \$103 topn 3.56528e-14
 * device instance $1006 r0 *1 236.8,110.12 cap_mim_2f0_m4m5_noshield
-C$1006 \$86 topn 3.56528e-14
+C$1006 \$87 topn 3.56528e-14
 * device instance $1007 r0 *1 243.2,110.12 cap_mim_2f0_m4m5_noshield
 C$1007 \$103 topn 3.56528e-14
 * device instance $1008 r0 *1 249.6,110.12 cap_mim_2f0_m4m5_noshield
-C$1008 \$86 topn 3.56528e-14
+C$1008 \$87 topn 3.56528e-14
 * device instance $1009 r0 *1 256,110.12 cap_mim_2f0_m4m5_noshield
 C$1009 \$103 topn 3.56528e-14
 * device instance $1010 r0 *1 262.4,110.12 cap_mim_2f0_m4m5_noshield
-C$1010 \$86 topn 3.56528e-14
+C$1010 \$87 topn 3.56528e-14
 * device instance $1011 r0 *1 268.8,110.12 cap_mim_2f0_m4m5_noshield
 C$1011 \$103 topn 3.56528e-14
 * device instance $1012 r0 *1 275.2,110.12 cap_mim_2f0_m4m5_noshield
-C$1012 \$86 topn 3.56528e-14
+C$1012 \$87 topn 3.56528e-14
 * device instance $1013 r0 *1 281.6,110.12 cap_mim_2f0_m4m5_noshield
 C$1013 \$103 topn 3.56528e-14
 * device instance $1014 r0 *1 288,110.12 cap_mim_2f0_m4m5_noshield
-C$1014 \$86 topn 3.56528e-14
+C$1014 \$87 topn 3.56528e-14
 * device instance $1015 r0 *1 294.4,110.12 cap_mim_2f0_m4m5_noshield
 C$1015 \$103 topn 3.56528e-14
 * device instance $1016 r0 *1 300.8,110.12 cap_mim_2f0_m4m5_noshield
-C$1016 \$86 topn 3.56528e-14
+C$1016 \$87 topn 3.56528e-14
 * device instance $1017 r0 *1 307.2,110.12 cap_mim_2f0_m4m5_noshield
 C$1017 \$103 topn 3.56528e-14
 * device instance $1018 r0 *1 313.6,110.12 cap_mim_2f0_m4m5_noshield
-C$1018 \$86 topn 3.56528e-14
+C$1018 \$87 topn 3.56528e-14
 * device instance $1019 r0 *1 320,110.12 cap_mim_2f0_m4m5_noshield
 C$1019 \$103 topn 3.56528e-14
 * device instance $1020 r0 *1 326.4,110.12 cap_mim_2f0_m4m5_noshield
-C$1020 \$86 topn 3.56528e-14
+C$1020 \$87 topn 3.56528e-14
 * device instance $1021 r0 *1 332.8,110.12 cap_mim_2f0_m4m5_noshield
 C$1021 \$103 topn 3.56528e-14
 * device instance $1022 r0 *1 339.2,110.12 cap_mim_2f0_m4m5_noshield
-C$1022 \$86 topn 3.56528e-14
+C$1022 \$87 topn 3.56528e-14
 * device instance $1023 r0 *1 345.6,110.12 cap_mim_2f0_m4m5_noshield
 C$1023 \$103 topn 3.56528e-14
 * device instance $1024 r0 *1 352,110.12 cap_mim_2f0_m4m5_noshield
-C$1024 \$86 topn 3.56528e-14
+C$1024 \$87 topn 3.56528e-14
 * device instance $1025 r0 *1 358.4,110.12 cap_mim_2f0_m4m5_noshield
 C$1025 \$103 topn 3.56528e-14
 * device instance $1026 r0 *1 364.8,110.12 cap_mim_2f0_m4m5_noshield
-C$1026 \$86 topn 3.56528e-14
+C$1026 \$87 topn 3.56528e-14
 * device instance $1027 r0 *1 371.2,110.12 cap_mim_2f0_m4m5_noshield
 C$1027 \$103 topn 3.56528e-14
 * device instance $1028 r0 *1 377.6,110.12 cap_mim_2f0_m4m5_noshield
-C$1028 \$86 topn 3.56528e-14
+C$1028 \$87 topn 3.56528e-14
 * device instance $1029 r0 *1 384,110.12 cap_mim_2f0_m4m5_noshield
 C$1029 \$103 topn 3.56528e-14
 * device instance $1030 r0 *1 390.4,110.12 cap_mim_2f0_m4m5_noshield
-C$1030 \$86 topn 3.56528e-14
+C$1030 \$87 topn 3.56528e-14
 * device instance $1031 r0 *1 396.8,110.12 cap_mim_2f0_m4m5_noshield
 C$1031 \$103 topn 3.56528e-14
 * device instance $1032 r0 *1 403.2,110.12 cap_mim_2f0_m4m5_noshield
-C$1032 \$86 topn 3.56528e-14
+C$1032 \$87 topn 3.56528e-14
 * device instance $1033 r0 *1 409.6,110.12 cap_mim_2f0_m4m5_noshield
 C$1033 \$103 topn 3.56528e-14
 * device instance $1034 r0 *1 416,110.12 cap_mim_2f0_m4m5_noshield
-C$1034 \$86 topn 3.56528e-14
+C$1034 \$87 topn 3.56528e-14
 * device instance $1035 r0 *1 422.4,110.12 cap_mim_2f0_m4m5_noshield
 C$1035 \$103 topn 3.56528e-14
 * device instance $1036 r0 *1 2.6,116.52 cap_mim_2f0_m4m5_noshield
@@ -2217,67 +2217,67 @@ C$1066 \$6 topp 3.56528e-14
 * device instance $1067 r0 *1 201,116.52 cap_mim_2f0_m4m5_noshield
 C$1067 \$7 topp 3.56528e-14
 * device instance $1068 r0 *1 224,116.52 cap_mim_2f0_m4m5_noshield
-C$1068 \$86 topn 3.56528e-14
+C$1068 \$87 topn 3.56528e-14
 * device instance $1069 r0 *1 230.4,116.52 cap_mim_2f0_m4m5_noshield
 C$1069 \$95 topn 3.56528e-14
 * device instance $1070 r0 *1 236.8,116.52 cap_mim_2f0_m4m5_noshield
-C$1070 \$86 topn 3.56528e-14
+C$1070 \$87 topn 3.56528e-14
 * device instance $1071 r0 *1 243.2,116.52 cap_mim_2f0_m4m5_noshield
 C$1071 \$95 topn 3.56528e-14
 * device instance $1072 r0 *1 249.6,116.52 cap_mim_2f0_m4m5_noshield
-C$1072 \$86 topn 3.56528e-14
+C$1072 \$87 topn 3.56528e-14
 * device instance $1073 r0 *1 256,116.52 cap_mim_2f0_m4m5_noshield
 C$1073 \$95 topn 3.56528e-14
 * device instance $1074 r0 *1 262.4,116.52 cap_mim_2f0_m4m5_noshield
-C$1074 \$86 topn 3.56528e-14
+C$1074 \$87 topn 3.56528e-14
 * device instance $1075 r0 *1 268.8,116.52 cap_mim_2f0_m4m5_noshield
 C$1075 \$95 topn 3.56528e-14
 * device instance $1076 r0 *1 275.2,116.52 cap_mim_2f0_m4m5_noshield
-C$1076 \$86 topn 3.56528e-14
+C$1076 \$87 topn 3.56528e-14
 * device instance $1077 r0 *1 281.6,116.52 cap_mim_2f0_m4m5_noshield
 C$1077 \$95 topn 3.56528e-14
 * device instance $1078 r0 *1 288,116.52 cap_mim_2f0_m4m5_noshield
-C$1078 \$86 topn 3.56528e-14
+C$1078 \$87 topn 3.56528e-14
 * device instance $1079 r0 *1 294.4,116.52 cap_mim_2f0_m4m5_noshield
 C$1079 \$95 topn 3.56528e-14
 * device instance $1080 r0 *1 300.8,116.52 cap_mim_2f0_m4m5_noshield
-C$1080 \$86 topn 3.56528e-14
+C$1080 \$87 topn 3.56528e-14
 * device instance $1081 r0 *1 307.2,116.52 cap_mim_2f0_m4m5_noshield
 C$1081 \$95 topn 3.56528e-14
 * device instance $1082 r0 *1 313.6,116.52 cap_mim_2f0_m4m5_noshield
-C$1082 \$86 topn 3.56528e-14
+C$1082 \$87 topn 3.56528e-14
 * device instance $1083 r0 *1 320,116.52 cap_mim_2f0_m4m5_noshield
 C$1083 \$95 topn 3.56528e-14
 * device instance $1084 r0 *1 326.4,116.52 cap_mim_2f0_m4m5_noshield
-C$1084 \$86 topn 3.56528e-14
+C$1084 \$87 topn 3.56528e-14
 * device instance $1085 r0 *1 332.8,116.52 cap_mim_2f0_m4m5_noshield
 C$1085 \$95 topn 3.56528e-14
 * device instance $1086 r0 *1 339.2,116.52 cap_mim_2f0_m4m5_noshield
-C$1086 \$86 topn 3.56528e-14
+C$1086 \$87 topn 3.56528e-14
 * device instance $1087 r0 *1 345.6,116.52 cap_mim_2f0_m4m5_noshield
 C$1087 \$95 topn 3.56528e-14
 * device instance $1088 r0 *1 352,116.52 cap_mim_2f0_m4m5_noshield
-C$1088 \$86 topn 3.56528e-14
+C$1088 \$87 topn 3.56528e-14
 * device instance $1089 r0 *1 358.4,116.52 cap_mim_2f0_m4m5_noshield
 C$1089 \$95 topn 3.56528e-14
 * device instance $1090 r0 *1 364.8,116.52 cap_mim_2f0_m4m5_noshield
-C$1090 \$86 topn 3.56528e-14
+C$1090 \$87 topn 3.56528e-14
 * device instance $1091 r0 *1 371.2,116.52 cap_mim_2f0_m4m5_noshield
 C$1091 \$95 topn 3.56528e-14
 * device instance $1092 r0 *1 377.6,116.52 cap_mim_2f0_m4m5_noshield
-C$1092 \$86 topn 3.56528e-14
+C$1092 \$87 topn 3.56528e-14
 * device instance $1093 r0 *1 384,116.52 cap_mim_2f0_m4m5_noshield
 C$1093 \$95 topn 3.56528e-14
 * device instance $1094 r0 *1 390.4,116.52 cap_mim_2f0_m4m5_noshield
-C$1094 \$86 topn 3.56528e-14
+C$1094 \$87 topn 3.56528e-14
 * device instance $1095 r0 *1 396.8,116.52 cap_mim_2f0_m4m5_noshield
 C$1095 \$95 topn 3.56528e-14
 * device instance $1096 r0 *1 403.2,116.52 cap_mim_2f0_m4m5_noshield
-C$1096 \$86 topn 3.56528e-14
+C$1096 \$87 topn 3.56528e-14
 * device instance $1097 r0 *1 409.6,116.52 cap_mim_2f0_m4m5_noshield
 C$1097 \$95 topn 3.56528e-14
 * device instance $1098 r0 *1 416,116.52 cap_mim_2f0_m4m5_noshield
-C$1098 \$86 topn 3.56528e-14
+C$1098 \$87 topn 3.56528e-14
 * device instance $1099 r0 *1 422.4,116.52 cap_mim_2f0_m4m5_noshield
 C$1099 \$95 topn 3.56528e-14
 * device instance $1100 r0 *1 2.6,122.92 cap_mim_2f0_m4m5_noshield
@@ -2345,67 +2345,67 @@ C$1130 \$6 topp 3.56528e-14
 * device instance $1131 r0 *1 201,122.92 cap_mim_2f0_m4m5_noshield
 C$1131 \$7 topp 3.56528e-14
 * device instance $1132 r0 *1 224,122.92 cap_mim_2f0_m4m5_noshield
-C$1132 \$86 topn 3.56528e-14
+C$1132 \$87 topn 3.56528e-14
 * device instance $1133 r0 *1 230.4,122.92 cap_mim_2f0_m4m5_noshield
 C$1133 \$95 topn 3.56528e-14
 * device instance $1134 r0 *1 236.8,122.92 cap_mim_2f0_m4m5_noshield
-C$1134 \$86 topn 3.56528e-14
+C$1134 \$87 topn 3.56528e-14
 * device instance $1135 r0 *1 243.2,122.92 cap_mim_2f0_m4m5_noshield
 C$1135 \$95 topn 3.56528e-14
 * device instance $1136 r0 *1 249.6,122.92 cap_mim_2f0_m4m5_noshield
-C$1136 \$86 topn 3.56528e-14
+C$1136 \$87 topn 3.56528e-14
 * device instance $1137 r0 *1 256,122.92 cap_mim_2f0_m4m5_noshield
 C$1137 \$95 topn 3.56528e-14
 * device instance $1138 r0 *1 262.4,122.92 cap_mim_2f0_m4m5_noshield
-C$1138 \$86 topn 3.56528e-14
+C$1138 \$87 topn 3.56528e-14
 * device instance $1139 r0 *1 268.8,122.92 cap_mim_2f0_m4m5_noshield
 C$1139 \$95 topn 3.56528e-14
 * device instance $1140 r0 *1 275.2,122.92 cap_mim_2f0_m4m5_noshield
-C$1140 \$86 topn 3.56528e-14
+C$1140 \$87 topn 3.56528e-14
 * device instance $1141 r0 *1 281.6,122.92 cap_mim_2f0_m4m5_noshield
 C$1141 \$95 topn 3.56528e-14
 * device instance $1142 r0 *1 288,122.92 cap_mim_2f0_m4m5_noshield
-C$1142 \$86 topn 3.56528e-14
+C$1142 \$87 topn 3.56528e-14
 * device instance $1143 r0 *1 294.4,122.92 cap_mim_2f0_m4m5_noshield
 C$1143 \$95 topn 3.56528e-14
 * device instance $1144 r0 *1 300.8,122.92 cap_mim_2f0_m4m5_noshield
-C$1144 \$86 topn 3.56528e-14
+C$1144 \$87 topn 3.56528e-14
 * device instance $1145 r0 *1 307.2,122.92 cap_mim_2f0_m4m5_noshield
 C$1145 \$95 topn 3.56528e-14
 * device instance $1146 r0 *1 313.6,122.92 cap_mim_2f0_m4m5_noshield
-C$1146 \$86 topn 3.56528e-14
+C$1146 \$87 topn 3.56528e-14
 * device instance $1147 r0 *1 320,122.92 cap_mim_2f0_m4m5_noshield
 C$1147 \$95 topn 3.56528e-14
 * device instance $1148 r0 *1 326.4,122.92 cap_mim_2f0_m4m5_noshield
-C$1148 \$86 topn 3.56528e-14
+C$1148 \$87 topn 3.56528e-14
 * device instance $1149 r0 *1 332.8,122.92 cap_mim_2f0_m4m5_noshield
 C$1149 \$95 topn 3.56528e-14
 * device instance $1150 r0 *1 339.2,122.92 cap_mim_2f0_m4m5_noshield
-C$1150 \$86 topn 3.56528e-14
+C$1150 \$87 topn 3.56528e-14
 * device instance $1151 r0 *1 345.6,122.92 cap_mim_2f0_m4m5_noshield
 C$1151 \$95 topn 3.56528e-14
 * device instance $1152 r0 *1 352,122.92 cap_mim_2f0_m4m5_noshield
-C$1152 \$86 topn 3.56528e-14
+C$1152 \$87 topn 3.56528e-14
 * device instance $1153 r0 *1 358.4,122.92 cap_mim_2f0_m4m5_noshield
 C$1153 \$95 topn 3.56528e-14
 * device instance $1154 r0 *1 364.8,122.92 cap_mim_2f0_m4m5_noshield
-C$1154 \$86 topn 3.56528e-14
+C$1154 \$87 topn 3.56528e-14
 * device instance $1155 r0 *1 371.2,122.92 cap_mim_2f0_m4m5_noshield
 C$1155 \$95 topn 3.56528e-14
 * device instance $1156 r0 *1 377.6,122.92 cap_mim_2f0_m4m5_noshield
-C$1156 \$86 topn 3.56528e-14
+C$1156 \$87 topn 3.56528e-14
 * device instance $1157 r0 *1 384,122.92 cap_mim_2f0_m4m5_noshield
 C$1157 \$95 topn 3.56528e-14
 * device instance $1158 r0 *1 390.4,122.92 cap_mim_2f0_m4m5_noshield
-C$1158 \$86 topn 3.56528e-14
+C$1158 \$87 topn 3.56528e-14
 * device instance $1159 r0 *1 396.8,122.92 cap_mim_2f0_m4m5_noshield
 C$1159 \$95 topn 3.56528e-14
 * device instance $1160 r0 *1 403.2,122.92 cap_mim_2f0_m4m5_noshield
-C$1160 \$86 topn 3.56528e-14
+C$1160 \$87 topn 3.56528e-14
 * device instance $1161 r0 *1 409.6,122.92 cap_mim_2f0_m4m5_noshield
 C$1161 \$95 topn 3.56528e-14
 * device instance $1162 r0 *1 416,122.92 cap_mim_2f0_m4m5_noshield
-C$1162 \$86 topn 3.56528e-14
+C$1162 \$87 topn 3.56528e-14
 * device instance $1163 r0 *1 422.4,122.92 cap_mim_2f0_m4m5_noshield
 C$1163 \$95 topn 3.56528e-14
 * device instance $1164 r0 *1 2.6,129.32 cap_mim_2f0_m4m5_noshield
@@ -2475,67 +2475,67 @@ C$1195 \$6 topp 3.56528e-14
 * device instance $1196 r0 *1 224,129.32 cap_mim_2f0_m4m5_noshield
 C$1196 \$95 topn 3.56528e-14
 * device instance $1197 r0 *1 230.4,129.32 cap_mim_2f0_m4m5_noshield
-C$1197 \$86 topn 3.56528e-14
+C$1197 \$87 topn 3.56528e-14
 * device instance $1198 r0 *1 236.8,129.32 cap_mim_2f0_m4m5_noshield
 C$1198 \$95 topn 3.56528e-14
 * device instance $1199 r0 *1 243.2,129.32 cap_mim_2f0_m4m5_noshield
-C$1199 \$86 topn 3.56528e-14
+C$1199 \$87 topn 3.56528e-14
 * device instance $1200 r0 *1 249.6,129.32 cap_mim_2f0_m4m5_noshield
 C$1200 \$95 topn 3.56528e-14
 * device instance $1201 r0 *1 256,129.32 cap_mim_2f0_m4m5_noshield
-C$1201 \$86 topn 3.56528e-14
+C$1201 \$87 topn 3.56528e-14
 * device instance $1202 r0 *1 262.4,129.32 cap_mim_2f0_m4m5_noshield
 C$1202 \$95 topn 3.56528e-14
 * device instance $1203 r0 *1 268.8,129.32 cap_mim_2f0_m4m5_noshield
-C$1203 \$86 topn 3.56528e-14
+C$1203 \$87 topn 3.56528e-14
 * device instance $1204 r0 *1 275.2,129.32 cap_mim_2f0_m4m5_noshield
 C$1204 \$95 topn 3.56528e-14
 * device instance $1205 r0 *1 281.6,129.32 cap_mim_2f0_m4m5_noshield
-C$1205 \$86 topn 3.56528e-14
+C$1205 \$87 topn 3.56528e-14
 * device instance $1206 r0 *1 288,129.32 cap_mim_2f0_m4m5_noshield
 C$1206 \$95 topn 3.56528e-14
 * device instance $1207 r0 *1 294.4,129.32 cap_mim_2f0_m4m5_noshield
-C$1207 \$86 topn 3.56528e-14
+C$1207 \$87 topn 3.56528e-14
 * device instance $1208 r0 *1 300.8,129.32 cap_mim_2f0_m4m5_noshield
 C$1208 \$95 topn 3.56528e-14
 * device instance $1209 r0 *1 307.2,129.32 cap_mim_2f0_m4m5_noshield
-C$1209 \$86 topn 3.56528e-14
+C$1209 \$87 topn 3.56528e-14
 * device instance $1210 r0 *1 313.6,129.32 cap_mim_2f0_m4m5_noshield
 C$1210 \$95 topn 3.56528e-14
 * device instance $1211 r0 *1 320,129.32 cap_mim_2f0_m4m5_noshield
-C$1211 \$86 topn 3.56528e-14
+C$1211 \$87 topn 3.56528e-14
 * device instance $1212 r0 *1 326.4,129.32 cap_mim_2f0_m4m5_noshield
 C$1212 \$95 topn 3.56528e-14
 * device instance $1213 r0 *1 332.8,129.32 cap_mim_2f0_m4m5_noshield
-C$1213 \$86 topn 3.56528e-14
+C$1213 \$87 topn 3.56528e-14
 * device instance $1214 r0 *1 339.2,129.32 cap_mim_2f0_m4m5_noshield
 C$1214 \$95 topn 3.56528e-14
 * device instance $1215 r0 *1 345.6,129.32 cap_mim_2f0_m4m5_noshield
-C$1215 \$86 topn 3.56528e-14
+C$1215 \$87 topn 3.56528e-14
 * device instance $1216 r0 *1 352,129.32 cap_mim_2f0_m4m5_noshield
 C$1216 \$95 topn 3.56528e-14
 * device instance $1217 r0 *1 358.4,129.32 cap_mim_2f0_m4m5_noshield
-C$1217 \$86 topn 3.56528e-14
+C$1217 \$87 topn 3.56528e-14
 * device instance $1218 r0 *1 364.8,129.32 cap_mim_2f0_m4m5_noshield
 C$1218 \$95 topn 3.56528e-14
 * device instance $1219 r0 *1 371.2,129.32 cap_mim_2f0_m4m5_noshield
-C$1219 \$86 topn 3.56528e-14
+C$1219 \$87 topn 3.56528e-14
 * device instance $1220 r0 *1 377.6,129.32 cap_mim_2f0_m4m5_noshield
 C$1220 \$95 topn 3.56528e-14
 * device instance $1221 r0 *1 384,129.32 cap_mim_2f0_m4m5_noshield
-C$1221 \$86 topn 3.56528e-14
+C$1221 \$87 topn 3.56528e-14
 * device instance $1222 r0 *1 390.4,129.32 cap_mim_2f0_m4m5_noshield
 C$1222 \$95 topn 3.56528e-14
 * device instance $1223 r0 *1 396.8,129.32 cap_mim_2f0_m4m5_noshield
-C$1223 \$86 topn 3.56528e-14
+C$1223 \$87 topn 3.56528e-14
 * device instance $1224 r0 *1 403.2,129.32 cap_mim_2f0_m4m5_noshield
 C$1224 \$95 topn 3.56528e-14
 * device instance $1225 r0 *1 409.6,129.32 cap_mim_2f0_m4m5_noshield
-C$1225 \$86 topn 3.56528e-14
+C$1225 \$87 topn 3.56528e-14
 * device instance $1226 r0 *1 416,129.32 cap_mim_2f0_m4m5_noshield
 C$1226 \$95 topn 3.56528e-14
 * device instance $1227 r0 *1 422.4,129.32 cap_mim_2f0_m4m5_noshield
-C$1227 \$86 topn 3.56528e-14
+C$1227 \$87 topn 3.56528e-14
 * device instance $1228 r0 *1 2.6,135.72 cap_mim_2f0_m4m5_noshield
 C$1228 \$7 topp 3.56528e-14
 * device instance $1229 r0 *1 9,135.72 cap_mim_2f0_m4m5_noshield
@@ -2603,67 +2603,67 @@ C$1259 \$6 topp 3.56528e-14
 * device instance $1260 r0 *1 224,135.72 cap_mim_2f0_m4m5_noshield
 C$1260 \$95 topn 3.56528e-14
 * device instance $1261 r0 *1 230.4,135.72 cap_mim_2f0_m4m5_noshield
-C$1261 \$86 topn 3.56528e-14
+C$1261 \$87 topn 3.56528e-14
 * device instance $1262 r0 *1 236.8,135.72 cap_mim_2f0_m4m5_noshield
 C$1262 \$95 topn 3.56528e-14
 * device instance $1263 r0 *1 243.2,135.72 cap_mim_2f0_m4m5_noshield
-C$1263 \$86 topn 3.56528e-14
+C$1263 \$87 topn 3.56528e-14
 * device instance $1264 r0 *1 249.6,135.72 cap_mim_2f0_m4m5_noshield
 C$1264 \$95 topn 3.56528e-14
 * device instance $1265 r0 *1 256,135.72 cap_mim_2f0_m4m5_noshield
-C$1265 \$86 topn 3.56528e-14
+C$1265 \$87 topn 3.56528e-14
 * device instance $1266 r0 *1 262.4,135.72 cap_mim_2f0_m4m5_noshield
 C$1266 \$95 topn 3.56528e-14
 * device instance $1267 r0 *1 268.8,135.72 cap_mim_2f0_m4m5_noshield
-C$1267 \$86 topn 3.56528e-14
+C$1267 \$87 topn 3.56528e-14
 * device instance $1268 r0 *1 275.2,135.72 cap_mim_2f0_m4m5_noshield
 C$1268 \$95 topn 3.56528e-14
 * device instance $1269 r0 *1 281.6,135.72 cap_mim_2f0_m4m5_noshield
-C$1269 \$86 topn 3.56528e-14
+C$1269 \$87 topn 3.56528e-14
 * device instance $1270 r0 *1 288,135.72 cap_mim_2f0_m4m5_noshield
 C$1270 \$95 topn 3.56528e-14
 * device instance $1271 r0 *1 294.4,135.72 cap_mim_2f0_m4m5_noshield
-C$1271 \$86 topn 3.56528e-14
+C$1271 \$87 topn 3.56528e-14
 * device instance $1272 r0 *1 300.8,135.72 cap_mim_2f0_m4m5_noshield
 C$1272 \$95 topn 3.56528e-14
 * device instance $1273 r0 *1 307.2,135.72 cap_mim_2f0_m4m5_noshield
-C$1273 \$86 topn 3.56528e-14
+C$1273 \$87 topn 3.56528e-14
 * device instance $1274 r0 *1 313.6,135.72 cap_mim_2f0_m4m5_noshield
 C$1274 \$95 topn 3.56528e-14
 * device instance $1275 r0 *1 320,135.72 cap_mim_2f0_m4m5_noshield
-C$1275 \$86 topn 3.56528e-14
+C$1275 \$87 topn 3.56528e-14
 * device instance $1276 r0 *1 326.4,135.72 cap_mim_2f0_m4m5_noshield
 C$1276 \$95 topn 3.56528e-14
 * device instance $1277 r0 *1 332.8,135.72 cap_mim_2f0_m4m5_noshield
-C$1277 \$86 topn 3.56528e-14
+C$1277 \$87 topn 3.56528e-14
 * device instance $1278 r0 *1 339.2,135.72 cap_mim_2f0_m4m5_noshield
 C$1278 \$95 topn 3.56528e-14
 * device instance $1279 r0 *1 345.6,135.72 cap_mim_2f0_m4m5_noshield
-C$1279 \$86 topn 3.56528e-14
+C$1279 \$87 topn 3.56528e-14
 * device instance $1280 r0 *1 352,135.72 cap_mim_2f0_m4m5_noshield
 C$1280 \$95 topn 3.56528e-14
 * device instance $1281 r0 *1 358.4,135.72 cap_mim_2f0_m4m5_noshield
-C$1281 \$86 topn 3.56528e-14
+C$1281 \$87 topn 3.56528e-14
 * device instance $1282 r0 *1 364.8,135.72 cap_mim_2f0_m4m5_noshield
 C$1282 \$95 topn 3.56528e-14
 * device instance $1283 r0 *1 371.2,135.72 cap_mim_2f0_m4m5_noshield
-C$1283 \$86 topn 3.56528e-14
+C$1283 \$87 topn 3.56528e-14
 * device instance $1284 r0 *1 377.6,135.72 cap_mim_2f0_m4m5_noshield
 C$1284 \$95 topn 3.56528e-14
 * device instance $1285 r0 *1 384,135.72 cap_mim_2f0_m4m5_noshield
-C$1285 \$86 topn 3.56528e-14
+C$1285 \$87 topn 3.56528e-14
 * device instance $1286 r0 *1 390.4,135.72 cap_mim_2f0_m4m5_noshield
 C$1286 \$95 topn 3.56528e-14
 * device instance $1287 r0 *1 396.8,135.72 cap_mim_2f0_m4m5_noshield
-C$1287 \$86 topn 3.56528e-14
+C$1287 \$87 topn 3.56528e-14
 * device instance $1288 r0 *1 403.2,135.72 cap_mim_2f0_m4m5_noshield
 C$1288 \$95 topn 3.56528e-14
 * device instance $1289 r0 *1 409.6,135.72 cap_mim_2f0_m4m5_noshield
-C$1289 \$86 topn 3.56528e-14
+C$1289 \$87 topn 3.56528e-14
 * device instance $1290 r0 *1 416,135.72 cap_mim_2f0_m4m5_noshield
 C$1290 \$95 topn 3.56528e-14
 * device instance $1291 r0 *1 422.4,135.72 cap_mim_2f0_m4m5_noshield
-C$1291 \$86 topn 3.56528e-14
+C$1291 \$87 topn 3.56528e-14
 * device instance $1292 r0 *1 2.6,142.12 cap_mim_2f0_m4m5_noshield
 C$1292 \$8 topp 3.56528e-14
 * device instance $1293 r0 *1 9,142.12 cap_mim_2f0_m4m5_noshield
@@ -2731,67 +2731,67 @@ C$1323 \$6 topp 3.56528e-14
 * device instance $1324 r0 *1 224,142.12 cap_mim_2f0_m4m5_noshield
 C$1324 \$103 topn 3.56528e-14
 * device instance $1325 r0 *1 230.4,142.12 cap_mim_2f0_m4m5_noshield
-C$1325 \$86 topn 3.56528e-14
+C$1325 \$87 topn 3.56528e-14
 * device instance $1326 r0 *1 236.8,142.12 cap_mim_2f0_m4m5_noshield
 C$1326 \$103 topn 3.56528e-14
 * device instance $1327 r0 *1 243.2,142.12 cap_mim_2f0_m4m5_noshield
-C$1327 \$86 topn 3.56528e-14
+C$1327 \$87 topn 3.56528e-14
 * device instance $1328 r0 *1 249.6,142.12 cap_mim_2f0_m4m5_noshield
 C$1328 \$103 topn 3.56528e-14
 * device instance $1329 r0 *1 256,142.12 cap_mim_2f0_m4m5_noshield
-C$1329 \$86 topn 3.56528e-14
+C$1329 \$87 topn 3.56528e-14
 * device instance $1330 r0 *1 262.4,142.12 cap_mim_2f0_m4m5_noshield
 C$1330 \$103 topn 3.56528e-14
 * device instance $1331 r0 *1 268.8,142.12 cap_mim_2f0_m4m5_noshield
-C$1331 \$86 topn 3.56528e-14
+C$1331 \$87 topn 3.56528e-14
 * device instance $1332 r0 *1 275.2,142.12 cap_mim_2f0_m4m5_noshield
 C$1332 \$103 topn 3.56528e-14
 * device instance $1333 r0 *1 281.6,142.12 cap_mim_2f0_m4m5_noshield
-C$1333 \$86 topn 3.56528e-14
+C$1333 \$87 topn 3.56528e-14
 * device instance $1334 r0 *1 288,142.12 cap_mim_2f0_m4m5_noshield
 C$1334 \$103 topn 3.56528e-14
 * device instance $1335 r0 *1 294.4,142.12 cap_mim_2f0_m4m5_noshield
-C$1335 \$86 topn 3.56528e-14
+C$1335 \$87 topn 3.56528e-14
 * device instance $1336 r0 *1 300.8,142.12 cap_mim_2f0_m4m5_noshield
 C$1336 \$103 topn 3.56528e-14
 * device instance $1337 r0 *1 307.2,142.12 cap_mim_2f0_m4m5_noshield
-C$1337 \$86 topn 3.56528e-14
+C$1337 \$87 topn 3.56528e-14
 * device instance $1338 r0 *1 313.6,142.12 cap_mim_2f0_m4m5_noshield
 C$1338 \$103 topn 3.56528e-14
 * device instance $1339 r0 *1 320,142.12 cap_mim_2f0_m4m5_noshield
-C$1339 \$86 topn 3.56528e-14
+C$1339 \$87 topn 3.56528e-14
 * device instance $1340 r0 *1 326.4,142.12 cap_mim_2f0_m4m5_noshield
 C$1340 \$103 topn 3.56528e-14
 * device instance $1341 r0 *1 332.8,142.12 cap_mim_2f0_m4m5_noshield
-C$1341 \$86 topn 3.56528e-14
+C$1341 \$87 topn 3.56528e-14
 * device instance $1342 r0 *1 339.2,142.12 cap_mim_2f0_m4m5_noshield
 C$1342 \$103 topn 3.56528e-14
 * device instance $1343 r0 *1 345.6,142.12 cap_mim_2f0_m4m5_noshield
-C$1343 \$86 topn 3.56528e-14
+C$1343 \$87 topn 3.56528e-14
 * device instance $1344 r0 *1 352,142.12 cap_mim_2f0_m4m5_noshield
 C$1344 \$103 topn 3.56528e-14
 * device instance $1345 r0 *1 358.4,142.12 cap_mim_2f0_m4m5_noshield
-C$1345 \$86 topn 3.56528e-14
+C$1345 \$87 topn 3.56528e-14
 * device instance $1346 r0 *1 364.8,142.12 cap_mim_2f0_m4m5_noshield
 C$1346 \$103 topn 3.56528e-14
 * device instance $1347 r0 *1 371.2,142.12 cap_mim_2f0_m4m5_noshield
-C$1347 \$86 topn 3.56528e-14
+C$1347 \$87 topn 3.56528e-14
 * device instance $1348 r0 *1 377.6,142.12 cap_mim_2f0_m4m5_noshield
 C$1348 \$103 topn 3.56528e-14
 * device instance $1349 r0 *1 384,142.12 cap_mim_2f0_m4m5_noshield
-C$1349 \$86 topn 3.56528e-14
+C$1349 \$87 topn 3.56528e-14
 * device instance $1350 r0 *1 390.4,142.12 cap_mim_2f0_m4m5_noshield
 C$1350 \$103 topn 3.56528e-14
 * device instance $1351 r0 *1 396.8,142.12 cap_mim_2f0_m4m5_noshield
-C$1351 \$86 topn 3.56528e-14
+C$1351 \$87 topn 3.56528e-14
 * device instance $1352 r0 *1 403.2,142.12 cap_mim_2f0_m4m5_noshield
 C$1352 \$103 topn 3.56528e-14
 * device instance $1353 r0 *1 409.6,142.12 cap_mim_2f0_m4m5_noshield
-C$1353 \$86 topn 3.56528e-14
+C$1353 \$87 topn 3.56528e-14
 * device instance $1354 r0 *1 416,142.12 cap_mim_2f0_m4m5_noshield
 C$1354 \$103 topn 3.56528e-14
 * device instance $1355 r0 *1 422.4,142.12 cap_mim_2f0_m4m5_noshield
-C$1355 \$86 topn 3.56528e-14
+C$1355 \$87 topn 3.56528e-14
 * device instance $1356 r0 *1 2.6,148.52 cap_mim_2f0_m4m5_noshield
 C$1356 \$9 topp 3.56528e-14
 * device instance $1357 r0 *1 9,148.52 cap_mim_2f0_m4m5_noshield
@@ -2859,67 +2859,67 @@ C$1387 \$6 topp 3.56528e-14
 * device instance $1388 r0 *1 224,148.52 cap_mim_2f0_m4m5_noshield
 C$1388 \$111 topn 3.56528e-14
 * device instance $1389 r0 *1 230.4,148.52 cap_mim_2f0_m4m5_noshield
-C$1389 \$86 topn 3.56528e-14
+C$1389 \$87 topn 3.56528e-14
 * device instance $1390 r0 *1 236.8,148.52 cap_mim_2f0_m4m5_noshield
 C$1390 \$111 topn 3.56528e-14
 * device instance $1391 r0 *1 243.2,148.52 cap_mim_2f0_m4m5_noshield
-C$1391 \$86 topn 3.56528e-14
+C$1391 \$87 topn 3.56528e-14
 * device instance $1392 r0 *1 249.6,148.52 cap_mim_2f0_m4m5_noshield
 C$1392 \$111 topn 3.56528e-14
 * device instance $1393 r0 *1 256,148.52 cap_mim_2f0_m4m5_noshield
-C$1393 \$86 topn 3.56528e-14
+C$1393 \$87 topn 3.56528e-14
 * device instance $1394 r0 *1 262.4,148.52 cap_mim_2f0_m4m5_noshield
 C$1394 \$111 topn 3.56528e-14
 * device instance $1395 r0 *1 268.8,148.52 cap_mim_2f0_m4m5_noshield
-C$1395 \$86 topn 3.56528e-14
+C$1395 \$87 topn 3.56528e-14
 * device instance $1396 r0 *1 275.2,148.52 cap_mim_2f0_m4m5_noshield
 C$1396 \$111 topn 3.56528e-14
 * device instance $1397 r0 *1 281.6,148.52 cap_mim_2f0_m4m5_noshield
-C$1397 \$86 topn 3.56528e-14
+C$1397 \$87 topn 3.56528e-14
 * device instance $1398 r0 *1 288,148.52 cap_mim_2f0_m4m5_noshield
 C$1398 \$111 topn 3.56528e-14
 * device instance $1399 r0 *1 294.4,148.52 cap_mim_2f0_m4m5_noshield
-C$1399 \$86 topn 3.56528e-14
+C$1399 \$87 topn 3.56528e-14
 * device instance $1400 r0 *1 300.8,148.52 cap_mim_2f0_m4m5_noshield
 C$1400 \$111 topn 3.56528e-14
 * device instance $1401 r0 *1 307.2,148.52 cap_mim_2f0_m4m5_noshield
-C$1401 \$86 topn 3.56528e-14
+C$1401 \$87 topn 3.56528e-14
 * device instance $1402 r0 *1 313.6,148.52 cap_mim_2f0_m4m5_noshield
 C$1402 \$111 topn 3.56528e-14
 * device instance $1403 r0 *1 320,148.52 cap_mim_2f0_m4m5_noshield
-C$1403 \$86 topn 3.56528e-14
+C$1403 \$87 topn 3.56528e-14
 * device instance $1404 r0 *1 326.4,148.52 cap_mim_2f0_m4m5_noshield
 C$1404 \$119 topn 3.56528e-14
 * device instance $1405 r0 *1 332.8,148.52 cap_mim_2f0_m4m5_noshield
-C$1405 \$86 topn 3.56528e-14
+C$1405 \$87 topn 3.56528e-14
 * device instance $1406 r0 *1 339.2,148.52 cap_mim_2f0_m4m5_noshield
 C$1406 \$119 topn 3.56528e-14
 * device instance $1407 r0 *1 345.6,148.52 cap_mim_2f0_m4m5_noshield
-C$1407 \$86 topn 3.56528e-14
+C$1407 \$87 topn 3.56528e-14
 * device instance $1408 r0 *1 352,148.52 cap_mim_2f0_m4m5_noshield
 C$1408 \$119 topn 3.56528e-14
 * device instance $1409 r0 *1 358.4,148.52 cap_mim_2f0_m4m5_noshield
-C$1409 \$86 topn 3.56528e-14
+C$1409 \$87 topn 3.56528e-14
 * device instance $1410 r0 *1 364.8,148.52 cap_mim_2f0_m4m5_noshield
 C$1410 \$119 topn 3.56528e-14
 * device instance $1411 r0 *1 371.2,148.52 cap_mim_2f0_m4m5_noshield
-C$1411 \$86 topn 3.56528e-14
+C$1411 \$87 topn 3.56528e-14
 * device instance $1412 r0 *1 377.6,148.52 cap_mim_2f0_m4m5_noshield
 C$1412 \$127 topn 3.56528e-14
 * device instance $1413 r0 *1 384,148.52 cap_mim_2f0_m4m5_noshield
-C$1413 \$86 topn 3.56528e-14
+C$1413 \$87 topn 3.56528e-14
 * device instance $1414 r0 *1 390.4,148.52 cap_mim_2f0_m4m5_noshield
 C$1414 \$127 topn 3.56528e-14
 * device instance $1415 r0 *1 396.8,148.52 cap_mim_2f0_m4m5_noshield
-C$1415 \$86 topn 3.56528e-14
+C$1415 \$87 topn 3.56528e-14
 * device instance $1416 r0 *1 403.2,148.52 cap_mim_2f0_m4m5_noshield
 C$1416 \$135 topn 3.56528e-14
 * device instance $1417 r0 *1 409.6,148.52 cap_mim_2f0_m4m5_noshield
-C$1417 \$86 topn 3.56528e-14
+C$1417 \$87 topn 3.56528e-14
 * device instance $1418 r0 *1 416,148.52 cap_mim_2f0_m4m5_noshield
 C$1418 \$143 topn 3.56528e-14
 * device instance $1419 r0 *1 422.4,148.52 cap_mim_2f0_m4m5_noshield
-C$1419 \$86 topn 3.56528e-14
+C$1419 \$87 topn 3.56528e-14
 * device instance $1420 r0 *1 577.68,64.805 ppolyf_u_1k
 X$1420 vdd XCMP_pop vss ppolyf_u_1k r=150000 L=150U W=1U
 * device instance $1421 r0 *1 584.03,64.805 ppolyf_u_1k
