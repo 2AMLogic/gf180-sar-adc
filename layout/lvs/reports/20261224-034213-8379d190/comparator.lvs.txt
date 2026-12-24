@@ -1,0 +1,17 @@
+layout: layout/adc-top/comparator.spice
+reference: layout/adc-top/comparator.ref.spice
+top: COMPARATOR
+engine: klayout
+status: match
+mismatches: 1
+errors: 0
+  nets: layout=20  reference=20  matched=20
+  devices: layout=29  reference=29  matched=29
+  pins: layout=10  reference=10  matched=10
+power_connectivity: unchecked
+  (reference.form is 'plain-element', whose reference netlist carries its own power/ground pins and nets -- they take part in the ordinary compare, so this check (which exists to cover the signal-only 'gate-level-verilog' form) does not apply)
+
+category_counts:
+  device.geometry_not_compared: 1
+
+[warning] device.geometry_not_compared  (both)  device class 'ppolyf_u_1k' is a resistor class, whose ['A', 'L', 'P', 'W'] parameter(s) KLayout declares *secondary*: kdb.NetlistComparer compares primary parameters only, so none of them took part in this compare and each is NOT verified -- this resistor's geometry could differ between the two sides by any amount and this run would still report 'match'. The compared parameter(s) were ['R']. Name them in options.compare_parameters to compare them (see docs/cli/lvs.md, 'device.geometry_not_compared')
