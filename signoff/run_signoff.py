@@ -469,6 +469,9 @@ def _attested_hashes(envelope: dict) -> list:
     pin it under `artifacts` for exactly that reason (see the `10.analog`
     note there). Re-hashing it would make the check below fail on an
     untouched tree. Step 6 of `check()` is what keeps that file honest.
+    Since issue #652 the inventory lists that file presence-only
+    (klayout-tools#5615), so a freshly attested envelope records no hash
+    for it at all; the skip stays as the guard for any envelope that does.
     """
     out = []
     for entry in envelope["attestation"].get("checks") or []:
@@ -1081,8 +1084,8 @@ def resolve_klt(root: str, klt: str | None) -> str:
         ),
         toolchain_path="signoff/toolchain.json",
         hint=(
-            "A released wheel is NOT interchangeable here -- see that file's "
-            "_comment on why the item-11 row needs this commit."
+            "See that file's _comment: the pin is checked against the grading "
+            "ruleset and the checklist hash as well as the version."
         ),
     )
     return found

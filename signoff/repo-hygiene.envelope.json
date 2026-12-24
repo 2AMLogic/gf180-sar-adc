@@ -31,14 +31,14 @@
         "role": "hygiene",
         "path": "README.md",
         "passed": true,
-        "content_hash": "sha256:6046f1edf653ed6d2b206106a43542fc07aa23c43cc47e5ea08d72ca251d44d0"
+        "attest": "presence"
       },
       {
         "check": "present",
         "role": "hygiene",
         "path": "docs/environment-setup.md",
         "passed": true,
-        "content_hash": "sha256:3ad29a7a527cf6b2f6898d7834f2fd5b9c577f30658a0862b6c04899a240fbb5"
+        "content_hash": "sha256:254d4aa49a72e1938ed3258ee5857d8817aacfe7383606b1b38e231f6ed6eafa"
       },
       {
         "check": "present",
@@ -110,11 +110,14 @@
         "exit_status": 0,
         "passed": true
       }
-    ]
+    ],
+    "description": "T1 item 10, shared by both partitions: README.md (what the block is, its spec table, how to reproduce every result), sim/README.md, docs/environment-setup.md, LICENSE and the PDK-free CI workflow, plus the hermetic self-checks that workflow runs. README.md is attested PRESENCE-ONLY (klayout-tools#5615): it carries the signoff:current-record pointer that signoff/run_signoff.py --regen re-points once the record id exists, so a content hash recorded at attest time is stale after the very regen that cites it, and the grader re-hashes every recorded hash (klayout-tools#4197, in the pinned 0.10.0). Its links are still exercised by the markdown-links check at every attestation and its pointer by run_signoff.py --check. The checks attest that the harness (its unit tests), the Python sources (byte-compiled under sim, layout, design, signoff and scripts: the same trees package.json's check:syntax compiles), the markdown links and the characterization-summary citations are valid on this tree. They deliberately exclude every CI check that reads the committed signoff verdict (the README status-table check, the remaining unit tests, signoff/run_signoff.py --check): those would be circular for an envelope the verdict itself cites, and CI runs them on every pull request anyway. They do not attest that a CI run is green, which is read off the pull request."
   },
   "provenance": {
-    "klt_version": "0.7.1.dev1744+g44cc42323184",
-    "klayout_version": null,
+    "klt_version": "0.10.0",
+    "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
+    "klt_reinstall_spec": "klayout-tools==0.10.0",
+    "klayout_version": "0.30.13",
     "pdk": null,
     "deck": null,
     "input": {
@@ -122,7 +125,7 @@
         "path": "signoff/repo-hygiene-inventory.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:f9f9c49e450d934c94b9ae8a6e3b9abbffb3d4fd2e3a8a864513b6d9675b9b0d"
+      "content_hash": "sha256:68e92c6767a41cc04a30a43bcb360f3a744dcdd91325aa246a5873e4a50d384d"
     }
   }
 }

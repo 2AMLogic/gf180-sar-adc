@@ -91,19 +91,76 @@
         "exit_status": 0,
         "passed": true
       }
-    ]
+    ],
+    "description": "T1 item 1 (Design sources), ANALOG partition of gf180-sar-adc: the drawn schematics, the generator that assembles the top-level analog netlist, and the netlists derived from them, each with the command that fails when it is stale. Issue #560. See signoff/README.md for what is and is not covered."
   },
   "provenance": {
-    "klt_version": "0.7.1.dev1744+g44cc42323184",
-    "klayout_version": null,
+    "klt_version": "0.10.0",
+    "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
+    "klt_reinstall_spec": "klayout-tools==0.10.0",
+    "klayout_version": "0.30.13",
     "pdk": null,
     "deck": null,
     "input": {
-      "path": {
-        "path": "signoff/design-source/inventory.analog.json",
-        "scope": "repo"
-      },
-      "content_hash": "sha256:9244f71b30da1543c98686ed1daf617d3bf1cd9ac3d05fb60a047e567eb5c593"
+      "paths": [
+        {
+          "path": {
+            "path": "design/adc-top/adc_top.spice",
+            "scope": "repo"
+          },
+          "content_hash": "sha256:3715b712694b03f444fbb4e9ea786dc324b00ff27ed02587e376d65594677364"
+        },
+        {
+          "path": {
+            "path": "design/adc-top/gen_adc_top.py",
+            "scope": "repo"
+          },
+          "content_hash": "sha256:d1761aab5a9c96f49f806e2797875bb65e8da31ddc747766a1ea20bf3746cd3e"
+        },
+        {
+          "path": {
+            "path": "design/cdac/cdac_array.sch",
+            "scope": "repo"
+          },
+          "content_hash": "sha256:6c061cbc8c36d9e5cf6ddce37312703e5eb83b92415f73d6e8f7801c886d77e5"
+        },
+        {
+          "path": {
+            "path": "design/comparator/comparator.sch",
+            "scope": "repo"
+          },
+          "content_hash": "sha256:3524074b3ea1a6d26453d0f600c49a29b7636d8305cf403a2eda5d435f44f89e"
+        },
+        {
+          "path": {
+            "path": "design/comparator/comparator.spice",
+            "scope": "repo"
+          },
+          "content_hash": "sha256:e729c3f132cb38565013b7dd47eda3ddad757b030788fae255b298f2da5cd03e"
+        },
+        {
+          "path": {
+            "path": "design/track-switch/track_switch.sch",
+            "scope": "repo"
+          },
+          "content_hash": "sha256:8d0248098004eddcb2a5e66c6a61b0869c8fbe63f99519031bc4ebdf70a4a869"
+        },
+        {
+          "path": {
+            "path": "design/xschemrc",
+            "scope": "repo"
+          },
+          "content_hash": "sha256:5a1cac0e0a4a4d72fb84b3966a7ba71e0ece7498f285eead19bd1cb59fdd13d3"
+        },
+        {
+          "path": {
+            "path": "signoff/design-source/inventory.analog.json",
+            "scope": "repo"
+          },
+          "content_hash": "sha256:9244f71b30da1543c98686ed1daf617d3bf1cd9ac3d05fb60a047e567eb5c593"
+        }
+      ],
+      "content_hash": "sha256:b12703c7b4e68dcf9ba25d715ca3cbec6253b9e67d997c6425b9ec06c5ba852f"
     }
   }
 }

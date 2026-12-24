@@ -1,0 +1,120 @@
+block: gf180-sar-adc  kind: mixed-signal
+tier: none
+T1: 19/22 items met, 1 not_applicable
+
+[MET  ] T1 #1 [analog] Design sources
+        cite: signoff/design-source/design-source.analog.json (kind=generic, status=pass, content_hash=sha256:b12703c7b4e68dcf9ba25d715ca3cbec6253b9e67d997c6425b9ec06c5ba852f, exit_status=0)
+        input: re-hashed the artifact this envelope names -- matches
+        bound: T1 item #1 -> 8 members (content_hash=sha256:b12703c7b4e68dcf9ba25d715ca3cbec6253b9e67d997c6425b9ec06c5ba852f)
+        member design/adc-top/adc_top.spice: verified
+        member design/adc-top/gen_adc_top.py: verified
+        member design/cdac/cdac_array.sch: verified
+        member design/comparator/comparator.sch: verified
+        member design/comparator/comparator.spice: verified
+        member design/track-switch/track_switch.sch: verified
+        member design/xschemrc: verified
+        member signoff/design-source/inventory.analog.json: verified
+        regeneration: not claimed
+[MET  ] T1 #1 [digital] Design sources
+        cite: signoff/design-source/design-source.digital.json (kind=generic, status=pass, content_hash=sha256:e52c7837ea950b7707be7f204c4663df031cc2b32b147347dbf72eeeb4c85152, exit_status=0)
+        input: re-hashed the artifact this envelope names -- matches
+        bound: T1 item #1 -> 7 members (content_hash=sha256:e52c7837ea950b7707be7f204c4663df031cc2b32b147347dbf72eeeb4c85152)
+        member design/sar-logic/flow/sar_ctrl/netlist/sar_ctrl.mcu7t5v0.synth.v: verified
+        member design/sar-logic/flow/sar_ctrl/netlist/sar_ctrl.mcu9t5v0.synth.v: verified
+        member design/sar-logic/flow/synth_sar_ctrl.py: verified
+        member design/sar-logic/gen_sar_logic.py: verified
+        member design/sar-logic/rtl/sar_ctrl.v: verified
+        member design/sar-logic/sar_ctrl.spice: verified
+        member signoff/design-source/inventory.digital.json: verified
+        regeneration: not claimed
+[MET  ] T1 #2 [analog] Layout
+        cite: signoff/layout/layout.analog.json (kind=generic, status=pass, content_hash=sha256:b70635c8b3a7ced119222048716f297c289857d8435559f9bee5148d5c5fbf79, exit_status=0)
+        input: re-hashed the artifact this envelope names -- matches
+        bound: T1 item #2 -> layout/adc-top/adc_block.gds (content_hash=sha256:b70635c8b3a7ced119222048716f297c289857d8435559f9bee5148d5c5fbf79)
+        regeneration: sha256:b70635c8b3a7ced119222048716f297c289857d8435559f9bee5148d5c5fbf79 matches the bound artifact; generator `python3 layout/adc-top/gen_adc_top.py --outdir <empty dir>  # writes <dir>/adc_block.gds` was attested, not run by klt (generator correctness and topical relevance not checked)
+[MET  ] T1 #2 [digital] Layout
+        cite: signoff/layout/layout.digital.json (kind=generic, status=pass, content_hash=sha256:6463fa6be608980981e6d4a0ca1391106f0022d0bea36a9f0d7e26a59d6bc168, exit_status=0)
+        input: re-hashed the artifact this envelope names -- matches
+        bound: T1 item #2 -> layout/adc-top/sar_ctrl/sar_ctrl.gds (content_hash=sha256:6463fa6be608980981e6d4a0ca1391106f0022d0bea36a9f0d7e26a59d6bc168)
+        regeneration: not claimed
+[UNMET] T1 #3 [analog] DRC clean
+        reason: check_failed
+[MET  ] T1 #3 [digital] DRC clean
+        cite: design/sar-logic/flow/sar_ctrl/reports/20261208-210523-7c1e260f.mcu7t5v0.pnr_drc.json (kind=drc, status=clean, content_hash=sha256:6463fa6be608980981e6d4a0ca1391106f0022d0bea36a9f0d7e26a59d6bc168, exit_status=0)
+        input: re-hashed the artifact this envelope names -- matches
+        coverage: layers_in_stream_without_rules=6 (0/0, 21/10, 34/10, 46/10, +2 more), rules_skipped=62 (bjt.separation.comp.1, cap_mk.ongrid.1, comp.separation.guard_ring_mk.1, comp.tap_distance.nwell.lv.1, +58 more), deck_scope=19 (10.4.2 MIM Option B, 10.7 DRC_BJT Mark Layer, 7.12 Contact, 7.13 Metaln, +15 more)
+[MET  ] T1 #4 [analog] LVS clean
+        cite: layout/lvs/reports/20261218-223801-39959be2/adc_block.lvs.json (kind=lvs, status=match, content_hash=sha256:de5fea11f39731df829020d6179c9b7bd5b5322bdb12698d1f4b18ae964ed8a4, exit_status=0)
+        input: re-hashed the artifact this envelope names -- matches
+[MET  ] T1 #4 [digital] LVS clean
+        cite: layout/lvs/sar_ctrl/reports/20261208-210607-7c1e260f/gatelevel.lvs.json (kind=lvs, status=match, content_hash=sha256:2cba396e204479c3402a461514a9ac39e47503fa13e64297532ca86bd23d8692, exit_status=0)
+        input: re-hashed the artifact this envelope names -- matches
+[UNMET] T1 #5 [analog] Full corner verification vs a ratified spec
+        reason: no_evidence
+[MET  ] T1 #5 [digital] Full corner verification vs a ratified spec
+        cite: design/sar-logic/flow/sar_ctrl/reports/20261208-210631-7c1e260f.mcu7t5v0.sta_postroute_multicorner.sta_response.json (kind=sta, status=ok, content_hash=sha256:7887ab644bcac4ebe81d544ca7831f64d0e510ee7e98fb0603bd5d9adb73c772, exit_status=0)
+        input: re-hashed the artifact this envelope names -- matches
+[MET  ] T1 #6 [analog] Statistical claims carry Monte Carlo evidence
+        cite: sim/mc-cdac-mismatch/yield-evidence-177/klt-yield-report.json (kind=yield, status=pass, content_hash=sha256:019b8a7d3fae5317073cc2b62ed9b1900c3ba320c5c2a560626d59f462881794, exit_status=0)
+        input: re-hashed the artifact this envelope names -- matches
+[N/A  ] T1 #6 [digital] Statistical claims carry Monte Carlo evidence
+        not applicable: spec signoff/evidence/digital-partition-spec.json (status=ratified, rows=4, content_hash=sha256:931a8cbff4a7dfdf2abd161b402bb6fc6e672e682e0ee37ece5fd1b9e19fb614)
+        statement: signoff/evidence/digital-partition-na-statement.json (content_hash=sha256:1193b87085339e345a856272658def8a9d20f945f1eaef01f8cefa1f83a4a668)
+          resolution [architectural constant]: The 10-bit width is a count fixed by construction: ten comparator trials (DR-0009, plain binary, no redundancy) loaded into a ten-bit output register. It takes the same value on every corner and every die, so there is no spread to bound.
+          clock [corner-bounded timing]: The requirement on sar_ctrl is that it closes timing at the 62.5 ns period (16 MHz, DR-0003). Static timing analysis bounds that at the PDK's characterised corners (`klt sta`, five gf180mcu_fd_sc_mcu7t5v0 corners; design/sar-logic/flow/sar_ctrl/records/20260915-093934-7ab8971.mcu7t5v0.sta_postroute.md). The corner is the whole condition; no statistical bound is claimed or checked.
+          latency [deterministic cycle count]: A synchronous sequencer (DR-0008) takes exactly 4 sample + 10 bit-trial + 2 reset/output clocks per conversion, so latency is M = 16 clock periods at every corner and on every die. A cycle count is exact; it is checked by simulating the sequence, not by sampling a distribution.
+          interface [functional interface definition]: The row says what interface exists: a parallel output register, with SPI deferred (DR-0005). Whether it exists and carries the ten decisions is pass/fail structural and functional behaviour, not a measured quantity with a spread.
+[MET  ] T1 #7 [analog] Post-layout verification
+        cite: signoff/evidence/adc-block-pex-20261119-090400-5d1b101d.pex-report.json (kind=pex, status=pass, content_hash=sha256:e34ae69ab18339bac65466c16617e9b6483c28b2c95373cac510f287b957f36d, exit_status=0)
+        input: CHANGED -- the artifact this envelope names no longer matches the content_hash it recorded
+        pex input testbenches[0].request: unverifiable
+        pex input testbenches[0].netlist: unverifiable
+        pex input testbenches[0].schematic_netlist: unverifiable
+        pex input reference_netlist: unverifiable
+        body bias: biased (every device body has a DC bias path)
+[MET  ] T1 #7 [digital] Post-layout verification
+        cite: design/sar-logic/tb/reports/20261208-213541-55b4d70e/fv_response.ss_125C_3v00.json (kind=functional-verification, status=pass, content_hash=sha256:b2882ee60c54197277fed3f33cc7bdd63be6767fbbf2ffd2f62d0394aae5b5d1, exit_status=0)
+        input: not re-hashed (content_hash compared against this envelope's own claim only -- the artifact itself was not read)
+[MET  ] T1 #8 [analog] Characterization report
+        cite: signoff/evidence/characterization-summary.analog.json (kind=generic, status=pass, content_hash=sha256:1c6d562fe8e6eb43c41eabc865be955abc809ff2871d5dae77cd93f356cf0617, exit_status=0)
+        input: re-hashed the artifact this envelope names -- matches
+[MET  ] T1 #8 [digital] Characterization report
+        cite: signoff/evidence/characterization-summary.digital.json (kind=generic, status=pass, content_hash=sha256:1c6d562fe8e6eb43c41eabc865be955abc809ff2871d5dae77cd93f356cf0617, exit_status=0)
+        input: re-hashed the artifact this envelope names -- matches
+[MET  ] T1 #9 [analog] Testbenches shipped
+        cite: signoff/testbench-inventory.analog.envelope.json (kind=generic, status=pass, content_hash=sha256:16b47b59f9b23a680f57dccb63852e51c90c46100388283ec29d961cf3493872, exit_status=0)
+        input: re-hashed the artifact this envelope names -- matches
+        bound: T1 item #9 -> signoff/testbench-inventory.analog.json (content_hash=sha256:16b47b59f9b23a680f57dccb63852e51c90c46100388283ec29d961cf3493872)
+[MET  ] T1 #9 [digital] Testbenches shipped
+        cite: signoff/testbench-inventory.digital.envelope.json (kind=generic, status=pass, content_hash=sha256:0484b267561f2609e639540dda7c72d7b0a3f6db2e46f83d5743bdf36e85d958, exit_status=0)
+        input: re-hashed the artifact this envelope names -- matches
+        bound: T1 item #9 -> signoff/testbench-inventory.digital.json (content_hash=sha256:0484b267561f2609e639540dda7c72d7b0a3f6db2e46f83d5743bdf36e85d958)
+[MET  ] T1 #10 [analog] Repo hygiene
+        cite: signoff/repo-hygiene.envelope.json (kind=generic, status=pass, content_hash=sha256:68e92c6767a41cc04a30a43bcb360f3a744dcdd91325aa246a5873e4a50d384d, exit_status=0)
+        input: re-hashed the artifact this envelope names -- matches
+        bound: T1 item #10 -> signoff/repo-hygiene-inventory.json (content_hash=sha256:68e92c6767a41cc04a30a43bcb360f3a744dcdd91325aa246a5873e4a50d384d)
+[MET  ] T1 #10 [digital] Repo hygiene
+        cite: signoff/repo-hygiene.envelope.json (kind=generic, status=pass, content_hash=sha256:68e92c6767a41cc04a30a43bcb360f3a744dcdd91325aa246a5873e4a50d384d, exit_status=0)
+        input: re-hashed the artifact this envelope names -- matches
+        bound: T1 item #10 -> signoff/repo-hygiene-inventory.json (content_hash=sha256:68e92c6767a41cc04a30a43bcb360f3a744dcdd91325aa246a5873e4a50d384d)
+[MET  ] T1 #11 [analog] Power delivery (structural)
+        cite: layout/erc/reports/20261218-224511-54a519f1/adc_block.supply.erc.json (kind=erc, status=not_checked, content_hash=sha256:b70635c8b3a7ced119222048716f297c289857d8435559f9bee5148d5c5fbf79, exit_status=0)
+        input: re-hashed the artifact this envelope names -- matches
+        also: layout/lvs/reports/20261218-223801-39959be2/adc_block.lvs.json (kind=lvs, status=match)
+        power delivery: supplies=vdd, vss, pdn=no (no P&R cited), power_connectivity=unchecked
+        well side rested on the caller's word (asserted region, or a box-selected class): 1 (erc.missing_tie:["substrate_tie"])
+[MET  ] T1 #11 [digital] Power delivery (structural)
+        cite: layout/erc/sar_ctrl/reports/20261208-211853-6772bace/sar_ctrl.supply.erc.json (kind=erc, status=not_checked, content_hash=sha256:6463fa6be608980981e6d4a0ca1391106f0022d0bea36a9f0d7e26a59d6bc168, exit_status=0)
+        input: re-hashed the artifact this envelope names -- matches
+        also: layout/lvs/sar_ctrl/reports/20261208-210607-7c1e260f/gatelevel.lvs.json (kind=lvs, status=match)
+        also: design/sar-logic/flow/sar_ctrl/reports/20261208-210523-7c1e260f.mcu7t5v0.pnr_response.json (kind=place-and-route, status=ok)
+        power delivery: supplies=VDD, VSS, pdn=yes, power_connectivity=match
+[UNMET] T2 #- T2 — signoff-validated
+        reason: tier_not_supported
+[UNMET] T3 #- T3 — silicon-validated
+        reason: tier_not_supported
+[UNMET] T4 #- T4 — production-validated
+        reason: tier_not_supported
+
+source: docs/design-evidence-tiers.md (content_hash=sha256:6df22f04827861ce3f33e4a8753e1bcee7c78c79fdd806e2d04802efab2f05ca)
+build: klt 0.10.0
