@@ -500,6 +500,30 @@ def same_network(previous: dict, report: dict) -> bool:
         return False
 
 
+def _islands(nets: list) -> dict:
+    return {(n["net"], i["island_id"]): i for n in nets for i in n["islands"]}
+
+
+def solved_covers_network(run: dict) -> bool:
+    """Whether every node and edge of the network has exactly one solved
+    sample, and every sample names one of them.
+
+    `ir_drop_map` holds the voltages and currents apart from the geometry in
+    `networks`, so matching geometry says nothing about which were solved.
+    """
+    try:
+        geometry = _islands(run["networks"])
+        solved = _islands(run["ir_drop_map"]["nets"])
+        return geometry.keys() == solved.keys() and all(
+            sorted(x["id"] for x in island[kind])
+            == sorted(x["id"] for x in solved[key][kind])
+            for key, island in geometry.items()
+            for kind in ("nodes", "edges")
+        )
+    except (KeyError, TypeError):
+        return False
+
+
 def report_deltas(previous: dict | None, report: dict) -> dict | None:
     """Largest absolute change in every solved field, old report to new.
 
@@ -509,10 +533,13 @@ def report_deltas(previous: dict | None, report: dict) -> dict | None:
     would also move for any single edit, but this names WHICH quantity
     moved and by how much, which is what a pin bump has to record. Returns
     None when the two reports do not describe the same network (see
-    `same_network`) -- there is no number to report then, and the record
-    says so instead of comparing unlike networks.
+    `same_network`), or either one's solved samples do not cover it (see
+    `solved_covers_network`) -- there is no number to report then, and the
+    record says so instead of comparing unlike or partial solves.
     """
     if previous is None or not same_network(previous, report):
+        return None
+    if not (solved_covers_network(previous) and solved_covers_network(report)):
         return None
     deltas = {
         "droop_mv": 0.0,
@@ -532,11 +559,13 @@ def report_deltas(previous: dict | None, report: dict) -> dict | None:
         return True
 
     try:
-        for net in ("vdd", "vss"):
-            old_geo = _island(previous["networks"], net)
-            new_geo = _island(report["networks"], net)
-            old_sol = _island(previous["ir_drop_map"]["nets"], net)
-            new_sol = _island(report["ir_drop_map"]["nets"], net)
+        old_geos = _islands(previous["networks"])
+        new_geos = _islands(report["networks"])
+        old_sols = _islands(previous["ir_drop_map"]["nets"])
+        new_sols = _islands(report["ir_drop_map"]["nets"])
+        for key, old_geo in old_geos.items():
+            new_geo = new_geos[key]
+            old_sol, new_sol = old_sols[key], new_sols[key]
             if not widest("pad_current_a", old_sol["pad_current_a"], new_sol["pad_current_a"]):
                 return None
             for old, new, fields in (
@@ -550,7 +579,7 @@ def report_deltas(previous: dict | None, report: dict) -> dict | None:
                     for field in fields:
                         if not widest(field, entry.get(field), other.get(field)):
                             return None
-    except (KeyError, TypeError, StopIteration):
+    except (KeyError, TypeError):
         return None
     return deltas
 
@@ -1031,7 +1060,8 @@ def change_against_previous(rec_id: str, manifest: dict, results: list[dict]) ->
         "(`report_deltas`), not only the sites tabulated above. Ids are "
         "matched only where every node keeps its layer and position and "
         "every edge its kind, layer and endpoints; otherwise those columns "
-        "read n/a and no edge is compared.",
+        "read n/a and no edge is compared. They also read n/a where either "
+        "report lacks a solved sample for any node or edge.",
         "",
         "| Case | Worst combined, mV | Budget | EM | Worst site | "
         "max abs Δ droop, mV | max abs Δ current, A | max abs Δ R, Ω |",

@@ -962,10 +962,25 @@ def check(root: str, verbose: bool = True) -> list:
                 "file": na["spec"]["file"],
                 "parts": [na["spec"], na["statement"]],
             }
-        if not cit or not cit.get("file"):
-            continue
         row = row_key(item)
         key = row.split("#", 1)[1] if "#" in row else row
+        if not cit:
+            # A failed row renders `citation: null` but names the envelope it
+            # read under `detail.cited_evidence`.
+            cit = (item.get("detail") or {}).get("cited_evidence")
+            if cit and isinstance(cites.get(key), list):
+                # One failing member of several: it must still be one the
+                # manifest names, but it cannot speak for the others, so the
+                # row stays uncomparable (declared below).
+                if (cit.get("file"), cit.get("content_hash")) not in cites[key]:
+                    fail(
+                        f"row {row}: report failed on {cit.get('file')}, which "
+                        "the manifest no longer cites at that pin -- a citation "
+                        "was re-pointed without `--regen`"
+                    )
+                continue
+        if not cit or not cit.get("file"):
+            continue
         graded.add(key)
         if key not in cites:
             fail(
@@ -1006,11 +1021,9 @@ def check(root: str, verbose: bool = True) -> list:
         if _check_report_citation_part(f"row {row}", cit, want_file, want_pin, fail):
             ok(f"row {row}: report and manifest cite the same {want_file}")
 
-    # A manifest citation whose row renders NO citation cannot be compared
-    # this way. Item 7 is the live case: the grader renders
-    # `unmet`/`check_failed` with `citation: null`, so the report never
-    # records which file it read, and re-pointing that citation is invisible
-    # here. The hole is real, so it is declared rather than skipped in
+    # A manifest citation whose row names no file it read (no `citation`, no
+    # `detail.cited_evidence`), or only one member of a multi-part citation,
+    # cannot be compared this way: re-pointing it is invisible here. The hole is real, so it is declared rather than skipped in
     # silence -- same discipline as `manifest_pin_note` above.
     for key in sorted(set(cites) - graded):
         if not (declared.get(key) or {}).get("report_citation_note"):
@@ -1624,15 +1637,18 @@ def selftest(root: str) -> int:
     # the row was actually graded on. Deliberately distinct from the case
     # above, which is a citation-SET mismatch rather than a same-item swap.
     #
-    # The pair is chosen, not hard-coded: `--check` catches the swap through
-    # the REPORT's own row citation, and an `unmet` row renders none, so a
-    # swap whose source row is `unmet` cannot be caught and the control would
-    # pass vacuously (3.analog went `unmet` at issue #652). Take the first
-    # item whose analog and digital rows BOTH render a citation.
+    # The pairs are chosen, not hard-coded: `--check` catches the swap through
+    # what the REPORT says the source row read -- `citation` on a `met` row,
+    # `detail.cited_evidence` on a failed one (3.analog, issue #652).
+    items = load_json(root, freshness["report"]["json"]).get("items", [])
     rendered = {
+        row_key(item) for item in items if (item.get("citation") or {}).get("file")
+    }
+    failed_rows = {
         row_key(item)
-        for item in load_json(root, freshness["report"]["json"]).get("items", [])
-        if (item.get("citation") or {}).get("file")
+        for item in items
+        if not item.get("citation")
+        and ((item.get("detail") or {}).get("cited_evidence") or {}).get("file")
     }
 
     def _swappable(number: str) -> bool:
@@ -1650,32 +1666,50 @@ def selftest(root: str) -> int:
             "has no swappable pair. If that was deliberate, remove the "
             "control in the same change rather than leaving it vacuous."
         )
-    swap_from, swap_to = f"{swap_item}.analog", f"{swap_item}.digital"
     copied = ("file", "manifest_pins", "envelope_asserts", "artifacts")
 
-    def _repoint_citation(d):
-        _mutate_json(
-            os.path.join(d, MANIFEST_REL),
-            lambda doc: doc["evidence"].update(
-                {swap_from: dict(doc["evidence"][swap_to])}
-            ),
-        )
-        _mutate_json(
-            os.path.join(d, FRESHNESS_REL),
-            lambda doc: doc["citations"][swap_from].update(
-                {k: dict(doc["citations"][swap_to][k])
-                 if isinstance(doc["citations"][swap_to][k], dict)
-                 else doc["citations"][swap_to][k]
-                 for k in copied}
-            ),
+    def _repoint_case(number: str, note: str) -> None:
+        swap_from, swap_to = f"{number}.analog", f"{number}.digital"
+
+        def apply(d):
+            _mutate_json(
+                os.path.join(d, MANIFEST_REL),
+                lambda doc: doc["evidence"].update(
+                    {swap_from: dict(doc["evidence"][swap_to])}
+                ),
+            )
+            _mutate_json(
+                os.path.join(d, FRESHNESS_REL),
+                lambda doc: doc["citations"][swap_from].update(
+                    {k: dict(doc["citations"][swap_to][k])
+                     if isinstance(doc["citations"][swap_to][k], dict)
+                     else doc["citations"][swap_to][k]
+                     for k in copied}
+                ),
+            )
+
+        case(
+            f"an existing citation ({swap_from}{note}) re-pointed at the other "
+            f"partition's envelope ({swap_to}), with freshness.json updated to "
+            "match",
+            apply,
         )
 
-    case(
-        f"an existing citation ({swap_from}) re-pointed at the other "
-        f"partition's envelope ({swap_to}), with freshness.json updated to "
-        "match",
-        _repoint_citation,
+    _repoint_case(swap_item, "")
+    failed_item = next(
+        (
+            n for n in ("3", "4", "1", "2", "5")
+            if f"T1#{n}.analog" in failed_rows
+            and all(
+                "artifacts" in freshness["citations"][f"{n}.{part}"]
+                for part in ("analog", "digital")
+            )
+        ),
+        None,
     )
+    # No failed row is a legitimate state of the block, not a lost control.
+    if failed_item is not None:
+        _repoint_case(failed_item, ", a failed row")
     # Issue #560: the item-1 attestation pins every file its inventory lists.
     # An edit to an inventoried source, or to the inventory itself (dropping a
     # declared freshness check to make a row pass), must turn --check red.

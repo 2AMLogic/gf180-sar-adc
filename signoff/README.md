@@ -504,15 +504,14 @@ citation and updating `freshness.json` to match — the one hand-edit the
 manifest's `_comment` warns against — therefore fails, instead of leaving a
 verdict on file that was graded on a file the manifest no longer cites. On a
 per-partition manifest that check is what stops the *digital* partition's DRC
-envelope from standing as the *analog* partition's evidence. A row it cannot
-reach this way is one the grader renders with `citation: null`. Until #428
-`7.analog` was one, because its errored `klt pex` run left no citation. It now
-renders a citation and is compared like every other row. `11.analog`'s
-grader (`_grade_power_delivery`) only builds a `citation` on the `met` path,
-so an `unmet` compound row renders `citation: null` however many parts were
-cited. Such a gap must be declared in `freshness.json`
-(`report_citation_note`), and `--check` fails any cited item that renders no
-citation and has no such note.
+envelope from standing as the *analog* partition's evidence. A `met` row names
+what was read in `citation`; a failed row renders `citation: null` and names it
+under `detail.cited_evidence`, which `--check` compares the same way
+(`3.analog` today). A row it cannot fully reach is one that names no file in
+either place, or a failed multi-part row, which names only one part (that part
+must still be one the manifest cites). Such a gap must be declared in
+`freshness.json` (`report_citation_note`), and `--check` fails any such cited
+item that has no note.
 
 For **three** citations the repo-side check is strictly *stronger* than the
 grader's — each one a case where `klt signoff` reports

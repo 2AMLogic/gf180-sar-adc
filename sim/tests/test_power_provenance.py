@@ -181,6 +181,19 @@ class ReportDeltaTests(CommittedReportFixture):
         moved["networks"][0]["islands"][0]["edges"].pop()
         self.assertIsNone(power.report_deltas(self.report, moved))
 
+    def test_an_unmatched_solved_sample_is_not_a_number(self):
+        """Geometry intact, one voltage or current sample gone."""
+        for kind in ("nodes", "edges"):
+            partial = copy.deepcopy(self.report)
+            partial["ir_drop_map"]["nets"][1]["islands"][0][kind].pop()
+            for label, old, new in (
+                ("old lacks it", partial, self.report),
+                ("new lacks it", self.report, partial),
+                ("both lack it", partial, copy.deepcopy(partial)),
+            ):
+                with self.subTest(kind=kind, case=label):
+                    self.assertIsNone(power.report_deltas(old, new))
+
     def test_a_reused_id_is_not_a_number(self):
         """Same id sets, different metal: nothing may be subtracted."""
         for kind, field, value in (
