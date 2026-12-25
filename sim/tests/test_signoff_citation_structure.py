@@ -195,6 +195,7 @@ class CheckShapeTests(unittest.TestCase):
         _mutate_json(self.manifest, lambda m: m["evidence"].__setitem__(
             COMPOUND_KEY, {"file": first["file"], "content_hash": first["content_hash"]}
         ))
+        self.ov.restamp()
         failures = mod.check(self.ov.root, verbose=False)
         self.assertEqual(failures, [
             f"item {COMPOUND_KEY}: manifest cites a single entry, "
@@ -250,6 +251,7 @@ class CheckStep4bTests(unittest.TestCase):
 
         _mutate_json(self.manifest, lambda m: swap(m["evidence"][key]))
         _mutate_json(self.freshness, lambda f: swap(f["citations"][key]["parts"]))
+        self.ov.restamp()
 
     def test_two_mismatched_parts_of_a_three_part_row_are_both_reported(self):
         # 11.digital is (erc, lvs, pnr); swapping parts 0 and 1 leaves part 2
