@@ -11,6 +11,8 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 
 ### 2026-12-25
 
+- **PR #1407**: Remove seven unread function parameters and one unused constant
+- **Issue #1401** (closed): Remove seven unread function parameters and one unused constant in the flow and layout scripts
 - **PR #1399**: refactor(lvs): retire gen_lvs_unit.py's unread EXPECTED_* constants
 - **Issue #1398** (closed): run_lvs.py --check exits 2 on unmodified main with the workers' klt 0.10.12.dev16: device_classes declares 24 classes against the 19 pinned
 - **Issue #1365** (closed): Remove the unread LVS expectation constants from gen_lvs_unit.py
