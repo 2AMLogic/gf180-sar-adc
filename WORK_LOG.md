@@ -11,6 +11,8 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 
 ### 2026-12-25
 
+- **Issue #1067** (closed): check_artifact_manifests.py verify stops at the artifact broker's per-caller rate limit after about 69 objects
+- **Issue #593** (closed): Re-qualify device/comparator characterization records under open_pdks f6eeac7 (part of #515)
 - **PR #1407**: Remove seven unread function parameters and one unused constant
 - **Issue #1401** (closed): Remove seven unread function parameters and one unused constant in the flow and layout scripts
 - **PR #1399**: refactor(lvs): retire gen_lvs_unit.py's unread EXPECTED_* constants
