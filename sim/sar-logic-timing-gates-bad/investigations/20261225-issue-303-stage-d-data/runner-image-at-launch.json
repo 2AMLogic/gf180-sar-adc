@@ -1,0 +1,26 @@
+{
+  "ami_id": "ami-001472b34c8e75632",
+  "region": "us-east-1",
+  "tools": {
+    "ngspice": "ngspice-47",
+    "iverilog": "13.0",
+    "verilator": "5.020-1",
+    "sv2v": "0.0.13",
+    "klayout": "0.30.12-1",
+    "klayout_source": "deb",
+    "awscli": "1.46.3",
+    "klt": "0.10.0",
+    "klt_build": "0.10.0",
+    "xschem": "3.4.7"
+  },
+  "pdk": {
+    "root_default": "/opt/pdk",
+    "variants": "sky130A gf180mcuD gf180mcuC ihp-sg13g2",
+    "bytes": "3807249909",
+    "volare": "0.20.6",
+    "sky130_open_pdks": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "gf180mcu_open_pdks": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "ihp_open_pdk": "0.3.0",
+    "ihp_cmos5l_open_pdk": ""
+  }
+}
