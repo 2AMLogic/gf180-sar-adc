@@ -101,6 +101,13 @@ class Overlay:
     def path(self, rel):
         return os.path.join(self.root, rel)
 
+    def restamp(self):
+        """Record the tampered manifest as the graded one, so a test sees
+        only the check it is about, not the manifest digest's."""
+        digest = mod.sha256(self.path(mod.MANIFEST_REL))
+        _mutate_json(self.path(mod.FRESHNESS_REL),
+                     lambda f: f["report"].update({"manifest_sha256": digest}))
+
 
 class IterCitationSpecsTests(unittest.TestCase):
     """`_iter_citation_specs`: sorted key order, one leaf per compound part."""
