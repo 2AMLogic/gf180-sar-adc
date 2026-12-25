@@ -321,7 +321,7 @@ def poly_width_um(edge: dict, index: dict, sheet_r: float) -> float | None:
     return sheet_r * length / edge["resistance_ohm"]
 
 
-def analyze(report: dict, manifest: dict, case: dict, spec: dict) -> dict:
+def analyze(report: dict, manifest: dict, spec: dict) -> dict:
     """Everything this flow claims, derived from one report.
 
     Pure and stdlib-only: `--check` and `--verify` call it on the same
@@ -463,7 +463,7 @@ def check_case(
     """
     failures: list[str] = []
     expect = case["expect"]
-    derived = analyze(report, manifest, case, spec)
+    derived = analyze(report, manifest, spec)
 
     def cmp(name: str, actual) -> None:
         if name in expect and actual != expect[name]:
