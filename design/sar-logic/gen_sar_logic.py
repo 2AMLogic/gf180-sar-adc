@@ -647,7 +647,7 @@ def _loop(
 
     `expected_ref` selects how the expected-code reference `<tag>_shxp` /
     `<tag>_shxn` is acquired (issue #1320; the derivation and the measurements
-    are in spec/decision-records/DR-0055-functional-deck-expected-code-reference.md).
+    are in spec/decision-records/DR-0058-functional-deck-expected-code-reference.md).
     `"delayed"` (the default) is the original second sample-and-hold on an RC
     delayed copy of the sampling control. Its bias is the input ramp rate times
     that delay: 0.007 LSB on the 1 LSB/us decks it was sized for, 0.19 LSB on a

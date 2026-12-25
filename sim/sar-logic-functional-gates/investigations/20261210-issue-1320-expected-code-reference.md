@@ -1,6 +1,6 @@
 # Issue #1320 — expected-code reference of the functional gate deck: matched A/B at `ss_125c_2.97v`
 
-Status: **evidence for [DR-0055](../../../spec/decision-records/DR-0055-functional-deck-expected-code-reference.md).**
+Status: **evidence for [DR-0058](../../../spec/decision-records/DR-0058-functional-deck-expected-code-reference.md).**
 The instrument changed (`design/sar-logic/gen_sar_logic.py` `_loop(expected_ref="captured")`,
 selected by `gen_sar_ctrl_gates_tb.EXPECTED_REF`). Both arms keep the original 10 kΩ / 1 pF
 load on each sampling-control output. The [local extract](20261210-issue-1320-expected-code-reference.log.txt)
@@ -56,7 +56,7 @@ gate voltages. `--max-step` sets the transient's maximum step. Run the six probe
    the interpolation of the falling `samp_tp_n` mid-rail crossing is 1335.570 ns
    for both arms and both loops. They hold the same 21.8640 LSB sample. The captured
    reference reads code 21 and its largest scored deviation from the hold node is
-   below 8e-7 LSB (DR-0055's limit is 1e-4 LSB). At 20 ns the interpolated edge is
+   below 8e-7 LSB (DR-0058's limit is 1e-4 LSB). At 20 ns the interpolated edge is
    1335.543 ns in the baseline and 1335.694 ns in the candidate, which holds
    21.8764 LSB. The switch takes its sample from the accepted timepoint grid.
    Removing the original RC branch advanced the edge by 21.814 ns.
@@ -160,7 +160,7 @@ the budget free; the completed units took 883–1428 s each (median 1061 s).
   different job shape than this run.
 * The baseline arm on the offset ramp and a repeat of issue #1320's full-deck 64.3 µs
   local baseline probe.
-* The retained copy on any deck other than the functional gate deck (DR-0055, last
+* The retained copy on any deck other than the functional gate deck (DR-0058, last
   alternative).
 
 ## Note (2026-12-16): after merging `main`

@@ -202,7 +202,7 @@ holds through the scored window, so the expected code is the ideal code of
 the sample the CDAC actually converted. The +/-0.5 LSB bound, the scored
 window and every other check are unchanged, and no other deck is affected.
 The derivation, the alternatives that were rejected and the measurements
-are in `spec/decision-records/DR-0055-functional-deck-expected-code-reference.md`.
+are in `spec/decision-records/DR-0058-functional-deck-expected-code-reference.md`.
 
 ## Per-loop timing decomposition (issue #311)
 

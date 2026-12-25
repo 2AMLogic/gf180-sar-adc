@@ -1020,7 +1020,7 @@ class MaxStepFlagTests(unittest.TestCase):
 
 
 class ExpectedCodeReferenceAbTests(unittest.TestCase):
-    """Issue #1320 / DR-0055: the expected-code reference of the 64-conversion
+    """Issue #1320 / DR-0058: the expected-code reference of the 64-conversion
     functional gate deck, as a matched A/B on real ngspice.
 
     OPT-IN (needs ngspice + the gf180mcu PDK, about four minutes on the host
@@ -1052,7 +1052,7 @@ class ExpectedCodeReferenceAbTests(unittest.TestCase):
     * negative control -- the delayed reference crosses the code boundary at
       conversion 2 in both loops (expected 22, converted 21), which is the
       failure the issue was filed for;
-    * the captured reference stays within DR-0055's limit of the hold node
+    * the captured reference stays within DR-0058's limit of the hold node
       through the scored window, reference and real sample quantize to one
       code at every point of it, and the settled code is that code;
     * the answer does not depend on the accepted timepoints: it holds at the
@@ -1084,7 +1084,7 @@ class ExpectedCodeReferenceAbTests(unittest.TestCase):
              "se_samp_tp_n", "se_drdyg", "df_samp_tp_n", "df_drdyg")
     PINNED_BASELINE_SHA256 = (
         "3a386afecccf3c537f18bfff5e6681341ceeac3d4ff1e24fbd66a2bc2a1a914c")
-    #: DR-0055: |reference - hold node| inside the scored window. The largest
+    #: DR-0058: |reference - hold node| inside the scored window. The largest
     #: value measured is 7.9e-7 LSB (this test, both maximum steps).
     REFERENCE_BIAS_LIMIT_LSB = 1e-4
     #: The delayed reference's bias cannot be less than its RC's own delay

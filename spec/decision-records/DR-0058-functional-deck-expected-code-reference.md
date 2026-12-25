@@ -1,4 +1,4 @@
-# DR-0055: Expected-code reference of the 64-conversion functional deck — read it from a retained copy of the hold node, not from a delayed second sampler
+# DR-0058: Expected-code reference of the 64-conversion functional deck — read it from a retained copy of the hold node, not from a delayed second sampler
 
 - **Status**: proposed — requires operator sign-off
 - **Date**: 2026-12-10
