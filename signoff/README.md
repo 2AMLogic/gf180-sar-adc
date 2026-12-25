@@ -424,7 +424,7 @@ stays true whichever record the citation above names:
 - [`20261218-232129-9005d927`](records/20261218-232129-9005d927.md) — merge
   re-grade of #652's DRC/LVS re-point with main's item 11 (analog) ERC
   re-point (#1327); verdict unchanged at 19/22, no row moved.
-- [`20261224-131640-1e1e44fb`](records/20261224-131640-1e1e44fb.md) —
+- [`20261224-034802-8379d190`](records/20261224-034802-8379d190.md) —
   items 3/4/11 (analog) re-pointed at the issue #1382 DRC, LVS and ERC
   records on the edge-pin stream; item 9 (analog) re-attested over six
   regenerated extracted decks. Verdict unchanged at 19/22, no row moved;

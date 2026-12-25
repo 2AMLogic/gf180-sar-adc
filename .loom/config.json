@@ -97,6 +97,10 @@
     }
   ],
   "champion": {
+    "extraCriticalPaths": [
+      ".github/actions/*",
+      ".loom/config.json"
+    ],
     "standingAuthorizations": [
       {
         "id": "design-evidence",
