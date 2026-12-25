@@ -146,15 +146,6 @@ def main() -> None:
     for _n, b in inst_boxes:
         child_union_top += kdb.Region(b)
 
-    def layer_regions(cell: kdb.Cell) -> list[kdb.Region]:
-        out = []
-        for gds in DRAW_LAYERS:
-            index = layout.find_layer(*gds)
-            if index is None:
-                continue
-            out.append(kdb.Region(cell.begin_shapes_rec(index)).merged())
-        return out
-
     top_pieces = [
         (gds, r - child_union_top)
         for gds, r in (

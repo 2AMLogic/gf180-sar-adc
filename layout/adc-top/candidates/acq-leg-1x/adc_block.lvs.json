@@ -10,11 +10,20 @@
     "engine artifact that avoids. Paths resolve against THIS file's",
     "directory.",
     "",
+    "`layout.deck` is the deck this netlist was extracted with. A fresh",
+    "klayout-tools 0.10.0 extraction of ADC_BLOCK writes the embedded",
+    "comparator's two drawn poly resistors as three-terminal `X` cards,",
+    "which the SPICE reader would otherwise take as calls to an",
+    "undefined `ppolyf_u_1k` subcircuit and report as a `topology`",
+    "mismatch against the `R` devices in the reference. Older committed",
+    "candidate netlists still carry `R` cards and match either way.",
+    "",
     "    klt lvs layout/adc-top/candidates/acq-leg-1x/adc_block.lvs.json --format json"
   ],
   "layout": {
     "netlist": "adc_block.spice",
-    "top": "ADC_BLOCK"
+    "top": "ADC_BLOCK",
+    "deck": "gf180mcu"
   },
   "reference": {
     "netlist": "adc_block.ref.spice",

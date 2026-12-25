@@ -201,6 +201,7 @@ def build_into(
     escape_margin: int = 6000,
     escape_left_margin: int | None = None,
     substrate_net: str = nl.SUBSTRATE_NET,
+    unlabel: list[str] | None = None,
 ) -> dict:
     """Draw the comparator as a cell inside an EXISTING layout.
 
@@ -216,9 +217,18 @@ def build_into(
     the call site -- issue #215, where folding the bodies changed that span
     and a hand-tuned 18 um both stopped being derivable and left ~10 um of
     unexplained cell width behind it.
+
+    `unlabel` names port nets that must NOT get their Metal1 pin label
+    inside this cell (issue #1382): the block gives `cmpclk`/`dout`/`doutb`
+    a pad on its boundary instead and labels them there, so the pins are
+    where an integrator can reach them. The nets are still routed, still in
+    `pins` (the LVS reference lists them either way); only the label moves,
+    and the stand-alone cell -- which has no block boundary to move it to --
+    passes nothing and is unchanged.
     """
     top = layout.create_cell(name)
     port_nets = port_nets or {p: p for p in PINS}
+    unlabel = set(unlabel or ())
 
     #: The nets this cell exposes as pins -- computed BEFORE the alias merge
     #: below, because that merge needs them (see `prefer=` there).
@@ -272,8 +282,10 @@ def build_into(
         escape_left_margin=escape_left_margin,
     )
 
-    draw_load_resistors(top, layers, devices, block, prefix)
-    place.finish_block(block, labelled)
+    draw_load_resistors(top, layers, devices, block)
+    place.finish_block(
+        block, [net for net in labelled if net not in unlabel]
+    )
 
     # Issue #118: the resistor bodies extract as real `ppolyf_u_1k` devices,
     # not a Poly2 short, so every device is part of the reference.
@@ -331,7 +343,6 @@ def draw_load_resistors(
     layers: dict[tuple[int, int], int],
     devices: list[nl.Device],
     block: place.PlacedBlock,
-    prefix: str = "",
 ) -> None:
     """Draw both preamp load resistors, each as ONE connected `ppolyf_u_1k`
     body folded into `RESISTOR_LEGS` legs (see this module's docstring --
@@ -451,7 +462,14 @@ def write_outputs(outdir: str, layout, info: dict, key: str) -> None:
             "Both sides are pre-extracted / generated SPICE, for the reason",
             "layout/lvs/cells/lvs_request_match.json records. Paths resolve",
             "against THIS file's directory.",
+            "",
+            "`layout.deck` is the deck comparator.spice was extracted with, and",
+            "it is required: `klt extract` writes the two drawn poly resistors",
+            "as three-terminal `X` cards, which the SPICE reader would otherwise",
+            "take as calls to an undefined `ppolyf_u_1k` subcircuit and report",
+            "as a `topology` mismatch against the `R` devices in the reference.",
         ],
+        layout_deck=nl.EXTRACT_DECK,
     )
 
 

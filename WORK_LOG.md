@@ -9,8 +9,41 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 
 ## Entries
 
+### 2026-12-25
+
+- **PR #1407**: Remove seven unread function parameters and one unused constant
+- **Issue #1401** (closed): Remove seven unread function parameters and one unused constant in the flow and layout scripts
+- **PR #1399**: refactor(lvs): retire gen_lvs_unit.py's unread EXPECTED_* constants
+- **Issue #1398** (closed): run_lvs.py --check exits 2 on unmodified main with the workers' klt 0.10.12.dev16: device_classes declares 24 classes against the 19 pinned
+- **Issue #1365** (closed): Remove the unread LVS expectation constants from gen_lvs_unit.py
+- **PR #1390**: feat: check the ADC_BLOCK LEF abstract nightly for drift
+- **Issue #1387** (closed): CI: run gen_adc_block_lef.py --check in the nightly job that has both the pinned klt and the PDK
+
+### 2026-12-24
+
+- **PR #1395**: refactor: remove seven unread locals and imports in five files
+- **PR #1393**: refactor: remove five unread definitions in the batch harness, block partition, extracted-core MC and PEX scripts
+- **Issue #1394** (closed): Remove unread locals and imports in the layout generators, post-route STA driver and two tests
+- **Issue #1392** (closed): Remove unread definitions in the batch harness, block partition, extracted-core MC and PEX scripts
+- **PR #1389**: feat(layout): move ADC_BLOCK's interface to its edges
+- **Issue #1382** (closed): ADC_BLOCK: redraw so the analog inputs enter at one end of the strip and digital outputs on one long side
+- **PR #1386**: feat: emit a LEF abstract of ADC_BLOCK from the as-drawn GDS
+- **Issue #1381** (closed): ADC_BLOCK: the cell outline, a LEF abstract, and the analog pins at one end
+- **PR #1383**: docs(spec): record offset goodness-of-fit check as not met
+- **Issue #1369** (closed): Comparator offset goodness-of-fit: Anderson-Darling crosses its 5% critical value on the Linux seeded population
+
 ### 2026-12-23
 
+- **PR #1334**: build(layout): adopt klayout-tools 0.10.0 for DRC, LVS and parasitic extraction
+- **PR #1336**: docs(spec): pin the tap-pitch re-route as the shipped sar_ctrl macro
+- **PR #1377**: fix(harness): collect a deferred submission from the directory given
+- **Issue #1304** (closed): sar_ctrl: the f6eeac7 P&R re-route is byte-reproducible but differs from the committed macro — adopt it, or pin the committed trio as the shipped layout (from #754)
+- **Issue #1376** (closed): sim harness: resolve deferred batch files from the --collect directory
+- **PR #1375**: feat(harness): submit a batch PVT grid now and collect its record later
+- **Issue #1373** (closed): sim harness: submit a batch PVT grid and write its record from a later session
+- **PR #1372**: fix: record a deck submission digest that covers file contents
+- **PR #1370**: test(sim): re-qualify comparator offset benches at f6eeac7 on the fleet
+- **Issue #1371** (closed): sim/harness: a deck-transport record's request sha256 is identical across different experiments
 - **PR #1366**: test: complete the low-rate 8-bit ADC runs on the extracted core
 - **PR #1364**: feat(sim): add an 8-bit low-rate testbench and its first schematic results
 - **Issue #1359** (closed): Characterize a low-rate 8-bit condition with no external reference parts

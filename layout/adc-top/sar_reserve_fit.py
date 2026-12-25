@@ -822,7 +822,7 @@ def _jsonable(obj):
     return obj
 
 
-def _candidate(gen: Generator, lm: AnalogLandmarks, model: MacroModel, fit: Fit, note: str) -> dict:
+def _candidate(gen: Generator, lm: AnalogLandmarks, fit: Fit, note: str) -> dict:
     """Rebuild the block at `fit`'s reserve and compare with the analytic model."""
     try:
         built = gen.build(fit.w_um, fit.h_um)
@@ -1060,18 +1060,18 @@ def main() -> int:
     }, reverse=True)
     rows_out = []
     for w in ladder:
-        row = _candidate(gen, lm, model, model.evaluate(w, lm.shipped_h), "shipped height")
+        row = _candidate(gen, lm, model.evaluate(w, lm.shipped_h), "shipped height")
         rows_out.append(row)
         print(_row_text(row))
     print(f"  -- height at the clamp width {lm.clamp_w:.3f} um (the block's height does not move)")
     for n in range(shipped_fit.n_rows, max_rows + 1):
-        row = _candidate(gen, lm, model, model.evaluate(lm.clamp_w, n * model.row_h_um), f"{n} rows")
+        row = _candidate(gen, lm, model.evaluate(lm.clamp_w, n * model.row_h_um), f"{n} rows")
         rows_out.append(row)
         print(_row_text(row))
-    row = _candidate(gen, lm, model, model.evaluate(lm.clamp_w, lm.max_h), "max height")
+    row = _candidate(gen, lm, model.evaluate(lm.clamp_w, lm.max_h), "max height")
     rows_out.append(row)
     print(_row_text(row))
-    row = _candidate(gen, lm, model, model.evaluate(lm.clamp_w, lm.max_h + 0.005), "over max height")
+    row = _candidate(gen, lm, model.evaluate(lm.clamp_w, lm.max_h + 0.005), "over max height")
     rows_out.append(row)
     print(_row_text(row))
     print("  -- narrowest reserve per legal row count")
@@ -1079,7 +1079,7 @@ def main() -> int:
     for n in range(shipped_fit.n_rows, max_rows + 1):
         for cap, label in ((1.0, "100 %"), (model.shipped_utilization, "demo")):
             fit = model.min_width(n, cap)
-            row = _candidate(gen, lm, model, fit, f"{n} rows, cap {label}")
+            row = _candidate(gen, lm, fit, f"{n} rows, cap {label}")
             row["inconclusive_narrower_sites"] = model.inconclusive_below(fit, cap)
             minima.append(row)
             print(_row_text(row, cap=f"[{label}]"))

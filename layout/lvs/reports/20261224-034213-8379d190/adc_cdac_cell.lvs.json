@@ -1,0 +1,348 @@
+{
+  "schema_version": 3,
+  "engine": "klayout",
+  "layout": {
+    "path": "layout/adc-top/cells/adc_cdac_cell.spice",
+    "scope": "repo"
+  },
+  "reference": {
+    "path": "layout/adc-top/cells/adc_cdac_cell.ref.spice",
+    "scope": "repo"
+  },
+  "top": "ADC_CDAC_CELL",
+  "reference_top": "ADC_CDAC_CELL",
+  "parameter_tolerance": null,
+  "options": {
+    "combine_devices": false,
+    "combine_devices_per_circuit": null,
+    "combine_devices_max_attempts": 5,
+    "flatten_layout": false,
+    "flatten_reference": false,
+    "netgen_setup": null,
+    "parameter_tolerance": null,
+    "compare_parameters": null,
+    "power_connectivity": null,
+    "anchor_top_level_pins": null,
+    "strict_top_level_pin_count": false,
+    "compare_mos_flavour": false,
+    "ignore_mos_bulk": false,
+    "supply_nets": [
+      "GND",
+      "VCC",
+      "VDD",
+      "VGND",
+      "VPWR",
+      "VSS"
+    ],
+    "finfet_bulk": null,
+    "normalize_stacks": false
+  },
+  "hints_applied": null,
+  "constant_nets_applied": null,
+  "status": "match",
+  "power_connectivity": {
+    "status": "unchecked",
+    "reason": "reference.form is 'plain-element', whose reference netlist carries its own power/ground pins and nets -- they take part in the ordinary compare, so this check (which exists to cover the signal-only 'gate-level-verilog' form) does not apply",
+    "power_pins": [],
+    "power_pins_derivation": null,
+    "instance_count": 0,
+    "expected_nets": null,
+    "unchecked_expected_pins": [],
+    "excluded_pins": [],
+    "well_pin_method": null,
+    "substrate_pin_method": null,
+    "findings": [],
+    "finding_count": 0
+  },
+  "body_verification": {
+    "status": "unchecked",
+    "reason": "no request.layout.deck was given (the pre-extracted request.layout.netlist form), so nothing establishes this layout's substrate/well-tap convention and no synthesized body net can be told apart from a real one -- this run verified nothing about the device bodies either way",
+    "device_classes": [],
+    "device_count": 0,
+    "inspected_count": 0,
+    "findings": [],
+    "finding_count": 0
+  },
+  "top_level_pin_anchoring": {
+    "enabled": false,
+    "anchored_pin_count": 0
+  },
+  "device_parameter_coverage": [
+    {
+      "class": "cap_mim_2f0_m4m5_noshield",
+      "device_kind": "capacitor",
+      "layout_devices": 1,
+      "reference_devices": 1,
+      "compared": [
+        "C"
+      ],
+      "not_compared": [
+        {
+          "parameter": "A",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "P",
+          "reason": "secondary"
+        }
+      ]
+    },
+    {
+      "class": "NFET",
+      "device_kind": "mos",
+      "layout_devices": 8,
+      "reference_devices": 8,
+      "compared": [
+        "L",
+        "W"
+      ],
+      "not_compared": [
+        {
+          "parameter": "AS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "AD",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PD",
+          "reason": "secondary"
+        }
+      ]
+    },
+    {
+      "class": "PFET",
+      "device_kind": "mos",
+      "layout_devices": 12,
+      "reference_devices": 12,
+      "compared": [
+        "L",
+        "W"
+      ],
+      "not_compared": [
+        {
+          "parameter": "AS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "AD",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PD",
+          "reason": "secondary"
+        }
+      ]
+    }
+  ],
+  "mismatches_omitted": false,
+  "mismatch_count": 1,
+  "error_count": 0,
+  "category_counts": {
+    "device.geometry_not_compared": 1
+  },
+  "category_error_counts": {},
+  "counts": {
+    "nets": {
+      "layout": 15,
+      "reference": 15,
+      "matched": 15
+    },
+    "devices": {
+      "layout": 21,
+      "reference": 21,
+      "matched": 21
+    },
+    "pins": {
+      "layout": 11,
+      "reference": 11,
+      "matched": 11
+    }
+  },
+  "pin_set_difference": {
+    "deck_synthesized_layout_pins": [],
+    "layout_only_pins": [],
+    "layout_only_pins_count": 0,
+    "layout_only_pins_truncated": false,
+    "reference_only_pins": [],
+    "reference_only_pins_count": 0,
+    "reference_only_pins_truncated": false
+  },
+  "ignored_layers": [],
+  "warnings": [],
+  "device_classes": null,
+  "environment": {
+    "engine": "klayout",
+    "engine_version": "0.30.13",
+    "netgen_binary": null,
+    "layout_sha256": "59b93fa7b4ee7a75f7bf82cb88f6d54ea02ec0fc1f6cfdc9f2fd6540b11a119e",
+    "layout_netlist_closure": [
+      {
+        "path": "layout/adc-top/cells/adc_cdac_cell.spice",
+        "scope": "repo",
+        "sha256": "59b93fa7b4ee7a75f7bf82cb88f6d54ea02ec0fc1f6cfdc9f2fd6540b11a119e"
+      }
+    ],
+    "reference_sha256": "3ff36808762b0602df989f951347ec073bcecd1513aea0b350f0f6f7c9be36b9",
+    "extracted_netlist": null
+  },
+  "provenance": {
+    "klt_version": "0.10.0",
+    "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
+    "klt_reinstall_spec": "klayout-tools==0.10.0",
+    "klayout_version": "0.30.13",
+    "pdk": null,
+    "deck": null,
+    "input": {
+      "content_hash": "sha256:59b93fa7b4ee7a75f7bf82cb88f6d54ea02ec0fc1f6cfdc9f2fd6540b11a119e",
+      "role": "netlist"
+    },
+    "klayout_version_mismatch": false
+  },
+  "mismatches": [
+    {
+      "category": "device.geometry_not_compared",
+      "severity": "warning",
+      "description": "device class 'cap_mim_2f0_m4m5_noshield' is a capacitor class, whose ['A', 'P'] parameter(s) KLayout declares *secondary*: kdb.NetlistComparer compares primary parameters only, so none of them took part in this compare and each is NOT verified -- this capacitor's geometry could differ between the two sides by any amount and this run would still report 'match'. The compared parameter(s) were ['C']. Name them in options.compare_parameters to compare them (see docs/cli/lvs.md, 'device.geometry_not_compared')",
+      "side": "both",
+      "net": null,
+      "device": {
+        "layout": null,
+        "reference": null,
+        "class": "cap_mim_2f0_m4m5_noshield"
+      },
+      "property": null,
+      "details": {
+        "device_kind": "capacitor",
+        "compared_parameters": [
+          "C"
+        ],
+        "not_compared_parameters": [
+          "A",
+          "P"
+        ],
+        "layout_devices": 1,
+        "reference_devices": 1
+      },
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    }
+  ],
+  "net_correspondence": [
+    {
+      "layout": "BP",
+      "layout_id": 0,
+      "reference": "BP",
+      "reference_id": 0,
+      "pin": true
+    },
+    {
+      "layout": "GN_HI",
+      "layout_id": 1,
+      "reference": "GN_HI",
+      "reference_id": 1,
+      "pin": true
+    },
+    {
+      "layout": "GN_IN",
+      "layout_id": 2,
+      "reference": "GN_IN",
+      "reference_id": 2,
+      "pin": true
+    },
+    {
+      "layout": "GN_LO",
+      "layout_id": 3,
+      "reference": "GN_LO",
+      "reference_id": 3,
+      "pin": true
+    },
+    {
+      "layout": "GN_REL",
+      "layout_id": 4,
+      "reference": "GN_REL",
+      "reference_id": 4,
+      "pin": true
+    },
+    {
+      "layout": "\\$6",
+      "layout_id": 13,
+      "reference": "GP_HI",
+      "reference_id": 13,
+      "pin": false
+    },
+    {
+      "layout": "\\$2",
+      "layout_id": 11,
+      "reference": "GP_IN",
+      "reference_id": 11,
+      "pin": false
+    },
+    {
+      "layout": "\\$8",
+      "layout_id": 14,
+      "reference": "GP_LO",
+      "reference_id": 14,
+      "pin": false
+    },
+    {
+      "layout": "\\$4",
+      "layout_id": 12,
+      "reference": "GP_REL",
+      "reference_id": 12,
+      "pin": false
+    },
+    {
+      "layout": "TOP",
+      "layout_id": 5,
+      "reference": "TOP",
+      "reference_id": 5,
+      "pin": true
+    },
+    {
+      "layout": "VCM",
+      "layout_id": 6,
+      "reference": "VCM",
+      "reference_id": 6,
+      "pin": true
+    },
+    {
+      "layout": "VDD",
+      "layout_id": 7,
+      "reference": "VDD",
+      "reference_id": 7,
+      "pin": true
+    },
+    {
+      "layout": "VIN",
+      "layout_id": 8,
+      "reference": "VIN",
+      "reference_id": 8,
+      "pin": true
+    },
+    {
+      "layout": "VREF",
+      "layout_id": 9,
+      "reference": "VREF",
+      "reference_id": 9,
+      "pin": true
+    },
+    {
+      "layout": "VSS",
+      "layout_id": 10,
+      "reference": "VSS",
+      "reference_id": 10,
+      "pin": true
+    }
+  ]
+}

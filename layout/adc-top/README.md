@@ -4,6 +4,11 @@ Issue #57. This directory holds the **drawn block layout** for the ADC's
 analog core and the code that generates it, plus the flat SPICE references
 `klt lvs` compares the extraction against.
 
+**Placing this block in a chip?** Skip to
+[Integrating ADC_BLOCK as a hard macro](#integrating-adc_block-as-a-hard-macro):
+the LEF abstract, its frame, its pin table, what is withheld from it, and
+how its ports map onto `sar_ctrl`'s.
+
 Everything here is generated. The generators are the reviewable source of
 the GDS, not the GDS itself — same rule `layout/drc/cells/` already set for
 its proof cells, for the same reason: the deck is upstream-owned and grows,
@@ -34,6 +39,13 @@ layout/adc-top/
     adc_block.*            the assembled block: + comparator
                             (323 transistors + 1024 unit MiM caps)
     area.json              the as-drawn area tally
+    adc_block.pins.json    ADC_BLOCK's interface as drawn: every pin's
+                            layer, rectangle and edge (issue #1382)
+  gen_adc_block_lef.py    the block's LEF abstract, read out of the as-drawn
+                            GDS (issue #1381) -- never writes it
+    adc_block.socket.json   the `klt.socket/1` descriptor it is produced from
+    adc_block.lef           `klt lef-abstract`'s output: `CLASS BLOCK`,
+                            66 PINs, OBS -- see "Integrating ADC_BLOCK" below
   parasitics/              PDK-bound, parasitic-aware extraction (issue #17)
                            -- see parasitics/README.md, a separate directory
                            with its own runner/records/reports
@@ -57,6 +69,10 @@ python3 layout/adc-top/gen_comparator.py
 python3 layout/adc-top/gen_adc_top.py
 git status --short layout/adc-top/          # should be empty: byte-reproducible
 
+# the LEF abstract of the block as drawn: regenerate and compare bytes
+uvx --from klayout-tools==0.10.0 --with klayout==0.30.13 python \
+    layout/adc-top/gen_adc_block_lef.py --check
+
 python3 layout/drc/run_drc.py --check       # every cell here, asserted
 python3 layout/lvs/run_lvs.py --check       # every extraction + LVS case, asserted
 ```
@@ -64,11 +80,92 @@ python3 layout/lvs/run_lvs.py --check       # every extraction + LVS case, asser
 The two runners are `layout/`'s existing ones (issues #15 and #51). These
 cells are listed in their manifests rather than given a third runner, so
 this repo keeps **one** append-only DRC record trail and **one** LVS record
-trail with one set of assertions behind them.
+trail with one set of assertions behind them. `gen_adc_top.py` also writes
+`adc_block.pins.json` beside `area.json`; the five leaf cells and
+`comparator.gds` are byte-identical before and after issue #1382 (only the
+two block streams moved).
 
 ## Results
 
-**Latest records (issue #837 contact re-tiling, `adc_top.gds`
+**Latest records (issue #1382, the edge pins, 2026-12-24 — `adc_top.gds`
+`10b537c1…`, `adc_block.gds` `ce0a4a8d…`; see "The interface as drawn"
+below):** the records that bind to the stream, each re-run under the pin
+it names.
+
+- DRC
+  [`layout/drc/records/20261224-034009-8379d190.md`](../drc/records/20261224-034009-8379d190.md)
+  (klt 0.10.0): `adc_top` and the five leaf cells are clean; `comparator`
+  and `adc_block` each report the same **28 `poly2.enclosing.sab.1`**
+  (SB.10) markers they reported before the change, all from `COMPARATOR`
+  and all still issue #838's. **No new rule fires on the edge-pin
+  geometry**, and `metal2.width/space/enclosing.via1` and `via1.*` are in
+  the deck's `rules_checked`.
+- LVS
+  [`layout/lvs/records/20261224-034213-8379d190.md`](../lvs/records/20261224-034213-8379d190.md):
+  every case still `match`es its reference. `adc_top` 1392/156/64 and
+  `adc_block` 1421/172/70 devices/nets/pins, as before. The re-extracted
+  `adc_block.spice` differs from its predecessor only in the extractor's
+  anonymous `$N` numbering, which follows label order and moved with the
+  nine labels that moved; `klt extract` now places `pinp`, `pinn`, `vref`,
+  `cmpclk`, `dout` and `doutb` at their pads.
+- The LEF abstract of #1381, regenerated on this stream:
+  `layout/adc-top/adc_block.lef`, byte-reproducible under `--check`; see
+  "Integrating ADC_BLOCK as a hard macro".
+- Parasitics
+  [`parasitics/records/20261224-034421-8379d190.md`](parasitics/records/20261224-034421-8379d190.md),
+  per-net accounting in [`parasitics/README.md`](parasitics/README.md):
+  same 3634 R / 172 C elements on `adc_block`, total R +55.89 Ω and total C
+  +24.31 fF (+0.35 %), all of it on the nine nets that were given an edge
+  route.
+- ERC and IR/EM, re-run beside them:
+  [`layout/erc/records/20261224-034448-8379d190.md`](../erc/records/20261224-034448-8379d190.md)
+  (every expectation unchanged; the new `vdd`/`vss` labels on the pads
+  change no finding) and
+  [`layout/power/records/20261224-034552-8379d190.md`](../power/records/20261224-034552-8379d190.md)
+  (every existing droop figure unchanged to the printed digit; two new
+  cases land the supply on the south-edge pads and pass DR-0034's 33 mV at
+  both resistance corners).
+- T1 re-attested over all of it at 19/22 with no row moved:
+  [`signoff/records/20261224-034802-8379d190.md`](../../signoff/records/20261224-034802-8379d190.md).
+
+**Previous records (issue #652, the klt 0.10.0 pin, 2026-12-18 — no GDS
+changed: `adc_top.gds` `30a230b9…`, `adc_block.gds` `b70635c8…`, the
+issue #940 stream):** `layout/toolchain.json` moved from
+`klayout-tools==0.6.0` to `klayout-tools==0.10.0` (klayout 0.30.13), the
+first published release carrying the SB.10 extraction fix, and the three
+layout flows were re-baselined on the unchanged streams.
+
+- DRC
+  [`layout/drc/records/20261218-223744-39959be2.md`](../drc/records/20261218-223744-39959be2.md):
+  `adc_top` and the five leaf cells are clean; **`comparator` and
+  `adc_block` are not** — each reports exactly 28 `poly2.enclosing.sab.1`
+  (SB.10) markers, all from `COMPARATOR`. That is the open finding issue
+  #838 owns; the count is pinned in `../drc/cells/cells.json` as what those
+  two cells are expected to report until its halo lands, so the record's
+  PASS means "the deck reported what was expected", not "the block is
+  DRC-clean". `sab.space.1` stays clear. T1 item 3 (analog) therefore reads
+  `unmet` until #838.
+- LVS
+  [`layout/lvs/records/20261218-223801-39959be2.md`](../lvs/records/20261218-223801-39959be2.md):
+  every cell and both blocks still `match` their design-derived references
+  (`adc_top` 1392/156/64, `adc_block` 1421/172/70). Two netlists were
+  re-extracted because `klt extract` now writes the poly resistors as
+  three-terminal `X` cards (`R$28 vdd pop vss 150000 ppolyf_u_1k L=150U
+  W=1U` became `X$28 vdd pop vss ppolyf_u_1k r=150000 L=150U W=1U`; those
+  two lines are the whole diff in each), and `comparator.lvs.json` /
+  `adc_block.lvs.json` now carry `layout.deck` so `klt lvs` recovers them
+  as `ppolyf_u_1k` devices. The `device.geometry_not_compared` disclosure
+  entries are counted in the pinned expectations (1 per non-MOS class).
+- Parasitics
+  [`parasitics/records/20261218-223842-39959be2.md`](parasitics/records/20261218-223842-39959be2.md),
+  with the per-net accounting in
+  [`parasitics/records/20261218-223925-39959be2.md`](parasitics/records/20261218-223925-39959be2.md):
+  same devices and RC element counts; total series R −10.5 % on both blocks
+  (squares per conductor fragment since 0.7.0) and total C +0.66 % (a
+  recognised capacitor's plate overlap is no longer also charged as
+  coupling since 0.8.0).
+
+**Earlier records (issue #837 contact re-tiling, `adc_top.gds`
 `0a38eca6…`, `adc_block.gds` `63e502a8…`)**: the change is the issue
 #837 contact fix — every source/drain contact bar tiled as CO.1 exact
 squares and the riser/strap cut shrunk to the 220 nm `CO_SIDE` square
@@ -260,6 +357,165 @@ dedicated input sampling switch DR-0014 superseded) is no longer part of
 either composition, but `design/adc-top/adc_top.spice` still defines it
 (DR-0014-comment-marked), so it stays drawn and LVS-matched standalone —
 see `cells/gen_adc_cells.py`'s own docstring.
+
+## The interface as drawn: pins and edges (issue #1382)
+
+`gf180-tiny10-mcu` places `ADC_BLOCK` as a 671.705 × 174.8 µm strip above
+its program SRAM, with the digital logic reached from the channel below it
+([2AMLogic/gf180-tiny10-mcu#30]). It asked for two things: the analog inputs
+at one short end, so its input switches and V_CM generator sit beside that
+end and the analog nets never run beside the digital logic; and the
+comparator's clock and outputs on the long side that faces the digital
+logic, with the supply entry stated. Before this change `pinp`, `pinn`,
+`vcm` and `vref` were Metal1 labels 265–285 µm in from the west edge, under
+the capacitor arrays, and `cmpclk`, `dout` and `doutb` were labels about
+55 µm above the south edge, inside the comparator.
+
+**The choice made here: west for the analog group, south for everything
+else.** West is the end only the CDAC arrays and the decode banks reach,
+and the V_CM generator and the input switches want nothing between them and
+the arrays. South is the side the integrator's digital channel sits on, and
+the comparator already brings its outputs to that side of its channel.
+
+Everything below is in `adc_block.pins.json`, written by `gen_adc_top.py`
+and checked against the GDS by
+[`sim/tests/test_layout_edge_pins.py`](../../sim/tests/test_layout_edge_pins.py).
+Coordinates are µm in the GDS's own frame: the cell's bounding box is
+(−9.46, −14.22) to (662.245, 160.58), and it did not move.
+
+### Pins on the boundary
+
+Every edge pin is a Metal2 (36/0) pad 2.0 µm deep, flush with the boundary,
+named by a 36/10 label on the pad and carried in to one Via1 on its net's
+trunk by a 0.54 µm Metal2 strap. A pad over the guard ring carries no cut
+there, so the ring's `vss` Metal1 is untouched. The strap stops short of
+the pad's centre, where the label sits, so the pad alone is the polygon
+under the label and the LEF abstract makes it the pin's whole `PORT`
+("Integrating ADC_BLOCK", below).
+
+| Pin | Edge | Use | Pad `[left, bottom, right, top]` | Via1 at | Lands on |
+|---|---|---|---|---|---|
+| `vref` | west | reference | [−9.46, −8.8, −7.46, −7.2] | (−6.9, −9.31) | `ADC_DECODE_BANK_P` `vref` trunk |
+| `vcm` | west | reference | [−9.46, −6.8, −7.46, −5.2] | (−5.9, −8.69) | `ADC_DECODE_BANK_P` `vcm` trunk |
+| `pinp` | west | analog input | [−9.46, −4.8, −7.46, −3.2] | (−4.9, −8.07) | `ADC_DECODE_BANK_P` `pinp` trunk |
+| `pinn` | west | analog input | [−9.46, 20.16, −7.46, 21.76] | (−4.9, 16.89) | `ADC_DECODE_BANK_N` `pinn` trunk |
+| `cmpclk` | south | comparator clock | [511.64, −14.22, 513.24, −12.22] | (512.44, 41.85) | `COMPARATOR` `cmpclk` trunk |
+| `vdd` | south | supply | [516.94, −14.22, 519.94, −12.22] | (518.44, −9.93) | `ADC_DECODE_BANK_P` `vdd` trunk |
+| `vss` | south | supply | [522.94, −14.22, 525.94, −12.22] | (524.44, −1.87) | `ADC_DECODE_BANK_P` `vss` trunk |
+| `dout` | south | comparator output | [566.5, −14.22, 568.1, −12.22] | (567.3, 40.61) | `COMPARATOR` `dout` trunk |
+| `doutb` | south | comparator output | [572.5, −14.22, 574.1, −12.22] | (573.3, 39.99) | `COMPARATOR` `doutb` trunk |
+
+The west pins reach their trunks by continuing each trunk west along its
+own channel track, then a Metal2 "L" over the ring. The continuation is a
+top-level Metal1 bar overlapping the trunk, not an in-cell extension, so
+the bank cells and every `area.json` figure measured from them are
+unchanged. Per pin: `pinp` and `pinn` 19.9 µm of Metal1 and Metal2 legs of
+4.6 and 3.1 µm; `vcm` 23.8, 3.2 and 2.1; `vref` 27.6, 1.9 and 1.1. The
+three bank-P pads sit 5.4–11 µm above the south-west corner and `pinn` 34
+µm up, each at its trunk's own height.
+
+The south pins are one straight Metal2 drop each, from the boundary to the
+Via1: 4.3 µm (`vdd`), 12.4 (`vss`), 56.1 (`cmpclk`), 54.8 (`dout`) and 54.2
+(`doutb`), crossing nothing but lower layers, because the band east of the
+decode banks and south of the comparator is empty.
+
+**Supply entry.** Land `vdd` and `vss` on the two south pads. They sit on
+decode bank P's own rail trunks, the island every other sub-block is
+strapped to, and the IR/EM flow now lands the supply there in two cases:
+worst combined droop at any labelled site is 14.468 mV at the nominal
+resistance corner and 28.763 mV at the pessimistic corner, both at
+`COMPARATOR` and both under DR-0034's 33 mV, on a geometry where that same
+pessimistic corner exceeds the budget at three of the four sub-block
+landings
+([`layout/power/records/20261224-034552-8379d190.md`](../power/records/20261224-034552-8379d190.md)).
+`vss` is also on the guard ring, whose Metal1 annulus reaches within
+0.51 µm of the west, south and east (below the notch) boundaries, but the
+ring is a substrate tie with one Metal2 strap to the `vss` trunk: use the
+pads.
+
+**P/N symmetry of the input routes.** `pinn`'s route is `pinp`'s
+translated by the decode-bank pitch, 24.96 µm: the same Metal1
+continuation, the same Via1, the same two Metal2 legs and the same pad, to
+the nanometre. `gen_adc_top.py` asserts that on the drawn shapes at every
+run, and the test asserts it on the GDS, where the Metal1 polygon under
+each input's Via1 and the Metal2 polygon under each pad are equal under the
+translation. So the routing adds the same load to both inputs. What the
+extraction says it added: series resistance 3911.768 → 3918.012 Ω on both,
+equal to the microhm; capacitance +2.464 fF on `pinp` and +2.468 fF on
+`pinn`
+([parasitics record](parasitics/records/20261224-034421-8379d190.md)). The
+two nets' totals differ by 0.110 fF (104.62 against 104.51 fF), and that
+difference is not the routing's: it is 0.114 fF on the previous stream and
+comes from the two banks' different surroundings (bank P's channel is the
+bottom band of the block; bank N's sits above bank P's transistor row),
+which the routes leave alone. The symmetry is by translation, not by
+mirror: both channels are below their own rows, so no mirror plane maps one
+onto the other.
+
+### Pins still inside the block
+
+Not moved, by the issue's scope: the 54 `hi_*`/`lo_*`/`rel_*` switch
+controls (27 per bank), `sel_in`, `tp_gn` and `ibias`. The labels that are
+not interface pins (`topp`, `topn`, `XCMP.pon`, `XCMP.pop`, and `vdd`,
+`vss`, `vcm` where sub-cells still carry them) are in the same state. Each
+is a Metal1 (34/0) label on its net's trunk, and `adc_block.pins.json`
+records for each the trunk rectangle and a **computed** south-edge reach
+column: the X nearest the label at which a 0.54 µm Metal2 strap with one
+Via1 on that trunk would run to the south boundary touching no Metal2 in
+the block. Every interior label has one, at the label's own X: 4.6–12.6 µm
+long for bank P's labels, 29–38 µm for bank N's (crossing bank P's row and
+channel on Metal2), 53–63 µm for the switch cell's and the comparator's.
+The column is computed, not drawn: bringing those pins to the edge is a
+follow-up, and the manifest says where each would fit.
+
+### Area
+
+No bounding box moved. `area.json` is byte-identical to its pre-#1382
+self: `block_total` 117,414.034 µm² (0.117414 mm²), 671.705 × 174.8 µm,
+against the baseline of 117,414.034 µm², a change of **0**. The
+`< 0.1 mm²` row (DR-0006) stays failing at 1.17× and is not relaxed. What
+was added is inside the old outline: 31.0 µm² of Metal1 (the four trunk
+continuations) and 138.9 µm² of Metal2 (pads and straps), 0.14 % of the
+block's bounding-box area, in space the block already occupied.
+
+### What this made stale
+
+`sim/` records are append-only, so nothing was edited. This is the list for
+[#867](https://github.com/2AMLogic/gf180-sar-adc/issues/867)'s re-take,
+which this change joins rather than replaces:
+
+- **The 117-corner block PEX behind T1 item 7**
+  (`signoff/evidence/adc-block-pex-20261119-090400-5d1b101d.pex-report.json`).
+  It already reported `input: CHANGED`, having run on the `e34ae69a…`
+  stream; this puts one more GDS between it and the tree. The row stays
+  `met` over the recorded evidence, and the signoff record says so.
+- **The extracted sim campaigns.** Their decks are regenerated from the new
+  parasitics record and attested as files: switch `R_on`, timing budget,
+  ENOB/FFT, INL/DNL, power, low-rate 8-bit and DR-0014 sampling. None was
+  re-simulated. What reaches those decks is the per-net accounting in
+  [`parasitics/README.md`](parasitics/README.md): about 2.5–2.8 fF and
+  6–8 Ω on each of `pinp`, `pinn`, `vcm` and `vref`, and about 4.2 fF and
+  9 Ω on each comparator pin. ENOB and SFDR are already below spec and can
+  move.
+- **Not stale:** `comparator.gds` and the five leaf cells are
+  byte-identical, so `comparator`'s own DRC and LVS results and
+  `sim/comparator-pex/` still describe the committed bytes.
+
+### The LEF abstract
+
+#1381's abstract landed on `main` while this was being drawn, so it is
+regenerated here on the new stream: `adc_block.lef` and
+`adc_block.socket.json` are `gen_adc_block_lef.py`'s output again, and
+that script now reads the 36/10 labels the pads carry. The nine pads are
+`Metal2` `PORT`s 2.0 µm deep on their edges, each its pin's whole `PORT`;
+`vcm`, `vdd` and `vss` also keep their `Metal1` bars as alternatives. Still
+66 `PIN`s and 77 `PORT`s. "Integrating ADC_BLOCK as a hard macro", below,
+is rewritten to match.
+
+### Not done here
+
+- **The 57 interior pins to the south edge**, each with a recorded column.
+- **Spreading the west pads out.** They sit at their trunks' own heights.
 
 ## What the matching plan asked for, and what is drawn
 
@@ -528,6 +784,14 @@ placement is unchanged, only the claim about it.)*
 
 ## What is and is not verified
 
+*Read the list below with the pin it was written under in mind.* At the
+0.10.0 pin (issue #652, "Results" above) the DRC bullets hold for `adc_top`
+and the five leaf cells; `comparator` and `adc_block` are **not** DRC-clean:
+each carries the 28 open SB.10 (`poly2.enclosing.sab.1`) markers that issue
+#838 owns. The resistance bullet is likewise out of date since issue #118
+drew the resistor markers: both loads extract as `ppolyf_u_1k` devices and
+LVS compares their `R`.
+
 **Verified, by a committed record:**
 
 * every Comp / Poly2 / Contact / Metal1 / Nwell width, space and enclosure
@@ -567,6 +831,18 @@ placement is unchanged, only the claim about it.)*
   exact rational arithmetic, no PDK and no KLayout needed). DRC and LVS are
   both blind to *which* unit position belongs to which weight, so without
   this test nothing checks the tiling at all.
+* **the interface as drawn (issue #1382).** Each of the nine edge pins is a
+  full Metal2 rectangle flush with its boundary, named once on 36/10 on the
+  pad, with one Via1 inside Metal1 and inside the pad's own Metal2 polygon;
+  no moved net keeps a 34/10 label inside the block; `pinn`'s trunk and
+  route are `pinp`'s translated by the bank pitch; and every interior
+  label's recorded south-edge column is clear of Metal2
+  (`sim/tests/test_layout_edge_pins.py`, which reads the committed GDS and
+  is skipped without the pip `klayout` package). The generator makes the
+  same assertions as it draws: `geo.assert_metal2_clear` against every
+  Metal2 shape in the block, an unchanged outline, and the translation.
+  That the Metal1 under each Via1 is the right *net* is `klt lvs`'s to say,
+  and the LVS record above says it.
 
 **Not verified, and not claimable:**
 
@@ -1373,6 +1649,378 @@ available at this repo's pinned `klt` commit, and nothing here claims
 otherwise. This change bought margin inside the current toolchain's
 constraints, which is what was available to buy.
 
+## Integrating ADC_BLOCK as a hard macro
+
+Issue #1381, asked for by `gf180-tiny10-mcu`'s floorplan
+([2AMLogic/gf180-tiny10-mcu#30](https://github.com/2AMLogic/gf180-tiny10-mcu/issues/30)).
+Everything below describes the block **as drawn**, at `adc_block.gds`
+`ce0a4a8d…`, the stream issue #1382 moved the interface on: the abstract was
+regenerated on it and the DRC, LVS, parasitics, ERC and IR/EM records were
+re-run beside it ("Results"). On the stream #1381 first drew it,
+`b70635c8…`, every pin was a `Metal1` bar inside the block; the nine pins
+that are now pads on the boundary are `Metal2`, and are marked so below.
+
+### The three files
+
+| File | What it is |
+|---|---|
+| `adc_block.socket.json` | the `klt.socket/1` descriptor: the outline (the GDS bounding box) and one pin entry per offered label, each carrying the LEF `DIRECTION`/`USE` the script assigns from the port's role in `design/` |
+| `adc_block.lef` | `klt lef-abstract`'s output for it at the 0.10.0 pin: `CLASS BLOCK`, `SIZE 671.7050 BY 174.8000`, 66 `PIN`s holding 77 `PORT`s (68 drawn `Metal1`, 9 drawn `Metal2`: the boundary pads), and `OBS` on Metal1–Metal5 |
+| `gen_adc_block_lef.py` | writes both from the GDS and `adc_block.ref.spice`, and writes nothing unless every check under "What was checked" passes. `--check` regenerates in a temporary directory and compares bytes; `--markdown` prints the pin table below |
+
+It refuses any `klt` but the pinned build and needs an interpreter with
+the pip `klayout` package; one throwaway environment supplies both:
+
+```bash
+uvx --from klayout-tools==0.10.0 --with klayout==0.30.13 python \
+    layout/adc-top/gen_adc_block_lef.py --check
+```
+
+### Frame and outline
+
+* The outline is the GDS bounding box, (−9.46, −14.22) to (662.245,
+  160.58): 671.705 × 174.8 µm, the 0.117 mm² the records quote. The LEF's
+  (0, 0) **is** GDS (−9.46, −14.22): add (9.46, 14.22) to any coordinate
+  in the LEF, or in this section, to get the GDS one.
+* **`FOREIGN ADC_BLOCK 0 0 ;` is wrong for this block at the 0.10.0 pin.**
+  `klt lef-abstract` shifts every coordinate by the outline's lower-left
+  corner but, at this pin, still writes `FOREIGN … 0 0`
+  ([klayout-tools#9153](https://github.com/2AMLogic/klayout-tools/issues/9153),
+  closed upstream after 0.10.0). A DEF→GDS merge that honours `FOREIGN`
+  will land the GDS content 9.46 µm west and 14.22 µm south of the placed
+  outline. Either place the cell so its GDS origin sits at the placement
+  point plus (9.46, 14.22), or correct that one line in your copy to
+  `FOREIGN ADC_BLOCK -9.4600 -14.2200 ;`, which is what a later build
+  writes for the same input. The next pin bump changes it here.
+* What the outline contains, in the LEF frame:
+  * the analog core and its `vss` guard ring, (0, 0)–(600.28, 174.8). The
+    ring is L-shaped: below y = 131.7 it runs the full 600.28 µm width;
+    above that the core ends at x = 450.3.
+  * the separately ringed **SAR-logic reserve**, (468.6, 131.7)–(671.705,
+    174.8): 203.1 × 43.1 µm holding two unlabelled `Metal1` rails and
+    nothing else. It is what makes the block 671.705 µm wide.
+  * **nothing** at x 600.28–671.705, y 0–131.7: 71.4 × 131.7 µm of outline
+    with no drawn shape in it.
+
+### Pins
+
+Nine pins are **pads on the boundary**, drawn `Metal2` and 2.0 µm deep:
+`pinp`, `pinn`, `vcm` and `vref` on the west edge, `cmpclk`, `vdd`, `vss`,
+`dout` and `doutb` on the south. Each pad is its pin's whole `PORT`. Use
+them for the analog inputs, the references, the clock, the outputs and the
+supply; the `Metal1` `PORT`s that `vcm`, `vdd` and `vss` also list are
+alternatives on the same conductor, not separate nets.
+
+Every other pin is a `Metal1` bar inside the block, because the block was
+drawn for LVS, not for a router: its labels name nets, mostly inside
+subcells, and a `PORT` is the drawn wire under the label. `klt
+lef-abstract` takes each pin's declared point and emits the bounding box
+of every drawn polygon containing it, so a `PORT` is a whole bar — 0.34 µm tall,
+0.70 µm for the reserve's ring — and a router may connect anywhere along
+it. `sel_in`'s bars are 529 µm long.
+
+The table is `gen_adc_block_lef.py --markdown`'s output: `PORT` rectangles
+in the LEF frame (x0–x1 × y0–y1, µm) and the outline edge each is nearest
+to (W, S, E, N). A pin with `PORT`s on two metals names the metal of each
+group.
+
+| PIN | DIRECTION | USE | `PORT` rects, LEF frame (µm) | nearest edge |
+|---|---|---|---|---|
+| `cmpclk` | INPUT | CLOCK | 521.1–522.7 × 0–2 | S |
+| `dout` | OUTPUT | SIGNAL | 575.96–577.56 × 0–2 | S |
+| `doutb` | OUTPUT | SIGNAL | 581.96–583.56 × 0–2 | S |
+| `hi_128_n` | INPUT | SIGNAL | 74.715–99.495 × 34.04–34.38 | S |
+| `hi_128_p` | INPUT | SIGNAL | 74.715–99.495 × 9.08–9.42 | S |
+| `hi_16_n` | INPUT | SIGNAL | 249.795–274.575 × 34.04–34.38 | S |
+| `hi_16_p` | INPUT | SIGNAL | 249.795–274.575 × 9.08–9.42 | S |
+| `hi_1_n` | INPUT | SIGNAL | 483.235–508.015 × 34.04–34.38 | S |
+| `hi_1_p` | INPUT | SIGNAL | 483.235–508.015 × 9.08–9.42 | S |
+| `hi_256_n` | INPUT | SIGNAL | 16.355–41.135 × 34.04–34.38 | W |
+| `hi_256_p` | INPUT | SIGNAL | 16.355–41.135 × 9.08–9.42 | S |
+| `hi_2_n` | INPUT | SIGNAL | 424.875–449.655 × 34.04–34.38 | S |
+| `hi_2_p` | INPUT | SIGNAL | 424.875–449.655 × 9.08–9.42 | S |
+| `hi_32_n` | INPUT | SIGNAL | 191.435–216.215 × 34.04–34.38 | S |
+| `hi_32_p` | INPUT | SIGNAL | 191.435–216.215 × 9.08–9.42 | S |
+| `hi_4_n` | INPUT | SIGNAL | 366.515–391.295 × 34.04–34.38 | S |
+| `hi_4_p` | INPUT | SIGNAL | 366.515–391.295 × 9.08–9.42 | S |
+| `hi_64_n` | INPUT | SIGNAL | 133.075–157.855 × 34.04–34.38 | S |
+| `hi_64_p` | INPUT | SIGNAL | 133.075–157.855 × 9.08–9.42 | S |
+| `hi_8_n` | INPUT | SIGNAL | 308.155–332.935 × 34.04–34.38 | S |
+| `hi_8_p` | INPUT | SIGNAL | 308.155–332.935 × 9.08–9.42 | S |
+| `ibias` | INPUT | ANALOG | 492.01–504.37 × 55.9–56.24 | S |
+| `lo_128_n` | INPUT | SIGNAL | 77.665–102.445 × 32.8–33.14 | S |
+| `lo_128_p` | INPUT | SIGNAL | 77.665–102.445 × 7.84–8.18 | S |
+| `lo_16_n` | INPUT | SIGNAL | 252.745–277.525 × 32.8–33.14 | S |
+| `lo_16_p` | INPUT | SIGNAL | 252.745–277.525 × 7.84–8.18 | S |
+| `lo_1_n` | INPUT | SIGNAL | 486.185–510.965 × 32.8–33.14 | S |
+| `lo_1_p` | INPUT | SIGNAL | 486.185–510.965 × 7.84–8.18 | S |
+| `lo_256_n` | INPUT | SIGNAL | 19.305–44.085 × 32.8–33.14 | W |
+| `lo_256_p` | INPUT | SIGNAL | 19.305–44.085 × 7.84–8.18 | S |
+| `lo_2_n` | INPUT | SIGNAL | 427.825–452.605 × 32.8–33.14 | S |
+| `lo_2_p` | INPUT | SIGNAL | 427.825–452.605 × 7.84–8.18 | S |
+| `lo_32_n` | INPUT | SIGNAL | 194.385–219.165 × 32.8–33.14 | S |
+| `lo_32_p` | INPUT | SIGNAL | 194.385–219.165 × 7.84–8.18 | S |
+| `lo_4_n` | INPUT | SIGNAL | 369.465–394.245 × 32.8–33.14 | S |
+| `lo_4_p` | INPUT | SIGNAL | 369.465–394.245 × 7.84–8.18 | S |
+| `lo_64_n` | INPUT | SIGNAL | 136.025–160.805 × 32.8–33.14 | S |
+| `lo_64_p` | INPUT | SIGNAL | 136.025–160.805 × 7.84–8.18 | S |
+| `lo_8_n` | INPUT | SIGNAL | 311.105–335.885 × 32.8–33.14 | S |
+| `lo_8_p` | INPUT | SIGNAL | 311.105–335.885 × 7.84–8.18 | S |
+| `pinn` | INPUT | ANALOG | 0–2 × 34.38–35.98 | W |
+| `pinp` | INPUT | ANALOG | 0–2 × 9.42–11.02 | W |
+| `rel_128_n` | INPUT | SIGNAL | 71.765–96.545 × 35.28–35.62 | S |
+| `rel_128_p` | INPUT | SIGNAL | 71.765–96.545 × 10.32–10.66 | S |
+| `rel_16_n` | INPUT | SIGNAL | 246.845–271.625 × 35.28–35.62 | S |
+| `rel_16_p` | INPUT | SIGNAL | 246.845–271.625 × 10.32–10.66 | S |
+| `rel_1_n` | INPUT | SIGNAL | 480.285–505.065 × 35.28–35.62 | S |
+| `rel_1_p` | INPUT | SIGNAL | 480.285–505.065 × 10.32–10.66 | S |
+| `rel_256_n` | INPUT | SIGNAL | 13.405–38.185 × 35.28–35.62 | W |
+| `rel_256_p` | INPUT | SIGNAL | 13.405–38.185 × 10.32–10.66 | S |
+| `rel_2_n` | INPUT | SIGNAL | 421.925–446.705 × 35.28–35.62 | S |
+| `rel_2_p` | INPUT | SIGNAL | 421.925–446.705 × 10.32–10.66 | S |
+| `rel_32_n` | INPUT | SIGNAL | 188.485–213.265 × 35.28–35.62 | S |
+| `rel_32_p` | INPUT | SIGNAL | 188.485–213.265 × 10.32–10.66 | S |
+| `rel_4_n` | INPUT | SIGNAL | 363.565–388.345 × 35.28–35.62 | S |
+| `rel_4_p` | INPUT | SIGNAL | 363.565–388.345 × 10.32–10.66 | S |
+| `rel_64_n` | INPUT | SIGNAL | 130.125–154.905 × 35.28–35.62 | S |
+| `rel_64_p` | INPUT | SIGNAL | 130.125–154.905 × 10.32–10.66 | S |
+| `rel_8_n` | INPUT | SIGNAL | 305.205–329.985 × 35.28–35.62 | S |
+| `rel_8_p` | INPUT | SIGNAL | 305.205–329.985 × 10.32–10.66 | S |
+| `sel_in` | INPUT | SIGNAL | 10.455–539.68 × 11.56–11.9, 10.455–539.68 × 36.52–36.86 | W/W |
+| `tp_gn` | INPUT | SIGNAL | 453.255–474.005 × 61.48–61.82 | S |
+| `vcm` | INPUT | ANALOG | Metal1: 457.09–488.09 × 59.62–59.96; Metal2: 0–2 × 7.42–9.02 | S/W |
+| `vdd` | INOUT | POWER | Metal1: 32.75–540.2 × 4.12–4.46, 32.75–540.2 × 29.08–29.42, 458.06–486.29 × 59–59.34, 488.39–597.22 × 52.8–53.14; Metal2: 526.4–529.4 × 0–2 | S/S/S/S/S |
+| `vref` | INPUT | ANALOG | 0–2 × 5.42–7.02 | W |
+| `vss` | INOUT | GROUND | Metal1: 9.5–541.1 × 12.18–12.52, 9.5–541.1 × 37.14–37.48, 450.23–487.19 × 62.1–62.44, 469.11–671.195 × 132.19–132.89, 488.16–597.22 × 56.52–56.86; Metal2: 532.4–535.4 × 0–2 | W/W/S/E/S/S |
+Read by group:
+
+* **Analog inputs and references** — `pinp`, `pinn`, `vcm`, `vref` — are
+  the west-edge pads: `vref`, `vcm` and `pinp` at y 5.4–11.0 in the LEF
+  frame, 2 µm apart from the south-west corner up, and `pinn` at y
+  34.4–36.0. Each is 2.0 × 1.6 µm on `Metal2`, and inside the block it is
+  carried to its decode-bank trunk ("The interface as drawn" above). `vcm`
+  also keeps a `Metal1` `PORT` on the top-plate switch's bar, 457.1–488.1
+  × 59.6–60.0.
+* **Switch controls** — `hi_*`, `lo_*`, `rel_*`, 54 pins — are 24.8 µm
+  bars, three per weight per bank, at x 13.4–511.0 in both banks: 7.8–10.7
+  µm above the south edge on the p side and 32.8–35.6 µm on the n side.
+  The 256-weight bars are also 13.4 µm from the west edge.
+* **Sampling controls** — `sel_in`, one bar per bank 10.5 µm from the west
+  edge, and `tp_gn`, in the top-plate switch.
+* **Comparator** — `cmpclk`, `dout` and `doutb` are south-edge pads at
+  x 521.1–522.7, 576.0–577.6 and 582.0–583.6, y 0–2. `ibias` is still a
+  `Metal1` bar at x 492.0–504.4, y 55.9–56.2, with `tp_gn` beside it at
+  y 61.5: 54 µm above the south edge, under no array.
+
+Every `PORT` has open sky above it. With a 0.3 µm clearance from anything
+the block draws on the metals above it, each of the nine pads has its whole
+2.0 µm depth clear (3.0 µm of width for the supply pads): nothing is drawn
+over them. Among the `Metal1` bars the shortest clear run is `ibias`'s,
+12.4 µm — its whole length. The bars in the south bank are open nearly end
+to end, each crossed by one or two 1.1 µm `Metal2` risers; those in the
+north bank are open in 57 µm runs between the banks' risers.
+
+### Supply entry points
+
+| PIN | `PORT` (LEF frame) | Where | Clear sky over it |
+|---|---|---|---|
+| `vdd` | 526.4–529.4 × 0–2 | **south-edge pad**, `Metal2`, on the south decode bank's rail | its whole 2.0 µm depth |
+| `vss` | 532.4–535.4 × 0–2 | **south-edge pad**, `Metal2`, on the south decode bank's rail | its whole 2.0 µm depth |
+| `vdd` | 32.75–540.2 × 4.12–4.46 | south decode bank's rail | x 32.75–488.19, 489.19–539.4 |
+| `vdd` | 32.75–540.2 × 29.08–29.42 | north decode bank's rail | in 57 µm runs |
+| `vdd` | 458.06–486.29 × 59.0–59.34 | top-plate switch | x 458.06–468.13, 469.28–485.49 |
+| `vdd` | 488.39–597.22 × 52.8–53.14 | comparator | x 490.09–539.4, **542.2–597.22** |
+| `vss` | 9.5–541.1 × 12.18–12.52 | south decode bank's rail | x 12.0–37.32, then in 57 µm runs |
+| `vss` | 9.5–541.1 × 37.14–37.48 | north decode bank's rail | in runs |
+| `vss` | 450.23–487.19 × 62.1–62.44 | top-plate switch | x 450.23–485.49 |
+| `vss` | 488.16–597.22 × 56.52–56.86 | comparator | x 490.09–539.4, **542.2–597.22** |
+| `vss` | 469.11–671.195 × 132.19–132.89 | reserve's ring, south bar | its whole length |
+
+**Enter the supply at the two pads.** They sit on decode bank P's own rail
+trunks, and the IR/EM flow lands it there in two cases: worst combined
+droop at any labelled site is 14.468 mV at the nominal resistance corner
+and 28.763 mV at the pessimistic one, both under DR-0034's 33 mV
+([`layout/power/records/20261224-034552-8379d190.md`](../power/records/20261224-034552-8379d190.md)).
+The `Metal1` rows below are the same two islands and are kept for a parent
+that would rather strap onto a rail.
+
+Two of those reach far enough east to be reached through the empty corner:
+the comparator's `vdd` and `vss` rails are clear from x = 542.2 to their
+east ends at 597.22, and nothing is drawn east of x = 600.28 below y = 131.7.
+One reaches an outline edge: the reserve ring's south bar stops 0.5 µm
+short of the east edge at y ≈ 132.5, on `Metal1`, so it is the one `PORT`
+a neighbour's `Metal1` can meet head-on.
+
+The block's rails are named `vdd` and `vss`; the `gf180mcu_fd_sc_mcu7t5v0`
+cells declare `VDD` and `VSS` (and `VNW`, `VPW`). The abstract keeps the
+block's own names.
+
+**The analog core's guard ring is `vss`, and it is not a `PORT`.** Its
+label, at GDS (290.68, −13.36) on the ring's south bar, would be the
+natural supply entry: a router could connect anywhere along the ring, which
+runs 0.5 µm inside the west and south edges. It is withheld because `klt
+lef-abstract` would not emit the ring. It emits the bounding box of the
+polygon under the label — 599.26 × 173.78 µm, of which the ring is 1 % —
+and then cuts that box out of `OBS`, leaving the whole analog core routable
+on `Metal1`: 3 `OBS` shapes are left on `Metal1` instead of 1038, and the
+run still reports clean
+([klayout-tools#10897](https://github.com/2AMLogic/klayout-tools/issues/10897),
+open upstream). Connecting to `vss` at the ring is still possible at the
+chip level, by a strap onto the ring in the merged GDS; the abstract just
+does not offer it. Electrically the ring is the same island as the six
+`vss` `PORT`s (see "What was checked").
+
+### Labels that are not pins
+
+| Label | Drawn at (GDS) | Why not offered |
+|---|---|---|
+| `topp` | (459.245, 46.19), (482.08, 43.09) | the p-side CDAC's common top plate: the top-plate switch's output and the comparator's input. An internal analog node, and a port of the flat LVS reference only |
+| `topn` | (465.975, 44.33), (483.88, 43.71) | the same, n side |
+| `XCMP.pon` | (537.32, 43.09) | the comparator preamplifier's p-side output: the latch input and a poly-resistor load. Internal to the comparator |
+| `XCMP.pop` | (535.945, 43.71) | the same, n side |
+| `vss` | (290.68, −13.36) | the analog core's guard ring: see "Supply entry points" |
+
+The first four are the 70 ports of `.SUBCKT ADC_BLOCK` less the 66 pins: an
+integrator must not wire them at chip level. The fifth is the only label
+whose metal is not faithfully described by its bounding box.
+
+### `sar_ctrl` is not in this block
+
+`ADC_BLOCK` holds the CDAC arrays, the decode banks, the top-plate switches
+and the comparator. The SAR sequencer is its own placed-and-routed macro,
+`layout/adc-top/sar_ctrl/sar_ctrl.gds`
+([`sar_ctrl/README.md`](sar_ctrl/README.md)), top cell `sar_ctrl_a`,
+200.780 × 40.430 µm, **not merged into `adc_block.gds`**. The outline does
+carry the empty reserve for it (above). Whether `sar_ctrl` is placed there
+or in the chip's digital logic is the integrator's choice; nothing in the
+abstract depends on it.
+
+Its ports map onto this block's one to one, with **no inversion**. The
+`_n` in a `sar_ctrl_a` output name is the leg's NMOS-gate half, which the
+controller routes active-high; each cell's local driver makes the PMOS gate
+(`design/adc-top/adc_top.spice`, `adc_drv`;
+`design/sar-logic/sar_ctrl.spice`). For every weight *w* in 256, 128, 64,
+32, 16, 8, 4, 2, 1 and side *s* in p, n:
+
+| `sar_ctrl_a` port | `ADC_BLOCK` port | Count |
+|---|---|---|
+| `rel_n_{w}{s}` | `rel_{w}_{s}` | 18 |
+| `sel_hi_n_{w}{s}` | `hi_{w}_{s}` | 18 |
+| `sel_lo_n_{w}{s}` | `lo_{w}_{s}` | 18 |
+| `sel_in_n` | `sel_in` | 1 |
+| `samp_tp_n` | `tp_gn` | 1 |
+| `cmp`, an input of the controller | `dout`, an output of the block | 1 |
+
+`dout = 1` means `v(vinp) > v(vinn)`
+(`design/comparator/comparator.spice`). The controller inverts it once at
+its own boundary, `dec = ~cmp` (`design/sar-logic/rtl/sar_ctrl.v`), and
+this is how the ADC-level testbenches wire the pair (`sim/adc-enob-fft`).
+`doutb` has no counterpart on the controller. `cmpclk`, `ibias`, `pinp`,
+`pinn`, `vcm`, `vref`, `vdd` and `vss` are not `sar_ctrl_a` ports either;
+they come from the chip.
+
+### What the abstract does and does not tell a router
+
+`OBS` is every drawn shape on Metal1–Metal5, merged, less the `PORT`
+rectangles: 1038 shapes on `Metal1`, 1083 on `Metal2`, 1046 on `Metal3`,
+1226 on `Metal4` and 2 on `Metal5`. It is an abstract of the metal, **not
+a keep-out**. The tool's own figures for how much of the macro's area that
+leaves blocked: `Metal1` 12.5 %, `Metal2` 2.1 %, `Metal3` 1.7 %, `Metal4`
+28.2 %, `Metal5` 4.7 %. And for how many full-length tracks stay free
+across the macro: 0 on `Metal1` (the ring's west bar crosses every
+horizontal track), 1031 on `Metal2`, 255 on `Metal3`, 535 on `Metal4` and
+49 on `Metal5`.
+
+Left to itself, then, a router will cross the CDAC arrays. Every pin that
+is a pad ends at y ≤ 36, and every `PORT` rectangle other than the
+reserve's `vss` bar ends at y ≤ 62.44, so a routing blockage over the
+macro for y > 63 µm, on all five metals, covers both CDAC arrays, the
+top-plate switch and the body of the comparator and touches no `PORT` —
+except the reserve ring's `vss` bar at y 132.2–132.9, which is better
+connected from outside the outline anyway. That leaves the strip below,
+where the pins are, routable between the block's own wires. With the
+analog nets, the clock, the outputs and the supply on pads, what still has
+to be reached inside that strip is the 54 switch controls, `sel_in`,
+`tp_gn` and `ibias`; keeping digital nets away from the analog side of it
+means blocking it as well and connecting those with pre-routes of your
+own. The abstract gives you the bars to land on and says nothing more.
+
+Why not `--obs-mode coarse`, which blocks each layer's whole footprint in
+five shapes: its bounding rectangles are cut open only over pins on their
+own layer. Measured on the stream #1381 drew (`b70635c8…`), `Metal2`
+became one closed rectangle, x 11.3–541.9 × y 0.4–160.7, over every
+`Metal1` bar beneath it, and every pin in the decode banks and the
+top-plate switch became unreachable. The nine pads would now be cut open,
+being `Metal2` themselves; the 54 switch controls, `sel_in`, `tp_gn`,
+`ibias` and the `Metal1` `PORT`s of `vcm`, `vdd` and `vss` are buried as
+before, and the run reports it clean: `warnings: []`,
+`unroutable_pins: []`, `self_check: pass`
+([klayout-tools#10902](https://github.com/2AMLogic/klayout-tools/issues/10902)).
+
+At this pin the LEF also repeats a `PORT` rectangle where stacked polygons
+contain the label: `vss`'s comparator `PORT` carries the same rect twice,
+and `vdd`'s bank `PORT`s carry it three times over two lengths. That is
+[klayout-tools#10113](https://github.com/2AMLogic/klayout-tools/issues/10113),
+fixed upstream after 0.10.0, and harmless: the rectangles coincide or nest.
+
+### What was checked
+
+At `adc_block.gds` `ce0a4a8d…`, `klt` 0.10.0 (commit `9152898a`), gf180mcuD
+open_pdks `f6eeac7`, 2026-12-24. `gen_adc_block_lef.py` performs all of
+this on every run and writes nothing if any of it fails:
+
+* **Byte-reproducible.** Generated twice; `--check` regenerates both files
+  in a temporary directory and finds them byte-identical (exit 0). The
+  committed command is the one above without `--check`. **It runs every
+  night** (issue #1387): `--check` is a step of the `klt-parasitics` job in
+  `.github/workflows/nightly-pdk.yml` — the one job with both the pinned
+  `klt` and a real gf180mcuD install, which the script needs for the PDK's
+  `gf180mcu.map` and the standard-cell library's tech LEF — beside the
+  parasitics runner, and it still runs when that runner fails. Any non-zero
+  exit fails the job and, on a scheduled run, files its own `loom:triage`
+  issue, so a GDS edit, a hand edit or a `klt` pin bump that moves either
+  file is noticed the next night. The step's negative control, run once
+  (2026-12-24, Linux x86_64, the pinned build, open_pdks `f6eeac7`): with
+  one byte appended to the committed `adc_block.lef`, `--check` exits 2 and
+  names that file; restored byte-identical afterwards (sha256
+  `706517c1…`, re-run on the merged tree after #1382 regenerated the LEF).
+* **No GDS changed.** `adc_block.gds` is `ce0a4a8d…` before and after, and
+  a regeneration leaves `git status` empty.
+* **Pins are the reference's ports.** The 84 pin labels in the GDS (75 on
+  `Metal1.label`, 9 on `Metal2.label`) name exactly the 70 ports of
+  `.SUBCKT ADC_BLOCK` in `adc_block.ref.spice`; 77 labels are offered, on
+  66 pins, and 7 are withheld as tabulated above. Every `geometry_source`
+  is `drawn`, `unroutable_pins` and `warnings` are empty, and the tool's
+  structural self-check and supply-pin verdict pass (`--require-power-pins`).
+* **Each pad is its own `PORT`.** The strap that carries a pad in stops
+  short of the pad's centre, where the label sits, so the polygon under
+  the label is the pad and nothing wider: the nine `Metal2` `PORT`s are
+  the nine pad rectangles, 2.0 × 1.6 µm (3.0 µm for `vdd` and `vss`), and
+  each is probed on `Metal2` for the island check below.
+* **The descriptor matches the GDS.** `klt socket-check` passes its `pins`
+  and `outline` checks on the committed socket.
+* **Outline.** `SIZE` is the bounding box's extent; `ORIGIN 0 0`;
+  `CLASS BLOCK`.
+* **`OBS` is the drawn metal.** Each layer's shape count equals one
+  recomputed here from the GDS and the PDK's own `gf180mcu.map`, the way
+  the abstract defines it.
+* **One island per pin.** Under a wire model of the block's conductors —
+  Metal1–Metal5 and their vias, `FuseTop`–`Via4`–`Metal5` for the MiM top
+  plates, `Poly2` and `Comp` through `Contact`, with the MOS channels, the
+  two poly resistors and the MiM dielectric excluded as devices — the
+  block has 574 conductor islands. Every pin's labels lie on one of them
+  and no island carries two names. That is what lets the several `PORT`s
+  of one `PIN` be alternatives rather than separate connections. LVS
+  cannot show it: the extractor joins same-named labels.
+* **Open sky** over every `PORT` rectangle, as tabulated above.
+
+**Not checked here.** No router has read this LEF: nothing in this repo
+places `ADC_BLOCK` through it, so routability is argued from geometry, not
+from a route. The open-sky lengths are geometry at a stated 0.3 µm
+clearance, not a guarantee that a given router lands a via there. DRC,
+LVS, parasitics, ERC and IR/EM were re-run on this stream; their records
+are under "Results".
+
 ## Friction filed upstream
 
 Per `CLAUDE.md`'s friction protocol — tool capability only, described
@@ -1388,6 +2036,10 @@ generically, never this design's specifics.
 | A stream drawn entirely on uncovered layers reports `clean`; no coverage manifest | [#189](https://github.com/2AMLogic/klayout-tools/issues/189) | no — filed by #15; the deck now emits a `coverage` block naming checked layers and skipped rules |
 | No `klt extract` RC parasitic path (matters for #17) | [#216](https://github.com/2AMLogic/klayout-tools/issues/216) | no — filed and closed upstream; **`--parasitics` is in the pin as of issue #70** |
 | gf180mcu's curated extraction deck has no tap/well-label layer, so every PMOS body lands on an anonymous, un-biased, non-pin net — blocks a faithful resimulation of the extracted netlist, distinct from the LVS-compare accommodation `body_net_of` already implements | [#555](https://github.com/2AMLogic/klayout-tools/issues/555) | **yes** — filed by #17; **no longer bites this block as of issue #356.** `ExtractionDeck.tap` is still `None`, but the deck *does* carry implant-narrowed `tap_pplus` (31/0) / `tap_nplus` (32/0) derivations, and now that DR-0035 draws and marks the taps, `klt extract` reports every PMOS body on `vdd` and every NMOS body on `vss` in `adc_top`/`adc_block` — `vsubs` is gone from both extracted netlists and the deck's own "anonymous net with no DC bias path" warning no longer fires. The filing stands for **unmarked** streams, which this repo still has (`lvs_unit`) |
+| `lef-abstract --obs-mode coarse` cuts a layer's bounding rectangle open only over that layer's own pins, so pins on a lower layer are buried under it and the run reports clean | [#10902](https://github.com/2AMLogic/klayout-tools/issues/10902) | **yes — new** (issue #1381); it is why this block's abstract is `detailed` |
+| `lef-abstract` emits the bounding box of the polygon under a pin's label as its `PORT` and cuts that box out of `OBS`, so a pin on a ring or other low-fill shape advertises metal that is not there and unblocks everything inside the box | [#10897](https://github.com/2AMLogic/klayout-tools/issues/10897) | no — filed upstream 2026-12-24, open. **Bites this block:** the `vss` label on the analog core's guard ring would leave 3 `OBS` shapes on `Metal1` instead of 1038; that label is withheld from the abstract (issue #1381) |
+| `lef-abstract` shifts every coordinate by the outline's lower-left corner but writes `FOREIGN <macro> 0 0` | [#9153](https://github.com/2AMLogic/klayout-tools/issues/9153) | no — closed upstream after the 0.10.0 pin, which still writes `0 0`; the integrator's correction is in "Integrating ADC_BLOCK" |
+| `lef-abstract` repeats a `PORT` rectangle for stacked polygons and counts the repeats in `obs_shape_count` | [#10113](https://github.com/2AMLogic/klayout-tools/issues/10113) | no — closed upstream after the 0.10.0 pin; the committed `adc_block.lef` carries the repeats, harmlessly |
 
 ## What this unblocks, and what it does not
 

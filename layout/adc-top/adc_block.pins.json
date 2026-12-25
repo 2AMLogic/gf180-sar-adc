@@ -1,0 +1,1778 @@
+{
+  "cell": "ADC_BLOCK",
+  "outline_um": [
+    -9.46,
+    -14.22,
+    662.245,
+    160.58
+  ],
+  "added_metal_um2": {
+    "Metal1": 30.994,
+    "Metal2": 138.922
+  },
+  "input_route_symmetry": {
+    "nets": [
+      "pinp",
+      "pinn"
+    ],
+    "kind": "translation by the decode-bank pitch",
+    "dy_um": 24.96,
+    "route_um": {
+      "metal1_trunk_continuation": 19.88,
+      "metal2_vertical_leg": 4.61,
+      "metal2_horizontal_leg": 3.56,
+      "vias": 1
+    }
+  },
+  "edges": {
+    "west": "analog inputs and references (Metal2 pads on the boundary)",
+    "south": "supply entry, and the comparator's clock and outputs",
+    "east": "no pins",
+    "north": "no pins"
+  },
+  "guard_ring_labels": [
+    {
+      "name": "vss",
+      "layer": "34/0",
+      "cell": "ADC_BLOCK",
+      "label_um": [
+        290.68,
+        -13.36
+      ],
+      "where": "substrate-tie guard ring"
+    },
+    {
+      "name": "vss",
+      "layer": "34/0",
+      "cell": "ADC_BLOCK",
+      "label_um": [
+        560.692,
+        118.32
+      ],
+      "where": "substrate-tie guard ring"
+    }
+  ],
+  "pins": [
+    {
+      "name": "vref",
+      "edge": "west",
+      "use": "reference",
+      "layer": "36/0",
+      "pad_um": [
+        -9.46,
+        -8.8,
+        -7.46,
+        -7.2
+      ],
+      "label_um": [
+        -8.46,
+        -8.0
+      ],
+      "via_um": [
+        -6.9,
+        -9.31
+      ],
+      "lands_on": "ADC_DECODE_BANK_P `vref` trunk",
+      "trunk_continuation_um": [
+        -7.2,
+        -9.48,
+        20.44,
+        -9.14
+      ],
+      "strap_um": [
+        [
+          -7.17,
+          -9.58,
+          -6.63,
+          -7.73
+        ],
+        [
+          -7.96,
+          -8.27,
+          -6.9,
+          -7.73
+        ]
+      ],
+      "vias": 1
+    },
+    {
+      "name": "vcm",
+      "edge": "west",
+      "use": "reference",
+      "layer": "36/0",
+      "pad_um": [
+        -9.46,
+        -6.8,
+        -7.46,
+        -5.2
+      ],
+      "label_um": [
+        -8.46,
+        -6.0
+      ],
+      "via_um": [
+        -5.9,
+        -8.69
+      ],
+      "lands_on": "ADC_DECODE_BANK_P `vcm` trunk",
+      "trunk_continuation_um": [
+        -6.2,
+        -8.86,
+        17.56,
+        -8.52
+      ],
+      "strap_um": [
+        [
+          -6.17,
+          -8.96,
+          -5.63,
+          -5.73
+        ],
+        [
+          -7.96,
+          -6.27,
+          -5.9,
+          -5.73
+        ]
+      ],
+      "vias": 1
+    },
+    {
+      "name": "pinp",
+      "edge": "west",
+      "use": "analog input",
+      "layer": "36/0",
+      "pad_um": [
+        -9.46,
+        -4.8,
+        -7.46,
+        -3.2
+      ],
+      "label_um": [
+        -8.46,
+        -4.0
+      ],
+      "via_um": [
+        -4.9,
+        -8.07
+      ],
+      "lands_on": "ADC_DECODE_BANK_P `pinp` trunk",
+      "trunk_continuation_um": [
+        -5.2,
+        -8.24,
+        14.68,
+        -7.9
+      ],
+      "strap_um": [
+        [
+          -5.17,
+          -8.34,
+          -4.63,
+          -3.73
+        ],
+        [
+          -7.96,
+          -4.27,
+          -4.9,
+          -3.73
+        ]
+      ],
+      "vias": 1
+    },
+    {
+      "name": "pinn",
+      "edge": "west",
+      "use": "analog input",
+      "layer": "36/0",
+      "pad_um": [
+        -9.46,
+        20.16,
+        -7.46,
+        21.76
+      ],
+      "label_um": [
+        -8.46,
+        20.96
+      ],
+      "via_um": [
+        -4.9,
+        16.89
+      ],
+      "lands_on": "ADC_DECODE_BANK_N `pinn` trunk",
+      "trunk_continuation_um": [
+        -5.2,
+        16.72,
+        14.68,
+        17.06
+      ],
+      "strap_um": [
+        [
+          -5.17,
+          16.62,
+          -4.63,
+          21.23
+        ],
+        [
+          -7.96,
+          20.69,
+          -4.9,
+          21.23
+        ]
+      ],
+      "vias": 1
+    },
+    {
+      "name": "vss",
+      "edge": "south",
+      "use": "supply",
+      "layer": "36/0",
+      "pad_um": [
+        522.94,
+        -14.22,
+        525.94,
+        -12.22
+      ],
+      "label_um": [
+        524.44,
+        -13.22
+      ],
+      "via_um": [
+        524.44,
+        -1.87
+      ],
+      "lands_on": "ADC_DECODE_BANK_P `vss` trunk",
+      "strap_um": [
+        [
+          524.17,
+          -12.99,
+          524.71,
+          -1.6
+        ]
+      ],
+      "vias": 1
+    },
+    {
+      "name": "vdd",
+      "edge": "south",
+      "use": "supply",
+      "layer": "36/0",
+      "pad_um": [
+        516.94,
+        -14.22,
+        519.94,
+        -12.22
+      ],
+      "label_um": [
+        518.44,
+        -13.22
+      ],
+      "via_um": [
+        518.44,
+        -9.93
+      ],
+      "lands_on": "ADC_DECODE_BANK_P `vdd` trunk",
+      "strap_um": [
+        [
+          518.17,
+          -12.99,
+          518.71,
+          -9.66
+        ]
+      ],
+      "vias": 1
+    },
+    {
+      "name": "cmpclk",
+      "edge": "south",
+      "use": "comparator clock",
+      "layer": "36/0",
+      "pad_um": [
+        511.64,
+        -14.22,
+        513.24,
+        -12.22
+      ],
+      "label_um": [
+        512.44,
+        -13.22
+      ],
+      "via_um": [
+        512.44,
+        41.85
+      ],
+      "lands_on": "COMPARATOR `cmpclk` trunk",
+      "strap_um": [
+        [
+          512.17,
+          -12.99,
+          512.71,
+          42.12
+        ]
+      ],
+      "vias": 1
+    },
+    {
+      "name": "doutb",
+      "edge": "south",
+      "use": "comparator output",
+      "layer": "36/0",
+      "pad_um": [
+        572.5,
+        -14.22,
+        574.1,
+        -12.22
+      ],
+      "label_um": [
+        573.3,
+        -13.22
+      ],
+      "via_um": [
+        573.3,
+        39.99
+      ],
+      "lands_on": "COMPARATOR `doutb` trunk",
+      "strap_um": [
+        [
+          573.03,
+          -12.99,
+          573.57,
+          40.26
+        ]
+      ],
+      "vias": 1
+    },
+    {
+      "name": "dout",
+      "edge": "south",
+      "use": "comparator output",
+      "layer": "36/0",
+      "pad_um": [
+        566.5,
+        -14.22,
+        568.1,
+        -12.22
+      ],
+      "label_um": [
+        567.3,
+        -13.22
+      ],
+      "via_um": [
+        567.3,
+        40.61
+      ],
+      "lands_on": "COMPARATOR `dout` trunk",
+      "strap_um": [
+        [
+          567.03,
+          -12.99,
+          567.57,
+          40.88
+        ]
+      ],
+      "vias": 1
+    },
+    {
+      "name": "vss",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_P",
+      "label_um": [
+        265.13,
+        -1.87
+      ],
+      "trunk_um": [
+        0.04,
+        -2.0,
+        531.64,
+        -1.74
+      ],
+      "reached_from": "south",
+      "clear_column_um": 265.13,
+      "metal2_length_um": 12.62
+    },
+    {
+      "name": "sel_in",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_P",
+      "label_um": [
+        265.607,
+        -2.49
+      ],
+      "trunk_um": [
+        0.995,
+        -2.62,
+        530.22,
+        -2.36
+      ],
+      "reached_from": "south",
+      "clear_column_um": 265.605,
+      "metal2_length_um": 12.0
+    },
+    {
+      "name": "rel_256_p",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_P",
+      "label_um": [
+        16.335,
+        -3.73
+      ],
+      "trunk_um": [
+        3.945,
+        -3.86,
+        28.725,
+        -3.6
+      ],
+      "reached_from": "south",
+      "clear_column_um": 16.335,
+      "metal2_length_um": 10.76
+    },
+    {
+      "name": "hi_256_p",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_P",
+      "label_um": [
+        19.285,
+        -4.97
+      ],
+      "trunk_um": [
+        6.895,
+        -5.1,
+        31.675,
+        -4.84
+      ],
+      "reached_from": "south",
+      "clear_column_um": 19.285,
+      "metal2_length_um": 9.52
+    },
+    {
+      "name": "lo_256_p",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_P",
+      "label_um": [
+        22.235,
+        -6.21
+      ],
+      "trunk_um": [
+        9.845,
+        -6.34,
+        34.625,
+        -6.08
+      ],
+      "reached_from": "south",
+      "clear_column_um": 22.235,
+      "metal2_length_um": 8.28
+    },
+    {
+      "name": "vdd",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_P",
+      "label_um": [
+        276.755,
+        -9.93
+      ],
+      "trunk_um": [
+        23.29,
+        -10.06,
+        530.74,
+        -9.8
+      ],
+      "reached_from": "south",
+      "clear_column_um": 276.755,
+      "metal2_length_um": 4.56
+    },
+    {
+      "name": "rel_128_p",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_P",
+      "label_um": [
+        74.695,
+        -3.73
+      ],
+      "trunk_um": [
+        62.305,
+        -3.86,
+        87.085,
+        -3.6
+      ],
+      "reached_from": "south",
+      "clear_column_um": 74.695,
+      "metal2_length_um": 10.76
+    },
+    {
+      "name": "hi_128_p",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_P",
+      "label_um": [
+        77.645,
+        -4.97
+      ],
+      "trunk_um": [
+        65.255,
+        -5.1,
+        90.035,
+        -4.84
+      ],
+      "reached_from": "south",
+      "clear_column_um": 77.645,
+      "metal2_length_um": 9.52
+    },
+    {
+      "name": "lo_128_p",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_P",
+      "label_um": [
+        80.595,
+        -6.21
+      ],
+      "trunk_um": [
+        68.205,
+        -6.34,
+        92.985,
+        -6.08
+      ],
+      "reached_from": "south",
+      "clear_column_um": 80.595,
+      "metal2_length_um": 8.28
+    },
+    {
+      "name": "rel_64_p",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_P",
+      "label_um": [
+        133.055,
+        -3.73
+      ],
+      "trunk_um": [
+        120.665,
+        -3.86,
+        145.445,
+        -3.6
+      ],
+      "reached_from": "south",
+      "clear_column_um": 133.055,
+      "metal2_length_um": 10.76
+    },
+    {
+      "name": "hi_64_p",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_P",
+      "label_um": [
+        136.005,
+        -4.97
+      ],
+      "trunk_um": [
+        123.615,
+        -5.1,
+        148.395,
+        -4.84
+      ],
+      "reached_from": "south",
+      "clear_column_um": 136.005,
+      "metal2_length_um": 9.52
+    },
+    {
+      "name": "lo_64_p",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_P",
+      "label_um": [
+        138.955,
+        -6.21
+      ],
+      "trunk_um": [
+        126.565,
+        -6.34,
+        151.345,
+        -6.08
+      ],
+      "reached_from": "south",
+      "clear_column_um": 138.955,
+      "metal2_length_um": 8.28
+    },
+    {
+      "name": "rel_32_p",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_P",
+      "label_um": [
+        191.415,
+        -3.73
+      ],
+      "trunk_um": [
+        179.025,
+        -3.86,
+        203.805,
+        -3.6
+      ],
+      "reached_from": "south",
+      "clear_column_um": 191.415,
+      "metal2_length_um": 10.76
+    },
+    {
+      "name": "hi_32_p",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_P",
+      "label_um": [
+        194.365,
+        -4.97
+      ],
+      "trunk_um": [
+        181.975,
+        -5.1,
+        206.755,
+        -4.84
+      ],
+      "reached_from": "south",
+      "clear_column_um": 194.365,
+      "metal2_length_um": 9.52
+    },
+    {
+      "name": "lo_32_p",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_P",
+      "label_um": [
+        197.315,
+        -6.21
+      ],
+      "trunk_um": [
+        184.925,
+        -6.34,
+        209.705,
+        -6.08
+      ],
+      "reached_from": "south",
+      "clear_column_um": 197.315,
+      "metal2_length_um": 8.28
+    },
+    {
+      "name": "rel_16_p",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_P",
+      "label_um": [
+        249.775,
+        -3.73
+      ],
+      "trunk_um": [
+        237.385,
+        -3.86,
+        262.165,
+        -3.6
+      ],
+      "reached_from": "south",
+      "clear_column_um": 249.775,
+      "metal2_length_um": 10.76
+    },
+    {
+      "name": "hi_16_p",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_P",
+      "label_um": [
+        252.725,
+        -4.97
+      ],
+      "trunk_um": [
+        240.335,
+        -5.1,
+        265.115,
+        -4.84
+      ],
+      "reached_from": "south",
+      "clear_column_um": 252.725,
+      "metal2_length_um": 9.52
+    },
+    {
+      "name": "lo_16_p",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_P",
+      "label_um": [
+        255.675,
+        -6.21
+      ],
+      "trunk_um": [
+        243.285,
+        -6.34,
+        268.065,
+        -6.08
+      ],
+      "reached_from": "south",
+      "clear_column_um": 255.675,
+      "metal2_length_um": 8.28
+    },
+    {
+      "name": "rel_8_p",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_P",
+      "label_um": [
+        308.135,
+        -3.73
+      ],
+      "trunk_um": [
+        295.745,
+        -3.86,
+        320.525,
+        -3.6
+      ],
+      "reached_from": "south",
+      "clear_column_um": 308.135,
+      "metal2_length_um": 10.76
+    },
+    {
+      "name": "hi_8_p",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_P",
+      "label_um": [
+        311.085,
+        -4.97
+      ],
+      "trunk_um": [
+        298.695,
+        -5.1,
+        323.475,
+        -4.84
+      ],
+      "reached_from": "south",
+      "clear_column_um": 311.085,
+      "metal2_length_um": 9.52
+    },
+    {
+      "name": "lo_8_p",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_P",
+      "label_um": [
+        314.035,
+        -6.21
+      ],
+      "trunk_um": [
+        301.645,
+        -6.34,
+        326.425,
+        -6.08
+      ],
+      "reached_from": "south",
+      "clear_column_um": 314.035,
+      "metal2_length_um": 8.28
+    },
+    {
+      "name": "rel_4_p",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_P",
+      "label_um": [
+        366.495,
+        -3.73
+      ],
+      "trunk_um": [
+        354.105,
+        -3.86,
+        378.885,
+        -3.6
+      ],
+      "reached_from": "south",
+      "clear_column_um": 366.495,
+      "metal2_length_um": 10.76
+    },
+    {
+      "name": "hi_4_p",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_P",
+      "label_um": [
+        369.445,
+        -4.97
+      ],
+      "trunk_um": [
+        357.055,
+        -5.1,
+        381.835,
+        -4.84
+      ],
+      "reached_from": "south",
+      "clear_column_um": 369.445,
+      "metal2_length_um": 9.52
+    },
+    {
+      "name": "lo_4_p",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_P",
+      "label_um": [
+        372.395,
+        -6.21
+      ],
+      "trunk_um": [
+        360.005,
+        -6.34,
+        384.785,
+        -6.08
+      ],
+      "reached_from": "south",
+      "clear_column_um": 372.395,
+      "metal2_length_um": 8.28
+    },
+    {
+      "name": "rel_2_p",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_P",
+      "label_um": [
+        424.855,
+        -3.73
+      ],
+      "trunk_um": [
+        412.465,
+        -3.86,
+        437.245,
+        -3.6
+      ],
+      "reached_from": "south",
+      "clear_column_um": 424.855,
+      "metal2_length_um": 10.76
+    },
+    {
+      "name": "hi_2_p",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_P",
+      "label_um": [
+        427.805,
+        -4.97
+      ],
+      "trunk_um": [
+        415.415,
+        -5.1,
+        440.195,
+        -4.84
+      ],
+      "reached_from": "south",
+      "clear_column_um": 427.805,
+      "metal2_length_um": 9.52
+    },
+    {
+      "name": "lo_2_p",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_P",
+      "label_um": [
+        430.755,
+        -6.21
+      ],
+      "trunk_um": [
+        418.365,
+        -6.34,
+        443.145,
+        -6.08
+      ],
+      "reached_from": "south",
+      "clear_column_um": 430.755,
+      "metal2_length_um": 8.28
+    },
+    {
+      "name": "rel_1_p",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_P",
+      "label_um": [
+        483.215,
+        -3.73
+      ],
+      "trunk_um": [
+        470.825,
+        -3.86,
+        495.605,
+        -3.6
+      ],
+      "reached_from": "south",
+      "clear_column_um": 483.215,
+      "metal2_length_um": 10.76
+    },
+    {
+      "name": "hi_1_p",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_P",
+      "label_um": [
+        486.165,
+        -4.97
+      ],
+      "trunk_um": [
+        473.775,
+        -5.1,
+        498.555,
+        -4.84
+      ],
+      "reached_from": "south",
+      "clear_column_um": 486.165,
+      "metal2_length_um": 9.52
+    },
+    {
+      "name": "lo_1_p",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_P",
+      "label_um": [
+        489.115,
+        -6.21
+      ],
+      "trunk_um": [
+        476.725,
+        -6.34,
+        501.505,
+        -6.08
+      ],
+      "reached_from": "south",
+      "clear_column_um": 489.115,
+      "metal2_length_um": 8.28
+    },
+    {
+      "name": "vss",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_N",
+      "label_um": [
+        265.13,
+        23.09
+      ],
+      "trunk_um": [
+        0.04,
+        22.96,
+        531.64,
+        23.22
+      ],
+      "reached_from": "south",
+      "clear_column_um": 265.13,
+      "metal2_length_um": 37.58
+    },
+    {
+      "name": "sel_in",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_N",
+      "label_um": [
+        265.607,
+        22.47
+      ],
+      "trunk_um": [
+        0.995,
+        22.34,
+        530.22,
+        22.6
+      ],
+      "reached_from": "south",
+      "clear_column_um": 265.605,
+      "metal2_length_um": 36.96
+    },
+    {
+      "name": "rel_256_n",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_N",
+      "label_um": [
+        16.335,
+        21.23
+      ],
+      "trunk_um": [
+        3.945,
+        21.1,
+        28.725,
+        21.36
+      ],
+      "reached_from": "south",
+      "clear_column_um": 16.335,
+      "metal2_length_um": 35.72
+    },
+    {
+      "name": "hi_256_n",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_N",
+      "label_um": [
+        19.285,
+        19.99
+      ],
+      "trunk_um": [
+        6.895,
+        19.86,
+        31.675,
+        20.12
+      ],
+      "reached_from": "south",
+      "clear_column_um": 19.285,
+      "metal2_length_um": 34.48
+    },
+    {
+      "name": "lo_256_n",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_N",
+      "label_um": [
+        22.235,
+        18.75
+      ],
+      "trunk_um": [
+        9.845,
+        18.62,
+        34.625,
+        18.88
+      ],
+      "reached_from": "south",
+      "clear_column_um": 22.235,
+      "metal2_length_um": 33.24
+    },
+    {
+      "name": "vdd",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_N",
+      "label_um": [
+        276.755,
+        15.03
+      ],
+      "trunk_um": [
+        23.29,
+        14.9,
+        530.74,
+        15.16
+      ],
+      "reached_from": "south",
+      "clear_column_um": 276.755,
+      "metal2_length_um": 29.52
+    },
+    {
+      "name": "rel_128_n",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_N",
+      "label_um": [
+        74.695,
+        21.23
+      ],
+      "trunk_um": [
+        62.305,
+        21.1,
+        87.085,
+        21.36
+      ],
+      "reached_from": "south",
+      "clear_column_um": 74.695,
+      "metal2_length_um": 35.72
+    },
+    {
+      "name": "hi_128_n",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_N",
+      "label_um": [
+        77.645,
+        19.99
+      ],
+      "trunk_um": [
+        65.255,
+        19.86,
+        90.035,
+        20.12
+      ],
+      "reached_from": "south",
+      "clear_column_um": 77.645,
+      "metal2_length_um": 34.48
+    },
+    {
+      "name": "lo_128_n",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_N",
+      "label_um": [
+        80.595,
+        18.75
+      ],
+      "trunk_um": [
+        68.205,
+        18.62,
+        92.985,
+        18.88
+      ],
+      "reached_from": "south",
+      "clear_column_um": 80.595,
+      "metal2_length_um": 33.24
+    },
+    {
+      "name": "rel_64_n",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_N",
+      "label_um": [
+        133.055,
+        21.23
+      ],
+      "trunk_um": [
+        120.665,
+        21.1,
+        145.445,
+        21.36
+      ],
+      "reached_from": "south",
+      "clear_column_um": 133.055,
+      "metal2_length_um": 35.72
+    },
+    {
+      "name": "hi_64_n",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_N",
+      "label_um": [
+        136.005,
+        19.99
+      ],
+      "trunk_um": [
+        123.615,
+        19.86,
+        148.395,
+        20.12
+      ],
+      "reached_from": "south",
+      "clear_column_um": 136.005,
+      "metal2_length_um": 34.48
+    },
+    {
+      "name": "lo_64_n",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_N",
+      "label_um": [
+        138.955,
+        18.75
+      ],
+      "trunk_um": [
+        126.565,
+        18.62,
+        151.345,
+        18.88
+      ],
+      "reached_from": "south",
+      "clear_column_um": 138.955,
+      "metal2_length_um": 33.24
+    },
+    {
+      "name": "rel_32_n",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_N",
+      "label_um": [
+        191.415,
+        21.23
+      ],
+      "trunk_um": [
+        179.025,
+        21.1,
+        203.805,
+        21.36
+      ],
+      "reached_from": "south",
+      "clear_column_um": 191.415,
+      "metal2_length_um": 35.72
+    },
+    {
+      "name": "hi_32_n",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_N",
+      "label_um": [
+        194.365,
+        19.99
+      ],
+      "trunk_um": [
+        181.975,
+        19.86,
+        206.755,
+        20.12
+      ],
+      "reached_from": "south",
+      "clear_column_um": 194.365,
+      "metal2_length_um": 34.48
+    },
+    {
+      "name": "lo_32_n",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_N",
+      "label_um": [
+        197.315,
+        18.75
+      ],
+      "trunk_um": [
+        184.925,
+        18.62,
+        209.705,
+        18.88
+      ],
+      "reached_from": "south",
+      "clear_column_um": 197.315,
+      "metal2_length_um": 33.24
+    },
+    {
+      "name": "rel_16_n",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_N",
+      "label_um": [
+        249.775,
+        21.23
+      ],
+      "trunk_um": [
+        237.385,
+        21.1,
+        262.165,
+        21.36
+      ],
+      "reached_from": "south",
+      "clear_column_um": 249.775,
+      "metal2_length_um": 35.72
+    },
+    {
+      "name": "hi_16_n",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_N",
+      "label_um": [
+        252.725,
+        19.99
+      ],
+      "trunk_um": [
+        240.335,
+        19.86,
+        265.115,
+        20.12
+      ],
+      "reached_from": "south",
+      "clear_column_um": 252.725,
+      "metal2_length_um": 34.48
+    },
+    {
+      "name": "lo_16_n",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_N",
+      "label_um": [
+        255.675,
+        18.75
+      ],
+      "trunk_um": [
+        243.285,
+        18.62,
+        268.065,
+        18.88
+      ],
+      "reached_from": "south",
+      "clear_column_um": 255.675,
+      "metal2_length_um": 33.24
+    },
+    {
+      "name": "rel_8_n",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_N",
+      "label_um": [
+        308.135,
+        21.23
+      ],
+      "trunk_um": [
+        295.745,
+        21.1,
+        320.525,
+        21.36
+      ],
+      "reached_from": "south",
+      "clear_column_um": 308.135,
+      "metal2_length_um": 35.72
+    },
+    {
+      "name": "hi_8_n",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_N",
+      "label_um": [
+        311.085,
+        19.99
+      ],
+      "trunk_um": [
+        298.695,
+        19.86,
+        323.475,
+        20.12
+      ],
+      "reached_from": "south",
+      "clear_column_um": 311.085,
+      "metal2_length_um": 34.48
+    },
+    {
+      "name": "lo_8_n",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_N",
+      "label_um": [
+        314.035,
+        18.75
+      ],
+      "trunk_um": [
+        301.645,
+        18.62,
+        326.425,
+        18.88
+      ],
+      "reached_from": "south",
+      "clear_column_um": 314.035,
+      "metal2_length_um": 33.24
+    },
+    {
+      "name": "rel_4_n",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_N",
+      "label_um": [
+        366.495,
+        21.23
+      ],
+      "trunk_um": [
+        354.105,
+        21.1,
+        378.885,
+        21.36
+      ],
+      "reached_from": "south",
+      "clear_column_um": 366.495,
+      "metal2_length_um": 35.72
+    },
+    {
+      "name": "hi_4_n",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_N",
+      "label_um": [
+        369.445,
+        19.99
+      ],
+      "trunk_um": [
+        357.055,
+        19.86,
+        381.835,
+        20.12
+      ],
+      "reached_from": "south",
+      "clear_column_um": 369.445,
+      "metal2_length_um": 34.48
+    },
+    {
+      "name": "lo_4_n",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_N",
+      "label_um": [
+        372.395,
+        18.75
+      ],
+      "trunk_um": [
+        360.005,
+        18.62,
+        384.785,
+        18.88
+      ],
+      "reached_from": "south",
+      "clear_column_um": 372.395,
+      "metal2_length_um": 33.24
+    },
+    {
+      "name": "rel_2_n",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_N",
+      "label_um": [
+        424.855,
+        21.23
+      ],
+      "trunk_um": [
+        412.465,
+        21.1,
+        437.245,
+        21.36
+      ],
+      "reached_from": "south",
+      "clear_column_um": 424.855,
+      "metal2_length_um": 35.72
+    },
+    {
+      "name": "hi_2_n",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_N",
+      "label_um": [
+        427.805,
+        19.99
+      ],
+      "trunk_um": [
+        415.415,
+        19.86,
+        440.195,
+        20.12
+      ],
+      "reached_from": "south",
+      "clear_column_um": 427.805,
+      "metal2_length_um": 34.48
+    },
+    {
+      "name": "lo_2_n",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_N",
+      "label_um": [
+        430.755,
+        18.75
+      ],
+      "trunk_um": [
+        418.365,
+        18.62,
+        443.145,
+        18.88
+      ],
+      "reached_from": "south",
+      "clear_column_um": 430.755,
+      "metal2_length_um": 33.24
+    },
+    {
+      "name": "rel_1_n",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_N",
+      "label_um": [
+        483.215,
+        21.23
+      ],
+      "trunk_um": [
+        470.825,
+        21.1,
+        495.605,
+        21.36
+      ],
+      "reached_from": "south",
+      "clear_column_um": 483.215,
+      "metal2_length_um": 35.72
+    },
+    {
+      "name": "hi_1_n",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_N",
+      "label_um": [
+        486.165,
+        19.99
+      ],
+      "trunk_um": [
+        473.775,
+        19.86,
+        498.555,
+        20.12
+      ],
+      "reached_from": "south",
+      "clear_column_um": 486.165,
+      "metal2_length_um": 34.48
+    },
+    {
+      "name": "lo_1_n",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_DECODE_BANK_N",
+      "label_um": [
+        489.115,
+        18.75
+      ],
+      "trunk_um": [
+        476.725,
+        18.62,
+        501.505,
+        18.88
+      ],
+      "reached_from": "south",
+      "clear_column_um": 489.115,
+      "metal2_length_um": 33.24
+    },
+    {
+      "name": "vss",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_TOP_SW",
+      "label_um": [
+        456.735,
+        48.05
+      ],
+      "trunk_um": [
+        440.77,
+        47.92,
+        477.73,
+        48.18
+      ],
+      "reached_from": "south",
+      "clear_column_um": 456.735,
+      "metal2_length_um": 62.54
+    },
+    {
+      "name": "tp_gn",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_TOP_SW",
+      "label_um": [
+        454.17,
+        47.43
+      ],
+      "trunk_um": [
+        443.795,
+        47.3,
+        464.545,
+        47.56
+      ],
+      "reached_from": "south",
+      "clear_column_um": 454.17,
+      "metal2_length_um": 61.92
+    },
+    {
+      "name": "topp",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_TOP_SW",
+      "label_um": [
+        459.245,
+        46.19
+      ],
+      "trunk_um": [
+        445.79,
+        46.06,
+        475.43,
+        46.32
+      ],
+      "reached_from": "south",
+      "clear_column_um": 460.245,
+      "metal2_length_um": 60.68
+    },
+    {
+      "name": "vcm",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_TOP_SW",
+      "label_um": [
+        460.165,
+        45.57
+      ],
+      "trunk_um": [
+        447.63,
+        45.44,
+        478.63,
+        45.7
+      ],
+      "reached_from": "south",
+      "clear_column_um": 460.165,
+      "metal2_length_um": 60.06
+    },
+    {
+      "name": "vdd",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_TOP_SW",
+      "label_um": [
+        460.65,
+        44.95
+      ],
+      "trunk_um": [
+        448.6,
+        44.82,
+        476.83,
+        45.08
+      ],
+      "reached_from": "south",
+      "clear_column_um": 460.65,
+      "metal2_length_um": 59.44
+    },
+    {
+      "name": "topn",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "ADC_TOP_SW",
+      "label_um": [
+        465.975,
+        44.33
+      ],
+      "trunk_um": [
+        459.25,
+        44.2,
+        476.13,
+        44.46
+      ],
+      "reached_from": "south",
+      "clear_column_um": 466.975,
+      "metal2_length_um": 58.82
+    },
+    {
+      "name": "vss",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "COMPARATOR",
+      "label_um": [
+        533.23,
+        42.47
+      ],
+      "trunk_um": [
+        478.7,
+        42.34,
+        587.76,
+        42.6
+      ],
+      "reached_from": "south",
+      "clear_column_um": 533.23,
+      "metal2_length_um": 56.96
+    },
+    {
+      "name": "ibias",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "COMPARATOR",
+      "label_um": [
+        488.73,
+        41.85
+      ],
+      "trunk_um": [
+        482.55,
+        41.72,
+        494.91,
+        41.98
+      ],
+      "reached_from": "south",
+      "clear_column_um": 488.73,
+      "metal2_length_um": 56.34
+    },
+    {
+      "name": "topp",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "COMPARATOR",
+      "label_um": [
+        482.08,
+        43.09
+      ],
+      "trunk_um": [
+        474.83,
+        42.96,
+        487.21,
+        43.22
+      ],
+      "reached_from": "south",
+      "clear_column_um": 482.08,
+      "metal2_length_um": 57.58
+    },
+    {
+      "name": "XCMP.pon",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "COMPARATOR",
+      "label_um": [
+        537.32,
+        43.09
+      ],
+      "trunk_um": [
+        487.93,
+        42.96,
+        586.71,
+        43.22
+      ],
+      "reached_from": "south",
+      "clear_column_um": 537.32,
+      "metal2_length_um": 57.58
+    },
+    {
+      "name": "topn",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "COMPARATOR",
+      "label_um": [
+        483.88,
+        43.71
+      ],
+      "trunk_um": [
+        475.53,
+        43.58,
+        490.81,
+        43.84
+      ],
+      "reached_from": "south",
+      "clear_column_um": 483.88,
+      "metal2_length_um": 58.2
+    },
+    {
+      "name": "XCMP.pop",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "COMPARATOR",
+      "label_um": [
+        535.945,
+        43.71
+      ],
+      "trunk_um": [
+        491.53,
+        43.58,
+        580.36,
+        43.84
+      ],
+      "reached_from": "south",
+      "clear_column_um": 535.945,
+      "metal2_length_um": 58.2
+    },
+    {
+      "name": "vdd",
+      "edge": "interior",
+      "layer": "34/0",
+      "cell": "COMPARATOR",
+      "label_um": [
+        550.405,
+        38.75
+      ],
+      "trunk_um": [
+        478.93,
+        38.62,
+        587.76,
+        38.88
+      ],
+      "reached_from": "south",
+      "clear_column_um": 550.405,
+      "metal2_length_um": 53.24
+    }
+  ],
+  "_comment": [
+    "ADC_BLOCK's interface as drawn, written by",
+    "layout/adc-top/gen_adc_top.py beside area.json. Coordinates are um",
+    "in the GDS's own frame (the cell is not re-origined), rounded to the",
+    "nm they are drawn on. A pin with an `edge` is a Metal2 (36/0) pad",
+    "flush with that boundary, named by a 36/10 label on the pad and",
+    "carried in to one Via1 on its trunk by a Metal2 strap; `pad_um` and",
+    "every `strap_um` entry are [left, bottom, right, top].",
+    "",
+    "An `interior` pin is a Metal1 (34/0) label left where its net is",
+    "routed. `clear_column_um` is a column, computed by the generator and",
+    "not drawn, at which a Metal2 strap from that trunk to the SOUTH",
+    "boundary touches no Metal2 in the block -- null if there is none.",
+    "The stack is that of the klt gf180mcu extraction deck, so `layer`",
+    "names a GDS layer/datatype, not a PDK drawing layer."
+  ]
+}

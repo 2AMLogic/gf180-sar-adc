@@ -3758,5 +3758,808 @@ class SpotInterruptedMemberCliTests(_MockedCliTestCase):
         self.assertEqual([d["tool"] for d in toolchain["drift"]], ["ngspice"])
 
 
+# --------------------------------------------------------------------------
+# Issue #1373: --submit-only, then --collect from a later session
+# --------------------------------------------------------------------------
+
+REAL_RUN = subprocess.run
+TERMINAL = {"done", "failed", "timeout", "cancelled"}
+
+
+class FakeFleet:
+    """A ``klt`` standing in for the batch fleet: ``subprocess.run`` is patched
+    with it, and nothing touches a fleet.
+
+    It answers the three ``klt sim`` forms the deferred path uses.
+    ``--submit-only`` records one job per request as ``running`` and writes
+    klt's receipt (and, for a sharded submit, its shard map) under ``-o``.
+    ``--job-status`` reads a job's state from :attr:`jobs`, which the test
+    edits between the submit and the collect. ``--attach`` lays each corner's
+    deck and log under ``-o`` the way klt does and prints the member's report;
+    a shard map is known by its text, so it is found wherever it has moved to.
+    Every other command (git, ``klt env-provenance``) runs for real.
+    """
+
+    def __init__(self, reports):
+        """``reports``: request file name -> a report, or a callable making one
+        from the member's ``-o``."""
+        self.reports = reports
+        self.jobs: dict[str, dict] = {}
+        self.targets: dict[str, str] = {}
+        self.shard_maps: dict[str, str] = {}
+        self.launches: list[list[str]] = []
+        self.fail_submit: set[str] = set()
+        self.sharded: set[str] = set()
+        self.attach_error: dict[str, tuple[str, str, int]] = {}
+
+    def __call__(self, cmd, **kwargs):
+        argv = [str(a) for a in cmd]
+        if argv[0] != "klt":
+            return REAL_RUN(cmd, **kwargs)
+        self.launches.append(argv)
+        if "--submit-only" in argv:
+            return self._submit(argv)
+        if "--job-status" in argv:
+            return self._status(argv)
+        if "--attach" in argv:
+            return self._attach(argv)
+        raise AssertionError(f"unexpected klt argv: {argv}")
+
+    @staticmethod
+    def _flag(argv, flag):
+        return argv[argv.index(flag) + 1]
+
+    @staticmethod
+    def _ok(stdout):
+        return mock.Mock(stdout=json.dumps(stdout), stderr="", returncode=0)
+
+    @staticmethod
+    def _error(code, message, returncode=1):
+        envelope = {"schema_version": 1, "error": {"command": "sim", "code": code,
+                                                   "message": message}}
+        return mock.Mock(stdout="", stderr=json.dumps(envelope), returncode=returncode)
+
+    def _submit(self, argv):
+        request = Path(argv[argv.index("sim") + 1])
+        outdir = Path(self._flag(argv, "--outdir"))
+        if request.name in self.fail_submit:
+            return self._error("batch_no_capacity", "fleet at capacity")
+        outdir.mkdir(parents=True, exist_ok=True)
+        common = {
+            "schema_version": 1, "status": "submitted", "bucket": "b", "region": "r",
+            "launched_at": "2026-12-23T00:00:00Z", "unit_count": 5,
+            "request_sha256": hashlib.sha256(request.read_bytes()).hexdigest(),
+        }
+
+        def launch():
+            job_id = f"klt-sim-{len(self.jobs) + 1:012d}"
+            self.jobs[job_id] = {"state": "running", "request": request.name}
+            return job_id
+
+        if request.name in self.sharded:
+            manifest = outdir / "batch-shards.json"  # where klt writes it: under -o
+            receipt = {**common, "sharded": True, "manifest_path": str(manifest), "shards": [
+                {"index": i, "job_id": launch(), "unit_start": i * 3, "unit_count": 3}
+                for i in range(2)
+            ]}
+            manifest.write_text(json.dumps({"request_sha256": common["request_sha256"]}))
+            self.targets[str(manifest)] = request.name
+            self.shard_maps[manifest.read_text()] = request.name
+        else:
+            job_id = launch()
+            receipt = {**common, "job_id": job_id}
+            self.targets[job_id] = request.name
+        (outdir / "batch-receipt.json").write_text(json.dumps(receipt))
+        return self._ok(receipt)
+
+    def _status(self, argv):
+        job_id = self._flag(argv, "--job-status")
+        job = self.jobs.get(job_id)
+        if job is None:
+            return self._error("batch_job_not_found", f"no batch job '{job_id}'")
+        return self._ok({"schema_version": 1, "job_id": job_id, "state": job["state"],
+                         "terminal": job["state"] in TERMINAL})
+
+    def _attach(self, argv):
+        target = self._flag(argv, "--attach")
+        if target in self.attach_error:
+            return self._error(*self.attach_error[target])
+        request_name = self.targets.get(target)
+        if request_name is None and Path(target).is_file():
+            request_name = self.shard_maps.get(Path(target).read_text())
+        if request_name is None:
+            return self._error("batch_unknown_job", f"{target} is not a job")
+        report = self.reports[request_name]
+        return self._ok(report(Path(self._flag(argv, "--outdir")))
+                        if callable(report) else report)
+
+    def job_of(self, request_name):
+        """The job id a request was launched under (its first shard, if split)."""
+        return next(job for job, entry in self.jobs.items() if entry["request"] == request_name)
+
+    def finish(self, *request_names, state="done"):
+        for entry in self.jobs.values():
+            if not request_names or entry["request"] in request_names:
+                entry["state"] = state
+
+    def argv_with(self, flag):
+        return [argv for argv in self.launches if flag in argv]
+
+
+def fleet_report(outdir: Path, vdd: float, diag=None, engine="46", processes=("tt", "ss")):
+    """A member's corner report, with each corner's deck and log laid under
+    ``outdir`` as ``--attach`` installs them. ``diag`` turns every corner into
+    an error carrying that diagnostic."""
+    def report(outdir):
+        corners = [
+            klt_corner(p, 27, vdd, status="error" if diag else "pass",
+                       measurements=None if diag else {"vout": 1.0},
+                       diagnostics=[diag] if diag else None,
+                       artifacts=make_artifacts(outdir, f"{p}-{vdd:g}"))
+            for p in processes
+        ]
+        return {
+            "schema_version": 1, "status": "error" if diag else "pass", "corners": corners,
+            "environment": {"engine_version": engine, "remote": {
+                "provider": "aws-batch-fleet", "job_id": f"klt-sim-{vdd:g}",
+                "runner_compatibility": "match"}},
+            "provenance": {"klt_version": "0.6.0",
+                           "pdk": {"name": "gf180mcuD", "version": f"open_pdks {PINNED_PDK}"}},
+        }
+    return report
+
+
+def fake_put(files, repo_root):
+    """``store_mod.put_files`` stand-in: a manifest of what was staged, stored nowhere."""
+    return {"schema_version": 1, "entries": [
+        {"name": name, "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+         "size": path.stat().st_size}
+        for path, name in files
+    ]}, []
+
+
+class DeferredHelperTests(unittest.TestCase):
+    def test_receipt_jobs_names_one_job_or_every_shard(self):
+        self.assertEqual(batch.receipt_jobs({"job_id": "j1"}), ["j1"])
+        split = {"sharded": True, "shards": [{"job_id": "a"}, {"index": 1}, {"job_id": "c"}]}
+        self.assertEqual(batch.receipt_jobs(split), ["a", "c"])
+
+    def test_receipt_complete_refuses_a_receipt_that_names_no_job_or_half_its_shards(self):
+        self.assertTrue(batch.receipt_complete({"status": "submitted", "job_id": "j1"}))
+        self.assertFalse(batch.receipt_complete({"status": "submitted"}))
+        self.assertFalse(batch.receipt_complete({"status": "error", "job_id": "j1"}))
+        self.assertFalse(batch.receipt_complete({"status": "submitted", "job_id": "j1",
+                                                 "sharded": True, "shards": [{"job_id": "a"}]}))
+        self.assertFalse(batch.receipt_complete(
+            {"sharded": True, "shards": [{"job_id": "a"}, {"job_id": "b"}]}))
+        self.assertTrue(batch.receipt_complete(
+            {"status": "submitted", "sharded": True, "manifest_path": "/x/batch-shards.json",
+             "shards": [{"job_id": "a"}, {"job_id": "b"}]}))
+
+    def test_job_finished_reads_terminal_first_then_the_known_states(self):
+        self.assertTrue(batch.job_finished({"state": "failed", "terminal": True}))
+        self.assertFalse(batch.job_finished({"state": "done", "terminal": False}))
+        self.assertTrue(batch.job_finished({"state": "timeout"}))  # a klt without `terminal`
+        for state in ("pending", "running", "interrupted", "something-new", None):
+            self.assertFalse(batch.job_finished({"state": state}), state)
+
+    def test_unfinished_units_collects_the_never_observed_codes_only(self):
+        def corner(cid, *codes):
+            return {"corner_id": cid, "diagnostics": [{"code": c} for c in codes]}
+        report = {"corners": [
+            corner("a", "batch_job_interrupted"), corner("b", "timeout"),
+            corner("c", "lost_shard"), corner("d", "measurement", "engine_exit"),
+            corner("e", "batch_poll_timeout"), "junk",
+        ]}
+        self.assertEqual(batch.unfinished_units(report), ["a", "c", "e"])
+        self.assertEqual(batch.unfinished_units({"corners": [
+            {"process": "tt", "temperature_c": 27, "diagnostics": [{"code": "batch_job_failed"}]}
+        ]}), ["tt/27C"])
+
+    def test_attach_target_takes_the_shard_map_from_the_members_outdir_before_the_recorded_path(
+            self):
+        """The map under the member's ``-o`` is the one used, over a recorded
+        path that still resolves; that path is what an ``-o`` tree that lost
+        its own falls back to."""
+        self.assertEqual(batch.attach_target({"job_id": "j1"}, Path("/o")), "j1")
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        outdir = Path(tmp.name) / "vdd0-2p97v"
+        outdir.mkdir()
+        local = str(outdir / "batch-shards.json")
+        moved = {"sharded": True, "manifest_path": "/elsewhere/on/the/submitting/host/batch-shards.json"}
+        with self.assertRaisesRegex(batch.BatchError, "shard map"):
+            batch.attach_target(moved, outdir)
+        (outdir / "batch-shards.json").write_text("{}")
+        self.assertEqual(batch.attach_target(moved, outdir), local)
+        original = Path(tmp.name) / "original" / "vdd0-2p97v"
+        original.mkdir(parents=True)
+        (original / "batch-shards.json").write_text("{}")
+        copied = {"sharded": True, "manifest_path": str(original / "batch-shards.json")}
+        self.assertEqual(batch.attach_target(copied, outdir), local)
+        (outdir / "batch-shards.json").unlink()
+        self.assertEqual(batch.attach_target(copied, outdir), copied["manifest_path"])
+
+    def test_a_submission_round_trips_its_receipts_and_refuses_a_foreign_document(self):
+        members = [batch.MemberSubmission(2.97, "vdd0-2p97v", "b" * 64, "r" * 64),
+                   batch.MemberSubmission(3.3, "vdd1-3p3v", "c" * 64, "s" * 64)]
+        sub = batch.Submission("exp", "/tb", "20261223-000000-abc1234", "2026-12-23T00:00:00+00:00",
+                               {"commit": "abc"}, {"quiet": True}, "/tb/x.spice", "n" * 64,
+                               "m" * 64, "gf180mcuD", PINNED_PDK, "batch", members)
+        sub.record_receipt("vdd0-2p97v", {"status": "submitted", "job_id": "j0"})
+        sub.record_receipt("vdd1-3p3v", {"status": "submitted", "job_id": "j1"})
+        sub.finish(1.5)
+        self.assertEqual(sub.launched_jobs(), ["j0", "j1"])
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        path = Path(tmp.name) / batch.SUBMISSION_NAME
+        batch.write_submission(sub, path)
+        self.assertEqual(batch.load_submission(Path(tmp.name)), sub)
+        self.assertEqual(sub.to_dict()["members"][0]["receipt"]["job_id"], "j0")
+        for foreign in ({}, {"schema": 2, "kind": "klt-sim-submit-only"},
+                        {"schema": 1, "kind": "something-else"},
+                        {**sub.to_dict(), "members": []}):
+            path.write_text(json.dumps(foreign))
+            with self.assertRaises(batch.BatchError):
+                batch.load_submission(Path(tmp.name))
+        path.write_text("not json")
+        with self.assertRaisesRegex(batch.BatchError, "readable submission"):
+            batch.load_submission(Path(tmp.name))
+
+    def test_an_incomplete_submit_is_marked_failed_and_names_what_launched(self):
+        sub = batch.Submission("exp", "/tb", "rid", "t", {}, {}, "/x", "n", "m", "v", "1", "batch",
+                               [batch.MemberSubmission(2.97, "s0", "b", "r")])
+        sub.record_receipt("s0", {"status": "submitted", "job_id": "j0"})
+        sub.fail("member 1: no capacity", 2.0)
+        self.assertEqual((sub.state, sub.error, sub.submit_wall_s),
+                         (batch.SUBMISSION_FAILED, "member 1: no capacity", 2.0))
+        self.assertEqual(sub.launched_jobs(), ["j0"])
+
+
+class SubmitCollectTests(unittest.TestCase):
+    """``--submit-only`` then ``--collect`` from a fresh invocation, through
+    ``cli.main`` with the PDK, the store and the fleet mocked."""
+
+    MANIFEST = {"analyses": ["op"], "measure": {"vout": "v(out)"},
+                "temperatures_c": [27], "supply_tolerance": 0.1, "corners": ["tt", "ss"]}
+    SUPPLIES = (2.97, 3.3, 3.63)
+    STEMS = tuple(batch.supply_stem(i, v) for i, v in enumerate(SUPPLIES))
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.repo = self.root / "repo"
+        self.pdk = make_pdk(self.root / "gf180mcuD")
+        make_tb(self.repo, self.MANIFEST)
+        self.experiment = self.repo / "exp"
+        self.work = self.repo / "sim" / ".work"
+        self.stage = self.work / ".stage"
+        self.fleet = FakeFleet({
+            f"{stem}.json": fleet_report(self.work / "out" / stem, v)
+            for stem, v in zip(self.STEMS, self.SUPPLIES, strict=True)
+        })
+        self.records = []
+        for patch in self._patches():
+            patch.start()
+            self.addCleanup(patch.stop)
+        real_build = report.build_record
+
+        def spy(**kwargs):
+            record = real_build(**kwargs)
+            self.records.append(record)
+            return record
+
+        build = mock.patch.object(report, "build_record", side_effect=spy)
+        build.start()
+        self.addCleanup(build.stop)
+
+    def _patches(self):
+        return [
+            mock.patch.object(cli, "REPO_ROOT", self.repo),
+            mock.patch.object(cli, "WORK_DIR", self.work),
+            mock.patch.object(cli, "STAGE_DIR", self.stage),
+            mock.patch.object(cli, "find_pdk", return_value=self.pdk),
+            mock.patch.object(cli, "installer_tools", return_value={}),
+            mock.patch.object(cli.report, "klt_env_provenance", return_value=(None, "unit test")),
+            mock.patch.object(cli.toolchain_mod, "load_pins", return_value=PINS),
+            mock.patch.object(cli.batch_mod, "klt_available", return_value=["klt"]),
+            mock.patch.object(cli.runner, "run_grid", side_effect=AssertionError("ran locally")),
+            mock.patch.object(cli.store_mod, "preflight", return_value=None),
+            mock.patch.object(cli.store_mod, "put_files", side_effect=fake_put),
+            mock.patch.object(batch.subprocess, "run", side_effect=self.fleet),
+            mock.patch.dict(cli.os.environ, {"KLT_SIM_BACKEND": "batch"}, clear=False),
+        ]
+
+    def _main(self, argv):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = cli.main(argv)
+        return code, out.getvalue(), err.getvalue()
+
+    def _submit(self, extra=(), quiet=("--quiet",)):
+        return self._main([str(self.experiment), "--submit-only", "--subset-reason", "test",
+                           *quiet, *extra])
+
+    def _collect(self, directory, extra=(), quiet=("--quiet",)):
+        return self._main(["--collect", str(directory), *quiet, *extra])
+
+    def _submission_dir(self, out):
+        return Path(next(line.split(": ", 1)[1] for line in out.splitlines()
+                         if line.startswith("submission: ")))
+
+    def _record_files(self):
+        records = self.experiment / "records"
+        return sorted(p.name for p in records.glob("*.md")) if records.is_dir() else []
+
+    def _assert_collected_through(self, directory, jobs=3, since=0):
+        """Every job was read, and every member attached, through ``directory``:
+        its requests, and the ``-o`` the submit gave each member under it.
+        ``since`` skips the klt commands recorded before the collect at hand."""
+        directory = Path(directory).resolve()
+        launches = self.fleet.launches[since:]
+        reads = [a for a in launches if "--job-status" in a]
+        attaches = [a for a in launches if "--attach" in a]
+        self.assertEqual((len(reads), len(attaches)), (jobs, 3))
+        for argv in reads + attaches:
+            self.assertEqual(Path(argv[2]).parent, directory / "klt")
+        for argv in attaches:
+            self.assertEqual(Path(argv[argv.index("--outdir") + 1]).parent, directory / "klt" / "out")
+
+    def test_a_collect_from_a_session_with_another_work_dir_reads_the_submission_where_it_is(self):
+        """The bodies and requests are under the directory ``--collect`` names.
+        A session whose ``WORK_DIR`` is another checkout's must not go looking
+        for them under its own."""
+        code, out, _ = self._submit()
+        directory = self._submission_dir(out)
+        self.fleet.finish()
+        other = self.root / "other-checkout" / "sim" / ".work"
+        with mock.patch.object(cli, "WORK_DIR", other), \
+                mock.patch.object(cli, "STAGE_DIR", other / ".stage"):
+            code, _, err = self._collect(directory)
+        self.assertEqual(code, cli.EXIT_OK, err)
+        self.assertEqual(len(self.records), 1)
+        self.assertEqual(self.records[0]["grid"]["points_ok"], 6)
+        self.assertEqual(len(self._record_files()), 1)
+        self._assert_collected_through(directory)
+
+    def test_a_submission_moved_out_of_the_work_dir_collects_from_its_new_path(self):
+        code, out, _ = self._submit()
+        directory = self._submission_dir(out)
+        self.fleet.finish()
+        moved = self.root / "kept" / directory.name
+        shutil.move(directory, moved)
+        code, out, err = self._collect(moved)
+        self.assertEqual(code, cli.EXIT_OK, err)
+        self.assertEqual(len(self.records), 1)
+        self.assertEqual(self.records[0]["grid"]["points_ok"], 6)
+        self.assertEqual(len(self._record_files()), 1)
+        self._assert_collected_through(moved)
+        self.assertIn(f"work dir  : {moved.resolve()}", out)
+
+    def test_a_moved_submission_keeps_its_digest_and_unfinished_job_refusals(self):
+        """Relocating the directory changes where the files are read from and
+        nothing else: an edited request is refused before any job is read, a
+        job the fleet has not finished waits, and neither writes a record."""
+        code, out, _ = self._submit()
+        directory = self._submission_dir(out)
+        moved = self.root / "kept" / directory.name
+        shutil.move(directory, moved)
+        request = moved / "klt" / f"{self.STEMS[1]}.json"
+        submitted = request.read_text()
+        request.write_text("{}\n")
+        code, _, err = self._collect(moved)
+        self.assertEqual(code, cli.EXIT_ENVIRONMENT)
+        self.assertIn(f"{self.STEMS[1]}.json changed since the grid was submitted", err)
+        self.assertEqual(self.fleet.argv_with("--job-status"), [])
+        request.write_text(submitted)
+        code, _, err = self._collect(moved)
+        self.assertEqual(code, cli.EXIT_ENVIRONMENT)
+        self.assertIn("the fleet has not finished this grid", err)
+        self.assertEqual(self.fleet.argv_with("--attach"), [])
+        self.assertEqual(self.records, [])
+        self.assertEqual(self._record_files(), [])
+        self.fleet.finish()
+        since = len(self.fleet.launches)
+        self.assertEqual(self._collect(moved)[0], cli.EXIT_OK)
+        self._assert_collected_through(moved, since=since)
+
+    def test_a_relocated_split_member_attaches_through_the_shard_map_under_the_directory_given(self):
+        """The receipt records the shard map by the absolute path the submit
+        wrote it at. Once the submission leaves its work dir -- moved, or
+        copied and the original left behind, edited -- everything is taken
+        from the directory given: its bodies, and the map that travelled
+        with it."""
+        stem = self.STEMS[1]
+        for how in ("moved", "copied"):
+            with self.subTest(how=how):
+                self.setUp()
+                self.fleet.sharded.add(f"{stem}.json")
+                code, out, _ = self._submit()
+                directory = self._submission_dir(out)
+                recorded = batch.load_submission(directory).members[1].receipt["manifest_path"]
+                self.fleet.finish()
+                relocated = self.root / "kept" / directory.name
+                if how == "moved":
+                    shutil.move(directory, relocated)
+                else:
+                    shutil.copytree(directory, relocated)
+                    (directory / "klt" / f"{stem}.spice").write_text("* edited\n")
+                code, _, err = self._collect(relocated)
+                self.assertEqual(code, cli.EXIT_OK, err)
+                self.assertEqual(self.records[0]["grid"]["points_ok"], 6)
+                self._assert_collected_through(relocated, jobs=4)
+                [split] = [a for a in self.fleet.argv_with("--attach")
+                           if Path(a[2]).name == f"{stem}.json"]
+                self.assertEqual(
+                    split[split.index("--attach") + 1],
+                    str(relocated.resolve() / "klt" / "out" / stem / "batch-shards.json"))
+                self.assertNotEqual(split[split.index("--attach") + 1], recorded)
+
+    def test_submit_launches_each_member_once_and_writes_no_record(self):
+        code, out, _ = self._submit(extra=["--note", "deferred"])
+        self.assertEqual(code, cli.EXIT_OK)
+        self.assertEqual(self.records, [])
+        self.assertEqual(self._record_files(), [])
+        self.assertIn("status    : SUBMITTED (no record written)", out)
+        directory = self._submission_dir(out)
+        self.assertIn(f"collect   : python3 sim/run_corners.py --collect {directory}", out)
+        sub = batch.load_submission(directory)
+        self.assertEqual(sub.state, batch.SUBMISSION_SUBMITTED)
+        self.assertEqual(sub.experiment, "exp")
+        self.assertEqual(sub.args["note"], ["deferred"])
+        self.assertEqual(sub.netlist_sha256, testbench.load(self.experiment).netlist_sha256)
+        launches = self.fleet.argv_with("--submit-only")
+        self.assertEqual(len(launches), 3)
+        for argv, stem in zip(launches, self.STEMS, strict=True):
+            self.assertEqual(argv[:3], ["klt", "sim", str(directory / "klt" / f"{stem}.json")])
+            self.assertEqual(argv[argv.index("--outdir") + 1],
+                             str(directory / "klt" / "out" / stem))
+            self.assertEqual(argv[argv.index("--backend") + 1], "batch")
+            self.assertEqual(argv[argv.index("--wait-for-capacity") + 1],
+                             str(batch.CAPACITY_WAIT_S))
+            self.assertNotIn("--batch-set", argv)
+        self.assertEqual(sub.launched_jobs(),
+                         [self.fleet.job_of(f"{s}.json") for s in self.STEMS])
+
+    def test_collect_from_a_fresh_invocation_writes_the_ordinary_record(self):
+        code, out, _ = self._submit()
+        directory = self._submission_dir(out)
+        self.fleet.finish()
+        code, out, err = self._collect(directory)
+        self.assertEqual(code, cli.EXIT_OK, err)
+        self.assertEqual(len(self.records), 1)
+        record = self.records[0]
+        self.assertEqual(record["grid"], {
+            "corners": record["grid"]["corners"], "temperatures_c": [27.0],
+            "supplies_v": list(self.SUPPLIES), "points": 6, "points_ok": 6,
+        })
+        self.assertEqual([p["status"] for p in record["points"]], ["ok"] * 6)
+        self.assertIn("summary (6/6 points ok", out)
+        [rid] = self._record_files()
+        self.assertEqual(rid, f"{record['record_id']}.md")
+        text = (self.experiment / "records" / rid).read_text()
+        self.assertIn("Executed via: `klt sim` backend `aws-batch-fleet`", text)
+        self.assertIn("collected with --attach at", text)
+        for vdd in self.SUPPLIES:
+            self.assertIn(f"klt-sim-{vdd:g}", text)
+        manifests = self.repo / "manifests" / "artifacts"
+        self.assertTrue((manifests / f"exp-{record['record_id']}.manifest.json").is_file())
+        # what the record stored: the snapshot, the batch bodies, the requests and the reports
+        stored = sorted(p.name for p in self.stage.rglob("*") if p.is_file())
+        self.assertEqual(stored, [])
+
+    def test_the_collected_record_is_bound_to_the_submit_time_inputs(self):
+        code, out, _ = self._submit()
+        directory = self._submission_dir(out)
+        sub = batch.load_submission(directory)
+        self.fleet.finish()
+        self.assertEqual(self._collect(directory)[0], cli.EXIT_OK)
+        record = self.records[0]
+        self.assertEqual(record["record_id"], sub.record_id)
+        self.assertEqual(record["started_utc"], sub.started_utc)
+        self.assertEqual(record["environment"]["git"], sub.git)
+        self.assertEqual(record["testbench"]["netlist_sha256"], sub.netlist_sha256)
+        self.assertEqual(record["testbench"]["manifest_sha256"], sub.manifest_sha256)
+        execution = record["environment"]["execution"]
+        self.assertIn(f"klt sim --submit-only at {sub.started_utc}", execution["submission"])
+        self.assertIn("collected with --attach at", execution["submission"])
+        self.assertEqual([r["supply_v"] for r in execution["requests"]], list(self.SUPPLIES))
+        # the submit's launch time is part of the collected run's wall
+        self.assertGreaterEqual(record["wall_seconds"], round(sub.submit_wall_s, 2))
+
+    def test_collect_replays_the_submitting_runs_flags(self):
+        code, out, _ = self._submit(extra=["--supersedes", "20260101-000000-0000000",
+                                           "--subset-reason", "why not", "--note", "n1",
+                                           "--max-units-per-job", "5"])
+        directory = self._submission_dir(out)
+        self.fleet.finish()
+        self.assertEqual(self._collect(directory, extra=["--note", "ignored"])[0], cli.EXIT_OK)
+        record = self.records[0]
+        self.assertEqual(record["supersedes"], "20260101-000000-0000000")
+        self.assertEqual(record["subset_reason"], "why not")
+        self.assertEqual(record["evidence"]["notes"], ["n1"])
+        request = json.loads((directory / "klt" / f"{self.STEMS[0]}.json").read_text())
+        self.assertEqual(request["batch"], {"max_units_per_job": 5})
+
+    def test_an_edited_netlist_is_refused_and_attaches_nothing(self):
+        code, out, _ = self._submit()
+        directory = self._submission_dir(out)
+        self.fleet.finish()
+        (self.experiment / "testbench" / "x.spice").write_text("v2 out 0 dc {vdd_val}\n")
+        code, _, err = self._collect(directory)
+        self.assertEqual(code, cli.EXIT_ENVIRONMENT)
+        self.assertIn("x.spice changed since the grid was submitted", err)
+        self.assertIn("refusing to collect a grid other than the one submitted", err)
+        self.assertEqual(self.records, [])
+        self.assertEqual(self._record_files(), [])
+        self.assertEqual(self.fleet.argv_with("--attach"), [])
+        self.assertEqual(self.fleet.argv_with("--job-status"), [])
+
+    def test_an_edited_manifest_is_refused_and_attaches_nothing(self):
+        code, out, _ = self._submit()
+        directory = self._submission_dir(out)
+        self.fleet.finish()
+        tb_json = self.experiment / "testbench" / "tb.json"
+        manifest = json.loads(tb_json.read_text())
+        manifest["description"] = "edited after the submit"
+        tb_json.write_text(json.dumps(manifest))
+        code, _, err = self._collect(directory)
+        self.assertEqual(code, cli.EXIT_ENVIRONMENT)
+        self.assertIn("tb.json changed since the grid was submitted", err)
+        self.assertEqual(self.records, [])
+        self.assertEqual(self.fleet.argv_with("--attach"), [])
+
+    def test_a_changed_request_file_is_refused_before_any_job_is_read(self):
+        code, out, _ = self._submit()
+        directory = self._submission_dir(out)
+        self.fleet.finish()
+        (directory / "klt" / f"{self.STEMS[1]}.json").write_text("{}\n")
+        code, _, err = self._collect(directory)
+        self.assertEqual(code, cli.EXIT_ENVIRONMENT)
+        self.assertIn(f"{self.STEMS[1]}.json changed since the grid was submitted", err)
+        self.assertEqual(self.fleet.argv_with("--job-status"), [])
+        self.assertEqual(self.records, [])
+
+    def test_an_unfinished_member_writes_no_record_and_a_later_collect_does(self):
+        code, out, _ = self._submit()
+        directory = self._submission_dir(out)
+        running = self.fleet.job_of(f"{self.STEMS[1]}.json")
+        self.fleet.finish(f"{self.STEMS[0]}.json", f"{self.STEMS[2]}.json")
+        code, _, err = self._collect(directory)
+        self.assertEqual(code, cli.EXIT_ENVIRONMENT)
+        self.assertIn("the fleet has not finished this grid "
+                      f"({self.STEMS[1]}.json: {running} running)", err)
+        self.assertIn("collect again later", err)
+        self.assertEqual(self.records, [])
+        self.assertEqual(self._record_files(), [])
+        self.assertEqual(self.fleet.argv_with("--attach"), [])  # refused without blocking
+        # ... and the same submission collects once the fleet is done with it.
+        self.fleet.finish()
+        self.assertEqual(self._collect(directory)[0], cli.EXIT_OK)
+        self.assertEqual(len(self.records), 1)
+
+    def test_a_lost_member_writes_no_record(self):
+        for diag in ({"severity": "error", "code": "batch_job_interrupted",
+                      "message": "the Spot instance running this unit was reclaimed"},
+                     {"severity": "error", "code": "batch_job_timeout", "message": "killed"},
+                     {"severity": "error", "code": "lost_shard", "message": "never returned"}):
+            with self.subTest(code=diag["code"]):
+                self.setUp()
+                code, out, _ = self._submit()
+                directory = self._submission_dir(out)
+                self.fleet.finish()
+                stem = self.STEMS[1]
+                self.fleet.reports[f"{stem}.json"] = fleet_report(
+                    self.work / "out" / stem, self.SUPPLIES[1], diag=diag)
+                code, _, err = self._collect(directory)
+                self.assertEqual(code, cli.EXIT_ENVIRONMENT)
+                self.assertIn(
+                    f"{stem}.json: 2 of its units never reported a result (tt/27C, ss/27C)", err)
+                self.assertIn("Nothing was recorded; submit the grid again", err)
+                self.assertEqual(self.records, [])
+                self.assertEqual(self._record_files(), [])
+
+    def test_a_job_the_fleet_no_longer_knows_is_lost(self):
+        code, out, _ = self._submit()
+        directory = self._submission_dir(out)
+        self.fleet.finish()
+        del self.fleet.jobs[self.fleet.job_of(f"{self.STEMS[2]}.json")]
+        code, _, err = self._collect(directory)
+        self.assertEqual(code, cli.EXIT_ENVIRONMENT)
+        self.assertIn("read no state", err)
+        self.assertIn("batch_job_not_found", err)
+        self.assertEqual(self.records, [])
+        self.assertEqual(self.fleet.argv_with("--attach"), [])
+
+    def test_an_attach_that_yields_no_report_is_lost(self):
+        code, out, _ = self._submit()
+        directory = self._submission_dir(out)
+        self.fleet.finish()
+        self.fleet.attach_error[self.fleet.job_of(f"{self.STEMS[0]}.json")] = (
+            "batch_job_cancelled", "cancelled", 1)
+        code, _, err = self._collect(directory)
+        self.assertEqual(code, cli.EXIT_ENVIRONMENT)
+        self.assertIn("returned no corner report", err)
+        self.assertIn("batch_job_cancelled", err)
+        self.assertEqual(self.records, [])
+
+    def test_a_split_member_attaches_through_its_shard_map_after_every_shard_is_terminal(self):
+        self.fleet.sharded.add(f"{self.STEMS[1]}.json")
+        code, out, _ = self._submit()
+        directory = self._submission_dir(out)
+        sub = batch.load_submission(directory)
+        split = sub.members[1].receipt
+        self.assertTrue(split["sharded"])
+        self.assertEqual(len(batch.receipt_jobs(split)), 2)
+        self.fleet.finish()
+        self.assertEqual(self._collect(directory)[0], cli.EXIT_OK)
+        statuses = self.fleet.argv_with("--job-status")
+        self.assertEqual(len(statuses), 4)  # 1 + 2 + 1 jobs
+        for argv in statuses:
+            self.assertNotIn("--wait-for-capacity", argv)
+            self.assertNotIn("--outdir", argv)
+        attaches = self.fleet.argv_with("--attach")
+        self.assertEqual(len(attaches), 3)
+        self.assertEqual(attaches[1][attaches[1].index("--attach") + 1], split["manifest_path"])
+        # every job is read before any is attached
+        flags = [next(f for f in ("--job-status", "--attach") if f in argv)
+                 for argv in self.fleet.launches if "--submit-only" not in argv]
+        self.assertEqual(flags, ["--job-status"] * 4 + ["--attach"] * 3)
+        self.assertEqual(self.records[0]["grid"]["points_ok"], 6)
+
+    def test_attach_carries_no_capacity_wait_and_the_submits_own_request_backend_and_outdir(self):
+        code, out, _ = self._submit()
+        directory = self._submission_dir(out)
+        self.fleet.finish()
+        self.assertEqual(self._collect(directory)[0], cli.EXIT_OK)
+        launches = {Path(a[2]).name: a for a in self.fleet.argv_with("--submit-only")}
+        for argv in self.fleet.argv_with("--attach"):
+            launch = launches[Path(argv[2]).name]
+            self.assertEqual(argv[:4], launch[:4])  # klt sim <request> --outdir <dir>
+            self.assertEqual(argv[argv.index("--backend") + 1], "batch")
+            self.assertNotIn("--wait-for-capacity", argv)
+            self.assertNotIn("--submit-only", argv)
+
+    def test_submit_refuses_by_name_before_launching_what_the_deferred_path_does_not_carry(self):
+        manifest_path = self.experiment / "testbench" / "tb.json"
+        base = json.loads(manifest_path.read_text())
+
+        def manifest(**changes):
+            manifest_path.write_text(json.dumps({**base, **changes}))
+
+        cases = [
+            (["--backend", "remote"], "remote"),
+            (["--max-in-flight", "1"], "--max-in-flight"),
+            (["--capacity-retries", "2"], "--capacity-retries"),
+        ]
+        for extra, named in cases:
+            with self.subTest(extra=extra):
+                code, _, err = self._submit(extra=extra)
+                self.assertEqual(code, cli.EXIT_ENVIRONMENT)
+                self.assertIn(named, err)
+                self.assertIn("nothing was launched", err)
+        manifest(klt_decks=True, analyses=["setseed 1"])
+        code, _, err = self._submit()
+        self.assertEqual(code, cli.EXIT_ENVIRONMENT)
+        self.assertIn("does not carry deck transport", err)
+        self.assertEqual(self.fleet.launches, [])
+        self.assertEqual(self.records, [])
+
+    def test_submit_only_needs_the_batch_route(self):
+        # a one-point grid on a dispatch host resolves to the local runner
+        with mock.patch.dict(cli.os.environ, {"KLT_SIM_BACKEND": ""}, clear=False):
+            code, _, err = self._submit(extra=["--corners", "tt"])
+        self.assertEqual(code, cli.EXIT_ENVIRONMENT)
+        self.assertIn("--submit-only hands the grid to the batch fleet", err)
+        self.assertIn("pass --backend batch", err)
+        self.assertEqual(self.fleet.launches, [])
+
+    def test_a_partial_submit_failure_keeps_earlier_receipts_and_cannot_be_collected(self):
+        self.fleet.fail_submit.add(f"{self.STEMS[2]}.json")
+        code, _, err = self._submit()
+        self.assertEqual(code, cli.EXIT_ENVIRONMENT)
+        self.assertIn("batch_no_capacity", err)
+        self.assertIn("cancel each with `klt sim --cancel <job-id>`", err)
+        launched = [self.fleet.job_of(f"{self.STEMS[i]}.json") for i in (0, 1)]
+        for job in launched:
+            self.assertIn(job, err)
+        self.assertNotIn("klt-sim-000000000003", err)
+        self.assertEqual(self.records, [])
+        directory = next(self.work.glob("exp/*/submission.json")).parent
+        sub = batch.load_submission(directory)
+        self.assertEqual(sub.state, batch.SUBMISSION_FAILED)
+        self.assertEqual(sub.launched_jobs(), launched)
+        self.assertIsNone(sub.receipts()[2])
+        self.fleet.finish()
+        code, _, err = self._collect(directory)
+        self.assertEqual(code, cli.EXIT_ENVIRONMENT)
+        self.assertIn("is not a complete submission (state 'failed'", err)
+        self.assertIn(launched[0], err)
+        self.assertEqual(self.fleet.argv_with("--attach"), [])
+
+    def test_collect_refuses_a_submission_for_another_experiment(self):
+        code, out, _ = self._submit()
+        directory = self._submission_dir(out)
+        self.fleet.finish()
+        other = self.repo / "other" / "exp"
+        make_tb(self.repo / "other", self.MANIFEST)
+        code, _, err = self._main(["--collect", str(directory), "--quiet", str(other)])
+        self.assertEqual(code, cli.EXIT_ENVIRONMENT)
+        self.assertIn("holds a submission of 'exp', not", err)
+        self.assertIn(str(other), err)
+        # ... and takes the experiment from the submission when none is named
+        self.assertEqual(self._collect(directory)[0], cli.EXIT_OK)
+
+    def test_a_collect_that_failed_to_store_can_be_collected_again(self):
+        code, out, _ = self._submit()
+        directory = self._submission_dir(out)
+        self.fleet.finish()
+        with mock.patch.object(cli.store_mod, "put_files",
+                               side_effect=cli.store_mod.StoreError("broker down")):
+            code, _, err = self._collect(directory)
+        self.assertEqual(code, cli.EXIT_NOT_STORED)
+        self.assertIn("broker down", err)
+        self.assertEqual(self._record_files(), [])
+        self.assertTrue(any(self.stage.rglob("*.spice")))  # kept, uncommitted
+        code, _, err = self._collect(directory)
+        self.assertEqual(code, cli.EXIT_OK, err)
+        self.assertIn("cleared", err)
+        self.assertEqual(len(self._record_files()), 1)
+
+    def test_a_no_write_submission_collects_to_a_summary_and_no_record(self):
+        code, out, _ = self._submit(extra=["--no-write"])
+        directory = self._submission_dir(out)
+        self.fleet.finish()
+        code, out, err = self._collect(directory)
+        self.assertEqual(code, cli.EXIT_OK, err)
+        self.assertIn("summary (6/6 points ok", out)
+        self.assertIn("not recorded (--no-write)", out)
+        self.assertEqual(self._record_files(), [])
+
+    def test_submit_and_collect_together_are_refused(self):
+        code, _, err = self._main(["--submit-only", "--collect", "/nowhere"])
+        self.assertEqual(code, cli.EXIT_ENVIRONMENT)
+        self.assertIn("alternatives", err)
+        self.assertEqual(self.fleet.launches, [])
+
+    def test_a_pdk_that_moved_since_the_submit_is_refused(self):
+        code, out, _ = self._submit()
+        directory = self._submission_dir(out)
+        self.fleet.finish()
+        moved = make_pdk(self.root / "other-pdk")
+        (moved.path / "SOURCES").write_text(f"open_pdks {'0' * 40}\n")
+        with mock.patch.object(cli, "find_pdk", return_value=moved):
+            code, _, err = self._collect(directory)
+        self.assertEqual(code, cli.EXIT_ENVIRONMENT)
+        self.assertIn(f"not the gf180mcuD @ {PINNED_PDK} the grid was submitted from", err)
+        self.assertEqual(self.fleet.argv_with("--job-status"), [])
+
+    def test_a_submission_named_by_a_relative_path_collects_from_another_working_directory(self):
+        """The submission stores resolved paths: the collecting session may run
+        from anywhere, and a relative testbench or ``--netlist`` path would
+        resolve differently there."""
+        cwd = os.getcwd()
+        self.addCleanup(os.chdir, cwd)
+        elsewhere = self.root / "elsewhere"
+        elsewhere.mkdir()
+        (elsewhere / "alt.spice").write_text("v1 out 0 dc {vdd_val}\n")
+        os.chdir(self.repo)
+        code, out, _ = self._main(["exp", "--submit-only", "--quiet", "--subset-reason", "test",
+                                   "--netlist", str(elsewhere / "alt.spice"),
+                                   "--netlist-provenance", "schematic (alternate)"])
+        self.assertEqual(code, cli.EXIT_OK)
+        directory = self._submission_dir(out)
+        sub = batch.load_submission(directory)
+        self.assertEqual(directory, (self.work / "exp" / sub.record_id).resolve())
+        self.assertTrue(Path(sub.testbench_path).is_absolute())
+        os.chdir(elsewhere)
+        self.fleet.finish()
+        code, _, err = self._collect(directory)
+        self.assertEqual(code, cli.EXIT_OK, err)
+        self.assertEqual(
+            self.records[0]["testbench"]["netlist_provenance"], "schematic (alternate)")
+
+
 if __name__ == "__main__":
     unittest.main()

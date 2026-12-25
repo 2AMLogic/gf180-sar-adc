@@ -1,8 +1,9 @@
 # Post-layout parasitic extraction of the adc-top block
 
 This directory is issue #17's **Scope item 1**: parasitic extraction of the
-DRC/LVS-clean `layout/adc-top/` block (the DR-0014 four-leg bottom-plate
-sampling topology) to a netlist, done reproducibly, with the extraction path
+`layout/adc-top/` block (the DR-0014 four-leg bottom-plate
+sampling topology; its DRC and LVS status is `../drc/`'s and `../lvs/`'s to
+state) to a netlist, done reproducibly, with the extraction path
 recorded so an outside reader can re-run it and reach the same numbers.
 
 It is the parasitic-extraction half of the flow `layout/lvs/` stood up for LVS
@@ -13,6 +14,53 @@ first-order lumped RC the schematic-equivalent LVS extraction deliberately
 omits.
 
 ## Reproduce
+> **⚠️ UPDATE 2026-12-24 (issue #1382, the edge pins).** The current
+> extraction is
+> [`records/20261224-034421-8379d190.md`](records/20261224-034421-8379d190.md),
+> taken under the same 0.10.0 pin on the stream that moves `ADC_BLOCK`'s
+> interface to its edges (`cells.json` pins `adc_top` `10b537c1…` /
+> `adc_block` `ce0a4a8d…`). Device and element counts are unchanged
+> (`adc_block` 1421 devices, 3634 R, 172 C); the totals moved because nine
+> nets were given a route to a pad:
+>
+> | `adc_block` net | series R, Ω | capacitance, fF |
+> |---|---:|---:|
+> | `pinp` | 3911.768 → 3918.012 (+6.244) | 102.159 → 104.622 (+2.464) |
+> | `pinn` | 3911.768 → 3918.012 (+6.244) | 102.044 → 104.512 (+2.468) |
+> | `vcm` | 10200.670 → 10207.557 (+6.887) | 312.655 → 315.270 (+2.615) |
+> | `vref` | 9520.714 → 9528.250 (+7.536) | 220.926 → 223.709 (+2.783) |
+> | `cmpclk` | 389.700 → 398.803 (+9.103) | 6.310 → 10.566 (+4.255) |
+> | `dout` | 451.324 → 460.220 (+8.897) | 7.701 → 11.930 (+4.229) |
+> | `doutb` | 507.725 → 516.519 (+8.794) | 8.056 → 12.235 (+4.180) |
+> | `vdd` | 24156.517 → 24157.018 (+0.501) | 441.013 → 441.546 (+0.534) |
+> | `vss` | 5305.136 → 5306.822 (+1.686) | 577.917 → 578.768 (+0.851) |
+>
+> Block totals: R 145,054.07 → 145,109.96 Ω (+0.04 %), C 6,911.73 →
+> 6,936.04 fF (+0.35 %). The nine nets above gained 24.38 fF between them;
+> the balance is coupling redistributed among their neighbours. (Anonymous
+> nets cannot be compared one to one between the two records: the
+> extractor's `$N` labels follow label order, and nine labels moved.) The
+> two input nets gained the same resistance to the microhm and
+> capacitances 0.004 fF apart: their routes are the same shape one bank
+> pitch apart (stated in
+> [`../README.md`](../README.md), "P/N symmetry"). The six
+> `gen_extracted_*_tb.py` decks are regenerated from this record and
+> attested as files; **no extracted campaign was re-simulated**, so every
+> post-layout `sim/` number predates this stream too ([#867](https://github.com/2AMLogic/gf180-sar-adc/issues/867)).
+>
+> **⚠️ UPDATE 2026-12-18 (issue #652, the klt 0.10.0 pin).** The current
+> extraction is
+> [`records/20261218-223842-39959be2.md`](records/20261218-223842-39959be2.md),
+> taken on the same GDS as `20261121-133413` under the new pin; its R/C
+> totals differ from that record's for model reasons, accounted net by net
+> in [`records/20261218-223925-39959be2.md`](records/20261218-223925-39959be2.md).
+> The six `gen_extracted_*_tb.py` decks are regenerated from it. **Every
+> extracted-campaign record under `sim/` predates it**: those campaigns ran
+> on decks built from the 0.6.0 extraction, and re-running them on this one
+> is tracked in
+> [#867](https://github.com/2AMLogic/gf180-sar-adc/issues/867). The banner
+> below is the earlier history, kept as written.
+>
 > **⚠️ EXTRACTION CURRENT, CAMPAIGNS STALE AS OF ISSUES #836 AND #885 —
 > read this before citing a post-layout sim number.** Two layout moves have
 > landed since the fleet campaigns last ran, and this directory's
