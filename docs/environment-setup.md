@@ -427,10 +427,12 @@ recipe. The layout/signoff flows pin their own builds (`klt` is on PyPI):
 | T1 signoff (`signoff/`) | git commit `44cc42323184` (`0.7.1.dev1744+g44cc42323184`) | `signoff/toolchain.json` |
 
 The layout, ERC and power flows pin two different `klt` builds between them
-(layout and ERC share one), so one install cannot serve all of them. The ERC and power runners refuse a `klt`
-whose `klt version --format json` identity is not their pinned build; the
-DRC, LVS and parasitic-extraction runners probe capabilities only, so under
-another build they run and their committed expectations fail instead.
+(layout and ERC share one), so one install cannot serve all of them. The DRC,
+LVS, parasitic-extraction, ERC and power runners refuse (exit 1, before
+running anything) a `klt` whose `klt version --format json` identity is not
+their pinned build. The standalone `sar_ctrl` LVS runner
+(`layout/lvs/run_sar_ctrl_lvs.py`) is the exception: it runs on whatever `klt`
+is on `$PATH` and records that build's identity.
 `klayout` is the KLayout engine each wheel was tested against
 (`klt version --format json` prints it as `klayout_version_expected`).
 

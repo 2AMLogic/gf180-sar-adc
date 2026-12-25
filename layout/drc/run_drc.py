@@ -54,9 +54,9 @@ is recorded per cell but is not this script's exit code.
 Requirements
 ------------
 The `klt` (2AMLogic/klayout-tools) build `../toolchain.json` pins on PATH,
-and -- only for `--regen` and
-`--verify-generators` -- an interpreter with the pip `klayout` package. `--verify-generators` additionally needs no `klt` at all. Both
-are headless; neither the KLayout GUI application nor the gf180mcu PDK
+and -- only for `--regen` and `--verify-generators` -- an interpreter with the
+pip `klayout` package. `--verify-generators` additionally needs no `klt` at
+all. Both are headless; neither the KLayout GUI application nor the gf180mcu PDK
 install is needed. See ../README.md.
 """
 

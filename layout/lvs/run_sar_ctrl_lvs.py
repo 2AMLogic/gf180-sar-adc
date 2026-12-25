@@ -302,7 +302,11 @@ def gatelevel_compare(klt: str, pdk: dict, wd: str, rel: str, name: str, gds: st
 
 def execute(wd: str) -> dict:
     # Not `require_klt()`: this runs on the fleet image's own `klt`, not the
-    # layout pin, and the record stamps that build's full identity.
+    # layout pin, so no build is refused up front. What exposes a bad one is
+    # `assertions()` (the committed match and the injected-defect controls,
+    # exit 2). A recording run still writes its record when they fail, stamped
+    # with the build's full identity, so check the exit status before
+    # committing it.
     klt = klt_env.find_klt()
     pdk = klt_env.resolve_pdk(klt)
     pdk_spice = os.path.join(pdk["assets"]["libs_ref"], LIBRARY, "spice", f"{LIBRARY}.spice")
