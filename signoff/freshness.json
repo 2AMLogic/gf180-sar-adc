@@ -60,9 +60,9 @@
     "                    signoff.json (the artifact of record) and",
     "                    `text_sha256` for signoff.txt (what a reviewer reads",
     "                    as a diff). Both are `--regen` output; neither is",
-    "                    hand-edited. `spec_rows` is the manifest's",
-    "                    declaration as graded; `--check` fails if the",
-    "                    manifest's has since differed."
+    "                    hand-edited. `manifest_sha256` is the digest of",
+    "                    the manifest as graded; `--check` fails if the",
+    "                    committed manifest no longer has it."
   ],
   "citations": {
     "3.analog": {
@@ -1376,9 +1376,9 @@
     }
   },
   "report": {
-    "record_id": "20261224-205620-0e6f2062",
-    "json": "signoff/reports/20261224-205620-0e6f2062/signoff.json",
-    "text": "signoff/reports/20261224-205620-0e6f2062/signoff.txt",
+    "record_id": "20261225-142029-003c438a",
+    "json": "signoff/reports/20261225-142029-003c438a/signoff.json",
+    "text": "signoff/reports/20261225-142029-003c438a/signoff.txt",
     "sha256": "sha256:bbd0249557eaea7f2edcc783f52e3f2b38924908dd6303de014d77d166a5eb99",
     "text_sha256": "sha256:1b171380e3946b83073266babca7fd93d33f24ef5c18ada66679434f638cab96",
     "tier": null,
@@ -1386,6 +1386,6 @@
     "t1_met_count": 19,
     "t1_not_applicable_count": 1,
     "graded_by": "0.10.0",
-    "spec_rows": {}
+    "manifest_sha256": "sha256:4969f59b444f8161ddbbffa4d33535ef004b9e88d02aa87ca8986fff461fa94c"
   }
 }
