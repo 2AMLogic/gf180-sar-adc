@@ -33,7 +33,6 @@ import argparse
 import collections
 import glob
 import gzip
-import hashlib
 import json
 import os
 import shutil
@@ -95,18 +94,12 @@ def require(cond: bool, message: str) -> None:
         raise Failure(message)
 
 
-def sha(path: Path) -> str:
-    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
-
-
-def tree_sha(root: Path) -> str:
-    """One hash over every file of the deck directory (klt's own tree hash
-    does not reach rule_decks/)."""
-    h = hashlib.sha256()
-    for path in sorted(p for p in root.rglob("*") if p.is_file()):
-        if "testing" not in path.relative_to(root).parts:
-            h.update(f"{path.relative_to(root)} {sha(path)}\n".encode())
-    return h.hexdigest()
+def deck_files(root: Path) -> dict[str, str]:
+    """sha256 of every file of the deck directory (klt's own tree hash does
+    not reach rule_decks/)."""
+    return {str(p.relative_to(root)): klt_env.sha256(p)
+            for p in sorted(root.rglob("*"))
+            if p.is_file() and "testing" not in p.relative_to(root).parts}
 
 
 def drc(klt: str, args: list[str]) -> dict:
@@ -197,7 +190,7 @@ def run(klt: str, deck: Path, work: str) -> tuple[dict, dict]:
     rules = per_rule(report, origin)
 
     curated = json.loads((REPO / CURATED_REPORT).read_text())
-    require(curated["provenance"]["input"]["content_hash"] == f"sha256:{sha(gds)}",
+    require(curated["provenance"]["input"]["content_hash"] == f"sha256:{klt_env.sha256(gds)}",
             "curated report was made from a different GDS")
     ours = sorted(block_box(m, origin) for m in report["violations"] if m["rule"] == "SB.10")
     theirs = sorted(tuple(m["bbox"][k] for k in ("left", "bottom", "right", "top"))
@@ -217,13 +210,13 @@ def run(klt: str, deck: Path, work: str) -> tuple[dict, dict]:
 
     summary = {
         "gds": GDS,
-        "gds_sha256": sha(gds),
+        "gds_sha256": klt_env.sha256(gds),
         "open_pdks": klt_env.resolve_pdk(klt)["version"],
         "klt": report["provenance"]["klt_version"],
         "klt_git_commit": report["provenance"]["klt_git_commit"],
         "klayout": report["provenance"]["klayout_version"],
         "deck_file_hash": report["provenance"]["deck"]["content_hash"],
-        "deck_tree_sha256": tree_sha(deck.parent),
+        "deck_files_sha256": deck_files(deck.parent),
         "deck_options": DECK_OPTIONS,
         "rule_categories": len(report["coverage"]["rule_categories"]),
         "violation_count": report["violation_count"],
@@ -244,11 +237,10 @@ def run(klt: str, deck: Path, work: str) -> tuple[dict, dict]:
 
 
 def publishable(report: dict) -> bytes:
-    """The klt envelope minus the deck's progress log (kept as a hash), with
-    host paths removed. Gzip with mtime=0 so equal input gives equal bytes."""
+    """The klt envelope minus the deck's progress log with host paths
+    removed. Gzip with mtime=0 so equal input gives equal bytes."""
     report = dict(report)
-    log = json.dumps(report.pop("deck_output", None), sort_keys=True).encode()
-    report["deck_output_omitted_sha256"] = hashlib.sha256(log).hexdigest()
+    report.pop("deck_output", None)
     text = json.dumps(report, indent=1) + "\n"
     text = text.replace(os.path.expanduser("~"), "$HOME")
     return gzip.compress(text.encode(), 9, mtime=0)
@@ -271,7 +263,7 @@ def record_lines(rec_id: str, s: dict, issue: str | None) -> list[str]:
         f"- **klt** — {s['klt']} (`{s['klt_git_commit']}`); **KLayout application** — "
         f"{s['klayout']}",
         f"- **Deck** — `libs.tech/klayout/tech/drc/gf180mcu.drc`, file `{s['deck_file_hash']}`, "
-        f"directory (without `testing/`) sha256 `{s['deck_tree_sha256']}`",
+        f"per-file sha256 of the whole deck directory (without `testing/`) in `summary.json`",
         f"- **Deck options** — `{options}`",
         f"- **Coverage assertion** — exactly the {s['rule_categories']} categories in "
         "`expected_rule_categories.txt`",
@@ -354,7 +346,7 @@ def main() -> int:
             found = sorted(glob.glob(str(REPORTS / "*" / "summary.json")))
             require(bool(found), "no committed summary to check against")
             old = json.loads(Path(found[-1]).read_text())
-            keys = ("gds_sha256", "open_pdks", "deck_tree_sha256", "deck_options",
+            keys = ("gds_sha256", "open_pdks", "deck_files_sha256", "deck_options",
                     "rule_categories", "violation_count", "rules", "curated_comparison")
             drift = [k for k in keys if old[k] != summary[k]]
             require(not drift, f"differs from {found[-1]}: {drift}")
