@@ -20,7 +20,7 @@ receipt 2 is 2AMLogic/2am#10048, receipt 4 is the 2026-10-29 approval on #303.
 
 ## Why it was not submitted
 
-The shared batch budget (224 vCPU) read between 640 and 1824 vCPU reserved, with
+The shared batch budget (224 vCPU) read between 640 and 2336 vCPU reserved, with
 0 in use, in the samples from 16:29 to 17:23 UTC (2AMLogic/2am#10289). §6.4
 allows no capacity retry or wait-on-refusal, so a submit against a known refusal
 would have used up the single attempt. The waiting here was read-only polling
