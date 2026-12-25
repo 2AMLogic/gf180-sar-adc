@@ -238,6 +238,21 @@ exit `3`.
   epic [#152](https://github.com/2AMLogic/klayout-tools/issues/152)), so the
   proof cells are built directly against the `klayout.db` API — see below.
 
+## The PDK's native deck on `adc_block`
+
+`drc/native/run_native_drc.py` runs the foundry `gf180mcu.drc` through
+`klt drc --engine klayout` and records every firing rule with a class, location
+and reason under `drc/native/records/`. The curated deck above does not model
+all of the DRM: the first native record (issue #1396) has findings it does not
+report, so a curated-deck result is not a full DRC verdict.
+
+```bash
+uvx --from klayout-tools==0.10.0 python3 layout/drc/native/run_native_drc.py --check
+```
+
+It needs a standalone `klayout` on PATH and the pinned gf180mcuD PDK. It is not
+part of CI.
+
 ## Running LVS
 
 ```bash
