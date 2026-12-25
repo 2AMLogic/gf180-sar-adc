@@ -501,16 +501,21 @@ provider deadline — no longer falls back to the flat 60 s. Each such refusal
 on the key advances that key's own ladder: 30, 60, 120, 240, … s nominal, ±20 %
 jitter, never more than 15 minutes, and the ladder holds after a cooldown has
 expired. A generation request the provider admits on the key starts the
-ladder again, even before the key has a streak.
+ladder of the class it ran on again, even before the key has a streak: a
+success speaks for its own class and the account's, exactly as the marks
+store's release does (#16597), so a hold on another class is not that
+success's to release — it stands until it lapses or its own class succeeds
+(#17764).
 
 The key's streak and holds are a function of the *set* of refusals and
 admissions the proxy has seen, each stamped to the millisecond with when the
 provider answered — never of the order they reach the pool in. An admission
 is recorded only once its response has streamed, so it routinely arrives
-after refusals that came later; it still drops the refusals before it, and
-the refusals after it take their steps from the first again. A refusal's
-step is its place among the refusals since the latest admission, ordered by
-instant, then model class, then its jitter draw; its hold is its second plus
+after refusals that came later; it still drops the refusals of its class
+before it, and the refusals that remain take their steps from the first
+again. A refusal's step is its place among the refusals still counted — of
+every class, one ladder per key — ordered by instant, then model class,
+then its jitter draw; its hold is its second plus
 that step, with the jitter drawn once when it was counted; and a model class
 is held until the latest of its refusals' holds. A refusal in the **same
 millisecond** as an admission counts as after it — it is kept and holds —
@@ -530,13 +535,14 @@ never a deadline read from another response in the log — and writes nothing
 for a refusal whose hold has lapsed, that an admission proved over, or that
 the bounded streak has let go; replaying a refusal any number of times
 neither counts it twice nor shortens anything. The streak keeps at most 64
-refusals since the latest admission; past that it lets go the oldest one
+refusals; past that it lets go the oldest one
 after the first six steps, which is at the 15-minute cap whatever comes
 later, so with refusals alone the result is unchanged. Only an admission
 that falls among refusals already let go — more than 64 refusals since the
-last admission, and that admission arriving after them — cannot rank them
-again; it keeps them and holds every refusal after them at the cap, never
-shorter than the exact answer.
+key's last admission on that class, and that admission arriving after them —
+cannot rank them again; it keeps them and holds every refusal after them at
+the cap, never shorter than the exact answer. Refusals let go of a class the
+admission does not speak for stay let go, and that class at the cap.
 
 *The launch-log path.* A launch the egress proxy did not cover is **read**
 at exit instead, and the ladder is the same function of what its log says.
@@ -564,9 +570,10 @@ line is the proxy's to observe and tells the ladder nothing, whether or
 not the proxy marked.
 
 Guard 3 stands: a run the harness completed is still never marked. Its log
-is read, though, for the admissions it reports, which restart the key's
-ladder as a proxy 2xx does — a failure, a day of successful runs, then a
-failure climbs from 30 s again, not from where the first failure left off.
+is read, though, for the admissions it reports, which restart its class's
+ladder as a proxy 2xx does — a failure, a day of successful runs on that
+class, then a failure climbs from 30 s again, not from where the first
+failure left off.
 Only the streak and the ladder's own holds move: no mark is written for a
 completed run, a hold another writer set is not released, and the fleet
 hears nothing.
@@ -574,11 +581,12 @@ hears nothing.
 The streak lives in
 `<provider>/.backoff_accounts.json`, beside the marks: a daemon from before
 the backoff ignores it and reads `.bad_accounts.json` exactly as before; a
-file in the earlier shape of this PR is read and migrated, its holds left to
-expire as written; and a streak file that cannot be read or written costs the
+file in an earlier shape is read and migrated, its holds left to expire as
+written and its one admission, of no recorded class, speaking for the
+account alone; and a streak file that cannot be read or written costs the
 ladder, never the hold — the key is marked for the flat 60 s instead. A clock
-stepped backwards leaves the latest admission in the future, and refusals
-until it catches up hold nothing, as with the store's releases. The fleet's
+stepped backwards leaves an admission in the future, and refusals of its
+scope until it catches up hold nothing, as with the store's releases. The fleet's
 exchange orders a key's observations by instant and never shortens one, so a
 hold this host published before a late admission arrived stays published at
 its first length until it expires there. The host that published it is not
