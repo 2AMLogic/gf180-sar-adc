@@ -3,7 +3,7 @@
 Current queue from GitHub labels. Updated through Guide document maintenance.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-25T03:16:22Z (snapshot; compare against live labels)_
+_Generated: 2026-12-25T07:46:15Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -35,8 +35,8 @@ _None._
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-- **#1365**: Remove the unread LVS expectation constants from gen_lvs_unit.py
 - **#1367**: Use the exact-build klt check for the DRC, LVS and parasitics runners
+- **#1396**: Run the PDK's native DRC deck on adc_block before the comparator resistor fix is drawn
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -53,7 +53,6 @@ Issues currently being built (`loom:building`).
 - **#1320**: Expected-code reference of the 64-conversion functional deck is biased +0.19 LSB by the ramp rate — err_* = −1 at ss_125c_2.97v
 - **#1348**: Complete the 1× extracted FFT baseline at both tones for the remaining 23 corners
 - **#1360**: Share the ngspice and PDK setup steps across the nightly-pdk.yml jobs
-- **#1396**: Run the PDK's native DRC deck on adc_block before the comparator resistor fix is drawn
 
 ## PRs Awaiting Review
 
@@ -105,7 +104,7 @@ _None._
 | Very important | 0 |
 | Important | 10 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 2 |
-| In Progress (`loom:building`) | 6 |
+| In Progress (`loom:building`) | 5 |
 | Held, no other bucket | 8 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 1 |
