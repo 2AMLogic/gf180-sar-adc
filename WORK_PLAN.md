@@ -3,7 +3,7 @@
 Current queue from GitHub labels. Updated through Guide document maintenance.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-25T07:46:15Z (snapshot; compare against live labels)_
+_Generated: 2026-12-25T09:16:24Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -30,13 +30,13 @@ _None._
 - **#937**: T1 item 5 (analog), first increment of #643: cite the klt sim envelopes that already exist for campaigns re-qualified under open_pdks f6eeac7, declare every other ratified row a gap *(held)*
 - **#1348**: Complete the 1× extracted FFT baseline at both tones for the remaining 23 corners
 - **#1357**: Fetch Git history for the nightly stage 1 width-variant tests
+- **#1402**: layout: MOSFETs have no Poly2 end cap and field Poly2 abuts COMP (native DRC PL.4/PL.5/DF.6 on adc_block) *(held)*
 
 ## Ready
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-- **#1367**: Use the exact-build klt check for the DRC, LVS and parasitics runners
-- **#1396**: Run the PDK's native DRC deck on adc_block before the comparator resistor fix is drawn
+_None._
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -53,6 +53,8 @@ Issues currently being built (`loom:building`).
 - **#1320**: Expected-code reference of the 64-conversion functional deck is biased +0.19 LSB by the ramp rate — err_* = −1 at ss_125c_2.97v
 - **#1348**: Complete the 1× extracted FFT baseline at both tones for the remaining 23 corners
 - **#1360**: Share the ngspice and PDK setup steps across the nightly-pdk.yml jobs
+- **#1367**: Use the exact-build klt check for the DRC, LVS and parasitics runners
+- **#1396**: Run the PDK's native DRC deck on adc_block before the comparator resistor fix is drawn
 
 ## PRs Awaiting Review
 
@@ -87,10 +89,12 @@ Issues carrying `loom:curated`.
 - **#1320**: Expected-code reference of the 64-conversion functional deck is biased +0.19 LSB by the ramp rate — err_* = −1 at ss_125c_2.97v *(curated)*
 - **#1357**: Fetch Git history for the nightly stage 1 width-variant tests *(curated)*
 - **#1396**: Run the PDK's native DRC deck on adc_block before the comparator resistor fix is drawn *(curated)*
+- **#1402**: layout: MOSFETs have no Poly2 end cap and field Poly2 abuts COMP (native DRC PL.4/PL.5/DF.6 on adc_block) *(curated)* *(held)*
+- **#1404**: layout: CDAC dummy caps have FuseTop without CAP_MK (native DRC MIMTM.7) *(curated)* *(held)*
 
 ## Proposed (Architect / Hermit)
 
-_None._
+- **#1401**: Remove seven unread function parameters and one unused constant in the flow and layout scripts *(hermit)*
 
 ## Epics
 
@@ -102,13 +106,13 @@ _None._
 |------|-------|
 | Operator merge-risk holds | 1 |
 | Very important | 0 |
-| Important | 10 |
-| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 2 |
-| In Progress (`loom:building`) | 5 |
-| Held, no other bucket | 8 |
+| Important | 11 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
+| In Progress (`loom:building`) | 7 |
+| Held, no other bucket | 9 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 1 |
-| Curated | 17 |
-| Architect / Hermit proposals | 0 |
+| Curated | 19 |
+| Architect / Hermit proposals | 1 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
