@@ -1098,7 +1098,7 @@
         "provenance.input.content_hash": "sha256:0484b267561f2609e639540dda7c72d7b0a3f6db2e46f83d5743bdf36e85d958"
       },
       "artifacts": {
-        "design/sar-logic/flow/gen_sar_ctrl_gates_tb.py": "sha256:7baa8da1b92a7392d85e8a7f5d895d0391e0ab4837bf8cdf70aaf48a8c28d0c1",
+        "design/sar-logic/flow/gen_sar_ctrl_gates_tb.py": "sha256:a11832a48dbfe67bdb016c11fec37a0cb94dfcd3f7ab89cf88543a374ee88d26",
         "signoff/testbench-inventory.digital.json": "sha256:0484b267561f2609e639540dda7c72d7b0a3f6db2e46f83d5743bdf36e85d958",
         "sim/sar-logic-functional-gates/testbench/tb.json": "sha256:a9e8b4e764f8c6cc7d210d89557c29155e4ed6c424dbc4811d4b5cbfddba94a9",
         "sim/sar-logic-functional-gates/testbench/tb_sar_logic_functional_gates.spice": "sha256:ad16b106522bd02af2b0d1bc6a8bff9aa111506befac3d1cbec4437cf996bf91",
@@ -1234,7 +1234,7 @@
         "design/sar-logic/flow/sar_ctrl/netlist/sar_ctrl.mcu7t5v0.synth.v": "sha256:69d5e68d54947621d734c75a17e23d20905a869fee5c41d0967a34776bacad2a",
         "design/sar-logic/flow/sar_ctrl/netlist/sar_ctrl.mcu9t5v0.synth.v": "sha256:9ddf42ae7eec87e0ab36ef531a692a77d27f92fb060783841b44781a0d27eec8",
         "design/sar-logic/flow/synth_sar_ctrl.py": "sha256:79054ca2ca6c58398dd742a36353e371f85d0d9bab2773716673e18a9a8dd362",
-        "design/sar-logic/gen_sar_logic.py": "sha256:10ebbffd7f0d73b09331b8862a129b1ba1c41b8ece018dd090cf724d28ed39f9",
+        "design/sar-logic/gen_sar_logic.py": "sha256:ede416b4330a7b2e4452ef9f46528276ee953920d2574c66a003acc051227079",
         "design/sar-logic/rtl/sar_ctrl.v": "sha256:3b6f34fe70cc2fd70d953125f2428a194e8ef8aed4e5f2ff9eeb6bd4fda83287",
         "design/sar-logic/sar_ctrl.spice": "sha256:ca7406eb3d4d43d4b9dda94a3a1109adde3b7e8250c4ed8c5b2e11cf48044681",
         "signoff/design-source/inventory.digital.json": "sha256:f760e57c45eac02ecca11cf80f81c778c63438214eb72c7f22eccbd709ec9da9"
@@ -1386,9 +1386,9 @@
     }
   },
   "report": {
-    "record_id": "20261224-131719-2089d8e6",
-    "json": "signoff/reports/20261224-131719-2089d8e6/signoff.json",
-    "text": "signoff/reports/20261224-131719-2089d8e6/signoff.txt",
+    "record_id": "20261225-145851-7658abf1",
+    "json": "signoff/reports/20261225-145851-7658abf1/signoff.json",
+    "text": "signoff/reports/20261225-145851-7658abf1/signoff.txt",
     "sha256": "sha256:374dbe32c87d6ea7aab0ceabce4bd05591385edcf40b807d52c218d55837d662",
     "text_sha256": "sha256:244b926bbf3c001c90be9949466eee6506da6b6f6a7643f573e25135719cd5f3",
     "tier": null,

@@ -24,7 +24,7 @@
         "role": "source",
         "path": "design/sar-logic/gen_sar_logic.py",
         "passed": true,
-        "content_hash": "sha256:10ebbffd7f0d73b09331b8862a129b1ba1c41b8ece018dd090cf724d28ed39f9"
+        "content_hash": "sha256:ede416b4330a7b2e4452ef9f46528276ee953920d2574c66a003acc051227079"
       },
       {
         "check": "present",
