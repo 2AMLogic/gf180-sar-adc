@@ -128,6 +128,7 @@ class PreviousRecordTests(unittest.TestCase):
                             "islands": [
                                 {
                                     "island_id": f"{n}#0",
+                                    "solved": True,
                                     "pad_current_a": 0.0,
                                     "nodes": [node_row],
                                     "edges": [],

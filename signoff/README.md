@@ -444,6 +444,11 @@ stays true whichever record the citation above names:
   records on the edge-pin stream; item 9 (analog) re-attested over six
   regenerated extracted decks. Verdict unchanged at 19/22, no row moved;
   item 7's `input: CHANGED` now covers one more moved GDS.
+- [`20261224-040408-3ca366e8`](records/20261224-040408-3ca366e8.md) —
+  item 10 re-attested over issue #1387's `ci.yml` inventory comment; verdict
+  unchanged at 19/22, no row moved.
+- [`20261224-131719-2089d8e6`](records/20261224-131719-2089d8e6.md) — merge
+  re-grade of the two records above; verdict unchanged at 19/22, no row moved.
 - [`20261224-131813-da2a7a0f`](records/20261224-131813-da2a7a0f.md) — merge
   re-grade of the two records above under the 0.10.0 grader; verdict unchanged
   at 19/22, no row's status or reason moved.

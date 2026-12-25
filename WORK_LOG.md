@@ -9,8 +9,22 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 
 ## Entries
 
+### 2026-12-25
+
+- **PR #1407**: Remove seven unread function parameters and one unused constant
+- **Issue #1401** (closed): Remove seven unread function parameters and one unused constant in the flow and layout scripts
+- **PR #1399**: refactor(lvs): retire gen_lvs_unit.py's unread EXPECTED_* constants
+- **Issue #1398** (closed): run_lvs.py --check exits 2 on unmodified main with the workers' klt 0.10.12.dev16: device_classes declares 24 classes against the 19 pinned
+- **Issue #1365** (closed): Remove the unread LVS expectation constants from gen_lvs_unit.py
+- **PR #1390**: feat: check the ADC_BLOCK LEF abstract nightly for drift
+- **Issue #1387** (closed): CI: run gen_adc_block_lef.py --check in the nightly job that has both the pinned klt and the PDK
+
 ### 2026-12-24
 
+- **PR #1395**: refactor: remove seven unread locals and imports in five files
+- **PR #1393**: refactor: remove five unread definitions in the batch harness, block partition, extracted-core MC and PEX scripts
+- **Issue #1394** (closed): Remove unread locals and imports in the layout generators, post-route STA driver and two tests
+- **Issue #1392** (closed): Remove unread definitions in the batch harness, block partition, extracted-core MC and PEX scripts
 - **PR #1389**: feat(layout): move ADC_BLOCK's interface to its edges
 - **Issue #1382** (closed): ADC_BLOCK: redraw so the analog inputs enter at one end of the strip and digital outputs on one long side
 - **PR #1386**: feat: emit a LEF abstract of ADC_BLOCK from the as-drawn GDS

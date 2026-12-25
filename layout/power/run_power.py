@@ -362,7 +362,7 @@ def poly_width_um(edge: dict, index: dict, sheet_r: float) -> float | None:
     return sheet_r * length / edge["resistance_ohm"]
 
 
-def analyze(report: dict, manifest: dict, case: dict, spec: dict) -> dict:
+def analyze(report: dict, manifest: dict, spec: dict) -> dict:
     """Everything this flow claims, derived from one report.
 
     Pure and stdlib-only: `--check` and `--verify` call it on the same
@@ -504,9 +504,40 @@ def _islands(nets: list) -> dict:
     return {(n["net"], i["island_id"]): i for n in nets for i in n["islands"]}
 
 
+def _island_values_present(geometry: dict, solved: dict) -> bool:
+    """Whether every number a comparison reads off a solved island is there.
+
+    A null `current_a` is what `klt power` reports across a zero-ohm edge,
+    whose current the solve cannot determine; every other null means the
+    value was lost.
+    """
+    if not solved["solved"]:
+        return True
+
+    def number(value) -> bool:
+        return isinstance(value, (int, float))
+
+    resistance = {e["id"]: e["resistance_ohm"] for e in geometry["edges"]}
+    return (
+        number(solved["pad_current_a"])
+        and all(map(number, resistance.values()))
+        and all(
+            number(n[field])
+            for n in solved["nodes"]
+            for field in ("droop_mv", "voltage_v")
+        )
+        and all(
+            number(e["current_a"])
+            or (e["current_a"] is None and resistance[e["id"]] == 0)
+            for e in solved["edges"]
+        )
+    )
+
+
 def solved_covers_network(run: dict) -> bool:
     """Whether every node and edge of the network has exactly one solved
-    sample, and every sample names one of them.
+    sample, every sample names one of them, and each solved island's samples
+    carry their values (see `_island_values_present`).
 
     `ir_drop_map` holds the voltages and currents apart from the geometry in
     `networks`, so matching geometry says nothing about which were solved.
@@ -519,6 +550,9 @@ def solved_covers_network(run: dict) -> bool:
             == sorted(x["id"] for x in solved[key][kind])
             for key, island in geometry.items()
             for kind in ("nodes", "edges")
+        ) and all(
+            _island_values_present(island, solved[key])
+            for key, island in geometry.items()
         )
     except (KeyError, TypeError):
         return False
@@ -626,7 +660,7 @@ def check_case(
     """
     failures: list[str] = []
     expect = case["expect"]
-    derived = analyze(report, manifest, case, spec)
+    derived = analyze(report, manifest, spec)
 
     def cmp(name: str, actual) -> None:
         if name in expect and actual != expect[name]:
@@ -641,7 +675,7 @@ def check_case(
     if not solved_covers_network(report):
         failures.append(
             "ir_drop_map does not hold exactly one solved sample for every "
-            "node and edge in `networks`"
+            "node and edge in `networks`, with its values"
         )
 
     cmp("exit_code", exit_code)
@@ -1069,7 +1103,7 @@ def change_against_previous(rec_id: str, manifest: dict, results: list[dict]) ->
         "matched only where every node keeps its layer and position and "
         "every edge its kind, layer and endpoints; otherwise those columns "
         "read n/a and no edge is compared. They also read n/a where either "
-        "report lacks a solved sample for any node or edge.",
+        "report lacks a solved sample or its value for any node or edge.",
         "",
         "| Case | Worst combined, mV | Budget | EM | Worst site | "
         "max abs Δ droop, mV | max abs Δ current, A | max abs Δ R, Ω |",

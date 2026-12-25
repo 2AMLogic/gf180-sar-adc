@@ -88,6 +88,39 @@ class SolvedSampleTests(CommittedReportFixture):
         del samples[index]
         self.assertEqual(len(coverage()), 1)
 
+    def test_a_null_value_on_a_solved_sample_is_refused(self):
+        coverage = lambda r: [f for f in self.failures(r) if "solved sample" in f]
+        for where, kind, field in (
+            ("ir_drop_map", "nodes", "voltage_v"),
+            ("ir_drop_map", "nodes", "droop_mv"),
+            ("ir_drop_map", "edges", "current_a"),
+            ("ir_drop_map", None, "pad_current_a"),
+            ("networks", "edges", "resistance_ohm"),
+        ):
+            with self.subTest(field=field):
+                report = copy.deepcopy(self.report)
+                report["provenance"] = provenance_block(self.layout_sha)
+                nets = report[where]["nets"] if where == "ir_drop_map" else report[where]
+                islands = [i for net in nets for i in net["islands"]]
+                for island in islands:
+                    for entry in island[kind] if kind else [island]:
+                        entry[field] = None
+                # Compare: two equally incomplete reports are not a zero delta.
+                self.assertIsNone(power.report_deltas(report, copy.deepcopy(report)))
+                self.assertIsNone(power.report_deltas(self.report, report))
+                # Verify: the committed-report check refuses it.
+                self.assertFalse(power.solved_covers_network(report))
+                if field == "voltage_v":
+                    self.assertEqual(len(coverage(report)), 1)
+
+    def test_a_null_current_across_a_zero_ohm_edge_is_accepted(self):
+        report = copy.deepcopy(self.report)
+        edge = report["networks"][0]["islands"][0]["edges"][0]
+        edge["resistance_ohm"] = 0.0
+        samples = report["ir_drop_map"]["nets"][0]["islands"][0]["edges"]
+        next(e for e in samples if e["id"] == edge["id"])["current_a"] = None
+        self.assertTrue(power.solved_covers_network(report))
+
 
 class ProvenanceAssertionTests(CommittedReportFixture):
     def test_matching_provenance_is_asserted_not_refused(self):

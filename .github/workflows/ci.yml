@@ -26,7 +26,7 @@
 #          machine today, and this same discovery command in nightly-pdk.yml
 #          once the synthesis klt/yosys pin is CI-installable (the layout/
 #          runners below are already nightly: the `klt-layout` job, plus
-#          `klt-parasitics` for the one runner that needs the PDK).
+#          `klt-parasitics` for the checks that need the PDK).
 #
 #   sim/selftest.sh stage 2  (`run_corners.py --check-env`)
 #       -> NOT HERE, but covered: runs in nightly-pdk.yml, which installs the
@@ -139,6 +139,25 @@
 #          the same cached gf180mcuD PDK as `selftest` and runs `--check`
 #          under the pinned klt. Byte-compiled here via the "python syntax"
 #          step.
+#
+#   layout/adc-top/gen_adc_block_lef.py --check
+#                                     (ADC_BLOCK LEF abstract freshness,
+#                                     issue #1387: regenerates
+#                                     layout/adc-top/adc_block.socket.json and
+#                                     adc_block.lef -- the block's pin table
+#                                     and obstruction, as `klt lef-abstract`
+#                                     writes them for the as-drawn GDS -- in a
+#                                     temporary directory and byte-compares them
+#                                     with the committed files)
+#       -> EXCLUDED from execution on the PR path, same reason as the runners
+#          above -- and, like the parasitics runner, it cannot run PDK-free:
+#          it resolves gf180mcuD for the PDK's own `gf180mcu.map` and for the
+#          tech LEF of the standard-cell library, and it refuses any `klt`
+#          but the build layout/toolchain.json pins. So it is not in
+#          `klt-layout` either. It runs nightly in the same `klt-parasitics`
+#          job, as a step beside the parasitics runner that still runs when
+#          that runner fails, and a non-zero exit fails the job. Byte-compiled
+#          here via the "python syntax" step.
 #
 #   signoff/run_signoff.py --check   (T1 verdict freshness: re-derives every
 #                                     input behind the committed

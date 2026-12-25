@@ -3,14 +3,12 @@
 Current queue from GitHub labels. Updated through Guide document maintenance.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-24T04:35:58Z (snapshot; compare against live labels)_
+_Generated: 2026-12-25T13:01:33Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
 - **#1362**: refactor: share nightly ngspice and PDK setup through local actions *(held: champion critical-file hold)*
-- **#1385**: build: adopt klayout-tools 0.10.0 for power IR/EM and signoff *(held: champion critical-file hold)*
-- **#1390**: feat: check the ADC_BLOCK LEF abstract nightly for drift *(held: champion merge-risk hold)*
 
 ## Very Important
 
@@ -32,12 +30,13 @@ _None._
 - **#937**: T1 item 5 (analog), first increment of #643: cite the klt sim envelopes that already exist for campaigns re-qualified under open_pdks f6eeac7, declare every other ratified row a gap *(held)*
 - **#1348**: Complete the 1× extracted FFT baseline at both tones for the remaining 23 corners
 - **#1357**: Fetch Git history for the nightly stage 1 width-variant tests
+- **#1402**: layout: MOSFETs have no Poly2 end cap and field Poly2 abuts COMP (native DRC PL.4/PL.5/DF.6 on adc_block) *(held)*
 
 ## Ready
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-_None._
+- **#1367**: Use the exact-build klt check for the DRC, LVS and parasitics runners
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -54,7 +53,7 @@ Issues currently being built (`loom:building`).
 - **#1320**: Expected-code reference of the 64-conversion functional deck is biased +0.19 LSB by the ramp rate — err_* = −1 at ss_125c_2.97v
 - **#1348**: Complete the 1× extracted FFT baseline at both tones for the remaining 23 corners
 - **#1360**: Share the ngspice and PDK setup steps across the nightly-pdk.yml jobs
-- **#1387**: CI: run gen_adc_block_lef.py --check in the nightly job that has both the pinned klt and the PDK
+- **#1396**: Run the PDK's native DRC deck on adc_block before the comparator resistor fix is drawn
 
 ## PRs Awaiting Review
 
@@ -67,8 +66,6 @@ _None._
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
 - **#1362**: refactor: share nightly ngspice and PDK setup through local actions — closes #1360 *(held: champion critical-file hold)*
-- **#1385**: build: adopt klayout-tools 0.10.0 for power IR/EM and signoff — closes #652 *(held: champion critical-file hold)*
-- **#1390**: feat: check the ADC_BLOCK LEF abstract nightly for drift — closes #1387 *(held: champion merge-risk hold)*
 
 ## Proposed
 
@@ -90,12 +87,13 @@ Issues carrying `loom:curated`.
 - **#1319**: Resolve raw nside_cells_df overshoot at four functional gate-deck corners *(curated)*
 - **#1320**: Expected-code reference of the 64-conversion functional deck is biased +0.19 LSB by the ramp rate — err_* = −1 at ss_125c_2.97v *(curated)*
 - **#1357**: Fetch Git history for the nightly stage 1 width-variant tests *(curated)*
-- **#1387**: CI: run gen_adc_block_lef.py --check in the nightly job that has both the pinned klt and the PDK *(curated)*
+- **#1396**: Run the PDK's native DRC deck on adc_block before the comparator resistor fix is drawn *(curated)*
+- **#1402**: layout: MOSFETs have no Poly2 end cap and field Poly2 abuts COMP (native DRC PL.4/PL.5/DF.6 on adc_block) *(curated)* *(held)*
+- **#1404**: layout: CDAC dummy caps have FuseTop without CAP_MK (native DRC MIMTM.7) *(curated)* *(held)*
 
 ## Proposed (Architect / Hermit)
 
-- **#1365**: Remove the unread LVS expectation constants from gen_lvs_unit.py *(hermit)* *(held)*
-- **#1367**: Use the exact-build klt check for the DRC, LVS and parasitics runners *(hermit)* *(held)*
+_None._
 
 ## Epics
 
@@ -105,15 +103,15 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 3 |
+| Operator merge-risk holds | 1 |
 | Very important | 0 |
-| Important | 10 |
-| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
+| Important | 11 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 1 |
 | In Progress (`loom:building`) | 6 |
-| Held, no other bucket | 8 |
+| Held, no other bucket | 9 |
 | PRs awaiting review | 0 |
-| Approved PRs awaiting merge | 3 |
-| Curated | 17 |
-| Architect / Hermit proposals | 2 |
+| Approved PRs awaiting merge | 1 |
+| Curated | 19 |
+| Architect / Hermit proposals | 0 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
