@@ -8,15 +8,15 @@ first and a recorded number means the same thing in every record -- a copy
 in one runner is a claim about that runner only. Each helper's contract
 lives beside its implementation.
 
-Two ways of accepting a `klt` (2AMLogic/klayout-tools) install, kept
-distinct because a record must say which one vouched for its build: the
-DRC and LVS runners identify it **by capability** (`require_klt` loads
-`layout/toolchain.json` and `check_klt_capabilities` refuses a build
-lacking any pinned `klt_required_commands`), while the ERC and power
-runners identify it **by pinned-build identity** (`klt_identity` reads
-`klt version --format json` and `resolve_klt` refuses any build that is
-not the pinned commit). `toolchain_record` and `pinned_toolchain_record`
-build the provenance dict each kind of record is stamped with.
+One rule for accepting a `klt` (2AMLogic/klayout-tools) install: **the
+pinned build and no other**. `resolve_klt` reads `klt version --format
+json` and refuses any build that is not the one the flow's
+`toolchain.json` pins, so a wrong tool is a tooling error (exit 1) rather
+than a report that fails to match. The DRC, LVS and parasitics runners
+reach it through `require_klt` (`layout/toolchain.json`); ERC and power
+call it with their own pins. `toolchain_record` and
+`pinned_toolchain_record` build the provenance dict each kind of record is
+stamped with.
 
 The evidence-record helpers decide what a recorded number *means* -- which
 build was stamped, which commit the record claims, which bytes were
@@ -45,7 +45,10 @@ import tempfile
 import time
 from collections.abc import Callable, Sequence
 
-import toolchain_pin
+#: The pin `require_klt` enforces: the DRC, LVS and parasitics toolchain.
+TOOLCHAIN_PIN_PATH = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "toolchain.json"
+)
 
 EXIT_OK = 0
 EXIT_TOOLING = 1
@@ -68,44 +71,42 @@ def find_klt() -> str:
     return klt
 
 
-def check_klt_capabilities(klt: str, pin: dict) -> None:
-    """Fail unless the installed `klt` has every command in `pin`'s
-    `klt_required_commands` -- the drift-detectable check for this toolchain
-    pin (see `toolchain.json`'s `_comment` for why a version string cannot
-    do this job: `klt --version` reports a static string that does not
-    change between a release that has the verbs a caller needs and one that
-    does not).
-
-    The probe itself lives in `toolchain_pin.py`, shared by both
-    `layout/drc/run_drc.py` and `layout/lvs/run_lvs.py`; this wrapper only
-    adapts its message to this module's own `ToolingError`/exit-1
-    discipline, which both runners share.
-    """
-    problem = toolchain_pin.klt_capability_error(klt, pin)
-    if problem:
-        raise ToolingError(problem)
+def load_toolchain_pin(path: str = TOOLCHAIN_PIN_PATH) -> dict:
+    """Load a `toolchain.json` pin. Raises OSError/JSONDecodeError on a
+    missing or malformed one -- callers treat either as a tooling error."""
+    with open(path, encoding="utf-8") as fh:
+        return json.load(fh)
 
 
 def require_klt(pin_path: str | None = None) -> tuple[str, dict]:
-    """Load `layout/toolchain.json`, locate `klt`, and verify its capabilities.
+    """Load `layout/toolchain.json`, locate `klt`, and refuse it unless it is
+    the pinned build (`klt_last_verified_commit`).
 
-    Wraps `(OSError, json.JSONDecodeError)` from `toolchain_pin.load_toolchain_pin`
-    into `ToolingError` so every caller reports a missing or malformed pin under
+    Wraps `(OSError, json.JSONDecodeError)` from `load_toolchain_pin` into
+    `ToolingError` so every caller reports a missing or malformed pin under
     its exit-1 tooling discipline rather than leaking an unhandled traceback.
     """
-    target = (
-        toolchain_pin.TOOLCHAIN_PIN_PATH if pin_path is None else os.fspath(pin_path)
-    )
+    target = TOOLCHAIN_PIN_PATH if pin_path is None else os.fspath(pin_path)
     try:
-        pin = (
-            toolchain_pin.load_toolchain_pin()
-            if pin_path is None
-            else toolchain_pin.load_toolchain_pin(target)
-        )
+        pin = load_toolchain_pin(target)
     except (OSError, json.JSONDecodeError) as exc:
         raise ToolingError(f"cannot read toolchain pin {target}: {exc}") from exc
-    klt = find_klt()
-    check_klt_capabilities(klt, pin)
+    for key in ("klt_last_verified_commit", "klt_install"):
+        if key not in pin:
+            raise ToolingError(f"toolchain pin {target} has no {key!r}")
+    engine = pin.get("klayout_package")
+    with_engine = f" --with klayout=={engine}" if engine else ""
+    klt, _identity = resolve_klt(
+        pin,
+        None,
+        fields=(("git_commit", pin["klt_last_verified_commit"]),),
+        toolchain_path=target,
+        hint=(
+            "Or, without changing the installed `klt`, re-run inside a "
+            "throwaway environment:\n"
+            f"    uvx --from '{pin['klt_install']}'{with_engine} python3 <runner> ..."
+        ),
+    )
     return klt, pin
 
 
@@ -407,6 +408,9 @@ def toolchain_record(klt: str, pin: dict, repo_root: "str | os.PathLike", klt_ve
     """The eight-field toolchain provenance dict both `run_drc.py` and
     `run_lvs.py` stamp into a record (key order is part of the record).
 
+    `klt_git_commit` is the commit `require_klt` verified the build against,
+    so `pin` must be the one it returned.
+
     `klt_ver` is the already-probed `klt --version` text (`""` -> `"unknown"`).
     Call this only on a run that writes a record: it launches the interpreter
     probes for the `klayout` package and two `git` processes that `--check`
@@ -421,7 +425,7 @@ def toolchain_record(klt: str, pin: dict, repo_root: "str | os.PathLike", klt_ve
     return {
         "klt_version": klt_ver or "unknown",
         "klt_path": os.path.realpath(klt),
-        "klt_required_commands": pin.get("klt_required_commands", []),
+        "klt_git_commit": pin["klt_last_verified_commit"],
         "klayout_package": klayout_version(klayout_py) if klayout_py else "not installed",
         "python": platform.python_version(),
         "platform": f"{platform.system()} {platform.machine()}",
@@ -442,12 +446,9 @@ def pinned_toolchain_record(
     `run_power.py` stamp into a record (key order is part of the record):
     nine fields, ten with `include_git_tag`.
 
-    A second schema beside `toolchain_record`, not a variant of it. Those
-    two runners resolve `klt` by `klt version --format json` and refuse any
-    build that is not the pinned *commit*, so what their record has to say
-    is which build that was -- `identity`, as the resolver already verified
-    it, and the `klt_install` spec that reproduces it -- rather than which
-    commands it answers to. Accordingly nothing is probed here: the
+    A second schema beside `toolchain_record`, not a variant of it: their
+    record carries `identity`, as the resolver already verified it, and the
+    `klt_install` spec that reproduces it. Nothing is probed here: the
     `klayout` version is the one `klt` reported about its own environment,
     so the only processes this launches are the two `git` calls.
 

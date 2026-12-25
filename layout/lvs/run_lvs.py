@@ -28,9 +28,8 @@ makes a run *evidence* rather than a screenful of output:
     reference netlists, request documents), so a report provably belongs to
     the committed geometry and netlists, not something that happened to be
     lying around;
-  * it probes `klt`'s own capabilities against `../toolchain.json`'s
-    `klt_required_commands` before running anything -- see that file for
-    why this is a capability probe and not a version-string comparison;
+  * it refuses, before running anything, any `klt` that is not the build
+    `../toolchain.json` pins (exit 1; `require_klt` in `../klt_env.py`);
   * it stamps the toolchain (`klt` version and path, `klayout` package
     version, interpreter, platform) and the repo git sha into the record;
   * it writes into a fresh `<record-id>` directory and refuses to overwrite
@@ -384,13 +383,11 @@ def run_extract(klt: str, manifest: dict) -> tuple[dict, str, list[str]]:
         failures.append(f"extract nets[] mismatch: expected {expected['nets']}, got {report.get('nets')}")
     if report.get("warnings"):
         failures.append(f"extract reported unexpected warnings: {report['warnings']}")
-    # The deck's own declared device-class list. Pinned here because
-    # `toolchain.json`'s capability probe can only see `klt`'s *verbs*, and
-    # this repo now depends on something finer than a verb: the gf180mcu
-    # extraction deck recognising `cap_mim_2f0_m4m5_noshield`. A `klt`
-    # installed from before that landed has every required verb and would
-    # pass the pin check while silently extracting the CDAC unit cap as
-    # interconnect (issue #70). This is the one place that says so.
+    # The deck's own declared device-class list. Pinned here because this
+    # repo depends on the gf180mcu extraction deck recognising
+    # `cap_mim_2f0_m4m5_noshield`: a deck without it would silently extract
+    # the CDAC unit cap as interconnect (issue #70). The build pin implies
+    # it today; this is the one place that says a pin bump must keep it.
     if "device_classes" in expected:
         if report.get("device_classes") != expected["device_classes"]:
             failures.append(

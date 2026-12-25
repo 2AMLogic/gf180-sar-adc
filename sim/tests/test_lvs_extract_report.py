@@ -47,7 +47,7 @@ sys.path.insert(0, str(HERE))
 
 from _loadmod import load_module  # noqa: E402
 
-# run_lvs does `from klt_env import ...` / `import toolchain_pin`; both live in layout/.
+# run_lvs does `from klt_env import ...`, which lives in layout/.
 if str(LAYOUT) not in sys.path:
     sys.path.insert(0, str(LAYOUT))
 
@@ -207,7 +207,7 @@ class PublishedExtractReportTest(unittest.TestCase):
 
     def _assert_published_paths_resolve(self, root: Path, klt_file_shape: str) -> None:
         fx = _fixture(root, klt_file_shape)
-        pin = {"klt_required_commands": []}
+        pin = {"klt_last_verified_commit": "abc1234"}
         with (
             mock.patch.multiple(
                 mod,

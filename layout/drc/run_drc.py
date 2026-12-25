@@ -18,11 +18,8 @@ that makes a run *evidence* rather than a screenful of output:
     seeded violations fails instead of looking green;
   * it verifies the committed GDS hashes, so the report provably belongs to
     the committed geometry;
-  * it probes `klt`'s own capabilities against `../toolchain.json`'s
-    `klt_required_commands` before running anything (shared implementation
-    in `../toolchain_pin.py`, used identically by `../lvs/run_lvs.py`) -- see
-    that file for why this is a capability probe and not a version-string
-    comparison;
+  * it refuses, before running anything, any `klt` that is not the build
+    `../toolchain.json` pins (exit 1; `require_klt` in `../klt_env.py`);
   * it stamps the toolchain (klt version and path, klayout package version,
     interpreter, platform) and the repo's git sha into the record, because a
     DRC report means nothing without the deck version that produced it --
@@ -44,8 +41,8 @@ Usage
 Exit codes
 ----------
     0  every cell matched its expectation
-    1  tooling problem (klt missing/incomplete, klayout missing, bad
-       manifest, ...)
+    1  tooling problem (klt missing or not the pinned build, klayout
+       missing, bad manifest, ...)
     2  at least one cell's report did not match its expectation, or a
        committed GDS hash did not match
 
@@ -56,10 +53,9 @@ is recorded per cell but is not this script's exit code.
 
 Requirements
 ------------
-`klt` (2AMLogic/klayout-tools) on PATH with every verb in
-`../toolchain.json`'s `klt_required_commands`, and -- only for `--regen`
-and `--verify-generators` -- an interpreter with the pip `klayout`
-package. `--verify-generators` additionally needs no `klt` at all. Both
+The `klt` (2AMLogic/klayout-tools) build `../toolchain.json` pins on PATH,
+and -- only for `--regen` and
+`--verify-generators` -- an interpreter with the pip `klayout` package. `--verify-generators` additionally needs no `klt` at all. Both
 are headless; neither the KLayout GUI application nor the gf180mcu PDK
 install is needed. See ../README.md.
 """

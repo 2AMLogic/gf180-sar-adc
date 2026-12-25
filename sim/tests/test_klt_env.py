@@ -332,7 +332,7 @@ class RunExtractParasiticsDelegationTests(unittest.TestCase):
         toolchain_path = root / "layout" / "toolchain.json"
         toolchain_path.write_text(
             json.dumps(
-                {"klt_last_verified_commit": "abc1234", "klt_required_commands": []}
+                {"klt_last_verified_commit": "abc1234"}
             ),
             encoding="utf-8",
         )
@@ -732,7 +732,7 @@ class SignoffRunnerTests(unittest.TestCase):
                 )
 
     def test_version_from_stderr_reaches_drc_and_lvs_records(self):
-        pin = {"klt_required_commands": ["drc"]}
+        pin = {"klt_last_verified_commit": "abc1234"}
         for name in ("drc", "lvs"):
             runner = self.runners[name]
             with (
@@ -841,7 +841,7 @@ class ToolchainRecordTests(unittest.TestCase):
     KEYS = [
         "klt_version",
         "klt_path",
-        "klt_required_commands",
+        "klt_git_commit",
         "klayout_package",
         "python",
         "platform",
@@ -863,14 +863,15 @@ class ToolchainRecordTests(unittest.TestCase):
             mock.patch.object(mod, "klayout_version", return_value="0.30.1"),
             mock.patch.object(mod, "git", side_effect=[sha, status]),
         ):
-            return mod.toolchain_record("/bin/true", {}, REPO, ver)
+            pin = {"klt_last_verified_commit": "abc1234"}
+            return mod.toolchain_record("/bin/true", pin, REPO, ver)
 
     def test_key_order_and_values(self):
         rec = self._record("/py", "klt 1", "abc", " M x")
         self.assertEqual(list(rec), self.KEYS)
         self.assertEqual(rec["klt_version"], "klt 1")
         self.assertEqual(rec["klayout_package"], "0.30.1")
-        self.assertEqual(rec["klt_required_commands"], [])
+        self.assertEqual(rec["klt_git_commit"], "abc1234")
         self.assertEqual(rec["repo_git_sha"], "abc")
         self.assertIs(rec["repo_dirty"], True)
 
@@ -1169,8 +1170,14 @@ class SourceCommitTests(unittest.TestCase):
 
 
 class RequireKltTests(unittest.TestCase):
-    """`klt_env.require_klt` is the one capability-checked `klt` bootstrap
-    shared by the four `layout/toolchain.json` runners (issue #1203)."""
+    """`klt_env.require_klt` is the one pinned-build `klt` bootstrap shared by
+    the DRC, LVS and parasitics runners (issues #1203, #1367)."""
+
+    PIN = {
+        "klt_last_verified_commit": "deadbeef",
+        "klt_install": "klayout-tools==0.6.0",
+        "klayout_package": "0.30.1",
+    }
 
     @classmethod
     def setUpClass(cls):
@@ -1178,45 +1185,80 @@ class RequireKltTests(unittest.TestCase):
             sys.path.insert(0, str(LAYOUT_DIR))
         cls.mod = load_module("klt_env_require_klt", KLT_ENV)
 
-    def test_happy_path_loads_pin_checks_capabilities_and_returns_both(self):
-        pin_doc = {
-            "klt_last_verified_commit": "deadbeef",
-            "klt_required_commands": ["drc", "extract"],
-            "klt_install": "klayout-tools==0.6.0",
-        }
+    def _identity(self, commit):
+        return subprocess.CompletedProcess(
+            ["/bin/klt"], 0, json.dumps({"git_commit": commit}), ""
+        )
+
+    def _require(self, commit, pin_path=None):
+        with (
+            mock.patch.object(self.mod.shutil, "which", return_value="/bin/klt"),
+            mock.patch("subprocess.run", return_value=self._identity(commit)) as probe,
+        ):
+            result = self.mod.require_klt(pin_path)
+        probe.assert_called_once_with(
+            ["/bin/klt", "version", "--format", "json"],
+            capture_output=True,
+            text=True,
+        )
+        return result
+
+    def test_the_pinned_build_is_returned_with_the_pin(self):
         with tempfile.TemporaryDirectory() as td:
             pin_path = Path(td) / "toolchain.json"
-            pin_path.write_text(json.dumps(pin_doc), encoding="utf-8")
-            help_text = "positional arguments:\n  drc         run drc\n  extract     run extract\n"
-            with (
-                mock.patch.object(self.mod.shutil, "which", return_value="/bin/klt"),
-                mock.patch(
-                    "subprocess.run",
-                    return_value=subprocess.CompletedProcess(
-                        ["/bin/klt", "--help"], 0, help_text, ""
-                    ),
-                ) as probe,
-            ):
-                klt, loaded = self.mod.require_klt(str(pin_path))
-            self.assertEqual(klt, "/bin/klt")
-            self.assertEqual(loaded, pin_doc)
-            probe.assert_called_once_with(
-                ["/bin/klt", "--help"], capture_output=True, text=True
+            pin_path.write_text(json.dumps(self.PIN), encoding="utf-8")
+            self.assertEqual(
+                self._require("deadbeef", str(pin_path)), ("/bin/klt", self.PIN)
             )
 
-    def test_default_pin_path_uses_toolchain_pin_loader(self):
-        pin_doc = {"klt_required_commands": []}
+    def test_default_pin_path_is_the_layout_pin(self):
+        with mock.patch.object(
+            self.mod, "load_toolchain_pin", return_value=self.PIN
+        ) as loader:
+            self.assertEqual(self._require("deadbeef"), ("/bin/klt", self.PIN))
+        loader.assert_called_once_with(str(LAYOUT_DIR / "toolchain.json"))
+
+    def test_another_build_is_refused_with_the_install_command(self):
+        with mock.patch.object(self.mod, "load_toolchain_pin", return_value=self.PIN):
+            with self.assertRaises(self.mod.ToolingError) as ctx:
+                self._require("0123abcd")
+        message = str(ctx.exception)
+        self.assertIn("0123abcd", message)
+        self.assertIn("deadbeef", message)
+        self.assertIn("pip install 'klayout-tools==0.6.0'", message)
+        self.assertIn("--with klayout==0.30.1", message)
+
+    def test_missing_klt_raises_tooling_error(self):
         with (
-            mock.patch.object(
-                self.mod.toolchain_pin, "load_toolchain_pin", return_value=pin_doc
-            ) as loader,
-            mock.patch.object(self.mod, "find_klt", return_value="/bin/klt"),
-            mock.patch.object(self.mod, "check_klt_capabilities") as check,
+            mock.patch.object(self.mod, "load_toolchain_pin", return_value=self.PIN),
+            mock.patch.object(self.mod.shutil, "which", return_value=None),
         ):
-            klt, loaded = self.mod.require_klt()
-        loader.assert_called_once_with()
-        check.assert_called_once_with("/bin/klt", pin_doc)
-        self.assertEqual((klt, loaded), ("/bin/klt", pin_doc))
+            with self.assertRaises(self.mod.ToolingError) as ctx:
+                self.mod.require_klt()
+        self.assertIn("no `klt` on PATH", str(ctx.exception))
+
+    def test_the_runners_exit_tooling_on_a_wrong_commit(self):
+        """A non-pinned `klt` is a tooling problem (1), never a layout
+        mismatch (2) -- issue #1367."""
+        drc = load_module("drc_wrong_klt", LAYOUT_DIR / "drc" / "run_drc.py")
+        lvs = load_module("lvs_wrong_klt", LAYOUT_DIR / "lvs" / "run_lvs.py")
+        para = load_module("para_wrong_klt", RUN_EXTRACT_PARASITICS)
+        with tempfile.TemporaryDirectory() as td:
+            fake = Path(td) / "klt"
+            fake.write_text(
+                "#!/bin/sh\necho '{\"git_commit\": \"0123abcd\"}'\n", encoding="utf-8"
+            )
+            fake.chmod(0o755)
+            for name, runner in (("drc", drc), ("lvs", lvs), ("para", para)):
+                err = io.StringIO()
+                with (
+                    self.subTest(runner=name),
+                    mock.patch.dict(os.environ, {"PATH": td}),
+                    mock.patch.object(sys, "argv", [name, "--check"]),
+                    redirect_stderr(err),
+                ):
+                    self.assertEqual(runner.main(), self.mod.EXIT_TOOLING)
+                    self.assertIn("0123abcd", err.getvalue())
 
     def test_missing_or_corrupt_toolchain_json_raises_tooling_error(self):
         with tempfile.TemporaryDirectory() as td:
@@ -1229,41 +1271,21 @@ class RequireKltTests(unittest.TestCase):
                         self.mod.require_klt(str(bad_path))
                     self.assertIn(str(bad_path), str(ctx.exception))
 
-    def test_missing_klt_and_missing_capability_raise_tooling_error(self):
-        pin_doc = {
-            "klt_required_commands": ["drc", "lvs"],
-            "klt_install": "klayout-tools==0.6.0",
-        }
-        with tempfile.TemporaryDirectory() as td:
-            pin_path = Path(td) / "toolchain.json"
-            pin_path.write_text(json.dumps(pin_doc), encoding="utf-8")
-
-            with mock.patch.object(self.mod.shutil, "which", return_value=None):
-                with self.assertRaises(self.mod.ToolingError) as ctx:
-                    self.mod.require_klt(str(pin_path))
-                self.assertIn("not found on PATH", str(ctx.exception))
-
+    def test_a_pin_without_the_commit_or_install_keys_is_a_tooling_error(self):
+        for absent in ("klt_last_verified_commit", "klt_install"):
+            pin = {k: v for k, v in self.PIN.items() if k != absent}
             with (
-                mock.patch.object(self.mod.shutil, "which", return_value="/bin/klt"),
-                mock.patch(
-                    "subprocess.run",
-                    return_value=subprocess.CompletedProcess(
-                        ["/bin/klt", "--help"],
-                        0,
-                        "positional arguments:\n  drc         run drc\n",
-                        "",
-                    ),
-                ),
+                self.subTest(absent=absent),
+                mock.patch.object(self.mod, "load_toolchain_pin", return_value=pin),
             ):
                 with self.assertRaises(self.mod.ToolingError) as ctx:
-                    self.mod.require_klt(str(pin_path))
-                self.assertIn("lvs", str(ctx.exception))
+                    self.mod.require_klt()
+                self.assertIn(absent, str(ctx.exception))
 
-    def test_all_four_runners_turn_pin_load_failures_into_exit_tooling(self):
+    def test_the_runners_turn_pin_load_failures_into_exit_tooling(self):
         drc = load_module("drc_pin_err", LAYOUT_DIR / "drc" / "run_drc.py")
         lvs = load_module("lvs_pin_err", LAYOUT_DIR / "lvs" / "run_lvs.py")
         para = load_module("para_pin_err", RUN_EXTRACT_PARASITICS)
-        sar = load_module("sar_pin_err", LAYOUT_DIR / "lvs" / "run_sar_ctrl_lvs.py")
         klt_env_mod = sys.modules["klt_env"]
 
         for exc in (
@@ -1273,7 +1295,7 @@ class RequireKltTests(unittest.TestCase):
             with (
                 self.subTest(exc=type(exc).__name__),
                 mock.patch.object(
-                    klt_env_mod.toolchain_pin, "load_toolchain_pin", side_effect=exc
+                    klt_env_mod, "load_toolchain_pin", side_effect=exc
                 ),
             ):
                 for label, argv, call in (
@@ -1286,7 +1308,6 @@ class RequireKltTests(unittest.TestCase):
                         ["run_extract_parasitics.py", "--regen-manifest"],
                         para.main,
                     ),
-                    ("sar-ctrl", ["run_sar_ctrl_lvs.py", "--check"], sar.main),
                 ):
                     err = io.StringIO()
                     with (
@@ -1299,15 +1320,14 @@ class RequireKltTests(unittest.TestCase):
 
 
 class LayoutRunnerKltBootstrapTests(unittest.TestCase):
-    """AST guard (issue #1203): the four `layout/toolchain.json` runners
-    delegate capability-checked `klt` bootstrap to `klt_env.require_klt` and
+    """AST guard (issue #1203): the `layout/toolchain.json` runners delegate
+    the pinned-build `klt` bootstrap to `klt_env.require_klt` and
     `--verify-generators` to `klt_env.run_verify_generators`."""
 
     TOOLCHAIN_RUNNERS = (
         (LAYOUT_DIR / "drc" / "run_drc.py", 1, True),
         (LAYOUT_DIR / "lvs" / "run_lvs.py", 2, True),
         (RUN_EXTRACT_PARASITICS, 2, False),
-        (LAYOUT_DIR / "lvs" / "run_sar_ctrl_lvs.py", 1, False),
     )
 
     @staticmethod
@@ -1335,7 +1355,7 @@ class LayoutRunnerKltBootstrapTests(unittest.TestCase):
                     imported.add(alias.name)
         return imported
 
-    def test_four_runners_delegate_bootstrap_and_verify_generators(self):
+    def test_runners_delegate_bootstrap_and_verify_generators(self):
         for path, expected_require_calls, has_verify_generators in self.TOOLCHAIN_RUNNERS:
             rel = str(path.relative_to(REPO))
             tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
@@ -1357,7 +1377,7 @@ class LayoutRunnerKltBootstrapTests(unittest.TestCase):
                     "toolchain_pin",
                     "load_toolchain_pin",
                     "find_klt",
-                    "check_klt_capabilities",
+                    "resolve_klt",
                     "control_cells",
                     "verify_generators",
                 ):

@@ -301,7 +301,9 @@ def gatelevel_compare(klt: str, pdk: dict, wd: str, rel: str, name: str, gds: st
 
 
 def execute(wd: str) -> dict:
-    klt, _pin = klt_env.require_klt()
+    # Not `require_klt()`: this runs on the fleet image's own `klt`, not the
+    # layout pin, and the record stamps that build's full identity.
+    klt = klt_env.find_klt()
     pdk = klt_env.resolve_pdk(klt)
     pdk_spice = os.path.join(pdk["assets"]["libs_ref"], LIBRARY, "spice", f"{LIBRARY}.spice")
     if not os.path.isfile(pdk_spice):

@@ -31,8 +31,7 @@ layout/
                                     drc/cells/cells.json and
                                     lvs/cells/cells.json so their results
                                     land in the same two record trails
-  toolchain.json                    pinned klt commit + required verbs (drc/extract/lvs)
-  toolchain_pin.py                  the shared check that enforces that pin (both runners)
+  toolchain.json                    pinned klt build for drc/extract/lvs
   drc/
     run_drc.py                      reproducible klt drc invocation + assertions
     cells/
@@ -207,10 +206,10 @@ exit `3`.
   the seeded violations fails instead of looking green.
 - Verifies the committed GDS hashes, so a report provably belongs to the
   committed geometry.
-- Probes `klt`'s own capabilities against `../toolchain.json`'s
-  `klt_required_commands` before running anything — the same shared check
-  `run_lvs.py` makes (`../toolchain_pin.py`), so a `klt` that has drifted off
-  the pin fails both runners the same loud, actionable way.
+- Refuses, before running anything, any `klt` that is not the build
+  `../toolchain.json` pins (exit 1, `require_klt` in `../klt_env.py`), so a
+  wrong tool is never reported as a layout failure. `run_lvs.py` makes the
+  same check.
 - Stamps the toolchain (`klt` version and path, `klayout` package version,
   interpreter, platform) and the repo git sha into the record. A DRC report
   without its deck version means nothing: the deck is upstream-owned and
@@ -288,10 +287,9 @@ exit `3` — a `0` there would mean the seeded mismatch stopped being caught.
 - Verifies every committed artifact's sha256 (GDS, extracted netlist,
   reference netlists, request documents), so a report provably belongs to
   the committed geometry and netlists.
-- Probes `klt`'s own capabilities against `../toolchain.json`'s
-  `klt_required_commands` before running anything (the shared
-  `../toolchain_pin.py` check, also used by `run_drc.py`), and stamps the
-  toolchain (`klt` version and path, `klayout` package version, interpreter,
+- Refuses any `klt` that is not the build `../toolchain.json` pins (exit 1,
+  the same check `run_drc.py` makes), and stamps the toolchain (`klt`
+  version, verified commit and path, `klayout` package version, interpreter,
   platform) and the repo git sha into the record.
 - Writes into a fresh `<record-id>` directory and refuses to overwrite an
   existing one.
@@ -633,12 +631,11 @@ approximations" / "A real engine quirk this bring-up worked around" above
 for the two caveats a later reader needs). Summary:
 
 - **Toolchain bump** — `layout/toolchain.json` pins `klt` to an exact
-  upstream commit with `extract`/`lvs`/`drc` all present, checked by both
-  `run_drc.py` and `run_lvs.py` — one shared probe
-  (`layout/toolchain_pin.py`), run before either does anything else, so
-  neither can drift off the pin silently or away from the other. See that
-  file's `_comment` for why this is a capability list (not a version
-  string) *and* why the install is pinned to an exact commit rather than
+  upstream commit with `extract`/`lvs`/`drc` all present. `run_drc.py` and
+  `run_lvs.py` both refuse any other build before doing anything else
+  (`require_klt` in `layout/klt_env.py`, issue #1367), so neither can drift
+  off the pin silently or away from the other. See that file's `_comment`
+  for why the install is pinned to an exact commit rather than
   left floating against `main`. *(That pin was
   `e08f24f88095f1cf99471a841e505b7a10b1313d` for #51, deliberately chosen
   to sit before `1d5fc60` so issue #15's DRC negative control still held.
