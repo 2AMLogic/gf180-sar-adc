@@ -1,0 +1,86 @@
+{
+  "client_klt_version": "klt 0.10.13.dev24+gb7b6c5dbee44",
+  "expected": {
+    "ami_id": "ami-001472b34c8e75632",
+    "pdk.gf180mcu_open_pdks": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "tools.klt_build": "0.10.0"
+  },
+  "launch_template_default": {
+    "image_id": "ami-001472b34c8e75632",
+    "name": "eda-batch-runner",
+    "version": 16
+  },
+  "published_table": {
+    "checkout_head": "9b79b0db2cd544db8cded1598f61c3e955c8ec1b",
+    "file": "infra/aws/batch-image.md",
+    "newest_row": "| 2026-12-15 | `ami-001472b34c8e75632` | `0.10.0` | sim rebake (`eda-batch-runner-20261215-e100670f5f37`, pin digest `e100670f5f37`, launch template v16 default; `batch-image-apply.py` A1\u2013A5, 2am#9238) |"
+  },
+  "purpose": "issue #303 Stage D, plan section 6.2 receipts 1-2: is the sim image still the one they describe",
+  "read_at": "2026-12-26T05:44:15Z",
+  "s3_pointer": {
+    "ami_id": "ami-001472b34c8e75632",
+    "base_ami": "ami-0a084a1652a5603a3",
+    "built_at": "2026-12-15T03:25:41Z",
+    "issue": "2am-362",
+    "payload_s3": "s3://2am-batch-jobs-221082181346/images/payloads/9aaeb3bd5d2bbe8e36f44160d6ae840552d4446b36459f2502f11368d237e27f.sh",
+    "payload_sha256": "9aaeb3bd5d2bbe8e36f44160d6ae840552d4446b36459f2502f11368d237e27f",
+    "pdk": {
+      "bytes": "3807249909",
+      "gf180mcu_open_pdks": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "ihp_cmos5l_open_pdk": "",
+      "ihp_open_pdk": "0.3.0",
+      "root_default": "/opt/pdk",
+      "sky130_open_pdks": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "variants": "sky130A gf180mcuD gf180mcuC ihp-sg13g2",
+      "volare": "0.20.6"
+    },
+    "pin_digest": "e100670f5f37837a7df69b15422b6c8ef5a9852a32fdc17c668011f97677d898",
+    "region": "us-east-1",
+    "schema": "eda-batch-image/1",
+    "security": {
+      "awscli_botocore": "1.43.62 /opt/aws-cli/lib/python3.12/site-packages/awscli/botocore/__init__.py",
+      "awscli_certifi": "2026.10.19",
+      "awscli_pyvenv_cfg": "include-system-site-packages=false",
+      "bundles": {
+        "awscli_botocore": {
+          "certs": 120,
+          "path": "/opt/aws-cli/lib/python3.12/site-packages/certifi/cacert.pem",
+          "sha256[2026-12-15T03:25:41.649001]": "50f79f98dac192b20dbf73f35c56f0b0c557ab267ff5199d1117cc1180b70785"
+        },
+        "eda_venv": {
+          "certs": 120,
+          "path": "/opt/eda/venv/lib/python3.12/site-packages/certifi/cacert.pem",
+          "sha256": "50f79f98dac192b20dbf73f35c56f0b0c557ab267ff5199d1117cc1180b70785"
+        },
+        "system": {
+          "certs": 112,
+          "path": "/etc/ssl/certs/ca-certificates.crt",
+          "sha256": "eef5c97caf4410d2ea59dd3ea34b80502950bedb765d58bf3a173772b90dca32"
+        },
+        "system_python": {
+          "certs": 112,
+          "path": "/etc/ssl/certs/ca-certificates.crt",
+          "sha256": "eef5c97caf4410d2ea59dd3ea34b80502950bedb765d58bf3a173772b90dca32"
+        }
+      },
+      "ca_certificates": "20261130ubuntu0.24.04.1",
+      "distrusted_root": "emSign ECC Root CA - G3|AAA Certificate Services",
+      "eda_certifi": "2026.10.19",
+      "libnss3": "2:3.98-1ubuntu0.3"
+    },
+    "source_commit": "ec638c50c",
+    "tools": {
+      "awscli": "1.46.3",
+      "iverilog": "13.0",
+      "klayout": "0.30.12-1",
+      "klayout_source": "deb",
+      "klt": "0.10.0",
+      "klt_build": "0.10.0",
+      "ngspice": "ngspice-47",
+      "sv2v": "0.0.13",
+      "verilator": "5.020-1",
+      "xschem": "3.4.7"
+    }
+  },
+  "verdict": "unchanged"
+}
