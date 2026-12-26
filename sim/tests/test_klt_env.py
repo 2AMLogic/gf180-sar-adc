@@ -1185,15 +1185,17 @@ class RequireKltTests(unittest.TestCase):
             sys.path.insert(0, str(LAYOUT_DIR))
         cls.mod = load_module("klt_env_require_klt", KLT_ENV)
 
-    def _identity(self, commit):
+    def _identity(self, commit, dirty=False):
         return subprocess.CompletedProcess(
-            ["/bin/klt"], 0, json.dumps({"git_commit": commit}), ""
+            ["/bin/klt"], 0, json.dumps({"git_commit": commit, "dirty": dirty}), ""
         )
 
-    def _require(self, commit, pin_path=None):
+    def _require(self, commit, pin_path=None, dirty=False):
         with (
             mock.patch.object(self.mod.shutil, "which", return_value="/bin/klt"),
-            mock.patch("subprocess.run", return_value=self._identity(commit)) as probe,
+            mock.patch(
+                "subprocess.run", return_value=self._identity(commit, dirty)
+            ) as probe,
         ):
             result = self.mod.require_klt(pin_path)
         probe.assert_called_once_with(
@@ -1228,6 +1230,32 @@ class RequireKltTests(unittest.TestCase):
         self.assertIn("pip install 'klayout-tools==0.6.0'", message)
         self.assertIn("--with klayout==0.30.1", message)
 
+    def test_the_pinned_commit_is_refused_unless_the_build_is_clean(self):
+        for dirty in (True, None):
+            with (
+                self.subTest(dirty=dirty),
+                mock.patch.object(
+                    self.mod, "load_toolchain_pin", return_value=self.PIN
+                ),
+            ):
+                with self.assertRaises(self.mod.ToolingError) as ctx:
+                    self._require("deadbeef", dirty=dirty)
+                self.assertIn(f"dirty: {dirty!r}", str(ctx.exception))
+
+    def test_an_unusable_pinned_commit_is_a_tooling_error(self):
+        """A `null` pin must not match a `klt` that reports a `null` commit."""
+        for commit in (None, ""):
+            pin = {**self.PIN, "klt_last_verified_commit": commit}
+            with (
+                self.subTest(commit=commit),
+                mock.patch.object(self.mod, "load_toolchain_pin", return_value=pin),
+                mock.patch.object(self.mod.shutil, "which", return_value="/bin/klt"),
+                mock.patch("subprocess.run", return_value=self._identity(commit)),
+            ):
+                with self.assertRaises(self.mod.ToolingError) as ctx:
+                    self.mod.require_klt()
+                self.assertIn("pins no usable git_commit", str(ctx.exception))
+
     def test_missing_klt_raises_tooling_error(self):
         with (
             mock.patch.object(self.mod, "load_toolchain_pin", return_value=self.PIN),
@@ -1235,7 +1263,11 @@ class RequireKltTests(unittest.TestCase):
         ):
             with self.assertRaises(self.mod.ToolingError) as ctx:
                 self.mod.require_klt()
-        self.assertIn("no `klt` on PATH", str(ctx.exception))
+        message = str(ctx.exception)
+        self.assertIn("no `klt` on PATH", message)
+        # None of these runners has a `--klt` option.
+        self.assertNotIn("--klt", message)
+        self.assertIn("uvx --from 'klayout-tools==0.6.0'", message)
 
     def test_the_runners_exit_tooling_on_a_wrong_commit(self):
         """A non-pinned `klt` is a tooling problem (1), never a layout

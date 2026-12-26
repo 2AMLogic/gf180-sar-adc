@@ -80,7 +80,7 @@ def load_toolchain_pin(path: str = TOOLCHAIN_PIN_PATH) -> dict:
 
 def require_klt(pin_path: str | None = None) -> tuple[str, dict]:
     """Load `layout/toolchain.json`, locate `klt`, and refuse it unless it is
-    the pinned build (`klt_last_verified_commit`).
+    a clean build of the pinned commit (`klt_last_verified_commit`).
 
     Wraps `(OSError, json.JSONDecodeError)` from `load_toolchain_pin` into
     `ToolingError` so every caller reports a missing or malformed pin under
@@ -101,6 +101,7 @@ def require_klt(pin_path: str | None = None) -> tuple[str, dict]:
         None,
         fields=(("git_commit", pin["klt_last_verified_commit"]),),
         toolchain_path=target,
+        accepts_klt_flag=False,
         hint=(
             "Or, without changing the installed `klt`, re-run inside a "
             "throwaway environment:\n"
@@ -1087,21 +1088,35 @@ def resolve_klt(
     fields: tuple[tuple[str, str], ...],
     toolchain_path: str,
     hint: str,
+    accepts_klt_flag: bool = True,
 ) -> tuple[str, dict]:
     """Locate a `klt` and refuse one that is not the pinned build.
+
+    The pinned build is one whose identity matches every `fields` pair *and*
+    reports `dirty: false`: a modified checkout reports the pinned commit
+    too, but the commit does not reproduce it. A pinned value that is not a
+    non-empty string is refused before anything is compared, since a JSON
+    `null` would otherwise match a `klt` that does not know its own commit.
 
     `fields` is a tuple of (identity_field, pinned_value) pairs compared
     against `klt_identity()`; `toolchain_path` names the pinning
     toolchain.json in the error; `hint` is the runner-specific remediation
     text appended after the install line(s) (it should carry any extra
-    install lines and the trailing explanation).
+    install lines and the trailing explanation). Pass
+    `accepts_klt_flag=False` from a runner that has no `--klt` option.
     """
+    for field, pinned in fields:
+        if not isinstance(pinned, str) or not pinned:
+            raise ToolingError(
+                f"{toolchain_path} pins no usable {field}: {pinned!r} "
+                "(expected a non-empty string)"
+            )
     found = override or shutil.which("klt")
     if not found:
         raise ToolingError(
             "no `klt` on PATH. Install the pinned build:\n"
             f"    pip install '{pin['klt_install']}'\n"
-            "(or pass --klt /path/to/klt)"
+            + ("(or pass --klt /path/to/klt)" if accepts_klt_flag else hint)
         )
     identity = klt_identity(found)
     problems = [
@@ -1109,6 +1124,11 @@ def resolve_klt(
         for field, pinned in fields
         if identity.get(field) != pinned
     ]
+    if identity.get("dirty") is not False:
+        problems.append(
+            f"  dirty: {identity.get('dirty')!r} != False (not a clean build, "
+            "so the commit does not reproduce it)"
+        )
     if problems:
         raise ToolingError(
             f"`klt` is not the build {toolchain_path} pins:\n"
