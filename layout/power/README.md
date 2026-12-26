@@ -44,8 +44,8 @@ this block's droop calculation. `run_power.py` refuses to run under any
 other build. See `toolchain.json`'s `_comment`.
 
 ```bash
-pip install 'klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@c622e8addb362491664d44ba4d717f354ca88bbd'
-pip install 'klayout==0.30.10'
+pip install 'klayout-tools==0.10.0'
+pip install 'klayout==0.30.13'
 
 python3 layout/power/run_power.py            # run, assert, mint a record
 python3 layout/power/run_power.py --check    # run, assert, write nothing
@@ -58,7 +58,9 @@ and is what CI runs: it **re-composes** every case's spec from
 spec committed beside that case's report, then re-reads the report and
 re-asserts every expectation — network shape, droop at every site, the EM
 roll-up, the Poly2 riser current density, the budget verdict — plus the
-sha256 of the committed GDS. Edit the geometry, a sheet resistance, a
+sha256 of the committed GDS and the report's own `provenance` block: the
+layout and spec hashes `klt power` read, and the build identity against
+`toolchain.json`. Edit the geometry, a sheet resistance, a
 resistance corner or the measured current model, and that lane goes red
 instead of leaving a droop verdict on file that describes none of them.
 
@@ -208,7 +210,7 @@ published poly limit or a rewrite of `lib/place.Channel`, and
 
 What *can* be said is the measured density. `run_power.py` derives it from
 each segment's own reported resistance and endpoint nodes (see "What
-`klt power` does not report" below):
+`klt power` did not report" below):
 
 | Case | Worst Poly2 riser | Width | Density |
 |---|---:|---:|---:|
@@ -425,36 +427,105 @@ rather than over it. The margin is thin and [DR-0034][dr0034] remains
 as drawn") tells an integrator to enter the supply; these two cases are
 the check that the entry offered is one that meets the budget.
 
-## What `klt power` does not report (and what is done about it)
+## Re-baseline at the klayout-tools 0.10.0 pin (issue #652)
 
-Two gaps were found standing this flow up. Both are filed upstream per this
-repo's friction protocol, and both are worked around here in a way that
-fails loudly if the workaround stops being valid.
+Record `records/20261223-235854-67541419.md` re-runs every case on the same
+`adc_block.gds` sha256 `b70635c8…` under the published wheel
+`klayout-tools==0.10.0` (tag `v0.10.0`, commit `9152898a`, KLayout
+`0.30.13`) — the build `layout/toolchain.json` and
+`layout/erc/toolchain.json` already pin, so the three `klt-layout` venvs
+install one build again.
 
-1. **Per-edge geometry is dropped** —
-   [klayout-tools#2345][ktp2345]. An edge carries `resistance_ohm` and
-   `current_limit_a` but not the `length_um`/`cross_um` both were computed
-   from, so a role with **no** published limit (Poly2, Contact — exactly the
-   ones this block's rail runs through) has no derivable current density at
-   all. `run_power.py` inverts the documented model instead:
-   `cross_um = sheet_r × dist(node_from, node_to) / resistance_ohm`. That
-   inversion is **asserted every run** against the roles that *do* publish a
+- **Nothing moved.** The solve is bit-identical to the 0.6.0 record
+  `20261121-134351-c352caca`: across all 13 cases the largest absolute
+  change in any node droop, node voltage, edge current, edge resistance or
+  pad current is exactly 0, and no budget, EM or worst-site verdict moved.
+  That comparison is the record's own "Change against the previous record"
+  table, recomputed by `run_power.py` from the two records' committed
+  reports rather than copied by hand.
+  Records minted from here on also name changed failing and worst EM edges
+  (from each report's `em_verdict`) where a case's EM status is unchanged.
+  They also match nodes and edges by id only where layer, position, kind and
+  endpoints agree and both reports carry a solved sample for every node and
+  edge (otherwise the comparison reads n/a), and list cases that only the
+  previous run had.
+- **Spec schema.** 0.10.0 rejects the private `_sheet_resistance_source`,
+  `_resistance_source` and `_current_limit_absent` keys (#799 counted nine
+  in a composed spec, reported one per run). They moved to the tool's
+  first-class `sheet_resistance_source`, `resistance_ohm_source` and
+  `current_limit_source` (klayout-tools#5791) with every string verbatim
+  and no number changed. Poly2 and Contact declare `current_limit_source`
+  with no limit beside it — the honest form for "no published number" —
+  and their edges still grade `unchecked`, so EM stays `pass_partial`.
+- **Provenance.** Every report now carries `klt power`'s own `provenance`
+  block (klayout-tools#2349); the runner's `_layout_sha256` stand-in is
+  retired and `--check`/`--verify` assert the tool's hashes instead. See
+  "What `klt power` did not report" below.
+- **Not a re-adoption of the budget.** [DR-0034][dr0034] remains
+  **proposed**; the pessimistic-corner failures above are unchanged and
+  are still the open power-delivery finding.
+
+### Resistance citations in the corner and control cases
+
+Record `records/20261224-031519-c0fcaecf.md` supersedes
+`20261223-235854-67541419`. That record's numbers stand, but
+where a corner or seeded control overrode a resistance, its composed specs
+and reports still cited the nominal value. `compose_spec` now keeps the base
+citation only where the number is unchanged and otherwise cites the
+`cases.json` `resistance_corners` entry that set it. No solved value moved.
+
+The record's comparison section also changed: it reads the verdicts the
+previous completed record reported, instead of re-grading that record's
+reports with the current sites and budget.
+
+### The edge-pin stream under 0.10.0
+
+Record `records/20261224-131719-da2a7a0f.md` is the current one. It re-runs
+all 15 cases of the issue #1382 stream (`adc_block.gds` sha256
+`ce0a4a8d…`) under `klayout-tools==0.10.0`. Against the 0.6.0 record
+`20261224-034552-8379d190`, the largest absolute change in any solved field
+is 0 and no budget, EM or worst-site verdict moved.
+
+## What `klt power` did not report (and what was done about it)
+
+Two gaps were found standing this flow up. Both were filed upstream per this
+repo's friction protocol and worked around here in a way that failed loudly
+if the workaround stopped being valid. **Both are closed in the pinned
+0.10.0** (issue #652). The layout-hash stamp is retired; the Poly2 width
+calculation is retained, as item 1 explains.
+
+1. **Per-edge geometry** —
+   [klayout-tools#2345][ktp2345]. Before 0.10.0 an edge carried
+   `resistance_ohm` and `current_limit_a` but not the
+   `length_um`/`cross_um` both were computed from, so a role with **no**
+   published limit (Poly2, Contact — exactly the
+   ones this block's rail runs through) had no derivable current density at
+   all. `run_power.py` inverted the documented model instead:
+   `cross_um = sheet_r × dist(node_from, node_to) / resistance_ohm`. The
+   inversion **is still what the Poly2 densities rest on, and is asserted
+   every run** against the roles that *do* publish a
    limit — for every Metal1 edge it must reproduce
    `current_limit_a / current_limit_a_per_um` to 1 part in 10⁶ — so an
    upstream change to the segment model fails the run rather than silently
-   rescaling a density.
-2. **No `provenance` block at all** — [klayout-tools#2349][ktp2349].
-   `klt erc` has carried `provenance.input.content_hash` since
-   klayout-tools#1968 and `provenance.spec.content_hash` since #2036;
-   `klt power` echoes `file`/`spec` as bare paths and nothing else, so a
-   committed report cannot be tied to the bytes it was solved against.
-   `run_power.py` stamps `_layout_sha256` into each committed report and
-   commits the composed spec beside it, and `--verify` re-checks both. That
-   is *this runner's* attestation, not the tool's, and it is weaker for
-   exactly that reason — it proves the report has not been separated from
-   the geometry, not that `klt power` read those bytes. `check_case` fails
-   the run if a `provenance` block ever appears, so this stand-in is retired
-   deliberately rather than left to rot.
+   rescaling a density. 0.10.0 reports `cross_um` directly; at the
+   re-baseline the inversion agreed with the tool's own value on all 703
+   metal edges of a case to 1.5×10⁻⁸ relative.
+2. **No `provenance` block** — [klayout-tools#2349][ktp2349].
+   Before 0.10.0 `klt power` echoed `file`/`spec` as bare paths and
+   nothing else, so a committed report could not be tied to the bytes it
+   was solved against. `run_power.py` stamped `_layout_sha256` into each
+   committed report and committed the composed spec beside it —
+   *this runner's* attestation, not the tool's, weaker for
+   exactly that reason — and `check_case` failed the run if a `provenance`
+   block ever appeared, so the stand-in was retired
+   deliberately rather than left to rot. That is what happened at the
+   0.10.0 pin: every report now carries
+   `provenance.input.content_hash` (the layout) and
+   `provenance.spec.content_hash` (the composed spec); `--check` and
+   `--verify` assert both against the files on disk, `--verify` holds the
+   block's build identity against `toolchain.json`, and no `_layout_sha256`
+   is written. Records up to `20261121-134351-c352caca` keep their stamp:
+   it is history, not a live check.
 
 Two further `klt power` defects were found, filed, and **fixed** before this
 flow's first record: [klayout-tools#2259][ktp2259] (a via attached to the
@@ -462,7 +533,8 @@ nearest node on the whole net instead of the polygon it lands on —
 which fragments exactly this trunk-and-stub topology and reported ~0 mV
 droop) and [klayout-tools#2260][ktp2260] (no `devices[]` carve-out, so the
 comparator's poly load resistors and the CDAC's MiM caps were solved as
-wire). Both are in the pinned `v0.6.0`. Both would have produced a *wrong
+wire). Both are in every release since `v0.6.0`, the pinned `v0.10.0`
+included. Both would have produced a *wrong
 answer* rather than no answer, which is why `toolchain.json` asserts the
 build instead of merely recording it.
 

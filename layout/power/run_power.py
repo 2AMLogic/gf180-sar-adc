@@ -27,7 +27,7 @@ part that makes a run *evidence* rather than a screenful of output:
   * it reports what `klt power` cannot: the solved **current density in the
     Poly2 risers**, in A/um, by recovering each segment's drawn width from
     its own reported resistance and endpoint nodes (see `poly_width_um`
-    below and README.md's "What klt power does not report");
+    below and README.md's "What klt power did not report");
   * it verifies the committed GDS hash against `cases.json` AND against each
     report's own `provenance.input.content_hash`;
   * it refuses to run under a `klt` that is not the build `toolchain.json`
@@ -113,6 +113,7 @@ from klt_env import (  # noqa: E402  (import follows the sys.path setup above)
     reserve_record_slot,
     resolve_klt as _resolve_klt,
     run_klt_report,
+    sha256,
     timestamp_line,
     toolchain_section,
     verify_committed_reports,
@@ -181,6 +182,29 @@ def resolve_klt(pin: dict, override: str | None) -> tuple[str, dict]:
 # --------------------------------------------------------------------------- #
 
 
+def _set_resistance(
+    entry: dict,
+    value_key: str,
+    source_key: str,
+    value: float,
+    corner_name: str,
+    corner: dict,
+) -> None:
+    """Set one role's resistance and keep its citation true.
+
+    `klt power` echoes the citation onto every edge it solves. The base
+    spec's citation describes the base number, so it stays only while the
+    corner leaves that number alone; an overridden value cites the corner
+    (or seeded control) that set it.
+    """
+    if value != entry[value_key]:
+        entry[value_key] = value
+        entry[source_key] = (
+            f"layout/power/cases.json resistance_corners.{corner_name}: "
+            f"{corner['source']}"
+        )
+
+
 def compose_spec(base: dict, manifest: dict, case: dict) -> dict:
     """Return the full `klt power` spec for one case.
 
@@ -201,16 +225,28 @@ def compose_spec(base: dict, manifest: dict, case: dict) -> dict:
                 f"resistance corner {corner_name!r} declares no sheet "
                 f"resistance for stackup role {entry['name']!r}"
             )
-        entry["sheet_resistance_ohm_per_sq"] = corner[
-            "sheet_resistance_ohm_per_sq"
-        ][entry["name"]]
+        _set_resistance(
+            entry,
+            "sheet_resistance_ohm_per_sq",
+            "sheet_resistance_source",
+            corner["sheet_resistance_ohm_per_sq"][entry["name"]],
+            corner_name,
+            corner,
+        )
     for entry in spec["vias"]:
         if entry["name"] not in corner["via_resistance_ohm"]:
             raise ToolingError(
                 f"resistance corner {corner_name!r} declares no resistance "
                 f"for via role {entry['name']!r}"
             )
-        entry["resistance_ohm"] = corner["via_resistance_ohm"][entry["name"]]
+        _set_resistance(
+            entry,
+            "resistance_ohm",
+            "resistance_ohm_source",
+            corner["via_resistance_ohm"][entry["name"]],
+            corner_name,
+            corner,
+        )
 
     sites = manifest["sites"]
     pad_site = sites[case["pad_site"]]
@@ -299,13 +335,18 @@ def droop_index(report: dict, net: str) -> dict:
 def poly_width_um(edge: dict, index: dict, sheet_r: float) -> float | None:
     """Recover a metal segment's own drawn cross-width, in um.
 
-    `klt power` reports a segment's `resistance_ohm` and its two endpoint
-    nodes but NOT the `length_um`/`cross_um` it computed them from, so a
-    role whose PDK publishes no EM limit (Poly2 and Contact here) has no
-    reported current density at all. The model is documented and invertible:
-    the endpoints sit at the merged polygon's bounding-box ends along its
-    longer axis, so `length_um` is their separation and
+    A role whose PDK publishes no EM limit (Poly2 and Contact here) has no
+    pass/fail threshold, though `klt power` still reports its current
+    density. The width is recovered from the segment's own `resistance_ohm` and two endpoint nodes. The model is documented
+    and invertible: the endpoints sit at the merged polygon's bounding-box
+    ends along its longer axis, so `length_um` is their separation and
     `cross_um = sheet_r * length_um / resistance_ohm`.
+
+    `klt power` reports `length_um`/`cross_um` directly since
+    klayout-tools#2345 (in the pinned 0.10.0); the inversion is kept
+    because it is the derivation the committed Poly2 densities rest on,
+    and at the 0.10.0 re-baseline it agreed with the tool's own
+    `cross_um` on every metal edge to 1.5e-8 relative.
 
     Validated on this very report rather than assumed: for every Metal1
     edge -- the role that DOES declare a limit -- this expression reproduces
@@ -313,7 +354,7 @@ def poly_width_um(edge: dict, index: dict, sheet_r: float) -> float | None:
     `check_case`'s width cross-check, which asserts it every run).
 
     Returns None for a zero-resistance edge (an ideal short, no width to
-    recover). Reported upstream as a gap; see README.md.
+    recover). See README.md.
     """
     if not edge.get("resistance_ohm"):
         return None
@@ -424,6 +465,159 @@ def analyze(report: dict, manifest: dict, spec: dict) -> dict:
     return out
 
 
+def _island(nets: list, net: str) -> dict:
+    return next(n for n in nets if n["net"] == net)["islands"][0]
+
+
+def same_network(previous: dict, report: dict) -> bool:
+    """Whether both reports' node and edge ids name the same physical things.
+
+    `klt power` numbers nodes and edges per solve, so a changed layout can
+    hand an old id to different metal while the id sets still match. An id
+    corresponds only if the node sits on the same layer at the same point,
+    and the edge has the same kind, layer and endpoints.
+    """
+
+    def shape(run: dict) -> dict:
+        return {
+            (net["net"], island["island_id"]): (
+                {
+                    n["id"]: (n["layer"], n["x_um"], n["y_um"])
+                    for n in island["nodes"]
+                },
+                {
+                    e["id"]: (e["kind"], e["layer"], e["from"], e["to"])
+                    for e in island["edges"]
+                },
+            )
+            for net in run["networks"]
+            for island in net["islands"]
+        }
+
+    try:
+        return shape(previous) == shape(report)
+    except (KeyError, TypeError):
+        return False
+
+
+def _islands(nets: list) -> dict:
+    return {(n["net"], i["island_id"]): i for n in nets for i in n["islands"]}
+
+
+def _island_values_present(geometry: dict, solved: dict) -> bool:
+    """Whether every number a comparison reads off a solved island is there.
+
+    A null `current_a` is what `klt power` reports across a zero-ohm edge,
+    whose current the solve cannot determine; every other null means the
+    value was lost.
+    """
+    if not solved["solved"]:
+        return True
+
+    def number(value) -> bool:
+        return isinstance(value, (int, float))
+
+    resistance = {e["id"]: e["resistance_ohm"] for e in geometry["edges"]}
+    return (
+        number(solved["pad_current_a"])
+        and all(map(number, resistance.values()))
+        and all(
+            number(n[field])
+            for n in solved["nodes"]
+            for field in ("droop_mv", "voltage_v")
+        )
+        and all(
+            number(e["current_a"])
+            or (e["current_a"] is None and resistance[e["id"]] == 0)
+            for e in solved["edges"]
+        )
+    )
+
+
+def solved_covers_network(run: dict) -> bool:
+    """Whether every node and edge of the network has exactly one solved
+    sample, every sample names one of them, and each solved island's samples
+    carry their values (see `_island_values_present`).
+
+    `ir_drop_map` holds the voltages and currents apart from the geometry in
+    `networks`, so matching geometry says nothing about which were solved.
+    """
+    try:
+        geometry = _islands(run["networks"])
+        solved = _islands(run["ir_drop_map"]["nets"])
+        return geometry.keys() == solved.keys() and all(
+            sorted(x["id"] for x in island[kind])
+            == sorted(x["id"] for x in solved[key][kind])
+            for key, island in geometry.items()
+            for kind in ("nodes", "edges")
+        ) and all(
+            _island_values_present(island, solved[key])
+            for key, island in geometry.items()
+        )
+    except (KeyError, TypeError):
+        return False
+
+
+def report_deltas(previous: dict | None, report: dict) -> dict | None:
+    """Largest absolute change in every solved field, old report to new.
+
+    Compares the whole solved field rather than the handful of sites the
+    record tables show: every node's droop and voltage, every edge's
+    current and resistance, each net's pad current. A sum or a checksum
+    would also move for any single edit, but this names WHICH quantity
+    moved and by how much, which is what a pin bump has to record. Returns
+    None when the two reports do not describe the same network (see
+    `same_network`), or either one's solved samples do not cover it (see
+    `solved_covers_network`) -- there is no number to report then, and the
+    record says so instead of comparing unlike or partial solves.
+    """
+    if previous is None or not same_network(previous, report):
+        return None
+    if not (solved_covers_network(previous) and solved_covers_network(report)):
+        return None
+    deltas = {
+        "droop_mv": 0.0,
+        "voltage_v": 0.0,
+        "current_a": 0.0,
+        "resistance_ohm": 0.0,
+        "pad_current_a": 0.0,
+    }
+
+    def widest(key: str, old, new) -> bool:
+        """Widen `key`'s delta; False when only one side is null, so the
+        two reports are not comparable on that field at all."""
+        if (old is None) != (new is None):
+            return False
+        if old is not None:
+            deltas[key] = max(deltas[key], abs(old - new))
+        return True
+
+    try:
+        old_geos = _islands(previous["networks"])
+        new_geos = _islands(report["networks"])
+        old_sols = _islands(previous["ir_drop_map"]["nets"])
+        new_sols = _islands(report["ir_drop_map"]["nets"])
+        for key, old_geo in old_geos.items():
+            new_geo = new_geos[key]
+            old_sol, new_sol = old_sols[key], new_sols[key]
+            if not widest("pad_current_a", old_sol["pad_current_a"], new_sol["pad_current_a"]):
+                return None
+            for old, new, fields in (
+                (old_geo["edges"], new_geo["edges"], ("resistance_ohm",)),
+                (old_sol["nodes"], new_sol["nodes"], ("droop_mv", "voltage_v")),
+                (old_sol["edges"], new_sol["edges"], ("current_a",)),
+            ):
+                new_by_id = {entry["id"]: entry for entry in new}
+                for entry in old:
+                    other = new_by_id[entry["id"]]
+                    for field in fields:
+                        if not widest(field, entry.get(field), other.get(field)):
+                            return None
+    except (KeyError, TypeError):
+        return None
+    return deltas
+
+
 # --------------------------------------------------------------------------- #
 # the run
 # --------------------------------------------------------------------------- #
@@ -454,12 +648,15 @@ def check_case(
     manifest: dict,
     layout_sha: str,
     previous: dict | None = None,
+    spec_path: str | None = None,
 ) -> tuple[list[str], dict]:
     """Return (failures, derived); an empty list means the case matched.
 
     `previous` maps already-checked case names to their `derived` blocks, so
     a case whose `expect` declares `scales_case` can be asserted against the
-    case it is a seeded perturbation of.
+    case it is a seeded perturbation of. `spec_path` is the composed spec
+    file `klt power` was handed, whose bytes the report's own
+    `provenance.spec.content_hash` is checked against.
     """
     failures: list[str] = []
     expect = case["expect"]
@@ -472,6 +669,14 @@ def check_case(
     def cmp_num(name: str, actual, expected) -> None:
         if not close(actual, expected):
             failures.append(f"{name}: expected {expected!r}, got {actual!r}")
+
+    # Live and committed reports alike: a partial solved field still reaches
+    # the same verdicts, but cannot be compared with another run's.
+    if not solved_covers_network(report):
+        failures.append(
+            "ir_drop_map does not hold exactly one solved sample for every "
+            "node and edge in `networks`, with its values"
+        )
 
     cmp("exit_code", exit_code)
     cmp("status", report.get("status"))
@@ -570,26 +775,40 @@ def check_case(
                 break
 
     # The report must describe the committed geometry, not some other
-    # stream. `klt power` emits NO provenance block at all -- unlike
-    # `klt erc`, which carries `provenance.input.content_hash` and
-    # `provenance.spec.content_hash` (klayout-tools#1968/#2036). Filed
-    # upstream as klayout-tools#2349; until it lands, `run_power.py` hashes
-    # the inputs itself and stamps `_layout_sha256` into the committed
-    # report. That is this RUNNER's attestation, not the tool's, and it is
-    # weaker for exactly that reason: it proves the committed report has
-    # not been separated from the geometry it was minted against, not that
-    # `klt power` read those bytes.
-    if report.get("provenance") is not None:
+    # stream -- and the bytes it read are now the TOOL's own attestation:
+    # `klt power` carries the shared `provenance` block since
+    # klayout-tools#2349 (in the pinned 0.10.0), the same one `klt erc` has
+    # carried since klayout-tools#1968/#2036. Before that the runner hashed
+    # the inputs itself and stamped `_layout_sha256` into the committed
+    # report, which proved only that the report had not been separated from
+    # the geometry it was minted against, not that `klt power` read those
+    # bytes. That stand-in is retired here rather than left to rot.
+    provenance = report.get("provenance")
+    if not isinstance(provenance, dict):
         failures.append(
-            "this report carries a `provenance` block -- klt power grew one "
-            "(klayout-tools#2349). Assert it directly and drop the "
-            "_layout_sha256 stand-in below."
+            "report carries no `provenance` block (klayout-tools#2349) -- it "
+            "cannot be tied to the bytes it was solved against"
         )
-    stamped = report.get("_layout_sha256")
-    if stamped != layout_sha:
-        failures.append(
-            f"_layout_sha256 {stamped!r} != committed layout {layout_sha!r}"
-        )
+    else:
+        reported = (provenance.get("input") or {}).get("content_hash")
+        if reported != f"sha256:{layout_sha}":
+            failures.append(
+                f"provenance.input.content_hash {reported!r} != committed layout "
+                f"sha256:{layout_sha}"
+            )
+        spec_hash = (provenance.get("spec") or {}).get("content_hash")
+        if not spec_hash:
+            failures.append(
+                "report carries no provenance.spec.content_hash -- it cannot be "
+                "re-verified against the spec it was handed"
+            )
+        elif spec_path is not None:
+            actual = f"sha256:{sha256(spec_path)}"
+            if spec_hash != actual:
+                failures.append(
+                    f"provenance.spec.content_hash {spec_hash!r} != the composed "
+                    f"spec {spec_path} it was handed ({actual})"
+                )
     if report.get("file") != manifest["layout"]:
         failures.append(
             f"report `file` {report.get('file')!r} != {manifest['layout']!r}"
@@ -621,6 +840,7 @@ def verify(manifest: dict, rec_id: str | None) -> int:
     the spec re-composed from the committed base spec + `cases.json`.
     """
     base = load_manifest(os.path.join(HERE, manifest["base_spec"]))
+    pin = load_manifest(TOOLCHAIN)
     previous: dict = {}
 
     def budget_present(failures: list[str]) -> None:
@@ -654,6 +874,21 @@ def verify(manifest: dict, rec_id: str | None) -> int:
                 "report -- an input moved after the report was minted"
             )
         exit_code = report.pop("_klt_exit_code", None)
+        # The report's own `provenance` names the build that produced it.
+        # Hold it to the pin here, in the stdlib-only check CI runs, so a
+        # report minted under any other build is refused on re-read and not
+        # only by `resolve_klt` at mint time.
+        provenance = report.get("provenance") or {}
+        for field, pinned in (
+            ("klt_version", pin["klt_version"]),
+            ("klt_git_commit", pin["klt_git_commit"]),
+            ("klayout_version", pin["klayout_package"]),
+        ):
+            if provenance.get(field) != pinned:
+                case_failures.append(
+                    f"provenance.{field} {provenance.get(field)!r} is not the "
+                    f"build layout/power/toolchain.json pins ({pinned!r})"
+                )
         more, derived = check_case(
             case,
             report,
@@ -662,6 +897,7 @@ def verify(manifest: dict, rec_id: str | None) -> int:
             manifest,
             manifest["layout_sha256"],
             previous,
+            spec_path=spec_path,
         )
         previous[name] = derived
         case_failures.extend(more)
@@ -686,6 +922,331 @@ def verify(manifest: dict, rec_id: str | None) -> int:
 # --------------------------------------------------------------------------- #
 # the record
 # --------------------------------------------------------------------------- #
+
+
+def _moved(old, new, fmt: str = "{:.3f}") -> str:
+    """`new` with `=` when it did not move, else `new (was old)`."""
+    if old is None or new is None:
+        return "n/a"
+    same = close(old, new) if isinstance(new, float) else old == new
+    return fmt.format(new) + (" =" if same else f" (was {fmt.format(old)})")
+
+
+def previous_record_id(rec_id: str) -> str | None:
+    """The latest completed record preceding `rec_id`, or None.
+
+    A slot is reserved before the solve runs, so a report directory alone
+    may belong to an interrupted or still-running mint. The record file is
+    written last.
+    """
+    done = [
+        name
+        for name in os.listdir(REPORTS_DIR)
+        if name < rec_id and os.path.isfile(os.path.join(RECORDS_DIR, f"{name}.md"))
+    ]
+    return max(done, default=None)
+
+
+def recorded_verdicts(record_path: str) -> dict:
+    """`{case: verdict}` as a committed record's Result table states it.
+
+    Read from the record rather than re-graded: today's sites and budget
+    are not necessarily the ones that record was graded against. A record
+    without that table yields `{}`.
+    """
+    header = None
+    out: dict = {}
+    with open(record_path, encoding="utf-8") as fh:
+        for line in fh:
+            if not line.startswith("|"):
+                if out:
+                    break
+                header = None
+                continue
+            cells = [c.strip().strip("`*") for c in line.strip().strip("|").split("|")]
+            if header is None:
+                header = cells
+                continue
+            if all(c and not c.strip("-: ") for c in cells):
+                continue  # the header's `|---|` separator is not a case
+            row = dict(zip(header, cells))
+            try:
+                out[row["Case"]] = {
+                    "worst_combined_mv": row["Worst combined"].removesuffix(" mV"),
+                    "budget_status": row["Budget"].lower(),
+                    "em_status": row["EM"],
+                    "worst_site": row["Worst site"],
+                }
+            except KeyError:
+                continue
+    return out
+
+
+def _em_edge(edge: dict | None) -> str:
+    return f"{edge['net']}/{edge['edge_id']}" if edge else "none"
+
+
+def _em_edge_moved(old: dict | None, new: dict | None) -> bool:
+    """Whether two EM edge entries name a different edge or different numbers."""
+    if old is None or new is None:
+        return old is not new
+    if any(old.get(k) != new.get(k) for k in ("net", "island_id", "edge_id", "status")):
+        return True
+    return any(
+        not close(old[k], new[k]) for k in ("current_a", "current_limit_a", "margin_a")
+    )
+
+
+def em_changes(old: dict, new: dict) -> list[str]:
+    """What moved between two reports' `em_verdict`s, beyond its status.
+
+    A case that grades `fail` on both sides can still have gained or lost
+    failing edges, or moved its worst one, with every solved field unchanged
+    (a current limit is an input, not a solved value). Empty means the two
+    verdicts agree. Edges are named by id, so worst and failing edges are
+    compared only when `same_network` holds; otherwise only the counts and
+    statuses are.
+    """
+    before, after = old.get("em_verdict"), new.get("em_verdict")
+    if before is None or after is None:
+        return [] if before is after else ["`em_verdict` on one side only"]
+    out = [
+        f"{label} {before[key]} -> {after[key]}"
+        for key, label in (
+            ("fail_count", "failing edges"),
+            ("checked_edge_count", "checked edges"),
+            ("unchecked_edge_count", "unchecked edges"),
+        )
+        if before[key] != after[key]
+    ]
+    nets_before = {n["net"]: n for n in before["nets"]}
+    nets_after = {n["net"]: n for n in after["nets"]}
+    matched = same_network(old, new)
+    scopes = [("worst edge", before, after)]
+    for net in sorted(set(nets_before) | set(nets_after)):
+        was, now = nets_before.get(net, {}), nets_after.get(net, {})
+        if was.get("status") != now.get("status"):
+            out.append(f"{net} status {was.get('status')} -> {now.get('status')}")
+        scopes.append((f"{net} worst edge", was, now))
+    for label, was, now in scopes if matched else []:
+        a, b = was.get("worst_case"), now.get("worst_case")
+        if _em_edge_moved(a, b):
+            same = _em_edge(a) == _em_edge(b)
+            out.append(
+                f"{label} {_em_edge(a)} values changed"
+                if same
+                else f"{label} {_em_edge(a)} -> {_em_edge(b)}"
+            )
+
+    if not matched:
+        return out
+
+    def failing(nets: dict) -> dict:
+        return {
+            (e["net"], e["island_id"], e["edge_id"]): e
+            for n in nets.values()
+            for e in n.get("failing_edges", [])
+        }
+
+    was, now = failing(nets_before), failing(nets_after)
+    for label, keys in (
+        ("newly failing", now.keys() - was.keys()),
+        ("no longer failing", was.keys() - now.keys()),
+        ("still failing with changed values", {
+            k for k in was.keys() & now.keys() if _em_edge_moved(was[k], now[k])
+        }),
+    ):
+        if keys:
+            names = [_em_edge(was.get(k) or now[k]) for k in sorted(keys)]
+            more = f" and {len(names) - 5} more" if len(names) > 5 else ""
+            out.append(f"{len(names)} {label}: {', '.join(names[:5])}{more}")
+    return out
+
+
+def change_against_previous(rec_id: str, manifest: dict, results: list[dict]) -> list[str]:
+    """The record's comparison against the record before it.
+
+    A pin bump is reviewable only if what moved is written where the
+    numbers live, so the previous slot's reports are re-read and each case
+    is compared on three levels: the verdict a reader acts on (budget, EM,
+    worst site), the headline numbers, through `em_changes` the failing and
+    worst EM edges behind an unchanged status, and through `report_deltas`
+    every solved node and edge on both nets. Cases are the union of the two
+    runs', and node or edge values are matched only where `same_network`
+    holds. Mechanical for the same reason
+    the tables above are: a hand-copied "unchanged" is a claim, a recomputed
+    one is evidence.
+    """
+    prev_id = previous_record_id(rec_id)
+    lines = ["", "## Change against the previous record", ""]
+    if prev_id is None:
+        lines += [
+            "No earlier record exists under `layout/power/records/`; this is "
+            "the first.",
+            "",
+        ]
+        return lines
+
+    prev_dir = os.path.join(REPORTS_DIR, prev_id)
+    prev_chain = load_manifest(os.path.join(prev_dir, "toolchain.json"))
+    recorded = recorded_verdicts(os.path.join(RECORDS_DIR, f"{prev_id}.md"))
+    lines += [
+        f"Previous record `{prev_id}` (klt `{prev_chain.get('klt_version')}`, "
+        f"KLayout `{prev_chain.get('klayout_package')}`), compared with this "
+        "run case by case. The verdict columns compare with what that record "
+        "itself reported; `=` means "
+        "the value did not move (for EM that covers the status and, re-read "
+        "from its committed reports, the failing and worst edges); the last "
+        "three columns, from the same reports, are the largest "
+        "absolute change over EVERY solved node and edge on both nets "
+        "(`report_deltas`), not only the sites tabulated above. Ids are "
+        "matched only where every node keeps its layer and position and "
+        "every edge its kind, layer and endpoints; otherwise those columns "
+        "read n/a and no edge is compared. They also read n/a where either "
+        "report lacks a solved sample or its value for any node or edge.",
+        "",
+        "| Case | Worst combined, mV | Budget | EM | Worst site | "
+        "max abs Δ droop, mV | max abs Δ current, A | max abs Δ R, Ω |",
+        "|---|---|---|---|---|---:|---:|---:|",
+    ]
+    widest: dict = {}
+    moved_verdicts: list[str] = []
+    unavailable: list[str] = []
+    uncompared: list[str] = []
+    unmatched: list[str] = []
+    matched_count = 0
+    for result in results:
+        name = result["name"]
+        path = os.path.join(prev_dir, f"{name}.power.json")
+        if not os.path.exists(path):
+            unavailable.append(f"`{name}`")
+            uncompared.append(f"`{name}`")
+            lines.append(f"| `{name}` | absent from `{prev_id}` | | | | | | |")
+            continue
+        old = load_manifest(path)
+        old.pop("_klt_exit_code", None)
+        new = result["derived"]
+        if not same_network(old, result["report"]):
+            unmatched.append(f"`{name}`")
+        deltas = report_deltas(old, result["report"])
+        if deltas is None:
+            cells = ["n/a"] * 3
+            uncompared.append(f"`{name}`")
+        else:
+            cells = [f"{deltas[k]:.3g}" for k in ("droop_mv", "current_a", "resistance_ohm")]
+            for key, value in deltas.items():
+                widest[key] = max(widest.get(key, 0.0), value)
+        em_moved = em_changes(old, result["report"])
+        if em_moved:
+            moved_verdicts.append(f"`{name}` EM detail: {'; '.join(em_moved)}")
+        before = recorded.get(name)
+        if before is None:
+            unavailable.append(f"`{name}`")
+            lines.append(
+                f"| `{name}` | n/a | n/a | n/a | n/a | " + " | ".join(cells) + " |"
+            )
+            continue
+        matched_count += 1
+        verdict = (
+            f"budget {before['budget_status']} / em {before['em_status']} / "
+            f"worst {before['worst_site']}"
+        )
+        now = (
+            f"budget {new['budget_status']} / em {new['em']['status']} / "
+            f"worst {new['worst_site']}"
+        )
+        if verdict != now:
+            moved_verdicts.append(f"`{name}`: {verdict} -> {now}")
+        em_cell = _moved(before["em_status"], new["em"]["status"], "{}")
+        notes = ["detail moved"] if em_moved else []
+        if f"`{name}`" in unmatched:
+            notes.append("edges n/a")
+        if notes:
+            em_cell = em_cell.removesuffix(" =") + f" ({'; '.join(notes)})"
+        lines.append(
+            "| `{name}` | {mv} | {budget} | {em} | {site} | {d} |".format(
+                name=name,
+                mv=_moved(
+                    before["worst_combined_mv"],
+                    f"{new['worst_combined_mv']:.3f}",
+                    "{}",
+                ),
+                budget=_moved(before["budget_status"], new["budget_status"], "{}"),
+                em=em_cell,
+                site=_moved(before["worst_site"], new["worst_site"], "{}"),
+                d=" | ".join(cells),
+            )
+        )
+    current = {result["name"] for result in results}
+    previous_cases = set(recorded) | {
+        f.removesuffix(".power.json")
+        for f in os.listdir(prev_dir)
+        if f.endswith(".power.json")
+    }
+    removed = sorted(previous_cases - current)
+    for name in removed:
+        before = recorded.get(name)
+        was = (
+            [
+                f"{before['worst_combined_mv']} mV",
+                before["budget_status"],
+                before["em_status"],
+                before["worst_site"],
+            ]
+            if before
+            else ["n/a"] * 4
+        )
+        cells = [f"{v} -> removed" for v in was] + ["n/a"] * 3
+        lines.append(f"| `{name}` | " + " | ".join(cells) + " |")
+    total = len(results) + len(removed)
+    if widest:
+        scope = (
+            f"the {len(results) - len(uncompared)} of {total} cases compared"
+            if uncompared or removed
+            else "every case"
+        )
+        lines += [
+            "",
+            f"Largest absolute change in any solved field, over {scope}: "
+            f"droop {widest.get('droop_mv', 0.0):.3g} mV, node voltage "
+            f"{widest.get('voltage_v', 0.0):.3g} V, pad current "
+            f"{widest.get('pad_current_a', 0.0):.3g} A, edge current "
+            f"{widest.get('current_a', 0.0):.3g} A, edge resistance "
+            f"{widest.get('resistance_ohm', 0.0):.3g} Ω.",
+        ]
+    if uncompared:
+        lines += [
+            "",
+            f"Not compared: {', '.join(uncompared)} (absent from `{prev_id}`, "
+            "or the solved fields do not line up).",
+        ]
+    if removed:
+        lines += [
+            "",
+            f"Removed cases (in `{prev_id}`, not in this run): "
+            f"{', '.join(f'`{n}`' for n in removed)}.",
+        ]
+    if unmatched:
+        lines += [
+            "",
+            "Node and edge ids do not correspond, so no per-node or per-edge "
+            f"value or EM edge was compared for: {', '.join(unmatched)}.",
+        ]
+    lines.append("")
+    if moved_verdicts:
+        lines += ["Verdicts that moved:"] + [f"- {v}" for v in moved_verdicts]
+    elif not (unavailable or removed or unmatched):
+        lines.append("No budget, EM or worst-site verdict moved in any case.")
+    elif matched_count:
+        lines.append(
+            f"Among the {matched_count} cases matched by name, no budget, EM "
+            "status or worst-site verdict moved"
+            + (" (EM edges as noted above)." if unmatched else ".")
+        )
+    if unavailable:
+        lines.append(f"Verdict comparison unavailable for: {', '.join(unavailable)}.")
+    lines.append("")
+    return lines
 
 
 def write_record(
@@ -846,6 +1407,8 @@ def write_record(
             )
         )
 
+    lines += change_against_previous(rec_id, manifest, results)
+
     first = results[0]["derived"]
     lines += [
         "",
@@ -915,19 +1478,21 @@ def write_record(
         "",
         "The JSON report is the stable contract; the `.txt` capture beside "
         "it is a courtesy view, not the source of truth. Each committed "
-        "JSON carries two added keys that are **this runner's** record, not "
+        "JSON carries one added key that is **this runner's** record, not "
         "part of `klt power`'s own envelope: `_klt_exit_code` (the process "
-        "exit status, which `--verify` strips before asserting) and "
-        "`_layout_sha256`. The second exists because `klt power` emits no "
-        "`provenance` block at all — unlike `klt erc`, whose "
-        "`provenance.input.content_hash` is the tool's own attestation of "
-        "the bytes it read (klayout-tools#1968/#2036). Filed upstream as "
-        "klayout-tools#2349; until it lands, this digest proves only that "
-        "the committed report has not been separated from the geometry it "
-        "was minted against. The composed spec committed beside each report "
-        "is the exact file `klt power` was handed, and `--verify` "
-        "re-composes it from `adc_block.power-spec.json` + `cases.json` and "
-        "compares it byte for byte.",
+        "exit status, which `--verify` strips before asserting). The bytes "
+        "each report was solved against are the TOOL's own attestation: "
+        "`provenance.input.content_hash` is the sha256 of the layout it read "
+        "and `provenance.spec.content_hash` the sha256 of the composed spec "
+        "it was handed (klayout-tools#2349). `--check` and `--verify` assert "
+        "both against the files on disk, and `--verify` holds the build "
+        "identity in the same block against `toolchain.json`. Before the "
+        "0.10.0 pin the runner stamped its own `_layout_sha256` instead, "
+        "which proved only that a report had not been separated from the "
+        "geometry it was minted against. The composed spec committed beside "
+        "each report is the exact file `klt power` was handed, and "
+        "`--verify` re-composes it from `adc_block.power-spec.json` + "
+        "`cases.json` and compares it byte for byte.",
         "",
         timestamp_line(),
         author_line(issue),
@@ -989,12 +1554,18 @@ def main() -> int:
                     fh.write("\n")
 
                 report, text, exit_code = run_case(klt, layout_rel, spec_path)
-                # klt power emits no provenance block (klayout-tools#2349);
-                # stamp the geometry digest on so the committed report can
-                # be tied to the bytes it was solved against.
-                report["_layout_sha256"] = layout_sha
+                # Nothing is stamped: the report's own `provenance` block
+                # (klayout-tools#2349) ties it to the layout bytes and to
+                # this very spec file, and `check_case` asserts both.
                 failures, derived = check_case(
-                    case, report, exit_code, spec, manifest, layout_sha, previous
+                    case,
+                    report,
+                    exit_code,
+                    spec,
+                    manifest,
+                    layout_sha,
+                    previous,
+                    spec_path=spec_path,
                 )
                 previous[case["name"]] = derived
                 if failures:

@@ -18,15 +18,15 @@
     "                    i.e. what `klt signoff` itself checks. `null` is",
     "                    allowed only with a `manifest_pin_note` saying why.",
     "    report_citation_note",
-    "                    required ONLY for a citation whose report row renders",
-    "                    no `citation` object (item 11's compound row while it",
-    "                    grades `unmet` -- until #428 also item 7's errored run;",
-    "                    `_grade_power_delivery` only ever builds a `citation`",
-    "                    on the `met` path). `--check` asserts every other",
-    "                    citation's file and pin against the grader's own",
-    "                    record of what it read, so a re-pointed citation",
-    "                    cannot pass without `--regen`; a row the comparison",
-    "                    cannot reach must say so here rather than be skipped",
+    "                    required ONLY for a citation whose report row names",
+    "                    no single file it read: no `citation` and no",
+    "                    `detail.cited_evidence` (where a failed row records",
+    "                    it), or a failed multi-part row, which names one part",
+    "                    only. `--check` asserts every other citation's file and",
+    "                    pin against the grader's own record of what it read, so",
+    "                    a re-pointed citation cannot pass without `--regen`; a",
+    "                    row the comparison cannot reach must say so here rather",
+    "                    than be skipped",
     "                    in silence.",
     "    envelope_asserts  fields inside the cited envelope that must still read",
     "                    exactly as they did when the report was minted --",
@@ -60,22 +60,12 @@
     "                    signoff.json (the artifact of record) and",
     "                    `text_sha256` for signoff.txt (what a reviewer reads",
     "                    as a diff). Both are `--regen` output; neither is",
-    "                    hand-edited."
+    "                    hand-edited. `manifest_sha256` is the digest of",
+    "                    the manifest as graded; `--check` fails if the",
+    "                    committed manifest no longer has it."
   ],
   "citations": {
     "3.analog": {
-      "report_citation_note": [
-        "THE ROW GRADES `unmet` SINCE ISSUE #652, and `klt signoff` renders NO",
-        "`citation` object for an `unmet` DRC row -- the grader records what it",
-        "read only on the `met` path -- so `--check`'s row-vs-manifest comparison",
-        "cannot reach this citation. What still covers it: `envelope_asserts`",
-        "below reads the cited report's own `status`, `rule_counts` and",
-        "`violation_count` straight from the committed file, `artifacts` pins the",
-        "GDS it was run on, and `expected_rows` pins `T1#3.analog` at",
-        "`unmet`/`check_failed` -- so the report cannot stop saying what it said,",
-        "the GDS cannot move, and the row cannot flip back to `met`, without CI",
-        "failing."
-      ],
       "file": "layout/drc/reports/20261224-034009-8379d190/adc_block.drc.json",
       "manifest_pins": "sha256:ce0a4a8d9cc71a601097ca1d9adc9c1bd5f187c94176156ad71c2193e8fe3388",
       "manifest_pin_note": null,
@@ -1122,14 +1112,14 @@
     },
     "10.analog": {
       "file": "signoff/repo-hygiene.envelope.json",
-      "manifest_pins": "sha256:f9f9c49e450d934c94b9ae8a6e3b9abbffb3d4fd2e3a8a864513b6d9675b9b0d",
+      "manifest_pins": "sha256:68e92c6767a41cc04a30a43bcb360f3a744dcdd91325aa246a5873e4a50d384d",
       "manifest_pin_note": null,
       "note": [
         "T1 item 10 (Repo hygiene), ANALOG partition. Issue #561.",
         "",
         "Both partitions cite the one shared hygiene envelope (the repo is one repo); like 8.analog/8.digital they are two keys because the manifest keys every citation per partition.",
         "REPO-SIDE DRIFT COVERAGE: --check re-hashes the inventory and the hygiene files that do not carry the current-record pointer. The inventory's command checks (harness unit tests, compileall, markdown links, characterization citations) are commands the CI workflow also runs on every pull request, so their outcome is gated there. run_signoff.py --check and every check that reads the committed verdict are deliberately NOT among them (circular).",
-        "README.md and signoff/README.md are NOT hash-pinned in `artifacts`: README.md (inventoried; the envelope records its hash at mint) and signoff/README.md carry the `signoff:current-record` pointer that every `--regen` re-points AFTER the record id exists, so pinning them would make each regen invalidate its own item-10 citation. They are covered by CI's README status-table, current-record pointer and link checks. Re-run `klt signoff --attest 10 ... -o` after a README edit to refresh the envelope's recorded hash; no pin moves."
+        "README.md and signoff/README.md are NOT hash-pinned in `artifacts`: they carry the `signoff:current-record` pointer that every `--regen` re-points AFTER the record id exists, so pinning them would make each regen invalidate its own item-10 citation. They are covered by CI's README status-table, current-record pointer and link checks. Since issue #652 the inventory lists README.md presence-only (klayout-tools#5615), so the envelope records no hash for it either: the 0.10.0 grader re-hashes every hash an attestation records (klayout-tools#4197), and a README.md hash would read `stale_evidence` after every regen. `klt signoff --attest 10 ... -o` still needs re-running whenever any OTHER inventoried file moves."
       ],
       "envelope_asserts": {
         "kind": "generic",
@@ -1139,26 +1129,26 @@
         "attestation.producer": "klt signoff --attest",
         "attestation.check_count": 9,
         "attestation.passed_count": 9,
-        "provenance.input.content_hash": "sha256:f9f9c49e450d934c94b9ae8a6e3b9abbffb3d4fd2e3a8a864513b6d9675b9b0d"
+        "provenance.input.content_hash": "sha256:68e92c6767a41cc04a30a43bcb360f3a744dcdd91325aa246a5873e4a50d384d"
       },
       "artifacts": {
         "LICENSE": "sha256:15d2f103b1977f0f7406dbb20944453b53acb5f40966bf4aa5262a972f90d25b",
         ".github/workflows/ci.yml": "sha256:cd7fd8f0c8ea2268c089b50a0b2ca7716efd78eaf8f3c8e86f1cf2060ff09075",
         "sim/README.md": "sha256:088cda189908aa45b74617fff6e63a1b8fde565dd8d254c229f7049de30b3bdd",
-        "docs/environment-setup.md": "sha256:3ad29a7a527cf6b2f6898d7834f2fd5b9c577f30658a0862b6c04899a240fbb5",
-        "signoff/repo-hygiene-inventory.json": "sha256:f9f9c49e450d934c94b9ae8a6e3b9abbffb3d4fd2e3a8a864513b6d9675b9b0d"
+        "docs/environment-setup.md": "sha256:254d4aa49a72e1938ed3258ee5857d8817aacfe7383606b1b38e231f6ed6eafa",
+        "signoff/repo-hygiene-inventory.json": "sha256:68e92c6767a41cc04a30a43bcb360f3a744dcdd91325aa246a5873e4a50d384d"
       }
     },
     "10.digital": {
       "file": "signoff/repo-hygiene.envelope.json",
-      "manifest_pins": "sha256:f9f9c49e450d934c94b9ae8a6e3b9abbffb3d4fd2e3a8a864513b6d9675b9b0d",
+      "manifest_pins": "sha256:68e92c6767a41cc04a30a43bcb360f3a744dcdd91325aa246a5873e4a50d384d",
       "manifest_pin_note": null,
       "note": [
         "T1 item 10 (Repo hygiene), DIGITAL partition. Issue #561.",
         "",
         "Both partitions cite the one shared hygiene envelope (the repo is one repo); like 8.analog/8.digital they are two keys because the manifest keys every citation per partition.",
         "REPO-SIDE DRIFT COVERAGE: --check re-hashes the inventory and the hygiene files that do not carry the current-record pointer. The inventory's command checks (harness unit tests, compileall, markdown links, characterization citations) are commands the CI workflow also runs on every pull request, so their outcome is gated there. run_signoff.py --check and every check that reads the committed verdict are deliberately NOT among them (circular).",
-        "README.md and signoff/README.md are NOT hash-pinned in `artifacts`: README.md (inventoried; the envelope records its hash at mint) and signoff/README.md carry the `signoff:current-record` pointer that every `--regen` re-points AFTER the record id exists, so pinning them would make each regen invalidate its own item-10 citation. They are covered by CI's README status-table, current-record pointer and link checks. Re-run `klt signoff --attest 10 ... -o` after a README edit to refresh the envelope's recorded hash; no pin moves."
+        "README.md and signoff/README.md are NOT hash-pinned in `artifacts`: they carry the `signoff:current-record` pointer that every `--regen` re-points AFTER the record id exists, so pinning them would make each regen invalidate its own item-10 citation. They are covered by CI's README status-table, current-record pointer and link checks. Since issue #652 the inventory lists README.md presence-only (klayout-tools#5615), so the envelope records no hash for it either: the 0.10.0 grader re-hashes every hash an attestation records (klayout-tools#4197), and a README.md hash would read `stale_evidence` after every regen. `klt signoff --attest 10 ... -o` still needs re-running whenever any OTHER inventoried file moves."
       ],
       "envelope_asserts": {
         "kind": "generic",
@@ -1168,19 +1158,19 @@
         "attestation.producer": "klt signoff --attest",
         "attestation.check_count": 9,
         "attestation.passed_count": 9,
-        "provenance.input.content_hash": "sha256:f9f9c49e450d934c94b9ae8a6e3b9abbffb3d4fd2e3a8a864513b6d9675b9b0d"
+        "provenance.input.content_hash": "sha256:68e92c6767a41cc04a30a43bcb360f3a744dcdd91325aa246a5873e4a50d384d"
       },
       "artifacts": {
         "LICENSE": "sha256:15d2f103b1977f0f7406dbb20944453b53acb5f40966bf4aa5262a972f90d25b",
         ".github/workflows/ci.yml": "sha256:cd7fd8f0c8ea2268c089b50a0b2ca7716efd78eaf8f3c8e86f1cf2060ff09075",
         "sim/README.md": "sha256:088cda189908aa45b74617fff6e63a1b8fde565dd8d254c229f7049de30b3bdd",
-        "docs/environment-setup.md": "sha256:3ad29a7a527cf6b2f6898d7834f2fd5b9c577f30658a0862b6c04899a240fbb5",
-        "signoff/repo-hygiene-inventory.json": "sha256:f9f9c49e450d934c94b9ae8a6e3b9abbffb3d4fd2e3a8a864513b6d9675b9b0d"
+        "docs/environment-setup.md": "sha256:254d4aa49a72e1938ed3258ee5857d8817aacfe7383606b1b38e231f6ed6eafa",
+        "signoff/repo-hygiene-inventory.json": "sha256:68e92c6767a41cc04a30a43bcb360f3a744dcdd91325aa246a5873e4a50d384d"
       }
     },
     "1.analog": {
       "file": "signoff/design-source/design-source.analog.json",
-      "manifest_pins": "sha256:9244f71b30da1543c98686ed1daf617d3bf1cd9ac3d05fb60a047e567eb5c593",
+      "manifest_pins": "sha256:b12703c7b4e68dcf9ba25d715ca3cbec6253b9e67d997c6425b9ec06c5ba852f",
       "manifest_pin_note": null,
       "note": [
         "T1 item 1 (Design sources), ANALOG partition (issue #560). Produced by",
@@ -1197,7 +1187,7 @@
         "attestation.producer": "klt signoff --attest",
         "attestation.check_count": 9,
         "attestation.passed_count": 9,
-        "provenance.input.content_hash": "sha256:9244f71b30da1543c98686ed1daf617d3bf1cd9ac3d05fb60a047e567eb5c593"
+        "provenance.input.content_hash": "sha256:b12703c7b4e68dcf9ba25d715ca3cbec6253b9e67d997c6425b9ec06c5ba852f"
       },
       "artifacts": {
         "design/adc-top/adc_top.spice": "sha256:3715b712694b03f444fbb4e9ea786dc324b00ff27ed02587e376d65594677364",
@@ -1212,7 +1202,7 @@
     },
     "1.digital": {
       "file": "signoff/design-source/design-source.digital.json",
-      "manifest_pins": "sha256:f760e57c45eac02ecca11cf80f81c778c63438214eb72c7f22eccbd709ec9da9",
+      "manifest_pins": "sha256:e52c7837ea950b7707be7f204c4663df031cc2b32b147347dbf72eeeb4c85152",
       "manifest_pin_note": null,
       "note": [
         "T1 item 1 (Design sources), DIGITAL partition (issue #560). Same shape as",
@@ -1228,7 +1218,7 @@
         "attestation.producer": "klt signoff --attest",
         "attestation.check_count": 9,
         "attestation.passed_count": 9,
-        "provenance.input.content_hash": "sha256:f760e57c45eac02ecca11cf80f81c778c63438214eb72c7f22eccbd709ec9da9"
+        "provenance.input.content_hash": "sha256:e52c7837ea950b7707be7f204c4663df031cc2b32b147347dbf72eeeb4c85152"
       },
       "artifacts": {
         "design/sar-logic/flow/sar_ctrl/netlist/sar_ctrl.mcu7t5v0.synth.v": "sha256:69d5e68d54947621d734c75a17e23d20905a869fee5c41d0967a34776bacad2a",
@@ -1386,15 +1376,16 @@
     }
   },
   "report": {
-    "record_id": "20261224-131719-2089d8e6",
-    "json": "signoff/reports/20261224-131719-2089d8e6/signoff.json",
-    "text": "signoff/reports/20261224-131719-2089d8e6/signoff.txt",
-    "sha256": "sha256:374dbe32c87d6ea7aab0ceabce4bd05591385edcf40b807d52c218d55837d662",
-    "text_sha256": "sha256:244b926bbf3c001c90be9949466eee6506da6b6f6a7643f573e25135719cd5f3",
+    "record_id": "20261225-142029-003c438a",
+    "json": "signoff/reports/20261225-142029-003c438a/signoff.json",
+    "text": "signoff/reports/20261225-142029-003c438a/signoff.txt",
+    "sha256": "sha256:bbd0249557eaea7f2edcc783f52e3f2b38924908dd6303de014d77d166a5eb99",
+    "text_sha256": "sha256:1b171380e3946b83073266babca7fd93d33f24ef5c18ada66679434f638cab96",
     "tier": null,
     "t1_item_count": 22,
     "t1_met_count": 19,
     "t1_not_applicable_count": 1,
-    "graded_by": "0.7.1.dev1744+g44cc42323184"
+    "graded_by": "0.10.0",
+    "manifest_sha256": "sha256:4969f59b444f8161ddbbffa4d33535ef004b9e88d02aa87ca8986fff461fa94c"
   }
 }

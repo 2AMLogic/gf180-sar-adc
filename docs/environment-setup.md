@@ -423,11 +423,13 @@ recipe. The layout/signoff flows pin their own builds (`klt` is on PyPI):
 |---|---|---|
 | DRC, LVS, parasitic extraction (`layout/`) | `pip install klayout-tools==0.10.0 klayout==0.30.13` | `layout/toolchain.json` (`klt_install`, `klayout_package`) |
 | ERC (`layout/erc/`) | `pip install klayout-tools==0.10.0 klayout==0.30.13` | `layout/erc/toolchain.json` |
-| IR/EM (`layout/power/`) | `pip install klayout-tools==0.6.0 klayout==0.30.10` | `layout/power/toolchain.json` |
-| T1 signoff (`signoff/`) | git commit `44cc42323184` (`0.7.1.dev1744+g44cc42323184`) | `signoff/toolchain.json` |
+| IR/EM (`layout/power/`) | `pip install klayout-tools==0.10.0 klayout==0.30.13` | `layout/power/toolchain.json` |
+| T1 signoff (`signoff/`) | `pip install klayout-tools==0.10.0 klayout==0.30.13` (tag `v0.10.0`, commit `9152898a`) | `signoff/toolchain.json` |
 
-The layout, ERC and power flows pin two different `klt` builds between them
-(layout and ERC share one), so one install cannot serve all of them. The ERC and power runners refuse a `klt`
+Every layout and signoff flow now pins the same published `klt` build
+(`klayout-tools==0.10.0`, KLayout `0.30.13`), so one install serves all of
+them (issue #652). The ERC and power runners, and `signoff/run_signoff.py
+--regen`, refuse a `klt`
 whose `klt version --format json` identity is not their pinned build; the
 DRC, LVS and parasitic-extraction runners probe capabilities only, so under
 another build they run and their committed expectations fail instead.

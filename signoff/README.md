@@ -7,7 +7,7 @@ signoff --manifest`, with the grader's own output committed under
 [`reports/`](reports/) and re-derived by CI on every pull request.
 
 Current verdict — record <!-- signoff:current-record -->
-[`20261224-131719-2089d8e6`](records/20261224-131719-2089d8e6.md):
+[`20261225-142029-003c438a`](records/20261225-142029-003c438a.md):
 
 ```
 block: gf180-sar-adc  kind: mixed-signal
@@ -144,8 +144,15 @@ T1: 19/22 items met, 1 not applicable
     `LICENSE`, the CI workflow, `sim/README.md` and
     `docs/environment-setup.md` exist, and four hermetic commands the CI
     workflow also runs exit 0 (harness unit tests, compileall, markdown
-    links, characterization citations). It does not attest that a CI run
-    is green, and `run_signoff.py --check` is excluded because it
+    links, characterization citations). The repo-root `README.md` is listed
+    **presence-only** (klayout-tools#5615, issue #652): it carries the
+    `signoff:current-record` pointer that `--regen` re-points after the
+    record id exists, and the 0.10.0 grader re-hashes every hash an
+    attestation records (klayout-tools#4197), so a content hash for it
+    would be `stale_evidence` after the very re-grade that cites it. Its
+    links are still checked by the markdown-links command, its pointer by
+    `run_signoff.py --check`. It does not attest that a CI run is
+    green, and `run_signoff.py --check` is excluded because it
     re-derives this very envelope.
 
 [^drcdig]: **`met` as of issue #1305; read the deck's scope before reading the
@@ -355,7 +362,7 @@ footnotes above). Each row's
 reasoning — and every coverage disclosure the checklist requires the
 *claimant* to make, which a `met` verdict does not discharge — is not
 in <!-- signoff:current-record -->
-[`records/20261224-131719-2089d8e6.md`](records/20261224-131719-2089d8e6.md)
+[`records/20261225-142029-003c438a.md`](records/20261225-142029-003c438a.md)
 alone. Each record's own title says what it re-pinned or re-pointed and
 whether it moved a row, and its `**Supersedes:**` line links its predecessor,
 so the chain behind the citation above is read by walking it backwards from
@@ -424,6 +431,14 @@ stays true whichever record the citation above names:
 - [`20261218-232129-9005d927`](records/20261218-232129-9005d927.md) — merge
   re-grade of #652's DRC/LVS re-point with main's item 11 (analog) ERC
   re-point (#1327); verdict unchanged at 19/22, no row moved.
+- [`20261224-001359-4c09d014`](records/20261224-001359-4c09d014.md) — grader
+  pin moved from the 0.7.1 development commit to the published
+  `klayout-tools==0.10.0` (#652, its last increment); verdict unchanged at
+  19/22, no row's status or reason moved. Items 1 and 2 re-minted and item 10
+  re-attested under the release; the item-10 inventory now lists the
+  repo-root `README.md` presence-only. The record carries the grade the
+  *unchanged* manifest read first (15/22, four rows `unmet` on envelope
+  shape) and the `spec_rows` partition-qualification probe (#3773).
 - [`20261224-034802-8379d190`](records/20261224-034802-8379d190.md) —
   items 3/4/11 (analog) re-pointed at the issue #1382 DRC, LVS and ERC
   records on the edge-pin stream; item 9 (analog) re-attested over six
@@ -434,13 +449,22 @@ stays true whichever record the citation above names:
   unchanged at 19/22, no row moved.
 - [`20261224-131719-2089d8e6`](records/20261224-131719-2089d8e6.md) — merge
   re-grade of the two records above; verdict unchanged at 19/22, no row moved.
+- [`20261224-131813-da2a7a0f`](records/20261224-131813-da2a7a0f.md) — merge
+  re-grade of the two records above under the 0.10.0 grader; verdict unchanged
+  at 19/22, no row's status or reason moved.
+- [`20261224-205620-0e6f2062`](records/20261224-205620-0e6f2062.md) — re-grade that records the graded
+  `spec_rows` for `--check` and corrects the previous record's item 3 citation
+  comparison; verdict unchanged at 19/22, no row's status or reason moved.
+- [`20261225-142029-003c438a`](records/20261225-142029-003c438a.md) — merge
+  re-grade that records the graded manifest's digest for `--check`; verdict
+  unchanged at 19/22, no row's status or reason moved.
 
 ## What is here
 
 | File | What it is |
 |---|---|
 | `gf180-sar-adc.manifest.json` | **The block manifest.** `block`, `kind`, and one evidence citation per T1 item that has one. This is the file the fleet roll-up (2AMLogic/2am#956) reads. |
-| `toolchain.json` | The pinned `klt` build that grades it — an exact commit, plus the grading-ruleset id and the checklist-document hash it graded against. |
+| `toolchain.json` | The pinned `klt` build that grades it — an exact release (`klayout-tools==0.10.0`), plus the grading-ruleset id and the checklist-document hash it graded against. |
 | `freshness.json` | Repo-side pins: for every citation, the artifacts whose bytes it depends on, the envelope fields that must not move, and the row verdict it produced. Machine-written by `--regen`. |
 | `run_signoff.py` | `--regen` (mint a report with the pinned `klt`), `--check` (re-derive it with stdlib only — what CI runs, and which also checks the repo-root `README.md`'s current-record pointer), `--selftest` (negative control: tampered-input cases). |
 | `evidence/` | **The one exception to "this directory stores no evidence of its own."** T1 item 8 names no `klt` verb, so no verb's output can satisfy it; the grader ingests it through a hand-written *generic evidence envelope*, and item 8 is the only item that accepts one. Two live here, one per partition, both wrapping `sim/characterization-summary.md`. Since #562 the directory also holds the two documents behind 6.digital's `not_applicable` — [`evidence/README.md`](evidence/README.md). |
@@ -450,9 +474,12 @@ stays true whichever record the citation above names:
 ## Reproducing the verdict
 
 ```bash
-# The grader is pinned to a commit, not a release -- see toolchain.json's
-# _comment for why a released wheel cannot render item 11 at all.
-pip install 'git+https://github.com/2AMLogic/klayout-tools@44cc42323184a2f3a440b89789bf174488a6b1e4'
+# The grader is the published 0.10.0 wheel (issue #652). It carries
+# `klt signoff --attest` (#2844), item 6's `not_applicable` (#2865) and the
+# per-file attestation re-hash (#4197). toolchain.json also pins the
+# grading-ruleset id and the checklist-document hash the committed report
+# was graded under; a released wheel is not interchangeable across those.
+pip install 'klayout-tools==0.10.0' 'klayout==0.30.13'
 
 klt signoff --manifest signoff/gf180-sar-adc.manifest.json --format json   # from the repo root
 python3 signoff/run_signoff.py --check                                     # no klt needed
@@ -488,15 +515,14 @@ citation and updating `freshness.json` to match — the one hand-edit the
 manifest's `_comment` warns against — therefore fails, instead of leaving a
 verdict on file that was graded on a file the manifest no longer cites. On a
 per-partition manifest that check is what stops the *digital* partition's DRC
-envelope from standing as the *analog* partition's evidence. A row it cannot
-reach this way is one the grader renders with `citation: null`. Until #428
-`7.analog` was one, because its errored `klt pex` run left no citation. It now
-renders a citation and is compared like every other row. `11.analog`'s
-grader (`_grade_power_delivery`) only builds a `citation` on the `met` path,
-so an `unmet` compound row renders `citation: null` however many parts were
-cited. Such a gap must be declared in `freshness.json`
-(`report_citation_note`), and `--check` fails any cited item that renders no
-citation and has no such note.
+envelope from standing as the *analog* partition's evidence. A `met` row names
+what was read in `citation`; a failed row renders `citation: null` and names it
+under `detail.cited_evidence`, which `--check` compares the same way
+(`3.analog` today). A row it cannot fully reach is one that names no file in
+either place, or a failed multi-part row, which names only one part (that part
+must still be one the manifest cites). Such a gap must be declared in
+`freshness.json` (`report_citation_note`), and `--check` fails any such cited
+item that has no note.
 
 For **three** citations the repo-side check is strictly *stronger* than the
 grader's — each one a case where `klt signoff` reports
@@ -612,7 +638,11 @@ Any change to what this block claims goes through the same four steps:
    `README.md` is exempt from that comparison and from `freshness.json`'s
    `artifacts` pins alike, because step 4 below re-points its
    current-record citation *after* every regen — its recorded hash is meant
-   to lag.
+   to lag. Since issue #652 the item-10 inventory lists it
+   **presence-only** (klayout-tools#5615), so the envelope no longer records
+   a hash for it and there is nothing to lag: the 0.10.0 grader re-hashes
+   every hash an attestation records (klayout-tools#4197), which would have
+   graded the row `stale_evidence` after every regen.
 
    **Why analog 9 needs the bridge (issue #1181).** Its `cold_start` is
    `python3 -m unittest discover -s sim/tests -t sim/tests`, and six tests in

@@ -101,6 +101,13 @@ class Overlay:
     def path(self, rel):
         return os.path.join(self.root, rel)
 
+    def restamp(self):
+        """Record the tampered manifest as the graded one, so a test sees
+        only the check it is about, not the manifest digest's."""
+        digest = mod.sha256(self.path(mod.MANIFEST_REL))
+        _mutate_json(self.path(mod.FRESHNESS_REL),
+                     lambda f: f["report"].update({"manifest_sha256": digest}))
+
 
 class IterCitationSpecsTests(unittest.TestCase):
     """`_iter_citation_specs`: sorted key order, one leaf per compound part."""
@@ -188,6 +195,7 @@ class CheckShapeTests(unittest.TestCase):
         _mutate_json(self.manifest, lambda m: m["evidence"].__setitem__(
             COMPOUND_KEY, {"file": first["file"], "content_hash": first["content_hash"]}
         ))
+        self.ov.restamp()
         failures = mod.check(self.ov.root, verbose=False)
         self.assertEqual(failures, [
             f"item {COMPOUND_KEY}: manifest cites a single entry, "
@@ -243,6 +251,7 @@ class CheckStep4bTests(unittest.TestCase):
 
         _mutate_json(self.manifest, lambda m: swap(m["evidence"][key]))
         _mutate_json(self.freshness, lambda f: swap(f["citations"][key]["parts"]))
+        self.ov.restamp()
 
     def test_two_mismatched_parts_of_a_three_part_row_are_both_reported(self):
         # 11.digital is (erc, lvs, pnr); swapping parts 0 and 1 leaves part 2

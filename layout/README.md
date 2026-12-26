@@ -80,7 +80,8 @@ layout/
     cases.json                      the ASSUMPTIONS (landing site, resistance
                                     corner, measured current model) + what is
                                     asserted, including three seeded controls
-    toolchain.json                  its own, NEWER STILL klt pin (see below)
+    toolchain.json                  its own klt pin file: the same 0.10.0 build
+                                    as layout/ and erc/ since issue #652
     run_power.py                    composes a spec per case, runs, asserts, records
     reports/<record-id>/            klt power output + the composed spec each
                                     case was run with, verbatim, append-only
@@ -93,7 +94,8 @@ in `erc/toolchain.json`.
 
 **`layout/power/` pins the build used to solve the IR/EM network.** Two defects found
 while standing that flow up ([klayout-tools#2259][ktp2259] and
-[#2260][ktp2260], both fixed in the `v0.6.0` release it pins) would each
+[#2260][ktp2260], both fixed in the `v0.6.0` release it pinned at the time
+and carried by the `v0.10.0` release it pins now, issue #652) would each
 have produced a *confidently wrong* droop number on this block rather than
 an error. `run_power.py` asserts the build — and the pip `klayout` version —
 before it runs anything. See `power/toolchain.json`'s `_comment`.

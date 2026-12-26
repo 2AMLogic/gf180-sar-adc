@@ -117,16 +117,18 @@ it names.
   same 3634 R / 172 C elements on `adc_block`, total R +55.89 Ω and total C
   +24.31 fF (+0.35 %), all of it on the nine nets that were given an edge
   route.
-- ERC and IR/EM, re-run beside them:
+- ERC and IR/EM, re-run beside them (the IR/EM and signoff records listed
+  here are the current ones, re-minted under klt 0.10.0 on the same stream
+  by issue #652 with no solved value and no row moved):
   [`layout/erc/records/20261224-034448-8379d190.md`](../erc/records/20261224-034448-8379d190.md)
   (every expectation unchanged; the new `vdd`/`vss` labels on the pads
   change no finding) and
-  [`layout/power/records/20261224-034552-8379d190.md`](../power/records/20261224-034552-8379d190.md)
+  [`layout/power/records/20261224-131719-da2a7a0f.md`](../power/records/20261224-131719-da2a7a0f.md)
   (every existing droop figure unchanged to the printed digit; two new
   cases land the supply on the south-edge pads and pass DR-0034's 33 mV at
   both resistance corners).
 - T1 re-attested over all of it at 19/22 with no row moved:
-  [`signoff/records/20261224-034802-8379d190.md`](../../signoff/records/20261224-034802-8379d190.md).
+  [`signoff/records/20261224-205620-0e6f2062.md`](../../signoff/records/20261224-205620-0e6f2062.md).
 
 **Previous records (issue #652, the klt 0.10.0 pin, 2026-12-18 — no GDS
 changed: `adc_top.gds` `30a230b9…`, `adc_block.gds` `b70635c8…`, the
@@ -427,7 +429,7 @@ resistance corner and 28.763 mV at the pessimistic corner, both at
 `COMPARATOR` and both under DR-0034's 33 mV, on a geometry where that same
 pessimistic corner exceeds the budget at three of the four sub-block
 landings
-([`layout/power/records/20261224-034552-8379d190.md`](../power/records/20261224-034552-8379d190.md)).
+([`layout/power/records/20261224-131719-da2a7a0f.md`](../power/records/20261224-131719-da2a7a0f.md)).
 `vss` is also on the guard ring, whose Metal1 annulus reaches within
 0.51 µm of the west, south and east (below the notch) boundaries, but the
 ring is a substrate tie with one Metal2 strap to the `vss` trunk: use the
@@ -1840,7 +1842,7 @@ north bank are open in 57 µm runs between the banks' risers.
 trunks, and the IR/EM flow lands it there in two cases: worst combined
 droop at any labelled site is 14.468 mV at the nominal resistance corner
 and 28.763 mV at the pessimistic one, both under DR-0034's 33 mV
-([`layout/power/records/20261224-034552-8379d190.md`](../power/records/20261224-034552-8379d190.md)).
+([`layout/power/records/20261224-131719-da2a7a0f.md`](../power/records/20261224-131719-da2a7a0f.md)).
 The `Metal1` rows below are the same two islands and are kept for a parent
 that would rather strap onto a rail.
 
