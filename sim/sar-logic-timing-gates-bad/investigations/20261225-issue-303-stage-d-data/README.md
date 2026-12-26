@@ -111,8 +111,11 @@ are still unused.
 
 ## Launching later
 
+Run steps 1 and 3 from this directory. The image receipt and the run directory
+are separate paths: the launch script refuses a `<run-dir>` that already exists.
+
 1. Re-check the image:
-   `bash prelaunch-recheck.sh <run-dir>/runner-image-recheck.json`. Exit 0 means
+   `bash prelaunch-recheck.sh runner-image-recheck-<UTC>.json`. Exit 0 means
    it is still `ami-001472b34c8e75632` with klt `0.10.0`. Any other exit, stop
    and report: receipts 1 and 2 do not carry over.
 2. Read the fleet: `batch-fleet-provision.sh status --json --profile batch-runner-submit`
@@ -130,14 +133,19 @@ are still unused.
    hold"), so three such holds take 96 of the 224 for as long as they stand.
    The reading takes 15 to 35 s and room that appears is taken within a minute,
    so it shows whether the fleet has room, not the instant to fire.
-3. Launch: `bash launch-stage-d.sh <run-dir>`. It exports `PDK_ROOT` as the
+3. Launch: `bash launch-stage-d.sh run-<UTC>`, a directory not yet there. It exports `PDK_ROOT` as the
    pinned open_pdks tree, requires a `0.10.x` klt client, checks which
    `design.ngspice` the job would carry (below), and runs the §6.2 `--batch-set`
    command with `--max-in-flight 2 --capacity-retries 0`. It refuses to start
-   once a `run-*` directory here has started a launch, or while another launch
-   on the host holds `$HOME/.gf180-sar-adc-303-stage-d.claim`. The claim is
-   created atomically, removed if the script stops before submitting and kept
-   once it submits. It binds one host only.
+   once a `run-*` directory here has started a launch, or once
+   `refs/claims/issue-303-stage-d` exists on `origin`. It creates that ref with
+   a push that fails if the ref exists, so one caller wins across all workers
+   and checkouts. The ref is removed if the script stops before submitting and
+   kept once it submits, so a second worker refuses even if the first is lost
+   before it publishes its run directory. A killed script can leave it behind:
+   establish that no job was submitted before removing it. It also requires
+   `launch-environment.txt` to be written in full (including the revision of
+   the 2am checkout at `~/GitHub/2am`) before it submits.
 
 Step 3's `.volare` include. The netlist body's `.include` of
 `/home/ubuntu/.volare/gf180mcuD/libs.tech/ngspice/design.ngspice` is copied by
