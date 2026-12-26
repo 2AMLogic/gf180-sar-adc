@@ -59,16 +59,21 @@ It changes no layout and no generated artifact.
 **Recommend design A (proposed): the CDAC unit becomes one 5.0 × 5.0 µm
 FuseTop plate — `C_u = 54.516 fF` nominal (60.0219 fF at the measured
 `mim_ss_125c_3.30v` corner), `σ_u = 0.400 %`, side total `C_side` 27.912 pF
-nominal / 30.731 pF at the corner — with study values for the two drive
-rows: Input, `≤ 225 Ω` at `C_pin = 100 pF` (published: `≤ 250 Ω`); V_CM,
-decoupling `≥ 68 nF` (published: `≥ 40 nF`) and source impedance `≤ 130 Ω`
-(published: `≤ 220 Ω`).** The corner-derived limits before parasitics are
-229.6 Ω, 62.94 nF and 133.4 Ω; the study values round against the user to
-leave a parasitic allowance. They are **not to be published until resized
-evidence supports them**: a transient on the resized extraction with the
-225 Ω / 100 pF source, a 1 MS/s transient of the 68 nF / 130 Ω `V_cm`
-network including its resonance, and, for the 65 Ω stretch figure, a
-separate 2 MS/s run. The recommendation is conditional. Acquisition with the
+nominal / 30.731 pF at the corner. Both published drive rows that scale with
+it must tighten, and this record proposes no replacement figure for either.**
+The 30.731 pF is the intrinsic MiM capacitance, not the load. On a connected
+extraction of A's `ADC_TOP` the track-mode pin load is **34.54 pF
+single-ended and 35.17 pF per positive input differential** at the corner
+(Track-mode pin load, under Estimates). Input at `C_pin = 100 pF` must
+therefore be below ≈ 222 Ω (published: `≤ 250 Ω`); an earlier `≤ 225 Ω` study
+value is **withdrawn**. V_CM's intrinsic-only limits are `≥ 62.94 nF` and
+`≤ 133.4 Ω` (published: `≥ 40 nF`, `≤ 220 Ω`); adding the extracted
+bottom-plate capacitance to substrate moves them to an estimated ≈ 67 nF and
+≈ 125 Ω, so the earlier `≥ 68 nF` / `≤ 130 Ω` study values are withdrawn too.
+Publishable figures wait for **resized evidence**: full-block PVT pin load, a
+transient on the resized extraction with the chosen source network, a 1 MS/s
+transient of the chosen `V_cm` network including its resonance, and, for the
+2 MS/s stretch figure, a separate 2 MS/s run. The recommendation is conditional. Acquisition with the
 on-chip switches and the charge left by the previous conversion misses ½ LSB
 at the sampling edge (B misses too, by much less), and the bit trial settles
 with only 0.23 ns of corner margin when the other bottom plates are ideal
@@ -90,9 +95,9 @@ documented fallback on the condition stated under Alternatives considered.
 
 This is a proposed spec change, flagged for **EE review** (the three drive
 figures and the dynamic-row consequence under Consequences) and **market
-review** (the user's `V_cm` network would have to supply 70 % more decoupling and a
-41 % lower source impedance; the input source-impedance ceiling at 100 pF
-drops 10 %).
+review** (on the estimates above, the user's `V_cm` network would have to
+supply about 70 % more decoupling and a 40 % or more lower source impedance;
+the input source-impedance ceiling at 100 pF drops by more than 10 %).
 The drive figures that move are published ones (DR-0013 and DR-0026 are
 themselves `proposed`); they tighten the requirement on the user, not the
 block's own target. The block's measured FAILs on area, ENOB and SFDR would
@@ -128,30 +133,65 @@ The drive limits use the largest unit capacitance this repository has
 measured: 60.0219 fF for a 5 µm plate at `mim_ss_125c_3.30v`
 (`sim/device-cdac-cap/records/20261126-223814-c0e9a48.md`), 1.1010 × the `tt_27c` value. The
 same ratio is applied to the 4 µm and series-pair units. Two different
-totals follow. The **pin load** is the 511 switched units; the terminator
+intrinsic totals follow. The **intrinsic array load** is the 511 switched units; the terminator
 `Xterm` stays between the top plate and `V_cm`
 (`design/adc-top/adc_top.spice`) and draws no input charge in track mode.
 The **side total** is 512 units and is what `V_cm` releases.
 
 | nominal / corner, per side | as built | A | B |
 |---|---|---|---|
-| pin load, 511 units (pF) | 18.219 / 20.059 | 27.858 / 30.671 | 13.929 / 15.336 |
+| intrinsic array load, 511 units (pF) | 18.219 / 20.059 | 27.858 / 30.671 | 13.929 / 15.336 |
 | side total, 512 units (pF) | 18.254 / 20.097 | 27.912 / 30.731 | 13.956 / 15.366 |
 
 ### Input drive — DR-0013's 30 ns budget, at the corner
 
-| `τ_in = R_source·(C_pin + pin load)` | as built | A | B |
+| `τ_in = R_source·(C_pin + intrinsic load)`, **no parasitics** | as built | A | B |
 |---|---|---|---|
 | at `C_pin = 100 pF`, `R = 250 Ω` (row: ≤ 250 Ω) | 30.01 ns, **fails marginally** | **32.67 ns, fail** | 28.83 ns, pass |
 | largest `R` at 100 pF | 249.9 Ω | **229.6 Ω** (225 Ω gives 29.40 ns) | 260.1 Ω |
 | at `C_pin = 1 nF`, `R = 25 Ω` (row: ≤ 25 Ω) | 25.50 ns, pass | 25.77 ns, pass | 25.38 ns, pass |
 | largest `R` at 1 nF | 29.41 Ω | 29.10 Ω | 29.55 Ω |
 
-Pin parasitics are not in these totals. The external input net's extracted
-parasitic (104.6 fF on `pinp`/`pinn`, `layout/adc-top/parasitics/README.md`)
-and the input-leg T-gates' overlap and junction capacitance (itemized in
-no record) are estimated together at ≈ 0.1–0.2 pF; A's 225 Ω leaves
-≈ 0.5 ns for them.
+**The table above omits every parasitic, so its limits are upper bounds, not
+allowances.** The track-mode probe below supersedes it for A and as built.
+
+#### Track-mode pin load on the connected extraction
+
+Behind the nine input switches sit the plates, the bottom-plate interconnect's
+capacitance to substrate (the nine switched nets of one side carry about 2 pF)
+and device capacitances. Small-signal AC on the extracted `ADC_TOP` at
+`mim_ss_125c_3.30v`, midscale, no external capacitor:
+
+| per positive input, corner | as built (4 µm) | A (5 µm) |
+|---|---|---|
+| pin load, single-ended / differential (pF) | 23.78 / 24.32 | **34.54 / 35.17** |
+| `τ_in` at 100 pF, 250 Ω (ns) | 30.95 / 31.08, fail | 33.64 / 33.79, fail |
+| `τ_in` at 100 pF, 225 Ω (ns) | 27.85 / 27.97 | **30.27 / 30.41, fail** |
+| largest `R` at 100 pF (Ω) | 242.4 / 241.3 | **223.0 / 221.9** |
+| `τ_in` at 1 nF, 25 Ω (ns) | 25.59 / 25.61, pass | 25.86 / 25.88, pass |
+
+These are analog-core, single-corner figures, not a full-block PVT result, so
+no maximum `R` is proposed for publication. B has not been extracted: its
+intrinsic "pass" at 250 Ω is **not established** with parasitics. Acquisition
+and conversion accuracy need their own transient checks.
+
+Reproduction: write the layout returned by snippet 3 below to `probe.gds`,
+then
+
+```bash
+klt extract probe.gds --deck gf180mcu --parasitics --top ADC_TOP \
+  --pdk gf180mcuD --pdk-root "$PDK_ROOT" -o probe.spice --format json
+```
+
+In ngspice 47, include `design.ngspice`, the `sm141064.ngspice` sections
+`typical`, `res_typical`, `bjt_typical`, `diode_typical`, `moscap_typical`,
+`mimcap_ss` (the repository's `mim_ss`), and `probe.spice`; set 125 °C. Hold
+`sel_in`, `tp_gn`, `vdd` and `vref` at 3.3 V, every `rel_*`, `hi_*` and
+`lo_*` at 0 V, `vss` at ground, and `vcm`, `pinp`, `pinn` at 1.65 V, with
+`topp`/`topn` left on their on-chip switches. Drive `pinp` with AC 1 (`pinn`
+AC 0 for single-ended, AC 1 at 180° for differential) and read
+`-imag(i(Vpinp))/(2πf)` at 10 kHz. For the as-built control, leave the three
+overrides out of snippet 3.
 
 ### Acquisition — evaluated at the sampling edge
 
@@ -160,6 +200,10 @@ conversion (`DR14_TP_FALL_NS`, `design/adc-top/gen_adc_top.py`), not at
 the end of a 300 ns window. From the source alone, with full-scale
 nominal kicks (158 / 224 / 125 LSB for as built / A / B) and `τ_in = 30 ns`,
 the residual there is 0.305 / **0.432** / 0.241 LSB.
+
+The source figures above, and the network and bit-trial solves below, use
+intrinsic capacitance and the withdrawn 225 Ω for A; none includes the
+bottom-plate capacitance to substrate. They are kept as sensitivity estimates.
 
 The source is not the only resistance. Charge reaches each weight through
 that cell's input-leg T-gate (the same size at every weight) and returns
@@ -303,7 +347,7 @@ nodes and slow the bit trial:
 | `C_u` | 27.258 fF | 26.988 (−1.0 %) | 26.593 (−2.4 %) | 25.960 fF (−4.8 %) |
 | `σ_u` if `C_m` varies 10 % unit-to-unit | 0.283 % | 0.300 % | 0.373 % | **0.554 %** |
 | gain error 3σ | 0.272 LSB | 0.288 | 0.358 | **0.532, FAIL** |
-| pin load, corner (pF) | 15.336 | 15.487 | 15.710 | 16.066 |
+| intrinsic load, corner (pF) | 15.336 | 15.487 | 15.710 | 16.066 |
 | `τ_in` at 100 pF, 250 Ω, corner (ns) | 28.83 | 28.87 | 28.93 | 29.02 |
 | V_CM `C_dec,min` / `Z_vcm,max`, corner | 31.5 nF / 267 Ω | 31.8 / 264 | 32.2 / 260 | 33.0 / 255 |
 | at 31.25 ns, corner, ideal / switched clamps (LSB) | 0.001 / 0.009 | 0.002 / 0.011 | 0.003 / 0.016 | 0.009 / 0.026 |
@@ -313,8 +357,8 @@ nodes and slow the bit trial:
 Settling residuals are referred to the settled 256-LSB step. A uniform `C_m`
 leaves the weight ratios alone, as the die-global `mim_ff`/`mim_ss` corners
 do in `sim/cdac-bit-settling/`; its local variation does not, and even a
-uniform `C_m` changes settling. B keeps the Input and V_CM rows and the
-1 MS/s strobe in all four cases. **Its 2 MS/s bit trial passes at the corner
+uniform `C_m` changes settling. On intrinsic capacitance B keeps the
+Input and V_CM rows, and it keeps the 1 MS/s strobe, in all four cases. **Its 2 MS/s bit trial passes at the corner
 only at `C_m = 0` with ideal clamps, so 2 MS/s is not established for B.**
 
 ### The other rows that scale with `C_u`
@@ -323,9 +367,9 @@ only at `C_m = 0` with ideal clamps, so 2 MS/s is not established for B.**
 |---|---|---|---|
 | V_REF (DR-0002): `C_dec,min` (row ≥ 40 nF) | 10.3 (9.35) nF | 15.7 (14.3) nF, pass | 7.9 (7.15) nF, pass |
 | V_REF: `Z_ref,max` (row ≤ 240 Ω) | 815 (898) Ω | 534 (588) Ω, pass | 1,067 (1,175) Ω, pass |
-| V_CM (DR-0026, both arrays): calculated `C_dec,min` (row ≥ 40 nF) | **41.2** (37.4) nF, over at corner | **62.9** (57.2) nF, over | 31.5 (28.6) nF, pass |
+| V_CM (DR-0026, both arrays), intrinsic only: calculated `C_dec,min` (row ≥ 40 nF) | **41.2** (37.4) nF, over at corner | **62.9** (57.2) nF, over | 31.5 (28.6) nF, pass |
 | V_CM: calculated `Z_vcm,max` (row ≤ 220 Ω) | **204** (224.5) Ω, under at corner | **133.4** (146.9) Ω, under | 267 (294) Ω, pass |
-| V_CM at 2 MS/s (stretch column, ≈ ≤ 112 Ω) | 102 Ω | 66.7 Ω (study value ≤ 65 Ω; publish only after a resized 2 MS/s run) | 133 Ω |
+| V_CM at 2 MS/s (stretch column, ≈ ≤ 112 Ω), intrinsic only | 102 Ω | 66.7 Ω (≈ 63 Ω with bottom-plate parasitics; publish only after a resized 2 MS/s run) | 133 Ω |
 | `V_REF` droop per conversion, nominal (sweep axis; 50 mV check) | 4.03 mV | 6.17 mV | 3.12 mV |
 | CDAC peak current on `vddd`, DR-0036's binding corner | 34.38 mA | open, not estimated | open, not estimated |
 | power (§11.9.3: +13.4 % for ×2.068; estimate) | 207.9 µW schematic / 218.6 extracted | ≈ +7 % | ≈ −5 % |
@@ -336,6 +380,11 @@ The extracted figure is the governing one, 218.628 µW at `ff_125c_3.63v`
 issue #218 extraction is historical. The percentages come from the earlier
 schematic scaling.
 
+The V_CM rows above omit parasitics. The nine switched bottom-plate nets are
+released with the plates; adding their ≈ 2.05 pF of extracted capacitance to
+substrate to A's 30.731 pF side total gives ≈ 67 nF and ≈ 125 Ω (≈ 63 Ω at
+2 MS/s). That is an estimate, without junction capacitance, not a transient.
+
 At this corner the budget calculation puts the as-built array past both
 published V_CM limits (DR-0026, itself `proposed`), and the 250 Ω input pair
 marginally past its 30 ns. These are calculated shortfalls against assumed
@@ -344,8 +393,8 @@ the as-built droop or recovery exceeding those budgets. The folded extraction
 with the 40 nF / 220 Ω network itself reports worst |INL| / |DNL| of 0.669 /
 0.671 LSB (`sim/adc-inl-dnl/records/20261123-081333-78a2985.md`), inside the
 `< 1 LSB` row. Those are code-error measurements, not rail measurements.
-Resized rail droop, recovery and conversion error are open at 68 nF / 130 Ω
-(1 MS/s) and 65 Ω (2 MS/s).
+Resized rail droop, recovery and conversion error are open at 1 MS/s and
+2 MS/s.
 
 The peak current is not scaled with `C_u`: `vddd` powers the switch
 drivers, while the plates are charged from the analog rails, which
@@ -375,7 +424,10 @@ current `tb_adc_enob_fft_extracted.spice` starts `d9a196fa`, and
 `layout/adc-top/parasitics/README.md` documents the intervening changes. The
 README rows'
 8.734 bits and 57.96 dB are the preceding unfolded extraction
-(`20261105-125230-b281aa8`), 27 corners. Neither resized design has an
+(`20261105-125230-b281aa8`), 27 corners. The folded FFT record above and the
+folded finite-`V_cm` INL/DNL record (`20261123-081333-78a2985`) were both
+**taken against a dirty working tree** and say they are not citable as
+clean-tree results; the resized comparison needs clean, pinned inputs. Neither resized design has an
 extracted point, and one 1-LSB code flip is ≈ 1 dB on this 64-sample FFT.
 `sim/dr0019-cu-sweep/run_sweep.sh` has no 54.516 fF point and rejects one
 (exit 2); adding and running that point is work owed, and A's projected loss
@@ -475,13 +527,15 @@ klt drc --engine klayout --pdk gf180mcuD --top TOP -o probe_8a.drc.json probe_8a
 python3 -c 'import json; r = json.load(open("probe_8a.drc.json")); print([(m["rule"], m["bbox"]["right"]) for m in r["violations"] if m["rule"] in ("MIMTM.8a", "fusetop_OFFGRID")])'
 cd "$REPO"
 # 3. A's ADC_TOP at a 5.0 um plate: gen_adc_top.build() in memory (draws and
-#    writes nothing) -- the call area_feasibility.py's unit_cap_sweep makes.
+#    writes nothing). This measures ADC_TOP only, not ADC_BLOCK. To extract,
+#    write the first return value: ly, info = g.build(...); ly.write(path).
 #    -> [727.33, 191.8] um, 139501.9 um^2:
 PYTHONPATH=layout/adc-top "$KP" - <<'EOF'
 import os, sys; sys.argv = [sys.argv[0]]
 import gen_adc_top as g, lib.geometry as geo, lib.netlist as nl
 d = nl.design_dir(g.HERE); s = nl.parse(os.path.join(d, "adc-top", "adc_top.spice")); g.block_subckt(s)
 g.UNIT_CAP_NM, g.UNIT_PITCH = 5000, geo.mim_pitch(5000, 5000)[0]
+g.SPINE_EXIT_Y = -g.UNIT_PITCH  # derived at import; stale, it leaves every spine open
 _, info = g.build(s, None, cell_name=g.CELL_NAME)
 print(info["dimensions_um"]["block"], info["areas"]["block_total"])
 EOF
@@ -533,8 +587,9 @@ print(f"SFDR A {56.41-19.00*d:.2f} dB ENOB {8.507-2.421*d:.3f}; B {59.75+f*(59.1
   mid nodes per side (1,024 across the array), 512 Metal5 mid-node straps
   per side to thread through the
   top-plate mesh, and a stack no `klt drc` run has seen. It is the better
-  design on every row the drive and settling questions touch — it leaves
-  the Input and V_CM rows intact at the corner, settles by the strobe, and
+  design on every row the drive and settling questions touch — on intrinsic
+  capacitance it leaves the Input and V_CM rows intact at the corner (not
+  established with parasitics), settles by the strobe, and
   moves ENOB/SFDR toward their targets — but it is not a closed fallback:
   its 2 MS/s bit trial holds only for an ideal pair, its acquisition residual is 0.68 LSB at the corner on the carry-over
   model, so it owes the same resized-extraction check. Its adoption condition is
@@ -558,10 +613,14 @@ print(f"SFDR A {56.41-19.00*d:.2f} dB ENOB {8.507-2.421*d:.3f}; B {59.75+f*(59.1
   That variant puts both terminals on FuseTop/Metal5, the top-plate mesh's
   layer, so its routing and mid-node parasitic differ from B's. It is not
   evaluated here and would need its own assessment.
-- **A rectangular 25 µm² plate** (e.g. 4 × 6.25 µm). No gain: the density
-  law is area-dominated (54.6 vs 54.5 fF), Pelgrom's law is area-only, and
-  a square minimizes the pitch area at fixed plate area because the 2.4 µm
-  ring-and-space is per side.
+- **A rectangular 25 µm² plate** (e.g. 4 × 6.25 µm). Not preferred on area:
+  the density law is area-dominated (54.6 vs 54.5 fF), Pelgrom's law is
+  area-only, and a square minimizes the pitch area at fixed plate area because
+  the 2.4 µm ring-and-space is per side. Its voltage response is distinct,
+  though: with one side above 5 µm and one not, both geometry predicates in
+  the model card are true and their terms add (`c_vcr1` = −72.258e-6,
+  `c_vcr2` = +25.888e-6). Include it in the charge-linearity comparison below;
+  the active capacitance expression omits these terms.
 - **A square just above 5 µm** (next legal size 5.005 µm: the deck's
   manufacturing grid is 5 nm). **Not ruled out.** The model card switches both
   voltage coefficients when both sides exceed 5 µm (`sm141064_mim.ngspice`;
@@ -607,8 +666,9 @@ print(f"SFDR A {56.41-19.00*d:.2f} dB ENOB {8.507-2.421*d:.3f}; B {59.75+f*(59.1
 **What A costs — stated, not absorbed**
 
 1. **Three published drive figures would change (EE and market review).**
-   Input: `≤ 250 Ω` → `≤ 225 Ω` at `C_pin = 100 pF` (the 1 nF / ≤ 25 Ω pair
-   still passes). V_CM: `≥ 40 nF` → `≥ 68 nF` and `≤ 220 Ω` → `≤ 130 Ω` —
+   Input at `C_pin = 100 pF`: `≤ 250 Ω` → below ≈ 222 Ω, figure open (the
+   1 nF / ≤ 25 Ω pair stays inside 30 ns in the probe). V_CM: `≥ 40 nF` →
+   about ≥ 67 nF and `≤ 220 Ω` → about ≤ 125 Ω, figures open —
    DR-0026's whole-array release genuinely happens in one bit cycle, so
    both of its numbers scale with `C_total`. The 30 ns budget, the
    100 pF–1 nF `C_pin` range and the V_REF row's targets do not change;
@@ -629,7 +689,7 @@ print(f"SFDR A {56.41-19.00*d:.2f} dB ENOB {8.507-2.421*d:.3f}; B {59.75+f*(59.1
    `< 0.16 mm²` (89 %), further outside the ratified `< 0.1 mm²` (143 %).
    The Area row's verdict does not change and DR-0024's bound still holds,
    so no new area record is needed. The 0.143 mm² is a projection for
-   `ADC_BLOCK`; the in-memory rebuild measures `ADC_TOP` only (0.139502 mm²,
+   `ADC_BLOCK`, not a measurement; the in-memory rebuild measures `ADC_TOP` only (0.139502 mm²,
    already above the ratified whole-block limit on its own).
 5. **The post-layout INL/DNL interaction is re-exposed, beyond the measured
    range.** Capacitance and switch geometry moved separately. The DR-0019
@@ -685,8 +745,8 @@ measured resized response, and this record supplies neither.
 - Checks owed: the native deck (`MIMTM.8a` = 0, no new rule), `klt lvs`
   (1,024 MiM devices, counts unchanged), extraction, `sim/dr0014-sampling`,
   `sim/top-plate-cpar`, `sim/cdac-bit-settling`, `sim/adc-power`,
-  `sim/vcm-drive-impedance` at the new `C_total` with the proposed 68 nF /
-  130 Ω network at 1 MS/s (65 Ω separately at 2 MS/s), the 54.516 fF sweep
+  `sim/vcm-drive-impedance` at the new `C_total` with the chosen network at
+  1 MS/s (and separately at 2 MS/s), full-block PVT pin load, the 54.516 fF sweep
   point, the input source network at the sampling edge, settling at
   the strobe, the resized `vddd` current, mismatch Monte Carlo, the 27-point extracted
   INL/DNL, and the full PVT suite issue #197 lists.
@@ -708,21 +768,22 @@ builds).
 
 ## Spec lines affected
 
-- `README.md#target-specification` — Input row — changed (`≤ 250 Ω` →
-  `≤ 225 Ω` at `C_pin = 100 pF`; corner limit 229.6 Ω). The 30 ns budget,
-  the 1 nF / ≤ 25 Ω pair and the 100 pF–1 nF range are unchanged. **Applied
-  on ratification, with the implementation that draws the 5.0 µm unit and
-  only once resized evidence supports it — not by this proposed record.**
-- `README.md#target-specification` — V_CM row — changed (external
-  decoupling `≥ 40 nF` → `≥ 68 nF`; effective source impedance `≤ 220 Ω` →
-  `≤ 130 Ω`; stretch `≈ ≤ 112 Ω` → `≤ 65 Ω` at 2 MS/s; corner limits
-  62.94 nF / 133.4 Ω / 66.7 Ω). **Applied on ratification and only once
-  resized evidence supports it (1 MS/s, and 2 MS/s for the stretch), not by
-  this proposed record.**
+- `README.md#target-specification` — Input row — changed (`≤ 250 Ω` at
+  `C_pin = 100 pF` must tighten to below ≈ 222 Ω; replacement figure open).
+  The 30 ns budget, the 1 nF / ≤ 25 Ω pair and the 100 pF–1 nF range are
+  unchanged. **Applied on ratification, with the implementation that draws the
+  5.0 µm unit and only once resized evidence supports a figure — not by this
+  proposed record.**
+- `README.md#target-specification` — V_CM row — changed (external decoupling
+  `≥ 40 nF` and source impedance `≤ 220 Ω` must tighten, to an estimated
+  ≈ 67 nF / ≈ 125 Ω, stretch ≈ 63 Ω at 2 MS/s; replacement figures open).
+  **Applied on ratification and only once resized evidence supports them, not
+  by this proposed record.**
 - `README.md#target-specification` — Input structure row — changed
-  (track-mode pin load `18.254 pF` → `27.858 pF` nominal, `30.671 pF` at
-  the corner, per side, excluding pin parasitics; side total 27.912 pF
-  nominal). Its `R_on` range is the nine-leg bank measurement (see
+  (intrinsic switched capacitance `18.219 pF` → `27.858 pF` nominal,
+  `30.671 pF` at the corner, per side; side total 27.912 pF nominal. The
+  track-mode pin load is larger: 34.54 / 35.17 pF at the corner,
+  single-ended / differential, on the analog core). Its `R_on` range is the nine-leg bank measurement (see
   Acquisition) and is re-measured with the implementation. Its 5.3 MHz is the
   external-pole bound derived from the unchanged 30 ns budget
   (`1/(2π·30 ns)`), not a measured converter response; the resized
@@ -783,3 +844,10 @@ builds).
   proxy / folded-leg resistances separated, V_CM deficits labelled as
   calculations, INL/DNL axis corrected. No new extraction or simulation; the
   resized-evidence items and the market escalation stay open.
+- 2026-12-26 — at `30bc6f06`, EE key: request changes; market key: escalate;
+  Judge: changes requested (pin load omitted the extracted load behind the
+  input switches; the rebuild snippet left every spine open).
+- 2026-12-26 — revised in PR #1416: track-mode load taken from a connected
+  extraction, the 225 Ω and 68 nF / 130 Ω study values withdrawn, snippet
+  fixed, dirty-tree and rectangular-plate qualifications added. Full-block
+  PVT drive figures, the transient checks and the market escalation stay open.
