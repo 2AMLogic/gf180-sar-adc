@@ -9,8 +9,26 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 
 ## Entries
 
+### 2026-12-26
+
+- **PR #1424**: refactor(harness): share per-supply request staging between blocking and deferred PVT submits
+- **PR #1423**: test(sar-logic): patch probe_common.subprocess.run in readout tests; drop the probe's test-only import
+- **PR #1425**: perf(layout): skip the courtesy text launch in --check runs
+- **PR #1418**: sim(sar-logic-timing-gates-bad): Stage D not launched a third time; the launch script checks the include it ships
+- **PR #1417**: refactor: launch the batch-set submit through the shared klt process helper
+- **PR #1362**: refactor: share nightly ngspice and PDK setup through local actions
+- **Issue #1422** (closed): Share per-supply request staging between blocking and deferred PVT submits
+- **Issue #1421** (closed): Patch the shared ngspice runner directly in readout tests and drop the probe’s test-only import
+- **Issue #1420** (closed): Skip unused text report runs in layout --check
+- **Issue #1414** (closed): Reuse the shared klt process and JSON handling for batch-set submissions
+- **Issue #1357** (closed): Fetch Git history for the nightly stage 1 width-variant tests
+- **Issue #1413** (closed): Bin-115 logs for #943: the pinned bytes are unrecoverable and runner klt 0.10.0 cannot reproduce them; decide whether to store a re-run as evidence
+- **Issue #1360** (closed): Share the ngspice and PDK setup steps across the nightly-pdk.yml jobs
+
 ### 2026-12-25
 
+- **PR #1412**: sim(sar-logic-timing-gates-bad): Stage D launch scripts and second capacity record; not launched (#303)
+- **PR #1411**: sim(sar-logic-timing-gates-bad): Stage D pre-launch receipts (not yet launched)
 - **Issue #1067** (closed): check_artifact_manifests.py verify stops at the artifact broker's per-caller rate limit after about 69 objects
 - **Issue #593** (closed): Re-qualify device/comparator characterization records under open_pdks f6eeac7 (part of #515)
 - **PR #1407**: Remove seven unread function parameters and one unused constant
