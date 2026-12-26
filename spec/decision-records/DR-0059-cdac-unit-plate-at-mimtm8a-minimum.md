@@ -73,8 +73,11 @@ sizing assumption, that both whole arrays release in one clock and load
 extracted bottom-plate capacitance. **That is arithmetic on an assumption, not
 a required network.** The top switch opens before the release, so the
 floating top plate follows the bottom plates and the release phase presents
-much less than the array capacitance, while acquisition presents nearly all
-of it (V_CM load by phase, under Estimates). The necessary impedance,
+much less than the array capacitance. The acquisition-phase (track) load
+depends on how the negative input is driven: about 63 pF, nearly the whole of
+both arrays, with `pinp` and `pinn` on independent AC-grounded sources, but
+about 36–37 pF with `pinn` tied to `V_cm` as in the single-ended low-rate
+bench (V_CM load by phase, under Estimates). The necessary impedance,
 decoupling and 2 MS/s figures are open, and the earlier `≥ 68 nF` / `≤ 130 Ω`
 study values are withdrawn.
 Publishable figures wait for **resized evidence**: full-block PVT pin load, a
@@ -182,9 +185,10 @@ and device capacitances. Small-signal AC on the extracted `ADC_TOP` at
 | largest `R` at 100 pF (Ω) | 242.4 / 241.3 | **223.0 / 221.9** |
 | `τ_in` at 1 nF, 25 Ω (ns) | 25.59 / 25.61, pass | 25.86 / 25.88, pass |
 
-**These figures assume the extractor's default substrate return.** The
-extracted netlist returns every parasitic capacitor to a global node `vsubs`,
-which is tied to ground only by `Rvsubs_dctie` (1 TΩ), so at 10 kHz it floats.
+**These figures assume the extractor's default substrate return.** A's
+extracted netlist has two kinds of parasitic capacitor: 156 to a global
+substrate node `vsubs` and 418 directly between signal nets. Only the first
+kind returns through `vsubs`, which is tied to ground only by `Rvsubs_dctie` (1 TΩ), so at 10 kHz it floats.
 Adding `RbulkTie vsubs vss 1m` to the testbench, a stiff return, gives for A
 **35.18 / 35.18 pF** (`τ_in` 33.80 ns at 250 Ω and 30.42 ns at 225 Ω; largest
 `R` 221.9 Ω at 100 pF). This is a sensitivity between two idealised returns;
@@ -253,6 +257,10 @@ The residual is the charge error on the whole sampled node (switched units,
 terminator and top-plate parasitic), referred to the 511 switched units. B's
 column has no mid-node parasitic (`C_m = 0`); 2–10 % of `C_p` moves its
 corner figure only between 0.68 and 0.67 LSB.
+
+The columns do not share a source resistance. At the common published
+endpoint, 100 pF / 250 Ω, the corner residuals are 1.61 / **7.04** / 0.68 LSB
+(as built / A / B); A's 5.51 LSB is at 225 Ω.
 
 All three designs are above ½ LSB at the corner, B included. These are
 first-order estimates, not bounds: the leg resistance is a proxy, the
@@ -412,8 +420,10 @@ settling check on the resized extraction is what closes or confirms this.
 At 2 MS/s only B comes within ½ LSB, and only with ideal clamps and either
 no mid-node parasitic or, at nominal capacitance, about 2 % (table below).
 
-B adds one floating node per unit, with a parasitic `C_m` to ground. It is
-the one quantity in this record with no model behind it. With `r = C_m/C_p`,
+B adds one floating node per unit, with a parasitic `C_m`. It is the one
+quantity in this record with no model behind it, and neither is where it
+returns. The table below takes all of it from the midpoint to ground
+(substrate). With `r = C_m/C_p`,
 eliminating the node leaves a capacitance `C_p/(2 + r)` between the two
 terminals (`C_u`, the charge a unit delivers) **and a shunt to ground at each
 terminal** of `r·C_p/(2 + r)`. The shunts load the pin and the reference
@@ -438,6 +448,18 @@ independent 0.4 % plate mismatch and 10 % variation of `C_m`,
 `σ_u = hypot(√2·0.4 %·(1 + r)/(2 + r), 10 %·r/(2 + r))` (snippet under
 Estimates). The gain row crosses 0.5 LSB at about 9 % (0.501 LSB).
 
+**That verdict depends on the return path.** B's midpoint strap runs through
+the top-plate mesh. If `C_m` instead couples the midpoint to the top plate (or
+to the switched terminal), it is in parallel with one series plate:
+`C_eff = C_1·(C_2 + C_m)/(C_1 + C_2 + C_m)`, with `C_2` the plate it
+parallels. The same method (independent 0.4 % plate mismatch, 10 % variation
+of `C_m`, 3σ = 96·σ_u) then gives **0.491 LSB** at `r = 0.10`, just inside
+the row, against 0.538 LSB for the ground case. These are two limiting cases,
+not a measurement. Only the gain figure was recomputed for the coupled case;
+the other rows of the table are for the ground shunt. A representative
+extracted pair must separate midpoint-to-substrate, midpoint-to-top and
+midpoint-to-switched-terminal capacitance. B's return path is unmeasured.
+
 Settling residuals are referred to the settled 256-LSB step. A uniform `C_m`
 leaves the weight ratios alone, as the die-global `mim_ff`/`mim_ss` corners
 do in `sim/cdac-bit-settling/`; its local variation does not, and even a
@@ -454,7 +476,7 @@ only at `C_m = 0` with ideal clamps, so 2 MS/s is not established for B.**
 | V_CM (DR-0026, both arrays), intrinsic only: calculated `C_dec,min` (row ≥ 40 nF) | **41.2** (37.4) nF, over at corner | **62.9** (57.2) nF, over | 31.5 (28.6) nF, pass |
 | V_CM: calculated `Z_vcm,max` (row ≤ 220 Ω) | **204** (224.5) Ω, under at corner | **133.4** (146.9) Ω, under | 267 (294) Ω, pass |
 | V_CM at 2 MS/s (stretch column, ≈ ≤ 112 Ω), intrinsic only | 102 Ω | 66.7 Ω (≈ 63 Ω with bottom-plate parasitics; publish only after a resized 2 MS/s run) | 133 Ω |
-| `V_REF` peak-to-peak over 64 conversions, nominal (sweep axis; 50 mV check) | 4.03 mV | 6.17 mV | 3.12 mV |
+| `V_REF` peak-to-peak over 64 conversions, maximum over the sweep's 9-corner 125 °C grid (`ss_125c_3.63v`; 50 mV check) | 4.03 mV | 6.17 mV | 3.12 mV |
 | CDAC peak current on `vddd`, DR-0036's binding corner | 34.38 mA | open, not estimated | open, not estimated |
 | power (§11.9.3: +13.4 % for ×2.068; estimate) | 207.9 µW schematic / 218.6 extracted | ≈ +7 % | ≈ −5 % |
 | kT/C noise, RMS (∝ 1/√C) | — | × 0.81 | × 1.14 (variance × 1.31) |
@@ -502,11 +524,18 @@ the summed MiM capacitance is not what `V_cm` drives then. On A's connected
 `ADC_TOP` extraction (same models and corner as the pin-load probe), a 10 kHz
 AC probe at `vcm` gives:
 
-| switch state | default return (`vsubs` floating) | stiff return (`RbulkTie`) |
+| switch state (input termination) | default return (`vsubs` floating) | stiff return (`RbulkTie`) |
 |---|---|---|
-| release: every `rel_*` high; `hi_*`, `lo_*`, `sel_in`, `tp_gn` low | **6.44 pF** | **9.77 pF** |
-| control: the same, `topp`/`topn` each held by an ideal 1.65 V source | 68.00 pF | 70.62 pF |
-| track: `sel_in`, `tp_gn` high; `rel_*`, `hi_*`, `lo_*` low | **63.15 pF** | **63.26 pF** |
+| release: every `rel_*` high; `hi_*`, `lo_*`, `sel_in`, `tp_gn` low (independent sources) | **6.44 pF** | **9.77 pF** |
+| control: the same, `topp`/`topn` each held by an ideal 1.65 V source (independent sources) | 68.00 pF | 70.62 pF |
+| track: `sel_in`, `tp_gn` high; `rel_*`, `hi_*`, `lo_*` low (`pinp`, `pinn` on independent sources, both AC ground) | **63.15 pF** | **63.26 pF** |
+| track: same switches, `pinn` tied to `vcm` (`Vsense pinn vcm 0`; `pinp` an independent AC ground) | **35.79 pF** | **37.01 pF** |
+
+With `pinn` tied, both terminals of the negative-side sampling capacitors
+follow `V_cm`, so they draw little charge from it. The tie is the connection
+in `sim/adc-low-rate-8bit/testbench/tb_adc_low_rate_8bit_extracted.spice`.
+All of these are bare-core loads with no external pin capacitor, and this
+record does not choose the external input network.
 
 In the release probe with the default return, `vsubs` moves 0.68 V per volt of
 `vcm` excitation. The stiff return (see the pin-load probe above) raises the
@@ -515,7 +544,8 @@ this record has not validated.
 
 To repeat it, use the pin-load probe's deck with `vdd`, `vref` at 3.3 V,
 `pinp`, `pinn`, `vcm` at 1.65 V, AC 1 on `vcm` only, and read
-`-imag(i(Vvcm))/(2π·10 kHz)`.
+`-imag(i(Vvcm))/(2π·10 kHz)`. For the tied row, replace the `pinn` source with
+`Vsense pinn vcm 0`.
 
 The PR #1416 review at `561f45d1` also ran a single-ended transient with the
 published 25 Ω / 1 nF input and 220 Ω (with 2.188 µH) / 40 nF V_CM networks
@@ -543,7 +573,12 @@ lag: worst-corner SFDR falls −19.00 dB per decade of `C_u` (Pearson
 |---|---|---|---|
 | as built, measured | 35.653 fF | 56.41 dB | 8.507 bits |
 | A, extrapolated 0.18 decades from the as-built anchor (0.113 past the 42.0 fF probe, the last measurement) | 54.516 fF | **≈ 52.9 dB (−3.5)** | **≈ 8.06 bits (−0.45)** |
-| B, interpolated between the 26.0 and 30.0 fF points | 27.258 fF | ≈ 59.6 dB (+3.2) | ≈ 8.90 bits (+0.39) |
+| B, interpolated between the 26.0 and 30.0 fF corner minima | 27.258 fF | ≈ 59.6 dB (+3.2) | ≈ 8.90 bits (+0.39) |
+
+Each sweep point is its minimum over corners. That is `ss_125c_2.97v`
+everywhere except SFDR at 30 fF, where `ss_125c_3.30v` is 0.25 dB lower
+(59.19 dB); B's SFDR figure therefore interpolates corner minima, not one
+corner.
 
 The table above is schematic-axis throughout. The governing extracted
 results for the adopted DR-0050 fold, on the 27-corner grid, are
@@ -637,7 +672,8 @@ def bandwidth(cu, rs, cpin, rleg=647.278, rtp=520.853, cpar=0.2e-12):
             for r in range(N):
                 if r != i: A[r] = [a - A[r][i]*q for a, q in zip(A[r], A[i])]
         v = [A[i][N] for i in range(N)]
-        return sum(w*(v[k+1] - v[TOP]) for k, w in enumerate(W))/511, v[0]
+        q = sum(w*(v[k+1] - v[TOP]) for k, w in enumerate(W))
+        return (q - (cu + cpar)/cu*v[TOP])/511, v[0]  # same held charge as acquisition()
     out = []
     for n in (0, 1):
         h0, lo, hi = abs(response(1.0)[n]), 1e4, 1e9
@@ -743,6 +779,9 @@ for name, h, rows in (("A", h0, 16), ("B", w, 32)):   # one 0.46 um gap per Via4
 for r in (0, 0.02, 0.05, 0.09, 0.10):                 # B: r = C_m/C_p, C_m varies 10 %
     s_u = math.hypot(math.sqrt(2)*0.4*(1+r)/(2+r), 10*r/(2+r))   # %
     print(f"B r={r:.2f} sigma_u {s_u:.3f} %  gain3s {96*s_u/100:.4f} LSB")
+    # same r, but C_m parallel to one plate: C1*(C2+Cm)/(C1+C2+Cm)
+    c_u = math.hypot(0.4*(1+r)/(2+r), 0.4/((1+r)*(2+r)), 10*r/((1+r)*(2+r)))
+    print(f"B r={r:.2f} coupled to a terminal: sigma_u {c_u:.3f} %  gain3s {96*c_u/100:.4f} LSB")
 d = math.log10(cap(5.0)/35.6528); f = math.log10(cap(5.0)/2/26.0)/math.log10(30/26)
 print(f"SFDR A {56.41-19.00*d:.2f} dB ENOB {8.507-2.421*d:.3f}; B {59.75+f*(59.19-59.75):.2f} dB {8.960+f*(8.780-8.960):.3f}")
 ```
@@ -756,7 +795,8 @@ print(f"SFDR A {56.41-19.00*d:.2f} dB ENOB {8.507-2.421*d:.3f}; B {59.75+f*(59.1
   (2) *Its matching claim rests on a quantity with no model*: the mid
   node's parasitic `C_m`. The sensitivity table above shows the gain-error
   row at 3σ = 0.54 LSB — a FAIL — if `C_m` is 10 % of `C_p` with 10 %
-  unit-to-unit variation. The repo's own extraction bounds only the
+  unit-to-unit variation and returns to ground (0.491 LSB, just inside, if it
+  couples to a terminal instead). The repo's own extraction bounds only the
   magnitude: no extracted structure resembles the mid node, so the `C_m`
   values in that table are scenarios pending a representative extracted
   pair, and `gf180mcu.lyt` carries no parasitic data.
@@ -922,9 +962,10 @@ measured resized response, and this record supplies neither.
 - The −81 ppm/V voltage coefficient of plates at or below 5 µm (devchar
   §1.5) applies at 5.0 µm as at 4.0 µm and is still in no simulated path; the
   5.000 vs 5.005 µm comparison is owed.
-- For B only: `C_m` and its local variation have no model; a B
-  implementation needs an extracted test structure before any matching
-  claim.
+- For B only: `C_m`, its return path and its local variation have no model; a
+  B implementation needs an extracted test structure, separating
+  midpoint-to-substrate, midpoint-to-top and midpoint-to-switched-terminal
+  capacitance, before any matching claim.
 - Checks owed: a `MIMTM.10` virtual-plate check (the deck does not make it),
   the native deck (`MIMTM.8a` = 0, no new rule), `klt lvs`
   (1,024 MiM devices, counts unchanged), extraction, `sim/dr0014-sampling`,
@@ -1067,4 +1108,12 @@ builds).
 - 2026-12-26 — revised in PR #1416: B's matching columns recomputed, both
   substrate returns reported, reference windows labelled. The compliant
   footprint, resized PVT evidence, the carried FAILs and the market escalation
+  stay open.
+- 2026-12-26 — at `440690d1`, EE key: request changes; market key: escalate;
+  Judge: changes requested (V_CM track load depends on the negative input's
+  termination; net-to-net extracted capacitance and B's midpoint return path).
+- 2026-12-26 — revised in PR #1416: tied-`pinn` track load added, extraction
+  description corrected, B's terminal-coupled gain case added, common-endpoint
+  acquisition residuals and corner labels stated. The EE requests for bounds on
+  area, ENOB and SFDR losses and resized evidence, and the market escalation,
   stay open.
