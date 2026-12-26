@@ -63,9 +63,9 @@ screenful of output:
   * it re-hashes the written netlist and checks it against the extractor's own
     reported `netlist_sha256`, so the committed `.para.spice` is provably the
     file the summary describes;
-  * it probes `klt`'s capabilities against `../../toolchain.json`'s
-    `klt_required_commands` before running anything -- see that file for why
-    this is a capability probe and not a version-string comparison;
+  * it refuses, before running anything, any `klt` that is not the build
+    `../../toolchain.json` pins (exit 1; `require_klt` in
+    `../../klt_env.py`);
   * it stamps the toolchain (`klt` version and pin, interpreter) and the repo
     git sha into the record, and identifies the host and the PDK install the
     way `sim/README.md` "Environment provenance" requires (#1255): a
@@ -129,7 +129,7 @@ ADC_TOP_DIR = os.path.abspath(os.path.join(HERE, os.pardir))
 LAYOUT_DIR = os.path.abspath(os.path.join(ADC_TOP_DIR, os.pardir))
 REPO_ROOT = os.path.abspath(os.path.join(LAYOUT_DIR, os.pardir))
 
-# klt_env.py lives in layout/ and owns the capability-checked `klt` bootstrap
+# klt_env.py lives in layout/ and owns the pinned-build `klt` bootstrap
 # (`require_klt`) and provenance helpers shared across the layout/ runners.
 sys.path.insert(0, LAYOUT_DIR)
 sys.path.insert(0, HERE)
@@ -142,7 +142,8 @@ from harness.report import (  # noqa: E402
     pdk_location_text,
     provenance_line,
 )
-from klt_env import (  # noqa: E402  (import follows the sys.path setup above)
+from klt_env import (
+    KLT_CWD,  # noqa: E402  (import follows the sys.path setup above)
     EXIT_MISMATCH,
     EXIT_OK,
     EXIT_TOOLING,
@@ -208,7 +209,7 @@ def extract_block(
         "--pdk-root",
         pdk["root"],
     ]
-    proc = subprocess.run(cmd, capture_output=True, text=True)
+    proc = subprocess.run(cmd, capture_output=True, text=True, cwd=KLT_CWD)
     if proc.returncode != 0:
         raise ToolingError(
             f"{name}: `klt extract` exited {proc.returncode}\n"

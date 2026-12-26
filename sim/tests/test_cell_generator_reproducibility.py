@@ -36,7 +36,7 @@ sys.path.insert(0, str(HERE))
 
 from _loadmod import load_module  # noqa: E402
 
-# klt_env does `import toolchain_pin` at module level; both live in layout/.
+# klt_env lives in layout/.
 if str(LAYOUT) not in sys.path:
     sys.path.insert(0, str(LAYOUT))
 

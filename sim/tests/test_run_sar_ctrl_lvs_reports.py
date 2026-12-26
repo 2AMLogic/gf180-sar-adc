@@ -35,7 +35,7 @@ class SarCtrlReportsTest(unittest.TestCase):
         lib.touch()
         pdk = {"root": "/test/pdk", "assets": {"libs_ref": str(self.root)}}
         for obj, name, value in (
-            (mod.klt_env, "require_klt", ("klt", {})),
+            (mod.klt_env, "find_klt", "klt"),
             (mod.klt_env, "resolve_pdk", pdk),
             (mod, "build_golden", ("golden", {})),
             (mod, "strip_supply_straps", {}),

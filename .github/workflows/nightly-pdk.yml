@@ -1208,10 +1208,11 @@ jobs:
           "$RUNNER_TEMP/klt-a/bin/pip" install --quiet "$klt_install" "klayout==$klayout_pkg"
 
           # Provenance, in the log and the step summary -- the same block
-          # `klt-layout` prints for its klt-a venv. The runner's --check does
-          # not assert this identity itself (it probes capabilities, see
-          # layout/toolchain.json's _comment); it is printed so a bump that
-          # moved `klt_install` without `klt_last_verified_commit` is visible.
+          # `klt-layout` prints for its klt-a venv. The runner itself asserts
+          # this identity (`require_klt` in layout/klt_env.py refuses any other
+          # commit); it is printed here as provenance, and so a bump that
+          # moved `klt_install` without `klt_last_verified_commit` is easy to
+          # diagnose.
           {
             echo '### klt build under test'
             echo '```'

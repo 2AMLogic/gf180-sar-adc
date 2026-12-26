@@ -1080,6 +1080,7 @@ def resolve_klt(root: str, klt: str | None) -> str:
             ("grading_ruleset_id", toolchain["grading_ruleset_id"]),
         ),
         toolchain_path="signoff/toolchain.json",
+        cwd=root,
         hint=(
             "A released wheel is NOT interchangeable here -- see that file's "
             "_comment on why the item-11 row needs this commit."

@@ -22,21 +22,12 @@ import sta_toolchain_pin as tp  # noqa: E402
 PIN = {
     "klt_version": "klt 9.9.9",
     "klt_install": "klayout-tools==9.9.9",
-    "klt_required_commands": ["extract", "sta"],
-    "klt_required_extract_flags": ["--spef", "--def-pins"],
 }
 
 
-def fake_klt(d: Path, version="klt 9.9.9", verbs=("extract", "sta"), flags=("--spef", "--def-pins")) -> str:
-    helptxt = "positional arguments:\n" + "".join(f"  {v}  does {v}\n" for v in verbs)
-    script = (
-        "#!/bin/sh\n"
-        f'if [ "$1" = "--version" ]; then echo "{version}"; exit 0; fi\n'
-        f'if [ "$1" = "extract" ]; then echo "{" ".join(flags)}"; exit 0; fi\n'
-        f"cat <<'EOF'\n{helptxt}EOF\n"
-    )
+def fake_klt(d: Path, version="klt 9.9.9") -> str:
     p = d / "klt"
-    p.write_text(script)
+    p.write_text(f'#!/bin/sh\necho "{version}"\n')
     p.chmod(p.stat().st_mode | stat.S_IXUSR)
     return str(p)
 
@@ -55,14 +46,6 @@ class PinTest(unittest.TestCase):
         self.assertIn("does not match pin", err)
         self.assertIn('uvx --from "klayout-tools==9.9.9"', err)
 
-    def test_missing_verb(self):
-        err = tp.pin_error(fake_klt(self.d, verbs=("extract",)), PIN)
-        self.assertIn("sta", err)
-
-    def test_missing_flag(self):
-        err = tp.pin_error(fake_klt(self.d, flags=("--spef",)), PIN)
-        self.assertIn("--def-pins", err)
-
     def test_klt_absent(self):
         self.assertIn("not runnable", tp.pin_error(str(self.d / "nope"), PIN))
 
@@ -75,7 +58,7 @@ class PinTest(unittest.TestCase):
 
     def test_committed_pin_loads(self):
         pin = tp.load_pin()
-        for k in ("klt_version", "klt_install", "klt_required_commands", "klt_required_extract_flags"):
+        for k in ("klt_version", "klt_install"):
             self.assertIn(k, pin)
 
 
