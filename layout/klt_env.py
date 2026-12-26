@@ -60,6 +60,15 @@ class ToolingError(Exception):
     wrong."""
 
 
+def _absolute(path: str) -> str:
+    """`path` anchored to the current directory, symlinks left alone.
+
+    A relative `PATH` entry makes `shutil.which` return a relative path, which
+    names a different file once a runner launches it with another `cwd`.
+    """
+    return os.path.join(os.getcwd(), path)
+
+
 def find_klt() -> str:
     klt = shutil.which("klt")
     if klt is None:
@@ -68,7 +77,7 @@ def find_klt() -> str:
             "(https://github.com/2AMLogic/klayout-tools), e.g.\n"
             "    uv tool install git+https://github.com/2AMLogic/klayout-tools"
         )
-    return klt
+    return _absolute(klt)
 
 
 def load_toolchain_pin(path: str = TOOLCHAIN_PIN_PATH) -> dict:
@@ -1104,6 +1113,9 @@ def resolve_klt(
     text appended after the install line(s) (it should carry any extra
     install lines and the trailing explanation). Pass
     `accepts_klt_flag=False` from a runner that has no `--klt` option.
+
+    The returned path is absolute, so later invocations run the executable
+    that was verified here whatever their `cwd`.
     """
     for field, pinned in fields:
         if not isinstance(pinned, str) or not pinned:
@@ -1118,7 +1130,17 @@ def resolve_klt(
             f"    pip install '{pin['klt_install']}'\n"
             + ("(or pass --klt /path/to/klt)" if accepts_klt_flag else hint)
         )
-    identity = klt_identity(found)
+    found = _absolute(shutil.which(found) or found)
+    remediation = (
+        "\nInstall the pinned build:\n"
+        f"    pip install '{pin['klt_install']}'\n"
+        + hint
+    )
+    try:
+        identity = klt_identity(found)
+    except ToolingError as exc:
+        # A `klt` too old to report its identity is not the pinned build either.
+        raise ToolingError(f"{exc}{remediation}") from exc
     problems = [
         f"  {field}: {identity.get(field)!r} != pinned {pinned!r}"
         for field, pinned in fields
@@ -1133,9 +1155,7 @@ def resolve_klt(
         raise ToolingError(
             f"`klt` is not the build {toolchain_path} pins:\n"
             + "\n".join(problems)
-            + "\nInstall the pinned build:\n"
-            f"    pip install '{pin['klt_install']}'\n"
-            + hint
+            + remediation
         )
     return found, identity
 

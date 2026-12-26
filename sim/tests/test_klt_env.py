@@ -1292,6 +1292,53 @@ class RequireKltTests(unittest.TestCase):
                     self.assertEqual(runner.main(), self.mod.EXIT_TOOLING)
                     self.assertIn("0123abcd", err.getvalue())
 
+    def test_a_relative_path_entry_runs_the_verified_klt_from_any_cwd(self):
+        """The runners launch `klt` with the repo root as `cwd`, where a
+        relative path can name another installation."""
+        with tempfile.TemporaryDirectory() as td:
+            for name, commit in (("caller", "deadbeef"), ("other", "0123abcd")):
+                fake = Path(td) / name / ".venv" / "bin" / "klt"
+                fake.parent.mkdir(parents=True)
+                fake.write_text(
+                    "#!/bin/sh\n"
+                    f"echo '{{\"git_commit\": \"{commit}\", \"dirty\": false}}'\n",
+                    encoding="utf-8",
+                )
+                fake.chmod(0o755)
+            start = os.getcwd()
+            self.addCleanup(os.chdir, start)
+            os.chdir(Path(td) / "caller")
+            with (
+                mock.patch.dict(os.environ, {"PATH": ".venv/bin"}),
+                mock.patch.object(
+                    self.mod, "load_toolchain_pin", return_value=self.PIN
+                ),
+            ):
+                found = (self.mod.require_klt()[0], self.mod.find_klt())
+            os.chdir(Path(td) / "other")
+            for klt in found:
+                self.assertTrue(os.path.isabs(klt), klt)
+                self.assertEqual(
+                    self.mod.klt_identity(klt)["git_commit"], "deadbeef"
+                )
+            os.chdir(start)
+
+    def test_a_klt_without_the_version_command_gets_the_install_hint(self):
+        failed = subprocess.CompletedProcess(
+            ["/bin/klt"], 2, "", "invalid choice: 'version'"
+        )
+        with (
+            mock.patch.object(self.mod, "load_toolchain_pin", return_value=self.PIN),
+            mock.patch.object(self.mod.shutil, "which", return_value="/bin/klt"),
+            mock.patch("subprocess.run", return_value=failed),
+        ):
+            with self.assertRaises(self.mod.ToolingError) as ctx:
+                self.mod.require_klt()
+        message = str(ctx.exception)
+        self.assertIn("invalid choice: 'version'", message)
+        self.assertIn("pip install 'klayout-tools==0.6.0'", message)
+        self.assertIn("uvx --from 'klayout-tools==0.6.0'", message)
+
     def test_missing_or_corrupt_toolchain_json_raises_tooling_error(self):
         with tempfile.TemporaryDirectory() as td:
             missing = Path(td) / "absent.json"
