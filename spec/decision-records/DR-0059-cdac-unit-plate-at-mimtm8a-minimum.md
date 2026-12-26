@@ -1,8 +1,8 @@
 # DR-0059: CDAC unit plate at the MIMTM.8a minimum — one 5 × 5 µm MiM plate per unit (C_u = 54.516 fF), superseding DR-0019's 4.0 µm unit
 
 - **Status**: proposed — requires EE and market review before
-  ratification (three published, user-facing drive figures change; see
-  Decision)
+  ratification (three published, user-facing drive figures would change;
+  see Decision)
 - **Date**: 2026-12-26
 - **Decided by**: Builder agent, issue #1403 (proposing, within the study
   scope recorded there on 2026-12-26, auto-selected under `--yolo` and
@@ -46,7 +46,7 @@ That plate is DR-0019's, sized into a window `spec/cdac-sizing-memo.md`
 (`C_in ≤ 20 pF`, `s ≤ 4.1975 µm`). The DRM floor sits **above that
 window's ceiling**: a 25.0 µm² plate is 54.5 fF by the measured density
 law, and 512 per side total 27.9 pF at nominal density. No single-plate unit
-satisfies both the DRM and the ratified Input row. Either a published
+satisfies both the DRM and the published Input row. Either a published
 drive figure moves, or the unit stops being a single plate. Issue #1403
 records (2026-12-26, auto-selected) that this is a study: compare (1) a direct unit of at
 least 5 × 5 µm with (2) an array whose every drawn plate is at least
@@ -59,17 +59,22 @@ It changes no layout and no generated artifact.
 **Recommend design A (proposed): the CDAC unit becomes one 5.0 × 5.0 µm
 FuseTop plate — `C_u = 54.516 fF` nominal (60.0219 fF at the measured
 `mim_ss_125c_3.30v` corner), `σ_u = 0.400 %`, side total `C_side` 27.912 pF
-nominal / 30.731 pF at the corner — and the two drive rows are re-published
-on ratification: Input, `≤ 225 Ω` at `C_pin = 100 pF` (from `≤ 250 Ω`);
-V_CM, decoupling `≥ 68 nF` (from `≥ 40 nF`) and source impedance `≤ 130 Ω`
-(from `≤ 220 Ω`).** The corner-derived limits before parasitics are
-229.6 Ω, 62.94 nF and 133.4 Ω; the published figures round against the
-user to leave a parasitic allowance. The recommendation carries two
-first-order shortfalls stated under Estimates: CDAC settling misses ½ LSB
-at the implemented comparator strobe, and acquisition with the on-chip
-switches included misses ½ LSB at the sampling edge. It is not to be
-implemented until those are closed on a resized extraction or design B is
-chosen instead.
+nominal / 30.731 pF at the corner — with study values for the two drive
+rows: Input, `≤ 225 Ω` at `C_pin = 100 pF` (published: `≤ 250 Ω`); V_CM,
+decoupling `≥ 68 nF` (published: `≥ 40 nF`) and source impedance `≤ 130 Ω`
+(published: `≤ 220 Ω`).** The corner-derived limits before parasitics are
+229.6 Ω, 62.94 nF and 133.4 Ω; the study values round against the user to
+leave a parasitic allowance. They are **not to be published until resized
+evidence supports them**: a transient on the resized extraction with the
+225 Ω / 100 pF source, a 1 MS/s transient of the 68 nF / 130 Ω `V_cm`
+network including its resonance, and, for the 65 Ω stretch figure, a
+separate 2 MS/s run. The recommendation is conditional. Acquisition with the
+on-chip switches and the charge left by the previous conversion misses ½ LSB
+at the sampling edge (B misses too, by much less), and the bit trial settles
+with only 0.23 ns of corner margin when the other bottom plates are ideal
+clamps and misses when their release switches are included. A is not to be
+implemented until those are closed on a resized extraction or another design
+is chosen.
 
 Nothing else in the array changes: 512 unit positions per side (511
 weighted + the `V_cm` terminator, DR-0011/DR-0014), the common-centroid
@@ -79,13 +84,15 @@ bottom-plate interconnect and the Metal5 top-plate mesh. The pitch moves
 2.4 µm). Design B (a series pair per unit) is **not** adopted; it is the
 documented fallback on the condition stated under Alternatives considered.
 
-This is a spec change, flagged for **EE review** (the three drive figures
-and the dynamic-row consequence under Consequences) and **market review**
-(the user's `V_cm` network must supply 70 % more decoupling and a
+This is a proposed spec change, flagged for **EE review** (the three drive
+figures and the dynamic-row consequence under Consequences) and **market
+review** (the user's `V_cm` network would have to supply 70 % more decoupling and a
 41 % lower source impedance; the input source-impedance ceiling at 100 pF
 drops 10 %).
-No ratified limit is relaxed: the rows that move tighten the requirement
-on the user, not the block's own target.
+The drive figures that move are published ones (DR-0013 and DR-0026 are
+themselves `proposed`); they tighten the requirement on the user, not the
+block's own target. The block's measured FAILs on area, ENOB and SFDR would
+be carried and widened.
 
 ## The two designs
 
@@ -107,7 +114,7 @@ All first-order arithmetic from the sources the sizing memo already uses
 (density law and `A_C = 2.0 %·µm`: `sim/device-characterization-report.md`
 §1.2/§5.1; coefficients `σ(DNL) = 22.61·σ_u`, `σ(INL) = 11.31·σ_u`,
 `σ(gain) = 32·σ_u`: memo §3; `R_on = 647.278 Ω` in-path worst, `ss_125c_2.97v`,
-`sim/device-switch-ron/`; `ln 2¹¹ = 7.62 τ` to ½ LSB: DR-0002). A's block
+`sim/device-switch-ron/`; `ln(256/0.5) = 6.24 τ` to ½ LSB of the weight-256 trial). A's block
 area is an in-memory rebuild; B's is pitch arithmetic on the model that
 rebuild validates. Reproduce with the snippets at the end of this section.
 
@@ -115,8 +122,7 @@ rebuild validates. Reproduce with the snippets at the end of this section.
 
 The drive limits use the largest unit capacitance this repository has
 measured: 60.0219 fF for a 5 µm plate at `mim_ss_125c_3.30v`
-(`sim/device-cdac-cap/records/20260731-191150-5f5288b.md`; that record
-states it was taken on a dirty tree), 1.1010 × the `tt_27c` value. The
+(`sim/device-cdac-cap/records/20261126-223814-c0e9a48.md`), 1.1010 × the `tt_27c` value. The
 same ratio is applied to the 4 µm and series-pair units. Two different
 totals follow. The **pin load** is the 511 switched units; the terminator
 `Xterm` stays between the top plate and `V_cm`
@@ -137,7 +143,7 @@ The **side total** is 512 units and is what `V_cm` releases.
 | at `C_pin = 1 nF`, `R = 25 Ω` (row: ≤ 25 Ω) | 25.50 ns, pass | 25.77 ns, pass | 25.38 ns, pass |
 | largest `R` at 1 nF | 29.41 Ω | 29.10 Ω | 29.55 Ω |
 
-Pin parasitics are not in these totals. The sampled node's extracted
+Pin parasitics are not in these totals. The external input net's extracted
 parasitic (104.6 fF on `pinp`/`pinn`, `layout/adc-top/parasitics/README.md`)
 and the input-leg T-gates' overlap and junction capacitance (itemized in
 no record) are estimated together at ≈ 0.1–0.2 pF; A's 225 Ω leaves
@@ -147,7 +153,7 @@ no record) are estimated together at ≈ 0.1–0.2 pF; A's 225 Ω leaves
 
 The top-plate switch opens on entry to `ph3`, **187.5 ns** into the
 conversion (`DR14_TP_FALL_NS`, `design/adc-top/gen_adc_top.py`), not at
-the end of a 300 ns window. From the source alone, with the record's
+the end of a 300 ns window. From the source alone, with full-scale
 nominal kicks (158 / 224 / 125 LSB for as built / A / B) and `τ_in = 30 ns`,
 the residual there is 0.305 / **0.432** / 0.241 LSB.
 
@@ -157,17 +163,24 @@ through the top-plate `V_cm` switch, which all weights share. A linear
 network with `R_leg = 647.278 Ω` (adopted fold, in-path,
 `ss_125c_2.97v`), `R_tp = 520.853 Ω` (`ron_t_f50`, the same record; a
 leaf of the same device size, used as the estimate for the switch at
-`V_cm`), `C_pin = 100 pF` and 0.2 pF on the top plate gives, for a
-full-scale (1024 LSB) step:
+`V_cm`), `C_pin = 100 pF`, the `Xterm` unit from the top plate to `V_cm`
+and 0.2 pF of top-plate parasitic (the extracted `topp` mesh is 249 fF) is
+solved for the following transition.
+
+**Initial state.** The previous conversion sampled the low rail. After ph13
+the controller releases every bottom plate to `V_cm` while the top plate
+stays floating until ph0 (`design/sar-logic/rtl/sar_ctrl.v`: `samp_tp_n`,
+`endconv`, `rel_n_*`), so charge conservation puts the top plate about half
+of full scale above `V_cm` (125 ns of release settles the bottom plates).
+At ph0 the pin is taken to be already at the high rail. The bottom plates
+then start at `V_cm`, and both they and the top plate have to move:
 
 | residual at 187.5 ns (LSB) | as built (250 Ω) | A (225 Ω) | B (250 Ω) |
 |---|---|---|---|
-| nominal capacitance | 1.17 | 3.80 | — |
-| corner capacitance | 1.61 | **5.50** | 0.68 |
+| nominal capacitance | 1.17 | 3.80 | 0.51 |
+| corner capacitance | 1.61 | **5.49** | **0.68** |
 
-The largest step from the released `V_cm` to the input is half full scale,
-which halves every entry; A is still 2.75 LSB at the corner, above ½ LSB.
-These are first-order upper estimates: both switch resistances are held at
+All three designs are above ½ LSB at the corner, B included. These are first-order upper estimates: both switch resistances are held at
 a worst value, and a linear lag appears largely as gain and delay rather
 than code error. They do show that the source-only figure overstates the
 margin, that the as-built design also misses on this model, and that A
@@ -212,29 +225,40 @@ The as-built 3.13σ is from the sizing memo's 20,000-draw run. The A and B
 figures are first-order propagation of the assumed `A_C = 2.0 %·µm`; no
 Monte Carlo has been run on either, so they are not achieved margin.
 
-### Settling and timing (worst trial `w = 256`, `Ceq = 128·C_u`)
+### Settling and timing (worst trial `w = 256`, `Ceq = 128·C_u`, 256-LSB step)
 
 The comparator is strobed **31.25 ns** into each 62.5 ns bit cycle
 (`CMP_STROBE_NS`; `vcmpclk` in
 `sim/adc-enob-fft/testbench/tb_adc_enob_fft_extracted.spice`), so that,
 not the whole cycle, is the CDAC's settling window. `R_on = 647.278 Ω` is
 the adopted fold's worst in-path value
-(`sim/device-switch-ron/records/20261127-000612-fcd059f.md`).
+(`sim/device-switch-ron/records/20261127-000612-fcd059f.md`). The weight-256
+trial moves one top plate by `(V_REF/2)·256/512` = 0.825 V at 3.3 V, which
+is 256 LSB of 3.223 mV; DR-0011 gives the same 256 LSB in either input mode.
+½ LSB therefore takes `ln(256/0.5)` = 6.24 τ.
 
 | nominal / corner capacitance | as built | A | B |
 |---|---|---|---|
 | `τ = R_on·Ceq` (ns) | 2.95 / 3.25 | 4.52 / 4.97 | 2.26 / 2.49 |
-| 7.62 τ, ½ LSB (ns) | 22.5 / 24.8 | **34.4 / 37.9** | 17.2 / 19.0 |
-| margin to the 31.25 ns strobe (ns) | +8.7 / +6.4 | **−3.2 / −6.7** | +14.0 / +12.3 |
-| unsettled at the strobe, 512-LSB step (LSB) | 0.013 / 0.034 | **0.51 / 0.96** | < 0.002 |
-| unsettled at a 2 MS/s strobe, 15.625 ns (LSB) | 2.6 / 4.2 | 16 / 22 | 0.51 / 0.96 |
+| 6.24 τ, ½ LSB, ideal clamps (ns) | 18.4 / 20.3 | 28.2 / 31.0 | 14.1 / 15.5 |
+| margin to the 31.25 ns strobe (ns) | +12.8 / +11.0 | +3.1 / **+0.23** | +17.2 / +15.7 |
+| unsettled at the strobe, ideal clamps (LSB) | 0.006 / 0.017 | 0.253 / 0.478 | < 0.001 |
+| unsettled at the strobe, release switches included (LSB) | 0.04 / 0.09 | **0.66 / 1.06** | < 0.01 |
+| unsettled at a 2 MS/s strobe, 15.625 ns, ideal clamps (LSB) | 1.3 / 2.1 | 8.1 / 11.1 | 0.25 / 0.48 |
+
+"Ideal clamps" holds the eight other switched bottom plates at fixed
+potentials. "Release switches included" puts each of them behind 520.853 Ω
+(linear model, no top-plate parasitic, no mesh RC). The first is an
+arithmetic bound that omits a known resistance; the second is a sensitivity,
+and neither is a measured margin.
 
 After the strobe, regeneration (0.86 ns) and ≈ 6 ns of logic
 (`spec/timing-budget-memo.md` §3.1) fit the second half-cycle at 1 MS/s.
-**On this first-order model A does not settle to ½ LSB at the implemented
-edge**, even at nominal capacitance. It carries no mesh RC. A settling
-check on the resized extraction is what closes or confirms this. The
-2 MS/s stretch stays unresolved for all three.
+**A meets ½ LSB at the implemented edge only with ideal clamps, by 0.23 ns
+at the corner, and misses it with the release switches included**, even at
+nominal capacitance. Neither case carries switch-drive delay or mesh RC. A
+settling check on the resized extraction is what closes or confirms this.
+At 2 MS/s only B is within ½ LSB, on the ideal-clamp bound alone.
 
 B adds one floating node per unit. With ideal capacitors it adds no pole:
 the switch sees `C_p` in series with `(C_p + C_m)`, so the only time
@@ -291,37 +315,69 @@ lag: worst-corner SFDR falls −19.00 dB per decade of `C_u` (Pearson
 The table above is schematic-axis throughout. The governing extracted
 results for the adopted DR-0050 fold, on the 27-corner grid, are
 **8.925 bits** (`tt_125c_3.63v`) and **60.28 dB** (`ff_27c_3.63v`)
-(`sim/adc-enob-fft/records/20261123-074332-78a2985.md`). The README rows'
+(`sim/adc-enob-fft/records/20261123-074332-78a2985.md`). These are
+**historical 4 µm evidence**: that run's bench hash starts `5865e666`, the
+current `tb_adc_enob_fft_extracted.spice` starts `d9a196fa`, and
+`layout/adc-top/parasitics/README.md` documents the intervening changes. The
+README rows'
 8.734 bits and 57.96 dB are the preceding unfolded extraction
 (`20261105-125230-b281aa8`), 27 corners. Neither resized design has an
 extracted point, and one 1-LSB code flip is ≈ 1 dB on this 64-sample FFT.
+`sim/dr0019-cu-sweep/run_sweep.sh` has no 54.516 fF point and rejects one
+(exit 2); adding and running that point is work owed, and A's projected loss
+stays an extrapolation until then.
 
 ### Reproducing the estimates
 
-The acquisition network (backward Euler, standard library only):
+The acquisition and bit-trial networks (backward Euler, standard library
+only). Voltages are relative to `V_cm`, in units of full scale:
 
 ```python
 W = [256, 128, 64, 32, 16, 8, 4, 2, 1]
-def residual(cu, rs, rleg=647.278, rtp=520.853, cpin=100e-12, cpar=0.2e-12, t=187.5e-9, dt=0.05e-9):
-    n = len(W) + 2; top = n - 1                       # nodes: pin, bottom plates, top
-    G = [[0.0]*n for _ in range(n)]; M = [[0.0]*n for _ in range(n)]
-    def stamp(X, i, j, y):
-        X[i][i] += y
-        if j is not None: X[j][j] += y; X[i][j] -= y; X[j][i] -= y
-    stamp(G, 0, None, 1/rs); stamp(M, 0, None, cpin); stamp(M, top, None, cpar); stamp(G, top, None, 1/rtp)
-    for k, w in enumerate(W): stamp(G, 0, k+1, 1/rleg); stamp(M, k+1, top, w*cu)
+TOP, N = len(W) + 1, len(W) + 2                       # nodes: 0 = pin, 1..9 = bottom plates, top
+
+def stamp(X, i, j, y):
+    X[i][i] += y
+    if j is not None: X[j][j] += y; X[i][j] -= y; X[j][i] -= y
+
+def solve(G, M, b, v, t, dt):
+    n = len(v)
     I = [[M[i][j]/dt + G[i][j] for j in range(n)] + [float(i == j) for j in range(n)] for i in range(n)]
     for i in range(n):
         I[i] = [x/I[i][i] for x in I[i]]
         for r in range(n):
             if r != i: I[r] = [a - I[r][i]*q for a, q in zip(I[r], I[i])]
-    v = [1.0] + [0.0]*(n-1)                           # unit step, source and pin already at 1
     for _ in range(round(t/dt)):
-        b = [sum(M[i][j]*v[j] for j in range(n))/dt + (1/rs if i == 0 else 0) for i in range(n)]
-        v = [sum(I[i][n+j]*b[j] for j in range(n)) for i in range(n)]
-    return 1024*sum(w*(1 - (v[k+1] - v[top])) for k, w in enumerate(W))/sum(W)
-for cu, rs in ((35.6528, 250), (39.253, 250), (54.516, 225), (60.0219, 225), (30.011, 250)):
-    print(cu, rs, round(residual(cu*1e-15, rs), 2))
+        rhs = [sum(M[i][j]*v[j] for j in range(n))/dt + b[i] for i in range(n)]
+        v = [sum(I[i][n+j]*rhs[j] for j in range(n)) for i in range(n)]
+    return v
+
+def network(cu, cpar):
+    G = [[0.0]*N for _ in range(N)]; M = [[0.0]*N for _ in range(N)]
+    stamp(M, TOP, None, cpar + cu)                    # parasitic + Xterm to V_CM
+    for k, w in enumerate(W): stamp(M, k+1, TOP, w*cu)
+    return G, M
+
+def acquisition(cu, rs, rleg=647.278, rtp=520.853, cpin=100e-12, cpar=0.2e-12):
+    G, M = network(cu, cpar)
+    stamp(G, 0, None, 1/rs); stamp(M, 0, None, cpin); stamp(G, TOP, None, 1/rtp)
+    for k in range(len(W)): stamp(G, 0, k+1, 1/rleg)
+    pin = 0.5                                         # source and pin already at the high rail
+    v = [pin] + [0.0]*len(W) + [0.5*511*cu/(512*cu + cpar)]     # previous sample: low rail
+    v = solve(G, M, [pin/rs] + [0.0]*(N-1), v, 187.5e-9, 0.05e-9)
+    return 1024*sum(w*(pin - (v[k+1] - v[TOP])) for k, w in enumerate(W))/511
+
+def trial(cu, rother, rleg=647.278):
+    G, M = network(cu, 0.0)
+    stamp(G, 0, None, 1.0)                            # pin node unused here
+    for k in range(len(W)): stamp(G, k+1, None, 1/(rleg if k == 0 else rother))
+    b = [0.0, 1/rleg] + [0.0]*len(W)                  # weight 256 driven through its switch
+    v = solve(G, M, b, [0.0]*N, 31.25e-9, 0.005e-9)
+    return 256*(1 - v[TOP]/0.5)
+
+for cu, rs in ((35.6528, 250), (39.253, 250), (54.516, 225), (60.0219, 225), (27.258, 250), (30.011, 250)):
+    c = cu*1e-15
+    print(cu, rs, f"acq {acquisition(c, rs):.3f}  trial: ideal {trial(c, 1e-3):.3f} switched {trial(c, 520.853):.3f}")
 ```
 
 The area and matching snippets:
@@ -368,7 +424,7 @@ EOF
 
 ```python
 import math
-N = math.log(2**11)                                   # 7.6246 tau = 1/2 LSB of an 11-bit step (DR-0002)
+N = math.log(256/0.5)                                 # 6.238 tau = 1/2 LSB of the 256-LSB w=256 trial
 K = 60.0219/54.5176                                   # measured mim_ss_125c / tt_27c, 5 um plate
 cap = lambda s: 1.99*s*s + 0.9532*s                   # fF, square plate side s in um (devchar Sec 1.2)
 pitch = lambda s: s + 2*0.6 + 1.2                     # um: MIMTM.3 enclosure x2 + MIMTM.1 space
@@ -382,8 +438,8 @@ for name, s, n in (("built", 4.0, 1), ("A", 5.0, 1), ("B", 5.0, 2)):
         print(f"  k={k:.4f} C_u {cu:.3f} pin {pin:.3f} side {side:.3f} pF"
               f"  tau_in@100pF,250 {250*(100+pin)/1e3:.2f} ns (R<={30e3/(100+pin):.1f})"
               f"  @1nF,25 {25*(1000+pin)/1e3:.2f} ns (R<={30e3/(1000+pin):.2f})"
-              f"  7.62tau {N*tau:.1f} ns  resid@31.25 {512*math.exp(-31.25/tau):.4f}"
-              f"  @15.625 {512*math.exp(-15.625/tau):.2f} LSB"
+              f"  6.24tau {N*tau:.2f} ns  resid@31.25 {256*math.exp(-31.25/tau):.4f}"
+              f"  @15.625 {256*math.exp(-15.625/tau):.2f} LSB"
               f"  Vref {256*cu*1.65e-3/1.6113:.2f} nF/{8.2e3/(256*cu/1e3):.0f} ohm"
               f"  Vcm {2*side*1.65/1.6113:.1f} nF/{8.2e3/(2*side):.1f} ohm")
 p = pitch(5.0); aA, aB = (33*p+6.2)*(17*p+6.2), (33*p+6.2)**2
@@ -404,19 +460,21 @@ print(f"SFDR A {56.41-19.00*d:.2f} dB ENOB {8.507-2.421*d:.3f}; B {59.75+f*(59.1
   node's parasitic `C_m`. The sensitivity table above shows the gain-error
   row at 3σ = 0.53 LSB — a FAIL — if `C_m` is 10 % of `C_p` with 10 %
   unit-to-unit variation. The repo's own extraction bounds only the
-  magnitude (the sampled node's 104.6 fF over ≈ 8,200 µm² of top-plate
-  surface, ≈ 13 aF/µm², suggests `C_m ≈ 1 fF ≈ 2 %` of `C_p`) and says
-  nothing about its variation; `gf180mcu.lyt` carries no parasitic data.
+  magnitude: no extracted structure resembles the mid node, so the `C_m`
+  values in that table are scenarios pending a representative extracted
+  pair, and `gf180mcu.lyt` carries no parasitic data.
   (3) *Structure*: 2,048 MiM devices instead of 1,024, 512 floating
   mid nodes per side (1,024 across the array), 512 Metal5 mid-node straps
   per side to thread through the
   top-plate mesh, and a stack no `klt drc` run has seen. It is the better
   design on every row the drive and settling questions touch — it leaves
   the Input and V_CM rows intact at the corner, settles by the strobe, and
-  moves ENOB/SFDR toward their targets — so its adoption condition is
+  moves ENOB/SFDR toward their targets — but it is not a closed fallback:
+  its acquisition residual is 0.68 LSB at the corner on the carry-over
+  model, so it owes the same resized-extraction check. Its adoption condition is
   stated rather than left implicit: if the EE and market review judges the
   three drive figures in Decision, the settling and acquisition shortfalls
-  of A, or the dynamic-row loss under Consequences, to be worth
+  of A (with B's own acquisition shown to meet ½ LSB), or the dynamic-row loss under Consequences, to be worth
   ≈ +0.086 mm² of block area, B replaces A — and only after `C_m` is
   characterized from an extracted test structure.
 - **A bridge / coupling-capacitor array** (two sub-DACs joined by a
@@ -463,14 +521,14 @@ print(f"SFDR A {56.41-19.00*d:.2f} dB ENOB {8.507-2.421*d:.3f}; B {59.75+f*(59.1
   the direction that matters.
 - kT/C, the sampled-node `C_par` divider and the systematic charge-injection
   gain term all improve (∝ 1/`C_in`).
-- No new node, device type or DRC structure: `gen_adc_top.py` changes one
-  constant (`UNIT_CAP_NM` 4000 → 5000), the pitch follows from
-  `mim_pitch`, and the tiling, centroid assignment, interconnect, LVS
+- No new node, device type or DRC structure: the plate constant moves
+  4000 → 5000 nm (with the pitch-dependent edits listed under Coordination
+  and implementation pointers), and the tiling, centroid assignment, interconnect, LVS
   recognition and dummy treatment are untouched.
 
 **What A costs — stated, not absorbed**
 
-1. **Three published drive figures change (EE and market review).**
+1. **Three published drive figures would change (EE and market review).**
    Input: `≤ 250 Ω` → `≤ 225 Ω` at `C_pin = 100 pF` (the 1 nF / ≤ 25 Ω pair
    still passes). V_CM: `≥ 40 nF` → `≥ 68 nF` and `≤ 220 Ω` → `≤ 130 Ω` —
    DR-0026's whole-array release genuinely happens in one bit cycle, so
@@ -483,10 +541,10 @@ print(f"SFDR A {56.41-19.00*d:.2f} dB ENOB {8.507-2.421*d:.3f}; B {59.75+f*(59.1
    acquisition leg — was not adopted for area (DR-0025) and would now have
    to be 1.53× wider again; re-opening DR-0025 is a separate decision this
    record does not make.
-3. **Settling and acquisition miss ½ LSB on first-order models.** 7.62 τ is
-   34.4 ns nominal / 37.9 ns corner against the 31.25 ns strobe, and the
-   on-chip acquisition network leaves 5.5 LSB (full-scale step, corner) at
-   the sampling edge. The 1 MS/s rate is the target, not a demonstrated
+3. **Acquisition misses ½ LSB and bit-trial settling is unproven.** With
+   release switches included the trial leaves 1.06 LSB at the corner (0.478
+   with ideal clamps), and the on-chip acquisition network leaves 5.49 LSB
+   (carry-over transition, corner) at the sampling edge. The 1 MS/s rate is the target, not a demonstrated
    property of the resized array; 2 MS/s is unresolved.
 4. **Area grows to ≈ 0.143 mm²** (+21.6 %): inside DR-0024's proposed
    `< 0.16 mm²` (89 %), further outside the ratified `< 0.1 mm²` (143 %).
@@ -520,8 +578,10 @@ print(f"SFDR A {56.41-19.00*d:.2f} dB ENOB {8.507-2.421*d:.3f}; B {59.75+f*(59.1
 - A 20,000-draw mismatch Monte Carlo at the resized unit, before any
   achieved gain-error margin is claimed.
 - The settling, acquisition and area figures are first-order: lumped `R_on`, no
-  top-plate mesh RC (the extracted `pinp` net carries 3.9 kΩ of lumped
-  series R), and a bounding box that `gen_adc_top.py` cannot yet complete
+  top-plate mesh RC (the extracted `topp` mesh totals 249.08 fF / 485 Ω,
+  `topn` 235.41 fF / 460 Ω, in
+  `layout/adc-top/parasitics/reports/20261224-034421-8379d190/adc_block.extract.json`;
+  the resistances are net totals distributed over terminal legs), and a bounding box that `gen_adc_top.py` cannot yet complete
   for `ADC_BLOCK` at 5.0 µm.
 - The −81 ppm/V voltage coefficient of plates at or below 5 µm (devchar
   §1.5) applies at 5.0 µm as at 4.0 µm and is still in no simulated path.
@@ -532,7 +592,8 @@ print(f"SFDR A {56.41-19.00*d:.2f} dB ENOB {8.507-2.421*d:.3f}; B {59.75+f*(59.1
   (1,024 MiM devices, counts unchanged), extraction, `sim/dr0014-sampling`,
   `sim/top-plate-cpar`, `sim/cdac-bit-settling`, `sim/adc-power`,
   `sim/vcm-drive-impedance` at the new `C_total` with the proposed 68 nF /
-  130 Ω network, the input source network at the sampling edge, settling at
+  130 Ω network at 1 MS/s (65 Ω separately at 2 MS/s), the 54.516 fF sweep
+  point, the input source network at the sampling edge, settling at
   the strobe, the resized `vddd` current, mismatch Monte Carlo, the 27-point extracted
   INL/DNL, and the full PVT suite issue #197 lists.
 
@@ -556,13 +617,14 @@ builds).
 - `README.md#target-specification` — Input row — changed (`≤ 250 Ω` →
   `≤ 225 Ω` at `C_pin = 100 pF`; corner limit 229.6 Ω). The 30 ns budget,
   the 1 nF / ≤ 25 Ω pair and the 100 pF–1 nF range are unchanged. **Applied
-  on ratification, with the implementation that draws the 5.0 µm unit —
-  not by this proposed record.**
+  on ratification, with the implementation that draws the 5.0 µm unit and
+  only once resized evidence supports it — not by this proposed record.**
 - `README.md#target-specification` — V_CM row — changed (external
   decoupling `≥ 40 nF` → `≥ 68 nF`; effective source impedance `≤ 220 Ω` →
   `≤ 130 Ω`; stretch `≈ ≤ 112 Ω` → `≤ 65 Ω` at 2 MS/s; corner limits
-  62.94 nF / 133.4 Ω / 66.7 Ω). **Applied on ratification, not by this
-  proposed record.**
+  62.94 nF / 133.4 Ω / 66.7 Ω). **Applied on ratification and only once
+  resized evidence supports it (1 MS/s, and 2 MS/s for the stretch), not by
+  this proposed record.**
 - `README.md#target-specification` — Input structure row — changed
   (track-mode pin load `18.254 pF` → `27.858 pF` nominal, `30.671 pF` at
   the corner, per side, excluding pin parasitics; side total 27.912 pF
@@ -581,7 +643,8 @@ builds).
   re-published Input figure, and the chosen unit is `C_u = 54.516 fF`.
 - `spec/timing-budget-memo.md` §3.1 — `T_CDAC_settle` — flagged (no target
   change): re-derived at 54.516 fF with the adopted fold's `R_on` it is
-  34.4 ns, beyond the 31.25 ns comparator strobe.
+  28.2 ns nominal / 31.0 ns corner for the 256-LSB trial with ideal clamps,
+  against the 31.25 ns comparator strobe.
 - `spec/decision-records/DR-0019-cdac-unit-cap-resize-for-gain-error-margin.md`
   — Status / Superseded by — changed (`proposed` → `superseded-by
   DR-0059` / `DR-0059`) **at ratification, not by this proposed record**.
@@ -600,3 +663,10 @@ builds).
   competitive. That question stays open.
 - 2026-12-26 — figures revised in PR #1416. The design recommendation
   remains proposed; neither key has passed the revised text.
+- 2026-12-26 — EE-key review at `22fe5c9d`: **request changes** (bit-trial
+  amplitude, unproven drive figures, historical extraction). Market key:
+  escalate again. Judge: changes requested (also previous-conversion charge
+  and extracted net names).
+- 2026-12-26 — revised in PR #1416: 256-LSB trial, carry-over acquisition,
+  `topp`/`topn` mesh values, drive figures held as study values. The market
+  escalation stays open.
