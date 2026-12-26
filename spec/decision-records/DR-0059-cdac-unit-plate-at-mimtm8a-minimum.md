@@ -182,6 +182,15 @@ and device capacitances. Small-signal AC on the extracted `ADC_TOP` at
 | largest `R` at 100 pF (Ω) | 242.4 / 241.3 | **223.0 / 221.9** |
 | `τ_in` at 1 nF, 25 Ω (ns) | 25.59 / 25.61, pass | 25.86 / 25.88, pass |
 
+**These figures assume the extractor's default substrate return.** The
+extracted netlist returns every parasitic capacitor to a global node `vsubs`,
+which is tied to ground only by `Rvsubs_dctie` (1 TΩ), so at 10 kHz it floats.
+Adding `RbulkTie vsubs vss 1m` to the testbench, a stiff return, gives for A
+**35.18 / 35.18 pF** (`τ_in` 33.80 ns at 250 Ω and 30.42 ns at 225 Ω; largest
+`R` 221.9 Ω at 100 pF). This is a sensitivity between two idealised returns;
+the tapped block's real substrate return is not modelled. The as-built column
+was not re-run with it.
+
 These are analog-core, single-corner figures, not a full-block PVT result, so
 no maximum `R` is proposed for publication. B has not been extracted: its
 intrinsic "pass" at 250 Ω is **not established** with parasitics. Acquisition
@@ -343,7 +352,7 @@ loads in this record come from the present Via3 routing and may move with it.
 | | as built | A | B |
 |---|---|---|---|
 | matching area per unit | 16.0 µm² | 25.0 µm² | 50.0 µm² (two plates' errors average) |
-| `σ_u` | 0.500 % | 0.400 % | 0.283 % (0.30–0.55 % with a mid-node parasitic: below) |
+| `σ_u` | 0.500 % | 0.400 % | 0.283 % (0.30–0.56 % with a mid-node parasitic: below) |
 | gain error, 3σ = 96·σ_u (row ≤ 0.5 LSB) | 0.480 LSB (3.13σ measured) | 0.384 LSB (3.9σ, analytic estimate) | 0.272 LSB (5.5σ, analytic estimate) |
 | DNL, 3σ = 67.8·σ_u (stretch < 0.5 LSB) | 0.339 LSB | 0.271 LSB | 0.192 LSB |
 | INL, 3σ = 33.9·σ_u | 0.170 LSB | 0.136 LSB | 0.096 LSB |
@@ -413,14 +422,21 @@ nodes and slow the bit trial:
 | `C_m / C_p` | 0 | 2 % | 5 % | 10 % |
 |---|---|---|---|---|
 | `C_u` | 27.258 fF | 26.988 (−1.0 %) | 26.593 (−2.4 %) | 25.960 fF (−4.8 %) |
-| `σ_u` if `C_m` varies 10 % unit-to-unit | 0.283 % | 0.300 % | 0.373 % | **0.554 %** |
-| gain error 3σ | 0.272 LSB | 0.288 | 0.358 | **0.532, FAIL** |
+| `σ_u` if `C_m` varies 10 % unit-to-unit | 0.283 % | 0.302 % | 0.379 % | **0.561 %** |
+| gain error 3σ | 0.272 LSB | 0.290 | 0.364 | **0.538, FAIL** |
 | intrinsic load, corner (pF) | 15.336 | 15.487 | 15.710 | 16.066 |
 | `τ_in` at 100 pF, 250 Ω, corner (ns) | 28.83 | 28.87 | 28.93 | 29.02 |
 | V_CM `C_dec,min` / `Z_vcm,max`, corner | 31.5 nF / 267 Ω | 31.8 / 264 | 32.2 / 260 | 33.0 / 255 |
 | at 31.25 ns, corner, ideal / switched clamps (LSB) | 0.001 / 0.009 | 0.002 / 0.011 | 0.003 / 0.016 | 0.009 / 0.026 |
 | at 15.625 ns, nominal, ideal clamps (LSB) | 0.26 | 0.35 | **0.53** | **0.93** |
 | at 15.625 ns, corner, ideal / switched clamps (LSB) | 0.48 / **1.07** | **0.65 / 1.22** | **0.94 / 1.49** | **1.55 / 2.00** |
+
+The `σ_u` row is first-order propagation through
+`C_u = C_1·C_2/(C_1 + C_2 + C_m)` with equal nominal plates: each plate has
+fractional sensitivity `(1 + r)/(2 + r)` and `C_m` has `r/(2 + r)`. With
+independent 0.4 % plate mismatch and 10 % variation of `C_m`,
+`σ_u = hypot(√2·0.4 %·(1 + r)/(2 + r), 10 %·r/(2 + r))` (snippet under
+Estimates). The gain row crosses 0.5 LSB at about 9 % (0.501 LSB).
 
 Settling residuals are referred to the settled 256-LSB step. A uniform `C_m`
 leaves the weight ratios alone, as the die-global `mim_ff`/`mim_ss` corners
@@ -438,12 +454,21 @@ only at `C_m = 0` with ideal clamps, so 2 MS/s is not established for B.**
 | V_CM (DR-0026, both arrays), intrinsic only: calculated `C_dec,min` (row ≥ 40 nF) | **41.2** (37.4) nF, over at corner | **62.9** (57.2) nF, over | 31.5 (28.6) nF, pass |
 | V_CM: calculated `Z_vcm,max` (row ≤ 220 Ω) | **204** (224.5) Ω, under at corner | **133.4** (146.9) Ω, under | 267 (294) Ω, pass |
 | V_CM at 2 MS/s (stretch column, ≈ ≤ 112 Ω), intrinsic only | 102 Ω | 66.7 Ω (≈ 63 Ω with bottom-plate parasitics; publish only after a resized 2 MS/s run) | 133 Ω |
-| `V_REF` droop per conversion, nominal (sweep axis; 50 mV check) | 4.03 mV | 6.17 mV | 3.12 mV |
+| `V_REF` peak-to-peak over 64 conversions, nominal (sweep axis; 50 mV check) | 4.03 mV | 6.17 mV | 3.12 mV |
 | CDAC peak current on `vddd`, DR-0036's binding corner | 34.38 mA | open, not estimated | open, not estimated |
 | power (§11.9.3: +13.4 % for ×2.068; estimate) | 207.9 µW schematic / 218.6 extracted | ≈ +7 % | ≈ −5 % |
 | kT/C noise, RMS (∝ 1/√C) | — | × 0.81 | × 1.14 (variance × 1.31) |
 | sampled-node `C_par` divider on node swing (∝ 1/C to first order) | — | smaller | larger; DR-0014 cancels the common divider from matched-side code decisions, so only the mismatched residual reaches the code (not estimated) |
 | `tp_inj` systematic gain (∝ 1/C) | — | improves | worsens × 1.31, estimated inside its row |
+
+The `Z_ref,max` row is DR-0002's sizing arithmetic: 7.62 τ in a **full
+62.5 ns bit cycle**. The same criterion in the 31.25 ns bench strobe window
+halves it: about 408 / 267 / 534 Ω (as built / A / B) at the corner, on
+`256·C_u`. A's margin to 240 Ω is then **1.11×**, not the full-cycle 2.2×.
+The operating margin at the decision edge is open. The droop row is
+`V(vrefn)` maximum minus minimum from 2 to 66 µs
+(`sim/dr0019-cu-sweep/testbench/tb.json`), 64 conversions, not a
+per-conversion droop; A's and B's entries are projections of that observable.
 
 The extracted figure is the governing one, 218.628 µW at `ff_125c_3.63v`
 (`sim/adc-power/records/20260923-102440-904af96.md`); the 246.5 µW of the
@@ -477,11 +502,16 @@ the summed MiM capacitance is not what `V_cm` drives then. On A's connected
 `ADC_TOP` extraction (same models and corner as the pin-load probe), a 10 kHz
 AC probe at `vcm` gives:
 
-| switch state | capacitance at `vcm` |
-|---|---|
-| release: every `rel_*` high; `hi_*`, `lo_*`, `sel_in`, `tp_gn` low | **6.44 pF** |
-| control: the same, `topp`/`topn` each held by an ideal 1.65 V source | 68.00 pF |
-| track: `sel_in`, `tp_gn` high; `rel_*`, `hi_*`, `lo_*` low | **63.15 pF** |
+| switch state | default return (`vsubs` floating) | stiff return (`RbulkTie`) |
+|---|---|---|
+| release: every `rel_*` high; `hi_*`, `lo_*`, `sel_in`, `tp_gn` low | **6.44 pF** | **9.77 pF** |
+| control: the same, `topp`/`topn` each held by an ideal 1.65 V source | 68.00 pF | 70.62 pF |
+| track: `sel_in`, `tp_gn` high; `rel_*`, `hi_*`, `lo_*` low | **63.15 pF** | **63.26 pF** |
+
+In the release probe with the default return, `vsubs` moves 0.68 V per volt of
+`vcm` excitation. The stiff return (see the pin-load probe above) raises the
+release load by 52 %, so the release figure depends strongly on an assumption
+this record has not validated.
 
 To repeat it, use the pin-load probe's deck with `vdd`, `vref` at 3.3 V,
 `pinp`, `pinn`, `vcm` at 1.65 V, AC 1 on `vcm` only, and read
@@ -710,6 +740,9 @@ for name, h, rows in (("A", h0, 16), ("B", w, 32)):   # one 0.46 um gap per Via4
     extra_h = h - h0 + rows*(1.06 - 0.6)
     print(f"{name}: array/side {w*(h + rows*0.46):.0f}  ADC_TOP {727.33*(191.8+extra_h):.0f}"
           f"  ADC_BLOCK {763.705*(191.8+extra_h):.0f} um^2")
+for r in (0, 0.02, 0.05, 0.09, 0.10):                 # B: r = C_m/C_p, C_m varies 10 %
+    s_u = math.hypot(math.sqrt(2)*0.4*(1+r)/(2+r), 10*r/(2+r))   # %
+    print(f"B r={r:.2f} sigma_u {s_u:.3f} %  gain3s {96*s_u/100:.4f} LSB")
 d = math.log10(cap(5.0)/35.6528); f = math.log10(cap(5.0)/2/26.0)/math.log10(30/26)
 print(f"SFDR A {56.41-19.00*d:.2f} dB ENOB {8.507-2.421*d:.3f}; B {59.75+f*(59.19-59.75):.2f} dB {8.960+f*(8.780-8.960):.3f}")
 ```
@@ -722,7 +755,7 @@ print(f"SFDR A {56.41-19.00*d:.2f} dB ENOB {8.507-2.421*d:.3f}; B {59.75+f*(59.1
   ratified row; a new area record would have to precede any layout work.
   (2) *Its matching claim rests on a quantity with no model*: the mid
   node's parasitic `C_m`. The sensitivity table above shows the gain-error
-  row at 3σ = 0.53 LSB — a FAIL — if `C_m` is 10 % of `C_p` with 10 %
+  row at 3σ = 0.54 LSB — a FAIL — if `C_m` is 10 % of `C_p` with 10 %
   unit-to-unit variation. The repo's own extraction bounds only the
   magnitude: no extracted structure resembles the mid node, so the `C_m`
   values in that table are scenarios pending a representative extracted
@@ -820,7 +853,9 @@ print(f"SFDR A {56.41-19.00*d:.2f} dB ENOB {8.507-2.421*d:.3f}; B {59.75+f*(59.1
    ≈ 125 Ω, but release and acquisition load the rail very differently and
    the necessary network at 1 and 2 MS/s is not known. The 30 ns budget, the
    100 pF–1 nF `C_pin` range and the V_REF row's targets do not change;
-   V_REF's margins shrink to 2.5× (decoupling) and 2.2× (impedance).
+   V_REF's margins shrink to 2.5× (decoupling) and 2.2× (impedance). Both are
+   full-cycle sizing arithmetic; at the 31.25 ns strobe the impedance figure
+   is about 1.11× and the operating margin is open.
 2. **The two FAILing dynamic rows get worse (EE review).** At ≈ 52.9 dB /
    ≈ 8.06 bits (schematic worst corner, extrapolated) the SFDR miss widens
    from 5.6 to ≈ 9.1 dB. The lever the sweep identified — widening the
@@ -895,7 +930,8 @@ measured resized response, and this record supplies neither.
   (1,024 MiM devices, counts unchanged), extraction, `sim/dr0014-sampling`,
   `sim/top-plate-cpar`, `sim/cdac-bit-settling`, `sim/adc-power`,
   `sim/vcm-drive-impedance` at the new `C_total` with the chosen network at
-  1 MS/s (and separately at 2 MS/s), full-block PVT pin load, the 54.516 fF sweep
+  1 MS/s (and separately at 2 MS/s), full-block PVT pin load, the tapped
+  block's substrate return (it moves the pin and `V_cm` loads), the 54.516 fF sweep
   point, the input source network at the sampling edge, settling at
   the strobe, the resized `vddd` current, mismatch Monte Carlo, the 27-point extracted
   INL/DNL, and the full PVT suite issue #197 lists.
@@ -932,8 +968,10 @@ builds).
   change is applied on ratification and only once resized evidence supports
   it, not by this proposed record.**
 - `README.md#target-specification` — Input structure row — changed
-  (intrinsic switched capacitance `18.219 pF` → `27.858 pF` nominal,
-  `30.671 pF` at the corner, per side; side total 27.912 pF nominal. The
+  (the row publishes `18.254 pF`, all 512 units; its A equivalent is
+  `27.912 pF` nominal. Intrinsic switched capacitance, 511 units, is
+  `18.219 pF` → `27.858 pF` nominal,
+  `30.671 pF` at the corner, per side. The
   track-mode pin load is larger: 34.54 / 35.17 pF at the corner,
   single-ended / differential, on the analog core). Its `R_on` range is the nine-leg bank measurement (see
   Acquisition) and is re-measured with the implementation. Its 5.3 MHz is the
@@ -1022,3 +1060,11 @@ builds).
   allowance and are left open (#1419), and the 1 nF acquisition and end-to-end
   bandwidth shortfalls are stated. The open items above and the market
   escalation stay open.
+- 2026-12-26 — at `74573517`, EE key: request changes; market key: escalate;
+  Judge: changes requested (B's matching propagation with a mid-node
+  parasitic, the substrate return behind A's loads, reference margin and
+  droop windows).
+- 2026-12-26 — revised in PR #1416: B's matching columns recomputed, both
+  substrate returns reported, reference windows labelled. The compliant
+  footprint, resized PVT evidence, the carried FAILs and the market escalation
+  stay open.
