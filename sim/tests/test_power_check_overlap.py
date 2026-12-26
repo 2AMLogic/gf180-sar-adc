@@ -28,7 +28,7 @@ class PowerCheckOverlapTest(unittest.TestCase):
         reports = Path(power.REPORTS_DIR) / latest_record(power.REPORTS_DIR)
         checked = {}
 
-        def replay_report(_klt, _layout, spec_path):
+        def replay_report(_klt, _layout, spec_path, *, want_text=True):
             spec = Path(spec_path)
             self.assertEqual(spec.parent.parent, parent)
             first_call = not checked
