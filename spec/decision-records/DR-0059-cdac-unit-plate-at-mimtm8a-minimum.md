@@ -223,9 +223,10 @@ ly = kdb.Layout(); ly.read("layout/adc-top/adc_block.gds")
 reg = kdb.Region(ly.cell("ADC_BLOCK").begin_shapes_rec(ly.layer(75, 0)))
 print(reg.count(), sum(p.area() * ly.dbu**2 < 25.0 for p in reg.each()))
 EOF
-# 2. The rule at equality: the deck's own expression in KLayout's DRC dialect
-#    (host app 0.30.12) on FuseTop plates of 4.0, 5.0 and 5.001 um square
-#    -> "[4000]" only: exactly 25.000 um^2 does not fire (max is exclusive).
+# 2. The rule at equality, through the pinned toolchain: the native deck
+#    (gf180mcuD, open_pdks f6eeac7d; klt resolves it from $PDK_ROOT) on FuseTop
+#    plates of 4.0, 5.0 and 5.001 um square -> exactly one MIMTM.8a marker,
+#    bbox (0,0)-(4000,4000): exactly 25.000 um^2 does not fire (max exclusive).
 REPO="$PWD"; cd "$(mktemp -d)"
 "$KP" - <<'EOF'
 import klayout.db as kdb
@@ -233,12 +234,10 @@ ly = kdb.Layout(); ly.dbu = 0.001; top = ly.create_cell("TOP"); li = ly.layer(75
 for i, s in enumerate((4000, 5000, 5001)): top.shapes(li).insert(kdb.Box(i*20000, 0, i*20000 + s, s))
 ly.write("probe_8a.gds")
 EOF
-cat > probe_8a.drc <<'EOF'
-source("probe_8a.gds"); fusetop = input(75, 0)
-show = lambda { |r| r.data.each.map { |p| p.bbox.width }.sort.inspect }
-puts show.call(fusetop.with_area(nil, 25.um))
-EOF
-klayout -b -r probe_8a.drc
+klt drc --engine klayout --top TOP -o probe_8a.drc.json probe_8a.gds \
+  --deck-var variant=gf180mcuD --deck-var metal_top=11K --deck-var metal_level=5LM \
+  --deck-var mim_option=B --deck-var decks=all --deck-var run_mode=deep --deck-var threads=2
+python3 -c 'import json; r = json.load(open("probe_8a.drc.json")); print([(m["rule"], m["bbox"]["right"]) for m in r["violations"] if m["rule"] == "MIMTM.8a"])'
 cd "$REPO"
 # 3. A's ADC_TOP at a 5.0 um plate: gen_adc_top.build() in memory (draws and
 #    writes nothing) -- the call area_feasibility.py's unit_cap_sweep makes.
@@ -320,8 +319,8 @@ print(f"SFDR A {56.41-19.00*d:.2f} dB ENOB {8.507-2.421*d:.3f}; B {59.75+f*(59.1
 - **A plate above the minimum for rule margin** (e.g. 5.2 µm, 27.0 µm²).
   Costs ∝ `C_u` on every row above for no electrical benefit; 5.000 µm on
   the 1 nm grid is exactly 25.000 µm² and the deck's `with_area(nil, 25.um)`
-  does not fire at equality (probed in KLayout's DRC dialect; snippet under
-  Estimates). Left as an implementation parameter: an implementation
+  does not fire at equality (the native deck run through `klt drc --engine
+  klayout` on a three-plate probe; snippet under Estimates). Left as an implementation parameter: an implementation
   that wants margin against a deck revision pays the proportional price
   knowingly.
 - **Waive `MIMTM.8a`.** Outside this study by the operator's ruling: a DRM
