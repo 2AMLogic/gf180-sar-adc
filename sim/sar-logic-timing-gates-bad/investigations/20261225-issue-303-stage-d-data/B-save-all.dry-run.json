@@ -1,0 +1,75 @@
+{
+  "dry_run": true,
+  "status": "valid",
+  "engine": "ngspice",
+  "backend": "batch",
+  "hosts": 1,
+  "netlist": "/home/ubuntu/GitHub/gf180-sar-adc/.loom/worktrees/issue-303/sim/sar-logic-timing-gates-bad/investigations/20261225-issue-303-stage-d-data/vdd2-3p63v.spice",
+  "models_lib": "/home/ubuntu/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuD/libs.tech/ngspice/sm141064.ngspice",
+  "unit_count": 1,
+  "units": [
+    {
+      "corner_id": "sf/novdd/27C"
+    }
+  ],
+  "monte_carlo": null,
+  "staged_files": [],
+  "warnings": [],
+  "batch": {
+    "capacity": "spot"
+  },
+  "job_ceiling": {
+    "basis": "conservative_serial_bound",
+    "unit_count": 1,
+    "job_unit_count": 1,
+    "per_unit_timeout_s": 2400,
+    "overhead_s": 120.0,
+    "job_bound_s": 2520.0,
+    "max_job_seconds": 3600.0,
+    "max_job_seconds_source": "fleet_config",
+    "exceeds_ceiling": false,
+    "check": "warn",
+    "max_units_per_job": 1,
+    "recommended_hosts": 1,
+    "image_profile": "sim"
+  },
+  "published_runner": {
+    "status": "match",
+    "client_klt_version": "0.10.12.dev16+g9ff9a5764e1a",
+    "images": [
+      {
+        "pdk": "gf180mcu",
+        "region": "us-east-1",
+        "klt_version": "0.10.0",
+        "klt_ref": null,
+        "pdk_variants": [
+          "sky130A",
+          "gf180mcuD",
+          "gf180mcuC",
+          "ihp-sg13g2"
+        ],
+        "open_pdks_commit": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "ngspice_version": "47",
+        "pdk_snapshot": null
+      }
+    ]
+  },
+  "diagnostics": [
+    {
+      "severity": "warning",
+      "code": "model_bin_range_preflight",
+      "message": "preflight: instance 'X_i_2' (nfet_06v0) with w=3.65e-07u l=6e-07u falls inside no bin of the model library; nearest bin is w 0.3..100.001 um, l 0.6..0.7 um. ngspice may abort with \"could not find a valid modelname\" (advisory; does not prove a local run would differ, see issue #5138)",
+      "instance": "X_i_2",
+      "model": "nfet_06v0",
+      "w_um": 3.65e-07,
+      "l_um": 6e-07,
+      "nearest_bin": {
+        "lmin_um": 0.6,
+        "lmax_um": 0.7,
+        "wmin_um": 0.3,
+        "wmax_um": 100.00099999999999
+      },
+      "source": "model_library_bins"
+    }
+  ]
+}

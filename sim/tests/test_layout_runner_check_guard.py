@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""`--check` must not launch the record-only provenance probes (issue #1007).
+"""`--check` must not launch the record-only provenance probes (issue #1007),
+and must ask its cases for the JSON contract alone (issue #1420).
 
 The four `layout/` signoff runners (DRC, LVS, ERC, power) stamp a toolchain
 provenance block into the record they mint.  `--check` writes no record, so
@@ -10,13 +11,27 @@ for DRC/LVS) and the interpreter probes for the `klayout` package (DRC/LVS
 else pins those guards, so moving a probe back above its guard would silently
 regress `--check` latency.
 
+The same goes for the courtesy text rendering (#1420).  Each case is a JSON
+`klt` launch that carries the verdict, followed by a second, text-format
+launch whose only reader is `klt_env.write_case_reports`, so every runner
+passes `want_text=not args.check` to its per-case wrapper.  `--check` must
+pass `False` there and a record run `True`: a record run that passed `False`
+would mint empty `.txt` artifacts into append-only evidence.
+
 The test is hermetic: `subprocess.run` is replaced by a recorder that never
 launches anything, so no `klt`, `git` or network is needed.  Each runner's
 `main()` is driven with the tool-resolution stubs it needs and is stopped by a
-sentinel exception raised from the first per-case call, which proves the
-pre-loop section (where the guards live) was fully executed.  Every runner is
-also run without `--check` as a control: the same probes must appear there, so
-the `--check` assertion cannot pass vacuously.
+sentinel raised from the first per-case wrapper call, which proves the pre-loop
+section (where the guards live) was fully executed and reveals the mode that
+call was asked for.  Every runner is also run without `--check` as a control:
+the same probes must appear there and the wrapper must be asked for text, so
+neither `--check` assertion can pass vacuously.
+
+LVS is the one runner whose `klt lvs` cases are preceded by extractions.  Those
+are the other `klt` client (`_run_extract_json`: one JSON launch that has to
+produce a netlist to byte-compare), not the one the text gate is in, so the
+sentinel sits on `run_lvs_case` and the extractions are stepped over --
+recording that `--check` still runs every one of them.
 
 NOT asserted: "zero subprocesses".  DRC/LVS legitimately run `klt --version`
 before the guard; only record-only probes are counted.
@@ -37,11 +52,34 @@ LAYOUT = REPO / "layout"
 
 
 class CaseLoopReached(Exception):
-    """Raised from the first per-case call: the pre-loop section completed."""
+    """Raised from the first per-case wrapper call; carries its `want_text`."""
+
+    def __init__(self, want_text):
+        super().__init__(want_text)
+        self.want_text = want_text
 
 
-def _reach(*_args, **_kwargs):
-    raise CaseLoopReached
+class _Sentinel:
+    """Stands in for a runner's per-case wrapper: records the `want_text` it
+    was asked for, then stops `main()` before any `klt` launch.
+
+    `extractions` collects the LVS extraction calls stepped over on the way,
+    in order.
+    """
+
+    def __init__(self):
+        self.extractions: list = []
+
+    def __call__(self, *_args, **kwargs):
+        raise CaseLoopReached(kwargs.get("want_text"))
+
+    def extract(self, kind: str):
+        """A stand-in for an extraction entry point: report no devices."""
+        def run(*_args, **_kwargs):
+            self.extractions.append(kind)
+            return {}, "", []
+
+        return run
 
 
 class _Patcher:
@@ -71,19 +109,21 @@ def _stub_klt_pin(mod, monkeypatch):
     monkeypatch.setattr(mod, "find_klayout_python", lambda: "/nonexistent/python")
 
 
-def _stub_drc(mod, monkeypatch):
+def _stub_drc(mod, monkeypatch, sentinel):
     _stub_klt_pin(mod, monkeypatch)
-    monkeypatch.setattr(mod, "run_cell", _reach)
+    monkeypatch.setattr(mod, "run_cell", sentinel)
 
 
-def _stub_lvs(mod, monkeypatch):
+def _stub_lvs(mod, monkeypatch, sentinel):
     _stub_klt_pin(mod, monkeypatch)
-    monkeypatch.setattr(mod, "run_extract", _reach)
+    monkeypatch.setattr(mod, "run_extract", sentinel.extract("proof"))
+    monkeypatch.setattr(mod, "run_block_extract", sentinel.extract("block"))
+    monkeypatch.setattr(mod, "run_lvs_case", sentinel)
 
 
-def _stub_report_runner(mod, monkeypatch):
+def _stub_report_runner(mod, monkeypatch, sentinel):
     monkeypatch.setattr(mod, "resolve_klt", lambda pin, override: ("/nonexistent/klt", {}))
-    monkeypatch.setattr(mod, "run_case", _reach)
+    monkeypatch.setattr(mod, "run_case", sentinel)
 
 
 RUNNERS = {
@@ -105,9 +145,16 @@ def _module(name: str):
 
 
 def _run_main(case, name, argv, tmp_path):
+    """Drive `<runner> <argv>` up to its first per-case wrapper call.
+
+    Returns `(probes, want_text, extractions)`: the record-only probes
+    launched before the loop, the text mode that call was asked for, and the
+    LVS extractions run before it (`[]` for the other three).
+    """
     monkeypatch = _Patcher(case)
     mod = _module(name)
-    RUNNERS[name][1](mod, monkeypatch)
+    sentinel = _Sentinel()
+    RUNNERS[name][1](mod, monkeypatch, sentinel)
     # Keep `klt_env.toolchain_record`'s own interpreter probe hermetic too.
     monkeypatch.setattr(sys.modules["klt_env"], "find_klayout_python",
                         lambda: "/nonexistent/python")
@@ -125,9 +172,10 @@ def _run_main(case, name, argv, tmp_path):
 
     monkeypatch.setattr(subprocess, "run", fake_run)
     monkeypatch.setattr(sys, "argv", [RUNNERS[name][0], *argv])
-    with case.assertRaises(CaseLoopReached):
+    with case.assertRaises(CaseLoopReached) as reached:
         mod.main()
-    return [a for a in launched if _is_record_probe(a)]
+    probes = [a for a in launched if _is_record_probe(a)]
+    return probes, reached.exception.want_text, sentinel.extractions
 
 
 class LayoutRunnerCheckGuardTest(unittest.TestCase):
@@ -139,7 +187,7 @@ class LayoutRunnerCheckGuardTest(unittest.TestCase):
     def test_check_skips_record_only_probes(self):
         for name in sorted(RUNNERS):
             with self.subTest(name=name):
-                probes = _run_main(self, name, ["--check"], self.tmp_path)
+                probes, _, _ = _run_main(self, name, ["--check"], self.tmp_path)
                 self.assertEqual(
                     probes, [],
                     f"{name} --check launched record-only probes: {probes}")
@@ -147,7 +195,7 @@ class LayoutRunnerCheckGuardTest(unittest.TestCase):
     def test_non_check_control_launches_probes(self):
         for name in sorted(RUNNERS):
             with self.subTest(name=name):
-                probes = _run_main(self, name, [], self.tmp_path)
+                probes, _, _ = _run_main(self, name, [], self.tmp_path)
                 self.assertTrue(
                     any(p[0] == "git" for p in probes),
                     f"{name} control launched no git probe; the --check "
@@ -156,6 +204,35 @@ class LayoutRunnerCheckGuardTest(unittest.TestCase):
                     self.assertTrue(
                         any(p[1:2] == ["-c"] for p in probes),
                         f"{name} control launched no interpreter probe: {probes}")
+
+    def test_check_asks_for_the_json_contract_alone(self):
+        for name in sorted(RUNNERS):
+            with self.subTest(name=name):
+                _, want_text, _ = _run_main(self, name, ["--check"], self.tmp_path)
+                self.assertIs(
+                    want_text, False,
+                    f"{name} --check asked its cases for want_text={want_text!r}; "
+                    f"the courtesy text launch would not be skipped")
+
+    def test_non_check_control_asks_for_the_courtesy_text(self):
+        for name in sorted(RUNNERS):
+            with self.subTest(name=name):
+                _, want_text, _ = _run_main(self, name, [], self.tmp_path)
+                self.assertIs(
+                    want_text, True,
+                    f"{name} control asked its cases for want_text={want_text!r}; "
+                    f"a record would carry empty .txt artifacts")
+
+    def test_lvs_still_runs_every_extraction_in_both_modes(self):
+        """#1420 gates the `klt lvs` courtesy launch only: extraction has to
+        produce and check its netlists under --check too."""
+        lvs = _module("lvs")
+        blocks = len(lvs.load_manifest(lvs.MANIFEST)["block_extractions"])
+        self.assertTrue(blocks, "no block extractions to step over")
+        for argv in (["--check"], []):
+            with self.subTest(argv=argv):
+                _, _, extractions = _run_main(self, "lvs", argv, self.tmp_path)
+                self.assertEqual(extractions, ["proof", *["block"] * blocks])
 
 
 if __name__ == "__main__":

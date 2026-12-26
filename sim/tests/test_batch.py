@@ -2735,6 +2735,76 @@ class SubmitTests(unittest.TestCase):
                 batch.klt_available("klt")
 
 
+class KltSaidTests(unittest.TestCase):
+    """Issue #1414: a ``klt sim`` that produced no usable document raises with
+    klt's own words -- its stderr, else its stdout, trimmed and cut to its last
+    4,000 characters -- and the request, set and deck paths say it alike."""
+
+    SAID = "klt: batch_no_capacity: the fleet is full"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        tb = make_tb(self.root, {"analyses": ["op"], "measure": {"vout": "v(out)"}})
+        self.members = batch.build_supply_set(
+            tb, make_pdk(self.root / "pdk"), batch.check_exportable(tb),
+            corners.resolve_corners(["tt"]), [27.0], [2.97, 3.3, 3.63], timeout_s=60,
+        )
+
+    def _launches(self):
+        return {
+            "request": (
+                lambda: batch.submit(Path("r.json"), Path("out"), "batch"),
+                "`klt sim` returned no corner report (exit 1); nothing was simulated "
+                "locally. klt said:\n",
+            ),
+            "set": (
+                lambda: batch.submit_set(self.members, self.root, self.root / "out", "batch"),
+                "`klt sim --batch-set` returned no set report (exit 1); nothing was "
+                "simulated locally. klt said:\n",
+            ),
+            "deck": (
+                lambda: batch.submit_decks(Path("decks.json"), Path("out"), "batch"),
+                "`klt sim` returned no deck report (exit 1); nothing was simulated "
+                "locally. klt said:\n",
+            ),
+        }
+
+    def _message(self, launch, stdout="", stderr=""):
+        proc = mock.Mock(stdout=stdout, stderr=stderr, returncode=1)
+        with mock.patch.object(batch, "klt_available", return_value=["klt"]), \
+                mock.patch.object(batch.subprocess, "run", return_value=proc):
+            with self.assertRaises(batch.BatchError) as caught:
+                launch()
+        return str(caught.exception)
+
+    def test_stderr_is_quoted_over_a_stdout_that_is_not_a_document(self):
+        for name, (launch, head) in self._launches().items():
+            with self.subTest(name):
+                got = self._message(launch, stdout="not a document", stderr=f"  {self.SAID}\n")
+                self.assertEqual(got, head + self.SAID)
+
+    def test_stdout_is_quoted_when_stderr_is_empty(self):
+        for name, (launch, head) in self._launches().items():
+            with self.subTest(name):
+                got = self._message(launch, stdout=f"  {self.SAID}  \n", stderr="")
+                self.assertEqual(got, head + self.SAID)
+
+    def test_a_long_saying_is_trimmed_then_cut_to_its_last_4000_characters(self):
+        said = "x" * 4000 + self.SAID
+        for name, (launch, head) in self._launches().items():
+            with self.subTest(name):
+                got = self._message(launch, stderr=f"  {said}\n")
+                self.assertEqual(got, head + said[-4000:])
+                self.assertEqual(len(got), len(head) + 4000)
+
+    def test_a_silent_klt_is_quoted_as_nothing(self):
+        for name, (launch, head) in self._launches().items():
+            with self.subTest(name):
+                self.assertEqual(self._message(launch, stdout="  \n", stderr=""), head)
+
+
 class KltChildEnvTests(unittest.TestCase):
     """Issue #1343: the environment a ``klt sim`` child is started with."""
 
@@ -4092,6 +4162,11 @@ class SubmitCollectTests(unittest.TestCase):
         records = self.experiment / "records"
         return sorted(p.name for p in records.glob("*.md")) if records.is_dir() else []
 
+    def _staged_bytes(self, klt_dir: Path) -> dict[str, bytes]:
+        """The bodies and requests laid down under ``klt_dir``, by file name."""
+        return {f"{stem}{suffix}": (klt_dir / f"{stem}{suffix}").read_bytes()
+                for stem in self.STEMS for suffix in (".spice", ".json")}
+
     def _assert_collected_through(self, directory, jobs=3, since=0):
         """Every job was read, and every member attached, through ``directory``:
         its requests, and the ``-o`` the submit gave each member under it.
@@ -4221,6 +4296,42 @@ class SubmitCollectTests(unittest.TestCase):
             self.assertNotIn("--batch-set", argv)
         self.assertEqual(sub.launched_jobs(),
                          [self.fleet.job_of(f"{s}.json") for s in self.STEMS])
+
+    def test_a_submit_only_run_stages_the_bytes_a_blocking_run_sends(self):
+        """Issue #1422: both fresh routes prepare a grid through one step. For
+        the same grid and flags, the bodies and requests a ``--submit-only``
+        run leaves for a later ``--collect`` are byte for byte the ones a
+        blocking run hands ``klt sim --batch-set``: the flags a submission
+        records are the flags its requests carry."""
+        extra = ["--timeout", "900", "--ngspice-threads", "2", "--save-measured-vectors",
+                 "--max-units-per-job", "4", "--max-concurrent-jobs", "2"]
+        code, out, err = self._submit(extra=extra)
+        self.assertEqual(code, cli.EXIT_OK, err)
+        deferred = self._staged_bytes(self._submission_dir(out) / "klt")
+        blocking = {}
+
+        def capture(members, request_dir, outdir, requested, **kwargs):
+            blocking.update(self._staged_bytes(request_dir))
+            return ([batch.SupplyOutcome(
+                m.supply_v, m.request_name,
+                report=fleet_report(self.work / "out" / m.stem, m.supply_v)(outdir / m.stem),
+            ) for m in members], {"schema_version": 1, "status": "pass", "requests": []})
+
+        with mock.patch.object(cli.batch_mod, "submit_set", side_effect=capture):
+            code, _, err = self._main([str(self.experiment), "--quiet", "--subset-reason", "test",
+                                       *extra])
+        self.assertEqual(code, cli.EXIT_OK, err)
+        self.assertEqual(deferred, blocking)
+        # What was compared carries the flags, not the defaults.
+        request = json.loads(deferred[f"{self.STEMS[0]}.json"])
+        self.assertEqual(request["options"]["timeout_s"], 900)
+        self.assertEqual(request["options"]["ngspice_init"],
+                         ["set numdgt=10", "set num_threads=2"])
+        self.assertEqual(request["options"]["save_mode"], "netlist")
+        self.assertEqual(request["batch"], {"max_units_per_job": 4, "max_concurrent_jobs": 2})
+        body = deferred[f"{self.STEMS[0]}.spice"]
+        self.assertIn(b".save v(out)", body)
+        self.assertIn(b".param vdd_val=2.97", body)
 
     def test_collect_from_a_fresh_invocation_writes_the_ordinary_record(self):
         code, out, _ = self._submit()

@@ -322,12 +322,29 @@ def run_klt_report(
     *,
     label: str,
     repo_root: str | None = None,
+    want_text: bool = True,
 ) -> tuple[dict, str, int]:
     """Return the decoded JSON report, courtesy text, and JSON exit code.
 
     Runners with repo-relative arguments supply `repo_root` as the working
     directory. Use `label` to identify the input if the JSON invocation
     fails or emits an invalid report.
+
+    `want_text=False` skips the second invocation and returns `""` in the
+    text's place. Only the JSON invocation bears the verdict: every runner
+    asserts on `report` and the exit code, and the text has exactly one
+    consumer, `write_case_reports` below, which a `--check` run never
+    reaches. Each runner therefore asks for the text only on a run that
+    mints a record (`want_text=not args.check`, the same gate as its
+    `toolchain` probe) -- the nightly's four `--check` runs were launching
+    42 courtesy renderings per night that nothing read (issue #1420).
+
+    The default stays `True` on purpose: a caller that forgets the argument
+    then spends one subprocess it did not need, where a default of `False`
+    would mint a record whose `.txt` artifacts are all empty. The record
+    run's launch is unchanged -- same argv with `text`, same working
+    directory, `NO_COLOR=1` -- so the `.txt` a record carries is the bytes
+    it always was.
     """
     argv = [klt, subcommand, *args, "--format"]
     json_proc = subprocess.run(
@@ -344,6 +361,9 @@ def run_klt_report(
         raise ToolingError(
             f"klt {subcommand} emitted non-JSON for {label}: {exc}"
         ) from exc
+
+    if not want_text:
+        return report, "", json_proc.returncode
 
     text_proc = subprocess.run(
         [*argv, "text"],

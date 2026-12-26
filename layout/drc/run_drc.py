@@ -119,8 +119,11 @@ def regenerate(manifest: dict, python: str) -> None:
         print(f"  regenerated {cell['gds']}")
 
 
-def run_cell(klt: str, gds_path: str, deck: str) -> tuple[dict, str, int]:
-    """Run `klt drc` twice: JSON (the contract) and text (a courtesy view).
+def run_cell(
+    klt: str, gds_path: str, deck: str, *, want_text: bool = True
+) -> tuple[dict, str, int]:
+    """Run `klt drc` for JSON (the contract) and, under `want_text`, again
+    for text (a courtesy view, wanted by a record run only -- #1420).
 
     Invoked from the repo root with a repo-relative path, so the report's
     ``file`` field is portable: an absolute path would bake this machine's
@@ -136,6 +139,7 @@ def run_cell(klt: str, gds_path: str, deck: str) -> tuple[dict, str, int]:
         (0, 3),
         label=gds_path,
         repo_root=REPO_ROOT,
+        want_text=want_text,
     )
 
 
@@ -334,7 +338,9 @@ def main() -> int:
                 )
 
             digest = sha256(gds_path)
-            report, text, exit_code = run_cell(klt, gds_path, deck)
+            report, text, exit_code = run_cell(
+                klt, gds_path, deck, want_text=not args.check
+            )
             failures = check_cell(cell, report)
             if digest != cell["sha256"]:
                 failures.append(

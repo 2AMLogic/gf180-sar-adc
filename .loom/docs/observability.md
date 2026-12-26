@@ -1646,6 +1646,7 @@ Guards: `kind_producer.rs` fails when a kind loses its last producer; `kind_expo
 | `eta.stage_occupancy` | observability/stage_occupancy.rs | daemon | logs |  |
 | `eta.stage_entry` | observability/stage_entry_fact.rs | daemon | logs |  |
 | `step.stderr` | sweep_registry/step_spawn/failure_facts.rs | daemon | logs | Bounded (2,000 B), producer-redacted diagnostic stderr tail of a failed step, joined to its `loom.sweep` span (#16734). |
+| `loom.fleet.sync` | fleet_sync/telemetry.rs | daemon | logs | One per fleet-sync pass (#17854) on a host that reads a fleet store: `ok` / `error`, a closed-set reason, whether the store came from the cache, and the store commit read. A host with no `fleet.repo` runs no pass and emits none. |
 
 
 ## 4. The backend: deploy your own Cloudflare Worker

@@ -650,6 +650,15 @@ class RunExtractParasiticsDelegationTests(unittest.TestCase):
 
 
 class SignoffRunnerTests(unittest.TestCase):
+    """The four runners' per-case wrappers around `klt_env.run_klt_report`.
+
+    `MODES` is both ways a runner asks its wrapper for a report (issue
+    #1420): the record run, which keeps the courtesy text, and the `--check`
+    run, which asks for the JSON contract alone. Every assertion below runs
+    in both, so the JSON launch is held identical whether or not the
+    courtesy launch follows it.
+    """
+
     @classmethod
     def setUpClass(cls):
         cls.runners = {
@@ -657,28 +666,40 @@ class SignoffRunnerTests(unittest.TestCase):
             for name in ("drc", "lvs", "erc", "power")
         }
 
-    def _assert_report(self, invoke, command, *, label, rc, cwd=str(REPO), report=None):
+    MODES = (True, False)
+
+    def _assert_report(
+        self, invoke, command, *, label, rc, cwd=str(REPO), report=None, want_text=True
+    ):
         if report is None:
             report = {"status": "ok"}
+        launches = [subprocess.CompletedProcess([], rc, json.dumps(report), "")]
+        if want_text:
+            launches.append(subprocess.CompletedProcess([], 0, "text report", ""))
         with mock.patch("subprocess.run") as launch:
-            launch.side_effect = [
-                subprocess.CompletedProcess([], rc, json.dumps(report), ""),
-                subprocess.CompletedProcess([], 0, "text report", ""),
-            ]
-            result = invoke()
-            self.assertEqual(result[:3], (report, "text report", rc))
-            json_call, text_call = launch.call_args_list
-            for call, fmt in ((json_call, "json"), (text_call, "text")):
-                self.assertEqual(call.args[0], ["klt", *command, "--format", fmt])
-                self.assertEqual(call.kwargs.get("cwd"), cwd)
-            self.assertEqual(text_call.kwargs.get("env", {}).get("NO_COLOR"), "1")
+            launch.side_effect = launches
+            result = invoke(want_text=want_text)
+            # A skipped courtesy launch leaves an empty text in its place.
+            self.assertEqual(
+                result[:3], (report, "text report" if want_text else "", rc)
+            )
+            json_call, *text_calls = launch.call_args_list
+            self.assertEqual(json_call.args[0], ["klt", *command, "--format", "json"])
+            self.assertEqual(json_call.kwargs.get("cwd"), cwd)
+            self.assertEqual(len(text_calls), int(want_text))
+            for text_call in text_calls:
+                self.assertEqual(
+                    text_call.args[0], ["klt", *command, "--format", "text"]
+                )
+                self.assertEqual(text_call.kwargs.get("cwd"), cwd)
+                self.assertEqual(text_call.kwargs.get("env", {}).get("NO_COLOR"), "1")
 
         with mock.patch(
             "subprocess.run",
             return_value=subprocess.CompletedProcess([], 1, "", "bad input"),
         ) as launch:
             with self.assertRaises(self.runners[command[0]].ToolingError) as error:
-                invoke()
+                invoke(want_text=want_text)
             self.assertEqual(
                 str(error.exception),
                 f"klt {command[0]} failed on {label} (exit 1):\nbad input",
@@ -689,12 +710,15 @@ class SignoffRunnerTests(unittest.TestCase):
     def test_drc_report_uses_relative_gds_and_labels_errors_with_input_path(self):
         gds = "layout/cell.gds"
         path = str(REPO / gds)
-        self._assert_report(
-            partial(self.runners["drc"].run_cell, "klt", path, "deck"),
-            ["drc", gds, "--deck", "deck"],
-            label=path,
-            rc=3,
-        )
+        for want_text in self.MODES:
+            with self.subTest(want_text=want_text):
+                self._assert_report(
+                    partial(self.runners["drc"].run_cell, "klt", path, "deck"),
+                    ["drc", gds, "--deck", "deck"],
+                    label=path,
+                    rc=3,
+                    want_text=want_text,
+                )
 
     def test_lvs_report_accepts_expected_mismatch(self):
         lvs = self.runners["lvs"]
@@ -705,31 +729,36 @@ class SignoffRunnerTests(unittest.TestCase):
             "expect_category_counts": {"net": 1},
         }
         request = str(Path(lvs.CELLS_DIR) / case["request"])
-        result = self._assert_report(
-            partial(lvs.run_lvs_case, "klt", case),
-            ["lvs", request],
-            label=request,
-            rc=3,
-            cwd=None,
-            report={
-                "status": "mismatch",
-                "mismatch_count": 1,
-                "category_counts": {"net": 1},
-            },
-        )
-        self.assertEqual(result[3], [])
+        for want_text in self.MODES:
+            with self.subTest(want_text=want_text):
+                result = self._assert_report(
+                    partial(lvs.run_lvs_case, "klt", case),
+                    ["lvs", request],
+                    label=request,
+                    rc=3,
+                    cwd=None,
+                    report={
+                        "status": "mismatch",
+                        "mismatch_count": 1,
+                        "category_counts": {"net": 1},
+                    },
+                    want_text=want_text,
+                )
+                self.assertEqual(result[3], [])
 
     def test_erc_and_power_reports_use_relative_paths_and_accept_exit_four(self):
         gds, spec = "layout/cell.gds", "layout/spec.json"
         for name, spec_arg in (("erc", spec), ("power", str(REPO / spec))):
-            with self.subTest(runner=name):
-                run_case = self.runners[name].run_case
-                self._assert_report(
-                    partial(run_case, "klt", gds, spec_arg),
-                    [name, gds, spec],
-                    label=spec,
-                    rc=4,
-                )
+            for want_text in self.MODES:
+                with self.subTest(runner=name, want_text=want_text):
+                    run_case = self.runners[name].run_case
+                    self._assert_report(
+                        partial(run_case, "klt", gds, spec_arg),
+                        [name, gds, spec],
+                        label=spec,
+                        rc=4,
+                        want_text=want_text,
+                    )
 
     def test_version_from_stderr_reaches_drc_and_lvs_records(self):
         pin = {"klt_last_verified_commit": "abc1234"}

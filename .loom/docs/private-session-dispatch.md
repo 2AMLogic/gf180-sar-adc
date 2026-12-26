@@ -343,6 +343,12 @@ Two paths reclaim inside a seat volume, with different rules (#14483 vs
   submodule metadata also keeps the checkout. The pass preserves a
   checkout when its Git index marks a path
   `assume-unchanged` or `skip-worktree`, since status can omit tracked edits.
+  It also keeps a checkout that Git does not resolve to its own directory
+  (#17693). When `core.worktree` names another directory, `git status` reports
+  on that directory and says nothing about edits in the checkout. The reason
+  is `Git resolves the checkout to another directory`, or `Git cannot resolve
+  the checkout's own directory` when Git gives no answer, as with
+  `core.bare=true`.
   Status also lists nothing under an ignored directory, and never a `.git`
   entry, so a repository initialized under an ignored `target/` leaves its
   parent clean while `git worktree remove` deletes it with its commits and
@@ -393,9 +399,9 @@ Two paths reclaim inside a seat volume, with different rules (#14483 vs
   the pass checks the exact ref name and object ID in one live listing of
   the recorded origin. Both eviction paths check their idle window before
   contacting the origin. An absent, different or unverifiable ref preserves
-  the clone. The same index flag check applies to eviction and whole-clone
-  removal. The clone must also host no surviving registered checkout,
-  including checkouts registered to other clones. Its recorded
+  the clone. The same index flag and own-directory checks apply to eviction
+  and whole-clone removal. The clone must also host no surviving registered
+  checkout, including checkouts registered to other clones. Its recorded
   `work/.identity/<slug>.json` last-preparation timestamp must be at least
   `cloneMaxAgeHours` old (clock-skewed future timestamps are never evicted);
   otherwise the clone is preserved and the report names why (`linked worktree

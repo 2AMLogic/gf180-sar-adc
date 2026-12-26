@@ -1834,6 +1834,15 @@ carries the same record under `fleet_store`. Both are read host-locally from
 `~/.loom/fleet-sync-status.json`, so they still answer when the daemon does not
 — including when the startup pass itself is what went wrong.
 
+Every pass, startup and timer, is also one `loom.fleet.sync` telemetry record
+(#17854): its outcome, a closed-set reason, whether the store came from the
+cache, and the commit read — so "did this host fail to read the store, and
+why?" is answerable from SigNoz even for a failure that made no forge call,
+and for a startup pass that panicked or blew its cap. The startup record is
+held until the exporters start; a `stopped` host exits before then and exports
+none. See
+[`telemetry-schema.md`](telemetry-schema.md#loomfleetsync--one-fleet-sync-pass).
+
 ### Roster clones (#11218)
 
 Admitting a repo is a fleet-store merge and nothing else. A timer pass with

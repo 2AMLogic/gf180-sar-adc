@@ -535,12 +535,32 @@ def _write_json(path: Path, payload) -> None:
     path.write_text(json.dumps(payload, indent=2) + "\n")
 
 
-def _write_supply_set(members, klt_dir: Path) -> None:
-    """Lay the per-supply bodies and requests down where ``klt sim`` reads them."""
+def _prepare_supply_set(args, tb, pdk, plan, corner_list, temperatures, supplies,
+                        klt_dir: Path, block: dict):
+    """Build a fresh grid's per-supply requests and lay them down; return the members.
+
+    The one place a run's flags reach a ``klt sim`` request
+    (:func:`batch.build_supply_set`), so a blocking run
+    (:func:`_run_through_klt`) and a ``--submit-only`` one
+    (:func:`_submit_through_klt`) send the same request for the same grid and
+    flags. One request per supply value, each body binding ``.param
+    vdd_val=<V>`` (issue #505): klt's corners.supply_v axis can only alter a
+    source, and vdd_val also sets the clocks, references and thresholds at
+    parse time. What becomes of the members -- launched and read back, or
+    launched and receipted -- stays with the caller.
+    """
+    members = batch_mod.build_supply_set(
+        tb, pdk, plan, corner_list, temperatures, supplies,
+        timeout_s=args.timeout,
+        num_threads=args.ngspice_threads,
+        save_vectors=runner.measured_vectors(tb) if args.save_measured_vectors else None,
+        batch=block,
+    )
     klt_dir.mkdir(parents=True, exist_ok=True)
     for member in members:
         (klt_dir / member.body_name).write_text(member.body)
         (klt_dir / member.request_name).write_text(batch_mod.request_text(member.request))
+    return members
 
 
 def _check_deferred_route(args, tb, route: str, decks: bool, requested_backend: str) -> None:
@@ -590,17 +610,11 @@ def _submit_through_klt(
     :func:`collect` to refuse. Nothing is recorded here, and nothing runs on
     this host.
     """
-    save_vectors = runner.measured_vectors(tb) if args.save_measured_vectors else None
     block, requested = _klt_batch_and_backend(args)
-    members = batch_mod.build_supply_set(
-        tb, pdk, plan, corner_list, temperatures, supplies,
-        timeout_s=args.timeout,
-        num_threads=args.ngspice_threads,
-        save_vectors=save_vectors,
-        batch=block,
-    )
     klt_dir = workdir / "klt"
-    _write_supply_set(members, klt_dir)
+    members = _prepare_supply_set(
+        args, tb, pdk, plan, corner_list, temperatures, supplies, klt_dir, block,
+    )
     submission = batch_mod.Submission(
         experiment=tb.experiment,
         # Resolved: a later session may run from another working directory.
@@ -687,17 +701,9 @@ def _run_through_klt(
             "collected_utc": _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds"),
         }
     else:
-        # One request per supply value, each body binding `.param vdd_val=<V>`
-        # (issue #505): klt's corners.supply_v axis can only alter a source, and
-        # vdd_val also sets the clocks, references and thresholds at parse time.
-        members = batch_mod.build_supply_set(
-            tb, pdk, plan, corner_list, temperatures, supplies,
-            timeout_s=args.timeout,
-            num_threads=args.ngspice_threads,
-            save_vectors=save_vectors,
-            batch=block,
+        members = _prepare_supply_set(
+            args, tb, pdk, plan, corner_list, temperatures, supplies, klt_dir, block,
         )
-        _write_supply_set(members, klt_dir)
         outcomes, envelope = batch_mod.submit_set(
             members, klt_dir, klt_dir / "out", requested, klt_cmd=args.klt_cmd,
             max_in_flight=args.max_in_flight,

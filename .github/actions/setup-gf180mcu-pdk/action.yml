@@ -1,0 +1,99 @@
+name: Set up gf180mcu PDK
+description: >-
+  Restore the cached gf180mcu PDK, or fetch the pinned open_pdks build with
+  ciel, and export PDK_ROOT and PDK.
+
+# The one PDK recipe for .github/workflows/nightly-pdk.yml (`selftest`,
+# `xschem-smoke` and `klt-parasitics`). All three share one cache entry, and
+# whichever job misses first writes the entry the others restore, so the tree
+# fetched here has to satisfy every caller. Do not narrow it for one job:
+# `klt-parasitics` alone needs only libs.tech and the primitive-device library,
+# but `selftest`'s gate-level replay testbenches also read libs.ref.
+#
+# The caller reads the pins from sim/toolchain.json and sim/harness/pdk.py and
+# passes them in; they are never restated here.
+
+inputs:
+  open-pdks:
+    description: open_pdks commit to install (sim/toolchain.json's open_pdks).
+    required: true
+  variant:
+    description: gf180mcu variant to keep (harness.pdk.DEFAULT_VARIANT).
+    required: true
+
+outputs:
+  cache-hit:
+    description: "'true' when the PDK was restored from the cache, so nothing was fetched."
+    value: ${{ steps.cache.outputs.cache-hit }}
+
+runs:
+  using: composite
+  steps:
+    - name: Restore gf180mcu PDK
+      id: cache
+      uses: actions/cache@v4
+      with:
+        path: ~/.ciel
+        # The cached tree is PRUNED to one variant (see the fetch step) but
+        # keeps that variant's libs.ref alongside libs.tech: the gate-level
+        # SPICE replay testbenches read
+        # libs.ref/gf180mcu_fd_sc_mcu7t5v0/spice/gf180mcu_fd_sc_mcu7t5v0.spice
+        # (see the fetch step's comment). -v4 (ciel install now requests the
+        # standard-cell library explicitly) records that shape -- narrow the kept tree further
+        # and you must bump this suffix, or a testbench that needs the newly
+        # -pruned files would silently run against a cache missing them.
+        key: gf180mcu-ciel-${{ inputs.open-pdks }}-${{ inputs.variant }}-v4
+
+    - name: Fetch gf180mcu PDK (ciel)
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      # Same install path as docs/environment-setup.md §3, at the same pinned
+      # open_pdks hash. ciel serves a prebuilt open_pdks release, so this is
+      # a download, not a build.
+      #
+      # Only the other three variants are pruned; the one this repo targets
+      # is kept whole (libs.tech AND libs.ref). Measured on the pinned hash:
+      # the full fetch is 4.8 GB across the four variants, and the targeted
+      # variant is 1.2 GB of that. libs.ref (GDS/LEF/CDL for standard cells,
+      # IO and SRAM) IS read: the gate-level SPICE replay testbenches
+      # (sim/tests/test_sar_ctrl_gates_tb.py, via
+      # design/sar-logic/flow/gen_sar_ctrl_gates_tb.py) load
+      # <variant>/libs.ref/gf180mcu_fd_sc_mcu7t5v0/spice/gf180mcu_fd_sc_mcu7t5v0.spice
+      # for the standard-cell models, so it must not be pruned (and `-l`
+      # must list that library, since it replaces ciel's default set). If a narrower prune is ever
+      # tempting, keep the whole variant instead -- a partial exclude-list is
+      # exactly how this cache went stale for issue #273 in the first place.
+      run: |
+        set -euo pipefail
+        open_pdks='${{ inputs.open-pdks }}'
+        variant='${{ inputs.variant }}'
+        # Pinned to the ciel release recorded in docs/environment-setup.md §1.
+        python3 -m pip install --disable-pip-version-check --quiet 'ciel==2.6.1'
+        ciel enable --pdk-family gf180mcu -l gf180mcu_fd_pr -l gf180mcu_fd_sc_mcu7t5v0 "${open_pdks}"
+        store="${HOME}/.ciel/ciel/gf180mcu/versions/${open_pdks}"
+        test -d "${store}/${variant}" \
+          || { echo "::error::ciel did not install ${variant} under ${store}"; exit 1; }
+        # -l REPLACES ciel's default library set, so confirm the standard-cell
+        # SPICE the gate-level replay testbenches read actually came down.
+        test -f "${store}/${variant}/libs.ref/gf180mcu_fd_sc_mcu7t5v0/spice/gf180mcu_fd_sc_mcu7t5v0.spice" \
+          || { echo "::error::ciel did not install gf180mcu_fd_sc_mcu7t5v0 SPICE under ${store}/${variant}/libs.ref"; exit 1; }
+        for dir in "${store}"/*/; do
+          name="$(basename "${dir}")"
+          if [ "${name}" != "${variant}" ]; then
+            rm -rf "${dir}"
+            rm -f "${HOME}/.ciel/${name}"
+          fi
+        done
+        echo "PDK size (other variants pruned): $(du -sh "${HOME}/.ciel" | cut -f1)"
+
+    - name: Export PDK environment
+      shell: bash
+      # The harness and `klt pdk find` would both find ~/.ciel on their own (it
+      # is a built-in search root), but exporting the conventional pair makes
+      # the resolved install explicit in the log and matches
+      # docs/environment-setup.md §4.
+      run: |
+        {
+          echo "PDK_ROOT=${HOME}/.ciel"
+          echo "PDK=${{ inputs.variant }}"
+        } >> "$GITHUB_ENV"

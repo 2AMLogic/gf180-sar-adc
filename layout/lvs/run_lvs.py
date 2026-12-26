@@ -489,15 +489,20 @@ def run_block_extract(klt: str, deck: str, block: dict) -> tuple[dict, str, list
     return report, netlist_text, failures
 
 
-def run_lvs_case(klt: str, case: dict) -> tuple[dict, str, int, list[str]]:
+def run_lvs_case(
+    klt: str, case: dict, *, want_text: bool = True
+) -> tuple[dict, str, int, list[str]]:
     """Run `klt lvs` for one committed request document.
 
-    Returns `(report, text, exit_code, failures)`.
+    Returns `(report, text, exit_code, failures)`. The text is the courtesy
+    view a record run keeps (`want_text`, #1420); a `--check` run asks for
+    the JSON contract alone and gets `""` there.
     """
     request_path = os.path.join(CELLS_DIR, case["request"])
     # Exit 3 is a valid report with a mismatch.
     report, text, exit_code = run_klt_report(
-        klt, "lvs", (request_path,), (0, 3), label=request_path
+        klt, "lvs", (request_path,), (0, 3), label=request_path,
+        want_text=want_text,
     )
 
     failures: list[str] = []
@@ -867,7 +872,9 @@ def main() -> int:
                 case_hash_failures,
             )
 
-            report, text, exit_code, failures = run_lvs_case(klt, case)
+            report, text, exit_code, failures = run_lvs_case(
+                klt, case, want_text=not args.check
+            )
             failures = case_hash_failures + failures
             if failures:
                 overall_ok = False

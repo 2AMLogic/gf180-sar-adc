@@ -1072,10 +1072,9 @@ def submit(
     """
     proc, report = _run_klt_sim(request_path, outdir, requested_backend, klt_cmd, pdk_root)
     if not isinstance(report, dict) or "corners" not in report:
-        message = (proc.stderr or proc.stdout or "").strip()
         raise BatchError(
             f"`klt sim` returned no corner report (exit {proc.returncode}); "
-            f"nothing was simulated locally. klt said:\n{message[-4000:]}"
+            f"nothing was simulated locally. klt said:\n{_klt_said(proc)}"
         )
     return report, proc.stderr
 
@@ -1143,19 +1142,12 @@ def submit_set(
             cmd += ["--max-in-flight", str(max_in_flight)]
         if capacity_retries:
             cmd += ["--capacity-retries", str(capacity_retries)]
-        proc = subprocess.run(
-            cmd, capture_output=True, text=True, check=False, env=klt_child_env(pdk_root)
-        )
-        try:
-            envelope = json.loads(proc.stdout) if proc.stdout.strip() else None
-        except json.JSONDecodeError:
-            envelope = None
+        proc, envelope = _run_klt_cmd(cmd, pdk_root)
         entries = envelope.get("requests") if isinstance(envelope, dict) else None
         if not isinstance(entries, list):
-            message = (proc.stderr or proc.stdout or "").strip()
             raise BatchError(
                 f"`klt sim --batch-set` returned no set report (exit {proc.returncode}); "
-                f"nothing was simulated locally. klt said:\n{message[-4000:]}"
+                f"nothing was simulated locally. klt said:\n{_klt_said(proc)}"
             )
         by_index = {e.get("index"): e for e in entries if isinstance(e, dict)}
         for index, (member, path) in enumerate(zip(members, paths)):
@@ -2416,10 +2408,9 @@ def submit_decks(
     """
     proc, report = _run_klt_sim(request_path, outdir, requested_backend, klt_cmd, pdk_root)
     if not isinstance(report, dict) or report.get("mode") != "decks" or "units" not in report:
-        message = (proc.stderr or proc.stdout or "").strip()
         raise BatchError(
             f"`klt sim` returned no deck report (exit {proc.returncode}); "
-            f"nothing was simulated locally. klt said:\n{message[-4000:]}"
+            f"nothing was simulated locally. klt said:\n{_klt_said(proc)}"
         )
     return report
 
