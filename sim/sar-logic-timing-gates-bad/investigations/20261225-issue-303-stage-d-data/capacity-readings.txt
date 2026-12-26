@@ -79,8 +79,8 @@
 # 0.10.13.dev94+g043766eec766). Read with `batch-fleet-provision.sh status --json --profile
 # batch-runner-submit`, read-only, every 36 to 57 s. judged = vCPU in use + every `request-`
 # hold; the three holds written on 2026-12-25 (462908d2e9bc, 6fae6101b8f5, afdb52ff84a3) are
-# in every line. dated_n = dated holds of other launches. Two single-unit jobs need
-# judged + 32 * dated_n <= 176 (README, step 2); the least reading was 224. Holds:
+# in every line. dated_n = dated holds of other launches. Screening rule (README, step 2):
+# judged + 32 * dated_n <= 176, a worst case and not an admission result; the least reading was 224. Holds:
 # r:<vCPU>:<job-id>:<job state>:<gate>.
 2026-12-26T05:58:21Z judged=224 left=0 in_use=64 n_inst=4 req_n=5 req_vcpu=160 other_vcpu=0 dated_n=13 dated_waiting=13 read_s=21 verdict=none | r:32:462908d2e9bc:unknown:armed r:32:6fae6101b8f5:done:armed r:32:afdb52ff84a3:failed:armed r:32:f724aeb9590f:unknown:None r:32:02e7b66cad03:unknown:None
 2026-12-26T05:59:04Z judged=208 left=16 in_use=80 n_inst=5 req_n=4 req_vcpu=128 other_vcpu=0 dated_n=7 dated_waiting=7 read_s=17 verdict=none | r:32:462908d2e9bc:unknown:armed r:32:6fae6101b8f5:done:armed r:32:afdb52ff84a3:failed:armed r:32:f724aeb9590f:running:None

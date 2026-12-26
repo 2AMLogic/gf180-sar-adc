@@ -59,10 +59,10 @@ the fleet read again from this worker. No job was submitted.
   or less, which narrows the second to the 16-vCPU types; 160 admits both on
   the full pool. No reading was at or below 176.
 - **So no submit.** §6.4 makes a capacity refusal a hard stop that is reported
-  and not retried. A no-wait submit here would have been refused and would
-  have ended the approval without a job. 2AMLogic/2am#10334 tracks the stale
-  holds and the counted evaluation holds; 2AMLogic/klayout-tools#11274 tracks
-  that the members of one `--batch-set` count each other's hold.
+  and not retried. A no-wait submit here risked a refusal that would have ended
+  the approval without a job. 2AMLogic/2am#10334 tracks the stale holds and the
+  counted evaluation holds; 2AMLogic/klayout-tools#11274 tracks that the members
+  of one `--batch-set` count each other's hold.
 
 ## Why it was not submitted a third time, 05:45 to 06:43 UTC on 2026-12-26
 
@@ -87,21 +87,27 @@ are still unused.
 - **The queue behind them never cleared.** `capacity-readings.txt`, third
   section: 1 to 7 instances (16 to 112 vCPU in use), `in use + request holds`
   between 128 and 256, and 1 to 17 dated holds of other launches in every
-  reading. The two jobs need that sum plus 32 vCPU per dated hold to be 176 or
-  less (step 2 below); its least reading was 224, at 06:12:13 UTC. Nineteen
-  readings had the sum at 160 or less, room for the pair if nothing had been
-  waiting, and each had 2 to 15 dated holds ahead of it. Room that appeared
-  was taken within a minute (06:01:40 UTC: 1 instance, 16 vCPU in use, three
-  new requests and eight waiting holds).
+  reading. The screening rule for submitting (step 2 below) is that sum plus
+  32 vCPU per dated hold at 176 or less; its least reading was 224, at
+  06:12:13 UTC. Nineteen readings had the sum at 160 or less, room for the pair
+  if nothing had been waiting, and each had 2 to 15 dated holds ahead of it.
+  Room that appeared was taken within a minute (06:01:40 UTC: 1 instance,
+  16 vCPU in use, three new requests and eight waiting holds).
+- **What the readings do and do not show.** Every reading missed the screening
+  rule, which counts each dated hold as if it will take 32 vCPU. That is the
+  worst case, not an admission result. A launcher preflight re-reads those holds
+  and drops the ones released while it waits: at 05:59:52 UTC the sum was 144
+  and all 14 dated holds were waiting. Nothing was submitted, so how they would
+  have resolved for this pair is not known.
 - **So no submit.** §6.4 makes a capacity refusal a hard stop that is
-  reported, not retried. A no-wait submit would have admitted at most one
-  member and refused the other, which ends the approval without the A/B pair.
+  reported, not retried. The risk was that one or both members would be refused,
+  ending the approval without the A/B pair.
 - **A second defect, found and fixed before any launch.** This worker has a
   legacy `~/.volare`, so the job would have carried the older tree's
   `design.ngspice` (`091cb530…`, the include the #582 jobs carried) while the
   models came from the pinned tree. The previous `launch-stage-d.sh` only
-  supplied the path when it was absent. It now checks what will ship and
-  refuses otherwise (step 3 below).
+  supplied the path when it was absent. It now also checks what will ship, and
+  refuses any other file (step 3 below).
 
 ## Launching later
 
@@ -110,7 +116,8 @@ are still unused.
    it is still `ami-001472b34c8e75632` with klt `0.10.0`. Any other exit, stop
    and report: receipts 1 and 2 do not carry over.
 2. Read the fleet: `batch-fleet-provision.sh status --json --profile batch-runner-submit`
-   (2am checkout). Submit only when `in_use + request holds + 32 × dated holds`
+   (2am checkout). As a conservative screening rule, not a prediction of
+   admission, submit only when `in_use + request holds + 32 × dated holds`
    is 176 or less. With the 2am#10346 launcher (2am `9b79b0db2` or later) a
    launch counts, at dispatch, the running vCPU and every `request-` hold, with
    its own 32 vCPU on top, and no unmarked dated hold; before that, at its
@@ -127,7 +134,10 @@ are still unused.
    pinned open_pdks tree, requires a `0.10.x` klt client, checks which
    `design.ngspice` the job would carry (below), and runs the §6.2 `--batch-set`
    command with `--max-in-flight 2 --capacity-retries 0`. It refuses to start
-   once a `run-*` directory here has started a launch.
+   once a `run-*` directory here has started a launch, or while another launch
+   on the host holds `$HOME/.gf180-sar-adc-303-stage-d.claim`. The claim is
+   created atomically, removed if the script stops before submitting and kept
+   once it submits. It binds one host only.
 
 Step 3's `.volare` include. The netlist body's `.include` of
 `/home/ubuntu/.volare/gf180mcuD/libs.tech/ngspice/design.ngspice` is copied by
@@ -140,20 +150,16 @@ against the pinned file (`7e222f05…`) before anything is submitted and writes
 it to `launch-environment.txt`:
 
 - The path is absent (a worker without `~/.volare`): the script links it to the
-  pinned tree while klt runs and removes the link on exit. This is what the
-  first two sessions tested.
+  pinned tree while klt runs and removes the link on exit.
 - The path holds the pinned file: nothing is changed.
 - The path holds any other file: the script refuses. That is a worker with a
   legacy `~/.volare`, where the link points at the older `c6d73a35…` tree and
-  the file is `091cb530…`, the include the #582 jobs carried. Pass
-  `--repoint-include-link` to repoint that one symlink to the pinned tree for
-  the run: an atomic rename, the previous target written to
-  `<run-dir>/volare-link-before.txt` and restored on exit. If the script is
-  killed outright, restore the link by hand from that file.
+  the file is `091cb530…`, the include the #582 jobs carried. The link is
+  shared by every job on the host, so the script does not repoint it. Launch
+  from another worker.
 
-Verified on 2026-12-26 on a worker with the legacy link, with the stager
-called directly and no submit: without the repoint it ships `091cb530…`; with
-it, `7e222f05…`, the body unchanged at `8c08c6d1…`, and the link restored.
+Checked on 2026-12-26 on a worker with the legacy link, with the stager called
+directly and no submit: it ships `091cb530…`.
 
 After collection, read `environment.netlist_closure[]` in each member's
 report: the `scope: "external"` entry is the shipped include, and its sha256
