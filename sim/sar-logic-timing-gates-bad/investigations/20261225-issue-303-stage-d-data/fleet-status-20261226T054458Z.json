@@ -1,0 +1,156 @@
+{
+  "instances": [
+    {
+      "id": "i-02ebf8901f540e712",
+      "type": "m6i.4xlarge",
+      "az": "us-east-1b",
+      "state": "running",
+      "lifecycle": "spot",
+      "launch_time": "2026-12-26T05:38:56+00:00",
+      "job_id": "klt-sim-28a030ae531a",
+      "image_profile": "cmos5l"
+    },
+    {
+      "id": "i-044d06cf7ab0e18eb",
+      "type": "m6i.4xlarge",
+      "az": "us-east-1c",
+      "state": "running",
+      "lifecycle": "spot",
+      "launch_time": "2026-12-26T05:32:51+00:00",
+      "job_id": "klt-sim-b326dbff5cac",
+      "image_profile": "cmos5l"
+    },
+    {
+      "id": "i-0fff2df5a82673813",
+      "type": "m6i.4xlarge",
+      "az": "us-east-1f",
+      "state": "running",
+      "lifecycle": "spot",
+      "launch_time": "2026-12-26T05:18:12+00:00",
+      "job_id": "klt-sim-5e4a2d0c2f8f",
+      "image_profile": "sim"
+    }
+  ],
+  "instance_count": 3,
+  "instance_cap": 50,
+  "vcpus_in_use": 48,
+  "vcpu_budget": 224,
+  "vcpus_reserved": 352,
+  "reservation_count": 11,
+  "oldest_reservation_at": "2026-12-25T02:06:28Z",
+  "vcpus_waiting": 160,
+  "waiting_launch_count": 5,
+  "reservations": [
+    {
+      "id": "2026-12-26T05:44:05Z.0042249762924701",
+      "kind": "dated",
+      "vcpu": 32,
+      "written_at": "2026-12-26T05:44:07Z",
+      "job_id": "klt-sim-0c9bd127568a",
+      "waiting": false,
+      "job_state": null,
+      "gate": null
+    },
+    {
+      "id": "2026-12-26T05:44:42Z.01127671624623509",
+      "kind": "dated",
+      "vcpu": 32,
+      "written_at": "2026-12-26T05:44:48Z",
+      "job_id": "klt-sim-713cae73d570",
+      "waiting": false,
+      "job_state": null,
+      "gate": null
+    },
+    {
+      "id": "2026-12-26T05:44:48Z.0086660203257066",
+      "kind": "dated",
+      "vcpu": 32,
+      "written_at": "2026-12-26T05:44:50Z",
+      "job_id": "klt-sim-843a112352a8",
+      "waiting": true,
+      "job_state": null,
+      "gate": null
+    },
+    {
+      "id": "2026-12-26T05:44:55Z.0444225122248525",
+      "kind": "dated",
+      "vcpu": 32,
+      "written_at": "2026-12-26T05:44:56Z",
+      "job_id": "klt-sim-b51196a8250d",
+      "waiting": true,
+      "job_state": null,
+      "gate": null
+    },
+    {
+      "id": "2026-12-26T05:44:56Z.1879878144817871",
+      "kind": "dated",
+      "vcpu": 32,
+      "written_at": "2026-12-26T05:45:00Z",
+      "job_id": "klt-sim-31c931da532e",
+      "waiting": true,
+      "job_state": null,
+      "gate": null
+    },
+    {
+      "id": "2026-12-26T05:44:58Z.04482431445221528",
+      "kind": "dated",
+      "vcpu": 32,
+      "written_at": "2026-12-26T05:45:00Z",
+      "job_id": "klt-sim-8b140fe65e52",
+      "waiting": true,
+      "job_state": null,
+      "gate": null
+    },
+    {
+      "id": "2026-12-26T05:45:01Z.00956653168323385",
+      "kind": "dated",
+      "vcpu": 32,
+      "written_at": "2026-12-26T05:45:03Z",
+      "job_id": "klt-sim-0737a874d629",
+      "waiting": true,
+      "job_state": null,
+      "gate": null
+    },
+    {
+      "id": "request-2026-12-25T02:06:26Z.12882501267610420",
+      "kind": "request",
+      "vcpu": 32,
+      "written_at": "2026-12-25T02:06:28Z",
+      "job_id": "klt-sim-462908d2e9bc",
+      "waiting": false,
+      "job_state": "unknown",
+      "gate": "armed"
+    },
+    {
+      "id": "request-2026-12-25T13:23:23Z.18078732214624453",
+      "kind": "request",
+      "vcpu": 32,
+      "written_at": "2026-12-25T13:23:27Z",
+      "job_id": "klt-sim-6fae6101b8f5",
+      "waiting": false,
+      "job_state": "done",
+      "gate": "armed"
+    },
+    {
+      "id": "request-2026-12-25T21:51:31Z.19975842721414282",
+      "kind": "request",
+      "vcpu": 32,
+      "written_at": "2026-12-25T21:51:35Z",
+      "job_id": "klt-sim-afdb52ff84a3",
+      "waiting": false,
+      "job_state": "failed",
+      "gate": "armed"
+    },
+    {
+      "id": "request-2026-12-26T05:44:58Z.418159350844069",
+      "kind": "request",
+      "vcpu": 32,
+      "written_at": "2026-12-26T05:45:02Z",
+      "job_id": "klt-sim-590f5cf8daee",
+      "waiting": false,
+      "job_state": "unknown",
+      "gate": null
+    }
+  ],
+  "observed_at": "2026-12-26T05:45:33Z"
+}
