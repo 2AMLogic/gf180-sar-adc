@@ -19,6 +19,7 @@ Plan: [`../20261020-issue-584-bad-loop-abort-diagnosis-and-pilot-plan.md`](../20
 | `fleet-status-20261225T214712Z.json`, `fleet-status-20261225T220431Z.json` | two raw `batch-fleet-provision.sh status --json` readings, each hold named |
 | `prelaunch-recheck.sh` | step 1 of "Launching later", as a script |
 | `launch-stage-d.sh` | steps 3 to 5 of "Launching later" and the §6.2 `--batch-set` command, as a script; since 2026-12-26 it checks which `design.ngspice` the job would carry (below) |
+| `test-launch-stage-d.sh` | offline regression test for `launch-stage-d.sh`: local bare repositories and a stand-in `klt`, no submit |
 | `runner-image-recheck-20261226T054410Z.json` | the image identity re-read at 05:44 UTC on 2026-12-26 (third session) |
 | `fleet-status-20261226T054458Z.json`, `fleet-status-20261226T054811Z.json` | two raw `status --json` readings from the third session |
 | `capacity-readings.txt`, third section | 05:58 to 06:43 UTC on 2026-12-26 |
@@ -138,14 +139,21 @@ are separate paths: the launch script refuses a `<run-dir>` that already exists.
    `design.ngspice` the job would carry (below), and runs the §6.2 `--batch-set`
    command with `--max-in-flight 2 --capacity-retries 0`. It refuses to start
    once a `run-*` directory here has started a launch, or once
-   `refs/claims/issue-303-stage-d` exists on `origin`. It creates that ref with
+   `refs/claims/issue-303-stage-d` exists in
+   `https://github.com/2AMLogic/gf180-sar-adc.git`. It creates that ref with
    a push that fails if the ref exists, so one caller wins across all workers
    and checkouts. The ref is removed if the script stops before submitting and
    kept once it submits, so a second worker refuses even if the first is lost
-   before it publishes its run directory. A killed script can leave it behind:
+   before it publishes its run directory. The ref is made, read and removed at
+   that URL, not at the checkout's `origin`; a git configuration that rewrites
+   it for fetch or push refuses. A killed script can leave it behind:
    establish that no job was submitted before removing it. It also requires
-   `launch-environment.txt` to be written in full (including the revision of
-   the 2am checkout at `~/GitHub/2am`) before it submits.
+   `KLT_BATCH_PROVISION_SCRIPT` to name an executable tracked in a checkout
+   with no uncommitted change beside it, gives klt that path, and requires
+   `launch-environment.txt` (with the provisioner's path, checkout revision and
+   sha256) to be written in full and both batch logs to be open before the
+   attempt counts as started. `test-launch-stage-d.sh` exercises these refusals
+   with local repositories and a stand-in for klt.
 
 Step 3's `.volare` include. The netlist body's `.include` of
 `/home/ubuntu/.volare/gf180mcuD/libs.tech/ngspice/design.ngspice` is copied by

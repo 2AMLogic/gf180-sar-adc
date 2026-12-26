@@ -34,17 +34,25 @@
 # In every case the sha256 of the file at that path is checked against the
 # pinned one before anything is submitted, and written to launch-environment.txt.
 #
-# The attempt is claimed by creating refs/claims/issue-303-stage-d on origin
-# (2AMLogic/gf180-sar-adc), before the include path is read or created. The push
+# The attempt is claimed by creating refs/claims/issue-303-stage-d in
+# https://github.com/2AMLogic/gf180-sar-adc.git, before the include path is read or created. The push
 # succeeds only if the ref does not exist, so one caller wins across all workers
 # and checkouts. The claim is removed if the script stops before submitting and
 # kept once it submits, so it outlives a lost worker. A killed script can leave
 # it behind. Before removing it by hand, establish that no job was submitted:
-#   git fetch origin refs/claims/issue-303-stage-d && git log -1 FETCH_HEAD
+#   git fetch https://github.com/2AMLogic/gf180-sar-adc.git \
+#       refs/claims/issue-303-stage-d && git log -1 FETCH_HEAD
+# The claim is made, read and removed at that one URL, whatever the checkout's
+# remotes say; a git configuration that rewrites it for fetch or push refuses.
+#
+# The provisioner is $KLT_BATCH_PROVISION_SCRIPT, the file klt would run for
+# these requests. It must be an executable tracked in a checkout with no
+# uncommitted change beside it; its path, revision and sha256 go into
+# launch-environment.txt, and klt is given that same path.
 #
 # Exit status: klt's after a submit; 2 for a refusal before it; 3 if the link or
-# the claim this run made could not be removed, or confirmed absent (origin
-# unreachable).
+# the claim this run made could not be removed, or confirmed absent (claim
+# repository unreachable).
 set -u
 
 WT="$(cd "$(dirname "$0")/../../../.." && pwd)"
@@ -55,6 +63,7 @@ LINK="$VOL/gf180mcuD"
 INC="$LINK/libs.tech/ngspice/design.ngspice"
 DESIGN_SHA="7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561"
 CLAIM_REF="refs/claims/issue-303-stage-d"
+CLAIM_URL="https://github.com/2AMLogic/gf180-sar-adc.git"
 
 USAGE="usage: $0 <run-dir>"
 [ "$#" = 1 ] || { echo "$USAGE" >&2; exit 2; }
@@ -77,15 +86,45 @@ sha() { local s; s="$(sha256sum "$1")" || return 1; printf '%s\n' "${s%% *}"; }
 [ "$(sha "$PIN/gf180mcuD/libs.tech/ngspice/design.ngspice")" = "$DESIGN_SHA" ] \
     || { echo "pinned design.ngspice is not $DESIGN_SHA" >&2; exit 2; }
 
-case "$(git -C "$WT" remote get-url origin 2>/dev/null)" in
-    *2AMLogic/gf180-sar-adc|*2AMLogic/gf180-sar-adc.git) ;;
-    *) echo "origin is not 2AMLogic/gf180-sar-adc, where the launch is claimed" >&2; exit 2 ;;
-esac
+# Every claim operation names CLAIM_URL itself, never a remote of this checkout.
+# git can still redirect a literal URL: through url.*.insteadOf and
+# pushInsteadOf, or a remote section named after the URL. Any of those refuses.
+claim_git() { git -C "$WT" "$@"; }
+while IFS= read -r -d '' entry; do
+    case "$CLAIM_URL" in
+        "${entry#*$'\n'}"*)
+            echo "git rewrites $CLAIM_URL (${entry%%$'\n'*}); the claim must go to that URL itself" >&2
+            exit 2 ;;
+    esac
+done < <(claim_git config -z --get-regexp '^url\..*\.(push)?insteadof$')
+if claim_git config --name-only --list | grep -qF "remote.$CLAIM_URL."; then
+    echo "git configuration has a remote named $CLAIM_URL" >&2
+    exit 2
+fi
+
+# The provisioner klt will run: the requests set no batch.provision_script_path,
+# so klt takes the environment variable.
+if grep -q provision_script_path "$D/A-save-netlist.request.json" "$D/B-save-all.request.json"; then
+    echo "a request sets batch.provision_script_path, which overrides the recorded provisioner" >&2
+    exit 2
+fi
+prov="${KLT_BATCH_PROVISION_SCRIPT:-}"
+[ -n "$prov" ] || { echo "KLT_BATCH_PROVISION_SCRIPT is not set" >&2; exit 2; }
+prov="$(realpath -e -- "$prov")"
+{ [ -f "$prov" ] && [ -x "$prov" ]; } \
+    || { echo "KLT_BATCH_PROVISION_SCRIPT is not an executable file: $KLT_BATCH_PROVISION_SCRIPT" >&2; exit 2; }
+prov_dir="$(dirname "$prov")"
+git -C "$prov_dir" ls-files --error-unmatch -- "$prov" >/dev/null 2>&1 \
+    || { echo "$prov is not tracked in a git checkout; its revision cannot be recorded" >&2; exit 2; }
+dirty="$(git -C "$prov_dir" status --porcelain --untracked-files=no -- .)" || dirty=unreadable
+[ -z "$dirty" ] \
+    || { echo "$prov_dir has uncommitted changes; its revision would not describe what runs" >&2; exit 2; }
 
 token="stage-d launch claim: pid $$ on $(hostname) at $(date -u +%Y-%m-%dT%H:%M:%SZ), run dir $OUT, nonce $RANDOM$RANDOM$RANDOM"
 claim_sha=""
 creating=0
 submitted=0
+marker=""
 # Everything cleanup undoes is recognised by its content, so the traps are in
 # place before the first change and a signal at any point is covered.
 # shellcheck disable=SC2317  # reached through the EXIT trap
@@ -97,12 +136,15 @@ cleanup() {
         fi
         rmdir "$VOL" 2>/dev/null
     fi
+    if [ "$submitted" = 0 ] && [ -n "$marker" ]; then
+        rm -f "$marker" || { echo "could not remove $marker; no job was submitted" >&2; rc=3; }
+    fi
     if [ "$submitted" = 0 ] && [ -n "$claim_sha" ]; then
-        if ! held="$(git -C "$WT" ls-remote origin "$CLAIM_REF")"; then
-            echo "could not read $CLAIM_REF on origin; if it is $claim_sha, remove it by hand" >&2; rc=3
+        if ! held="$(claim_git ls-remote "$CLAIM_URL" "$CLAIM_REF")"; then
+            echo "could not read $CLAIM_REF at $CLAIM_URL; if it is $claim_sha, remove it by hand" >&2; rc=3
         elif [ "${held%%[[:space:]]*}" = "$claim_sha" ]; then
-            git -C "$WT" push -q --force-with-lease="$CLAIM_REF:$claim_sha" origin ":$CLAIM_REF" \
-                || { echo "could not remove $CLAIM_REF ($claim_sha) on origin; remove it by hand" >&2; rc=3; }
+            claim_git push -q --force-with-lease="$CLAIM_REF:$claim_sha" "$CLAIM_URL" ":$CLAIM_REF" \
+                || { echo "could not remove $CLAIM_REF ($claim_sha) at $CLAIM_URL; remove it by hand" >&2; rc=3; }
         fi
     fi
     exit "$rc"
@@ -119,9 +161,9 @@ trap 'exit 143' TERM
 tree="$(git -C "$WT" mktree </dev/null)" || { echo "cannot make the claim commit" >&2; exit 2; }
 claim_sha="$(git -C "$WT" -c user.name=launch-stage-d -c user.email=launch-stage-d@invalid \
     commit-tree "$tree" -m "$token")" || { echo "cannot make the claim commit" >&2; exit 2; }
-git -C "$WT" push -q --force-with-lease="$CLAIM_REF:" origin "$claim_sha:$CLAIM_REF" || {
-    echo "cannot claim the launch attempt, $CLAIM_REF on origin; it now reads:" >&2
-    git -C "$WT" ls-remote origin "$CLAIM_REF" >&2
+claim_git push -q --force-with-lease="$CLAIM_REF:" "$CLAIM_URL" "$claim_sha:$CLAIM_REF" || {
+    echo "cannot claim the launch attempt, $CLAIM_REF at $CLAIM_URL; it now reads:" >&2
+    claim_git ls-remote "$CLAIM_URL" "$CLAIM_REF" >&2
     exit 2
 }
 
@@ -154,13 +196,16 @@ shipped="$(sha "$INC")"
 # and the file must read back as written.
 no_receipt() { echo "cannot record launch-environment.txt: $1; not launching" >&2; exit 2; }
 client="$(klt --version 2>&1)" || no_receipt "klt --version"
-launcher="$(git -C "$HOME/GitHub/2am" rev-parse HEAD)" || no_receipt "2am checkout revision"
+launcher="$(git -C "$prov_dir" rev-parse HEAD)" || no_receipt "provisioner checkout revision"
+prov_sha="$(sha "$prov")" || no_receipt "provisioner sha256"
 body_sha="$(sha "$D/vdd2-3p63v.spice")" || no_receipt "netlist body sha256"
 a_sha="$(sha "$D/A-save-netlist.request.json")" || no_receipt "A request sha256"
 b_sha="$(sha "$D/B-save-all.request.json")" || no_receipt "B request sha256"
 link_now="$(readlink -f "$LINK")" || no_receipt "include link"
 receipt="klt --version: $client
-launcher: $launcher infra/aws/batch-fleet-provision.sh
+launcher: $launcher $prov
+launcher sha256: $prov_sha
+claim: $claim_sha $CLAIM_REF at $CLAIM_URL
 PDK_ROOT: $PIN
 netlist body sha256: $body_sha
 A-save-netlist request sha256: $a_sha
@@ -173,13 +218,20 @@ printf '%s\n' "$receipt" > "$OUT/launch-environment.txt" || no_receipt "write fa
 [ "$(cat "$OUT/launch-environment.txt")" = "$receipt" ] || no_receipt "read-back differs"
 
 export PDK_ROOT="$PIN"
+export KLT_BATCH_PROVISION_SCRIPT="$prov"
 cd "$WT" || exit 2
-date -u +%Y-%m-%dT%H:%M:%SZ > "$OUT/launch-started-at.txt" || exit 2
+# Both logs are open before the attempt counts as started: a local open failure
+# is a refusal, which releases the claim.
+exec 3> "$OUT/set.stdout.json" || exit 2
+exec 4> "$OUT/set.stderr.txt" || exit 2
+marker="$OUT/launch-started-at.txt"
+date -u +%Y-%m-%dT%H:%M:%SZ > "$marker" || exit 2
+# From here the outcome may be ambiguous, so the claim and the marker stay.
 submitted=1
 klt sim --batch-set "$D/A-save-netlist.request.json" "$D/B-save-all.request.json" \
         --max-in-flight 2 --capacity-retries 0 \
         --report-out "$OUT/set-report.json" -o "$OUT" --format json \
-        > "$OUT/set.stdout.json" 2> "$OUT/set.stderr.txt"
+        >&3 2>&4
 rc=$?
 echo "$rc" > "$OUT/set.exit.txt"
 date -u +%Y-%m-%dT%H:%M:%SZ > "$OUT/launch-finished-at.txt"
