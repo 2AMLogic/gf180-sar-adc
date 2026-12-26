@@ -229,7 +229,7 @@ class DrcRegenTests(_RegenTestCase):
         recorder = _Recorder(manifest["cells"], self.cells_dir, failing)
         verified: list[str] = []
 
-        def run_cell(klt, gds_path, deck):
+        def run_cell(klt, gds_path, deck, *, want_text=True):
             verified.append(os.path.basename(gds_path))
             report = {
                 "status": "clean", "rule_counts": {}, "violation_count": 0, "dbu_um": 0.001,

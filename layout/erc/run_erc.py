@@ -144,9 +144,15 @@ def resolve_klt(pin: dict, override: str | None) -> tuple[str, dict]:
 
 
 def run_case(
-    klt: str, layout_rel: str, spec_rel: str, deck: str | None = None
+    klt: str,
+    layout_rel: str,
+    spec_rel: str,
+    deck: str | None = None,
+    *,
+    want_text: bool = True,
 ) -> tuple[dict, str, int]:
-    """Run `klt erc` twice: JSON (the contract) and text (a courtesy view).
+    """Run `klt erc` for JSON (the contract) and, under `want_text`, again
+    for text (a courtesy view, wanted by a record run only -- #1420).
 
     Invoked from the repo root with repo-relative paths, so the report's own
     `file`/`spec` fields are portable: an absolute path would bake this
@@ -159,6 +165,7 @@ def run_case(
         ERC_REPORT_EXITS,
         label=spec_rel,
         repo_root=REPO_ROOT,
+        want_text=want_text,
     )
 
 
@@ -688,7 +695,10 @@ def main() -> int:
             with open(spec_path, encoding="utf-8") as fh:
                 spec = json.load(fh)
 
-            report, text, exit_code = run_case(klt, layout_rel, spec_rel, case.get("deck"))
+            report, text, exit_code = run_case(
+                klt, layout_rel, spec_rel, case.get("deck"),
+                want_text=not args.check,
+            )
             failures = check_case(case, report, exit_code, spec, layout_sha)
             if failures:
                 overall_ok = False
