@@ -736,7 +736,6 @@ class SignoffRunnerTests(unittest.TestCase):
                     ["lvs", request],
                     label=request,
                     rc=3,
-                    cwd=None,
                     report={
                         "status": "mismatch",
                         "mismatch_count": 1,
@@ -1420,6 +1419,98 @@ class RequireKltTests(unittest.TestCase):
                 }
                 self.assertEqual({stamp["klt_git_commit"]}, written)
                 self.assertEqual(written, {pinned})
+
+    def test_an_lvs_record_stamps_the_build_that_wrote_its_comparisons(self):
+        """The LVS half of the DRC case above, run from outside the repo.
+        Extraction is stubbed: it already runs from the repo root."""
+        lvs = load_module("lvs_relative_pythonpath", LAYOUT_DIR / "lvs" / "run_lvs.py")
+        pinned, other = "deadbeef", "0123abcd"
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            fake = root / "bin" / "klt"
+            fake.parent.mkdir()
+            fake.write_text(
+                f"#!{sys.executable}\n"
+                "import json\n"
+                "try:\n"
+                "    from kltbuild import COMMIT\n"
+                "except ImportError:\n"
+                f"    COMMIT = {pinned!r}\n"
+                "print(json.dumps({'git_commit': COMMIT, 'dirty': False,\n"
+                "    'status': 'match', 'mismatch_count': 0, 'category_counts': {},\n"
+                "    'provenance': {'klt_git_commit': COMMIT}}))\n",
+                encoding="utf-8",
+            )
+            fake.chmod(0o755)
+            source = root / "caller" / "src" / "kltbuild.py"
+            source.parent.mkdir(parents=True)
+            source.write_text(f"COMMIT = {other!r}\n", encoding="utf-8")
+            reports, records = root / "reports", root / "records"
+            env = {
+                "PATH": f"{fake.parent}{os.pathsep}{os.environ['PATH']}",
+                "PYTHONPATH": "src",
+                "PYTHONDONTWRITEBYTECODE": "1",
+            }
+            start = os.getcwd()
+            os.chdir(root / "caller")
+            try:
+                with (
+                    mock.patch.dict(os.environ, env),
+                    mock.patch.object(sys, "argv", ["run_lvs"]),
+                    mock.patch.dict(
+                        lvs.require_klt.__globals__,
+                        {"load_toolchain_pin": lambda path: self.PIN},
+                    ),
+                    mock.patch.object(lvs, "run_extract", return_value=({}, "", [])),
+                    mock.patch.object(
+                        lvs, "run_block_extract", return_value=({}, "", [])
+                    ),
+                    mock.patch.object(lvs, "REPORTS_DIR", str(reports)),
+                    mock.patch.object(lvs, "RECORDS_DIR", str(records)),
+                    redirect_stdout(io.StringIO()),
+                    redirect_stderr(io.StringIO()),
+                ):
+                    lvs.main()
+            finally:
+                os.chdir(start)
+            (slot,) = reports.iterdir()
+            stamp = json.loads((slot / "toolchain.json").read_text())
+            written = {
+                json.loads(path.read_text())["provenance"]["klt_git_commit"]
+                for path in slot.glob("*.lvs.json")
+            }
+            self.assertEqual(stamp["klt_git_commit"], pinned)
+            self.assertEqual(written, {pinned})
+
+    def test_a_relative_pdk_root_selects_the_callers_install(self):
+        """`klt pdk find` is launched from the repo root; `PDK_ROOT` is the
+        caller's."""
+        with tempfile.TemporaryDirectory() as td:
+            caller = Path(td).resolve() / "caller"
+            (caller / "pdks").mkdir(parents=True)
+            fake = caller / "klt"
+            fake.write_text(
+                f"#!{sys.executable}\n"
+                "import json, os\n"
+                "root = os.path.abspath(os.environ['PDK_ROOT'])\n"
+                "if not os.path.isdir(root):\n"
+                "    root = '/fallback'\n"
+                "print(json.dumps({'root': root}))\n",
+                encoding="utf-8",
+            )
+            fake.chmod(0o755)
+            start = os.getcwd()
+            os.chdir(caller)
+            try:
+                with (
+                    mock.patch.dict(os.environ, {"PDK_ROOT": "./pdks"}),
+                    mock.patch.object(self.mod, "pdk_pin_error", return_value=None),
+                ):
+                    found = self.mod.resolve_pdk(str(fake))
+                    self.assertEqual(os.environ["PDK_ROOT"], "./pdks")
+            finally:
+                os.chdir(start)
+            self.assertEqual(found["root"], str(caller / "pdks"))
 
     def test_a_klt_name_not_on_path_is_never_read_from_the_current_directory(self):
         with tempfile.TemporaryDirectory() as td:

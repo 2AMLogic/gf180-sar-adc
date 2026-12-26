@@ -502,7 +502,8 @@ def run_lvs_case(
     # Exit 3 is a valid report with a mismatch.
     report, text, exit_code = run_klt_report(
         klt, "lvs", (request_path,), (0, 3), label=request_path,
-        want_text=want_text,
+        # The directory `require_klt` probed the build from.
+        repo_root=KLT_CWD, want_text=want_text,
     )
 
     failures: list[str] = []

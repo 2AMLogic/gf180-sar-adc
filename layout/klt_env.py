@@ -260,11 +260,17 @@ def resolve_pdk(klt: str) -> dict:
     `run_pex_comparator.py` (since retired, issue #550); consolidated here for the same reason as
     `klt_version()` above (#253).
     """
+    env = dict(os.environ)
+    if env.get("PDK_ROOT"):
+        # A relative root names a directory under the caller's, not under
+        # `KLT_CWD`, where it would miss and fall through to another install.
+        env["PDK_ROOT"] = os.path.abspath(os.path.expanduser(env["PDK_ROOT"]))
     proc = subprocess.run(
         [klt, "pdk", "find", "--pdk", PDK_VARIANT, "--format", "json"],
         capture_output=True,
         text=True,
         cwd=KLT_CWD,
+        env=env,
     )
     if proc.returncode != 0:
         raise ToolingError(
