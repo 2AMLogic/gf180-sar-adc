@@ -146,7 +146,9 @@ are separate paths: the launch script refuses a `<run-dir>` that already exists.
    kept once it submits, so a second worker refuses even if the first is lost
    before it publishes its run directory. The ref is made, read and removed at
    that URL, not at the checkout's `origin`; a git configuration that rewrites
-   it for fetch or push refuses. A killed script can leave it behind:
+   it for fetch or push refuses, without printing the rewrite's destination.
+  The two requests and the netlist body must hash to the §6.2 values. A killed
+  script can leave the ref behind:
    establish that no job was submitted before removing it. It also requires
    `KLT_BATCH_PROVISION_SCRIPT` to name an executable tracked in a checkout
    with no uncommitted change beside it, gives klt that path, and requires

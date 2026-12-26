@@ -92,6 +92,21 @@ for key in insteadOf pushInsteadOf; do
     check "url rewrite $key: fork untouched" "$(claimed "$C/fork.git")" no
 done
 
+# A rewrite's destination can carry a credential; the refusal must not print it.
+for key in insteadOf pushInsteadOf; do
+    setup "secret-$key"
+    git -C "$C/wt" config "url.https://user:PLACEHOLDER@example.invalid/.$key" "$C/shared.git"
+    launch run; refused "credentialed $key" $?
+    check "credentialed $key: kind named" "$(grep -c "url\.<base>\.$key rule" "$C/run.log")" 1
+    check "credentialed $key: destination not printed" "$(grep -cE 'PLACEHOLDER|example\.invalid' "$C/run.log")" 0
+done
+
+for input in A-save-netlist.request.json B-save-all.request.json vdd2-3p63v.spice; do
+    setup "changed-$input"
+    echo >> "$C/wt/$REL/$input"
+    launch run; refused "changed $input" $?
+done
+
 setup urlremote
 git -C "$C/wt" config "remote.$C/shared.git.pushurl" "$C/fork.git"
 launch run; refused "remote named as the claim URL" $?

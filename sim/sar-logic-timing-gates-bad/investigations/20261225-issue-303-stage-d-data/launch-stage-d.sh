@@ -62,6 +62,10 @@ VOL="/home/ubuntu/.volare"
 LINK="$VOL/gf180mcuD"
 INC="$LINK/libs.tech/ngspice/design.ngspice"
 DESIGN_SHA="7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561"
+# The plan section 6.2 inputs, as approved.
+BODY_SHA="8c08c6d16ea734147c2794a935d237f89d9e23fa54e18156b648726cfbcc0e04"
+A_SHA="a6df36bd1aa02e673b0d2998ed56a6e8014f1c30158c8a7813e2941ab9f4ebec"
+B_SHA="4b18935b8d16b4152478a3265ab18387bb99fe00b920ebb39b3be15cc5414f1a"
 CLAIM_REF="refs/claims/issue-303-stage-d"
 CLAIM_URL="https://github.com/2AMLogic/gf180-sar-adc.git"
 
@@ -86,6 +90,17 @@ sha() { local s; s="$(sha256sum "$1")" || return 1; printf '%s\n' "${s%% *}"; }
 [ "$(sha "$PIN/gf180mcuD/libs.tech/ngspice/design.ngspice")" = "$DESIGN_SHA" ] \
     || { echo "pinned design.ngspice is not $DESIGN_SHA" >&2; exit 2; }
 
+# Only the approved inputs may use the approval: a changed request can exceed
+# the section 6.3 caps.
+approved() {
+    local got
+    got="$(sha "$D/$1")" || { echo "cannot hash $1; not launching" >&2; exit 2; }
+    [ "$got" = "$2" ] || { echo "$1 is sha256 $got, not the approved $2 (plan section 6.2); not launching" >&2; exit 2; }
+}
+approved vdd2-3p63v.spice "$BODY_SHA"
+approved A-save-netlist.request.json "$A_SHA"
+approved B-save-all.request.json "$B_SHA"
+
 # Every claim operation names CLAIM_URL itself, never a remote of this checkout.
 # git can still redirect a literal URL: through url.*.insteadOf and
 # pushInsteadOf, or a remote section named after the URL. Any of those refuses.
@@ -93,7 +108,13 @@ claim_git() { git -C "$WT" "$@"; }
 while IFS= read -r -d '' entry; do
     case "$CLAIM_URL" in
         "${entry#*$'\n'}"*)
-            echo "git rewrites $CLAIM_URL (${entry%%$'\n'*}); the claim must go to that URL itself" >&2
+            # The key holds the destination URL, which may carry a credential:
+            # name only the kind of rewrite.
+            case "${entry%%$'\n'*}" in
+                *.pushinsteadof) kind=pushInsteadOf ;;
+                *) kind=insteadOf ;;
+            esac
+            echo "git rewrites $CLAIM_URL (a url.<base>.$kind rule); the claim must go to that URL itself" >&2
             exit 2 ;;
     esac
 done < <(claim_git config -z --get-regexp '^url\..*\.(push)?insteadof$')
@@ -198,18 +219,15 @@ no_receipt() { echo "cannot record launch-environment.txt: $1; not launching" >&
 client="$(klt --version 2>&1)" || no_receipt "klt --version"
 launcher="$(git -C "$prov_dir" rev-parse HEAD)" || no_receipt "provisioner checkout revision"
 prov_sha="$(sha "$prov")" || no_receipt "provisioner sha256"
-body_sha="$(sha "$D/vdd2-3p63v.spice")" || no_receipt "netlist body sha256"
-a_sha="$(sha "$D/A-save-netlist.request.json")" || no_receipt "A request sha256"
-b_sha="$(sha "$D/B-save-all.request.json")" || no_receipt "B request sha256"
 link_now="$(readlink -f "$LINK")" || no_receipt "include link"
 receipt="klt --version: $client
 launcher: $launcher $prov
 launcher sha256: $prov_sha
 claim: $claim_sha $CLAIM_REF at $CLAIM_URL
 PDK_ROOT: $PIN
-netlist body sha256: $body_sha
-A-save-netlist request sha256: $a_sha
-B-save-all request sha256: $b_sha
+netlist body sha256: $BODY_SHA
+A-save-netlist request sha256: $A_SHA
+B-save-all request sha256: $B_SHA
 include path: $INC
 include link before this launch: $before (design.ngspice sha256 ${sha_at_inc:-absent})
 include link during this launch: $link_now (created=$creating)
