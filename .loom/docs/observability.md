@@ -819,10 +819,11 @@ sweep finishing to the next issue-sweep dispatch
 (`loom.dispatch.slot_turnaround` / `.samples`). The tick adds idle slots
 (`loom.dispatch.idle_slots`) and the slot-seconds left idle while ready work
 waited (`loom.dispatch.idle_slot_seconds`). Busy slots by role (#11847,
-`loom.dispatch.busy_slots{role}`) split the load: `role="sweep"` is the issue
-sweeps (so `busy_slots{role="sweep"} + idle_slots = max_concurrent`), and each
-role-runner role has its own series, with the role pool's ceiling and spare
-in `loom.dispatch.role_max_concurrent` and `loom.dispatch.role_idle_slots`.
+`loom.dispatch.busy_slots{role}`) split the load under one host budget
+(#17548): `role="sweep"` is the steps, and each role-runner role has its own
+series, so `Σ busy_slots + idle_slots = max_concurrent`. The budget itself is
+`loom.dispatch.role_max_concurrent`, and `loom.dispatch.role_idle_slots` is
+what a role run could take now, the steps' slots deducted.
 Forge label-stage dwell is not exported by the daemon (the sampler and
 `loom.forge.stage_dwell` / `loom.forge.stage_items` were deleted in #12316):
 dwell is a consumer's computation over the mirror's per-item label times.

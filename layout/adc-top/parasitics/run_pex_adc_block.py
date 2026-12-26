@@ -166,10 +166,6 @@ EXPERIMENT_DIR = os.path.join(REPO_ROOT, "sim", "adc-block-pex")
 TESTBENCH_DIR = os.path.join(EXPERIMENT_DIR, "testbench")
 RECORDS_DIR = os.path.join(EXPERIMENT_DIR, "records")
 BENCH = "adc-block-pex"
-#: Logical (manifest `name`) layout of a run's stored bytes, relative to the
-#: repo root; nothing is ever written there (DR-0041 / issue #636).
-CORNERS_NAME = f"sim/{BENCH}/corners"
-SNAPSHOTS_NAME = f"sim/{BENCH}/netlist-snapshots"
 #: Git-ignored staging area (`sim/.work/`), shared with the sim harness.
 STAGE_DIR = os.path.join(REPO_ROOT, "sim", ".work", ".stage", BENCH)
 #: Aliased from the store module so this minter exits identically to the sim

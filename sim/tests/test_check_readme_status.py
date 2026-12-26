@@ -11,7 +11,6 @@ archived narrative under `docs/`. Stdlib only.
 
 import json
 import re
-import shutil
 import sys
 import tempfile
 import unittest

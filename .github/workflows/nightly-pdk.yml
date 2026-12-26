@@ -69,8 +69,8 @@
 # Own dedup marker (`<!-- nightly-pdk-klt-layout -->`), never loom:urgent,
 # never writes evidence.
 #
-# A FOURTH, SEPARATE JOB (klt-parasitics, issue #958) runs the one layout/
-# runner `klt-layout` cannot: layout/adc-top/parasitics/run_extract_parasitics.py
+# A FOURTH, SEPARATE JOB (klt-parasitics, issue #958) runs the layout/ checks
+# `klt-layout` cannot. One is layout/adc-top/parasitics/run_extract_parasitics.py
 # --check. It cannot run PDK-free, even under --check: the runner binds every
 # extracted MOS device to the real PDK subcircuit, which means an unconditional
 # `klt pdk find --pdk gf180mcuD` that exits 1 when no gf180mcuD install at the
@@ -81,6 +81,18 @@
 # `selftest`'s stage-4 signal are untouched. It runs under `klt-layout`'s
 # pinned klt build, in the same throwaway venv. Own dedup marker
 # (`<!-- nightly-pdk-klt-parasitics -->`), never loom:urgent, never writes
+# evidence.
+#
+# The job's other check, since issue #1387, is a step of its own:
+# layout/adc-top/gen_adc_block_lef.py --check, which regenerates the committed
+# `adc_block.socket.json` and `adc_block.lef` from the as-drawn GDS in a
+# temporary directory and byte-compares them, so the two generated files
+# beside the GDS cannot drift from it unnoticed (a GDS edit, a hand edit, or
+# the expected trigger, a `klt` pin bump). It needs the same two things this
+# job already installs -- the pinned klt and a real gf180mcuD install -- so
+# it is a step here rather than a fifth job, and it runs whether or not the
+# parasitics step passed, so one drift cannot hide the other. Own dedup marker
+# (`<!-- nightly-pdk-klt-lef-abstract -->`), never loom:urgent, never writes
 # evidence.
 
 name: Nightly PDK checks
@@ -681,8 +693,10 @@ jobs:
     # `--check` mints no record, and the last step asserts the tree is
     # still clean. `signoff/run_signoff.py --regen`
     # stays local and reviewed; layout/adc-top/parasitics/ needs the PDK and
-    # runs in the `klt-parasitics` job below (issue #958), not here -- adding
-    # the PDK cache to THIS job would couple its signal to ciel availability.
+    # runs in the `klt-parasitics` job below (issue #958), not here, and so
+    # does `layout/adc-top/gen_adc_block_lef.py --check` (issue #1387) --
+    # adding the PDK cache to THIS job would couple its signal to ciel
+    # availability.
     #
     # Known host sensitivity (layout/toolchain.json, "CAVEAT ... PR #195"):
     # `klt extract`'s anonymous net labels were not stable across host
@@ -856,7 +870,7 @@ jobs:
             core.notice(`nightly klt layout failure filed as #${created.data.number}`);
 
   klt-parasitics:
-    name: layout/adc-top/parasitics/ runner (pinned klt + real PDK)
+    name: layout/adc-top/ parasitics runner + ADC_BLOCK LEF abstract (pinned klt + real PDK)
     # Issue #958. Re-runs `layout/adc-top/parasitics/run_extract_parasitics.py
     # --check` -- `klt extract --parasitics` on the adc-top blocks and leaf
     # cells, every summary asserted against
@@ -889,6 +903,23 @@ jobs:
     # Nothing is written: `--check` stages every netlist into a
     # tempfile.TemporaryDirectory() and returns before the append-only record
     # slot is reserved, and a late step asserts the tree is still clean.
+    #
+    # A SECOND CHECK, since issue #1387, is the step after the runner:
+    # layout/adc-top/gen_adc_block_lef.py --check. It regenerates the
+    # committed `adc_block.socket.json` and `adc_block.lef` -- the block's pin
+    # table and obstruction as `klt lef-abstract` writes them for the
+    # as-drawn GDS -- in a temporary directory and byte-compares them, so the
+    # two generated files beside the GDS are noticed when they stop following
+    # from it: after a GDS edit, a hand edit, or (the expected trigger) a
+    # `klt` pin bump. It lives here because it needs exactly what this job
+    # already installs and no other job has: the `klt` build
+    # `layout/toolchain.json` pins (the script refuses any other, exit 1)
+    # with the pip `klayout` package it imports directly, and a real
+    # gf180mcuD install -- the PDK's own `gf180mcu.map` recomputes the `OBS`
+    # shape counts, and the tech LEF of the standard-cell library named in
+    # `design/sar-logic/flow/flow_env.py` supplies the routing layers. Exit 1
+    # is a tooling or PDK problem, exit 2 byte drift or a failed abstract
+    # check; either fails the job.
     if: >-
       github.repository == '2AMLogic/gf180-sar-adc' &&
       (github.event_name != 'pull_request' || github.event.label.name == 'ci:pdk')
@@ -1002,11 +1033,38 @@ jobs:
           python3 layout/adc-top/parasitics/run_extract_parasitics.py --check 2>&1 | tee "${log}" || status=$?
           exit "${status}"
 
+      - name: ADC_BLOCK LEF abstract generator (klt A + real PDK)
+        id: lef
+        # Issue #1387. `--check` is what keeps this step from writing: the
+        # generator rebuilds both files in a tempfile.TemporaryDirectory()
+        # and only compares bytes against the committed ones, exiting 2 on
+        # any difference. Without it this step would overwrite
+        # layout/adc-top/adc_block.{lef,socket.json} on every run.
+        #
+        # Runs when the step above FAILED as well as when it passed, so a
+        # parasitics drift cannot hide a LEF drift: each has its own
+        # notifier below. It is skipped along with it when an environment
+        # step failed -- then there is nothing here to check, and the
+        # parasitics notifier reports that failure once, not twice.
+        #
+        # Same PATH prefix as the step above, and for one more reason: the
+        # script imports the pip `klayout` package directly, so `python3`
+        # must be the venv's interpreter, which is also where it looks for
+        # the pinned `klt` first.
+        if: ${{ !cancelled() && steps.parasitics.conclusion != 'skipped' }}
+        run: |
+          set -uo pipefail
+          export PATH="$RUNNER_TEMP/klt-a/bin:$PATH"
+          log="${RUNNER_TEMP}/klt-lef-abstract.log"
+          status=0
+          python3 layout/adc-top/gen_adc_block_lef.py --check 2>&1 | tee "${log}" || status=$?
+          exit "${status}"
+
       - name: Assert nothing wrote evidence
         if: always()
         # Same structural guard as the sibling jobs: --check must mean --check,
         # not "check unless something upstream forgot a flag". Runs even when
-        # the step above failed -- a half-written record is most likely then.
+        # a check step above failed -- a half-written record is most likely then.
         run: |
           set -euo pipefail
           dirty="$(git status --porcelain)"
@@ -1017,14 +1075,18 @@ jobs:
           fi
           echo "ok: working tree clean, no evidence written"
 
-      - name: Upload parasitics check log
+      - name: Upload check logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
           # A CI artifact, deliberately NOT committed: parasitics records are
-          # minted by a developer running run_extract_parasitics.py locally.
-          name: klt-parasitics-log-${{ github.run_id }}
-          path: ${{ runner.temp }}/klt-parasitics.log
+          # minted by a developer running run_extract_parasitics.py locally,
+          # and the LEF abstract by gen_adc_block_lef.py without --check.
+          # One log per check step.
+          name: klt-parasitics-logs-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/klt-parasitics.log
+            ${{ runner.temp }}/klt-lef-abstract.log
           retention-days: 30
           if-no-files-found: warn
 
@@ -1032,11 +1094,13 @@ jobs:
         if: always()
         run: |
           {
-            echo "## klt parasitics extraction runner"
+            echo "## klt parasitics extraction runner + ADC_BLOCK LEF abstract"
             echo
             echo "| item | value |"
             echo "| --- | --- |"
             echo "| result | ${{ job.status }} |"
+            echo "| parasitics \`--check\` | ${{ steps.parasitics.conclusion }} |"
+            echo "| LEF abstract \`--check\` | ${{ steps.lef.conclusion }} |"
             echo "| klt | ${{ steps.pins.outputs.klt_install }} (expect commit \`${{ steps.pins.outputs.klt_last_verified_commit }}\`) |"
             echo "| klayout | ${{ steps.pins.outputs.klayout_package }} |"
             echo "| open_pdks | \`${{ steps.pins.outputs.open_pdks }}\` |"
@@ -1044,13 +1108,21 @@ jobs:
             echo "| PDK cache | ${{ steps.pdk-cache.outputs.cache-hit == 'true' && 'hit' || 'miss (refetched)' }} |"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Notify on failure
+      - name: Notify on failure (parasitics)
         # Same shape as the sibling jobs' notifiers, with its own dedup marker.
         # Scheduled runs only; never loom:urgent -- a drifted parasitics
         # extraction is triage work (re-extract, re-baseline in a reviewed
         # change), not a broken safety net: nothing here re-runs the
         # sabotage/negative-control check that tier is reserved for.
-        if: failure() && github.event_name == 'schedule'
+        #
+        # Fires for the parasitics step's own failure, and for a job failure
+        # that is NOT the LEF step's (an environment step, or the tree-clean
+        # assertion) -- reported below as upstream of the runner. When only
+        # the LEF step failed it stays quiet: that is the next step's issue,
+        # and this one would point at the wrong file.
+        if: >-
+          failure() && github.event_name == 'schedule' &&
+          (steps.parasitics.conclusion == 'failure' || steps.lef.conclusion != 'failure')
         uses: actions/github-script@v7
         with:
           script: |
@@ -1131,3 +1203,106 @@ jobs:
               labels: ['loom:triage'],
             });
             core.notice(`nightly klt parasitics failure filed as #${created.data.number}`);
+
+      - name: Notify on failure (LEF abstract)
+        # The second check's own notifier (issue #1387): its own dedup marker,
+        # so the issue it files names the LEF abstract and its reproduce
+        # command, not the parasitics runner. Fires only when that step
+        # itself failed; an environment failure never reaches it, because the
+        # step is skipped then and the previous notifier reports it once.
+        # Scheduled runs only; never loom:urgent, for the reason above.
+        if: failure() && github.event_name == 'schedule' && steps.lef.conclusion == 'failure'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const marker = '<!-- nightly-pdk-klt-lef-abstract -->';
+            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}` +
+                           `/actions/runs/${context.runId}`;
+
+            let excerpt = '(nothing to excerpt from the LEF abstract log -- see the run log)';
+            try {
+              const logPath = `${process.env.RUNNER_TEMP}/klt-lef-abstract.log`;
+              const lines = fs.readFileSync(logPath, 'utf8').split('\n');
+              // The generator states its verdict in one `--check:` line
+              // (stdout when the bytes match, stderr when they differ) and
+              // every tooling or abstract-check failure in an `ERROR:` block;
+              // its first summary line names the klt build and PDK it ran under.
+              const verdict = lines.filter((l) => l.startsWith('--check:'));
+              const at = lines.findIndex((l) => l.startsWith('ERROR'));
+              const detail = at < 0 ? [] : lines.slice(at, at + 12);
+              const build = lines.filter((l) => /^klt .*\(commit /.test(l)).slice(0, 1);
+              const failing = [...verdict, ...build, ...detail].slice(0, 30);
+              if (failing.length) excerpt = failing.join('\n');
+            } catch (err) {
+              core.info(`no klt-lef-abstract.log to excerpt: ${err.message}`);
+            }
+
+            const body = [
+              marker,
+              'The nightly LEF abstract check failed: ' +
+                '`layout/adc-top/gen_adc_block_lef.py --check` no longer ' +
+                'reproduces `layout/adc-top/adc_block.socket.json` and ' +
+                '`layout/adc-top/adc_block.lef` byte for byte from the ' +
+                'as-drawn `adc_block.gds` under the pinned klt and gf180mcuD ' +
+                'PDK, one of its abstract checks failed, or its toolchain/PDK ' +
+                'resolution failed. **This run itself minted nothing** (it ' +
+                'only runs `--check`), but the committed abstract no longer ' +
+                'follows from the committed GDS, generator and pin -- treat ' +
+                'it as unverified until the drift is understood and both ' +
+                'files are regenerated together in a reviewed change ' +
+                '(`layout/adc-top/README.md`, "Reproducing it").',
+              '',
+              'A `layout/toolchain.json` pin bump is the expected trigger: ' +
+                'two `klt lef-abstract` behaviours the committed LEF carries ' +
+                'were changed upstream after the 0.10.0 pin ' +
+                '(klayout-tools#9153, klayout-tools#10113; see "Friction ' +
+                'filed upstream" in that README), so the first nightly after ' +
+                'a bump fails here until the abstract is regenerated.',
+              '',
+              `- run: ${runUrl}`,
+              `- commit: ${context.sha}`,
+              '',
+              '```',
+              excerpt,
+              '```',
+              '',
+              'Reproduce locally: install `layout/toolchain.json`\'s ' +
+                '`klt_install` and `klayout_package` into a venv and put it ' +
+                'on PATH, point `PDK_ROOT` at the pinned gf180mcuD install ' +
+                '(docs/environment-setup.md §3), then from the repo root:',
+              '',
+              '```bash',
+              'python3 layout/adc-top/gen_adc_block_lef.py --check',
+              '```',
+              '',
+              'Exit 1 is a tooling/PDK problem; exit 2 is byte drift or a failed abstract check.',
+            ].join('\n');
+
+            const open = await github.paginate(github.rest.issues.listForRepo, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: 'open',
+              per_page: 100,
+            });
+            const existing = open.find(
+              (i) => !i.pull_request && (i.body || '').includes(marker)
+            );
+            if (existing) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: existing.number,
+                body,
+              });
+              core.notice(`nightly klt LEF abstract failure appended to #${existing.number}`);
+              return;
+            }
+            const created = await github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title: 'Nightly check: ADC_BLOCK LEF abstract drifted (gen_adc_block_lef.py --check)',
+              body,
+              labels: ['loom:triage'],
+            });
+            core.notice(`nightly klt LEF abstract failure filed as #${created.data.number}`);

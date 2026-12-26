@@ -1,0 +1,44 @@
+{
+  "analysis": {
+    "args": "5n 1.8u 0 5n",
+    "kind": "tran"
+  },
+  "corners": {
+    "process": [
+      {
+        "name": "sf",
+        "sections": [
+          "sf",
+          "res_typical",
+          "bjt_typical",
+          "diode_typical",
+          "moscap_typical",
+          "mimcap_typical"
+        ]
+      }
+    ],
+    "temperature_c": [
+      27.0
+    ]
+  },
+  "engine": "ngspice",
+  "measurements": [
+    {
+      "name": "aerr_bad",
+      "spice": ".meas tran aerr_bad MAX v(bad_aerr) FROM=1.5u"
+    }
+  ],
+  "models": {
+    "lib": "libs.tech/ngspice/sm141064.ngspice",
+    "pdk": "gf180mcuD"
+  },
+  "netlist": "vdd2-3p63v.spice",
+  "options": {
+    "keep_artifacts": true,
+    "ngspice_init": [
+      "set numdgt=10",
+      "set num_threads=1"
+    ],
+    "timeout_s": 2400
+  }
+}
