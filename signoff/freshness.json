@@ -1038,7 +1038,7 @@
         "sim/full_pvt_common.sh": "sha256:8590f804f442a0c1957affd008285ca346a0bd56226e6c8b7a20019b8a63f260",
         "sim/mc-cdac-mismatch/testbench/mc_cdac_mismatch.py": "sha256:e7adc1377dbcd8cd33efe7411f0239653aa5ff74408c5a5379486c39e0304142",
         "sim/run_corners.py": "sha256:4bbf1d568fc21a735a339c3bdc00a5bef740e6d9179bcdd13c05d3fed967da7d",
-        "sim/selftest.sh": "sha256:5297efe39d14ebb6125e36bf31cbed02c1e04c91760624a156091502b7278520",
+        "sim/selftest.sh": "sha256:7958d6374144265fbc23d8151e9d0c321d0929bb0fc2f55e44e7fe5bef8ea1fc",
         "sim/sweep_common.sh": "sha256:3c86defb8f6c5a0833841128b0a5a470391b645395bcb5f54e4d63e3bd89d550",
         "sim/smoke-sar-bias/testbench/smoke_sar_bias.spice": "sha256:94757c7f75adad7a1c607f5eca990a32495011025e378d5ed40c0886014fb569",
         "sim/smoke-sar-bias/testbench/tb.json": "sha256:325a8e536a72e97879a431f13657cfa413c6cfa552944086222d8af4eb94cc3c",
@@ -1098,10 +1098,10 @@
         "provenance.input.content_hash": "sha256:0484b267561f2609e639540dda7c72d7b0a3f6db2e46f83d5743bdf36e85d958"
       },
       "artifacts": {
-        "design/sar-logic/flow/gen_sar_ctrl_gates_tb.py": "sha256:1a3f33218c62831b637dc91554a2c9762e36739b1d8f09cc1ab9bab0aa76cb12",
+        "design/sar-logic/flow/gen_sar_ctrl_gates_tb.py": "sha256:a11832a48dbfe67bdb016c11fec37a0cb94dfcd3f7ab89cf88543a374ee88d26",
         "signoff/testbench-inventory.digital.json": "sha256:0484b267561f2609e639540dda7c72d7b0a3f6db2e46f83d5743bdf36e85d958",
         "sim/sar-logic-functional-gates/testbench/tb.json": "sha256:a9e8b4e764f8c6cc7d210d89557c29155e4ed6c424dbc4811d4b5cbfddba94a9",
-        "sim/sar-logic-functional-gates/testbench/tb_sar_logic_functional_gates.spice": "sha256:3a386afecccf3c537f18bfff5e6681341ceeac3d4ff1e24fbd66a2bc2a1a914c",
+        "sim/sar-logic-functional-gates/testbench/tb_sar_logic_functional_gates.spice": "sha256:ad16b106522bd02af2b0d1bc6a8bff9aa111506befac3d1cbec4437cf996bf91",
         "sim/sar-logic-functional/testbench/tb.json": "sha256:e0ca7bbf7adff92b387c5860cf8623aab440497e8cc39069a0b7e200b944a800",
         "sim/sar-logic-functional/testbench/tb_sar_logic_functional.spice": "sha256:6f8e94c8246da70bdf10008cc92f76cbf788794da7883f11cd16eca594ea718c",
         "sim/sar-logic-timing-gates-bad/testbench/tb.json": "sha256:9a0de0f31187429e970127eebc023f78be0f67175b3a698601437f54e8e7bf36",
@@ -1234,7 +1234,7 @@
         "design/sar-logic/flow/sar_ctrl/netlist/sar_ctrl.mcu7t5v0.synth.v": "sha256:69d5e68d54947621d734c75a17e23d20905a869fee5c41d0967a34776bacad2a",
         "design/sar-logic/flow/sar_ctrl/netlist/sar_ctrl.mcu9t5v0.synth.v": "sha256:9ddf42ae7eec87e0ab36ef531a692a77d27f92fb060783841b44781a0d27eec8",
         "design/sar-logic/flow/synth_sar_ctrl.py": "sha256:79054ca2ca6c58398dd742a36353e371f85d0d9bab2773716673e18a9a8dd362",
-        "design/sar-logic/gen_sar_logic.py": "sha256:7149b231f88a97bd583787f0b8808d90e4f2c4b3b31056182ac570f1287d1f67",
+        "design/sar-logic/gen_sar_logic.py": "sha256:ede416b4330a7b2e4452ef9f46528276ee953920d2574c66a003acc051227079",
         "design/sar-logic/rtl/sar_ctrl.v": "sha256:3b6f34fe70cc2fd70d953125f2428a194e8ef8aed4e5f2ff9eeb6bd4fda83287",
         "design/sar-logic/sar_ctrl.spice": "sha256:ca7406eb3d4d43d4b9dda94a3a1109adde3b7e8250c4ed8c5b2e11cf48044681",
         "signoff/design-source/inventory.digital.json": "sha256:f760e57c45eac02ecca11cf80f81c778c63438214eb72c7f22eccbd709ec9da9"
@@ -1386,9 +1386,9 @@
     }
   },
   "report": {
-    "record_id": "20261224-131719-2089d8e6",
-    "json": "signoff/reports/20261224-131719-2089d8e6/signoff.json",
-    "text": "signoff/reports/20261224-131719-2089d8e6/signoff.txt",
+    "record_id": "20261225-145851-7658abf1",
+    "json": "signoff/reports/20261225-145851-7658abf1/signoff.json",
+    "text": "signoff/reports/20261225-145851-7658abf1/signoff.txt",
     "sha256": "sha256:374dbe32c87d6ea7aab0ceabce4bd05591385edcf40b807d52c218d55837d662",
     "text_sha256": "sha256:244b926bbf3c001c90be9949466eee6506da6b6f6a7643f573e25135719cd5f3",
     "tier": null,
