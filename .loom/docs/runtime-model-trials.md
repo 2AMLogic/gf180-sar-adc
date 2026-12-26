@@ -72,6 +72,15 @@ provider. CLI configuration can override upstream endpoints, so use a clean
 CLI profile for reproducible experiments. Paid plan allowance and PAYG prices
 are separate; a harness's cost estimate is not a measured subscription charge.
 
+**Per-message output cap (#17836).** OpenCode 1.19.6 caps one assistant message,
+reasoning included, at `min(model limit, 32000)` tokens, and reasoning alone can
+spend that before any tool call. For the `zai-coding-plan` provider Loom sets
+`OPENCODE_EXPERIMENTAL_OUTPUT_TOKEN_MAX=65536` (z.ai's documented default
+`max_tokens` for GLM-5.x), whether the model came from a profile, a
+`modelProfileOverrides` entry or a qualified pin. A value already in the
+launching environment wins; other providers and harnesses are unchanged. The
+cost: a runaway message can use up to twice the tokens and time before it is cut.
+
 `zai-flash` also declares `"excludedRoles": ["judge", "curator"]` (#11400):
 Loom never admits Judge or Curator onto it, whatever selected it (a preference
 entry is skipped as `not-admitted(excludedRole)`; a pin, role binding or

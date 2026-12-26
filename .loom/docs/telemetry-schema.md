@@ -1002,12 +1002,13 @@ same key and the same rules, so step duration and load can be read by size:
   and final picks differ, is unavailable for comparison. The skip list is
   also absent when the first roll won and nothing was skipped. **Not
   `loom.step.draw_attempt`**: that is the 1-based item redraw count within a
-  dispatch slot. Stage steps draw attempt 1 (no failure feed, #14235), so
-  `loom.role_draw.attempt` on this span stays `1` until one lands.
+  dispatch slot. Stage steps have no failure feed (declined, #14235), so
+  `loom.role_draw.attempt` on this span is `1`, also where the role runs ticks
+  that have failed.
   **Escalation rate**: for role ticks, count `loom.role_attempt` spans with
   `loom.role_draw.attempt >= 2` over all `loom.role_attempt` spans, grouped by
   `loom.role` and `loom.role_draw.pick`. The same query on `loom.dispatch.step`
-  stays flat at attempt 1 until #14235.
+  does not measure step escalation.
 - **GLM-to-Codex escalation** (#16802). After two Builder attempts on an issue
   ran on the GLM route (OpenCode) and failed, the issue's next Builder draw is
   pinned to Codex. That attempt's `loom.dispatch.step` span — refused or
@@ -5415,7 +5416,9 @@ newest status is never guessed into it.
 
 The JSON body holds `commit`, `reason`, `pr` (the entry the group was built
 for), `members`, `status_write` (`posted` / `unchanged` / `failed`),
-`status_confirmed` (true for `posted` and `unchanged`), `other_total` /
+`status_confirmed` (true for `posted` and `unchanged`; on a pending evaluation
+`unchanged` means the commit already shows `pending`, whatever its description,
+#17850), `other_total` /
 `other_success` / `other_pending` / `other_failure` (only when the context read
 succeeded), `at` and `loom` build provenance (there is no policy-version
 constant; a record whose provenance does not validate is not exported). A field
@@ -5743,6 +5746,123 @@ Query (refusals by repo and host, and since when): in SigNoz Logs, filter
 attribute `loom.kind = write_scope.refused`,
 group by `loom.repo` and `host.id` (add `loom.write_scope.reason` to split by
 cause), and take `min(timestamp)` per group for "since when".
+
+
+### `loom.fleet.sync` — one fleet-sync pass
+
+One OTLP log record per fleet-sync pass (Issue #17854), emitted by
+`fleet_sync::telemetry` from `fleet_sync::report` — the one place the
+**startup** pass and every **timer** pass go through once their snapshot is
+published — so a pass yields exactly one record whatever its halves found.
+Before this kind the daemon's fleet-store reads were visible in the store only
+as the forge calls they made (`invoke github` spans with
+`github.operation = fleet_store`): a pass that failed *before* that call (a
+reader credential that could not be set up) or *after* it (a roster that did
+not parse) left a `daemon.log` line, an event-bus record and, after several
+failing passes, a `fleet.sync-error` alert — and no row in SigNoz. Envelopes
+carry `schema_version: 12`. **OTLP-only.**
+
+**Scope.** The daemon process, on a host that reads a fleet store
+(`fleet.repo`). A host with no store runs no pass and emits none; the on-demand
+floor re-read (`fleet_sync::refresh_floor`) is not a pass and emits none
+either.
+
+| Field | Type | Notes |
+|---|---|---|
+| `pass` | string | `startup` or `timer` |
+| `outcome` | `ok` \| `error` | see below |
+| `reason` | string? | a value of the closed set below; present exactly when the pass is degraded (an error, or a cached snapshot); absent on a clean live pass |
+| `stage` | string? | which half of the pass `reason` describes: `config`, `roster`, `repo_config`, `floor`, or `pass` (the pass as a whole did not finish); present exactly when `reason` is |
+| `cached` | boolean | the config half's snapshot came from the cache rather than the forge |
+| `store_repo` | string | the store, `OWNER/REPO` |
+| `commit` | string? | the store commit the pass read; **absent** when none was read (a fetch failure with no cache, a pass that did not finish) — never a placeholder |
+| `host` | string | the host that ran the pass |
+| `at` | RFC3339 | when the pass started; the record time |
+| `loom` | object | the observing build's provenance (required; a record without valid provenance is not emitted) |
+
+**Outcome.** `error` when any of the `config`, `roster`, `floor` or
+`repo_config` halves recorded an error — the same four `FleetSyncStatus::errored`
+counts, including a failure that made no forge call at all — or when the pass
+did not finish (below). `reason` is then the class of the **first** errored half
+in the order `config`, `roster`, `repo_config`, `floor`, and `stage` names it: a
+failed fetch with no cache errors the config, roster and floor halves alike,
+and the record says `forge-*` at `config`, not `other` at `floor`. `ok` otherwise, **including a pass whose fetch
+failed and was served from the cache**: the host still runs the store's config,
+from the last commit the forge confirmed, so it is not an error — it is
+`cached = true` with the fetch failure's class in `reason` at stage `config`.
+The run-state half (`state.error`, which also carries the benign "nothing to
+enforce" note) is deliberately not an error here; an unreadable run state is
+the `fleet.sync-error` alert's subject.
+
+**Reason** is a closed set, so no free text rides as an attribute. The pass's
+errors are free-form `anyhow` strings that can carry local paths and `gh`
+stderr; the emitter classifies them into exactly one of:
+
+| `reason` | Meaning |
+|---|---|
+| `reader-bootstrap-failed` | no reader can serve the store and minting a bootstrap reader failed — the reader setup itself needs fixing |
+| `reader-unavailable` | the read was shed: no reader can serve the store |
+| `forge-unreachable` | the forge could not be reached: `gh` did not run, or gave no HTTP response |
+| `forge-refused` | the forge answered an error status (a credential that cannot see the store answers `404`) |
+| `content-rejected` | fetched content did not parse or is incomplete: the snapshot, tree or blob, the compiled `fleet.json`, the roster, or a contract file the store lacks |
+| `host-not-in-store` | this host's id names no store host (#11740) |
+| `floor-malformed` | `loom_min_version` is malformed; the last good floor is kept (#10711) |
+| `write-failed` | a rendered tier or a roster change could not be written |
+| `lossy-render-refused` | a render was refused because it would drop top-level blocks the file on disk carries (2am#1653) |
+| `machine-tier-disabled` | the machine tier is disabled (the private-defaults env is empty) |
+| `registry-unreadable` | the workspace registry could not be resolved or read |
+| `pass-panicked` | the pass panicked |
+| `startup-timeout` | the startup pass did not finish within its cap |
+| `other` | an error the classifier does not recognise — the daemon log has the text |
+
+**A pass that does not finish** is not silent. A startup or timer pass that
+panics, and a startup pass that exceeds `LOOM_FLEET_SYNC_STARTUP_TIMEOUT_SECS`,
+each produce one `error` record with `reason` `pass-panicked` / `startup-timeout`
+and `stage = pass`: no snapshot came out of the pass, so `cached` is `false`
+and `commit` is absent, and `at` is when the pass started. The startup pass's
+background continuation emits nothing when it eventually finishes, so the pass
+still has exactly one record.
+
+**The startup record is held for the exporters.** The startup pass runs in
+`fleet_sync::start`, long before `observer_tasks::spawn` registers the
+`observability::ops` sink — until then `ops::emit_record` is a no-op. So a
+record that finds no sink is held (FIFO, at most 8; the startup record is never
+the one dropped) and `fleet_sync::telemetry::release_held`, called from
+`run_daemon` right before `alerts::start`, hands everything held to the sink
+the observers just registered. Two cases where the startup record **cannot**
+reach the exporter, by construction:
+
+- **Observability off / no `otlp` exporter.** There is no sink to hand it to:
+  the held records are dropped at release, and every later pass emits nothing.
+  The pass, its snapshot and `loom-daemon status` are unchanged either way —
+  export is best effort and an export failure never alters a pass.
+- **A `stopped` host.** `fleet_sync::start` resolves the desired run state in
+  the startup pass and exits `EXIT_FLEET_STOPPED` inside it (#9598), before any
+  observer exists, so `release_held` never runs and that host's startup record
+  is never exported. Its exit is `daemon.exit`'s to report (#11839).
+
+**OTLP.** Severity `WARN` for `error`, `INFO` for `ok`. Both timestamps are
+`at`; the executing host is `host.id` on the resource. Attributes:
+`loom.fleet.sync.outcome` / `.reason` / `.stage` / `.pass` / `.cached` (and the
+build as `.version` / `.revision` / `.provenance_complete`),
+`loom.fleet.store.repo`, and `loom.fleet.store.commit` when a commit was read
+(`FLEET_SYNC_LOG_ATTRIBUTE_KEYS`, kept by the collector's `transform/privacy`
+`keep_keys`, contract-tested). The store's commit is an attribute **on this
+record**, never a `vcs.*` resource slot: the resource describes the daemon's own
+build, and `loom.fleet.config_sha` on it stays the commit *applied* on the
+host, which differs from the commit a failed or cached pass read.
+
+**Wire safety.** The record holds no error string, no store file content, no
+key or token and no path: every string in it is the store slug, a commit, the
+host id, a pass name or a member of the closed sets above (contract-tested
+against an error carrying a marker value). The body is the record's JSON.
+
+Query (hosts that could not read the store, and since when): in SigNoz Logs,
+filter `loom.kind = loom.fleet.sync` and `loom.fleet.sync.outcome = error`,
+group by `host.id`, `loom.fleet.store.repo` and `loom.fleet.sync.reason` (add
+`loom.fleet.sync.stage` to split a `content-rejected` by half), and take
+`min(timestamp)` per group. Hosts running a stale store:
+`loom.fleet.sync.cached = true`, grouped by `loom.fleet.sync.reason`.
 
 
 ## Persistence & read surface (`sweep.outcome`, Issue #4704)
