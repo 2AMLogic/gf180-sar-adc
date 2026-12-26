@@ -4162,6 +4162,11 @@ class SubmitCollectTests(unittest.TestCase):
         records = self.experiment / "records"
         return sorted(p.name for p in records.glob("*.md")) if records.is_dir() else []
 
+    def _staged_bytes(self, klt_dir: Path) -> dict[str, bytes]:
+        """The bodies and requests laid down under ``klt_dir``, by file name."""
+        return {f"{stem}{suffix}": (klt_dir / f"{stem}{suffix}").read_bytes()
+                for stem in self.STEMS for suffix in (".spice", ".json")}
+
     def _assert_collected_through(self, directory, jobs=3, since=0):
         """Every job was read, and every member attached, through ``directory``:
         its requests, and the ``-o`` the submit gave each member under it.
@@ -4291,6 +4296,42 @@ class SubmitCollectTests(unittest.TestCase):
             self.assertNotIn("--batch-set", argv)
         self.assertEqual(sub.launched_jobs(),
                          [self.fleet.job_of(f"{s}.json") for s in self.STEMS])
+
+    def test_a_submit_only_run_stages_the_bytes_a_blocking_run_sends(self):
+        """Issue #1422: both fresh routes prepare a grid through one step. For
+        the same grid and flags, the bodies and requests a ``--submit-only``
+        run leaves for a later ``--collect`` are byte for byte the ones a
+        blocking run hands ``klt sim --batch-set``: the flags a submission
+        records are the flags its requests carry."""
+        extra = ["--timeout", "900", "--ngspice-threads", "2", "--save-measured-vectors",
+                 "--max-units-per-job", "4", "--max-concurrent-jobs", "2"]
+        code, out, err = self._submit(extra=extra)
+        self.assertEqual(code, cli.EXIT_OK, err)
+        deferred = self._staged_bytes(self._submission_dir(out) / "klt")
+        blocking = {}
+
+        def capture(members, request_dir, outdir, requested, **kwargs):
+            blocking.update(self._staged_bytes(request_dir))
+            return ([batch.SupplyOutcome(
+                m.supply_v, m.request_name,
+                report=fleet_report(self.work / "out" / m.stem, m.supply_v)(outdir / m.stem),
+            ) for m in members], {"schema_version": 1, "status": "pass", "requests": []})
+
+        with mock.patch.object(cli.batch_mod, "submit_set", side_effect=capture):
+            code, _, err = self._main([str(self.experiment), "--quiet", "--subset-reason", "test",
+                                       *extra])
+        self.assertEqual(code, cli.EXIT_OK, err)
+        self.assertEqual(deferred, blocking)
+        # What was compared carries the flags, not the defaults.
+        request = json.loads(deferred[f"{self.STEMS[0]}.json"])
+        self.assertEqual(request["options"]["timeout_s"], 900)
+        self.assertEqual(request["options"]["ngspice_init"],
+                         ["set numdgt=10", "set num_threads=2"])
+        self.assertEqual(request["options"]["save_mode"], "netlist")
+        self.assertEqual(request["batch"], {"max_units_per_job": 4, "max_concurrent_jobs": 2})
+        body = deferred[f"{self.STEMS[0]}.spice"]
+        self.assertIn(b".save v(out)", body)
+        self.assertIn(b".param vdd_val=2.97", body)
 
     def test_collect_from_a_fresh_invocation_writes_the_ordinary_record(self):
         code, out, _ = self._submit()
