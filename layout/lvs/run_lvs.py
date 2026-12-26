@@ -96,7 +96,8 @@ LAYOUT_DIR = os.path.abspath(os.path.join(HERE, os.pardir))
 if LAYOUT_DIR not in sys.path:
     sys.path.insert(0, LAYOUT_DIR)
 
-from klt_env import (  # noqa: E402  (import follows the sys.path setup above)
+from klt_env import (
+    KLT_CWD,  # noqa: E402  (import follows the sys.path setup above)
     EXIT_MISMATCH,
     EXIT_OK,
     EXIT_TOOLING,
@@ -183,6 +184,7 @@ def _run_extract_json(klt: str, gds_path: str, deck: str, netlist_path: str) -> 
         [klt, "extract", gds_path, "--deck", deck, "-o", netlist_path, "--format", "json"],
         capture_output=True,
         text=True,
+        cwd=KLT_CWD,
     )
     if proc.returncode != 0:
         raise ToolingError(

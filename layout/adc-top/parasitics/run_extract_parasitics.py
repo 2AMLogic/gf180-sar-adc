@@ -142,7 +142,8 @@ from harness.report import (  # noqa: E402
     pdk_location_text,
     provenance_line,
 )
-from klt_env import (  # noqa: E402  (import follows the sys.path setup above)
+from klt_env import (
+    KLT_CWD,  # noqa: E402  (import follows the sys.path setup above)
     EXIT_MISMATCH,
     EXIT_OK,
     EXIT_TOOLING,
@@ -208,7 +209,7 @@ def extract_block(
         "--pdk-root",
         pdk["root"],
     ]
-    proc = subprocess.run(cmd, capture_output=True, text=True)
+    proc = subprocess.run(cmd, capture_output=True, text=True, cwd=KLT_CWD)
     if proc.returncode != 0:
         raise ToolingError(
             f"{name}: `klt extract` exited {proc.returncode}\n"

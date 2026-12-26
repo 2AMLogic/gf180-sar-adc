@@ -50,6 +50,12 @@ TOOLCHAIN_PIN_PATH = os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "toolchain.json"
 )
 
+#: The working directory of every `klt` launch from a runner that gates on the
+#: build, the identity probe included. One executable can load another package
+#: from another directory (a relative `PYTHONPATH` entry), so probing from the
+#: caller's directory would verify a build the reports do not come from.
+KLT_CWD = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
 EXIT_OK = 0
 EXIT_TOOLING = 1
 EXIT_MISMATCH = 2
@@ -183,13 +189,15 @@ def klt_version(klt: str) -> str:
     is actually executable.
     """
     try:
-        out = subprocess.run([klt, "--version"], capture_output=True, text=True)
+        out = subprocess.run(
+            [klt, "--version"], capture_output=True, text=True, cwd=KLT_CWD
+        )
         return out.stdout.strip() or out.stderr.strip() or "unknown"
     except OSError:
         return "unknown"
 
 
-def klt_identity(klt: str) -> dict:
+def klt_identity(klt: str, *, cwd: str = KLT_CWD) -> dict:
     """`klt version --format json`, parsed -- the pinned-build identity
     check `resolve_klt()` compares against `toolchain.json` in both
     `layout/erc/run_erc.py` and `layout/power/run_power.py`.
@@ -200,7 +208,10 @@ def klt_identity(klt: str) -> dict:
     above for the same pattern).
     """
     proc = subprocess.run(
-        [klt, "version", "--format", "json"], capture_output=True, text=True
+        [klt, "version", "--format", "json"],
+        capture_output=True,
+        text=True,
+        cwd=cwd,
     )
     if proc.returncode != 0:
         raise ToolingError(
@@ -253,6 +264,7 @@ def resolve_pdk(klt: str) -> dict:
         [klt, "pdk", "find", "--pdk", PDK_VARIANT, "--format", "json"],
         capture_output=True,
         text=True,
+        cwd=KLT_CWD,
     )
     if proc.returncode != 0:
         raise ToolingError(
@@ -1098,6 +1110,7 @@ def resolve_klt(
     toolchain_path: str,
     hint: str,
     accepts_klt_flag: bool = True,
+    cwd: str = KLT_CWD,
 ) -> tuple[str, dict]:
     """Locate a `klt` and refuse one that is not the pinned build.
 
@@ -1115,7 +1128,10 @@ def resolve_klt(
     `accepts_klt_flag=False` from a runner that has no `--klt` option.
 
     The returned path is absolute, so later invocations run the executable
-    that was verified here whatever their `cwd`.
+    that was verified here whatever their `cwd`. The identity is probed from
+    `cwd`, which must be the directory the caller launches `klt` in. A name
+    the command search does not find is refused, never read as a file in the
+    current directory; an explicit path such as `./klt` is kept.
     """
     for field, pinned in fields:
         if not isinstance(pinned, str) or not pinned:
@@ -1130,14 +1146,21 @@ def resolve_klt(
             f"    pip install '{pin['klt_install']}'\n"
             + ("(or pass --klt /path/to/klt)" if accepts_klt_flag else hint)
         )
-    found = _absolute(shutil.which(found) or found)
+    located = shutil.which(found)
+    if not located:
+        raise ToolingError(
+            f"`{found}` is not an executable path or a command on PATH. "
+            "Install the pinned build:\n"
+            f"    pip install '{pin['klt_install']}'\n" + hint
+        )
+    found = _absolute(located)
     remediation = (
         "\nInstall the pinned build:\n"
         f"    pip install '{pin['klt_install']}'\n"
         + hint
     )
     try:
-        identity = klt_identity(found)
+        identity = klt_identity(found, cwd=cwd)
     except ToolingError as exc:
         # A `klt` too old to report its identity is not the pinned build either.
         raise ToolingError(f"{exc}{remediation}") from exc

@@ -752,7 +752,7 @@ class SignoffRunnerTests(unittest.TestCase):
                 with self.assertRaises(StopIteration):
                     runner.main()
                 launch.assert_called_once_with(
-                    ["klt", "--version"], capture_output=True, text=True
+                    ["klt", "--version"], capture_output=True, text=True, cwd=str(REPO)
                 )
                 self.assertEqual(
                     record.call_args.args, ("klt", pin, runner.REPO_ROOT, "klt 1.2.3")
@@ -1202,6 +1202,7 @@ class RequireKltTests(unittest.TestCase):
             ["/bin/klt", "version", "--format", "json"],
             capture_output=True,
             text=True,
+            cwd=str(REPO),
         )
         return result
 
@@ -1320,6 +1321,105 @@ class RequireKltTests(unittest.TestCase):
                 self.assertTrue(os.path.isabs(klt), klt)
                 self.assertEqual(
                     self.mod.klt_identity(klt)["git_commit"], "deadbeef"
+                )
+            os.chdir(start)
+
+    def test_a_drc_record_stamps_the_build_that_wrote_its_reports(self):
+        """One executable, two packages: a relative `PYTHONPATH` entry selects
+        another build from the caller's directory than from the repo root,
+        where the reports are written."""
+        drc = load_module("drc_relative_pythonpath", LAYOUT_DIR / "drc" / "run_drc.py")
+        pinned, other = "deadbeef", "0123abcd"
+        for installed, in_caller_dir in ((pinned, other), (other, pinned)):
+            with (
+                self.subTest(installed=installed),
+                tempfile.TemporaryDirectory() as td,
+            ):
+                root = Path(td)
+                fake = root / "bin" / "klt"
+                fake.parent.mkdir()
+                fake.write_text(
+                    f"#!{sys.executable}\n"
+                    "import json, sys\n"
+                    "try:\n"
+                    "    from kltbuild import COMMIT\n"
+                    "except ImportError:\n"
+                    f"    COMMIT = {installed!r}\n"
+                    "print(json.dumps({'git_commit': COMMIT, 'dirty': False,\n"
+                    "    'status': 'clean', 'rule_counts': {}, 'violation_count': 0,\n"
+                    "    'dbu_um': 0.001, 'provenance': {'klt_git_commit': COMMIT}}))\n",
+                    encoding="utf-8",
+                )
+                fake.chmod(0o755)
+                source = root / "caller" / "src" / "kltbuild.py"
+                source.parent.mkdir(parents=True)
+                source.write_text(f"COMMIT = {in_caller_dir!r}\n", encoding="utf-8")
+                reports, records = root / "reports", root / "records"
+                env = {
+                    "PATH": f"{fake.parent}{os.pathsep}{os.environ['PATH']}",
+                    "PYTHONPATH": "src",
+                    "PYTHONDONTWRITEBYTECODE": "1",
+                }
+                start = os.getcwd()
+                os.chdir(root / "caller")
+                try:
+                    with (
+                        mock.patch.dict(os.environ, env),
+                        mock.patch.object(sys, "argv", ["run_drc"]),
+                        mock.patch.dict(
+                            drc.require_klt.__globals__,
+                            {"load_toolchain_pin": lambda path: self.PIN},
+                        ),
+                        mock.patch.object(drc, "REPORTS_DIR", str(reports)),
+                        mock.patch.object(drc, "RECORDS_DIR", str(records)),
+                        redirect_stdout(io.StringIO()),
+                        redirect_stderr(io.StringIO()),
+                    ):
+                        code = drc.main()
+                finally:
+                    os.chdir(start)
+                if installed != pinned:
+                    self.assertEqual(code, self.mod.EXIT_TOOLING)
+                    self.assertFalse(reports.exists())
+                    self.assertFalse(records.exists())
+                    continue
+                (slot,) = reports.iterdir()
+                stamp = json.loads((slot / "toolchain.json").read_text())
+                written = {
+                    json.loads(path.read_text())["provenance"]["klt_git_commit"]
+                    for path in slot.glob("*.drc.json")
+                }
+                self.assertEqual({stamp["klt_git_commit"]}, written)
+                self.assertEqual(written, {pinned})
+
+    def test_a_klt_name_not_on_path_is_never_read_from_the_current_directory(self):
+        with tempfile.TemporaryDirectory() as td:
+            stray = Path(td) / "klt"
+            stray.write_text("#!/bin/sh\n", encoding="utf-8")
+            stray.chmod(0o755)
+            empty = Path(td) / "empty"
+            empty.mkdir()
+            start = os.getcwd()
+            self.addCleanup(os.chdir, start)
+            os.chdir(td)
+            resolve = partial(
+                self.mod.resolve_klt,
+                self.PIN,
+                fields=(("git_commit", "deadbeef"),),
+                toolchain_path="toolchain.json",
+                hint="",
+            )
+            with (
+                mock.patch.dict(os.environ, {"PATH": str(empty)}),
+                mock.patch("subprocess.run", return_value=self._identity("deadbeef"))
+                as probe,
+            ):
+                with self.assertRaises(self.mod.ToolingError) as ctx:
+                    resolve("klt")
+                probe.assert_not_called()
+                self.assertIn("pip install 'klayout-tools==0.6.0'", str(ctx.exception))
+                self.assertEqual(
+                    resolve("./klt")[0], os.path.join(os.getcwd(), "./klt")
                 )
             os.chdir(start)
 

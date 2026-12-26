@@ -391,7 +391,8 @@ def sha(path: str) -> str:
 def write_record(
     res: dict, rec_id: str, wd: str, dirty: bool, issue: str | None = None, supersedes: str = ""
 ) -> str:
-    ident = klt_env.klt_identity(res["klt"])
+    # The reports came from `klt` launched in `wd`; identify that build.
+    ident = klt_env.klt_identity(res["klt"], cwd=wd)
     ex, c = res["extract"], res["committed"]
     f = res["golden_facts"]
     pdk_spice_sha = klt_env.sha256(res["pdk_spice"])
