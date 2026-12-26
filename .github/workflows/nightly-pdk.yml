@@ -23,6 +23,9 @@
 #     never silently produce evidence against the wrong models: stage 2
 #     (`run_corners.py --check-env`) compares what was actually installed
 #     against the pins and exits non-zero on any drift.
+#   - The install recipes and cache keys live in .github/actions/setup-ngspice
+#     and .github/actions/setup-gf180mcu-pdk, one definition each, because the
+#     jobs below share the cache entries those recipes write.
 #
 # WHEN IT RUNS
 #   - nightly on a schedule (the default; only on the canonical repo);
@@ -73,7 +76,7 @@
 # `klt pdk find --pdk gf180mcuD` that exits 1 when no gf180mcuD install at the
 # pinned open_pdks hash exists (measured, not inferred). So it gets the one
 # thing `klt-layout` is kept free of -- the cached gf180mcuD PDK `selftest`
-# and `xschem-smoke` already share, same key and same fetch recipe -- and
+# and `xschem-smoke` already share, through the same setup action -- and
 # stays out of both: `klt-layout`'s PDK-free, cache-free isolation and
 # `selftest`'s stage-4 signal are untouched. It runs under `klt-layout`'s
 # pinned klt build, in the same throwaway venv. Own dedup marker
@@ -131,6 +134,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # Full history: stage 1 includes test_issue1347_width_variants.py,
+          # which reads its base deck from an older commit with `git show`
+          # (issue #1357).
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -176,118 +184,19 @@ jobs:
           echo "pdk variant      : ${variant}"
 
       # ---------------------------------------------------------------- ngspice
-      - name: Restore ngspice build
+      - name: Set up ngspice (cached build)
         id: ngspice-cache
-        uses: actions/cache@v4
+        uses: ./.github/actions/setup-ngspice
         with:
-          path: ~/.local/ngspice
-          # -v1 is this workflow's build recipe. Bump it when the configure
-          # flags below change, so a cached binary built the old way is not
-          # reused under the same ngspice version.
-          key: ngspice-${{ steps.pins.outputs.ngspice_major }}-${{ runner.os }}-${{ runner.arch }}-v1
-
-      - name: Build ngspice from source
-        if: steps.ngspice-cache.outputs.cache-hit != 'true'
-        # No Ubuntu release ships an ngspice satisfying sim/toolchain.json's
-        # floor (24.04 ships 42; the pin is 46), and the pin exists because a
-        # run on an older engine is not something this repo has verified. So
-        # build exactly the pinned major from the upstream release tarball.
-        #
-        # Build options deliberately differ from the macOS/Homebrew reference
-        # build in docs/environment-setup.md §1 only where a headless runner
-        # forces it (no X11, no readline). XSPICE and CIDER are enabled to match
-        # the reference build, so a testbench that uses a behavioral device
-        # cannot pass locally and fail here for a reason unrelated to the design.
-        run: |
-          set -euo pipefail
-          version='${{ steps.pins.outputs.ngspice_major }}'
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends build-essential bison flex
-          workdir="$(mktemp -d)"
-          curl -fsSL --retry 3 --retry-delay 5 \
-            "https://sourceforge.net/projects/ngspice/files/ng-spice-rework/${version}/ngspice-${version}.tar.gz/download" \
-            -o "${workdir}/ngspice.tar.gz"
-          tar -xzf "${workdir}/ngspice.tar.gz" -C "${workdir}"
-          cd "${workdir}/ngspice-${version}"
-          ./configure \
-            --prefix="${HOME}/.local/ngspice" \
-            --disable-debug \
-            --without-x \
-            --with-readline=no \
-            --enable-xspice \
-            --enable-cider
-          make -j"$(nproc)"
-          make install
-
-      - name: Put ngspice on PATH
-        run: echo "${HOME}/.local/ngspice/bin" >> "$GITHUB_PATH"
+          version: ${{ steps.pins.outputs.ngspice_major }}
 
       # -------------------------------------------------------------------- PDK
-      - name: Restore gf180mcu PDK
+      - name: Set up gf180mcu PDK (cached ciel install)
         id: pdk-cache
-        uses: actions/cache@v4
+        uses: ./.github/actions/setup-gf180mcu-pdk
         with:
-          path: ~/.ciel
-          # The cached tree is PRUNED to one variant (see the fetch step) but
-          # keeps that variant's libs.ref alongside libs.tech: the gate-level
-          # SPICE replay testbenches read
-          # libs.ref/gf180mcu_fd_sc_mcu7t5v0/spice/gf180mcu_fd_sc_mcu7t5v0.spice
-          # (see the fetch step's comment). -v4 (ciel install now requests the
-          # standard-cell library explicitly) records that shape -- narrow the kept tree further
-          # and you must bump this suffix, or a testbench that needs the newly
-          # -pruned files would silently run against a cache missing them.
-          key: gf180mcu-ciel-${{ steps.pins.outputs.open_pdks }}-${{ steps.pins.outputs.variant }}-v4
-
-      - name: Fetch gf180mcu PDK (ciel)
-        if: steps.pdk-cache.outputs.cache-hit != 'true'
-        # Same install path as docs/environment-setup.md §3, at the same pinned
-        # open_pdks hash. ciel serves a prebuilt open_pdks release, so this is
-        # a download, not a build.
-        #
-        # Only the other three variants are pruned; the one this repo targets
-        # is kept whole (libs.tech AND libs.ref). Measured on the pinned hash:
-        # the full fetch is 4.8 GB across the four variants, and the targeted
-        # variant is 1.2 GB of that. libs.ref (GDS/LEF/CDL for standard cells,
-        # IO and SRAM) IS read: the gate-level SPICE replay testbenches
-        # (sim/tests/test_sar_ctrl_gates_tb.py, via
-        # design/sar-logic/flow/gen_sar_ctrl_gates_tb.py) load
-        # <variant>/libs.ref/gf180mcu_fd_sc_mcu7t5v0/spice/gf180mcu_fd_sc_mcu7t5v0.spice
-        # for the standard-cell models, so it must not be pruned (and `-l`
-        # must list that library, since it replaces ciel's default set). If a narrower prune is ever
-        # tempting, keep the whole variant instead -- a partial exclude-list is
-        # exactly how this cache went stale for issue #273 in the first place.
-        run: |
-          set -euo pipefail
-          open_pdks='${{ steps.pins.outputs.open_pdks }}'
-          variant='${{ steps.pins.outputs.variant }}'
-          # Pinned to the ciel release recorded in docs/environment-setup.md §1.
-          python3 -m pip install --disable-pip-version-check --quiet 'ciel==2.6.1'
-          ciel enable --pdk-family gf180mcu -l gf180mcu_fd_pr -l gf180mcu_fd_sc_mcu7t5v0 "${open_pdks}"
-          store="${HOME}/.ciel/ciel/gf180mcu/versions/${open_pdks}"
-          test -d "${store}/${variant}" \
-            || { echo "::error::ciel did not install ${variant} under ${store}"; exit 1; }
-          # -l REPLACES ciel's default library set, so confirm the standard-cell
-          # SPICE the gate-level replay testbenches read actually came down.
-          test -f "${store}/${variant}/libs.ref/gf180mcu_fd_sc_mcu7t5v0/spice/gf180mcu_fd_sc_mcu7t5v0.spice" \
-            || { echo "::error::ciel did not install gf180mcu_fd_sc_mcu7t5v0 SPICE under ${store}/${variant}/libs.ref"; exit 1; }
-          for dir in "${store}"/*/; do
-            name="$(basename "${dir}")"
-            if [ "${name}" != "${variant}" ]; then
-              rm -rf "${dir}"
-              rm -f "${HOME}/.ciel/${name}"
-            fi
-          done
-          echo "PDK size (other variants pruned): $(du -sh "${HOME}/.ciel" | cut -f1)"
-
-      - name: Export PDK environment
-        # The harness would find ~/.ciel on its own (it is a built-in search
-        # root), but exporting the conventional pair makes the resolved install
-        # explicit in the log and matches docs/environment-setup.md §4.
-        run: |
-          {
-            echo "PDK_ROOT=${HOME}/.ciel"
-            echo "PDK=${{ steps.pins.outputs.variant }}"
-          } >> "$GITHUB_ENV"
+          open-pdks: ${{ steps.pins.outputs.open_pdks }}
+          variant: ${{ steps.pins.outputs.variant }}
 
       # ------------------------------------------------------------ the checks
       - name: Toolchain + PDK resolution (sim/selftest.sh stage 2)
@@ -480,7 +389,7 @@ jobs:
       (github.event_name != 'pull_request' || github.event.label.name == 'ci:pdk')
     runs-on: ubuntu-latest
     # Cold path: ngspice build + PDK download (both possibly cache-shared with
-    # `selftest`, see the cache keys below) + an xschem build from source +
+    # `selftest`, see the setup actions below) + an xschem build from source +
     # one netlist/sim pair. Smaller than `selftest`'s 90 minutes -- this job
     # runs a single testbench, not an 8-experiment PVT sweep.
     timeout-minutes: 60
@@ -549,86 +458,19 @@ jobs:
           echo "pinned xschem       : ${xschem_tag} (${xschem_commit})"
 
       # ---------------------------------------------------------------- ngspice
-      # Identical recipe and cache key to `selftest`'s ngspice steps -- the
-      # smoke test needs ngspice too (it is an xschem-netlist-to-ngspice-batch-
-      # run check), and GitHub Actions cache entries are shared across jobs in
-      # the same repo, so whichever of the two jobs runs (or wrote the cache)
-      # first saves the other one the rebuild.
-      - name: Restore ngspice build
+      - name: Set up ngspice (cached build)
         id: ngspice-cache
-        uses: actions/cache@v4
+        uses: ./.github/actions/setup-ngspice
         with:
-          path: ~/.local/ngspice
-          key: ngspice-${{ steps.pins.outputs.ngspice_major }}-${{ runner.os }}-${{ runner.arch }}-v1
-
-      - name: Build ngspice from source
-        if: steps.ngspice-cache.outputs.cache-hit != 'true'
-        run: |
-          set -euo pipefail
-          version='${{ steps.pins.outputs.ngspice_major }}'
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends build-essential bison flex
-          workdir="$(mktemp -d)"
-          curl -fsSL --retry 3 --retry-delay 5 \
-            "https://sourceforge.net/projects/ngspice/files/ng-spice-rework/${version}/ngspice-${version}.tar.gz/download" \
-            -o "${workdir}/ngspice.tar.gz"
-          tar -xzf "${workdir}/ngspice.tar.gz" -C "${workdir}"
-          cd "${workdir}/ngspice-${version}"
-          ./configure \
-            --prefix="${HOME}/.local/ngspice" \
-            --disable-debug \
-            --without-x \
-            --with-readline=no \
-            --enable-xspice \
-            --enable-cider
-          make -j"$(nproc)"
-          make install
-
-      - name: Put ngspice on PATH
-        run: echo "${HOME}/.local/ngspice/bin" >> "$GITHUB_PATH"
+          version: ${{ steps.pins.outputs.ngspice_major }}
 
       # -------------------------------------------------------------------- PDK
-      - name: Restore gf180mcu PDK
+      - name: Set up gf180mcu PDK (cached ciel install)
         id: pdk-cache
-        uses: actions/cache@v4
+        uses: ./.github/actions/setup-gf180mcu-pdk
         with:
-          path: ~/.ciel
-          # Same key (and shared cache entry) as `selftest`'s equivalent step
-          # -- see that step's comment for what shape -v4 records.
-          key: gf180mcu-ciel-${{ steps.pins.outputs.open_pdks }}-${{ steps.pins.outputs.variant }}-v4
-
-      - name: Fetch gf180mcu PDK (ciel)
-        if: steps.pdk-cache.outputs.cache-hit != 'true'
-        # Same recipe as `selftest`'s equivalent step -- see that step's
-        # comment for why libs.ref is kept, not pruned.
-        run: |
-          set -euo pipefail
-          open_pdks='${{ steps.pins.outputs.open_pdks }}'
-          variant='${{ steps.pins.outputs.variant }}'
-          python3 -m pip install --disable-pip-version-check --quiet 'ciel==2.6.1'
-          ciel enable --pdk-family gf180mcu -l gf180mcu_fd_pr -l gf180mcu_fd_sc_mcu7t5v0 "${open_pdks}"
-          store="${HOME}/.ciel/ciel/gf180mcu/versions/${open_pdks}"
-          test -d "${store}/${variant}" \
-            || { echo "::error::ciel did not install ${variant} under ${store}"; exit 1; }
-          # -l REPLACES ciel's default library set, so confirm the standard-cell
-          # SPICE the gate-level replay testbenches read actually came down.
-          test -f "${store}/${variant}/libs.ref/gf180mcu_fd_sc_mcu7t5v0/spice/gf180mcu_fd_sc_mcu7t5v0.spice" \
-            || { echo "::error::ciel did not install gf180mcu_fd_sc_mcu7t5v0 SPICE under ${store}/${variant}/libs.ref"; exit 1; }
-          for dir in "${store}"/*/; do
-            name="$(basename "${dir}")"
-            if [ "${name}" != "${variant}" ]; then
-              rm -rf "${dir}"
-              rm -f "${HOME}/.ciel/${name}"
-            fi
-          done
-          echo "PDK size (other variants pruned): $(du -sh "${HOME}/.ciel" | cut -f1)"
-
-      - name: Export PDK environment
-        run: |
-          {
-            echo "PDK_ROOT=${HOME}/.ciel"
-            echo "PDK=${{ steps.pins.outputs.variant }}"
-          } >> "$GITHUB_ENV"
+          open-pdks: ${{ steps.pins.outputs.open_pdks }}
+          variant: ${{ steps.pins.outputs.variant }}
 
       # ----------------------------------------------------------------- xschem
       - name: Restore xschem build
@@ -638,7 +480,7 @@ jobs:
           path: ~/.local/xschem
           # Keyed on the exact pinned commit (not just the tag), so a pin bump
           # in sim/toolchain.json always misses the cache and rebuilds -- same
-          # discipline as the ngspice/PDK cache keys above. -v1 is this
+          # discipline as the ngspice/PDK setup actions' keys. -v1 is this
           # workflow's build recipe (configure flags, install prefix); bump it
           # if that recipe changes so a binary built the old way is never
           # reused under the same xschem commit.
@@ -1050,7 +892,7 @@ jobs:
     # is its own job, independent of the other three (deliberately NOT
     # `needs:`), with its own red job and its own dedup'd issue.
     #
-    # Same cached gf180mcuD PDK (identical key AND fetch recipe) as `selftest`
+    # Same cached gf180mcuD PDK (through the same setup action) as `selftest`
     # and `xschem-smoke` -- GitHub Actions cache entries are shared across the
     # repo's jobs, so whichever of the three misses first saves the others the
     # download -- and the same `klt-a` throwaway venv as `klt-layout`
@@ -1143,60 +985,12 @@ jobs:
           echo "pinned klayout   : ${klayout_pkg}"
 
       # -------------------------------------------------------------------- PDK
-      - name: Restore gf180mcu PDK
+      - name: Set up gf180mcu PDK (cached ciel install)
         id: pdk-cache
-        uses: actions/cache@v4
+        uses: ./.github/actions/setup-gf180mcu-pdk
         with:
-          path: ~/.ciel
-          # Same key (and shared cache entry) as `selftest`'s and
-          # `xschem-smoke`'s equivalent steps -- see `selftest`'s comment for
-          # what shape -v4 records. The fetch step below is that recipe
-          # VERBATIM for the same reason: whichever of the three jobs misses
-          # first writes the entry the other two restore, so a narrower fetch
-          # here would hand `selftest` a cache missing the libs.ref files its
-          # gate-level replay testbenches read.
-          key: gf180mcu-ciel-${{ steps.pins.outputs.open_pdks }}-${{ steps.pins.outputs.variant }}-v4
-
-      - name: Fetch gf180mcu PDK (ciel)
-        if: steps.pdk-cache.outputs.cache-hit != 'true'
-        # `selftest`'s fetch recipe verbatim -- see that step's comment for why
-        # libs.ref is kept rather than pruned, and the cache key above for why
-        # this job must not narrow it. (This job itself reads only gf180mcuD's
-        # libs.tech and its primitive-device library; the pruned single-variant
-        # shape is verified sufficient for `klt extract --parasitics --pdk`.)
-        run: |
-          set -euo pipefail
-          open_pdks='${{ steps.pins.outputs.open_pdks }}'
-          variant='${{ steps.pins.outputs.variant }}'
-          python3 -m pip install --disable-pip-version-check --quiet 'ciel==2.6.1'
-          ciel enable --pdk-family gf180mcu -l gf180mcu_fd_pr -l gf180mcu_fd_sc_mcu7t5v0 "${open_pdks}"
-          store="${HOME}/.ciel/ciel/gf180mcu/versions/${open_pdks}"
-          test -d "${store}/${variant}" \
-            || { echo "::error::ciel did not install ${variant} under ${store}"; exit 1; }
-          # -l REPLACES ciel's default library set, so confirm the standard-cell
-          # SPICE the gate-level replay testbenches read actually came down.
-          test -f "${store}/${variant}/libs.ref/gf180mcu_fd_sc_mcu7t5v0/spice/gf180mcu_fd_sc_mcu7t5v0.spice" \
-            || { echo "::error::ciel did not install gf180mcu_fd_sc_mcu7t5v0 SPICE under ${store}/${variant}/libs.ref"; exit 1; }
-          for dir in "${store}"/*/; do
-            name="$(basename "${dir}")"
-            if [ "${name}" != "${variant}" ]; then
-              rm -rf "${dir}"
-              rm -f "${HOME}/.ciel/${name}"
-            fi
-          done
-          echo "PDK size (other variants pruned): $(du -sh "${HOME}/.ciel" | cut -f1)"
-
-      - name: Export PDK environment
-        # `klt pdk find` would also find ~/.ciel on its own (it is a built-in
-        # search root), but exporting the conventional pair makes the resolved
-        # install explicit in the log (`resolved_via: PDK_ROOT environment
-        # variable`) and matches `selftest`/`xschem-smoke` and
-        # docs/environment-setup.md §4.
-        run: |
-          {
-            echo "PDK_ROOT=${HOME}/.ciel"
-            echo "PDK=${{ steps.pins.outputs.variant }}"
-          } >> "$GITHUB_ENV"
+          open-pdks: ${{ steps.pins.outputs.open_pdks }}
+          variant: ${{ steps.pins.outputs.variant }}
 
       # -------------------------------------------------------------------- klt
       - name: Install the pinned klt + klayout into a throwaway venv
