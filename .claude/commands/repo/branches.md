@@ -428,10 +428,19 @@ keep() { echo "KEEP $branch: $1" >&2; exit 1; }
 current_tip=$(git show-ref --verify --hash "$ref") && [ "$current_tip" = "$reviewed" ] ||
   keep "unverifiable: branch tip changed or could not be read"
 
-# `git update-ref` does not protect a branch a worktree is using, so check here:
-# checked out, being rebased or bisected, or queued by `rebase --update-refs`.
+# `git update-ref` ignores worktrees, so hold the branch until it is deleted:
+# git refuses to check out, or add a worktree on, a branch another worktree has.
+# The hold is a temporary worktree with no files. Taking it fails if the branch
+# is already checked out, being rebased or bisected.
+holder=$(mktemp -d) || keep "unverifiable: no temporary directory"
+trap 'git worktree remove --force "$holder/w" 2>/dev/null; rmdir "$holder" 2>/dev/null' EXIT
+git worktree add -q --no-checkout "$holder/w" "$branch" >&2 ||
+  keep "in use by a worktree, rebase or bisect, or cannot be held"
+
+# Exactly one holder (ours): a switch that raced the hold would be a second one.
+# The hold does not cover `rebase --update-refs`, so check its queue too.
 worktrees=$(git worktree list --porcelain) || keep "unverifiable: cannot list worktrees"
-grep -qxF "branch $ref" <<<"$worktrees" && keep "checked out in a worktree"
+[ "$(grep -cxF "branch $ref" <<<"$worktrees")" = 1 ] || keep "checked out in a worktree"
 common=$(git rev-parse --git-common-dir) || keep "unverifiable: no git directory"
 for dir in "$common" "$common"/worktrees/*; do
   for state in rebase-merge/head-name rebase-apply/head-name rebase-merge/update-refs BISECT_START; do
@@ -456,6 +465,9 @@ A changed or missing ref invalidates the verdict: report KEEP, and rerun the
 loss check from the resolver before any later attempt. Do not replace
 `git update-ref` with `git branch -d`/`-D`: those delete by name, so a commit
 added after the final read would be deleted under the old verdict.
+Do not remove the temporary worktree before the deletion: without it, another
+worktree can switch to the branch and be left with a `HEAD` that resolves to
+nothing.
 
 > **`git branch -d` is not the classifier — and `-D` is not the fix.**
 > On a squash-merging repo `-d` refuses *every* landed branch, because squashing
