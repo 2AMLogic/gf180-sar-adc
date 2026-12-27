@@ -1,0 +1,15 @@
+file: layout/drc/cells/sw_unit.gds
+deck: gf180mcu
+dbu_um: 0.001
+status: violations
+violations: 3
+warning: 210 foundry rule(s) not enforced by this deck: CO.6a, CO.6b, DF.15a_MV, DF.15b_MV, DF.16_MV, DF.17_MV, DF.19_MV, DF.1b_MV, ... (202 more) (see coverage.unmodeled_rules)
+
+rule_counts:
+  comp.coverage.1: 1
+  contact.space.1: 1
+  poly2.space.1: 1
+
+comp.coverage.1  SW_UNIT  Comp  (0,0)-(3000,1200)  COMP not covered by Nplus or Pplus is forbidden (except COMP under the Schottky-diode marking)
+contact.space.1  SW_UNIT  Contact  (420,490)-(620,710)  minimum contact spacing
+poly2.space.1  SW_UNIT  Poly2  (1790,1200)-(1990,1800)  minimum poly2 spacing (3.3V)

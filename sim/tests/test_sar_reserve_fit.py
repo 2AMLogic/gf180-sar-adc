@@ -44,29 +44,35 @@ AREA_JSON = REPO / "layout" / "adc-top" / "area.json"
 #: The shipped build's landmarks, as `Generator.landmarks` measured them on
 #: `main` at 648b215f and as economy record 20261221-... cites them. The
 #: KLayout-gated class below asserts the live generator still returns these.
+#: RE-PINNED at issue #838: the comparator-side ring grew 0.88 um wider for its load
+#: resistors' SB.10 SAB overhang, so the analog ring's east side moved 0.88 um
+#: (core_right, notch_w, analog_right, full_ring_w), the reserve-width rule
+#: `full_ring_w // 3` took the shipped reserve 199.985 -> 200.28 um, and the
+#: block is 672.0 x 174.8 um (117,465.6 um^2, reserve 8,691.824 um^2). The
+#: 648b215f economy record's figures are the pre-#838 ones.
 SHIPPED = dict(
     core_top=159.02,
-    core_right=589.26,
+    core_right=590.14,
     notch_left=439.30,
     notch_bottom=89.22,
-    notch_w=149.96,
+    notch_w=150.84,
     digital_left=460.70,
     block_left=-9.46,
     block_bottom=-14.22,
     block_top=160.58,
-    analog_right=590.82,
+    analog_right=591.70,
     ring_w=1.4,
     clearance=1.5,
     gap=20.0,
     right_margin=0.16,
-    floor_w=199.985,
-    shipped_w=199.985,
+    floor_w=200.28,
+    shipped_w=200.28,
     shipped_h=40.0,
-    shipped_block_w=671.705,
+    shipped_block_w=672.0,
     shipped_block_h=174.8,
-    shipped_block_area_um2=117414.034,
-    shipped_sar_logic_reserved_um2=8679.198,
-    full_ring_w=599.96,
+    shipped_block_area_um2=117465.6,
+    shipped_sar_logic_reserved_um2=8691.824,
+    full_ring_w=600.84,
 )
 
 #: The routed macro's census, read from the DEF against the PDK Liberty
@@ -307,28 +313,29 @@ class MacroModel(unittest.TestCase):
 class Landmarks(unittest.TestCase):
     def test_shipped_block_is_reproduced(self):
         lm = shipped_landmarks()
-        self.assertAlmostEqual(lm.shipped_block_w, 671.705)
+        self.assertAlmostEqual(lm.shipped_block_w, 672.0)
         self.assertAlmostEqual(lm.shipped_block_h, 174.8)
-        self.assertAlmostEqual(lm.block_area_um2(199.985), 117414.034)
-        for want, got in zip(lm.block_bbox(199.985), (-9.46, -14.22, 662.245, 160.58)):
+        self.assertAlmostEqual(lm.block_area_um2(200.28), 117465.6)
+        for want, got in zip(lm.block_bbox(200.28), (-9.46, -14.22, 662.54, 160.58)):
             self.assertAlmostEqual(want, got, places=9)
 
     def test_width_tracks_the_reserve_only_down_to_the_clamp(self):
         lm = shipped_landmarks()
-        self.assertAlmostEqual(lm.clamp_w, 128.56)
-        self.assertAlmostEqual(lm.block_area_um2(128.56), 104928.944)
-        self.assertAlmostEqual(lm.block_area_um2(110.0), 104928.944)
-        self.assertAlmostEqual(lm.block_area_um2(1.0), 104928.944)
-        self.assertEqual(lm.block_bbox(110.0)[2], 590.82)
-        self.assertAlmostEqual(lm.analog_block_w, 600.28)
-        self.assertGreater(lm.block_area_um2(128.56), 100_000.0)
+        self.assertAlmostEqual(lm.clamp_w, 129.44)
+        self.assertAlmostEqual(lm.block_area_um2(129.44), 105082.768)
+        self.assertAlmostEqual(lm.block_area_um2(128.56), 105082.768)
+        self.assertAlmostEqual(lm.block_area_um2(110.0), 105082.768)
+        self.assertAlmostEqual(lm.block_area_um2(1.0), 105082.768)
+        self.assertEqual(lm.block_bbox(110.0)[2], 591.70)
+        self.assertAlmostEqual(lm.analog_block_w, 601.16)
+        self.assertGreater(lm.block_area_um2(129.44), 100_000.0)
 
     def test_reserve_height_never_moves_the_block(self):
         # The reserve sits in the notch flush with the ring's top, so the
         # block's bottom and top are the analog ring's for every width; the
         # height enters only through the notch-floor rule, tested above.
         lm = shipped_landmarks()
-        for w in (1.0, 110.0, 128.56, 199.985):
+        for w in (1.0, 110.0, 129.44, 199.985, 200.28):
             left, bottom, right, top = lm.block_bbox(w)
             self.assertEqual((left, bottom, top), (lm.block_left, lm.block_bottom, lm.block_top))
         self.assertAlmostEqual(lm.block_top - lm.block_bottom, lm.shipped_block_h)
@@ -346,9 +353,11 @@ class Landmarks(unittest.TestCase):
         lm = shipped_landmarks()
         self.assertAlmostEqual(lm.wall_clear, 20.0)
         self.assertTrue(lm.below_floor(199.98))
-        self.assertTrue(lm.below_floor(128.56))
-        self.assertFalse(lm.below_floor(199.985))
-        self.assertFalse(lm.below_floor(200.0))
+        self.assertTrue(lm.below_floor(129.44))
+        # The routed macro's 199.985 um die (issue #838 moved the floor past it).
+        self.assertTrue(lm.below_floor(199.985))
+        self.assertFalse(lm.below_floor(200.28))
+        self.assertFalse(lm.below_floor(200.29))
 
 
 @unittest.skipIf(kdb is None, "needs the real klayout package (klt's interpreter)")
@@ -373,20 +382,20 @@ class GeneratorRebuild(unittest.TestCase):
 
     def test_shipped_build_reproduces_area_json(self):
         built = self.gen.build()
-        self.assertAlmostEqual(built["block_area_um2"], 117414.034)
-        self.assertAlmostEqual(built["sar_logic_reserved_um2"], 8679.198)
-        self.assertAlmostEqual(built["block_bbox_um"][2] - built["block_bbox_um"][0], 671.705)
+        self.assertAlmostEqual(built["block_area_um2"], 117465.6)
+        self.assertAlmostEqual(built["sar_logic_reserved_um2"], 8691.824)
+        self.assertAlmostEqual(built["block_bbox_um"][2] - built["block_bbox_um"][0], 672.0)
         self.assertAlmostEqual(built["floor_clear_um"], 28.4)
 
     def test_rebuilt_candidates_match_the_analytic_model(self):
-        for w, h in ((199.985, 40.0), (140.0, 40.0), (128.56, 47.04), (110.0, 40.0)):
+        for w, h in ((200.28, 40.0), (199.985, 40.0), (140.0, 40.0), (129.44, 47.04), (110.0, 40.0)):
             with self.subTest((w, h)):
                 built = self.gen.build(w, h)
                 for want, got in zip(self.lm.block_bbox(w), built["block_bbox_um"]):
                     self.assertAlmostEqual(want, got, places=9)
                 self.assertAlmostEqual(built["block_area_um2"], self.lm.block_area_um2(w))
                 self.assertAlmostEqual(built["floor_clear_um"], self.lm.floor_clear(h))
-        self.assertAlmostEqual(self.gen.build(128.56, 47.04)["block_area_um2"], 104928.944)
+        self.assertAlmostEqual(self.gen.build(129.44, 47.04)["block_area_um2"], 105082.768)
 
     def test_notch_floor_check_refuses_a_taller_reserve_and_restores_the_module(self):
         g = self.gen.g
@@ -395,7 +404,7 @@ class GeneratorRebuild(unittest.TestCase):
         self.assertIn("does not fit the notch", str(ctx.exception))
         self.assertEqual((g.SAR_RESERVED_W, g.SAR_RESERVED_H, g.SAR_RESERVED_W_RING_DIVISOR),
                          (120000, 40000, 3))
-        self.assertAlmostEqual(self.gen.build()["block_area_um2"], 117414.034)
+        self.assertAlmostEqual(self.gen.build()["block_area_um2"], 117465.6)
 
 
 class _PinnedGenerator:
@@ -501,7 +510,7 @@ class EndToEnd(unittest.TestCase):
 
     def test_the_row_is_not_reachable_by_any_reserve(self):
         m, lm = self.model, shipped_landmarks()
-        self.assertAlmostEqual(lm.block_area_um2(lm.clamp_w), 104928.944)
+        self.assertAlmostEqual(lm.block_area_um2(lm.clamp_w), 105082.768)
         self.assertGreater(lm.analog_block_w * lm.shipped_block_h, fit.BUDGET_UM2)
         self.assertEqual(m.min_width(12, 1.0).n_sites, 241)
         self.assertFalse(m.evaluate(lm.clamp_w, 12 * 3.92).fits_hard)
