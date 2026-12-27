@@ -422,18 +422,40 @@ original `<branch-sha>`, and the `<delete-flag>` for its tag (`-d` for
 `no unique commits`, `-D` for a `landed` tag).
 
 ```bash
-if ! current_tip=$(git show-ref --verify --hash "refs/heads/$branch") ||
-   [ "$current_tip" != "<branch-sha>" ]; then
-  echo "KEEP $branch: unverifiable: branch tip changed or could not be read" >&2
-  exit 1
+ref="refs/heads/$branch"; reviewed="<branch-sha>"
+keep() { echo "KEEP $branch: $1" >&2; exit 1; }
+
+current_tip=$(git show-ref --verify --hash "$ref") && [ "$current_tip" = "$reviewed" ] ||
+  keep "unverifiable: branch tip changed or could not be read"
+
+# `git update-ref` does not protect a branch a worktree is using, so check here:
+# checked out, being rebased or bisected, or queued by `rebase --update-refs`.
+worktrees=$(git worktree list --porcelain) || keep "unverifiable: cannot list worktrees"
+grep -qxF "branch $ref" <<<"$worktrees" && keep "checked out in a worktree"
+common=$(git rev-parse --git-common-dir) || keep "unverifiable: no git directory"
+for dir in "$common" "$common"/worktrees/*; do
+  for state in rebase-merge/head-name rebase-apply/head-name rebase-merge/update-refs BISECT_START; do
+    [ -f "$dir/$state" ] || continue
+    grep -qxF -e "$ref" -e "$branch" "$dir/$state" && keep "in use by a rebase or bisect"
+  done
+done
+
+# `-d` keeps git's merge protection: merged into the upstream, else into HEAD.
+if [ "<delete-flag>" = "-d" ]; then
+  base=$(git rev-parse --verify -q "$branch@{upstream}") || base=HEAD
+  git merge-base --is-ancestor "$reviewed" "$base" || keep "not fully merged"
 fi
-git branch <delete-flag> -- "$branch"
+
+# Atomic: deletes only if the ref still holds the reviewed commit.
+git update-ref --no-deref -d "$ref" "$reviewed" || keep "unverifiable: branch tip changed during deletion"
+git config --remove-section "branch.$branch" 2>/dev/null || true
+echo "Deleted branch $branch (was $reviewed)."
 ```
 
 A changed or missing ref invalidates the verdict: report KEEP, and rerun the
-loss check from the resolver before any later attempt. The final read and
-`git branch` are separate Git operations. If another writer is active on
-the ref during deletion, KEEP it until that writer is finished.
+loss check from the resolver before any later attempt. Do not replace
+`git update-ref` with `git branch -d`/`-D`: those delete by name, so a commit
+added after the final read would be deleted under the old verdict.
 
 > **`git branch -d` is not the classifier — and `-D` is not the fix.**
 > On a squash-merging repo `-d` refuses *every* landed branch, because squashing
