@@ -327,9 +327,12 @@ no grade, no verdict.
 (`differing request field(s): batch.capacity_retries`); klt's own `batch-run-history.json` had recorded the right
 digest. Pass 9 re-derived only the two request-identity fields (checked equal to that record, 12/12), passed the gate
 (`runner_compatibility: match`, runner klt `0.10.0`, ngspice 47) on klt `0.10.14.dev890`, and resumed ranks 13–24 in two
-legs for **495 new raw decision draws**. A `launching` map entry whose job never started stalls its member on the next
-resume (klayout-tools#11574); four members were abandoned that way and recovered by re-marking the entry `submitted`.
-The maps klt wrote at the stop are published as written and resume without reconstruction. The population stands at
+legs for **495 new raw decision draws** (the 600 draws on those ranks include pass 8's 105). A `launching` map entry
+whose job never started is not launched by the first `--resume` over it; a second one that still cannot read it submits
+the units under a fresh job id (klayout-tools#11574). Four members were abandoned on a first pass: three recovered in
+leg 2 after their entries were re-marked `submitted`, and the fourth (`fs_v2.97_tm40`) was still abandoned at the stop.
+The next resume input is the 12 `reports/` maps (the stop copies after a read-only collect); do not edit them. The
+population stands at
 5,160 of 22,050 raw decision draws valid, 0 of 45 corners complete, no grade, no verdict.
 
 Two shards lost all five units to the 600 s kill on single instances (`ss_v3.63_tm40` shard 0 on
