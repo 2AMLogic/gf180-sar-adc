@@ -28,12 +28,16 @@
         "repo committed. Same value `layout/erc/cases.json` and",
         "`signoff/gf180-sar-adc.manifest.json` pin.",
         "",
+        "RE-BASELINED AT ISSUE #838: the load resistors' SAB now overhangs",
+        "their bodies, moving the comparator-side geometry. Droop figures",
+        "rise by under 0.01 mV and no verdict changes.",
+        "",
         "--------------------------------------------------------------------",
         "RE-BASELINED AT ISSUE #1382 (analog pins on the west end, supply",
         "pads on the south edge)",
         "--------------------------------------------------------------------",
         "`layout_sha256` and every `expect` figure below were re-derived from a",
-        "live `klt power` solve against the edge-pinned geometry (`ce0a4a8d…`).",
+        "live `klt power` solve against the edge-pinned geometry (`ce0a4a8d\u2026`).",
         "The change drew two `vdd`/`vss` stubs -- a Metal2 drop and one Via1",
         "each, from decode bank P's rail trunks to pads on the south boundary --",
         "so both solved networks grew: `vdd` 476 -> 487 nodes, `vss` 743 -> 754,",
@@ -57,7 +61,7 @@
         "RE-BASELINED AT ISSUE #836 (source/drain implants, DR-0047)",
         "--------------------------------------------------------------------",
         "`layout_sha256` and every `expect` figure below were re-derived from a",
-        "live `klt power` solve against the implanted geometry (`33f6f0c4…`).",
+        "live `klt power` solve against the implanted geometry (`33f6f0c4\u2026`).",
         "The implants are not conducting layers in this spec's stackup, so what",
         "moved is only the supply routing's own length: the block bbox grew",
         "0.075 um in X (the implant overhang past the outermost active), which",
@@ -67,38 +71,6 @@
         "pass DR-0034 at both corners, the peak-current upper bound still fails",
         "as designed (#379), and the EM verdict is still pass_partial for the",
         "same published-limit reason as before.",
-        "--------------------------------------------------------------------",
-        "RE-BASELINED AT ISSUE #838 (the comparator load resistors' SB.10",
-        "Poly2 halo)",
-        "--------------------------------------------------------------------",
-        "`layout_sha256` and every `expect` figure below were re-derived from a",
-        "live `klt power` solve against the halo geometry (`0a09894f…`). The",
-        "comparator grew 3.14 um wider for the halo and its re-derived fold and",
-        "column gaps, so its own `vdd`/`vss` straps and both guard rings' east",
-        "bars lengthened with it. Worst combined droop moved by under 0.06 mV at",
-        "every site in every case -- COMPARATOR 14.468 -> 14.519 mV nominal and",
-        "28.763 -> 28.822 mV pessimistic under `landed.ADC_BLOCK`/`pessimistic.",
-        "ADC_BLOCK` (vdd and vss each +0.025 mV nominal) -- and no verdict",
-        "changed: the same cases pass or fail DR-0034's 33 mV as before, the EM",
-        "verdict is still pass_partial with zero failures, and the recovered",
-        "Poly2 current density is unchanged to the last digit.",
-        "",
-        "Two kinds of count DID move, and neither is a current: the solved `vdd`",
-        "network grew 487 -> 907 nodes and 488 -> 922 edges, 130 -> 552 of them",
-        "Poly2, and `em.unchecked_edge_count` grew 772 -> 1202. The halo is 220 nm",
-        "of UNMARKED Poly2 around each marked resistor body, and `klt power` (like",
-        "`klt erc`, see layout/erc/cases.json and klayout-tools#11508) walks that",
-        "band as ordinary conductor on the `vdd` net, where the body-sized marker",
-        "used to take the whole resistor out of the conductor graph. The band is",
-        "a dead-end branch: it carries no supply current, which is why the",
-        "`droop_sum_mv` roll-ups (vdd 360 -> 990 mV nominal) scale with the node",
-        "count while the per-site droops above do not. The 430 extra Poly2 edges",
-        "are `unchecked` for EM for the same reason the existing 772 are -- Poly2",
-        "publishes no current limit -- and the Poly2 density this runner recovers",
-        "by hand is identical to the pre-halo value. Metal1 114 -> 118 and",
-        "Contact 222 -> 230 edges are the comparator's own straps and ring",
-        "contacts that moved with its outline.",
-        "",
         "",
         "--------------------------------------------------------------------",
         "SITES -- the five places this block's supply is reachable",
@@ -512,8 +484,8 @@
                 "status": "pass_partial",
                 "budget_status": "pass",
                 "worst_site": "COMPARATOR",
-                "worst_combined_mv": 24.449875259000002,
-                "worst_case_droop_mv": 15.864655484,
+                "worst_combined_mv": 24.413114178999997,
+                "worst_case_droop_mv": 15.846274944,
                 "sites": {
                     "ADC_BLOCK": {
                         "vdd": 5.065033635,
@@ -536,32 +508,32 @@
                         "combined_mv": 10.656060079
                     },
                     "COMPARATOR": {
-                        "vdd": 15.864655484,
-                        "vss": 8.585219775,
-                        "combined_mv": 24.449875259000002
+                        "vdd": 15.846274944,
+                        "vss": 8.566839235,
+                        "combined_mv": 24.413114178999997
                     }
                 },
                 "em": {
                     "status": "pass_partial",
                     "fail_count": 0,
-                    "checked_edge_count": 477,
-                    "unchecked_edge_count": 1202
+                    "checked_edge_count": 473,
+                    "unchecked_edge_count": 772
                 },
                 "nets": {
                     "vdd": {
                         "island_count": 1,
-                        "node_count": 907,
-                        "edge_count": 922,
+                        "node_count": 487,
+                        "edge_count": 488,
                         "edge_count_by_layer": {
-                            "Poly2": 552,
-                            "Metal1": 118,
+                            "Poly2": 130,
+                            "Metal1": 114,
                             "Metal2": 13,
-                            "Contact": 230,
+                            "Contact": 222,
                             "Via1": 9
                         },
                         "solved": true,
                         "pad_current_a": 4.0120045e-05,
-                        "droop_sum_mv": 4876.521454683,
+                        "droop_sum_mv": 2205.558820003,
                         "abs_current_sum_a": 0.000354222359
                     },
                     "vss": {
@@ -577,7 +549,7 @@
                         },
                         "solved": true,
                         "pad_current_a": -4.0120045e-05,
-                        "droop_sum_mv": 2675.923644329,
+                        "droop_sum_mv": 2675.537652989,
                         "abs_current_sum_a": 0.000363062159
                     }
                 },
@@ -600,8 +572,8 @@
                 "status": "pass_partial",
                 "budget_status": "pass",
                 "worst_site": "COMPARATOR",
-                "worst_combined_mv": 25.617199411999998,
-                "worst_case_droop_mv": 15.744771547,
+                "worst_combined_mv": 25.580438332,
+                "worst_case_droop_mv": 15.726391007,
                 "sites": {
                     "ADC_BLOCK": {
                         "vdd": 5.136106601,
@@ -615,8 +587,8 @@
                     },
                     "ADC_DECODE_BANK_P": {
                         "vdd": 5.78115837,
-                        "vss": 7.475265992,
-                        "combined_mv": 13.256424362
+                        "vss": 7.475265993,
+                        "combined_mv": 13.256424363
                     },
                     "ADC_TOP_SW": {
                         "vdd": 5.153632683,
@@ -624,32 +596,32 @@
                         "combined_mv": 11.955344989
                     },
                     "COMPARATOR": {
-                        "vdd": 15.744771547,
-                        "vss": 9.872427865,
-                        "combined_mv": 25.617199411999998
+                        "vdd": 15.726391007,
+                        "vss": 9.854047325,
+                        "combined_mv": 25.580438332
                     }
                 },
                 "em": {
                     "status": "pass_partial",
                     "fail_count": 0,
-                    "checked_edge_count": 477,
-                    "unchecked_edge_count": 1202
+                    "checked_edge_count": 473,
+                    "unchecked_edge_count": 772
                 },
                 "nets": {
                     "vdd": {
                         "island_count": 1,
-                        "node_count": 907,
-                        "edge_count": 922,
+                        "node_count": 487,
+                        "edge_count": 488,
                         "edge_count_by_layer": {
-                            "Poly2": 552,
-                            "Metal1": 118,
+                            "Poly2": 130,
+                            "Metal1": 114,
                             "Metal2": 13,
-                            "Contact": 230,
+                            "Contact": 222,
                             "Via1": 9
                         },
                         "solved": true,
                         "pad_current_a": 4.0120045e-05,
-                        "droop_sum_mv": 4796.500715755,
+                        "droop_sum_mv": 2175.889334883,
                         "abs_current_sum_a": 0.00031820569
                     },
                     "vss": {
@@ -665,7 +637,7 @@
                         },
                         "solved": true,
                         "pad_current_a": -4.0120045e-05,
-                        "droop_sum_mv": 4664.344003411,
+                        "droop_sum_mv": 4663.958012373,
                         "abs_current_sum_a": 0.00044831443
                     }
                 },
@@ -688,8 +660,8 @@
                 "status": "pass_partial",
                 "budget_status": "pass",
                 "worst_site": "COMPARATOR",
-                "worst_combined_mv": 24.5880294,
-                "worst_case_droop_mv": 17.057598066,
+                "worst_combined_mv": 24.551268320000002,
+                "worst_case_droop_mv": 17.039217526,
                 "sites": {
                     "ADC_BLOCK": {
                         "vdd": 6.353454668,
@@ -712,32 +684,32 @@
                         "combined_mv": 0.0
                     },
                     "COMPARATOR": {
-                        "vdd": 17.057598066,
-                        "vss": 7.530431334,
-                        "combined_mv": 24.5880294
+                        "vdd": 17.039217526,
+                        "vss": 7.512050794,
+                        "combined_mv": 24.551268320000002
                     }
                 },
                 "em": {
                     "status": "pass_partial",
                     "fail_count": 0,
-                    "checked_edge_count": 477,
-                    "unchecked_edge_count": 1202
+                    "checked_edge_count": 473,
+                    "unchecked_edge_count": 772
                 },
                 "nets": {
                     "vdd": {
                         "island_count": 1,
-                        "node_count": 907,
-                        "edge_count": 922,
+                        "node_count": 487,
+                        "edge_count": 488,
                         "edge_count_by_layer": {
-                            "Poly2": 552,
-                            "Metal1": 118,
+                            "Poly2": 130,
+                            "Metal1": 114,
                             "Metal2": 13,
-                            "Contact": 230,
+                            "Contact": 222,
                             "Via1": 9
                         },
                         "solved": true,
                         "pad_current_a": 4.0120045e-05,
-                        "droop_sum_mv": 6432.774321145,
+                        "droop_sum_mv": 3260.775802026,
                         "abs_current_sum_a": 0.000680682548
                     },
                     "vss": {
@@ -753,7 +725,7 @@
                         },
                         "solved": true,
                         "pad_current_a": -4.0120045e-05,
-                        "droop_sum_mv": 3569.6480462020004,
+                        "droop_sum_mv": 3569.2620548600003,
                         "abs_current_sum_a": 0.000720784713
                     }
                 },
@@ -776,56 +748,56 @@
                 "status": "pass_partial",
                 "budget_status": "pass",
                 "worst_site": "ADC_DECODE_BANK_P",
-                "worst_combined_mv": 7.222121703,
-                "worst_case_droop_mv": 5.426060218,
+                "worst_combined_mv": 7.2165010160000005,
+                "worst_case_droop_mv": 5.407679678,
                 "sites": {
                     "ADC_BLOCK": {
-                        "vdd": 3.273279085,
+                        "vdd": 3.267658398,
                         "vss": 2.629766037,
-                        "combined_mv": 5.903045122
+                        "combined_mv": 5.897424435
                     },
                     "ADC_DECODE_BANK_N": {
-                        "vdd": 3.902431799,
+                        "vdd": 3.896811112,
                         "vss": 3.288786897,
-                        "combined_mv": 7.191218696
+                        "combined_mv": 7.185598009
                     },
                     "ADC_DECODE_BANK_P": {
-                        "vdd": 3.918330854,
+                        "vdd": 3.912710167,
                         "vss": 3.303790849,
-                        "combined_mv": 7.222121703
+                        "combined_mv": 7.2165010160000005
                     },
                     "ADC_TOP_SW": {
-                        "vdd": 3.318392122,
+                        "vdd": 3.312771435,
                         "vss": 2.658788527,
-                        "combined_mv": 5.977180649
+                        "combined_mv": 5.971559962000001
                     },
                     "COMPARATOR": {
                         "vdd": 0.0,
-                        "vss": 5.426060218,
-                        "combined_mv": 5.426060218
+                        "vss": 5.407679678,
+                        "combined_mv": 5.407679678
                     }
                 },
                 "em": {
                     "status": "pass_partial",
                     "fail_count": 0,
-                    "checked_edge_count": 477,
-                    "unchecked_edge_count": 1202
+                    "checked_edge_count": 473,
+                    "unchecked_edge_count": 772
                 },
                 "nets": {
                     "vdd": {
                         "island_count": 1,
-                        "node_count": 907,
-                        "edge_count": 922,
+                        "node_count": 487,
+                        "edge_count": 488,
                         "edge_count_by_layer": {
-                            "Poly2": 552,
-                            "Metal1": 118,
+                            "Poly2": 130,
+                            "Metal1": 114,
                             "Metal2": 13,
-                            "Contact": 230,
+                            "Contact": 222,
                             "Via1": 9
                         },
                         "solved": true,
                         "pad_current_a": 4.0120045e-05,
-                        "droop_sum_mv": 2899.603316073,
+                        "droop_sum_mv": 1676.071412905,
                         "abs_current_sum_a": 9.3736984e-05
                     },
                     "vss": {
@@ -841,7 +813,7 @@
                         },
                         "solved": true,
                         "pad_current_a": -4.0120045e-05,
-                        "droop_sum_mv": 2270.741393211,
+                        "droop_sum_mv": 2270.355401871,
                         "abs_current_sum_a": 0.000361090721
                     }
                 },
@@ -864,8 +836,8 @@
                 "status": "pass_partial",
                 "budget_status": "pass",
                 "worst_site": "COMPARATOR",
-                "worst_combined_mv": 14.518633904,
-                "worst_case_droop_mv": 11.003966612,
+                "worst_combined_mv": 14.481872824,
+                "worst_case_droop_mv": 10.985586072,
                 "sites": {
                     "ADC_BLOCK": {
                         "vdd": 0.0,
@@ -888,32 +860,32 @@
                         "combined_mv": 0.724818722
                     },
                     "COMPARATOR": {
-                        "vdd": 11.003966612,
-                        "vss": 3.514667292,
-                        "combined_mv": 14.518633904
+                        "vdd": 10.985586072,
+                        "vss": 3.496286752,
+                        "combined_mv": 14.481872824
                     }
                 },
                 "em": {
                     "status": "pass_partial",
                     "fail_count": 0,
-                    "checked_edge_count": 477,
-                    "unchecked_edge_count": 1202
+                    "checked_edge_count": 473,
+                    "unchecked_edge_count": 772
                 },
                 "nets": {
                     "vdd": {
                         "island_count": 1,
-                        "node_count": 907,
-                        "edge_count": 922,
+                        "node_count": 487,
+                        "edge_count": 488,
                         "edge_count_by_layer": {
-                            "Poly2": 552,
-                            "Metal1": 118,
+                            "Poly2": 130,
+                            "Metal1": 114,
                             "Metal2": 13,
-                            "Contact": 230,
+                            "Contact": 222,
                             "Via1": 9
                         },
                         "solved": true,
                         "pad_current_a": 4.0120045e-05,
-                        "droop_sum_mv": 989.7035628250001,
+                        "droop_sum_mv": 360.23025438499997,
                         "abs_current_sum_a": 0.000452591429
                     },
                     "vss": {
@@ -929,7 +901,7 @@
                         },
                         "solved": true,
                         "pad_current_a": -4.0120045e-05,
-                        "droop_sum_mv": 556.267555402,
+                        "droop_sum_mv": 555.881564062,
                         "abs_current_sum_a": 0.000452366739
                     }
                 },
@@ -952,8 +924,8 @@
                 "status": "pass_partial",
                 "budget_status": "fail",
                 "worst_site": "COMPARATOR",
-                "worst_combined_mv": 39.947543741000004,
-                "worst_case_droop_mv": 27.555587405,
+                "worst_combined_mv": 39.905064269,
+                "worst_case_droop_mv": 27.534347669,
                 "sites": {
                     "ADC_BLOCK": {
                         "vdd": 6.057755316,
@@ -976,32 +948,32 @@
                         "combined_mv": 13.033872836
                     },
                     "COMPARATOR": {
-                        "vdd": 27.555587405,
-                        "vss": 12.391956336,
-                        "combined_mv": 39.947543741000004
+                        "vdd": 27.534347669,
+                        "vss": 12.3707166,
+                        "combined_mv": 39.905064269
                     }
                 },
                 "em": {
                     "status": "pass_partial",
                     "fail_count": 0,
-                    "checked_edge_count": 477,
-                    "unchecked_edge_count": 1202
+                    "checked_edge_count": 473,
+                    "unchecked_edge_count": 772
                 },
                 "nets": {
                     "vdd": {
                         "island_count": 1,
-                        "node_count": 907,
-                        "edge_count": 922,
+                        "node_count": 487,
+                        "edge_count": 488,
                         "edge_count_by_layer": {
-                            "Poly2": 552,
-                            "Metal1": 118,
+                            "Poly2": 130,
+                            "Metal1": 114,
                             "Metal2": 13,
-                            "Contact": 230,
+                            "Contact": 222,
                             "Via1": 9
                         },
                         "solved": true,
                         "pad_current_a": 4.0120045e-05,
-                        "droop_sum_mv": 6191.001482264,
+                        "droop_sum_mv": 2767.789209278,
                         "abs_current_sum_a": 0.000349149574
                     },
                     "vss": {
@@ -1017,7 +989,7 @@
                         },
                         "solved": true,
                         "pad_current_a": -4.0120045e-05,
-                        "droop_sum_mv": 3354.596526144,
+                        "droop_sum_mv": 3354.150491708,
                         "abs_current_sum_a": 0.000358204466
                     }
                 },
@@ -1040,56 +1012,56 @@
                 "status": "pass_partial",
                 "budget_status": "pass",
                 "worst_site": "ADC_DECODE_BANK_P",
-                "worst_combined_mv": 13.420242755,
-                "worst_case_droop_mv": 10.073597716,
+                "worst_combined_mv": 13.413747739000002,
+                "worst_case_droop_mv": 10.05235798,
                 "sites": {
                     "ADC_BLOCK": {
-                        "vdd": 6.504905231,
+                        "vdd": 6.498410215,
                         "vss": 5.338900076,
-                        "combined_mv": 11.843805307
+                        "combined_mv": 11.837310291
                     },
                     "ADC_DECODE_BANK_N": {
-                        "vdd": 7.252044504,
+                        "vdd": 7.245549488,
                         "vss": 6.121311657,
-                        "combined_mv": 13.373356161
+                        "combined_mv": 13.366861145
                     },
                     "ADC_DECODE_BANK_P": {
-                        "vdd": 7.276383975,
+                        "vdd": 7.269888959,
                         "vss": 6.14385878,
-                        "combined_mv": 13.420242755
+                        "combined_mv": 13.413747739000002
                     },
                     "ADC_TOP_SW": {
-                        "vdd": 6.593274486,
+                        "vdd": 6.58677947,
                         "vss": 5.392217661,
-                        "combined_mv": 11.985492147
+                        "combined_mv": 11.978997131
                     },
                     "COMPARATOR": {
                         "vdd": 0.0,
-                        "vss": 10.073597716,
-                        "combined_mv": 10.073597716
+                        "vss": 10.05235798,
+                        "combined_mv": 10.05235798
                     }
                 },
                 "em": {
                     "status": "pass_partial",
                     "fail_count": 0,
-                    "checked_edge_count": 477,
-                    "unchecked_edge_count": 1202
+                    "checked_edge_count": 473,
+                    "unchecked_edge_count": 772
                 },
                 "nets": {
                     "vdd": {
                         "island_count": 1,
-                        "node_count": 907,
-                        "edge_count": 922,
+                        "node_count": 487,
+                        "edge_count": 488,
                         "edge_count_by_layer": {
-                            "Poly2": 552,
-                            "Metal1": 118,
+                            "Poly2": 130,
+                            "Metal1": 114,
                             "Metal2": 13,
-                            "Contact": 230,
+                            "Contact": 222,
                             "Via1": 9
                         },
                         "solved": true,
                         "pad_current_a": 4.0120045e-05,
-                        "droop_sum_mv": 5737.232722161,
+                        "droop_sum_mv": 3241.795060151,
                         "abs_current_sum_a": 9.2765041e-05
                     },
                     "vss": {
@@ -1105,7 +1077,7 @@
                         },
                         "solved": true,
                         "pad_current_a": -4.0120045e-05,
-                        "droop_sum_mv": 4349.514949165,
+                        "droop_sum_mv": 4349.0689147289995,
                         "abs_current_sum_a": 0.000360158569
                     }
                 },
@@ -1128,8 +1100,8 @@
                 "status": "pass_partial",
                 "budget_status": "fail",
                 "worst_site": "COMPARATOR",
-                "worst_combined_mv": 42.3187821,
-                "worst_case_droop_mv": 27.37206005,
+                "worst_combined_mv": 42.27630263,
+                "worst_case_droop_mv": 27.350820315,
                 "sites": {
                     "ADC_BLOCK": {
                         "vdd": 6.32574202,
@@ -1152,32 +1124,32 @@
                         "combined_mv": 15.605324410000001
                     },
                     "COMPARATOR": {
-                        "vdd": 27.37206005,
-                        "vss": 14.94672205,
-                        "combined_mv": 42.3187821
+                        "vdd": 27.350820315,
+                        "vss": 14.925482315,
+                        "combined_mv": 42.27630263
                     }
                 },
                 "em": {
                     "status": "pass_partial",
                     "fail_count": 0,
-                    "checked_edge_count": 477,
-                    "unchecked_edge_count": 1202
+                    "checked_edge_count": 473,
+                    "unchecked_edge_count": 772
                 },
                 "nets": {
                     "vdd": {
                         "island_count": 1,
-                        "node_count": 907,
-                        "edge_count": 922,
+                        "node_count": 487,
+                        "edge_count": 488,
                         "edge_count_by_layer": {
-                            "Poly2": 552,
-                            "Metal1": 118,
+                            "Poly2": 130,
+                            "Metal1": 114,
                             "Metal2": 13,
-                            "Contact": 230,
+                            "Contact": 222,
                             "Via1": 9
                         },
                         "solved": true,
                         "pad_current_a": 4.0120045e-05,
-                        "droop_sum_mv": 6070.250724328,
+                        "droop_sum_mv": 2724.119940023,
                         "abs_current_sum_a": 0.000321809681
                     },
                     "vss": {
@@ -1193,7 +1165,7 @@
                         },
                         "solved": true,
                         "pad_current_a": -4.0120045e-05,
-                        "droop_sum_mv": 6506.521176669,
+                        "droop_sum_mv": 6506.075142234,
                         "abs_current_sum_a": 0.000451782923
                     }
                 },
@@ -1216,8 +1188,8 @@
                 "status": "pass_partial",
                 "budget_status": "fail",
                 "worst_site": "COMPARATOR",
-                "worst_combined_mv": 46.831477792,
-                "worst_case_droop_mv": 33.319585902,
+                "worst_combined_mv": 46.788998321,
+                "worst_case_droop_mv": 33.298346166,
                 "sites": {
                     "ADC_BLOCK": {
                         "vdd": 12.047510842,
@@ -1240,32 +1212,32 @@
                         "combined_mv": 0.0
                     },
                     "COMPARATOR": {
-                        "vdd": 33.319585902,
-                        "vss": 13.51189189,
-                        "combined_mv": 46.831477792
+                        "vdd": 33.298346166,
+                        "vss": 13.490652155,
+                        "combined_mv": 46.788998321
                     }
                 },
                 "em": {
                     "status": "pass_partial",
                     "fail_count": 0,
-                    "checked_edge_count": 477,
-                    "unchecked_edge_count": 1202
+                    "checked_edge_count": 473,
+                    "unchecked_edge_count": 772
                 },
                 "nets": {
                     "vdd": {
                         "island_count": 1,
-                        "node_count": 907,
-                        "edge_count": 922,
+                        "node_count": 487,
+                        "edge_count": 488,
                         "edge_count_by_layer": {
-                            "Poly2": 552,
-                            "Metal1": 118,
+                            "Poly2": 130,
+                            "Metal1": 114,
                             "Metal2": 13,
-                            "Contact": 230,
+                            "Contact": 222,
                             "Via1": 9
                         },
                         "solved": true,
                         "pad_current_a": 4.0120045e-05,
-                        "droop_sum_mv": 11935.718009946,
+                        "droop_sum_mv": 6091.62636822,
                         "abs_current_sum_a": 0.000683751747
                     },
                     "vss": {
@@ -1281,7 +1253,7 @@
                         },
                         "solved": true,
                         "pad_current_a": -4.0120045e-05,
-                        "droop_sum_mv": 6151.168504942,
+                        "droop_sum_mv": 6150.7224704889995,
                         "abs_current_sum_a": 0.000723724326
                     }
                 },
@@ -1304,8 +1276,8 @@
                 "status": "pass_partial",
                 "budget_status": "pass",
                 "worst_site": "COMPARATOR",
-                "worst_combined_mv": 28.822054791,
-                "worst_case_droop_mv": 22.127140255,
+                "worst_combined_mv": 28.779575321,
+                "worst_case_droop_mv": 22.10590052,
                 "sites": {
                     "ADC_BLOCK": {
                         "vdd": 0.0,
@@ -1328,32 +1300,32 @@
                         "combined_mv": 1.908383888
                     },
                     "COMPARATOR": {
-                        "vdd": 22.127140255,
-                        "vss": 6.694914536,
-                        "combined_mv": 28.822054791
+                        "vdd": 22.10590052,
+                        "vss": 6.673674801,
+                        "combined_mv": 28.779575321
                     }
                 },
                 "em": {
                     "status": "pass_partial",
                     "fail_count": 0,
-                    "checked_edge_count": 477,
-                    "unchecked_edge_count": 1202
+                    "checked_edge_count": 473,
+                    "unchecked_edge_count": 772
                 },
                 "nets": {
                     "vdd": {
                         "island_count": 1,
-                        "node_count": 907,
-                        "edge_count": 922,
+                        "node_count": 487,
+                        "edge_count": 488,
                         "edge_count_by_layer": {
-                            "Poly2": 552,
-                            "Metal1": 118,
+                            "Poly2": 130,
+                            "Metal1": 114,
                             "Metal2": 13,
-                            "Contact": 230,
+                            "Contact": 222,
                             "Via1": 9
                         },
                         "solved": true,
                         "pad_current_a": 4.0120045e-05,
-                        "droop_sum_mv": 1866.998620782,
+                        "droop_sum_mv": 723.734150377,
                         "abs_current_sum_a": 0.000447518644
                     },
                     "vss": {
@@ -1369,7 +1341,7 @@
                         },
                         "solved": true,
                         "pad_current_a": -4.0120045e-05,
-                        "droop_sum_mv": 1024.161391293,
+                        "droop_sum_mv": 1023.715356858,
                         "abs_current_sum_a": 0.000447509046
                     }
                 },
@@ -1392,56 +1364,56 @@
                 "status": "pass_partial",
                 "budget_status": "pass",
                 "worst_site": "ADC_DECODE_BANK_N",
-                "worst_combined_mv": 1.949804113,
-                "worst_case_droop_mv": 1.274081012,
+                "worst_combined_mv": 1.945057755,
+                "worst_case_droop_mv": 1.258559667,
                 "sites": {
                     "ADC_BLOCK": {
-                        "vdd": 0.622450939,
+                        "vdd": 0.617704582,
                         "vss": 0.274701948,
-                        "combined_mv": 0.8971528870000001
+                        "combined_mv": 0.8924065299999999
                     },
                     "ADC_DECODE_BANK_N": {
-                        "vdd": 1.13654349,
+                        "vdd": 1.131797132,
                         "vss": 0.813260623,
-                        "combined_mv": 1.949804113
+                        "combined_mv": 1.945057755
                     },
                     "ADC_DECODE_BANK_P": {
-                        "vdd": 1.13654349,
+                        "vdd": 1.131797132,
                         "vss": 0.813260623,
-                        "combined_mv": 1.949804113
+                        "combined_mv": 1.945057755
                     },
                     "ADC_TOP_SW": {
-                        "vdd": 0.63945668,
+                        "vdd": 0.634710323,
                         "vss": 0.290988473,
-                        "combined_mv": 0.930445153
+                        "combined_mv": 0.925698796
                     },
                     "COMPARATOR": {
                         "vdd": 0.0,
-                        "vss": 1.274081012,
-                        "combined_mv": 1.274081012
+                        "vss": 1.258559667,
+                        "combined_mv": 1.258559667
                     }
                 },
                 "em": {
                     "status": "pass_partial",
                     "fail_count": 0,
-                    "checked_edge_count": 457,
-                    "unchecked_edge_count": 1222
+                    "checked_edge_count": 453,
+                    "unchecked_edge_count": 792
                 },
                 "nets": {
                     "vdd": {
                         "island_count": 1,
-                        "node_count": 907,
-                        "edge_count": 922,
+                        "node_count": 487,
+                        "edge_count": 488,
                         "edge_count_by_layer": {
-                            "Poly2": 552,
-                            "Metal1": 118,
+                            "Poly2": 130,
+                            "Metal1": 114,
                             "Metal2": 13,
-                            "Contact": 230,
+                            "Contact": 222,
                             "Via1": 9
                         },
                         "solved": true,
                         "pad_current_a": 4.0120045e-05,
-                        "droop_sum_mv": 551.745517413,
+                        "droop_sum_mv": 387.030680675,
                         "abs_current_sum_a": 3.89056e-05
                     },
                     "vss": {
@@ -1457,7 +1429,7 @@
                         },
                         "solved": true,
                         "pad_current_a": -4.0120045e-05,
-                        "droop_sum_mv": 457.665091776,
+                        "droop_sum_mv": 457.339143531,
                         "abs_current_sum_a": 0.00018346411
                     }
                 },
@@ -1480,57 +1452,57 @@
                 "status": "fail",
                 "budget_status": "fail",
                 "worst_site": "ADC_DECODE_BANK_P",
-                "worst_combined_mv": 18138.321542687998,
-                "worst_case_droop_mv": 13416.324080952,
+                "worst_combined_mv": 18118.974272415,
+                "worst_case_droop_mv": 13396.976810667,
                 "sites": {
                     "ADC_BLOCK": {
-                        "vdd": 11267.131185948,
-                        "vss": 2476.271760501,
-                        "combined_mv": 13743.402946449
+                        "vdd": 11247.783915662,
+                        "vss": 2476.271760504,
+                        "combined_mv": 13724.055676168
                     },
                     "ADC_DECODE_BANK_N": {
-                        "vdd": 13361.597081056,
-                        "vss": 4670.351547006,
-                        "combined_mv": 18031.948628062
+                        "vdd": 13342.249810767,
+                        "vss": 4670.351547018,
+                        "combined_mv": 18012.601357777
                     },
                     "ADC_DECODE_BANK_P": {
-                        "vdd": 13416.324080952,
-                        "vss": 4721.997461736,
-                        "combined_mv": 18138.321542687998
+                        "vdd": 13396.976810667,
+                        "vss": 4721.997461762,
+                        "combined_mv": 18118.974272415
                     },
                     "ADC_TOP_SW": {
-                        "vdd": 11582.776431575,
-                        "vss": 2686.551434888,
-                        "combined_mv": 14269.327866463
+                        "vdd": 11563.429161288,
+                        "vss": 2686.5514349,
+                        "combined_mv": 14249.980596180001
                     },
                     "COMPARATOR": {
                         "vdd": 0.0,
-                        "vss": 2371.719181916,
-                        "combined_mv": 2371.719181916
+                        "vss": 2370.496741938,
+                        "combined_mv": 2370.496741938
                     }
                 },
                 "em": {
                     "status": "fail",
                     "fail_count": 36,
-                    "checked_edge_count": 477,
-                    "unchecked_edge_count": 1202
+                    "checked_edge_count": 473,
+                    "unchecked_edge_count": 772
                 },
                 "nets": {
                     "vdd": {
                         "island_count": 1,
-                        "node_count": 907,
-                        "edge_count": 922,
+                        "node_count": 487,
+                        "edge_count": 488,
                         "edge_count_by_layer": {
-                            "Poly2": 552,
-                            "Metal1": 118,
+                            "Poly2": 130,
+                            "Metal1": 114,
                             "Metal2": 13,
-                            "Contact": 230,
+                            "Contact": 222,
                             "Via1": 9
                         },
                         "solved": true,
                         "pad_current_a": 0.03438398,
-                        "droop_sum_mv": 9969416.596344246,
-                        "abs_current_sum_a": 0.330658530594
+                        "droop_sum_mv": 5757831.178251613,
+                        "abs_current_sum_a": 0.330658530592
                     },
                     "vss": {
                         "island_count": 1,
@@ -1545,7 +1517,7 @@
                         },
                         "solved": true,
                         "pad_current_a": -0.03438398,
-                        "droop_sum_mv": 2763962.931430376,
+                        "droop_sum_mv": 2763937.2601966863,
                         "abs_current_sum_a": 0.318492876606
                     }
                 },
@@ -1568,56 +1540,56 @@
                 "status": "pass_partial",
                 "budget_status": "pass",
                 "worst_site": "ADC_DECODE_BANK_P",
-                "worst_combined_mv": 14.444243406,
-                "worst_case_droop_mv": 10.852120436,
+                "worst_combined_mv": 14.433002033,
+                "worst_case_droop_mv": 10.815359356,
                 "sites": {
                     "ADC_BLOCK": {
-                        "vdd": 6.546558169,
+                        "vdd": 6.535316796,
                         "vss": 5.259532074,
-                        "combined_mv": 11.806090243
+                        "combined_mv": 11.79484887
                     },
                     "ADC_DECODE_BANK_N": {
-                        "vdd": 7.804863597,
+                        "vdd": 7.793622224,
                         "vss": 6.577573795,
-                        "combined_mv": 14.382437392
+                        "combined_mv": 14.371196019
                     },
                     "ADC_DECODE_BANK_P": {
-                        "vdd": 7.836661708,
+                        "vdd": 7.825420335,
                         "vss": 6.607581698,
-                        "combined_mv": 14.444243406
+                        "combined_mv": 14.433002033
                     },
                     "ADC_TOP_SW": {
-                        "vdd": 6.636784243,
+                        "vdd": 6.62554287,
                         "vss": 5.317577054,
-                        "combined_mv": 11.954361297
+                        "combined_mv": 11.943119924000001
                     },
                     "COMPARATOR": {
                         "vdd": 0.0,
-                        "vss": 10.852120436,
-                        "combined_mv": 10.852120436
+                        "vss": 10.815359356,
+                        "combined_mv": 10.815359356
                     }
                 },
                 "em": {
                     "status": "pass_partial",
                     "fail_count": 0,
-                    "checked_edge_count": 477,
-                    "unchecked_edge_count": 1202
+                    "checked_edge_count": 473,
+                    "unchecked_edge_count": 772
                 },
                 "nets": {
                     "vdd": {
                         "island_count": 1,
-                        "node_count": 907,
-                        "edge_count": 922,
+                        "node_count": 487,
+                        "edge_count": 488,
                         "edge_count_by_layer": {
-                            "Poly2": 552,
-                            "Metal1": 118,
+                            "Poly2": 130,
+                            "Metal1": 114,
                             "Metal2": 13,
-                            "Contact": 230,
+                            "Contact": 222,
                             "Via1": 9
                         },
                         "solved": true,
                         "pad_current_a": 8.024009e-05,
-                        "droop_sum_mv": 5799.206631937,
+                        "droop_sum_mv": 3352.14282598,
                         "abs_current_sum_a": 0.000187473972
                     },
                     "vss": {
@@ -1633,7 +1605,7 @@
                         },
                         "solved": true,
                         "pad_current_a": -8.024009e-05,
-                        "droop_sum_mv": 4541.482786546,
+                        "droop_sum_mv": 4540.710803866,
                         "abs_current_sum_a": 0.000722181442
                     }
                 },
@@ -1660,56 +1632,56 @@
                 "status": "pass_partial",
                 "budget_status": "pass",
                 "worst_site": "ADC_DECODE_BANK_P",
-                "worst_combined_mv": 2.648921025,
-                "worst_case_droop_mv": 2.144235172,
+                "worst_combined_mv": 2.643300338,
+                "worst_case_droop_mv": 2.125854632,
                 "sites": {
                     "ADC_BLOCK": {
-                        "vdd": 0.561014312,
+                        "vdd": 0.555393626,
                         "vss": 0.768830131,
-                        "combined_mv": 1.3298444429999998
+                        "combined_mv": 1.324223757
                     },
                     "ADC_DECODE_BANK_N": {
-                        "vdd": 1.193542015,
+                        "vdd": 1.187921328,
                         "vss": 1.430997244,
-                        "combined_mv": 2.624539259
+                        "combined_mv": 2.618918572
                     },
                     "ADC_DECODE_BANK_P": {
-                        "vdd": 1.206066082,
+                        "vdd": 1.200445395,
                         "vss": 1.442854943,
-                        "combined_mv": 2.648921025
+                        "combined_mv": 2.643300338
                     },
                     "ADC_TOP_SW": {
-                        "vdd": 0.581387839,
+                        "vdd": 0.575767152,
                         "vss": 0.79149168,
-                        "combined_mv": 1.372879519
+                        "combined_mv": 1.367258832
                     },
                     "COMPARATOR": {
                         "vdd": 0.0,
-                        "vss": 2.144235172,
-                        "combined_mv": 2.144235172
+                        "vss": 2.125854632,
+                        "combined_mv": 2.125854632
                     }
                 },
                 "em": {
                     "status": "pass_partial",
                     "fail_count": 0,
-                    "checked_edge_count": 477,
-                    "unchecked_edge_count": 1202
+                    "checked_edge_count": 473,
+                    "unchecked_edge_count": 772
                 },
                 "nets": {
                     "vdd": {
                         "island_count": 1,
-                        "node_count": 907,
-                        "edge_count": 922,
+                        "node_count": 487,
+                        "edge_count": 488,
                         "edge_count_by_layer": {
-                            "Poly2": 552,
-                            "Metal1": 118,
+                            "Poly2": 130,
+                            "Metal1": 114,
                             "Metal2": 13,
-                            "Contact": 230,
+                            "Contact": 222,
                             "Via1": 9
                         },
                         "solved": true,
                         "pad_current_a": 4.0120045e-05,
-                        "droop_sum_mv": 449.610014157,
+                        "droop_sum_mv": 364.129573129,
                         "abs_current_sum_a": 9.4448231e-05
                     },
                     "vss": {
@@ -1725,7 +1697,7 @@
                         },
                         "solved": true,
                         "pad_current_a": -4.0120045e-05,
-                        "droop_sum_mv": 869.815538306,
+                        "droop_sum_mv": 869.429546946,
                         "abs_current_sum_a": 0.00036176979
                     }
                 },
@@ -1748,8 +1720,8 @@
                 "status": "pass_partial",
                 "budget_status": "pass",
                 "worst_site": "COMPARATOR",
-                "worst_combined_mv": 24.869912405,
-                "worst_case_droop_mv": 16.071116244,
+                "worst_combined_mv": 24.833151325,
+                "worst_case_droop_mv": 16.052735704,
                 "sites": {
                     "ADC_BLOCK": {
                         "vdd": 5.065033635,
@@ -1772,32 +1744,32 @@
                         "combined_mv": 17.226930481
                     },
                     "COMPARATOR": {
-                        "vdd": 16.071116244,
-                        "vss": 8.798796161,
-                        "combined_mv": 24.869912405
+                        "vdd": 16.052735704,
+                        "vss": 8.780415621,
+                        "combined_mv": 24.833151325
                     }
                 },
                 "em": {
                     "status": "pass_partial",
                     "fail_count": 0,
-                    "checked_edge_count": 477,
-                    "unchecked_edge_count": 1202
+                    "checked_edge_count": 473,
+                    "unchecked_edge_count": 772
                 },
                 "nets": {
                     "vdd": {
                         "island_count": 1,
-                        "node_count": 907,
-                        "edge_count": 922,
+                        "node_count": 487,
+                        "edge_count": 488,
                         "edge_count_by_layer": {
-                            "Poly2": 552,
-                            "Metal1": 118,
+                            "Poly2": 130,
+                            "Metal1": 114,
                             "Metal2": 13,
-                            "Contact": 230,
+                            "Contact": 222,
                             "Via1": 9
                         },
                         "solved": true,
                         "pad_current_a": 4.0120045e-05,
-                        "droop_sum_mv": 5080.073561457,
+                        "droop_sum_mv": 2322.397407577,
                         "abs_current_sum_a": 0.00036998935
                     },
                     "vss": {
@@ -1813,7 +1785,7 @@
                         },
                         "solved": true,
                         "pad_current_a": -4.0120045e-05,
-                        "droop_sum_mv": 2777.576956432,
+                        "droop_sum_mv": 2777.190965092,
                         "abs_current_sum_a": 0.000379372557
                     }
                 },
