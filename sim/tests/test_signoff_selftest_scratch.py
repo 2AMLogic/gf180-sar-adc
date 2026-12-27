@@ -63,11 +63,21 @@ class SelftestScratchLifetimeTests(unittest.TestCase):
         self.addCleanup(scratch.cleanup)
         seen = []
 
+        citations = mod.load_json(str(REPO), mod.FRESHNESS_REL)["citations"]
+        required = ["tampered"]
+        for _key, label, part in mod._iter_citation_specs(citations):
+            target = part.get("input_artifact")
+            if target:
+                required.append(f"{label}: {part['file']} says it read {target} at ")
+        required.append(
+            f"item 7.analog: pinned artifact is missing: {mod.PEX_LAYOUT_REL}")
+
         def spy_check(root, verbose=True):
             seen.append((os.path.realpath(root), self.live_overlays(scratch.name)))
             # The first call is the untampered control; every later one is a
             # tamper case, which `selftest()` requires `check` to flag.
-            return [] if len(seen) == 1 else ["tampered"]
+            # Some cases also name the messages they require.
+            return [] if len(seen) == 1 else required
 
         with mock.patch.object(tempfile, "tempdir", scratch.name), \
                 mock.patch.object(mod, "check", spy_check), \

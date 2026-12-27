@@ -363,9 +363,9 @@ def remote_provenance(artifacts: str) -> dict:
     """Batch-fleet provenance scraped from the per-corner decks `klt pex`
     leaves under `--outdir` (the request sets `keep_artifacts`).
 
-    `klt pex`'s JSON report does not carry its `klt sim` sub-invocations'
-    `environment.remote` block, so the fleet job ids and the runner-side
-    model-library path are read from each kept `corner.cir`: the runner
+    The report's per-side `environment` (`worker_environment`) carries the job
+    id and engine version but not the model library the runner resolved, so
+    that is read from each kept `corner.cir`: the runner
     stages the netlist under `/var/tmp/eda-job-<job id>/` and writes the
     model library it resolved on its own PDK root into the `.lib` cards.
     Returns {side: {"job_ids": [...], "corners": N, "model_libs": [...]}}."""
@@ -386,6 +386,31 @@ def remote_provenance(artifacts: str) -> dict:
 # --------------------------------------------------------------------------
 # record
 # --------------------------------------------------------------------------
+
+
+def worker_environment(report: dict) -> dict:
+    """{side: environment} from the report's
+    `testbenches[0].sides.<side>.environment`: where each side ran, the
+    engine version found there, and (batch) `remote.job_id`."""
+    benches = report.get("testbenches") or [{}]
+    return {
+        side: body.get("environment") or {}
+        for side, body in sorted((benches[0].get("sides") or {}).items())
+    }
+
+
+def _worker_engine_line(report: dict) -> str:
+    parts = []
+    for side, env in worker_environment(report).items():
+        job = (env.get("remote") or {}).get("job_id")
+        parts.append(
+            f"{side}: `engine_host={env.get('engine_host') or 'not reported'}`, "
+            f"`engine_version={env.get('engine_version') or 'not reported'}`, "
+            f"job `{job or 'not reported'}`")
+    if not parts:
+        return "engine: ngspice on the batch fleet; this report carries no per-side `environment`. "
+    return ("engine: ngspice on the batch-fleet runner image, as reported in "
+            "`testbenches[0].sides.<side>.environment` (" + "; ".join(parts) + "). ")
 
 
 def ngspice_version() -> str:
@@ -465,9 +490,7 @@ def record_body(rec_id, ident, pdk, report, exit_code, cmd, wall_s, backend, sou
         f"commit `{ident.get('git_commit')}`, `is_release: {str(ident.get('is_release')).lower()}`), "
         f"KLayout `{ident.get('klayout_version')}`; "
         + (
-            "engine: ngspice on the batch-fleet runner image (the runner's `klt` must match this client's "
-            "version or the job is refused, `runner_compatibility`; `klt pex`'s report does not carry the "
-            "runner's ngspice version, so it is not recorded here). "
+            _worker_engine_line(report)
             if remote else
             f"engine `{ngspice_version()}` (`ngspice --version` on the host that ran the local backend). "
         )
@@ -479,8 +502,8 @@ def record_body(rec_id, ident, pdk, report, exit_code, cmd, wall_s, backend, sou
          " `batch.capacity_wait_s`, the shared-fleet `batch_no_capacity`"
          " backoff)." if capacity_wait_s > 0 else ""))
     if remote:
-        a("- **Batch-fleet jobs** (scraped from the kept per-corner decks; `klt pex` does not surface "
-          "its `klt sim` sub-runs' `environment.remote`):")
+        a("- **Batch-fleet decks** (job ids and runner model library as written in the kept "
+          "per-corner decks):")
         for side, e in remote.items():
             a(f"  - {side}: {e['corners']} corner decks, job id(s) {', '.join(f'`{j}`' for j in e['job_ids'])}; "
               f"runner model library {', '.join(f'`{m}`' for m in e['model_libs'])}")

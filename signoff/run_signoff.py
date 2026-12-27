@@ -147,6 +147,10 @@ ATTEST_PRODUCER = "klt signoff --attest"
 #: then asserts the two still agree (issue #867).
 INPUT_HASH_FIELD = "provenance.input.content_hash"
 
+#: The layout item 7.analog's PEX read; `--selftest` requires that citation's
+#: stale-input failure by name.
+PEX_LAYOUT_REL = "layout/adc-top/adc_block.gds"
+
 #: T1 items 1 and 2 accept only an artifact-anchored `generic` envelope
 #: (klayout-tools#2718; item 1 only from `klt signoff --attest`, #2844), so
 #: `--regen` mints them before it grades the manifest (issue #560). Keyed by
@@ -578,12 +582,13 @@ def _check_envelope_and_artifacts(root: str, label: str, spec: dict, fail, ok) -
             )
     ok(f"{label}: envelope fields match ({len(spec.get('envelope_asserts') or {})} pinned)")
 
+    digests = {}  # of the artifacts that exist; step 3b reuses them
     for artifact, expected_hash in (spec.get("artifacts") or {}).items():
         artifact_path = os.path.join(root, artifact)
         if not os.path.exists(artifact_path):
             fail(f"{label}: pinned artifact is missing: {artifact}")
             continue
-        actual_hash = sha256(artifact_path)
+        actual_hash = digests[artifact] = sha256(artifact_path)
         if actual_hash != expected_hash:
             fail(
                 f"{label}: {artifact} has changed since this evidence "
@@ -611,13 +616,13 @@ def _check_envelope_and_artifacts(root: str, label: str, spec: dict, fail, ok) -
                 "under artifacts -- it must be, so the same bytes get both "
                 "checks"
             )
-        else:
+        elif input_artifact in digests:  # else already reported as missing
             try:
                 recorded = dotted(envelope, INPUT_HASH_FIELD)
             except KeyError:
                 fail(f"{label}: {spec['file']} no longer carries `{INPUT_HASH_FIELD}`")
             else:
-                current = sha256(os.path.join(root, input_artifact))
+                current = digests[input_artifact]
                 if recorded != current:
                     fail(
                         f"{label}: {spec['file']} says it read {input_artifact} "
@@ -1629,8 +1634,10 @@ def selftest(root: str) -> int:
 
     cases = []
 
-    def case(name, apply):
-        cases.append((name, apply))
+    def case(name, apply, expect=()):
+        """`expect`: message prefixes `--check` must ALL report. Without
+        them any failure counts as a catch."""
+        cases.append((name, apply, expect))
 
     case(
         "a cited artifact's bytes changed (the DRC/LVS-rot case)",
@@ -1860,12 +1867,19 @@ def selftest(root: str) -> int:
     # its control: the repin is literally what `regen()` does, and only the
     # input-hash comparison can catch it. Attested citations are skipped --
     # the case above already covers those, through a different comparison.
+    #
+    # One file is often the input of several citations, and other checks fail
+    # on the same edit, so "some failure" proves nothing about any one join:
+    # each declaring citation's own message is required.
+    def _stale_input(label, envelope_rel, target):
+        return f"{label}: {envelope_rel} says it read {target} at "
+
     by_input_artifact: dict = {}
-    for key, _label, part in _iter_citation_specs(freshness["citations"]):
+    for _key, label, part in _iter_citation_specs(freshness["citations"]):
         target = part.get("input_artifact")
         if target and os.path.exists(os.path.join(root, part["file"])):
             if not _is_attestation(load_json(root, part["file"])):
-                by_input_artifact.setdefault(target, []).append(key)
+                by_input_artifact.setdefault(target, []).append((label, part["file"]))
     if not by_input_artifact:
         raise ToolingError(
             "no citation in signoff/freshness.json declares an "
@@ -1873,13 +1887,29 @@ def selftest(root: str) -> int:
             "nothing to tamper with. If that was deliberate, remove the "
             "control in the same change rather than leaving it vacuous."
         )
-    for target, keys in sorted(by_input_artifact.items()):
+    for target, citing in sorted(by_input_artifact.items()):
         case(
-            f"the input behind {'/'.join(sorted(set(keys)))} ({target}) "
-            "was edited and `--regen`'d, leaving the envelope describing "
-            "the pre-edit bytes",
+            f"the input behind {'/'.join(label for label, _ in citing)} "
+            f"({target}) was edited and `--regen`'d, leaving the envelope "
+            "describing the pre-edit bytes",
             lambda d, _p=target: _edit_and_repin(d, _p),
+            [_stale_input(label, rel, target) for label, rel in citing],
         )
+    # Named here, not derived from the declarations: deleting 7.analog's
+    # `input_artifact` would delete a derived control along with the join.
+    pex_rel = freshness["citations"]["7.analog"]["file"]
+    case(
+        f"item 7.analog's PEX envelope describes a stale {PEX_LAYOUT_REL} "
+        "whose pin was `--regen`'d",
+        lambda d: _edit_and_repin(d, PEX_LAYOUT_REL),
+        [_stale_input("item 7.analog", pex_rel, PEX_LAYOUT_REL)],
+    )
+    # A missing input must be a reported failure, not a traceback.
+    case(
+        f"a citation's input file was deleted ({PEX_LAYOUT_REL})",
+        lambda d: os.remove(os.path.join(d, PEX_LAYOUT_REL)),
+        [f"item 7.analog: pinned artifact is missing: {PEX_LAYOUT_REL}"],
+    )
 
     # Item 11's compound (list-shaped) citation control (issue #347). Every
     # tamper case above corrupts a single-artifact citation; none of them
@@ -1988,12 +2018,15 @@ def selftest(root: str) -> int:
             failures.append("control: an untampered overlay must PASS --check, and did not")
         else:
             print("  [ok] control: untampered overlay passes --check")
-    for name, apply in cases:
+    for name, apply, expect in cases:
         with tempfile.TemporaryDirectory(prefix="signoff-selftest-case-") as sandbox:
             _overlay(root, sandbox)
             apply(sandbox)
-            if not check(sandbox, verbose=False):
+            found = check(sandbox, verbose=False)
+            unreported = [e for e in expect if not any(f.startswith(e) for f in found)]
+            if not found or unreported:
                 failures.append(f"NOT CAUGHT: {name}")
+                failures.extend(f"  missing: {e}..." for e in unreported)
             else:
                 print(f"  [ok] caught: {name}")
 
