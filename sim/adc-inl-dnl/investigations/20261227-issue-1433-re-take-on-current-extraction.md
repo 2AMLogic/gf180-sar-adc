@@ -138,9 +138,17 @@ $ python3 sim/tools/schematic_vs_extracted.py adc-inl-dnl --schematic 20261123-0
 
 ## 5. The paired V_cm-network delta, old pair against new pair
 
-`sim/vcm-full-pvt/compare_vcm.py` subtracts the ideal-V_cm control from the network arm of
-the same commit; `inl_worst` / `dnl_worst` here are the per-arm maxima over all probed
-transitions, read from the records by the same parser the tool uses.
+`sim/vcm-full-pvt/compare_vcm.py` subtracts an ideal-V_cm control record from a network-arm
+record; `inl_worst` / `dnl_worst` here are the per-arm maxima over all probed transitions,
+read from the records by the same parser the tool uses. The two pairs were not taken under
+the same conditions:
+
+- **Re-take pair (#1433):** same commit, both arms from a clean tree at `d87a7b2e`.
+- **Superseded pair (#940):** not one commit. The ideal arm `20261123-071742-3703e3a`
+  records `3703e3a` (clean); the network arm `20261123-081333-78a2985` records `78a2985`
+  with a **dirty** tree, and its own netlist-provenance line says it is not citable as a
+  clean-tree result. The old-pair column, and every delta against it, carries those
+  conditions.
 
 | quantity | superseded pair (#940) | re-take pair (#1433) |
 |---|---|---|
