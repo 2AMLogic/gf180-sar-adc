@@ -3,7 +3,7 @@
   "outline_um": [
     -9.46,
     -14.22,
-    662.245,
+    663.29,
     160.58
   ],
   "added_metal_um2": {
@@ -36,7 +36,7 @@
       "layer": "34/0",
       "cell": "ADC_BLOCK",
       "label_um": [
-        290.68,
+        292.25,
         -13.36
       ],
       "where": "substrate-tie guard ring"
@@ -46,7 +46,7 @@
       "layer": "34/0",
       "cell": "ADC_BLOCK",
       "label_um": [
-        560.692,
+        561.215,
         118.32
       ],
       "where": "substrate-tie guard ring"
@@ -1631,17 +1631,17 @@
       "layer": "34/0",
       "cell": "COMPARATOR",
       "label_um": [
-        533.23,
+        534.8,
         42.47
       ],
       "trunk_um": [
         478.7,
         42.34,
-        587.76,
+        590.9,
         42.6
       ],
       "reached_from": "south",
-      "clear_column_um": 533.23,
+      "clear_column_um": 534.8,
       "metal2_length_um": 56.96
     },
     {
@@ -1688,17 +1688,17 @@
       "layer": "34/0",
       "cell": "COMPARATOR",
       "label_um": [
-        537.32,
+        538.765,
         43.09
       ],
       "trunk_um": [
         487.93,
         42.96,
-        586.71,
+        589.6,
         43.22
       ],
       "reached_from": "south",
-      "clear_column_um": 537.32,
+      "clear_column_um": 538.765,
       "metal2_length_um": 57.58
     },
     {
@@ -1726,17 +1726,17 @@
       "layer": "34/0",
       "cell": "COMPARATOR",
       "label_um": [
-        535.945,
+        536.605,
         43.71
       ],
       "trunk_um": [
         491.53,
         43.58,
-        580.36,
+        581.68,
         43.84
       ],
       "reached_from": "south",
-      "clear_column_um": 535.945,
+      "clear_column_um": 536.605,
       "metal2_length_um": 58.2
     },
     {
@@ -1745,17 +1745,17 @@
       "layer": "34/0",
       "cell": "COMPARATOR",
       "label_um": [
-        550.405,
+        551.975,
         38.75
       ],
       "trunk_um": [
         478.93,
         38.62,
-        587.76,
+        590.9,
         38.88
       ],
       "reached_from": "south",
-      "clear_column_um": 550.405,
+      "clear_column_um": 551.975,
       "metal2_length_um": 53.24
     }
   ],

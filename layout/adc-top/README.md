@@ -87,7 +87,56 @@ two block streams moved).
 
 ## Results
 
-**Latest records (issue #1382, the edge pins, 2026-12-24 — `adc_top.gds`
+**Latest records (issue #838, the SB.10 Poly2 halo, 2026-12-27 — `adc_top.gds`
+`10b537c1…` byte-identical, `comparator.gds` `d61b8574…`, `adc_block.gds`
+`0a09894f…`):** the comparator's two load resistors now carry the
+operator-ruled 220 nm Poly2 halo (`place._RES_HALO`), with the fold gap
+re-derived 600 → 1040 nm and the resistor-column gap 550 → 800 nm. The
+records that bind to the stream, each re-run under the pin it names.
+
+- DRC
+  [`layout/drc/records/20261227-162006-9397e206.md`](../drc/records/20261227-162006-9397e206.md)
+  (klt 0.10.0), with the measurement record
+  [`20261227-164500-9397e206.md`](../drc/records/20261227-164500-9397e206.md):
+  **`comparator` and `adc_block` are `clean`/`{}`** — the 28
+  `poly2.enclosing.sab.1` (SB.10) markers are gone, `sab.space.1` (SB.2)
+  stays at 0, and no other rule fires (`poly2.space.1` is clean on the
+  600 nm intra-fold and 360 nm inter-column Poly2 clearances; zero
+  `*.ongrid.1`). `adc_top` and the five leaf cells are unchanged. Six
+  fold/column gap candidates from the SB.10 minimum (680/680) to the
+  chosen pair were measured DRC-clean and grid-clean; the choice keeps the
+  600 nm leg clearance issue #215 sized. T1 item 3 (analog) reads `met`
+  for the first time since issue #652 opened it.
+- LVS
+  [`layout/lvs/records/20261227-162124-9397e206.md`](../lvs/records/20261227-162124-9397e206.md),
+  with [`20261227-164530-9397e206.md`](../lvs/records/20261227-164530-9397e206.md):
+  every case `match` with the counts unchanged; both loads still extract as
+  `ppolyf_u_1k r=150000 L=150U W=1U`, `vdd`–`pop` and `vdd`–`pon`, on the
+  same GDS the DRC record calls clean — the 0.10.0 deck severs the halo
+  band from the terminals (klayout-tools#6395). The only netlist bytes that
+  moved are the two resistor instance-comment centroids.
+- ERC
+  [`layout/erc/records/20261227-163524-9397e206.md`](../erc/records/20261227-163524-9397e206.md):
+  `erc_status: clean`, every control at its seeded count. `gate_count`
+  142 → 141 because `klt erc` walks the unmarked band as a conductor and
+  merges the `XCMP.pon`/`XCMP.pop` gates through the resistors
+  ([klayout-tools#11508](https://github.com/2AMLogic/klayout-tools/issues/11508));
+  the supply spec's `well_boxes` were re-derived for the wider block.
+- IR/EM
+  [`layout/power/records/20261227-163945-9397e206.md`](../power/records/20261227-163945-9397e206.md):
+  no verdict moved; worst combined droop +0.05 mV (COMPARATOR 14.519 mV
+  nominal, 28.822 mV pessimistic under the `ADC_BLOCK` landings, against
+  DR-0034's 33 mV).
+- Parasitics
+  [`layout/adc-top/parasitics/records/20261227-162832-9397e206.md`](parasitics/records/20261227-162832-9397e206.md):
+  `adc_block` total R +43.6 Ω and C +1.99 fF (+0.03 % each); `adc_top` and
+  `adc_tgate` unchanged. The extracted-campaign records under `sim/` now
+  predate it; re-running them is #867's.
+- Signoff
+  [`signoff/records/20261227-172201-9397e206.md`](../../signoff/records/20261227-172201-9397e206.md):
+  **T1 20/22**, 1 not applicable — 3.analog `unmet` → `met`.
+
+**Previous records (issue #1382, the edge pins, 2026-12-24 — `adc_top.gds`
 `10b537c1…`, `adc_block.gds` `ce0a4a8d…`; see "The interface as drawn"
 below):** the records that bind to the stream, each re-run under the pin
 it names.
@@ -381,7 +430,9 @@ Everything below is in `adc_block.pins.json`, written by `gen_adc_top.py`
 and checked against the GDS by
 [`sim/tests/test_layout_edge_pins.py`](../../sim/tests/test_layout_edge_pins.py).
 Coordinates are µm in the GDS's own frame: the cell's bounding box is
-(−9.46, −14.22) to (662.245, 160.58), and it did not move.
+(−9.46, −14.22) to (662.245, 160.58), and #1382 did not move it. Issue
+#838's halo later moved the east edge to 663.29 (672.75 × 174.8 µm);
+`adc_block.pins.json` was regenerated with it.
 
 ### Pins on the boundary
 
@@ -471,7 +522,9 @@ follow-up, and the manifest says where each would fit.
 ### Area
 
 No bounding box moved. `area.json` is byte-identical to its pre-#1382
-self: `block_total` 117,414.034 µm² (0.117414 mm²), 671.705 × 174.8 µm,
+self: `block_total` 117,414.034 µm² (0.117414 mm²), 671.705 × 174.8 µm
+(issue #838 later moved it to 117,596.7 µm², 672.75 × 174.8 µm — see
+"Area, as drawn"),
 against the baseline of 117,414.034 µm², a change of **0**. The
 `< 0.1 mm²` row (DR-0006) stays failing at 1.17× and is not relaxed. What
 was added is inside the old outline: 31.0 µm² of Metal1 (the four trunk
@@ -786,9 +839,9 @@ placement is unchanged, only the claim about it.)*
 
 *Read the list below with the pin it was written under in mind.* At the
 0.10.0 pin (issue #652, "Results" above) the DRC bullets hold for `adc_top`
-and the five leaf cells; `comparator` and `adc_block` are **not** DRC-clean:
-each carries the 28 open SB.10 (`poly2.enclosing.sab.1`) markers that issue
-#838 owns. The resistance bullet is likewise out of date since issue #118
+and the five leaf cells; `comparator` and `adc_block` carried the 28 SB.10
+(`poly2.enclosing.sab.1`) markers from #652 until issue #838's 220 nm Poly2
+halo cleared them ("Results" above). The resistance bullet is likewise out of date since issue #118
 drew the resistor markers: both loads extract as `ppolyf_u_1k` devices and
 LVS compares their `R`.
 
@@ -878,7 +931,16 @@ LVS compares their `R`.
 drawn WITH `SAB` (49/0) + `RES_MK` (110/5) + `Resistor` (62/0) markers
 (`lib/place.draw_poly_resistor`), so `klt extract`'s gf180mcu deck recognises
 each body as a real device (`klayout-tools#222`/`#299`) instead of an
-ordinary Poly2 conductor. `pop`/`pon` stay distinct nets in the full
+ordinary Poly2 conductor. **Since issue #838 the markers and the Poly2 are
+not the same shape:** `SAB`/`RES_MK`/`Resistor` cover exactly the
+150 µm × 1 µm resistance-carrying serpentine and Poly2 extends
+`place._RES_HALO` = 220 nm beyond every edge, which is what the deck's
+`poly2.enclosing.sab.1` (DRM SB.10) requires; the fold gap is 1040 nm of SAB
+for the same 600 nm of Poly2 leg clearance, and the resistor-column gap is
+800 nm. The 0.10.0 deck severs that band from the device's terminals
+(klayout-tools#6395), so the extracted value is unchanged —
+`../drc/records/20261227-164500-9397e206.md` has the measurements.
+`pop`/`pon` stay distinct nets in the full
 `comparator` cell too, and both resistors are genuinely LVS-checked, not
 just DRC-checked geometry.
 
@@ -926,7 +988,9 @@ and a merged drawn area exactly `r_width * r_length`.
 `DeviceExtractorResistorWithBulk` derives resistance from the marked
 region's **area over the port width**, not from a centre-line length —
 measured directly: a two-leg fold of a nominal 150 µm x 1 µm body at a
-600 nm leg gap extracts as `150600` Ω, i.e. exactly
+600 nm Poly2 leg gap extracts as `150600` Ω (measured before issue #838's
+halo, when the SAB gap was that clearance; it is 1040 nm of SAB now for the
+same 600 nm of Poly2), i.e. exactly
 `sheet_rho * drawn_area / port_width`, the 600 nm of extra corner metal
 included. The leg length is therefore solved from that model
 (`legs * leg_len + (legs - 1) * leg_gap = r_length`), so both bodies still
@@ -1665,7 +1729,7 @@ that are now pads on the boundary are `Metal2`, and are marked so below.
 | File | What it is |
 |---|---|
 | `adc_block.socket.json` | the `klt.socket/1` descriptor: the outline (the GDS bounding box) and one pin entry per offered label, each carrying the LEF `DIRECTION`/`USE` the script assigns from the port's role in `design/` |
-| `adc_block.lef` | `klt lef-abstract`'s output for it at the 0.10.0 pin: `CLASS BLOCK`, `SIZE 671.7050 BY 174.8000`, 66 `PIN`s holding 77 `PORT`s (68 drawn `Metal1`, 9 drawn `Metal2`: the boundary pads), and `OBS` on Metal1–Metal5 |
+| `adc_block.lef` | `klt lef-abstract`'s output for it at the 0.10.0 pin: `CLASS BLOCK`, `SIZE 672.7500 BY 174.8000`, 66 `PIN`s holding 77 `PORT`s (68 drawn `Metal1`, 9 drawn `Metal2`: the boundary pads), and `OBS` on Metal1–Metal5 |
 | `gen_adc_block_lef.py` | writes both from the GDS and `adc_block.ref.spice`, and writes nothing unless every check under "What was checked" passes. `--check` regenerates in a temporary directory and compares bytes; `--markdown` prints the pin table below |
 
 It refuses any `klt` but the pinned build and needs an interpreter with
@@ -1678,8 +1742,8 @@ uvx --from klayout-tools==0.10.0 --with klayout==0.30.13 python \
 
 ### Frame and outline
 
-* The outline is the GDS bounding box, (−9.46, −14.22) to (662.245,
-  160.58): 671.705 × 174.8 µm, the 0.117 mm² the records quote. The LEF's
+* The outline is the GDS bounding box, (−9.46, −14.22) to (663.29,
+  160.58): 672.75 × 174.8 µm, the 0.118 mm² the records quote (issue #838). The LEF's
   (0, 0) **is** GDS (−9.46, −14.22): add (9.46, 14.22) to any coordinate
   in the LEF, or in this section, to get the GDS one.
 * **`FOREIGN ADC_BLOCK 0 0 ;` is wrong for this block at the 0.10.0 pin.**
@@ -1694,12 +1758,14 @@ uvx --from klayout-tools==0.10.0 --with klayout==0.30.13 python \
   writes for the same input. The next pin bump changes it here.
 * What the outline contains, in the LEF frame:
   * the analog core and its `vss` guard ring, (0, 0)–(600.28, 174.8). The
-    ring is L-shaped: below y = 131.7 it runs the full 600.28 µm width;
+    ring is L-shaped: below y = 131.7 it runs the full 603.42 µm width;
     above that the core ends at x = 450.3.
-  * the separately ringed **SAR-logic reserve**, (468.6, 131.7)–(671.705,
-    174.8): 203.1 × 43.1 µm holding two unlabelled `Metal1` rails and
-    nothing else. It is what makes the block 671.705 µm wide.
-  * **nothing** at x 600.28–671.705, y 0–131.7: 71.4 × 131.7 µm of outline
+  * the separately ringed **SAR-logic reserve**, (468.8, 131.8)–(672.6,
+    174.6): 203.8 × 42.8 µm holding two unlabelled `Metal1` rails and
+    nothing else. It is what makes the block 672.75 µm wide (its width
+    follows `full_ring.width() // 3`, so issue #838 took it 199.985 →
+    201.03 µm).
+  * **nothing** at x 603.42–672.75, y 0–131.7: 69.3 × 131.7 µm of outline
     with no drawn shape in it.
 
 ### Pins

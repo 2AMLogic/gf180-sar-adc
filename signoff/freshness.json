@@ -65,21 +65,44 @@
   "citations": {
     "3.analog": {
       "report_citation_note": [
-        "THE ROW GRADES `unmet` SINCE ISSUE #652, and `klt signoff` renders NO",
-        "`citation` object for an `unmet` DRC row -- the grader records what it",
-        "read only on the `met` path -- so `--check`'s row-vs-manifest comparison",
-        "cannot reach this citation. What still covers it: `envelope_asserts`",
-        "below reads the cited report's own `status`, `rule_counts` and",
-        "`violation_count` straight from the committed file, `artifacts` pins the",
-        "GDS it was run on, and `expected_rows` pins `T1#3.analog` at",
-        "`unmet`/`check_failed` -- so the report cannot stop saying what it said,",
-        "the GDS cannot move, and the row cannot flip back to `met`, without CI",
-        "failing."
+        "THE ROW GRADES `met` SINCE ISSUE #838 (2026-12-27; `unmet`/`check_failed`",
+        "from issue #652 until then), and `klt signoff` renders a `citation` object",
+        "only on the `met` path, so `--check`'s row-vs-manifest comparison reaches",
+        "this citation again. `envelope_asserts` below reads the cited report's own",
+        "`status`, `rule_counts` and `violation_count` straight from the committed",
+        "file, `artifacts` pins the GDS it was run on, and `expected_rows` pins",
+        "`T1#3.analog` at `met` -- so the report cannot stop saying `clean`, the GDS",
+        "cannot move, and the row cannot flip back to `unmet`, without CI failing."
       ],
-      "file": "layout/drc/reports/20261224-034009-8379d190/adc_block.drc.json",
-      "manifest_pins": "sha256:ce0a4a8d9cc71a601097ca1d9adc9c1bd5f187c94176156ad71c2193e8fe3388",
+      "file": "layout/drc/reports/20261227-162006-9397e206/adc_block.drc.json",
+      "manifest_pins": "sha256:0a09894f77966b6e845666758228c6438717bf2a66c79d1920af472928233b30",
       "manifest_pin_note": null,
       "note": [
+        "ISSUE #838 (2026-12-27) RE-POINTED THIS CITATION AND THE ROW MOVED:",
+        "`unmet` / `check_failed` -> `met`. The citation is the klt 0.10.0 DRC run",
+        "on the new layout/adc-top/adc_block.gds",
+        "(layout/drc/records/20261227-162006-9397e206.md), which reports `clean`:",
+        "`rule_counts` is empty and `violation_count` is 0. The 28 `poly2.enclosing.",
+        "sab.1` markers (DRM SB.10) are gone because the comparator's two load",
+        "resistors now carry the operator-ruled 220 nm Poly2 halo --",
+        "`draw_poly_resistor` keeps SAB/RES_MK/Resistor on the resistance-carrying",
+        "serpentine and extends Poly2 220 nm beyond every edge, with the fold gap",
+        "re-derived 600 -> 1040 nm and the column gap 550 -> 800 nm so the Poly2",
+        "clearances the halo narrows still clear `poly2.space.1` (measured on six",
+        "gap candidates, all clean; the chosen pair keeps the 600 nm leg clearance",
+        "issue #215 sized). No other rule fires: `sab.space.1` (SB.2) reads 0,",
+        "`poly2.space.1` reads 0 on the 600 nm intra-fold and 360 nm inter-column",
+        "Poly2 clearances, `*.ongrid.1` reads 0, and `adc_top` and the five leaf",
+        "cells are unchanged and clean. The same GDS extracts both loads as",
+        "`150000 ohm L=150U W=1U` two-terminal devices and matches in LVS (items 4",
+        "and 11 analog), so the row's `met` and the resistor's identity rest on one",
+        "stream. The deck's own coverage on this stream is byte-identical to the",
+        "pre-halo report's (the `coverage` block): 80 rules checked, 47",
+        "inapplicable, 210 DRM rules it does not model, 19 chapters in scope, four",
+        "documented tap-distance approximations, and one drawn layer with no rule",
+        "(34/10, the Metal1 text labels) -- the `met` says what the deck checks,",
+        "not what the DRM requires. The paragraphs below are the earlier history.",
+        "",
         "ISSUE #652 (2026-12-18) RE-POINTED THIS CITATION AND THE ROW MOVED:",
         "`met` -> `unmet` / `check_failed`. The citation is now the klt 0.10.0 DRC",
         "run on the same layout/adc-top/adc_block.gds",
@@ -118,18 +141,16 @@
         "discharges the claimant-enforced disclosure the item requires."
       ],
       "envelope_asserts": {
-        "status": "violations",
+        "status": "clean",
         "file.path": "layout/adc-top/adc_block.gds",
         "deck": "gf180mcu",
-        "rule_counts": {
-          "poly2.enclosing.sab.1": 28
-        },
-        "violation_count": 28,
-        "provenance.input.content_hash": "sha256:ce0a4a8d9cc71a601097ca1d9adc9c1bd5f187c94176156ad71c2193e8fe3388",
+        "rule_counts": {},
+        "violation_count": 0,
+        "provenance.input.content_hash": "sha256:0a09894f77966b6e845666758228c6438717bf2a66c79d1920af472928233b30",
         "provenance.deck.content_hash": "sha256:09232d1d451d53937b8796d243788049c5f3b124531b0d089f9e37b1fe1c5ea9"
       },
       "artifacts": {
-        "layout/adc-top/adc_block.gds": "sha256:ce0a4a8d9cc71a601097ca1d9adc9c1bd5f187c94176156ad71c2193e8fe3388"
+        "layout/adc-top/adc_block.gds": "sha256:0a09894f77966b6e845666758228c6438717bf2a66c79d1920af472928233b30"
       }
     },
     "3.digital": {
@@ -159,10 +180,21 @@
       }
     },
     "4.analog": {
-      "file": "layout/lvs/reports/20261224-034213-8379d190/adc_block.lvs.json",
-      "manifest_pins": "sha256:6adeee7804f102ae2ad3be7b6ef6ea6d203601e8a620a12542485b068d8c5e16",
+      "file": "layout/lvs/reports/20261227-162124-9397e206/adc_block.lvs.json",
+      "manifest_pins": "sha256:bd99349886f608b37c20db63380606d483e5fe3cbc3ca2eff52f8e0e6e7f39d1",
       "manifest_pin_note": null,
       "note": [
+        "ISSUE #838 (2026-12-27) RE-POINTED THIS CITATION TO THE klt 0.10.0 LVS",
+        "run on the halo geometry (layout/lvs/records/20261227-162124-9397e206.md); the row stays `met`. On the LVS",
+        "side nothing moved in the verdict: `match`, the same two WARNING-severity",
+        "`device.geometry_not_compared` entries, and both resistors still",
+        "`r=150000 L=150U W=1U` on `vdd`-`pop`/`pon` -- the halo changed the",
+        "resistors' drawn Poly2, not their extracted value, terminals or",
+        "topology. On the ERC side `gate_count` is 141 (was 142) and the",
+        "well-assertion coverage numbers moved with the wider block; both are",
+        "pinned and explained in layout/erc/cases.json's #838 note. The",
+        "paragraphs below are the earlier history.",
+        "",
         "ISSUE #652 (2026-12-18) RE-POINTED THIS CITATION TO THE klt 0.10.0 LVS",
         "RUN (layout/lvs/reports/20261218-223801-39959be2) on the same GDS and the",
         "same reference; the row stays `met`. Two things in the report moved and",
@@ -227,9 +259,9 @@
         "engine": "klayout",
         "top": "ADC_BLOCK",
         "mismatch_count": 2,
-        "environment.layout_sha256": "6adeee7804f102ae2ad3be7b6ef6ea6d203601e8a620a12542485b068d8c5e16",
+        "environment.layout_sha256": "bd99349886f608b37c20db63380606d483e5fe3cbc3ca2eff52f8e0e6e7f39d1",
         "environment.reference_sha256": "004f38dcb8b007efc98118505fbf213b4b3d710d3589a144ad897d7c5ac0b91c",
-        "provenance.input.content_hash": "sha256:6adeee7804f102ae2ad3be7b6ef6ea6d203601e8a620a12542485b068d8c5e16",
+        "provenance.input.content_hash": "sha256:bd99349886f608b37c20db63380606d483e5fe3cbc3ca2eff52f8e0e6e7f39d1",
         "provenance.input.role": "netlist",
         "error_count": 0,
         "category_counts": {
@@ -237,7 +269,7 @@
         }
       },
       "artifacts": {
-        "layout/adc-top/adc_block.spice": "sha256:6adeee7804f102ae2ad3be7b6ef6ea6d203601e8a620a12542485b068d8c5e16",
+        "layout/adc-top/adc_block.spice": "sha256:bd99349886f608b37c20db63380606d483e5fe3cbc3ca2eff52f8e0e6e7f39d1",
         "layout/adc-top/adc_block.ref.spice": "sha256:004f38dcb8b007efc98118505fbf213b4b3d710d3589a144ad897d7c5ac0b91c"
       }
     },
@@ -366,6 +398,17 @@
         "row silently flipping back to `unmet`, fails CI."
       ],
       "note": [
+        "ISSUE #838 (2026-12-27) RE-POINTED THIS CITATION TO THE klt 0.10.0 ERC",
+        "run on the halo geometry (layout/erc/records/20261227-163524-9397e206.md); the row stays `met`. On the LVS",
+        "side nothing moved in the verdict: `match`, the same two WARNING-severity",
+        "`device.geometry_not_compared` entries, and both resistors still",
+        "`r=150000 L=150U W=1U` on `vdd`-`pop`/`pon` -- the halo changed the",
+        "resistors' drawn Poly2, not their extracted value, terminals or",
+        "topology. On the ERC side `gate_count` is 141 (was 142) and the",
+        "well-assertion coverage numbers moved with the wider block; both are",
+        "pinned and explained in layout/erc/cases.json's #838 note. The",
+        "paragraphs below are the earlier history.",
+        "",
         "T1 item 11 (Power delivery, structural), ANALOG partition. Compound",
         "citation (klayout-tools#2025): `klt signoff` requires the `klt erc`",
         "supply run (`parts[0]`) PLUS the LVS report item 4 already cites",
@@ -423,8 +466,8 @@
       "parts": [
         {
           "role": "erc",
-          "file": "layout/erc/reports/20261224-034448-8379d190/adc_block.supply.erc.json",
-          "manifest_pins": "sha256:ce0a4a8d9cc71a601097ca1d9adc9c1bd5f187c94176156ad71c2193e8fe3388",
+          "file": "layout/erc/reports/20261227-163524-9397e206/adc_block.supply.erc.json",
+          "manifest_pins": "sha256:0a09894f77966b6e845666758228c6438717bf2a66c79d1920af472928233b30",
           "manifest_pin_note": null,
           "note": [
             "Issue #1327 declares the substrate tie in the same supply spec, as",
@@ -461,24 +504,24 @@
               {
                 "id": "erc.missing_tie:[\"substrate_tie\"]",
                 "tap_layer": "22/0",
-                "drawn_tap_area_um2": 12078.438,
+                "drawn_tap_area_um2": 12090.156,
                 "uncovered_tap_area_um2": 0.0,
                 "uncovered_tap_fraction": 0.0,
-                "extent_uncovered_fraction": 0.737258
+                "extent_uncovered_fraction": 0.737567
               }
             ],
-            "provenance.input.content_hash": "sha256:ce0a4a8d9cc71a601097ca1d9adc9c1bd5f187c94176156ad71c2193e8fe3388",
-            "provenance.spec.content_hash": "sha256:427c192cefb9437c2267b11090fee5098df37e8774f1711a734b5b70406f1495"
+            "provenance.input.content_hash": "sha256:0a09894f77966b6e845666758228c6438717bf2a66c79d1920af472928233b30",
+            "provenance.spec.content_hash": "sha256:8cfbcfba048be0a7edd65979839eab8dd3d29d4890d7e9dd8a17d899cdc8b1d0"
           },
           "artifacts": {
-            "layout/adc-top/adc_block.gds": "sha256:ce0a4a8d9cc71a601097ca1d9adc9c1bd5f187c94176156ad71c2193e8fe3388",
-            "layout/erc/adc_block.supply-spec.json": "sha256:427c192cefb9437c2267b11090fee5098df37e8774f1711a734b5b70406f1495"
+            "layout/adc-top/adc_block.gds": "sha256:0a09894f77966b6e845666758228c6438717bf2a66c79d1920af472928233b30",
+            "layout/erc/adc_block.supply-spec.json": "sha256:8cfbcfba048be0a7edd65979839eab8dd3d29d4890d7e9dd8a17d899cdc8b1d0"
           }
         },
         {
           "role": "lvs",
-          "file": "layout/lvs/reports/20261224-034213-8379d190/adc_block.lvs.json",
-          "manifest_pins": "sha256:6adeee7804f102ae2ad3be7b6ef6ea6d203601e8a620a12542485b068d8c5e16",
+          "file": "layout/lvs/reports/20261227-162124-9397e206/adc_block.lvs.json",
+          "manifest_pins": "sha256:bd99349886f608b37c20db63380606d483e5fe3cbc3ca2eff52f8e0e6e7f39d1",
           "manifest_pin_note": null,
           "note": [
             "Issue #652 re-pointed this part at the same klt 0.10.0 LVS report",
@@ -500,7 +543,7 @@
             "engine": "klayout",
             "top": "ADC_BLOCK",
             "mismatch_count": 2,
-            "environment.layout_sha256": "6adeee7804f102ae2ad3be7b6ef6ea6d203601e8a620a12542485b068d8c5e16",
+            "environment.layout_sha256": "bd99349886f608b37c20db63380606d483e5fe3cbc3ca2eff52f8e0e6e7f39d1",
             "environment.reference_sha256": "004f38dcb8b007efc98118505fbf213b4b3d710d3589a144ad897d7c5ac0b91c",
             "error_count": 0,
             "category_counts": {
@@ -508,7 +551,7 @@
             }
           },
           "artifacts": {
-            "layout/adc-top/adc_block.spice": "sha256:6adeee7804f102ae2ad3be7b6ef6ea6d203601e8a620a12542485b068d8c5e16",
+            "layout/adc-top/adc_block.spice": "sha256:bd99349886f608b37c20db63380606d483e5fe3cbc3ca2eff52f8e0e6e7f39d1",
             "layout/adc-top/adc_block.ref.spice": "sha256:004f38dcb8b007efc98118505fbf213b4b3d710d3589a144ad897d7c5ac0b91c"
           }
         }
@@ -723,7 +766,7 @@
         "provenance.input.content_hash": "sha256:e34ae69ab18339bac65466c16617e9b6483c28b2c95373cac510f287b957f36d"
       },
       "artifacts": {
-        "layout/adc-top/adc_block.gds": "sha256:ce0a4a8d9cc71a601097ca1d9adc9c1bd5f187c94176156ad71c2193e8fe3388",
+        "layout/adc-top/adc_block.gds": "sha256:0a09894f77966b6e845666758228c6438717bf2a66c79d1920af472928233b30",
         "design/adc-top/adc_top.spice": "sha256:3715b712694b03f444fbb4e9ea786dc324b00ff27ed02587e376d65594677364",
         "design/comparator/comparator.spice": "sha256:e729c3f132cb38565013b7dd47eda3ddad757b030788fae255b298f2da5cd03e",
         "sim/adc-block-pex/testbench/adc_block_schematic.spice": "sha256:71cc89d7f51534b486be4d359bbc630bdb01efdee0c44c5e1d5a40a33d7bf1f7",
@@ -1026,7 +1069,7 @@
         "sim/device-switch-leakage/testbench/tb_switch_leakage.spice": "sha256:77ec31fd61770bc60b7c1b22c625e4acc7c48428ad89d3f41f5e9d71a70f0c92",
         "sim/device-switch-ron/testbench/tb.json": "sha256:71b1ed2e9d0c2b5088ad22e2d04639e44972a38b61ba8cf7cf02ee79700ab28d",
         "sim/device-switch-ron/testbench/tb_switch_ron.spice": "sha256:e45511ad069f4f7254e5e39ce7f4d294599fa3c882552cd504da2e57af0dd629",
-        "sim/device-switch-ron/testbench/tb_switch_ron_extracted.spice": "sha256:576f110f5e3b6839c4d408c443e1e9695c54f8f5cd2361ee52ffaf6ed55b33fa",
+        "sim/device-switch-ron/testbench/tb_switch_ron_extracted.spice": "sha256:c177c25f640d0664fee7f947555523cffe9b20e2fbba420e36f76fec2be90e43",
         "sim/dr0014-sampling/testbench-extracted/tb.json": "sha256:8eab6926ae7baacd94d66a255fc9556ce345440fa089562f72458e15392a8819",
         "sim/dr0014-sampling/testbench-extracted/tb_dr0014_sampling_extracted.spice": "sha256:3fb220867a4acc50d4510d76a6d9dd4553763764381a66ea88a0d3a0f86477e6",
         "sim/dr0014-sampling/testbench/tb.json": "sha256:113b6329e27e02d4eb1b9919b027945a138ddc86ec93df1a5c1efcd220fa98b8",
@@ -1242,9 +1285,14 @@
     },
     "2.analog": {
       "file": "signoff/layout/layout.analog.json",
-      "manifest_pins": "sha256:ce0a4a8d9cc71a601097ca1d9adc9c1bd5f187c94176156ad71c2193e8fe3388",
+      "manifest_pins": "sha256:0a09894f77966b6e845666758228c6438717bf2a66c79d1920af472928233b30",
       "manifest_pin_note": null,
       "note": [
+        "RE-MINTED AT ISSUE #838 (2026-12-27): `--regen` re-ran gen_adc_top.py on",
+        "the halo geometry and the adc_block.gds it wrote hashes to the new",
+        "committed stream (`0a09894f\u2026`), which is the stream the 3.analog, 4.analog",
+        "and 11.analog citations above now read.",
+        "",
         "T1 item 2 (Layout), ANALOG partition (issue #560): layout/adc-top/",
         "adc_block.gds pinned by sha256, the same stream the 3.analog DRC report",
         "read, with a regeneration claim: `--regen` re-ran layout/adc-top/",
@@ -1255,11 +1303,11 @@
       "envelope_asserts": {
         "status": "pass",
         "t1_item": 2,
-        "provenance.input.content_hash": "sha256:ce0a4a8d9cc71a601097ca1d9adc9c1bd5f187c94176156ad71c2193e8fe3388",
-        "provenance.regeneration.regenerated_hash": "sha256:ce0a4a8d9cc71a601097ca1d9adc9c1bd5f187c94176156ad71c2193e8fe3388"
+        "provenance.input.content_hash": "sha256:0a09894f77966b6e845666758228c6438717bf2a66c79d1920af472928233b30",
+        "provenance.regeneration.regenerated_hash": "sha256:0a09894f77966b6e845666758228c6438717bf2a66c79d1920af472928233b30"
       },
       "artifacts": {
-        "layout/adc-top/adc_block.gds": "sha256:ce0a4a8d9cc71a601097ca1d9adc9c1bd5f187c94176156ad71c2193e8fe3388"
+        "layout/adc-top/adc_block.gds": "sha256:0a09894f77966b6e845666758228c6438717bf2a66c79d1920af472928233b30"
       }
     },
     "2.digital": {
@@ -1301,8 +1349,8 @@
       "reason": null
     },
     "T1#3.analog": {
-      "status": "unmet",
-      "reason": "check_failed"
+      "status": "met",
+      "reason": null
     },
     "T1#3.digital": {
       "status": "met",
@@ -1386,14 +1434,14 @@
     }
   },
   "report": {
-    "record_id": "20261226-000140-41b901c3",
-    "json": "signoff/reports/20261226-000140-41b901c3/signoff.json",
-    "text": "signoff/reports/20261226-000140-41b901c3/signoff.txt",
-    "sha256": "sha256:374dbe32c87d6ea7aab0ceabce4bd05591385edcf40b807d52c218d55837d662",
-    "text_sha256": "sha256:244b926bbf3c001c90be9949466eee6506da6b6f6a7643f573e25135719cd5f3",
+    "record_id": "20261227-172201-9397e206",
+    "json": "signoff/reports/20261227-172201-9397e206/signoff.json",
+    "text": "signoff/reports/20261227-172201-9397e206/signoff.txt",
+    "sha256": "sha256:52e0fa574e3bd495ec194b36ed93653832819738dff4ff6589a7afe16a40d071",
+    "text_sha256": "sha256:9d3965af93bf62a7a47f9bd54bb48630af8ad69fe0783ef62f6836678580999c",
     "tier": null,
     "t1_item_count": 22,
-    "t1_met_count": 19,
+    "t1_met_count": 20,
     "t1_not_applicable_count": 1,
     "graded_by": "0.7.1.dev1744+g44cc42323184"
   }

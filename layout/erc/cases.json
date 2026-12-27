@@ -43,6 +43,30 @@
         "The run was re-taken anyway, because `this cannot have changed` is an",
         "argument and a re-run is evidence. The resistive consequences (IR",
         "droop, strap currents) are layout/power/'s to re-baseline, not ERC's.",
+        "WHAT ISSUE #838 CHANGED HERE: `layout_sha256`, `gate_count` (142 -> 141 on",
+        "the artifact and on `unconnected-net-control`) and two numbers inside",
+        "`erc_well_assertion_coverage`. Every verdict is unchanged -- `erc_status`",
+        "`clean`, zero findings, every control still reports exactly its seeded",
+        "count. The two gate entries `XCMP.pon` and `XCMP.pop` (the latch gates at",
+        "the two preamp outputs) are ONE entry now, `net: \"XCMP.pon,XCMP.pop,vdd\"`:",
+        "the comparator's two load resistors carry the SB.10 Poly2 halo issue #838",
+        "drew (220 nm of Poly2 beyond every SAB edge), and `klt erc`'s antenna walk",
+        "treats that unmarked band as a conductor around each body, so a gate that",
+        "reaches one terminal walks through the resistor to the other terminal's",
+        "net. `klt extract` severs the same band (klayout-tools#6395): the two",
+        "resistors still extract as separate two-terminal 150 kohm devices and",
+        "`klt lvs` matches with 0 mismatches -- no nets are shorted, this is the",
+        "ERC connectivity model only, filed as klayout-tools#11508. The count is",
+        "pinned at 141 as what the tool measures on this geometry, not as a claim",
+        "that the two gates are one. In `erc_well_assertion_coverage`,",
+        "`drawn_tap_area_um2` 12 078.438 -> 12 090.156 is the +11.7 um2 of `COMP`",
+        "the wider comparator adds (both guard rings' east bars and its own DR-0049",
+        "strip), and `extent_uncovered_fraction` 0.737258 -> 0.737567 is the block's",
+        "1.045 um width growth. `uncovered_tap_area_um2` stays 0.0 only because the",
+        "supply spec's `well_boxes` were RE-DERIVED for the same reason: the",
+        "disclosure first reported 196.15 um2 of drawn tap outside the asserted",
+        "boxes, which is exactly the staleness it exists to surface (#1327).",
+        "",
         "WHAT ISSUE #356 CHANGED HERE. The supply spec now declares `ties[]`,",
         "so its zero `erc.missing_tie` is a COMPUTED verdict rather than an",
         "uncomputed check -- `expect.spec_declares_ties` flipped to true and",
@@ -90,7 +114,7 @@
     ],
     "layout": "layout/adc-top/adc_block.gds",
     "layout_top": "ADC_BLOCK",
-    "layout_sha256": "ce0a4a8d9cc71a601097ca1d9adc9c1bd5f187c94176156ad71c2193e8fe3388",
+    "layout_sha256": "0a09894f77966b6e845666758228c6438717bf2a66c79d1920af472928233b30",
     "cases": [
         {
             "name": "adc_block.supply",
@@ -102,7 +126,7 @@
                 "exit_code": 4,
                 "status": "not_checked",
                 "erc_status": "clean",
-                "gate_count": 142,
+                "gate_count": 141,
                 "erc_finding_counts": {},
                 "device_body_area_um2": {
                     "comparator_poly_load_resistor": 300.0,
@@ -124,10 +148,10 @@
                     {
                         "id": "erc.missing_tie:[\"substrate_tie\"]",
                         "tap_layer": "22/0",
-                        "drawn_tap_area_um2": 12078.438,
+                        "drawn_tap_area_um2": 12090.156,
                         "uncovered_tap_area_um2": 0.0,
                         "uncovered_tap_fraction": 0.0,
-                        "extent_uncovered_fraction": 0.737258
+                        "extent_uncovered_fraction": 0.737567
                     }
                 ],
                 "erc_coverage_inapplicable_ids": []
@@ -143,7 +167,7 @@
                 "exit_code": 3,
                 "status": "violations",
                 "erc_status": "violations",
-                "gate_count": 142,
+                "gate_count": 141,
                 "erc_finding_counts": {
                     "erc.unconnected_net": 1
                 },
