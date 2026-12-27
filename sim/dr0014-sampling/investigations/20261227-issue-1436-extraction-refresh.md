@@ -215,6 +215,16 @@ Spec-bearing rows: largest |effect| over the grid in each pair, and the largest 
 
 Reading: the V_DD-network effect on the spec-bearing rows is small in both pairs, and unchanged at the corner the #615 note quoted (`samp_gain_err_lsb` -0.0302 -> -0.0304 LSB at `tt_-40c_3.63v`; its grid-largest effect -0.0309 -> -0.0306 LSB at `ff_-40c_2.97v`). It is not identical everywhere: for `tp_inj_signal_dep_lsb`, `bp_inj_mis_lsb` and `samp_inl_l2_lsb` the effect changed by at most 0.0003 LSB; for `samp_inl_l1_lsb`, `samp_inl_l3_lsb` and `samp_inl_worst_lsb` it changed by 0.0036 to 0.0038 LSB at `ff_-40c_3.63v` (old effect -0.0034 / +0.0035 LSB, new effect +0.0002 / -0.0002 LSB); for `samp_gain_err_lsb` by 0.019 LSB at the same corner (old -0.018, new +0.001 LSB). The per-level `tp_inj_p/n_l*` terms show a -0.013 LSB effect at `ff_-40c_3.63v` in the old pair that the new pair does not have (about -2e-5 LSB). None of this approaches a bound: the largest V_DD-network effect on a ratified row in either pair is `samp_inl_l1/l3_lsb` at 0.0070 LSB against 1 LSB (`tp_inj_signal_dep_lsb` 0.0003 LSB against 0.5 LSB; `bp_inj_mis_lsb` 0.0001 LSB against 2 LSB).
 
+## Recheck against the build base (hand-off for #886)
+
+Re-run before handing the records off, against a fresh `origin/main` (`git fetch origin main`; `origin/main` had moved from `77e01c96` to `b9c7c78f`, four documentation commits ahead, merge base `77e01c96`):
+
+- `git show origin/main:sim/dr0014-sampling/testbench-extracted/tb_dr0014_sampling_extracted.spice | sha256sum` -> `3fb220867a4acc50d4510d76a6d9dd4553763764381a66ea88a0d3a0f86477e6`: the base deck on `origin/main` is byte-identical to the deck arm 1 ran (its record's **Testbench netlist sha256**) and to the deck arm 2's variant `0ff7a61b...` was generated from.
+- The newest ADC_TOP extraction record on `origin/main` is still `layout/adc-top/parasitics/records/20261227-181227-015a77f8.md`, the extraction both records name.
+- No record of `sim/dr0014-sampling/records/` newer than `20261117-023531-9318a2c` exists on `origin/main`; these two are the newest.
+
+`sim/characterization-summary.md` still cites `20261020-233008-0bf0747` (the pre-refresh extracted record of the same deck bytes as the superseded `20261020-231428-0bf0747`) for the Gain error, systematic row: repointing it needs the signoff re-attest of the summary hash, which is #886's. Until then the two new records are classified by exact entries in `sim/tools/characterization_citation_exceptions.json` (`sim/tools/check_characterization_summary.py`), which state the new worst figures.
+
 ## Reproduce
 
 ```bash
