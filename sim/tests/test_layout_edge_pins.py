@@ -135,9 +135,9 @@ class PinManifest(unittest.TestCase):
         edges = {p["edge"] for p in self.manifest["pins"]}
         self.assertEqual(edges, {"west", "south", "interior"})
         # The outline did not move at #1382 (its area row); it moved 662.245 ->
-        # 663.29 at issue #838, whose comparator load-resistor halo widened the
-        # block's east side by 1.045 um.
-        self.assertEqual(self.manifest["outline_um"], [-9.46, -14.22, 663.29, 160.58])
+        # 662.54 at issue #838, whose comparator load-resistor SAB overhang widened the
+        # block's east side by 0.295 um.
+        self.assertEqual(self.manifest["outline_um"], [-9.46, -14.22, 662.54, 160.58])
 
     def test_pads_do_not_touch_each_other(self):
         pads = [p for p in self.manifest["pins"] if p["edge"] != "interior"]
@@ -198,11 +198,11 @@ class PinManifest(unittest.TestCase):
 
     def test_added_metal_is_inside_the_outline_so_the_area_row_does_not_move(self):
         # Every pad is flush with the boundary, so #1382 left the area tally
-        # where it found it; issue #838's halo moved it to the comparator's new
-        # width (117,414.034 -> 117,596.7 um^2, 671.705 -> 672.75 um).
+        # where it found it; issue #838's SAB overhang moved it to the comparator's new
+        # width (117,414.034 -> 117,465.6 um^2, 671.705 -> 672.0 um).
         areas = json.loads((ADC_TOP / "area.json").read_text(encoding="utf-8"))
-        self.assertEqual(areas["areas_um2"]["block_total"], 117596.7)
-        self.assertEqual(areas["dimensions_um"]["block"], [672.75, 174.8])
+        self.assertEqual(areas["areas_um2"]["block_total"], 117465.6)
+        self.assertEqual(areas["dimensions_um"]["block"], [672.0, 174.8])
         self.assertEqual(self.manifest["cell"], "ADC_BLOCK")
         added = self.manifest["added_metal_um2"]
         self.assertGreater(added["Metal1"], 0.0)
