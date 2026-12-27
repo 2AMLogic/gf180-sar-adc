@@ -7,7 +7,7 @@ signoff --manifest`, with the grader's own output committed under
 [`reports/`](reports/) and re-derived by CI on every pull request.
 
 Current verdict — record <!-- signoff:current-record -->
-[`20261227-184923-0e323d01`](records/20261227-184923-0e323d01.md):
+[`20261227-234103-9d357784`](records/20261227-234103-9d357784.md):
 
 ```
 block: gf180-sar-adc  kind: mixed-signal
@@ -342,7 +342,7 @@ footnotes above). Each row's
 reasoning — and every coverage disclosure the checklist requires the
 *claimant* to make, which a `met` verdict does not discharge — is not
 in <!-- signoff:current-record -->
-[`records/20261227-184923-0e323d01.md`](records/20261227-184923-0e323d01.md)
+[`records/20261227-234103-9d357784.md`](records/20261227-234103-9d357784.md)
 alone. Each record's own title says what it re-pinned or re-pointed and
 whether it moved a row, and its `**Supersedes:**` line links its predecessor,
 so the chain behind the citation above is read by walking it backwards from
@@ -427,6 +427,10 @@ stays true whichever record the citation above names:
 - [`20261227-184923-0e323d01`](records/20261227-184923-0e323d01.md) — items 3/4/11 (analog) re-pointed at the
   issue #838 DRC, LVS and ERC records on the SAB-overhang stream.
   **3.analog moves `unmet` -> `met`: 20/22.**
+- [`20261227-234103-9d357784`](records/20261227-234103-9d357784.md) — item 8
+  re-pinned over issue #1433's extracted INL/DNL re-takes on the current
+  extraction (both arms 27/27, clean tree); verdict unchanged at 20/22, no
+  row moved.
 
 ## What is here
 
