@@ -121,8 +121,8 @@
         "parasitics": {
           "r_count": 3634,
           "c_count": 172,
-          "total_resistance_ohm": 145153.5803,
-          "total_capacitance_ff": 6938.024465
+          "total_resistance_ohm": 145110.9572,
+          "total_capacitance_ff": 6936.505307
         }
       }
     },

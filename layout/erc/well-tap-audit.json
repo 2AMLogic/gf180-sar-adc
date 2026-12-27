@@ -100,41 +100,41 @@
     "comp_not_interacting_nwell": 170,
     "well_tap_candidates": 25,
     "substrate_tie_candidates": 7,
-    "substrate_tie_comp_area_um2": 3318.304,
+    "substrate_tie_comp_area_um2": 3306.586,
     "metal1_label_texts_total": 75,
     "substrate_tie_rings": [
       {
         "name": "analog_core",
-        "comp_area_um2": 2169.384,
+        "comp_area_um2": 2160.592,
         "bbox_dbu": [
           -9300,
           -14060,
-          593800,
+          590660,
           160420
         ],
-        "contact_polygons": 3225,
+        "contact_polygons": 3213,
         "contact_min_dim_um": 0.22,
         "contact_max_dim_um": 0.22,
         "metal1_bars": 1,
         "metal1_bar_pairs_touching": 0,
-        "metal1_area_um2": 1880.106,
+        "metal1_area_um2": 1874.247,
         "metal1_label_texts": 2
       },
       {
         "name": "digital_reserved",
-        "comp_area_um2": 682.724,
+        "comp_area_um2": 679.798,
         "bbox_dbu": [
           459300,
           117620,
-          663130,
+          662085,
           160420
         ],
-        "contact_polygons": 1014,
+        "contact_polygons": 1010,
         "contact_min_dim_um": 0.22,
         "contact_max_dim_um": 0.22,
         "metal1_bars": 1,
         "metal1_bar_pairs_touching": 0,
-        "metal1_area_um2": 1880.106,
+        "metal1_area_um2": 1874.247,
         "metal1_label_texts": 2
       }
     ]
