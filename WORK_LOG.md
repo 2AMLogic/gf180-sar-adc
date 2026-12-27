@@ -9,6 +9,12 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 
 ## Entries
 
+### 2026-12-27
+
+- **PR #1431**: docs(adc-offset-mc): decision stage pass 8 -- 105 raw draws on ranks 13-24; pass-7 maps refused by klt 0.10 (#8390)
+- **PR #1430**: fix(layout): clear SB.10 on the comparator load resistors with the 220 nm Poly2 halo
+- **Issue #838** (closed): layout: clear SB.10 on the comparator load resistors with the fixed extraction deck
+
 ### 2026-12-26
 
 - **PR #1424**: refactor(harness): share per-supply request staging between blocking and deferred PVT submits
@@ -744,4 +750,3 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 - **PR #648**: feat(signoff): cite multi-corner STA and cocotb suite as 5.digital
 - **Issue #646** (closed): Consolidate duplicated liberty_path/working_tree_dirty helpers into flow_env.py
 - **Issue #642** (closed): T1 item 5 (corner verification, digital): one multi-corner klt sta citation and a klt functional-verification envelope for sar_ctrl
-
