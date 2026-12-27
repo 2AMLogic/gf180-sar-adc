@@ -850,7 +850,7 @@
         "role": "testbench",
         "path": "sim/device-switch-ron/testbench/tb_switch_ron_extracted.spice",
         "passed": true,
-        "content_hash": "sha256:c177c25f640d0664fee7f947555523cffe9b20e2fbba420e36f76fec2be90e43"
+        "content_hash": "sha256:ffd9b9bdde6f12522e14946cd6257e5647e1218b732f670de846b035aa91861c"
       },
       {
         "check": "present",

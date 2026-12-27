@@ -118,7 +118,7 @@ and resistor-column gap (550 nm) are unchanged.
   unchanged. The extracted-campaign records under `sim/` predate it;
   re-running them is #867's.
 - Signoff
-  [`signoff/records/NEWSIG.md`](../../signoff/records/NEWSIG.md):
+  [`signoff/records/20261227-184923-0e323d01.md`](../../signoff/records/20261227-184923-0e323d01.md):
   **T1 20/22**, 1 not applicable — 3.analog `unmet` → `met`.
 
 **Previous records (issue #1382, the edge pins, 2026-12-24 — `adc_top.gds`

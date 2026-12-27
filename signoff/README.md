@@ -7,7 +7,7 @@ signoff --manifest`, with the grader's own output committed under
 [`reports/`](reports/) and re-derived by CI on every pull request.
 
 Current verdict — record <!-- signoff:current-record -->
-[`NEWSIG`](records/NEWSIG.md):
+[`20261227-184923-0e323d01`](records/20261227-184923-0e323d01.md):
 
 ```
 block: gf180-sar-adc  kind: mixed-signal
@@ -342,7 +342,7 @@ footnotes above). Each row's
 reasoning — and every coverage disclosure the checklist requires the
 *claimant* to make, which a `met` verdict does not discharge — is not
 in <!-- signoff:current-record -->
-[`records/NEWSIG.md`](records/NEWSIG.md)
+[`records/20261227-184923-0e323d01.md`](records/20261227-184923-0e323d01.md)
 alone. Each record's own title says what it re-pinned or re-pointed and
 whether it moved a row, and its `**Supersedes:**` line links its predecessor,
 so the chain behind the citation above is read by walking it backwards from
@@ -424,7 +424,7 @@ stays true whichever record the citation above names:
 - [`20261226-000140-41b901c3`](records/20261226-000140-41b901c3.md) — item 10
   re-attested after merging `main` into issue #1360's shared-setup-actions
   change; verdict unchanged at 19/22, no row moved.
-- [`NEWSIG`](records/NEWSIG.md) — items 3/4/11 (analog) re-pointed at the
+- [`20261227-184923-0e323d01`](records/20261227-184923-0e323d01.md) — items 3/4/11 (analog) re-pointed at the
   issue #838 DRC, LVS and ERC records on the SAB-overhang stream.
   **3.analog moves `unmet` -> `met`: 20/22.**
 
