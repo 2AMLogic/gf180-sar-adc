@@ -44,7 +44,6 @@ or whose verdict says its stretch target is still missed):
 | SFDR @ Nyquist | FAIL | 57.96 dB extracted (`ss_-40c_2.97v`) against `>= 62 dB`; short at 13 of 27 corners (hot-only subset worst was 60.41 dB, `ff_125c_2.97v`; schematic: 56.41 dB) | Same 27-point grid (see ENOB row); candidate fix not adopted ([DR-0025](spec/decision-records/DR-0025-acquisition-leg-widening-not-adopted.md)) |
 | Area | FAIL | 0.117466 mm^2 against the ratified `< 0.1 mm^2` (`layout/adc-top/area.json`); a `< 0.16 mm^2` revision is proposed, not ratified ([DR-0024](spec/decision-records/DR-0024-adc-top-area-budget-reconciliation.md)); area-limit analysis: [`layout/adc-top/economy/records/20261030-210500-be1c350.md`](layout/adc-top/economy/records/20261030-210500-be1c350.md) | Single as-built layout figure, not a corner sweep |
 | Offset error | Unmeasured | No comparator-inclusive (`ADC_BLOCK`) 3-sigma statistical population; comparator-only and deterministic extracted-core results clear the bound | Comparator-only `klt yield` at N = 150 is a sample-size artifact, not a 3-sigma claim |
-| INL / DNL | PASS, stretch missed | Extracted worst \|INL\| 0.5175 LSB / \|DNL\| 0.6812 LSB: inside `< 1 LSB`, outside the `< 0.5 LSB` stretch | 27-point extracted grid; schematic 63/63 PASS |
 <!-- status:spec-rows-end -->
 
 Relocated history: the long DR-0019-era narrative that used to open this
