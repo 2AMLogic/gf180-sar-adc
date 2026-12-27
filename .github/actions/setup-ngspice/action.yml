@@ -8,7 +8,9 @@ description: >-
 # jobs, so whichever job misses first saves the other one the rebuild.
 #
 # The caller reads the pin from sim/toolchain.json and passes it in; it is never
-# restated here.
+# restated here. The tarball's SHA-256 is NOT such a pin: it belongs to the CI
+# source build, not to the engine a local run reports, so it lives in SHA256SUMS
+# here and verify-release.sh checks it before anything is unpacked (#1363).
 
 inputs:
   version:
@@ -23,15 +25,32 @@ outputs:
 runs:
   using: composite
   steps:
+    - name: Resolve the release tarball's SHA-256
+      id: digest
+      shell: bash
+      # Before the cache restore, so a version with no recorded digest fails
+      # here, naming the version, rather than after a download on a cache miss.
+      run: |
+        set -euo pipefail
+        version='${{ inputs.version }}'
+        sha256="$("${GITHUB_ACTION_PATH}/verify-release.sh" "${version}")"
+        {
+          echo "sha256=${sha256}"
+          echo "short=${sha256:0:12}"
+        } >> "$GITHUB_OUTPUT"
+        echo "ngspice-${version}.tar.gz SHA-256: ${sha256}"
+
     - name: Restore ngspice build
       id: cache
       uses: actions/cache@v4
       with:
         path: ~/.local/ngspice
-        # -v1 is this action's build recipe. Bump it when the configure
-        # flags below change, so a cached binary built the old way is not
-        # reused under the same ngspice version.
-        key: ngspice-${{ inputs.version }}-${{ runner.os }}-${{ runner.arch }}-v1
+        # Keyed on the recorded tarball digest as well as the version, so a
+        # corrected digest never reuses a build made from the old tarball.
+        # -v2 is this action's build recipe. v1 predates the digest check and
+        # its entries were built from an unverified download; bump the suffix
+        # again when the configure flags below change.
+        key: ngspice-${{ inputs.version }}-${{ runner.os }}-${{ runner.arch }}-${{ steps.digest.outputs.short }}-v2
 
     - name: Build ngspice from source
       if: steps.cache.outputs.cache-hit != 'true'
@@ -45,6 +64,11 @@ runs:
       # comes out, upstream removes the top-level <version>/ folder, and the
       # download then fails with a 404 on the next cache miss. old-releases/
       # also carries the current release, so it works before and after that.
+      #
+      # The bytes that URL serves are verified against the recorded SHA-256
+      # before they are unpacked (verify-release.sh). A path upstream can
+      # rearrange is exactly one a digest should cover, and the binary built
+      # here produces every nightly simulation result.
       #
       # Build options deliberately differ from the macOS/Homebrew reference
       # build in docs/environment-setup.md §1 only where a headless runner
@@ -60,6 +84,7 @@ runs:
         curl -fsSL --retry 3 --retry-delay 5 \
           "https://sourceforge.net/projects/ngspice/files/ng-spice-rework/old-releases/${version}/ngspice-${version}.tar.gz/download" \
           -o "${workdir}/ngspice.tar.gz"
+        "${GITHUB_ACTION_PATH}/verify-release.sh" "${version}" "${workdir}/ngspice.tar.gz"
         tar -xzf "${workdir}/ngspice.tar.gz" -C "${workdir}"
         cd "${workdir}/ngspice-${version}"
         ./configure \
