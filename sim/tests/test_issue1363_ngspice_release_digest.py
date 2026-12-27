@@ -94,6 +94,24 @@ class VerifyReleaseTests(unittest.TestCase):
         self.assertNotEqual(code, 0, out)
         self.assertIn("ngspice 47", out)
 
+    def test_errors_go_to_stderr_so_a_capture_cannot_swallow_them(self):
+        # The action resolves the digest with sha256="$(verify-release.sh ...)"
+        # under `set -e`, so an error printed on stdout never reaches the log.
+        self._record("0" * 64)
+        for args, message in (
+            (("47",), "no SHA-256 is recorded for the ngspice 47"),
+            (("46", str(self.tarball)), "SHA-256 mismatch"),
+        ):
+            with self.subTest(args=args):
+                proc = subprocess.run(
+                    ["bash", str(self.root / SCRIPT.name), *args],
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertNotEqual(proc.returncode, 0)
+                self.assertIn("::error::" + message, proc.stderr)
+                self.assertEqual(proc.stdout, "")
+
     def test_digest_lookup_is_an_exact_filename_match(self):
         # A version string is never treated as a pattern: "4." must not
         # stand in for "46".
@@ -128,7 +146,8 @@ class ActionWiringTests(unittest.TestCase):
         self.assertIn("steps.digest.outputs.short", cache)
 
     def test_cache_key_is_not_the_legacy_unverified_one(self):
-        key = re.search(r"key:\s*(.+)", self.yml).group(1).strip()
+        cache = self._step("Restore ngspice build")
+        key = re.search(r"key:\s*(.+)", cache).group(1).strip()
         self.assertNotEqual(key, "ngspice-${{ inputs.version }}-${{ runner.os }}-${{ runner.arch }}-v1")
         self.assertTrue(key.endswith("-v2"), key)
 
