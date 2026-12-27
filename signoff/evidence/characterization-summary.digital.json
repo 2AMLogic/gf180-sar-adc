@@ -326,7 +326,7 @@
     "input": {
       "role": "record",
       "path": "sim/characterization-summary.md",
-      "content_hash": "sha256:1c6d562fe8e6eb43c41eabc865be955abc809ff2871d5dae77cd93f356cf0617"
+      "content_hash": "sha256:84b8e248961b0a1c90b591b635b63f7db57ba79b8b899972e65082c2635364a4"
     }
   },
   "partial_updates": [
@@ -358,6 +358,16 @@
       "scope": "NOT a re-read; reread_commit/reread_date are NOT bumped. provenance.input.content_hash was re-pinned to the new bytes.",
       "changed": "The CMRR (differential) row's governing schematic citation moves from comparator-offset-mc 20260816-050001-d002e66 (open_pdks c6d73a3, taken on a macOS host) to its open_pdks f6eeac7 batch-fleet re-qualification 20261223-110957-a72fd97 (clean tree, `PDK installer:` recorded, `Supersedes: 20260816-050001-d002e66`, 45/45 points PASS). Recalculated from the new record's common-mode step deltas over +/-50 mV: systematic 99.6 dB (was 118.2 dB) and 3-sigma mismatch 75.0 dB (was 85.6 dB). Both still clear the 60 dB target, by 15.0 dB or more, and the 65 dB stretch, so the row's verdict is unchanged. The superseded record stays in the column as historical. The derived `klt yield` citation 20260816-050504-66a0e2e is retained as it was; it is built from the superseded record's samples. The new record reproduces the Linux-host record 20260806-233042-56be937 at all 45 corners, so the move is a seeded-population difference between host platforms, not a PDK or design change. The companion goodness-of-fit re-qualification 20261223-105717-e393bd5 (3/3 PASS) is written up in sim/requalification-593-device-comparator.md; its Anderson-Darling statistic crosses the 5 % critical value and is tracked in issue #1369. Only that analog row changed; no digital-partition row, verdict or target was touched.",
       "verdicts_moved": "none, on either partition.",
+      "gap_declared_not_closed": "Unchanged from the previous entry."
+    },
+    {
+      "issue": 1433,
+      "commit": "feature/issue-1433",
+      "date": "2026-12-27",
+      "by": "Loom Builder agent, #1433 re-take of the extracted INL/DNL campaign on the current extraction",
+      "scope": "NOT a re-read; reread_commit/reread_date are NOT bumped. provenance.input.content_hash was re-pinned to the new bytes.",
+      "changed": "The INL / DNL and V_CM rows' governing extracted citations move from the DR-0050 fold-adoption pair (adc-inl-dnl ideal-V_cm 20261123-071742-3703e3a; V_cm-network 20261123-081333-78a2985, dirty tree) to their issue #1433 re-takes on the current extraction (parasitics record 20261227-181227-015a77f8, from which the deck was regenerated with nothing re-simulated): ideal-V_cm 20261227-230925-d87a7b2 (worst |INL| 0.256979 / |DNL| 0.206147 LSB, inl_t255_lsb / dnl_t128_t129_lsb, ss_125c_2.97v; were 0.266831 / 0.216176, -3.69 % / -4.64 % at the same corner and transitions) and V_cm-network 20261227-230945-d87a7b2 (worst |INL| 0.408085 LSB at inl_t384_lsb, ss_27c_2.97v; worst |DNL| 0.403170 LSB at dnl_t1_t2_lsb, ss_-40c_2.97v; were 0.668629 / 0.670839, -39.0 % / -39.9 %). Both arms 27/27 PASS on the batch fleet (client klt 0.10.14 vs runner 0.10.0, match) from a clean tree at d87a7b2e. The network arm's worst-case remaining margin under DR-0026's budget widens 0.3292 -> 0.5919 LSB, its largest single paired move shrinks 0.6245 -> 0.3553 LSB (dnl_t1_t2_lsb, ss_27c_3.63v, 1.69x the move retained), and its corners outside the < 0.5 LSB stretch target go 18 of 27 -> 0 of 27. The stretch target (non-ratified) therefore changes pass/fail for the network arm in the improving direction; the ratified < 1 LSB verdict was PASS before and after in both rows, so no verdict token moved. The superseded governing citations stay in their columns as historical, and the retirement of the now-unused #940 citation exception plus one new one (the #1433 V_cm-network arm against the INL row) is part of the same edit. Two verdict-cell prose clauses were corrected, not the verdict tokens: the INL / DNL cell's 'stretch target still missed post-layout' (stale since #940) now reads as met on the governing extraction, and the V_CM cell carries the re-take's margin and paired-move figures with the #392-vintage figures kept as history. Two superseded intermediate ideal-arm attempts (20261227-221453-77e01c9, 18/27, stalled fleet job; 20261227-223212-77e01c9, 27/27, dirty tree) are retained append-only on the Supersedes chain and are not cited.",
+      "verdicts_moved": "none, on either partition: the ratified verdict tokens in both rows are unchanged (PASS). The non-ratified < 0.5 LSB stretch target of the V_CM network arm changes missed -> met, stated in the row.",
       "gap_declared_not_closed": "Unchanged from the previous entry."
     }
   ]
