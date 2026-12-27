@@ -128,10 +128,7 @@ PINS = ["vinp", "vinn", "clk", "ibias", "dout", "doutb", "vdd", "vss"]
 #: Four, not two and not six. The choice is measured, and it is a real
 #: trade -- both candidates were built and run through `klt economy`
 #: (numbers below are `adc_block`'s own `bbox_area_um2` / `COMPARATOR`'s own
-#: local utilization, measured at the pre-halo leg gap -- the drawn Poly2
-#: clearance between legs, 600 nm, which is `place._RES_LEG_CLEARANCE`; since
-#: issue #838's halo the SAB gap that clears it is `place._RES_FOLD_SPACE`
-#: = 1040):
+#: local utilization, at `place._RES_FOLD_SPACE = 600`):
 #:
 #:   legs   block bbox    COMPARATOR bbox    COMPARATOR utilization
 #:   (pre)  180,446 um^2  19,272 um^2        0.0855
@@ -171,9 +168,6 @@ PINS = ["vinp", "vinn", "clk", "ibias", "dout", "doutb", "vdd", "vss"]
 #:     already floored by the transistor row at `legs=4`, so its extra width
 #:     buys nothing. (It also does not divide `r_length` evenly at this leg
 #:     gap -- `draw_poly_resistor` raises rather than drift off 150 kohm.)
-#:     (Still true at issue #838's 1040 nm SAB gap: `(150000 - 5 * 1040) / 6`
-#:     leaves a remainder, and the body at 1040 stands 37.42 um, still under
-#:     the 40 um the input devices occupy, so the legs=4 reason holds.)
 #:
 #: Must be EVEN (`draw_poly_resistor` raises otherwise): an odd fold leaves
 #: the far terminal at the top of the body, which is exactly the Metal1 hop

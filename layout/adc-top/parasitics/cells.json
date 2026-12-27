@@ -106,7 +106,7 @@
     },
     "adc_block": {
       "gds": "../adc_block.gds",
-      "gds_sha256": "0a09894f77966b6e845666758228c6438717bf2a66c79d1920af472928233b30",
+      "gds_sha256": "4dbbb57452f5e0acb1045527e75fd5d4da63457366596ce748d71f725a46ba2d",
       "top": "ADC_BLOCK",
       "expect": {
         "device_count": 1421,

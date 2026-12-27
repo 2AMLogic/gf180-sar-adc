@@ -89,7 +89,6 @@ from klt_env import (  # noqa: E402
 )
 from lib import geometry as geo  # noqa: E402
 from lib import netlist as nl  # noqa: E402
-from lib import place  # noqa: E402
 
 TOP = "ADC_BLOCK"
 GDS_NAME = "adc_block.gds"
@@ -469,15 +468,7 @@ def label_islands(
     `Contact`; and the MiM stack, whose top plate `FuseTop` is brought up to
     `Metal5` by `Via4`. Devices are not wires, so the two salicide-blocked
     poly resistors, the MOS channels (`Comp` under `Poly2`) and the MiM
-    dielectric itself (`Metal4` to `FuseTop`) carry no connectivity. Since
-    issue #838 the resistors' Poly2 extends `place._RES_HALO` past their SAB
-    (DRM SB.10), so the wire subtracts the body sized OUT by that halo as
-    well: the unmarked band left by `poly2 - sab` alone joins both of a
-    resistor's terminals (and, through the `vdd` rail, `XCMP.pop`,
-    `XCMP.pon` and `vdd` into one island -- the same connectivity the ERC
-    and power solvers walk, klayout-tools#11508). What remains is each
-    terminal lead, which is what the extraction deck keeps of the band
-    (klayout-tools#6395). A `Via4`
+    dielectric itself (`Metal4` to `FuseTop`) carry no connectivity. A `Via4`
     lands on `FuseTop` wherever one is under it, and on `Metal4` only where
     none is; the `Metal4` under such a via is cut back by `VIA_CUT_MARGIN_NM`
     so that the via's edge does not join the bottom plate.
@@ -495,7 +486,7 @@ def label_islands(
     via4, fusetop, metal4 = drawn(geo.L_VIA4), drawn(geo.L_FUSETOP), drawn(geo.L_METAL4)
     on_fusetop = via4.interacting(fusetop)
     derived = [
-        ("Poly2_wire", poly2 - sab.sized(place._RES_HALO)),
+        ("Poly2_wire", poly2 - sab),
         ("Comp_wire", comp - poly2),
         ("Metal4_wire", metal4 - on_fusetop.sized(VIA_CUT_MARGIN_NM)),
         ("Via4_fusetop", on_fusetop),

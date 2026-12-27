@@ -841,26 +841,15 @@ class ResistorColumn:
 #: Column geometry for `draw_poly_resistor`.
 _RES_HEAD = 700
 _RES_PAD = 400
-#: Poly2 extension drawn beyond every edge of the marked body (DRM SB.10,
-#: the deck's `poly2.enclosing.sab.1`: 220 nm minimum Poly2 extension
-#: beyond related SAB). The marked body is the resistance-carrying
-#: serpentine; Poly2 is that body sized out by this much on every side,
-#: plus the two terminal leads. Operator-ruled for issue #838 (a uniform
-#: 220 nm halo, no SAB inset and no re-baselined resistance), drawn once
-#: `klayout-tools` 0.10.0 shipped the extraction side of it
-#: (klayout-tools#6395: the deck severs the halo band from the device's
-#: terminals, keeping only the leads that cross it). At 0.6.0-0.9.2 the
-#: band merged both leads into one contact region and the device
-#: vanished -- measured in `../drc/records/20261116-062800-f2180c30.md`
-#: (on the issue #851 head) and re-measured here.
-_RES_HALO = 220
+#: SAB extension beyond the resistor body on every side (DRM SB.10, the deck's
+#: `poly2.enclosing.sab.1`: 220 nm). SAB is the wider shape and Poly2 the
+#: narrower one: the PDK poly-resistor construction. A Poly2 margin outside
+#: SAB instead would be salicided and would short the two terminals around
+#: the body (issue #838).
+_RES_SAB_OVERHANG = 220
 
-#: Drawn Poly2-to-Poly2 clearance between two adjacent legs of a FOLDED
-#: body -- the quantity the fold rationale has always been about, kept as
-#: a name of its own because the SAB gap below is no longer that
-#: clearance: since issue #838's halo, each leg's Poly2 stands `_RES_HALO`
-#: closer to its neighbour than its SAB does. Sized from the rule it
-#: exists for plus stated headroom, the same discipline
+#: Gap between two adjacent legs of a FOLDED body (issue #215). Sized from
+#: the rule it exists for plus stated headroom, the same discipline
 #: `geometry.COLUMN_GAP` and `NWELL_KEEPOUT` follow -- but with MORE
 #: headroom than either, on purpose: `poly2.space.1` (240 nm) is the only
 #: spacing the pinned deck checks between two legs of the same body, and it
@@ -871,43 +860,39 @@ _RES_HALO = 220
 #: the same argument `NWELL_KEEPOUT` makes for the unmodelled
 #: Nwell-to-unrelated-COMP spacing. Dialling this to 400 nm (the
 #: `COLUMN_GAP`-style "threshold + ~120 nm" choice) would buy ~300 um^2 of
-#: block area and spend the margin on an unchecked clearance; measured and
-#: rejected, see `gen_comparator.RESISTOR_LEGS`. Issue #838's halo left
-#: this value alone on purpose: the SB.10 minimum would have let it fall
-#: to 240 nm (fold gap 680) and the house value would be 360 (fold gap
-#: 800), and either is the reduction that record rejected -- so the
-#: clearance the layout already drew is what it still draws, at +2.64 um
-#: of block width for the pair of columns.
-_RES_LEG_CLEARANCE = 600
+ #: block area and spend the margin on an unchecked clearance; measured and
+ #: rejected, see `gen_comparator.RESISTOR_LEGS`. (The 0.8.0 deck's SB.2
+ #: `sab.space.1` does NOT bind the fold gap -- the notch between two legs is
+ #: internal to ONE solid SAB plate since issue #838, so no SAB space
+#: exists there.)
+_RES_FOLD_SPACE = 600
 
-#: Gap between two adjacent legs of a FOLDED body, SAB edge to SAB edge:
-#: the leg clearance above plus the halo each side loses to it.
-#: (`sab.space.1` does NOT bind here -- the notch between two legs is
-#: internal to ONE merged SAB region, and a space rule measures between
-#: distinct shapes.) `draw_poly_resistor` solves the leg length so the
-#: merged area is exactly `r_width * r_length`, so this value must also
-#: leave `(r_length - (legs - 1) * _RES_FOLD_SPACE) % legs == 0`: 1040
-#: keeps the four-leg fold integral (leg 36720 nm) where 1020 would not.
-_RES_FOLD_SPACE = _RES_LEG_CLEARANCE + 2 * _RES_HALO
-
-#: Gap between the two resistor columns, SAB edge to SAB edge (NOT
-#: `geometry.COLUMN_GAP`, which is shared repo-wide with asserts at
-#: `geometry.py`'s import and moves every other column in the layout if
-#: raised -- issue #838 keeps this resistor-local). Sized from the rules
-#: that bind it, each with the house ~120 nm of headroom
-#: (`geometry.COLUMN_GAP`'s own discipline):
-#:
-#:   * `sab.space.1` (DRM SB.2, 420 nm minimum SAB spacing) measures the
-#:     SAB gap itself -- it fired on the 400 nm this constant carried
-#:     before issue #890, which raised it to 550.
-#:   * `poly2.space.1` (240 nm) measures the Poly2 gap, which the halo
-#:     narrows to `_RES_COLUMN_GAP - 2 * _RES_HALO`. At 550 that was
-#:     110 nm, a NEW `poly2.space.1` violation the halo would have
-#:     introduced; the minimum is 680 and 800 is 240 + 120 + 440.
-#: Both `resistor_column_width` and `ResistorColumn.width` consume this,
-#: so the drawn clearance and the placement reservation stay one expression
+#: Gap between the two resistor columns (NOT `geometry.COLUMN_GAP`, which
+#: is shared repo-wide with asserts at `geometry.py`'s import and moves
+#: every other column in the layout if raised -- issue #838 keeps this
+#: resistor-local). Sized from the rule that binds it: each column reserves
+#: its own `_RES_SAB_OVERHANG` on both sides, so the SAB-to-SAB gap IS this
+#: gap, and the 0.8.0 deck's `sab.space.1` (DRM SB.2, 420 nm minimum SAB
+#: spacing) fired on the previous 400 nm value -- the one `sab.space.1`
+#: marker on `adc_block`, re-measured on the committed stream while
+#: rebuilding #838 for issue #890 (comparator and adc_block each carry
+#: exactly one; every other 0.8.0 count on both cells is main's
+#: pre-existing state). The house sizing would say 420 + ~120 = 540, and
+#: issue #838 chose 550 instead because a +140 nm delta landed
+#: `gen_adc_top`'s strap- and guard-ring-derived coordinates off the 5 nm
+#: manufacturing grid -- measured then: 3708 `*.ongrid.1` markers on
+#: `adc_block` at gaps 600 and 800, zero at 550/700/1000. Issue #890's
+#: rebuild re-ran that sweep on the post-#839, post-DR-0049 geometry:
+#: 540, 550 and 600 now ALL measure grid-clean (zero `*.ongrid.1` on
+#: `adc_block`) and SB.2-clean, so the grid no longer discriminates -- 550
+#: is retained as this issue's pinned value, keeping 130 nm of drawn
+#: headroom over SB.2's 420 nm minimum (540 keeps 120), and the 540
+#: house-value option is recorded operator-reviewable in the issue #890
+#: DRC record. Both
+#: `resistor_column_width` and `ResistorColumn.width` consume this, so the
+#: drawn clearance and the placement reservation stay one expression
 #: (issue #118 found the cost of letting them drift).
-_RES_COLUMN_GAP = 800
+_RES_COLUMN_GAP = 550
 
 
 def resistor_column_width(r_width: int, legs: int = 2) -> int:
@@ -924,6 +909,7 @@ def resistor_column_width(r_width: int, legs: int = 2) -> int:
     return (
         (legs - 1) * (r_width + _RES_FOLD_SPACE)
         + max(r_width, _RES_PAD)
+        + 2 * _RES_SAB_OVERHANG
         + _RES_COLUMN_GAP
     )
 
@@ -984,29 +970,14 @@ def draw_poly_resistor(
     The body is also covered by `SAB` (49/0) + `RES_MK` (110/5) + `Resistor`
     (62/0), which is what makes `klt extract`'s gf180mcu deck recognise it as
     a real `ppolyf_u_1k` device (1000 ohm/sq, klayout-tools#222/#299) instead
-    of an ordinary Poly2 *conductor* -- issue #118. Since issue #838 the
-    three marker layers and Poly2 are NOT the same shape: the markers cover
-    exactly the resistance-carrying serpentine (`marked`), and Poly2 is
-    that serpentine extended `_RES_HALO` = 220 nm beyond every one of its
-    edges (plus the two terminal leads). That extension is what the deck's
-    `SB` section demands (klayout-tools 0.8.0 onward; the pinned 0.10.0
-    carries it) and what issue #838's operator ruling selected:
-    `poly2.enclosing.sab.1` (DRM SB.10, 220 nm minimum Poly2 extension
-    beyond related SAB) fired 28 times on `comparator` and on `adc_block`
-    for as long as the markers were drawn body-sized, and is now asserted
-    clean below. `sab.space.1` (DRM SB.2, 420 nm minimum SAB spacing) is
-    satisfied by the resistor-local `_RES_COLUMN_GAP` between the two load
-    resistors' SAB markers, and the fold notch is internal to one merged
-    SAB region so SB.2 never looks at it. The halo does cost clearance
-    elsewhere: it narrows every Poly2-to-Poly2 gap around the body by
-    `2 * _RES_HALO`, so `_RES_FOLD_SPACE` and `_RES_COLUMN_GAP` are both
-    derived from the Poly2 clearance they leave rather than from the SAB
-    gap (see each constant). What the halo needed from the extractor --
-    a 220 nm unmarked band around the body, which at 0.6.0-0.9.2 merged
-    both leads into one contact region and dropped the device -- is
-    klayout-tools#6395 (0.10.0): the deck severs that band from the
-    terminals and keeps the leads through it. Measured on this geometry:
-    two terminal components per body, `150000 ohm L=150U W=1U`, LVS match
+    of an ordinary Poly2 *conductor* -- issue #118. `RES_MK`/`Resistor` cover
+    exactly the serpentine; `SAB` is that outline grown by
+    `_RES_SAB_OVERHANG` and filled between the legs, ending on the Poly2 only
+    where the two terminal leads leave it. So Poly2 outside SAB (salicided)
+    is the two leads and nothing else, which is asserted below. This clears
+    `poly2.enclosing.sab.1` (DRM SB.10) on klayout-tools 0.10.0, and
+    `sab.space.1` (DRM SB.2) is met by the solid SAB plate plus
+    `_RES_COLUMN_GAP`, which is measured SAB edge to SAB edge
     (`../drc/records/` and `../lvs/records/` for issue #838).
 
     **What is still NOT modelled.** The schematic's `ppolyf_u_2k` (2000
@@ -1044,17 +1015,14 @@ def draw_poly_resistor(
     # therefore drawn at (at least) `r_width` -- `term_w` below -- so the
     # port the extractor measures is the same width as the body, and `R`
     # comes out at the drawn `r_length / r_width * sheet_rho` the caller
-    # asked for. (Since issue #838's halo the lead reaches the body through
-    # `_RES_HALO` of unmarked Poly2, and it is the LEAD's width that
-    # decides what the deck keeps of that band at the body edge; the
-    # resulting `W=1U` is checked where it is measured, by
+    # asked for. (Checked end to end by
     # `layout/lvs/run_lvs.py`'s byte-for-byte netlist check.)
     term_w = max(r_width, _RES_PAD)
 
     riser_y = row_y0 - geo.GATE_HEAD_H - geo.DROP_H
     # Both terminal leads are `term_w` wide, centred on `a_x`/`b_x` -- `a_x`
-    # is offset from `x0` by exactly `term_w // 2` so the LEFT edge of the
-    # first leg's lead lands flush on `x0` (the same invariant the
+    # is offset from `x0` by `_RES_SAB_OVERHANG + term_w // 2` so the LEFT
+    # edge of the SAB plate lands flush on `x0` (the same invariant the
     # fixed-`_RES_PAD` version kept, generalised to a caller-chosen
     # `r_width`; `ResistorColumn.width` below keeps the matching invariant on
     # the right edge, so neighbouring columns packed by `x += column.width`
@@ -1062,7 +1030,7 @@ def draw_poly_resistor(
     # -- issue #118 found this the hard way: a `term_w` widened from the old
     # `_RES_PAD` without a matching `width` update crowded two adjacent
     # columns into a real `poly2.space.1` / `metal1.space.1` violation).
-    a_x = x0 + term_w // 2
+    a_x = x0 + _RES_SAB_OVERHANG + term_w // 2
     body_x0 = a_x - r_width // 2
     pitch = r_width + _RES_FOLD_SPACE
 
@@ -1129,48 +1097,51 @@ def draw_poly_resistor(
             kdb.Box(terminal_x - term_w // 2, riser_y, terminal_x + term_w // 2, y_a1)
         )
 
-    # Four layers, two shapes (issue #838). The three markers carry exactly
-    # the resistance-carrying serpentine -- that intersection is what the
-    # deck recognises as `ppolyf_u_1k` and what its L and W are measured
-    # from, so it must stay `r_width * r_length` with a full-width port at
-    # each free end. Poly2 is that body extended `_RES_HALO` beyond every
-    # edge (DRM SB.10) plus the leads. The band the halo leaves around the
-    # body is unmarked on purpose: the 0.10.0 deck severs it from the
-    # terminals (klayout-tools#6395) and keeps only where a lead crosses
-    # it, `term_w` wide, so the port the extractor measures is still the
-    # body's own full `r_width`.
-    marked = body
-    poly2_shape = marked.sized(_RES_HALO) + leads
-    for layer in (sab, res_mk, resistor_mk):
-        cell.shapes(layer).insert(marked)
-    cell.shapes(poly2).insert(poly2_shape)
-
-    # The identity above, asserted on what the extractor will recognise
-    # rather than on the serpentine before the halo: `poly2 & sab & res_mk
-    # & resistor` over the drawn cell, this column only.
-    recognised = (
-        kdb.Region(cell.shapes(poly2))
-        & kdb.Region(cell.shapes(sab))
-        & kdb.Region(cell.shapes(res_mk))
-        & kdb.Region(cell.shapes(resistor_mk))
-    ).interacting(marked)
-    if recognised.area() != r_width * r_length or recognised.count() != 1:
-        raise AssertionError(
-            f"marked intersection poly2 & sab & res_mk & resistor is "
-            f"{recognised.count()} polygon(s) of {recognised.area()} nm^2, "
-            f"not one of r_width * r_length = {r_width * r_length} nm^2 -- "
-            "the halo has stopped covering the body, or a marker has "
-            "stopped matching it, and the extracted resistance would not "
-            "be the schematic's"
+    # Four layers, three shapes (issue #838). Poly2 is the serpentine plus
+    # the two leads and NOTHING wider: any Poly2 outside SAB is salicided, so
+    # a Poly2 margin around the body would be a low-ohmic ring shorting the
+    # two terminals. SB.10 is met the other way round -- SAB overhangs the
+    # body by `_RES_SAB_OVERHANG` on every side, and Poly2 leaves SAB only
+    # where the two leads do, at the free ends. SAB is one solid plate over
+    # the whole fold (no slots between legs for `sab.space.1` to measure),
+    # plus a tab below the bottom corner jogs, stopping clear of both leads.
+    # `RES_MK`/`Resistor` stay on exactly the serpentine.
+    halo = _RES_SAB_OVERHANG
+    outline = body.bbox()
+    sab_shape = kdb.Region(
+        kdb.Box(outline.left - halo, y_a1, outline.right + halo, outline.top + halo)
+    )
+    sab_shape.insert(
+        kdb.Box(
+            body_x0 + pitch - halo,
+            y_a1 - halo,
+            body_x0 + (legs - 2) * pitch + r_width + halo,
+            y_a1,
         )
-    # SB.10, as the deck states it: Poly2 encloses the marked body by
-    # `_RES_HALO` on every edge.
-    uncovered = marked.sized(_RES_HALO) - kdb.Region(cell.shapes(poly2))
-    if not uncovered.is_empty():
+    )
+    sab_shape.merge()
+    poly2_shape = body + leads
+    cell.shapes(sab).insert(sab_shape)
+    cell.shapes(poly2).insert(poly2_shape)
+    for layer in (res_mk, resistor_mk):
+        cell.shapes(layer).insert(body)
+
+    # The identity above, asserted on what the extractor will recognise, and
+    # on all the Poly2 SAB covers: any salicide-free Poly2 beyond the body
+    # would change R, and any salicided Poly2 beyond the leads would shunt it.
+    blocked = poly2_shape & sab_shape
+    recognised = blocked & body
+    if not (blocked ^ body).is_empty() or recognised.count() != 1:
         raise AssertionError(
-            f"Poly2 leaves {uncovered.area()} nm^2 of the {_RES_HALO} nm "
-            "halo beyond the marked body undrawn -- poly2.enclosing.sab.1 "
-            "(SB.10) would fire"
+            f"poly2 & sab is not exactly the {r_width * r_length} nm^2 "
+            "serpentine -- the extracted resistance would not be the "
+            "schematic's"
+        )
+    salicided = poly2_shape - sab_shape
+    if not (salicided ^ (leads - sab_shape)).is_empty() or salicided.count() != 2:
+        raise AssertionError(
+            f"salicided Poly2 is {salicided.count()} piece(s), not just the "
+            "two terminal leads -- a silicided path would shunt the resistor"
         )
 
     return ResistorColumn(
@@ -1178,14 +1149,12 @@ def draw_poly_resistor(
         b_x=b_x,
         riser_y=riser_y,
         body=body,
-        # Mirrors `a_x`'s `term_w`-based left margin on the right edge: the
+        # Mirrors `a_x`'s overhang + `term_w` left margin on the right edge: the
         # last leg's terminal lead reaches `b_x + term_w // 2`, so the next
         # column (placed at `x0 + width`) starts exactly `_RES_COLUMN_GAP`
-        # past it, whatever `r_width`/`term_w`/`legs` the caller asked for.
-        # That is the SAB-to-SAB gap (`sab.space.1`); with the halo on both
-        # sides the Poly2-to-Poly2 gap is `_RES_COLUMN_GAP - 2 * _RES_HALO`
-        # (see `_RES_COLUMN_GAP`).
-        width=(legs - 1) * pitch + term_w + _RES_COLUMN_GAP,
+        # past the SAB edge, whatever `r_width`/`term_w`/`legs` the caller
+        # asked for. Same expression as `resistor_column_width`.
+        width=(legs - 1) * pitch + term_w + 2 * _RES_SAB_OVERHANG + _RES_COLUMN_GAP,
         height=_RES_HEAD + leg_len,
         legs=legs,
     )
