@@ -23,7 +23,7 @@ findings and waits for confirmation before deleting anything.
 
 ```
 /repo-branches                   # Full audit
-/repo-branches --prune           # Delete confirmed-safe branches after reporting
+/repo-branches --prune           # Re-verify safe branches and list them for deletion; deletes no branch
 ```
 
 ## Steps
@@ -423,10 +423,18 @@ If the operator wants to retry past a submodule problem, `git status
 explicit, operator-chosen retry — named as a fallback that hides submodule
 state. Never apply it implicitly.
 
-Then delete the branches that passed the loss check. After confirmation, run
-this block in one call per SAFE record, with its step 1 branch assignment, its
+Then delete the branches that passed the loss check only by hand, later.
+**Do not delete local branches in this run.** Git has no lock that covers a
+checkout already in progress in another worktree, or a branch recreated while
+its configuration is being cleaned up. A check followed by a delete can leave a
+worktree on a missing branch, or strip a new branch's upstream. This command
+cannot establish exclusive access (including when reached through
+`/repo-reset --prune`), so every branch that passed the loss check is
+reported as KEEP and deferred to a maintenance window.
+
+Run this block once per SAFE record, with its step 1 branch assignment, its
 original `<branch-sha>`, and the `<delete-flag>` for its tag (`-d` for
-`no unique commits`, `-D` for a `landed` tag).
+`no unique commits`, `-D` for a `landed` tag). It only reads.
 
 ```bash
 ref="refs/heads/$branch"; reviewed="<branch-sha>"
@@ -435,46 +443,15 @@ keep() { echo "KEEP $branch: $1" >&2; exit 1; }
 current_tip=$(git show-ref --verify --hash "$ref") && [ "$current_tip" = "$reviewed" ] ||
   keep "unverifiable: branch tip changed or could not be read"
 
-# `git update-ref` ignores worktrees, so hold the branch until it is deleted:
-# git refuses to check out, or add a worktree on, a branch another worktree has.
-# The hold is a temporary worktree with no files. Taking it fails if the branch
-# is already checked out, being rebased or bisected.
-holder=$(mktemp -d) || keep "unverifiable: no temporary directory"
-trap 'git worktree remove --force "$holder/w" 2>/dev/null; rmdir "$holder" 2>/dev/null' EXIT
-git worktree add -q --no-checkout "$holder/w" "$branch" >&2 ||
-  keep "in use by a worktree, rebase or bisect, or cannot be held"
-
-# Exactly one holder (ours): a switch that raced the hold would be a second one.
-# The hold does not cover `rebase --update-refs`, so check its queue too.
-worktrees=$(git worktree list --porcelain) || keep "unverifiable: cannot list worktrees"
-[ "$(grep -cxF "branch $ref" <<<"$worktrees")" = 1 ] || keep "checked out in a worktree"
-common=$(git rev-parse --git-common-dir) || keep "unverifiable: no git directory"
-for dir in "$common" "$common"/worktrees/*; do
-  for state in rebase-merge/head-name rebase-apply/head-name rebase-merge/update-refs BISECT_START; do
-    [ -f "$dir/$state" ] || continue
-    grep -qxF -e "$ref" -e "$branch" "$dir/$state" && keep "in use by a rebase or bisect"
-  done
-done
-
-# `-d` keeps git's merge protection: merged into the upstream, else into HEAD.
-if [ "<delete-flag>" = "-d" ]; then
-  base=$(git rev-parse --verify -q "$branch@{upstream}") || base=HEAD
-  git merge-base --is-ancestor "$reviewed" "$base" || keep "not fully merged"
-fi
-
-# Atomic: deletes only if the ref still holds the reviewed commit.
-git update-ref --no-deref -d "$ref" "$reviewed" || keep "unverifiable: branch tip changed during deletion"
-git config --remove-section "branch.$branch" 2>/dev/null || true
-echo "Deleted branch $branch (was $reviewed)."
+echo "KEEP $branch: passed the loss check at $reviewed (<delete-flag>); deletion deferred to an exclusive maintenance window"
 ```
 
 A changed or missing ref invalidates the verdict: report KEEP, and rerun the
-loss check from the resolver before any later attempt. Do not replace
-`git update-ref` with `git branch -d`/`-D`: those delete by name, so a commit
-added after the final read would be deleted under the old verdict.
-Do not remove the temporary worktree before the deletion: without it, another
-worktree can switch to the branch and be left with a `HEAD` that resolves to
-nothing.
+loss check from the resolver. In the report, list the deferred branches with
+their reviewed commits and flags. The operator deletes them by hand once no
+other process, agent or terminal is using the repository, rerunning the loss
+check first. `--prune` does not authorize this command to do it, and neither
+does a confirmation: an operator's answer cannot stop a concurrent process.
 
 > **`git branch -d` is not the classifier — and `-D` is not the fix.**
 > On a squash-merging repo `-d` refuses *every* landed branch, because squashing
@@ -487,14 +464,14 @@ nothing.
 > tag is `unique work` or `unverifiable`, the `-d` refusal is correct: leave the
 > branch alone and let a human look at it.
 
-Report what was deleted **with each branch's tag**, what was skipped for
+Report what was deferred **with each branch's tag**, what was skipped for
 potential data loss, and what remains.
 
 ### 6. If no `--prune` flag
 
 End with:
 ```
-To delete safe branches, run: /repo-branches --prune
+To verify safe branches for later manual deletion, run: /repo-branches --prune
 To investigate an unknown branch, use its inventory assignment and run: git log --oneline -5 "refs/heads/$branch"
 ```
 

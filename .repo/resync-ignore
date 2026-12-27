@@ -1,5 +1,5 @@
-# Local patch ahead of Repo Skills v0.31.2: branch pruning deletes only the
-# reviewed commit, and holds the branch against checkout while it does.
+# Local patch ahead of Repo Skills v0.31.2: branch pruning re-verifies but
+# deletes no local branch; it defers deletion to an exclusive window.
 # Drop both entries once a release with the fix (2AMLogic/repo#1604) is installed.
 .claude/commands/repo/branches.md
 .agents/skills/repo-branches/SKILL.md
