@@ -40,7 +40,7 @@ Ratified spec rows (DR-0006) that do not pass, from the README status table:
   ([record](../sim/adc-enob-fft/records/20261105-125230-b281aa8.md)). The one
   evaluated fix was not adopted
   ([DR-0025](../spec/decision-records/DR-0025-acquisition-leg-widening-not-adopted.md)).
-- **Area** 0.117597 mm² against `< 0.1 mm²` (`layout/adc-top/area.json`,
+- **Area** 0.117466 mm² against `< 0.1 mm²` (`layout/adc-top/area.json`,
   `block_total`), after the decode-bank fold
   ([DR-0050](../spec/decision-records/DR-0050-decode-bank-tgate-pmos-shared-sd-fold.md)).
   The row stands by
@@ -129,7 +129,7 @@ the one part that can start early is #937's row mapping.
 - **Area.** The `< 0.1 mm²` row stands (#644), so what is open is the next
   layout iteration, not ratification. The
   [post-fold accounting](../layout/adc-top/economy/records/20261123-072010-3703e3a.md)
-  puts forced content at ≥ 94,170 µm², under the row, against 117,597 µm²
+  puts forced content at ≥ 94,170 µm², under the row, against 117,466 µm²
   assembled, and named the `sar_ctrl` reserve as the next width constraint.
   The [reserve fit calculation](../layout/adc-top/economy/records/20261221-190248-648b215f.md)
   (#1349) rules that lever out on their own: the block's width tracks the

@@ -7,7 +7,7 @@ signoff --manifest`, with the grader's own output committed under
 [`reports/`](reports/) and re-derived by CI on every pull request.
 
 Current verdict — record <!-- signoff:current-record -->
-[`20261227-172201-9397e206`](records/20261227-172201-9397e206.md):
+[`NEWSIG`](records/NEWSIG.md):
 
 ```
 block: gf180-sar-adc  kind: mixed-signal
@@ -173,35 +173,16 @@ T1: 20/22 items met, 1 not applicable
     (`nplus.space.pcomp.1`, `pplus.enclosing.comp.1`; #520), another rule
     family under another deck.
 
-[^drcanalog]: **`met` as of issue #838 — the SB.10 gap #652 opened is closed in the
-    layout.** The citation is the pinned `klt` 0.10.0 deck's own `klt drc`
-    report on the committed `layout/adc-top/adc_block.gds`,
-    [`layout/drc/reports/20261227-162006-9397e206/adc_block.drc.json`](../layout/drc/reports/20261227-162006-9397e206/adc_block.drc.json):
-    `status: clean`, zero markers. The comparator's two poly load resistors
-    now carry the operator-ruled 220 nm Poly2 halo (DRM SB.10, minimum Poly2
-    extension beyond related SAB): `draw_poly_resistor` keeps the
-    SAB/RES_MK/Resistor markers on the resistance-carrying serpentine and
-    extends Poly2 beyond every edge, with the fold gap re-derived 600 -> 1040
-    nm and the column gap 550 -> 800 nm so the Poly2 clearances the halo
-    narrows still clear `poly2.space.1` (six gap candidates measured clean;
-    `layout/drc/records/20261227-162006-9397e206.md`). On the same GDS
-    `klt extract` still reports both loads as `150000 ohm L=150U W=1U`
-    two-terminal devices and `klt lvs` matches, because the 0.10.0 deck
-    severs the halo band from the device's terminals (klayout-tools#6395) --
-    the property the earlier exact-body markers could not have
-    ([`../layout/drc/records/20261116-062800-f2180c30.md`](https://github.com/2AMLogic/gf180-sar-adc/blob/0b1497e70c0a2f0148d416b59c69510a2b1e0608/layout/drc/records/20261116-062800-f2180c30.md),
-    on the #851 head). `adc_top` and the five leaf cells are unchanged and
-    clean under the same deck, and `sab.space.1` (SB.2) still reads 0.
-    **History**: this row read `unmet` / `check_failed` from issue #652
-    (2026-12-18), whose 0.10.0 deck first carried the `SB` section and
-    reported 28 `poly2.enclosing.sab.1` markers on body-sized SAB
-    ([`20261227-172201-9397e206`](records/20261227-172201-9397e206.md)), and
-    `met` before that only because the 0.6.0 deck carried no `SB` rules. The
-    deck's own coverage on this stream is byte-identical to the pre-halo
-    report's (80 rules checked, 47 inapplicable, 210 foundry rules
-    unmodelled, 19 DRM chapters in scope, one text layer without a rule) and
-    is quoted in the record, as item 3 requires whether or not the status is
-    clean: the `met` says what the deck checks, not what the DRM requires.
+[^drcanalog]: **`met` as of issue #838.** The citation is the pinned `klt`
+    0.10.0 deck's own `klt drc` report on the committed
+    `layout/adc-top/adc_block.gds`,
+    [`layout/drc/reports/20261227-180951-015a77f8/adc_block.drc.json`](../layout/drc/reports/20261227-180951-015a77f8/adc_block.drc.json):
+    `status: clean`, no markers. The 28 `poly2.enclosing.sab.1` (DRM SB.10)
+    markers that held this row `unmet` since issue #652 are cleared by a
+    220 nm SAB overhang on the comparator's two poly load resistors. The `met`
+    says what that curated deck checks, not what the full DRM requires; the
+    report's `coverage` block, which item 3 requires be quoted, lists the rules
+    checked, inapplicable and unmodelled.
 
 [^lvsdig]: **`met` as of issue #559; re-pinned at #754 and #1305.** The citation is the
     routed `sar_ctrl` macro's gate-level LVS,
@@ -290,9 +271,9 @@ T1: 20/22 items met, 1 not applicable
     cannot grade (klayout-tools#871). What unblocked the row was #1558's
     `klt pex --pins`/`--deck-option` plus a pin-matched schematic `ADC_BLOCK`;
     #1030's closure added diagnostics only. Full reasoning:
-    [`records/20261227-172201-9397e206.md`](records/20261227-172201-9397e206.md)
+    [`records/20261008-185541-ad38795c.md`](records/20261008-185541-ad38795c.md)
     (the #428 move) and
-    [`records/20261227-172201-9397e206.md`](records/20261227-172201-9397e206.md)
+    [`records/20261015-222800-a90cb5ba.md`](records/20261015-222800-a90cb5ba.md)
     (the #439 grid re-point, including the batch probe).
 
 [^item1]: **`met` as of issue #560 -- read what the inventories cover.** Each
@@ -352,8 +333,7 @@ T1: 20/22 items met, 1 not applicable
 are `unmet` for structural reasons that no amount of work on this block
 changes (items 1 and 2 were in that set until issue #560, items 9 and 10 until
 issue #561, and 3.digital until issue #1305), one (6.digital) is a recorded `not_applicable` rather than a `met`,
-one (3.analog, since issue #652) is `unmet` on a real, open DRC gap that
-issue #838 owns, and five are `met` on evidence narrower than the item's own text
+and five are `met` on evidence narrower than the item's own text
 (3.digital — clean against klt's curated deck, not a foundry's; 6.analog,
 7.analog — one stimulus, not the spec suite — 7.digital — no SDF
 timing-check path in Icarus, SPEF extraction-model limits carried over — and
@@ -362,7 +342,7 @@ footnotes above). Each row's
 reasoning — and every coverage disclosure the checklist requires the
 *claimant* to make, which a `met` verdict does not discharge — is not
 in <!-- signoff:current-record -->
-[`records/20261227-172201-9397e206.md`](records/20261227-172201-9397e206.md)
+[`records/NEWSIG.md`](records/NEWSIG.md)
 alone. Each record's own title says what it re-pinned or re-pointed and
 whether it moved a row, and its `**Supersedes:**` line links its predecessor,
 so the chain behind the citation above is read by walking it backwards from
@@ -389,65 +369,64 @@ stays true whichever record the citation above names:
   item 8 footnote above, not as good news.
 - [`20260923-071455-e84ad26`](records/20260923-071455-e84ad26.md) — item 11
   (analog) flips to `met` on drawn, routed well taps (#356).
-- [`20261227-172201-9397e206`](records/20261227-172201-9397e206.md) — item 7
+- [`20261008-185541-ad38795c`](records/20261008-185541-ad38795c.md) — item 7
   (analog) moves to `met`, on one PVT point (#428). The `klt pex` grid behind
   that row was re-taken at 117 points in
-  [`20261227-172201-9397e206`](records/20261227-172201-9397e206.md) (#439),
+  [`20261015-072035-3ff1153f`](records/20261015-072035-3ff1153f.md) (#439),
   which moved no row.
-- [`20261227-172201-9397e206`](records/20261227-172201-9397e206.md) — item 3
+- [`20261015-222800-a90cb5ba`](records/20261015-222800-a90cb5ba.md) — item 3
   (digital) re-pointed at the post-repair DRC run after the Metal4
   supply-strap repair, `met` -> `unmet` (#485).
 - the #559 / #560 / #561 fork, where three branches were graded separately and
   then re-graded as they landed:
-  [`20261227-172201-9397e206`](records/20261227-172201-9397e206.md) (#559:
+  [`20261017-193508-9869b691`](records/20261017-193508-9869b691.md) (#559:
   items 4 and 11 digital cited, `unmet` -> `met`),
-  [`20261227-172201-9397e206`](records/20261227-172201-9397e206.md) (#560:
+  [`20261017-193831-9869b691`](records/20261017-193831-9869b691.md) (#560:
   items 1 and 2 attested for both partitions and the grader pin bumped, four
   rows `unmet` -> `met`) and
-  [`20261227-172201-9397e206`](records/20261227-172201-9397e206.md) (#561:
+  [`20261017-193929-9869b691`](records/20261017-193929-9869b691.md) (#561:
   items 9 and 10 attested with `klt signoff --attest`, both partitions `met`),
   re-graded on the merged chain by
-  [`20261227-172201-9397e206`](records/20261227-172201-9397e206.md) (#559 and
+  [`20261017-194455-beb05921`](records/20261017-194455-beb05921.md) (#559 and
   #560, 13/22) and then
-  [`20261227-172201-9397e206`](records/20261227-172201-9397e206.md) (all
+  [`20261017-195658-8c2da250`](records/20261017-195658-8c2da250.md) (all
   three, 17/22).
-- [`20261227-172201-9397e206`](records/20261227-172201-9397e206.md) —
+- [`20261017-204434-b4588696`](records/20261017-204434-b4588696.md) —
   `6.digital` recorded `not_applicable` rather than left `unmet` /
   `no_evidence` (#562), on a newly pinned grader build that grades that
   outcome.
-- [`20261227-172201-9397e206`](records/20261227-172201-9397e206.md) —
+- [`20261027-011548-812549af`](records/20261027-011548-812549af.md) —
   `5.digital` cited on a multi-corner post-route `klt sta` run plus a
   bit-exact cocotb `klt functional-verification` run (#642), moving that row
   `no_evidence` -> `met`.
-- [`20261227-172201-9397e206`](records/20261227-172201-9397e206.md) — item 11
+- [`20261218-224947-47ca8944`](records/20261218-224947-47ca8944.md) — item 11
   (analog) re-pointed at the ERC run that grades the substrate tie over
   asserted `well_boxes` (#1327). The row stayed `met`; the record carries
   the asserted-region disclosure that the item-11 footnote above
   summarises.
-- [`20261227-172201-9397e206`](records/20261227-172201-9397e206.md) — item 3
+- [`20261218-225358-39959be2`](records/20261218-225358-39959be2.md) — item 3
   (analog), item 4 (analog) and item 11's LVS part re-pointed at the klt
   0.10.0 DRC and LVS runs on the unchanged GDS (#652); 3.analog moves
   `met` -> `unmet` on the 28 open SB.10 markers of #838.
-- [`20261227-172201-9397e206`](records/20261227-172201-9397e206.md) — merge
+- [`20261218-232129-9005d927`](records/20261218-232129-9005d927.md) — merge
   re-grade of #652's DRC/LVS re-point with main's item 11 (analog) ERC
   re-point (#1327); verdict unchanged at 19/22, no row moved.
-- [`20261227-172201-9397e206`](records/20261227-172201-9397e206.md) —
+- [`20261224-034802-8379d190`](records/20261224-034802-8379d190.md) —
   items 3/4/11 (analog) re-pointed at the issue #1382 DRC, LVS and ERC
   records on the edge-pin stream; item 9 (analog) re-attested over six
   regenerated extracted decks. Verdict unchanged at 19/22, no row moved;
   item 7's `input: CHANGED` now covers one more moved GDS.
-- [`20261227-172201-9397e206`](records/20261227-172201-9397e206.md) —
+- [`20261224-040408-3ca366e8`](records/20261224-040408-3ca366e8.md) —
   item 10 re-attested over issue #1387's `ci.yml` inventory comment; verdict
   unchanged at 19/22, no row moved.
-- [`20261227-172201-9397e206`](records/20261227-172201-9397e206.md) — merge
+- [`20261224-131719-2089d8e6`](records/20261224-131719-2089d8e6.md) — merge
   re-grade of the two records above; verdict unchanged at 19/22, no row moved.
-- [`20261227-172201-9397e206`](records/20261227-172201-9397e206.md) — item 10
+- [`20261226-000140-41b901c3`](records/20261226-000140-41b901c3.md) — item 10
   re-attested after merging `main` into issue #1360's shared-setup-actions
   change; verdict unchanged at 19/22, no row moved.
-- [`20261227-172201-9397e206`](records/20261227-172201-9397e206.md) — items 3/4/11 (analog) re-pointed at the
-  issue #838 DRC, LVS and ERC records on the halo stream; item 9 (analog)
-  re-attested over one regenerated extracted deck. **3.analog moves `unmet`
-  -> `met`: 20/22**, the first row to move since #652 opened it.
+- [`NEWSIG`](records/NEWSIG.md) — items 3/4/11 (analog) re-pointed at the
+  issue #838 DRC, LVS and ERC records on the SAB-overhang stream.
+  **3.analog moves `unmet` -> `met`: 20/22.**
 
 ## What is here
 
@@ -844,7 +823,7 @@ to overwrite an existing record slot.
 | ~~8 (both)~~ | **Done, #339** — `signoff/evidence/characterization-summary.{analog,digital}.json` now wrap `sim/characterization-summary.md`, one envelope per partition, and both rows render `met`. What that does *and does not* mean is the footnote above and [`records/20260921-175516-93ddfe3.md`](records/20260921-175516-93ddfe3.md). Left in this table, struck, rather than deleted: this table is the map of where the block's gap to T1 is, and a row that closed is part of that map. |
 | ~~7 (analog)~~ | **MOVED TO `met` AT ISSUE #428, on one PVT point; grid re-taken at issue #439 (117/117 corners, 468/468 rows pass, `sim/adc-block-pex/records/20261015-071816-0dacd542.md`). This row is closed for corner coverage; it remains one stimulus, not the spec suite (footnote 7).** The history below is kept as written: The citation was re-pointed from the errored, comparator-scoped 2026-08-15 run to a block-scoped `klt pex` 0.7.0 run against the current GDS (`sim/adc-block-pex/`). #1030 closed with diagnostics only. What unblocked the run was #1558's `--pins`/`--deck-option`, plus a pin-matched schematic `ADC_BLOCK`. **What remains** is the committed 117-point grid. It is blocked on the batch fleet's runner image (klt 0.5.0 refuses 0.7.0 clients, `batch_runner_version_mismatch`), which is a worker-spec change, not a repo change: `run_pex_adc_block.py --backend batch` re-runs it. Two generic frictions from the retry are filed as klayout-tools#2871 (the multi-`.include` remedy advice drops a PDK switch-parameter file from the extracted side) and #2872 (`klt pex` drops `klt sim`'s per-corner diagnostics). |
 | 5 (analog) | Three ratified spec rows FAIL on the governing extracted side (ENOB, SFDR, Area), and no `klt sim` envelope exists for the harness's own PVT sweeps. |
-| ~~5 (digital)~~ | **MOVED TO `met` AT ISSUE #642 — this row is closed** ([`records/20261227-172201-9397e206.md`](records/20261227-172201-9397e206.md)). One `pdk.corners` `klt sta` request over all five corners plus a bit-exact cocotb suite; footnote 5.digital says what that does and does not cover. Left in this table, struck, like the other closed rows. |
+| ~~5 (digital)~~ | **MOVED TO `met` AT ISSUE #642 — this row is closed** ([`records/20261027-011548-812549af.md`](records/20261027-011548-812549af.md)). One `pdk.corners` `klt sta` request over all five corners plus a bit-exact cocotb suite; footnote 5.digital says what that does and does not cover. Left in this table, struck, like the other closed rows. |
 
 ## Relationship to this repo's earlier T1 reads
 
