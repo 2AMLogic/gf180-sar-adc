@@ -1086,6 +1086,82 @@ Full determination, and why no companion `timing-budget-closure` re-take is
 needed (only a provenance-citation repair), is in §6.4's "Update (issue
 #150)".
 
+#### Update (issue #1437): re-run on the klt 0.10.0 extraction — the first real move in the T-gate branch since the in-path extraction
+
+The governing extracted deck was regenerated from extraction
+`20261227-181227-015a77f8` and the 45-point grid re-run on the batch fleet:
+record [`20261227-223059-2b3305a`](device-switch-ron/records/20261227-223059-2b3305a.md),
+clean tree at `2b3305ad`, `Supersedes: 20261227-221534-77e01c9` →
+`20261127-000612-fcd059f`. The `adc_tgate` leaf GDS did not change; what moved
+is the **extraction pin**. The superseded deck was sourced from the klt 0.6.0
+extraction `20261121-133413-c352cac`, and `adc_tgate.para.spice` is byte-identical
+across the three klt 0.10.0 extractions (`20261218-223842-39959be2`,
+`20261224-034421-8379d190`, `20261227-181227-015a77f8`) but differs from it in
+exactly the T-gate's signal-path legs: `Rvin_t0`/`Rvin_t1` 59.6585 → 51.29245 Ω,
+`Rvout_t0`/`Rvout_t1` 37.93035 → 28.66245 Ω (plus `Rvdd_t0` 433.8957 → 433.7111 Ω,
+outside the signal path). Per-branch leg total: 97.589 → 79.955 Ω, a drop of
+**17.634 Ω**. Nothing else in the deck changed except comments (checked against
+the two records' stored netlist snapshots).
+
+```bash
+python3 layout/adc-top/parasitics/gen_extracted_switch_ron_tb.py --check
+python3 sim/run_corners.py device-switch-ron \
+    --netlist sim/device-switch-ron/testbench/tb_switch_ron_extracted.spice \
+    --netlist-provenance "extracted (...)" --supersedes 20261227-221534-77e01c9 \
+    --backend batch --max-in-flight 1 --capacity-retries 2
+# The tool is built for schematic-vs-extracted pairs; here BOTH columns are
+# extracted -- "schematic" = baseline fcd059f, "extracted" = re-run 2b3305a.
+python3 sim/tools/schematic_vs_extracted.py device-switch-ron \
+    --schematic 20261127-000612-fcd059f --extracted 20261227-223059-2b3305a
+```
+
+| measurement | baseline extracted (`fcd059f`) worst | re-run extracted (`2b3305a`) worst | delta (worst) | delta % | max per-corner delta |
+|---|---|---|---|---|---|
+| `ron_t_max` (worst-input T-gate R_on) | 647.278 Ω (`ss_125c_2.97v`, `f67`) | **633.549 Ω** (`ss_125c_2.97v`, `f67`) | **−13.729 Ω** | **−2.12 %** | 17.619 Ω |
+| `ron_t_max` at `tt_27c_3.30v` | 373.126 Ω (`f83`) | **355.509 Ω** (`f83`) | **−17.617 Ω** | **−4.72 %** | — |
+| `ron_t_min` | 332.647 Ω (`ss_125c_2.97v`) | **315.043 Ω** (`ss_125c_2.97v`) | **−17.604 Ω** | **−5.29 %** | 17.614 Ω |
+| `ron_t_flatness` | 2.36134 (`ss_-40c_2.97v`) | **2.46982** (`ss_-40c_2.97v`) | **+0.10848** | **+4.59 %** | 0.10848 |
+| `ron_t_f00` / `f17` / `f83` / `f100` (one branch carries the current) | — | — | **−17.55 … −17.62 Ω** at every corner | −3.4 … −8.2 % | 17.623 Ω |
+| `ron_t_f50` / `f67` (both branches conduct) | — | — | **−8.9 … −17.3 Ω** | −1.9 … −5.2 % | 12.236 Ω |
+| `ron_n_*` / `ron_p_*` (control branches, deck lines byte-unchanged) | — | — | **0** | **0** | **0** |
+
+Of 1080 result cells (45 corners × 24 measurements), **630 are identical and
+450 moved** — every control cell is identical, every T-gate cell moved. The
+control branches are the built-in instrument check: their deck lines did not
+change, and their 630 values reproduce **bit-identically at the 11 significant
+digits the raw logs print**, across a fleet runner change (klt 0.9.0 → 0.10.0)
+and different Spot instances. So the T-gate move is the deck, not the run.
+
+**The move is the deck's own arithmetic.** Where one branch carries essentially
+all the current (f00, f17, f83, f100), the measured drop is 17.55–17.62 Ω against
+the 17.634 Ω the deck lost from that branch's leg total; where both branches
+conduct (f50, f67) it falls between that and the parallel limit of 8.817 Ω, as it
+must. The worst corner does not move (`ss_125c_2.97v` for both `ron_t_max` and
+`ron_t_min`, `ss_-40c_2.97v` for `ron_t_flatness`), and `ron_t_max` is at `f67` on
+both sides at the worst corner, so the headline −13.7 Ω is a same-point delta.
+
+**This run reports `status: PASS`, and the long-standing FAIL is gone — reported,
+not arranged.** The `ron_t_max` supply-axis sanity witness (≥ 10 %, a liveness
+guard in `tb.json`, not a spec line) read 9.73745 % on `fcd059f` and reads
+**10.3443 %** here. ~18 Ω less supply-independent interconnect sits in series with
+the supply-dependent channel, so the relative spread across supply un-compresses
+and clears the floor. No manifest limit, spec value or testbench was changed; the
+manifest sha256 is `71b1ed2e…` on both records. The row's verdict (PASS, both
+sides) is unchanged.
+
+**One fleet member did not launch, and is on the record.** The first submit
+(`--max-in-flight` default) ran the 2.97 V and 3.30 V requests and all 30 of
+their points were `ok`, but the 3.63 V job (`klt-sim-9117032a0146`) stayed
+`pending` through its 600 s `--wait-for-capacity` window (the fleet was
+over-reserved, 288 vCPU in use plus 576 reserved of 640), so the harness wrote
+record [`20261227-221534-77e01c9`](device-switch-ron/records/20261227-221534-77e01c9.md)
+at 30/45, status ERROR. The pending job was cancelled so it would not take fleet
+capacity for a report no record would collect, and the whole grid was re-submitted
+with `--max-in-flight 1` so it occupies one instance at a time. The partial record
+is retained append-only as the chain's middle edge; its 30 measured points equal
+the governing record's bit-for-bit (720/720 raw values), so the two submissions
+agree and only the missing supply was filled in.
+
 ---
 
 ### 4.9 Gain error / INL (DR-0012/13 row, `sim/dr0014-sampling/`) — closed, see §6.3

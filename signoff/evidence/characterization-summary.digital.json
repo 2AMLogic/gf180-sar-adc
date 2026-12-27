@@ -326,7 +326,7 @@
     "input": {
       "role": "record",
       "path": "sim/characterization-summary.md",
-      "content_hash": "sha256:1c6d562fe8e6eb43c41eabc865be955abc809ff2871d5dae77cd93f356cf0617"
+      "content_hash": "sha256:4279aed9ff2dbe081e5ac86082f3068422da255c1cac4590964809917dc43436"
     }
   },
   "partial_updates": [
@@ -359,6 +359,16 @@
       "changed": "The CMRR (differential) row's governing schematic citation moves from comparator-offset-mc 20260816-050001-d002e66 (open_pdks c6d73a3, taken on a macOS host) to its open_pdks f6eeac7 batch-fleet re-qualification 20261223-110957-a72fd97 (clean tree, `PDK installer:` recorded, `Supersedes: 20260816-050001-d002e66`, 45/45 points PASS). Recalculated from the new record's common-mode step deltas over +/-50 mV: systematic 99.6 dB (was 118.2 dB) and 3-sigma mismatch 75.0 dB (was 85.6 dB). Both still clear the 60 dB target, by 15.0 dB or more, and the 65 dB stretch, so the row's verdict is unchanged. The superseded record stays in the column as historical. The derived `klt yield` citation 20260816-050504-66a0e2e is retained as it was; it is built from the superseded record's samples. The new record reproduces the Linux-host record 20260806-233042-56be937 at all 45 corners, so the move is a seeded-population difference between host platforms, not a PDK or design change. The companion goodness-of-fit re-qualification 20261223-105717-e393bd5 (3/3 PASS) is written up in sim/requalification-593-device-comparator.md; its Anderson-Darling statistic crosses the 5 % critical value and is tracked in issue #1369. Only that analog row changed; no digital-partition row, verdict or target was touched.",
       "verdicts_moved": "none, on either partition.",
       "gap_declared_not_closed": "Unchanged from the previous entry."
+    },
+    {
+      "issue": 1437,
+      "commit": "feature/issue-1437",
+      "date": "2026-12-27",
+      "by": "Loom Builder agent, #1437 re-run of the extracted switch R_on campaign on the current extraction (part of #886)",
+      "scope": "NOT a re-read; reread_commit/reread_date are NOT bumped. provenance.input.content_hash was re-pinned to the new bytes.",
+      "changed": "The Input structure row's governing extracted citation moves from device-switch-ron 20261127-000612-fcd059f to its re-run on the klt 0.10.0 extraction 20261227-181227-015a77f8, record 20261227-223059-2b3305a (clean tree, `PDK installer:` recorded, `Supersedes: 20261227-221534-77e01c9`, 45/45 measured on the batch fleet, runner klt 0.10.0 [match]). The superseded record stays in the column as historical, as does the 30/45 intermediate 20261227-221534-77e01c9 (same grid, the 3.63 V fleet member never launched; its 30 measured points equal the governing record's bit-for-bit). This is the first real move in the extracted T-gate branch since the in-path extraction: the leaf GDS is unchanged, but the extraction pin moved klt 0.6.0 -> 0.10.0 and the derived signal-path legs dropped (Rvin_t* 59.6585 -> 51.29245 ohm, Rvout_t* 37.93035 -> 28.66245 ohm, per-branch total 97.589 -> 79.955 ohm). Every one of 45 corners x 10 ron_t_* measurements moved down: -17.6 ohm at the single-branch inputs and -8.9 .. -17.3 ohm where both branches conduct. Worst ron_t_max 647.278 -> 633.549 ohm (ss_125c_2.97v, -2.1 %), ron_t_min 332.647 -> 315.043 ohm, ron_t_flatness 2.36134 -> 2.46982. The 630 control-branch cells (ron_n_*, ron_p_*, deck lines byte-unchanged) are identical at all 45 corners and bit-identical at 11 significant digits in the raw logs, across the fleet runner change (klt 0.9.0 -> 0.10.0). Before/after table: sim/extracted-delta-summary.md section 4.8, Update (issue #1437). Only the one row changed; no other row, target or manifest check was touched.",
+      "verdicts_moved": "none, on either partition. The Input structure row stays PASS on both sides. One HARNESS verdict moved and is reported rather than arranged: the record's own `Overall` went FAIL -> PASS because the ron_t_max supply-axis sanity witness in sim/device-switch-ron/testbench/tb.json (min 10 % spread, a liveness guard, not a spec line) read 9.73745 % on the superseded record and reads 10.3443 % now, with ~18 ohm less supply-independent interconnect in series with the supply-dependent channel. The manifest sha256 (71b1ed2e...) is identical on both records; no limit was changed.",
+      "gap_declared_not_closed": "The other four extracted campaigns of #886 (adc-inl-dnl #1433, adc-enob-fft #1434, adc-power #1435, dr0014-sampling #1436) are not re-taken by this pass; their governing extracted citations still name records taken on earlier extractions until their own re-runs land. The README staleness banner (#886) is out of scope here."
     }
   ]
 }
