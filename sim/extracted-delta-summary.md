@@ -1092,7 +1092,9 @@ The governing extracted deck was regenerated from extraction
 `20261227-181227-015a77f8` and the 45-point grid re-run on the batch fleet:
 record [`20261227-223059-2b3305a`](device-switch-ron/records/20261227-223059-2b3305a.md),
 clean tree at `2b3305ad`, `Supersedes: 20261227-221534-77e01c9` →
-`20261127-000612-fcd059f`. The `adc_tgate` leaf GDS did not change; what moved
+`20261127-000612-fcd059f`. The measured switch is the **unfolded `adc_tgate`
+replica** (one 20 µm PMOS), which DR-0050 keeps for this bench, not the folded
+decode-bank cell `adc_tgate_f`. The `adc_tgate` leaf GDS did not change; what moved
 is the **extraction pin**. The superseded deck was sourced from the klt 0.6.0
 extraction `20261121-133413-c352cac`, and `adc_tgate.para.spice` is byte-identical
 across the three klt 0.10.0 extractions (`20261218-223842-39959be2`,
@@ -1122,11 +1124,14 @@ python3 sim/tools/schematic_vs_extracted.py device-switch-ron \
 | `ron_t_min` | 332.647 Ω (`ss_125c_2.97v`) | **315.043 Ω** (`ss_125c_2.97v`) | **−17.604 Ω** | **−5.29 %** | 17.614 Ω |
 | `ron_t_flatness` | 2.36134 (`ss_-40c_2.97v`) | **2.46982** (`ss_-40c_2.97v`) | **+0.10848** | **+4.59 %** | 0.10848 |
 | `ron_t_f00` / `f17` / `f83` / `f100` (one branch carries the current) | — | — | **−17.55 … −17.62 Ω** at every corner | −3.4 … −8.2 % | 17.623 Ω |
-| `ron_t_f50` / `f67` (both branches conduct) | — | — | **−8.9 … −17.3 Ω** | −1.9 … −5.2 % | 12.236 Ω |
+| `ron_t_f33` (second branch partly conducting) | — | — | **−13.2 … −17.6 Ω** | — | 17.595 Ω |
+| `ron_t_f50` / `f67` (both branches conduct) | — | — | **−8.9 … −17.3 Ω** | −1.9 … −5.2 % | 17.269 Ω |
 | `ron_n_*` / `ron_p_*` (control branches, deck lines byte-unchanged) | — | — | **0** | **0** | **0** |
 
 Of 1080 result cells (45 corners × 24 measurements), **630 are identical and
-450 moved** — every control cell is identical, every T-gate cell moved. The
+450 moved** — every control cell is identical, every T-gate cell moved. All 405
+T-gate resistance values fell; the flatness ratio rose at 37 of 45 corners and
+fell at eight. The
 control branches are the built-in instrument check: their deck lines did not
 change, and their 630 values reproduce **bit-identically at the 11 significant
 digits the raw logs print**, across a fleet runner change (klt 0.9.0 → 0.10.0)
@@ -1134,11 +1139,18 @@ and different Spot instances. So the T-gate move is the deck, not the run.
 
 **The move is the deck's own arithmetic.** Where one branch carries essentially
 all the current (f00, f17, f83, f100), the measured drop is 17.55–17.62 Ω against
-the 17.634 Ω the deck lost from that branch's leg total; where both branches
+the 17.634 Ω the deck lost from that branch's leg total (within 0.09 Ω, the
+farthest being `f83` at `ff_125c_3.63v`, 17.551 Ω); where both branches
 conduct (f50, f67) it falls between that and the parallel limit of 8.817 Ω, as it
 must. The worst corner does not move (`ss_125c_2.97v` for both `ron_t_max` and
 `ron_t_min`, `ss_-40c_2.97v` for `ron_t_flatness`), and `ron_t_max` is at `f67` on
 both sides at the worst corner, so the headline −13.7 Ω is a same-point delta.
+
+**Source commit.** `2b3305ad0aa8f5e6df0d0483415ba984c36a30fe` is the first
+commit of this re-run's partial record on top of `77e01c96`, before a rebase
+rewrote it. It is kept reachable as the second parent of a `-s ours` merge, so
+the record's `git:` line can be checked out. That holds only if the branch is
+merged with a merge commit, not squashed or rebased.
 
 **This run reports `status: PASS`, and the long-standing FAIL is gone — reported,
 not arranged.** The `ron_t_max` supply-axis sanity witness (≥ 10 %, a liveness
