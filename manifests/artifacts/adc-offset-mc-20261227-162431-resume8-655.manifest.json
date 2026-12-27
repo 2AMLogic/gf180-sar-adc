@@ -1702,20 +1702,6 @@
       "media_type": "application/json"
     },
     {
-      "sha256": "a6b4d77b3d7c76082091d964c07cdaf5f282a0e4d670b78acdc49ddc61852e5e",
-      "size": 48842,
-      "kind": "evidence",
-      "producer": {
-        "tool": "klt",
-        "version": "0.10.14.dev890+g7f510ae0cc2a",
-        "loom.repo": "2AMLogic/gf180-sar-adc",
-        "commit": "afb3b1ae7398ee4817d64022e6a4758d5c6546d6"
-      },
-      "uri": "artifact:evidence/2AMLogic__gf180-sar-adc/a6/a6b4d77b3d7c76082091d964c07cdaf5f282a0e4d670b78acdc49ddc61852e5e",
-      "name": "sim/adc-offset-mc/campaigns/20261227-162431-resume8-655/reports/request_decision_ff_v3.63_tp27.batch-shards.json",
-      "media_type": "application/json"
-    },
-    {
       "sha256": "e11c875b1fe23b6bbc16b94204fe702a0c9704e87f6cda81d92edf804fc3e23b",
       "size": 49334,
       "kind": "evidence",
@@ -1741,20 +1727,6 @@
       },
       "uri": "artifact:evidence/2AMLogic__gf180-sar-adc/73/738437110bb44a64e5bd752b941901e611094b4f424c686b0bd05f0366925bf9",
       "name": "sim/adc-offset-mc/campaigns/20261227-162431-resume8-655/reports/request_decision_fs_v2.97_tp27.batch-shards.json",
-      "media_type": "application/json"
-    },
-    {
-      "sha256": "becbf40f5c376eba681f10145bf6c6f5bfdfdb5a679ed20c674fbdaf136953e3",
-      "size": 48842,
-      "kind": "evidence",
-      "producer": {
-        "tool": "klt",
-        "version": "0.10.14.dev890+g7f510ae0cc2a",
-        "loom.repo": "2AMLogic/gf180-sar-adc",
-        "commit": "afb3b1ae7398ee4817d64022e6a4758d5c6546d6"
-      },
-      "uri": "artifact:evidence/2AMLogic__gf180-sar-adc/be/becbf40f5c376eba681f10145bf6c6f5bfdfdb5a679ed20c674fbdaf136953e3",
-      "name": "sim/adc-offset-mc/campaigns/20261227-162431-resume8-655/reports/request_decision_sf_v3.30_tp27.batch-shards.json",
       "media_type": "application/json"
     },
     {
@@ -1842,20 +1814,6 @@
       "media_type": "application/json"
     },
     {
-      "sha256": "be714278396d263a304dbeac5beca0f34013712aa739dbb943b39ba44c09e7d0",
-      "size": 48842,
-      "kind": "evidence",
-      "producer": {
-        "tool": "klt",
-        "version": "0.10.14.dev890+g7f510ae0cc2a",
-        "loom.repo": "2AMLogic/gf180-sar-adc",
-        "commit": "afb3b1ae7398ee4817d64022e6a4758d5c6546d6"
-      },
-      "uri": "artifact:evidence/2AMLogic__gf180-sar-adc/be/be714278396d263a304dbeac5beca0f34013712aa739dbb943b39ba44c09e7d0",
-      "name": "sim/adc-offset-mc/campaigns/20261227-162431-resume8-655/reports/request_decision_tt_v3.30_tp27.batch-shards.json",
-      "media_type": "application/json"
-    },
-    {
       "sha256": "1892822292026529754a438bcecc65c96dd33582b0e2003cc700501b76be9d1a",
       "size": 1796,
       "kind": "evidence",
@@ -1870,20 +1828,6 @@
       "media_type": "text/x-python"
     },
     {
-      "sha256": "949ad047277a84a9d276adb572d2c7d0b4d9a2255bd62411e046ea933677e591",
-      "size": 2612,
-      "kind": "evidence",
-      "producer": {
-        "tool": "klt",
-        "version": "0.10.14.dev890+g7f510ae0cc2a",
-        "loom.repo": "2AMLogic/gf180-sar-adc",
-        "commit": "afb3b1ae7398ee4817d64022e6a4758d5c6546d6"
-      },
-      "uri": "artifact:evidence/2AMLogic__gf180-sar-adc/94/949ad047277a84a9d276adb572d2c7d0b4d9a2255bd62411e046ea933677e591",
-      "name": "sim/adc-offset-mc/campaigns/20261227-162431-resume8-655/scripts/rebuild-maps.py",
-      "media_type": "text/x-python"
-    },
-    {
       "sha256": "efc2c35cb4b8e599ad8500a409331240153518e6653014792bcfe939875523da",
       "size": 1554,
       "kind": "evidence",
@@ -1895,6 +1839,102 @@
       },
       "uri": "artifact:evidence/2AMLogic__gf180-sar-adc/ef/efc2c35cb4b8e599ad8500a409331240153518e6653014792bcfe939875523da",
       "name": "sim/adc-offset-mc/campaigns/20261227-162431-resume8-655/logs/rebuilt-maps-check.log"
+    },
+    {
+      "sha256": "9599d1f818dd82d60db8f21a6d020e0c660e132b32af230cf8d956fbcb2408da",
+      "size": 48844,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.14.dev890+g7f510ae0cc2a",
+        "loom.repo": "2AMLogic/gf180-sar-adc",
+        "commit": "63388b813212e754d522c34a739f973adbb312ae"
+      },
+      "uri": "artifact:evidence/2AMLogic__gf180-sar-adc/95/9599d1f818dd82d60db8f21a6d020e0c660e132b32af230cf8d956fbcb2408da",
+      "name": "sim/adc-offset-mc/campaigns/20261227-162431-resume8-655/reports/request_decision_sf_v3.30_tp27.batch-shards.json",
+      "media_type": "application/json"
+    },
+    {
+      "sha256": "189b45cb70ac0ff160eba2e9aa5397a61255eb78716c7038707f95dc51655df7",
+      "size": 48844,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.14.dev890+g7f510ae0cc2a",
+        "loom.repo": "2AMLogic/gf180-sar-adc",
+        "commit": "63388b813212e754d522c34a739f973adbb312ae"
+      },
+      "uri": "artifact:evidence/2AMLogic__gf180-sar-adc/18/189b45cb70ac0ff160eba2e9aa5397a61255eb78716c7038707f95dc51655df7",
+      "name": "sim/adc-offset-mc/campaigns/20261227-162431-resume8-655/reports/request_decision_tt_v3.30_tp27.batch-shards.json",
+      "media_type": "application/json"
+    },
+    {
+      "sha256": "89113e07883a62a7e7f2aaf30ae5e3619da41667d9aaab9f29b63eb1032bf0b3",
+      "size": 48844,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.14.dev890+g7f510ae0cc2a",
+        "loom.repo": "2AMLogic/gf180-sar-adc",
+        "commit": "63388b813212e754d522c34a739f973adbb312ae"
+      },
+      "uri": "artifact:evidence/2AMLogic__gf180-sar-adc/89/89113e07883a62a7e7f2aaf30ae5e3619da41667d9aaab9f29b63eb1032bf0b3",
+      "name": "sim/adc-offset-mc/campaigns/20261227-162431-resume8-655/reports/request_decision_ff_v3.63_tp27.batch-shards.json",
+      "media_type": "application/json"
+    },
+    {
+      "sha256": "60a986b2648642d5ac0a53929b1897ad5e18296edcc795b50b82da78890c44e7",
+      "size": 3684,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.14.dev890+g7f510ae0cc2a",
+        "loom.repo": "2AMLogic/gf180-sar-adc",
+        "commit": "63388b813212e754d522c34a739f973adbb312ae"
+      },
+      "uri": "artifact:evidence/2AMLogic__gf180-sar-adc/60/60a986b2648642d5ac0a53929b1897ad5e18296edcc795b50b82da78890c44e7",
+      "name": "sim/adc-offset-mc/campaigns/20261227-162431-resume8-655/scripts/plan-maps.py",
+      "media_type": "text/x-python"
+    },
+    {
+      "sha256": "bab1f5294ce6d49ec24f2e2f6c5c2f88d77df3760fd87af697dc1a3773968e20",
+      "size": 4586,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.14.dev890+g7f510ae0cc2a",
+        "loom.repo": "2AMLogic/gf180-sar-adc",
+        "commit": "63388b813212e754d522c34a739f973adbb312ae"
+      },
+      "uri": "artifact:evidence/2AMLogic__gf180-sar-adc/ba/bab1f5294ce6d49ec24f2e2f6c5c2f88d77df3760fd87af697dc1a3773968e20",
+      "name": "sim/adc-offset-mc/campaigns/20261227-162431-resume8-655/scripts/rebuild-maps.py",
+      "media_type": "text/x-python"
+    },
+    {
+      "sha256": "6a48307bb576c2c01a74ede7fad7eabc07ba858dec12b62d1a7f4efa7898755d",
+      "size": 10321,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.14.dev890+g7f510ae0cc2a",
+        "loom.repo": "2AMLogic/gf180-sar-adc",
+        "commit": "63388b813212e754d522c34a739f973adbb312ae"
+      },
+      "uri": "artifact:evidence/2AMLogic__gf180-sar-adc/6a/6a48307bb576c2c01a74ede7fad7eabc07ba858dec12b62d1a7f4efa7898755d",
+      "name": "sim/adc-offset-mc/campaigns/20261227-162431-resume8-655/logs/rebuilt-maps-launching-check.log"
+    },
+    {
+      "sha256": "fe0e63ab6edfd451a014b3f3f34c0d0034fc17a68a3ae29095041da67a2d253a",
+      "size": 616,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.14.dev890+g7f510ae0cc2a",
+        "loom.repo": "2AMLogic/gf180-sar-adc",
+        "commit": "63388b813212e754d522c34a739f973adbb312ae"
+      },
+      "uri": "artifact:evidence/2AMLogic__gf180-sar-adc/fe/fe0e63ab6edfd451a014b3f3f34c0d0034fc17a68a3ae29095041da67a2d253a",
+      "name": "sim/adc-offset-mc/campaigns/20261227-162431-resume8-655/logs/rebuilt-maps-sf-collect.log"
     }
   ]
 }
