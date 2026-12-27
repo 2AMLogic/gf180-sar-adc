@@ -326,7 +326,7 @@
     "input": {
       "role": "record",
       "path": "sim/characterization-summary.md",
-      "content_hash": "sha256:ea67185bbe216e3267c8110f32fccf5dad0622617815316573e42b4f691f21f1"
+      "content_hash": "sha256:76c8b131f2c3c1314887b7a3a6d1002e7dca1eb41e361983008aaba1f88e4ee3"
     }
   },
   "partial_updates": [
@@ -368,7 +368,7 @@
       "scope": "NOT a re-read; reread_commit/reread_date are NOT bumped. provenance.input.content_hash was re-pinned to the new bytes.",
       "verdicts_moved": "none, on either partition.",
       "gap_declared_not_closed": "Unchanged from the previous entry; the two comparator-current excursions this entry reports are carried under the open #107, not closed here.",
-      "changed": "No change to the Digital partition (sar_ctrl_a) section. This envelope's provenance.input.content_hash is re-pinned because sim/characterization-summary.md moved in the analog per-spec-row table only: the Power @ 1 MS/s row's governing extracted citation moves from adc-power 20260923-102440-904af96 to 20261227-221712-77e01c9 (issue #1435, part of #886; current extraction 20261227-181227-015a77f8, clean tree 77e01c9, Spot batch fleet, 27/27 PASS). Worst p_total 218.627 -> 229.476 uW, verdict unchanged at PASS."
+      "changed": "No change to the Digital partition (sar_ctrl_a) section. This envelope's provenance.input.content_hash is re-pinned because sim/characterization-summary.md moved in the analog per-spec-row table only: the Power @ 1 MS/s row's governing extracted citation moves from adc-power 20260923-102440-904af96 to 20261227-221712-77e01c9 (issue #1435, part of #886; current extraction 20261227-181227-015a77f8, clean tree 77e01c9, Spot batch fleet, 27/27 PASS). Worst p_total 218.627 -> 229.476 uW, verdict unchanged at PASS. Follow-up in PR #1443 review: the Supply (V_DD) row's verdict and references cells now qualify the earlier 'nil sensitivity' reading (Power's mid-scale window responds to the V_DD network at tt_-40c_3.63v; no row status changes), and content_hash was re-pinned again."
     }
   ]
 }

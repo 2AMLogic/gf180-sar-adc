@@ -304,7 +304,7 @@ window moves by ≤ 0.78 µW at every corner — September's nil-sensitivity res
 reproduced on the new netlist. The mid-scale window does not:
 
 - `tt_-40c_3.30v` reads `p_cmp_f050_uw` **146.09 µW under the ideal supply and
-  146.09 under the network** (September: 94.24). That excursion is the
+  146.09 under the network** (September: 94.27 ideal, 94.24 network). That excursion is the
   netlist's, not the network's (§4.15.1).
 - `tt_-40c_3.63v` reads **114.58 → 183.16 µW** under the network: a second
   excursion the network adds, the largest paired move this campaign has
