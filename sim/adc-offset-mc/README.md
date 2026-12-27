@@ -318,8 +318,8 @@ map is refused with `resume_fingerprint_mismatch` on `--resume` and on `--attach
 recovery is a re-run from scratch (re-billing the 4,560). That choice is an operator decision, recorded in the
 pass-8 note; the tool gap is klayout-tools#11555. Pass 8 instead submitted the next 12 untouched corners in §6.3 order (ranks 13–24) fresh on the
 host client after a passing gate (`runner_compatibility: match`, runner klt `0.10.0`, ngspice 47) and recorded
-their first **105 raw decision draws**; their maps are written by `0.10.14` and resume as written, no
-reconstruction. The population stands at 4,665 of 22,050 raw decision draws valid, 0 of 45 corners complete,
+their first **105 raw decision draws**. The maps klt wrote were not published; the stored ones were rebuilt from
+the run's evidence and are accepted by klt `0.10.14.dev890`; the host client installed later that day (`dev1239`) refuses them. The population stands at 4,665 of 22,050 raw decision draws valid, 0 of 45 corners complete,
 no grade, no verdict.
 
 Two shards lost all five units to the 600 s kill on single instances (`ss_v3.63_tm40` shard 0 on
