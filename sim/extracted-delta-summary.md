@@ -2045,6 +2045,153 @@ superseded records already carry and nothing this re-take changed:
 against a 10 % floor — bit-identical across all four vintages now on record.
 That is a deck corner-sensitivity sanity check, not a spec check.
 
+### 4.15 The current-extraction re-take (issue #1435, part of #886): Power, both #393 arms
+
+Between §4.14 (issue #381) and this pass the committed extracted decks were
+regenerated several times (`layout/adc-top/README.md`, "What this made stale")
+and nothing was re-simulated. Issue #1435 re-ran the extracted Power campaign
+on the deck as it stands, `tb_adc_power_extracted.spice` sha256
+`1e9ab82137fea73b3a9618bcf9081379d9714a6a578c0ed1f193a082277d0a05`, from
+`layout/adc-top/parasitics/records/20261227-181227-015a77f8` (1392 devices,
+3520 parasitic R + 156 parasitic C, ΣR 135575.41 Ω, ΣC 6682.77 fF; the §4.14
+deck ran `20260923-094816-904af96`: 1320 devices, 3232 R + 156 C, ΣR 128351.11
+Ω, ΣC 6146.65 fF). Both arms of the issue #393 pair were re-taken at the same
+commit, `77e01c9`, clean tree, 27/27 PASS each, on the Spot batch fleet
+(`klt sim --submit-only` / `--collect`; no local grid).
+
+**What the baseline was, and what that means for attribution.** Both arms are
+compared against their own issue #393 record on the September extraction:
+`20261007-072338-800bf53` (ideal supply — the same deck bytes as the governing
+`20260923-102440-904af96` it reproduced) and `20261007-072514-800bf53` (V_DD
+pin network). Those ran **locally on ngspice-46 / open_pdks `c6d73a35`**; this
+pass ran on the fleet's **ngspice-47 / open_pdks `f6eeac7`**. The deltas below
+therefore mix layout, engine and PDK changes and are **not attributable to
+layout alone** — unlike §4.13 and §4.14, which held the engine and PDK fixed.
+`tb.json`'s own note applies to every f050 figure: at mid-scale the input sits
+on the comparator threshold and `p_ref` / `p_vcm` / `p_cdac` / `p_total` at f050
+moved up to 8.55 % across engines on the schematic deck.
+
+#### 4.15.1 Ideal-supply arm — `20261227-221712-77e01c9` vs `20261007-072338-800bf53`
+
+Fleet jobs `klt-sim-e354a3f55767` / `klt-sim-29513d388b50` / `klt-sim-ee0aa5edf0f2`
+(c7i.4xlarge, runner klt 0.10.0 `match`), wall 361.72 s. Supersedes
+`20260923-102440-904af96` as the governing Power record. Per-window worst over
+the shared 27 corners:
+
+| measurement | baseline worst (Sept. extraction, ngspice-46 / c6d73a35) | current worst (`20261227-181227-015a77f8`, ngspice-47 / f6eeac7) | delta | largest per-corner abs. Δ |
+|---|---|---|---|---|
+| `p_total_f000_uw` | 196.399 (`ff_125c_3.63v`) | 198.322 (`ff_125c_3.63v`) | +1.923 (+0.98 %) | 2.82 |
+| `p_total_f025_uw` | 211.437 (`ff_125c_3.63v`) | 212.815 (`ff_125c_3.63v`) | +1.378 (+0.65 %) | 2.269 |
+| `p_total_f050_uw` | **218.627** (`ff_125c_3.63v`) | **229.476** (`tt_-40c_3.30v`) | +10.849 (+4.96 %) | **52.639** |
+| `p_total_f075_uw` | 202.468 (`ff_125c_3.63v`) | 203.024 (`ff_125c_3.63v`) | +0.556 (+0.27 %) | 3.085 |
+| `p_total_f100_uw` | 177.566 (`ff_125c_3.63v`) | 177.991 (`ff_125c_3.63v`) | +0.425 (+0.24 %) | 0.84 |
+| `p_cmp_f050_uw` | 115.459 (`ff_125c_3.63v`) | **146.093** (`tt_-40c_3.30v`) | +30.634 (+26.5 %) | 51.826 |
+| `p_cdac_f050_uw` | 44.0906 (`ff_-40c_3.63v`) | 45.0545 (`ff_-40c_3.63v`) | +0.964 (+2.19 %) | 1.143 |
+| `p_ref_f050_uw` | 71.104 (`ss_125c_3.63v`) | 70.9776 (`ss_125c_3.63v`) | −0.126 (−0.18 %) | 0.131 |
+| `p_vcm_f050_uw` | −4.58247 (`ss_-40c_3.63v`) | −4.33217 (`ss_-40c_3.63v`) | +0.250 (+5.46 %) | 0.262 |
+
+(`sim/tools/schematic_vs_extracted.py adc-power --schematic 20261007-072338-800bf53
+--extracted 20261227-221712-77e01c9` reproduces every cell; its column labels
+say "schematic" for the baseline side. Values in µW.)
+
+- **The four deterministic windows reproduce the baseline to under +1 %, at
+  the same worst corner**, largest per-corner absolute Δ 3.1 µW. `p_cdac_*`
+  is up a uniform ≈ +2.2 % in every window (`p_cdac_f000` 43.2104 → 44.1802 at
+  `ff_-40c_3.63v`, and likewise f025 / f050 / f075 / f100), which is the
+  direction a parasitic network with 288 more resistors and 536 fF more
+  capacitance on the array-facing rail would move the bottom-plate switching
+  charge; the comparator term is flat to +0.14 %.
+- **The ratified figure moves only because of one local excursion.** Worst
+  `p_total` goes 218.627 → **229.476 µW** (+4.96 %) and the worst corner moves
+  `ff_125c_3.63v` → `tt_-40c_3.30v`, where `p_cmp_f050_uw` reads **146.093 µW**
+  against 94.267 µW on the baseline at that corner and 91.89 / 91.79 µW in that
+  same corner's own f025 and f075 windows — i.e. the excursion lives in the
+  mid-scale window only, the same signature as §7.2 / §4.11.1 / §4.13.3 /
+  §4.14.3. Excluding that one corner the worst f050 is **221.039 µW**
+  (`tt_125c_3.63v`, +1.1 % over the baseline's worst), and the row's binding
+  corner `ff_125c_3.63v` reads **219.646 µW** (+0.47 %).
+- **This is the fourth occurrence of the #107 excursion class, and the first
+  at `tt_-40c_3.30v`**; each of the three earlier ones (§7.2, §4.13.3, and the
+  one §4.14.3 retired) failed to reproduce on the next run. Whether it
+  reproduces on this netlist is unmeasured — one run is not a reproduction —
+  and the engine and PDK changed under it, so it is reported here, not
+  absorbed and not attributed. `p_cmp_f050_uw` stays inside its 20…200 µW
+  manifest window at every corner.
+- **Verdict: PASS, unchanged.** Margins narrow from 4.57× to **4.36×** against
+  the 1 mW primary target and from 2.29× to **2.18×** against the 500 µW
+  stretch. No spec value, limit or manifest check was changed.
+
+#### 4.15.2 V_DD pin-network arm — `20261227-223639-77e01c9` vs `20261007-072514-800bf53`
+
+The issue #393 network arm (DR-0036's budget: Z_vdd = 3 Ω, C_dec = 40 nF, R‖L
+corner 1 MHz, one shared pin, three 0 V island ammeters) regenerated on the
+current deck by `sim/vdd-drive-impedance/gen_vdd_variant.py --deck` (variant
+sha256 `5935884077b8f203bea7b4ce05c9c11d79fc6fdd1d3540ef91902d68ca0ceccd`).
+Fleet jobs `klt-sim-eee77a2a932e` / `klt-sim-bc3996dc8728` / `klt-sim-dc6ea4e7d609`,
+wall 831.57 s. Supersedes `20261007-072514-800bf53`. Its git line reads
+`77e01c9 … (dirty)`: at submit time the paired ideal arm's own record and
+artifact manifest sat **untracked** in the worktree (collected four minutes
+earlier); no tracked file differed from `77e01c9`, and the submission's
+netlist and manifest sha256 are pinned. The governing ideal arm is clean.
+
+Before/after on the same arm, per-window worst over the shared 27 corners:
+
+| measurement | baseline worst (Sept. extraction, ngspice-46 / c6d73a35) | current worst (`20261227-181227-015a77f8`, ngspice-47 / f6eeac7) | delta |
+|---|---|---|---|
+| `p_total_f000_uw` | 196.392 (`ff_125c_3.63v`) | 198.319 (`ff_125c_3.63v`) | +0.98 % |
+| `p_total_f025_uw` | 211.417 (`ff_125c_3.63v`) | 212.748 (`ff_125c_3.63v`) | +0.63 % |
+| `p_total_f050_uw` | **218.554** (`ff_125c_3.63v`) | **286.672** (`tt_-40c_3.63v`) | **+31.17 %** |
+| `p_total_f075_uw` | 202.446 (`ff_125c_3.63v`) | 203.054 (`ff_125c_3.63v`) | +0.30 % |
+| `p_total_f100_uw` | 177.631 (`ff_125c_3.63v`) | 177.992 (`ff_125c_3.63v`) | +0.20 % |
+| `p_cmp_f050_uw` | 115.388 (`ff_125c_3.63v`) | **183.155** (`tt_-40c_3.63v`) | +58.6 % |
+
+Paired same-commit difference, network minus ideal control
+(`sim/vdd-full-pvt/compare_vdd.py --experiment adc-power --ideal …221712… --vddnet …223639…`):
+
+| window | largest paired move | at corner | what moved |
+|---|---|---|---|
+| f000 | 0.437 µW (`p_total`) | `ss_27c_3.30v` | nothing measurable |
+| f025 | 0.776 µW (`p_total`) | `ff_27c_2.97v` | nothing measurable |
+| **f050** | **68.568 µW (`p_total`), 68.572 µW (`p_cmp`)** | **`tt_-40c_3.63v`** | **a second excursion** |
+| f075 | 0.077 µW (`p_total`) | `ff_27c_3.63v` | nothing measurable |
+| f100 | 0.075 µW (`p_total`) | `ff_27c_2.97v` | nothing measurable |
+
+- **Every deterministic window is flat under the network**, to ≤ 0.78 µW at
+  every one of 27 corners — the September finding, reproduced on the new
+  netlist: the external ≥ 40 nF / ≤ 3 Ω budget does not move the Power row's
+  switching terms.
+- **The §4.15.1 excursion at `tt_-40c_3.30v` is not the network's.** It reads
+  146.093 µW under the ideal supply and 146.086 µW under the network
+  (`p_total_f050` 229.476 / 229.466), against 94.242 µW on the September
+  baseline at that corner: a property of this netlist on this engine, present
+  whether or not a pin network is in front of it.
+- **The network adds a second excursion, at a different corner.** At
+  `tt_-40c_3.63v` the ideal control reads `p_cmp_f050_uw` 114.583 µW and the
+  network 183.155 µW (+68.57 µW; the baseline network arm read 110.664 there).
+  That is the paired move the whole grid carries, and it lands only in the
+  mid-scale window at the `tt / −40 °C` row — the same threshold-decision
+  signature as §7.2, now with a supply perturbation tipping a decision the
+  ideal source leaves alone. It is the largest paired move this campaign has
+  recorded on any deck (September's Power pair: 2.555 µW, 1.2 % of the window).
+- **Both bounded quantities stay inside.** `p_cmp_f050_uw` at 183.155 µW is
+  16.8 µW under its 200 µW manifest ceiling — the remaining margin is 0.25×
+  the paired move, so a second excursion of this size at a corner whose
+  comparator term already sits near 115 µW would cross it; that is stated,
+  not absorbed, and the ceiling is the deck's own bias-sanity check
+  (`tb.json`), not a spec row. Worst `p_total` 286.672 µW leaves **3.49×**
+  against 1 mW and **1.74×** against the 500 µW stretch. Excluding the
+  `tt_-40c` row the worst f050 is 219.740 µW at `ff_125c_3.63v` (+0.5 % on
+  the baseline).
+- **Verdict: PASS at 27/27, no manifest bound left under the network that the
+  control leaves**, so `compare_vdd.py`'s standing sentence holds — but the
+  "nil sensitivity" reading the Supply row carries from September is **no
+  longer the whole finding** on this netlist: the network is nil on every
+  deterministic term and measurably not nil on the mid-scale comparator
+  decision at one corner. Whether either excursion reproduces is unmeasured
+  (one run each), and the engine and PDK changed under both, so nothing here
+  is attributed. Tracked by #107 and reported in the Supply row's (2b)
+  paragraph; DR-0036's values and every ratified bound are unchanged.
+
 ---
 
 ## 5. Scope item 2 — Monte Carlo on the extracted netlist: the explicit answer
