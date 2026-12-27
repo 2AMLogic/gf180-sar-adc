@@ -321,6 +321,19 @@ host client after a passing gate (`runner_compatibility: match`, runner klt `0.1
 their first **105 raw decision draws**. The maps klt wrote were not published; the stored ones were rebuilt from
 the run's evidence and are accepted by klt `0.10.14.dev890`; the host client installed later that day (`dev1239`) refuses them. The population stands at 4,665 of 22,050 raw decision draws valid, 0 of 45 corners complete,
 no grade, no verdict.
+*(2026-12-27, pass 9: [`campaigns/20261227-204844-resume9-655.md`](campaigns/20261227-204844-resume9-655.md).)* The pass-8 maps
+**could not be resumed as published**: `rebuild-maps.py` recomputed each map's `request_sha256` without the
+`--capacity-retries 6` of the pass-8 submit, so the documented resume command refused all 12
+(`differing request field(s): batch.capacity_retries`); klt's own `batch-run-history.json` had recorded the right
+digest. Pass 9 re-derived only the two request-identity fields (checked equal to that record, 12/12), passed the gate
+(`runner_compatibility: match`, runner klt `0.10.0`, ngspice 47) on klt `0.10.14.dev890`, and resumed ranks 13–24 in two
+legs for **495 new raw decision draws** (the 600 draws on those ranks include pass 8's 105). A `launching` map entry
+whose job never started is not launched by the first `--resume` over it; a second one that still cannot read it submits
+the units under a fresh job id (klayout-tools#11574). Four members were abandoned on a first pass: three recovered in
+leg 2 after their entries were re-marked `submitted`, and the fourth (`fs_v2.97_tm40`) was still abandoned at the stop.
+The next resume input is the 12 `reports/` maps (the stop copies after a read-only collect); do not edit them. The
+population stands at
+5,160 of 22,050 raw decision draws valid, 0 of 45 corners complete, no grade, no verdict.
 
 Two shards lost all five units to the 600 s kill on single instances (`ss_v3.63_tm40` shard 0 on
 `i-0f59de265f06c8378`, `sf_v3.63_tp27` shard 5 on `i-0e0e6199139d7608f`, 613 s each). A two-draw probe of

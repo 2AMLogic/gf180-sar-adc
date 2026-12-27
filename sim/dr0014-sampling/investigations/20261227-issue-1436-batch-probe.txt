@@ -1,0 +1,103 @@
+# Issue 1436 single-corner batch probes (two arms) and one same-deck control, 2026-12-27 (dispatch worker; launcher only, nothing simulated locally)
+# Purpose: establish fleet runner/client compatibility, and that each deck exports and runs, BEFORE the 27-point grids (probes 1-2); and separate the
+#   deck change from the engine change (ngspice 46 -> 47, runner klt 0.7.0 -> 0.10.0) by re-running the superseded deck bytes on today's fleet (control).
+# Command (probes): python3 sim/run_corners.py sim/dr0014-sampling/testbench-extracted --backend batch --corners tt --temps 27 --supply-tol 0 --no-write
+#   [--netlist <variant> --netlist-provenance 'extracted (probe)']
+# Command (control): same with --corners ss --temps -40 --supply 2.97 --supply-tol 0 --no-write --netlist <old deck> ; the old deck is the superseded record's
+#   committed netlist snapshot sim/dr0014-sampling/netlist-snapshots/20261020-231428-0bf0747.spice minus its 4-line frozen header, sha256 verified below.
+#   (the harness passes --wait-for-capacity 600 on submit; nothing is recorded under --no-write)
+# Base commit: 77e01c96c9c371332d04f37724d109c29da1b6d1 (origin/main), clean tree; ADC_TOP extraction 20261227-181227-015a77f8
+# Launcher toolchain: klt 0.10.14.dev1254+g7a6dc17f8b51; ngspice-47; gf180mcuD @ open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7 (search_root:~/.ciel); pins satisfied
+# Fields below are read from the klt reports the harness left under sim/.work (git-ignored); the grid records carry the same fields in their Environment sections.
+
+## PROBE 1 -- ideal V_DD control deck (committed, unmodified)
+deck: sim/dr0014-sampling/testbench-extracted/tb_dr0014_sampling_extracted.spice; sha256 3fb220867a4acc50d4510d76a6d9dd4553763764381a66ea88a0d3a0f86477e6
+point: tt/novdd/27C (klt corner id); klt status pass; corner status pass; engine exit 0; killed by signal None
+fleet job: klt-sim-f8ef010c5daf; c6i.4xlarge (us-east-1, spot); state done; exit 0; job elapsed 114 s; unit runtime 102.787 s; peak RSS 1614651392 B
+capacity wait: requested 600.0 s (flag); waited 67.833 s; attempts 2
+runner klt 0.10.0 / client klt 0.10.14.dev1254+g7a6dc17f8b51: runner_compatibility match; request features supported (missing: none)
+engine: ngspice 47 on the worker (/usr/local/bin/ngspice, binary sha256 b53a1e335ff21d2f...); worker-vs-launcher engine build comparison mismatch (different binaries; a local run is not the comparison here)
+PDK stamp (executed): open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7 (sources-sha256 4ca10280ae9f293a...); stamp comparison match
+models library sha256 f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24; models comparison match
+generated body sha256 84e93142928265d797250da2e37dfbabaa14e117a0204539208aabce2d837b0a (scope staged); request sha256 94ce64e08abc2f49805323289dd747e6524124c366cd0bbfcfa980ec3725f48d; body on disk 84e93142928265d797250da2e37dfbabaa14e117a0204539208aabce2d837b0a
+job ceiling: conservative_serial_bound; per-unit timeout 300 s; job bound 420.0 s of 3600.0 s; exceeds ceiling False
+report diagnostics: warning batch_ngspice_init_unverified
+corner diagnostics: info dc_homotopy_recovery: DC operating point recovered via dynamic gmin stepping
+harness stdout (header, per-point line and status):
+  backend   : klt sim (batch) -- grid runs off this host; engine/PDK checked from klt's report
+  corners   : tt
+  temps (C) : 27
+  supply (V): 3.3 (nominal 3.3 +/-0%)
+  points    : 1  (jobs=8)
+  record id : 20261227-220535-77e01c9
+  [  1/1] ok   tt_27c_3.30v               tp_inj_p_l0_lsb=0.0753654  tp_inj_n_l0_lsb=0.0745682  tp_inj_mis_l0_lsb=7.971910e-04  tp_inj_p_l1_lsb=0.0756599  tp_inj_n_l1_lsb=0.0750607  tp_inj_mis_l1_lsb=5. ...
+  summary (1/1 points ok, 470.1s):
+  evidence  : not recorded (--no-write)
+  status    : PASS
+
+## PROBE 2 -- V_DD pin-network variant deck (#393 / DR-0036: 3 ohm || 477.46 nH, 40 nF, 1 MHz corner)
+deck: sim/.work/issue-1436/tb_dr0014_sampling_extracted_vddnet.spice; sha256 0ff7a61b6516dd15044b5f6b11bee33a704691f3a87d4a09d62b54de492e2808
+point: tt/novdd/27C (klt corner id); klt status pass; corner status pass; engine exit 0; killed by signal None
+fleet job: klt-sim-00306e19ee82; c7i.4xlarge (us-east-1, spot); state done; exit 0; job elapsed 133 s; unit runtime 124.451 s; peak RSS 1615458304 B
+capacity wait: requested 600.0 s (flag); waited 0.0 s; attempts 0
+runner klt 0.10.0 / client klt 0.10.14.dev1254+g7a6dc17f8b51: runner_compatibility match; request features supported (missing: none)
+engine: ngspice 47 on the worker (/usr/local/bin/ngspice, binary sha256 b53a1e335ff21d2f...); worker-vs-launcher engine build comparison mismatch (different binaries; a local run is not the comparison here)
+PDK stamp (executed): open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7 (sources-sha256 4ca10280ae9f293a...); stamp comparison match
+models library sha256 f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24; models comparison match
+generated body sha256 10d6674f5ccb701cdb39a937767b66a179fd236f2999b0ffd238ffa7933e3bb3 (scope staged); request sha256 94ce64e08abc2f49805323289dd747e6524124c366cd0bbfcfa980ec3725f48d; body on disk 10d6674f5ccb701cdb39a937767b66a179fd236f2999b0ffd238ffa7933e3bb3
+job ceiling: conservative_serial_bound; per-unit timeout 300 s; job bound 420.0 s of 3600.0 s; exceeds ceiling False
+report diagnostics: warning batch_ngspice_init_unverified
+corner diagnostics: info dc_homotopy_recovery: DC operating point recovered via dynamic gmin stepping
+harness stdout (header, per-point line and status):
+  backend   : klt sim (batch) -- grid runs off this host; engine/PDK checked from klt's report
+  corners   : tt
+  temps (C) : 27
+  supply (V): 3.3 (nominal 3.3 +/-0%)
+  points    : 1  (jobs=8)
+  record id : 20261227-221425-77e01c9
+  [  1/1] ok   tt_27c_3.30v               tp_inj_p_l0_lsb=0.0694955  tp_inj_n_l0_lsb=0.0683735  tp_inj_mis_l0_lsb=0.00112204  tp_inj_p_l1_lsb=0.0697348  tp_inj_n_l1_lsb=0.0688522  tp_inj_mis_l1_lsb=8.82 ...
+  summary (1/1 points ok, 237.9s):
+  evidence  : not recorded (--no-write)
+  status    : PASS
+
+## CONTROL -- the superseded record's own deck bytes (20260805 extraction, sha256 4fea809d...) on today's fleet engine, at the corner of largest old-vs-new move
+deck: sim/.work/issue-1436/old-deck-4fea809d.spice; sha256 4fea809d68eba487643e166fb30011b5bbf3c32056644778afab98ecfdf1dd2f
+point: ss/novdd/-40C (klt corner id); klt status pass; corner status pass; engine exit 0; killed by signal None
+fleet job: klt-sim-a0b6ad192f5e; c7i.4xlarge (us-east-1, spot); state done; exit 0; job elapsed 124 s; unit runtime 111.267 s; peak RSS 1489711104 B
+capacity wait: requested 600.0 s (flag); waited 0.0 s; attempts 0
+runner klt 0.10.0 / client klt 0.10.14.dev1254+g7a6dc17f8b51: runner_compatibility match; request features supported (missing: none)
+engine: ngspice 47 on the worker (/usr/local/bin/ngspice, binary sha256 b53a1e335ff21d2f...); worker-vs-launcher engine build comparison mismatch (different binaries; a local run is not the comparison here)
+PDK stamp (executed): open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7 (sources-sha256 4ca10280ae9f293a...); stamp comparison match
+models library sha256 f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24; models comparison match
+generated body sha256 a1edaf62f43dac8f75e5ade8bd9a210d9d1ba614113e15a02c53ff810b606385 (scope staged); request sha256 d14b51ea59d43ec206d842b66c8cb25cd0549eac35840ee29f920f3869de4597; body on disk a1edaf62f43dac8f75e5ade8bd9a210d9d1ba614113e15a02c53ff810b606385
+job ceiling: conservative_serial_bound; per-unit timeout 300 s; job bound 420.0 s of 3600.0 s; exceeds ceiling False
+report diagnostics: warning batch_ngspice_init_unverified
+corner diagnostics: info dc_homotopy_recovery: DC operating point recovered via dynamic gmin stepping
+harness stdout (header, per-point line and status):
+  backend   : klt sim (batch) -- grid runs off this host; engine/PDK checked from klt's report
+  corners   : ss
+  temps (C) : -40
+  supply (V): 2.97 (nominal 2.97 +/-0%)
+  points    : 1  (jobs=8)
+  record id : 20261227-230234-ee255f6
+  [  1/1] ok   ss_-40c_2.97v              tp_inj_p_l0_lsb=0.0183498  tp_inj_n_l0_lsb=0.0174903  tp_inj_mis_l0_lsb=8.595620e-04  tp_inj_p_l1_lsb=0.01852  tp_inj_n_l1_lsb=0.0177443  tp_inj_mis_l1_lsb=7.75 ...
+  summary (1/1 points ok, 219.9s):
+  evidence  : not recorded (--no-write)
+  status    : PASS
+
+## Reading
+Compatibility (probes 1-2): job state done, exit 0, corner ok. Runner klt 0.10.0 is compatible with client klt 0.10.14.dev1254+g7a6dc17f8b51 (runner_compatibility match,
+no missing request features); the worker engine is ngspice 47 (>= pinned floor 46); the executed PDK stamp open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7
+matches the pin; the models library sha256 f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24 matches. Compatibility established, so the grids were
+submitted afterwards as --timeout 600 --max-units-per-job 5 (the superseded record's 9-unit jobs ran 290-460 s per unit under worker contention, which the
+current 300 s default per-unit timeout would cut off; 5 x 600 + 120 = 3120 s fits the 3600 s whole-job ceiling).
+Reproduction (probes 1-2): all 43 printed measurements of each probe's tt_27c_3.30v point equal the tt_27c_3.30v row of the corresponding grid record
+(20261227-221925-77e01c9 ideal, 20261227-223624-ee255f6 V_DD network).
+Attribution (control): all 43 printed measurements of the superseded deck on today's fleet engine (job klt-sim-a0b6ad192f5e, ngspice 47, runner klt 0.10.0) equal the
+ss_-40c_2.97v row of the superseded record 20261020-231428-0bf0747 (ngspice 46, runner klt 0.7.0) -- the corner of the largest old-vs-new move on 10 measurements.
+The engine and runner change therefore contributes nothing visible at the printed precision at that corner, and the old-vs-new deltas in
+20261227-issue-1436-extraction-refresh.md are attributable to the deck (the 20261227 extraction), not to the toolchain.
+Diagnostics: dc_homotopy_recovery is ngspice's informational DC-convergence path (recovered via dynamic gmin stepping); it is on all 54 units of the two new
+grid reports as well, and the superseded records' klt 0.7.0 reports carry no corner diagnostics at all, so it cannot be compared back. batch_ngspice_init_unverified
+is klt's standing caveat that the worker does not confirm ngspice applied options.ngspice_init (numdgt=10), with the request identity digest_reported; the
+printed measurements carry 6 significant digits in both the probes and the grids.
