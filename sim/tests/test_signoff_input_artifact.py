@@ -11,6 +11,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
@@ -58,17 +59,32 @@ class InputArtifact(unittest.TestCase):
         self.assertEqual(self.failures(), ["item X: pinned artifact is missing: a.gds"])
 
 
-class WorkerEngineLine(unittest.TestCase):
-    def test_reads_engine_and_job_from_each_side(self):
-        env = {"engine_host": "worker", "engine_version": "47",
-               "remote": {"job_id": "klt-sim-abc"}}
-        line = pex._worker_engine_line(
-            {"testbenches": [{"sides": {"schematic": {"environment": env}}}]})
-        self.assertIn("schematic: `engine_host=worker`, `engine_version=47`, "
-                      "job `klt-sim-abc`", line)
+class EngineLine(unittest.TestCase):
+    ENV = {"engine_host": "worker", "engine_version": "47",
+           "remote": {"job_id": "klt-sim-abc"}}
+    REPORT = {"testbenches": [{"sides": {"schematic": {"environment": ENV}}}]}
 
-    def test_report_without_environment_says_so(self):
-        self.assertIn("no per-side `environment`", pex._worker_engine_line({}))
+    def record(self, report, backend):
+        with mock.patch.object(pex, "ngspice_version", lambda: "HOST-NGSPICE"), \
+                mock.patch.object(pex, "git", lambda *_a: "sha"):
+            return pex.record_body(
+                "rid", {}, {"variant": "v", "version": "1"}, report, 0, ["klt"],
+                1.0, backend, [], remote={})
+
+    def test_report_environment_wins_over_an_empty_deck_scan(self):
+        for backend in ("batch", None):
+            body = self.record(self.REPORT, backend)
+            self.assertIn("schematic: `engine_host=worker`, `engine_version=47`, "
+                          "job `klt-sim-abc`", body)
+            self.assertNotIn("HOST-NGSPICE", body)
+            self.assertNotIn("Batch-fleet decks", body)
+
+    def test_host_engine_is_named_only_for_an_unreported_local_run(self):
+        self.assertIn("HOST-NGSPICE", self.record({}, "local"))
+        for backend in ("batch", None):
+            body = self.record({}, backend)
+            self.assertNotIn("HOST-NGSPICE", body)
+            self.assertIn("engine: not reported", body)
 
 
 if __name__ == "__main__":

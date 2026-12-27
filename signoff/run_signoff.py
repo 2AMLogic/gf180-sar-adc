@@ -1705,7 +1705,7 @@ def selftest(root: str) -> int:
             "control in the same change rather than leaving it vacuous."
         )
     swap_from, swap_to = f"{swap_item}.analog", f"{swap_item}.digital"
-    copied = ("file", "manifest_pins", "envelope_asserts", "artifacts")
+    copied = ("file", "manifest_pins", "envelope_asserts", "artifacts", "input_artifact")
 
     def _repoint_citation(d):
         _mutate_json(
@@ -1714,21 +1714,26 @@ def selftest(root: str) -> int:
                 {swap_from: dict(doc["evidence"][swap_to])}
             ),
         )
-        _mutate_json(
-            os.path.join(d, FRESHNESS_REL),
-            lambda doc: doc["citations"][swap_from].update(
-                {k: dict(doc["citations"][swap_to][k])
-                 if isinstance(doc["citations"][swap_to][k], dict)
-                 else doc["citations"][swap_to][k]
-                 for k in copied}
-            ),
-        )
+        def _swap_declaration(doc):
+            source = doc["citations"][swap_to]
+            target = doc["citations"][swap_from]
+            for k in copied:
+                # Absent on the source means absent on the target too: a
+                # left-over `input_artifact` would fail for its own reason.
+                target.pop(k, None)
+                if k in source:
+                    target[k] = source[k]
+
+        _mutate_json(os.path.join(d, FRESHNESS_REL), _swap_declaration)
 
     case(
         f"an existing citation ({swap_from}) re-pointed at the other "
         f"partition's envelope ({swap_to}), with freshness.json updated to "
         "match",
         _repoint_citation,
+        # Required by name: only the report's own citation remembers what the
+        # row was graded on, so no other failure counts.
+        [f"row T1#{swap_from}: report was graded on "],
     )
     # Issue #560: the item-1 attestation pins every file its inventory lists.
     # An edit to an inventoried source, or to the inventory itself (dropping a

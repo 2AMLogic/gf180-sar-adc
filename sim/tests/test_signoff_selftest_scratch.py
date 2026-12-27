@@ -65,6 +65,7 @@ class SelftestScratchLifetimeTests(unittest.TestCase):
 
         citations = mod.load_json(str(REPO), mod.FRESHNESS_REL)["citations"]
         required = ["tampered"]
+        required += [f"row T1#{n}.analog: report was graded on " for n in "12345"]
         for _key, label, part in mod._iter_citation_specs(citations):
             target = part.get("input_artifact")
             if target:
