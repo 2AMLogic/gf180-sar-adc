@@ -26,6 +26,12 @@ input the committed verdict rests on.
     in `signoff/freshness.json` -- so editing `layout/adc-top/adc_block.gds`
     without re-running DRC turns CI red on the next pull request, which is
     the whole point;
+  * for a citation that names an `input_artifact`, that the envelope's own
+    `provenance.input.content_hash` is still the hash of that committed
+    file -- the join between the two pins above, so an input that moved and
+    was re-pinned (by `--regen` or by hand) without re-running the flow
+    fails `--check` instead of passing with only the grader's
+    `input: CHANGED` disclosure on a `met` row (issue #867);
   * every file a `klt signoff --attest` envelope hashes in its own
     `attestation.checks[]` still hashes to what that envelope recorded.
     This is a DIFFERENT claim from the pin above: `--regen` rewrites the
@@ -132,6 +138,14 @@ RUN_SIGNOFF_REL = "signoff/run_signoff.py"
 #: file its inventory named, which is what `_stale_attestation_paths()`
 #: re-derives (issue #764).
 ATTEST_PRODUCER = "klt signoff --attest"
+
+#: The field an envelope carries about the input IT consumed -- the hash
+#: the manifest's `content_hash` is compared against for every anchored
+#: citation (see `mint_attestations`), and the one `klt signoff` re-hashes
+#: for the kinds whose input field it knows. A freshness citation may name
+#: the repo file that hash was computed over as `input_artifact`; `check()`
+#: then asserts the two still agree (issue #867).
+INPUT_HASH_FIELD = "provenance.input.content_hash"
 
 #: T1 items 1 and 2 accept only an artifact-anchored `generic` envelope
 #: (klayout-tools#2718; item 1 only from `klt signoff --attest`, #2844), so
@@ -579,6 +593,42 @@ def _check_envelope_and_artifacts(root: str, label: str, spec: dict, fail, ok) -
             )
         else:
             ok(f"{label}: {artifact} unchanged")
+
+    # 3b. ...and the envelope's own statement about the input it consumed
+    #     still describes a pinned artifact. Steps 2 and 3 pin two things
+    #     side by side -- what the envelope SAYS it read and what the tree
+    #     IS -- and `--regen` refreshes both, so an input that moved and was
+    #     re-pinned without re-running the flow stayed green, with only the
+    #     grader's `input: CHANGED` disclosure on a `met` row (issue #867:
+    #     7.analog, GDS `e34ae69a` -> `4dbbb574`). `input_artifact` names
+    #     the repo file the hash was computed over; the file itself stays
+    #     under `artifacts`, so the same bytes get both checks.
+    input_artifact = spec.get("input_artifact")
+    if input_artifact is not None:
+        if input_artifact not in (spec.get("artifacts") or {}):
+            fail(
+                f"{label}: input_artifact {input_artifact} is not pinned "
+                "under artifacts -- it must be, so the same bytes get both "
+                "checks"
+            )
+        else:
+            try:
+                recorded = dotted(envelope, INPUT_HASH_FIELD)
+            except KeyError:
+                fail(f"{label}: {spec['file']} no longer carries `{INPUT_HASH_FIELD}`")
+            else:
+                current = sha256(os.path.join(root, input_artifact))
+                if recorded != current:
+                    fail(
+                        f"{label}: {spec['file']} says it read {input_artifact} "
+                        f"at {recorded}, but the committed file hashes to "
+                        f"{current} -- the envelope is stale: its input moved "
+                        "and was re-pinned without re-running the flow that "
+                        f"produced {spec['file']}. Re-run that flow, then "
+                        "`signoff/run_signoff.py --regen`"
+                    )
+                else:
+                    ok(f"{label}: envelope input hash matches {input_artifact}")
 
     # 4. ...and, for an attested envelope, the hashes it records ITSELF.
     #    `artifacts` above is a pin `--regen` rewrites from the tree; these
@@ -1799,6 +1849,36 @@ def selftest(root: str) -> int:
             f"({bench}) was edited and `--regen`'d, leaving its envelope "
             "attesting the pre-edit bytes",
             lambda d, _p=bench: _edit_and_repin(d, _p),
+        )
+
+    # The same sequence on a citation's INPUT (issue #867): the artifact a
+    # klt envelope says it read moves, `--regen` refreshes the `artifacts`
+    # pins from the tree, and the envelope still describes the pre-edit
+    # bytes. Every pin agreed with itself, so `--check` stayed green while
+    # the grader printed `input: CHANGED` on a `met` row (7.analog, GDS
+    # `e34ae69a` -> `4dbbb574`). `input_artifact` is the join, and this is
+    # its control: the repin is literally what `regen()` does, and only the
+    # input-hash comparison can catch it. Attested citations are skipped --
+    # the case above already covers those, through a different comparison.
+    by_input_artifact: dict = {}
+    for key, _label, part in _iter_citation_specs(freshness["citations"]):
+        target = part.get("input_artifact")
+        if target and os.path.exists(os.path.join(root, part["file"])):
+            if not _is_attestation(load_json(root, part["file"])):
+                by_input_artifact.setdefault(target, []).append(key)
+    if not by_input_artifact:
+        raise ToolingError(
+            "no citation in signoff/freshness.json declares an "
+            "`input_artifact` -- this selftest's stale-input control has "
+            "nothing to tamper with. If that was deliberate, remove the "
+            "control in the same change rather than leaving it vacuous."
+        )
+    for target, keys in sorted(by_input_artifact.items()):
+        case(
+            f"the input behind {'/'.join(sorted(set(keys)))} ({target}) "
+            "was edited and `--regen`'d, leaving the envelope describing "
+            "the pre-edit bytes",
+            lambda d, _p=target: _edit_and_repin(d, _p),
         )
 
     # Item 11's compound (list-shaped) citation control (issue #347). Every

@@ -40,13 +40,13 @@ difference is closable without a per-pin rewiring layer:
 Like the retired `run_pex_comparator.py`, this runner pins its OWN `klt` rather than
 moving `layout/toolchain.json`'s production pin (whose blast radius that
 module's docstring explains, and which #426 owns). The pin is the PyPI
-release `klayout-tools==0.9.0` (tag `v0.9.0`, commit `PEX_KLT_COMMIT`),
+release `klayout-tools==0.10.0` (tag `v0.10.0`, commit `PEX_KLT_COMMIT`),
 verified through `klt version --format json` -- `is_release` must be true,
-so a dev build that merely calls itself 0.9.0 is refused. Run it from a
+so a dev build that merely calls itself 0.10.0 is refused. Run it from a
 throwaway environment, never a host-wide install:
 
-    uv venv /tmp/klt-0.9.0 && uv pip install --python /tmp/klt-0.9.0/bin/python klayout-tools==0.9.0
-    python3 layout/adc-top/parasitics/run_pex_adc_block.py --klt /tmp/klt-0.9.0/bin/klt
+    uv venv /tmp/klt-0.10.0 && uv pip install --python /tmp/klt-0.10.0/bin/python klayout-tools==0.10.0
+    python3 layout/adc-top/parasitics/run_pex_adc_block.py --klt /tmp/klt-0.10.0/bin/klt
 
 ## What this script does
 
@@ -156,11 +156,12 @@ from klt_env import (  # noqa: E402
     sha256,
 )
 
-#: The released `klt` this run pins (PyPI `klayout-tools==0.9.0`, tag v0.9.0).
-#: Bumped from 0.7.0: the batch runner image is baked to 0.9.0 and a client
-#: whose version differs is refused (`runner_compatibility`).
-PEX_KLT_VERSION = "0.9.0"
-PEX_KLT_COMMIT = "5dbbad05ff42265c92a6f3d2f20d1bbcd2957d49"
+#: The released `klt` this run pins (PyPI `klayout-tools==0.10.0`, tag v0.10.0).
+#: Bumped from 0.9.0 (issue #867): the batch runner image is baked to 0.10.0
+#: and refused the 0.9.0 client (`batch_runner_version_mismatch`, exit 87);
+#: 0.10.0 is also `layout/toolchain.json`'s pin.
+PEX_KLT_VERSION = "0.10.0"
+PEX_KLT_COMMIT = "9152898a2cde84ba0ec2d95b1053ba3274053108"
 
 EXPERIMENT_DIR = os.path.join(REPO_ROOT, "sim", "adc-block-pex")
 TESTBENCH_DIR = os.path.join(EXPERIMENT_DIR, "testbench")

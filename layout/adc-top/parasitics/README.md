@@ -825,6 +825,17 @@ against its own PDK root. The host-absolute rewrite used for the local
 backend fails remotely with `model library not found` (filed generically as
 klayout-tools#3296).
 
+**Update (issue #867): re-taken on the edge-pin stream, pin at klt 0.10.0.**
+The fleet's runner image is baked to 0.10.0 and refused the runner's 0.9.0
+client (`batch_runner_version_mismatch`, exit 87), so `PEX_KLT_VERSION`
+moved to the released 0.10.0 — `layout/toolchain.json`'s pin too — and the
+full grid ran again on `adc_block.gds` `4dbbb574…`: 468/468 delta rows pass
+([`sim/adc-block-pex/records/20261227-225237-77e01c96.md`](../../../sim/adc-block-pex/records/20261227-225237-77e01c96.md)).
+Against the 2026-11-19 envelope the schematic side is unchanged and the
+extracted `vres_diff` moved by −15 .. −5 µV, `vtop_cm` by −190 .. −80 µV;
+the decision rows still pass on every corner. `7.analog` cites it
+(`signoff/records/20261227-225418-77e01c96.md`).
+
 ## `adc_block` coverage (this revision)
 
 `remediate_extracted.py` identifies every rewrite structurally (PMOS body
