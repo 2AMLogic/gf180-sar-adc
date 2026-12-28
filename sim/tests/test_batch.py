@@ -124,17 +124,18 @@ class ExportabilityTests(unittest.TestCase):
     def test_op_manifest_maps_to_a_single_op_analysis(self):
         tb = make_tb(self.root, {"analyses": ["op"], "measure": {"vout": "v(out)"}})
         plan = batch.check_exportable(tb)
-        self.assertEqual((plan.kind, plan.args, plan.meas_cards), ("op", "", ()))
+        self.assertEqual((plan.kind, plan.args), ("op", ""))
+        self.assertEqual(plan.measurements, ({"name": "vout", "expr": "v(out)"},))
 
     def test_tran_meas_lines_become_meas_cards(self):
         tb = make_tb(self.root, TRAN_MANIFEST)
         plan = batch.check_exportable(tb)
         self.assertEqual(plan.kind, "tran")
         self.assertEqual(plan.args, "5n 1u")
-        self.assertEqual(
-            [card for _, card in plan.meas_cards],
-            [".meas tran a MAX v(out) FROM=0.1u", ".meas tran b WHEN v(out)=1.4 RISE=2"],
-        )
+        self.assertEqual(plan.measurements[:2], (
+            {"name": "a", "spice": ".meas tran a MAX v(out) FROM=0.1u"},
+            {"name": "b", "spice": ".meas tran b WHEN v(out)=1.4 RISE=2"},
+        ))
 
     def test_grouping_analysis_and_measurements_preserves_the_scalar_export(self):
         separate = batch.check_exportable(make_tb(self.root, TRAN_MANIFEST))
@@ -162,8 +163,9 @@ class ExportabilityTests(unittest.TestCase):
         tb = make_tb(self.root, manifest)
         plan = batch.check_exportable(tb)
         self.assertTrue(plan.linearize)
-        self.assertEqual([n for n, _ in plan.lets], ["a1", "b1"])
-        self.assertIn("(2*pi*1e6*time)", plan.lets[0][1])
+        lets = [m for m in plan.measurements if m["name"] in ("a1", "b1")]
+        self.assertEqual([m["name"] for m in lets], ["a1", "b1"])
+        self.assertIn("(2*pi*1e6*time)", lets[0]["expr"])
         request = batch.build_request(
             tb, make_pdk(self.root / "pdk"), plan, corners.resolve_corners(["tt"]),
             [27.0], netlist_name="x.spice", timeout_s=60,
@@ -670,7 +672,9 @@ class ParamExpressibleTests(unittest.TestCase):
         )
         by_name = {m["name"]: m for m in request["measurements"]}
         # one stop-time probe rides along after the manifest's (issue #1291)
-        self.assertEqual(len(by_name), len(plan.meas_cards) + len(tb.measure) + 1)
+        cards = sum(line.split()[0].lower() == "meas" for line in tb.analysis_lines if line.split())
+        self.assertEqual(len(plan.measurements), cards + len(tb.measure))
+        self.assertEqual(len(by_name), len(plan.measurements) + 1)
         for name in tb.measure:
             with self.subTest(measurement=name):
                 self.assertIn("param='", by_name[name]["spice"], by_name[name])
@@ -764,6 +768,43 @@ class RequestShapeTests(unittest.TestCase):
         self.assertEqual(strip(a.request), strip(b.request))
         self.assertEqual(a.request["options"]["save_mode"], "netlist")
         self.assertEqual(a.request["batch"], {"runner_version_check": "warn"})
+
+    def test_the_plan_is_resolved_once_and_copied_into_every_supply_request(self):
+        """Issue #1447: preflight resolves the manifest once and keeps both of
+        the resolver's outputs on the plan; the per-supply builder copies the
+        resolved entries instead of walking the same ordering and scope logic
+        again for every supply."""
+        with mock.patch.object(batch, "_resolve_measurements",
+                               wraps=batch._resolve_measurements) as resolve:
+            plan = batch.check_exportable(self.tb)
+            members = self._set()
+        self.assertEqual(resolve.call_count, 1)
+        self.assertEqual(plan, self.plan)
+        emitted = [{"name": "h_end_1", "expr": runner.final_time_expr()}, *plan.measurements]
+        for member in members:
+            with self.subTest(supply=member.supply_v):
+                self.assertEqual(member.request["measurements"], emitted)
+
+    def test_each_supply_request_owns_its_measurement_entries(self):
+        """The supplies of one set share the plan, so each request is handed
+        its own list of its own entry dicts: an edit to one request's list or
+        entries reaches neither its siblings nor the plan (issue #1447)."""
+        first, second, third = self._set()
+        expected = [dict(m) for m in second.request["measurements"]]
+        first.request["measurements"].append({"name": "extra", "expr": "1"})
+        first.request["measurements"][1]["spice"] = ".meas tran a MAX v(out) FROM=9u"
+        for other in (second, third):
+            with self.subTest(supply=other.supply_v):
+                self.assertEqual(other.request["measurements"], expected)
+        self.assertEqual(self.plan.measurements[0]["spice"], ".meas tran a MAX v(out) FROM=0.1u")
+
+    def test_a_request_emits_the_plan_that_was_validated(self):
+        """The entries a request emits were resolved beside the names its
+        report is scored by, so the two cannot disagree -- a manifest edited
+        after preflight does not reach a request unvalidated (issue #1447)."""
+        self.tb.measure["span_ns"] = "(b-a)*1e6"
+        span = {m["name"]: m for m in self._request()["measurements"]}["span_ns"]
+        self.assertEqual(span, {"name": "span_ns", "spice": ".meas tran span_ns param='(b-a)*1e9'"})
 
     def test_the_requests_name_the_variant_only_never_an_install_root(self):
         """Issue #1343: the install the harness selected reaches klt through

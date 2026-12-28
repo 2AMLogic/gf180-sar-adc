@@ -404,25 +404,34 @@ def klt_backend_flag(requested: str) -> list[str]:
 
 @dataclass(frozen=True)
 class AnalysisPlan:
+    """What one grid asks ``klt sim`` to run, checked once by :func:`check_exportable`.
+
+    For a scalar analysis the measurement entries and the names their values
+    are read back by are resolved together, once, and every supply request
+    (:func:`build_request`) and the readback (:func:`to_point_results`) use
+    that one resolution -- so a request cannot emit under names the scoring
+    was not mapped to (issue #1447). A ``klt_sim`` block is carried as
+    written (:func:`_steps_plan`).
+    """
+
     kind: str
     args: str
-    #: (name, ".meas ..." card) in manifest order.
-    meas_cards: tuple[tuple[str, str], ...]
+    #: The request's ``measurements`` for a scalar analysis, in execution
+    #: order: the manifest's ``.meas`` cards, then one ``spice`` card or
+    #: ``expr`` entry per ``measure`` map entry it emits. The resolver's
+    #: (:func:`_resolve_measurements`) first output, kept beside its second.
+    #: Unused when ``steps`` is set.
+    measurements: tuple[dict, ...]
     #: harness measurement name -> klt measurement name that carries its value.
     value_names: dict
     #: Set when the manifest carries a ``klt_sim`` block: the request's
     #: ``analysis_steps`` and derived ``measurements`` -- the manifest's block
     #: with a stop-time probe added to every ``tran`` step. ``kind`` is
-    #: then ``"steps"`` and ``args`` / ``meas_cards`` are unused.
+    #: then ``"steps"`` and ``args`` / ``measurements`` are unused.
     steps: dict | None = None
     #: A bare ``linearize`` line after a ``tran`` analysis -> klt's
     #: ``analysis.linearize`` (klayout-tools#4014).
     linearize: bool = False
-    #: ``let name = expr`` lines in manifest order -> klt ``expr`` measurements.
-    #: A ``let`` whose right-hand side reads the bare ``time`` vector is a
-    #: vector, not a scalar result: it is inlined into later expressions
-    #: instead of being emitted as a measurement.
-    lets: tuple[tuple[str, str], ...] = ()
     #: One ``(stop, name)`` per ``tran`` the request runs, in order: the
     #: stop it declares (:class:`runner.TransientStop`), and the name ``klt
     #: sim`` reports its probe's verdict under -- the probe's own name for a
@@ -501,6 +510,11 @@ def check_exportable(tb: Testbench) -> AnalysisPlan:
     A manifest with a ``klt_sim`` block must carry a current ``klt_sim_pin``
     (:func:`_check_klt_sim_pin`) -- the block bypasses the derivation below,
     so the pin is what makes an edit to either side of the pair loud.
+
+    Both of the resolver's outputs stay on the plan -- the entries a request
+    emits and the names their values are read back by -- so a grid resolves
+    its measurements once here, and :func:`build_request` copies that result
+    for each supply instead of resolving the same manifest again (issue #1447).
     """
     if tb.klt_sim is not None:
         _check_klt_sim_pin(tb)
@@ -545,10 +559,10 @@ def check_exportable(tb: Testbench) -> AnalysisPlan:
     if len(set(meas_names)) != len(meas_names):
         raise NotExportable("duplicate meas names; klt sim would read back an ambiguous value")
 
-    _, value_names = _resolve_measurements(kind, tuple(cards), tuple(lets), tb.measure)
+    measurements, value_names = _resolve_measurements(kind, tuple(cards), tuple(lets), tb.measure)
     _refuse_probe_clash(meas_names + list(tb.measure), tb)
     return AnalysisPlan(
-        kind, args, tuple(cards), value_names, linearize=linearize, lets=tuple(lets),
+        kind, args, tuple(measurements), value_names, linearize=linearize,
         stops=tuple((stop, stop.probe) for stop in runner.transient_stops(lines[:1])),
     )
 
@@ -878,10 +892,17 @@ def build_request(
     ``pool`` (:func:`pool_options`) is the worker-pool bound the job runs its
     units under, merged into ``options`` after the keys the harness always
     sets; ``None`` adds nothing.
+
+    ``tb`` is not read: the plan (:func:`check_exportable`) already carries
+    everything the request takes from the manifest, resolved once per grid,
+    and the parameter stays so a plan and its testbench are passed together
+    as before. Each scalar request gets its own copy of the plan's entries --
+    the supplies of one set (:func:`build_supply_set`) share the plan, and an
+    edit to one request's list or entries must not reach its siblings.
     """
     measurements: list[dict] = []
     if plan.steps is None:
-        measurements, _ = _resolve_measurements(plan.kind, plan.meas_cards, plan.lets, tb.measure)
+        measurements = [dict(entry) for entry in plan.measurements]
         # klt evaluates expressions after linearize, which creates a resampled
         # plot. A scalar request makes exactly one solve, so tran1 still holds
         # its original timesteps. Capture the endpoint before any manifest let.
