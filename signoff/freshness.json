@@ -39,6 +39,21 @@
     "                    `artifacts_note` saying why -- otherwise a citation",
     "                    with no pinned bytes would get zero hash coverage",
     "                    while `--check` still printed `[ok]` for it.",
+    "    input_artifact  OPTIONAL, hand-written: the repo file whose bytes the",
+    "                    cited envelope's own `provenance.input.content_hash`",
+    "                    was computed over -- the layout a DRC, ERC or `klt",
+    "                    pex` run read, the netlist an LVS run compared, the",
+    "                    document a generic envelope wraps. It must also be",
+    "                    pinned under `artifacts`. `--check` asserts the",
+    "                    envelope's hash still equals the committed file's:",
+    "                    the one comparison `artifacts` alone lacked, because",
+    "                    `--regen` re-pins `artifacts` from the tree, so an",
+    "                    input that moved without its flow being re-run left",
+    "                    every pin agreeing with itself and the row `met`,",
+    "                    with only the grader's `input: CHANGED` disclosure",
+    "                    (issue #867, 7.analog). Leave it off where no single",
+    "                    repo file is the input (a source-role hash over",
+    "                    several files, a compound hash) and say so in `note`.",
     "    parts           ONLY for a COMPOUND item (T1 item 11, klayout-tools",
     "                    #2025): a list of the shape above (`file`/",
     "                    `manifest_pins`/`manifest_pin_note`/`envelope_asserts`/",
@@ -139,7 +154,8 @@
       },
       "artifacts": {
         "layout/adc-top/adc_block.gds": "sha256:4dbbb57452f5e0acb1045527e75fd5d4da63457366596ce748d71f725a46ba2d"
-      }
+      },
+      "input_artifact": "layout/adc-top/adc_block.gds"
     },
     "3.digital": {
       "file": "design/sar-logic/flow/sar_ctrl/reports/20261208-210523-7c1e260f.mcu7t5v0.pnr_drc.json",
@@ -165,7 +181,8 @@
       },
       "artifacts": {
         "layout/adc-top/sar_ctrl/sar_ctrl.gds": "sha256:6463fa6be608980981e6d4a0ca1391106f0022d0bea36a9f0d7e26a59d6bc168"
-      }
+      },
+      "input_artifact": "layout/adc-top/sar_ctrl/sar_ctrl.gds"
     },
     "4.analog": {
       "file": "layout/lvs/reports/20261227-181041-015a77f8/adc_block.lvs.json",
@@ -255,7 +272,8 @@
       "artifacts": {
         "layout/adc-top/adc_block.spice": "sha256:ef6a5102f5dbc0d71f281b1e4b85df3af99f5efef6734623e06b0bdb0e1aee8d",
         "layout/adc-top/adc_block.ref.spice": "sha256:004f38dcb8b007efc98118505fbf213b4b3d710d3589a144ad897d7c5ac0b91c"
-      }
+      },
+      "input_artifact": "layout/adc-top/adc_block.spice"
     },
     "4.digital": {
       "file": "layout/lvs/sar_ctrl/reports/20261208-210607-7c1e260f/gatelevel.lvs.json",
@@ -287,7 +305,8 @@
       "artifacts": {
         "layout/lvs/sar_ctrl/reports/20261208-210607-7c1e260f/gatelevel.extract.spice": "sha256:2cba396e204479c3402a461514a9ac39e47503fa13e64297532ca86bd23d8692",
         "layout/adc-top/sar_ctrl/sar_ctrl.v": "sha256:acea9f2576b55347b5ab9b2941961a2fd5e391f99c6c095979fccbf70bcd63fa"
-      }
+      },
+      "input_artifact": "layout/lvs/sar_ctrl/reports/20261208-210607-7c1e260f/gatelevel.extract.spice"
     },
     "5.digital": {
       "note": [
@@ -328,7 +347,8 @@
           "artifacts": {
             "layout/adc-top/sar_ctrl/sar_ctrl.def": "sha256:7887ab644bcac4ebe81d544ca7831f64d0e510ee7e98fb0603bd5d9adb73c772",
             "design/sar-logic/flow/sar_ctrl/reports/20261208-210631-7c1e260f.mcu7t5v0.sta_postroute_multicorner.sta_request.json": "sha256:faf2d72b49a1f757d7f9cfedf1498d9856fe94171a699193fb716ce23a963d4e"
-          }
+          },
+          "input_artifact": "layout/adc-top/sar_ctrl/sar_ctrl.def"
         },
         {
           "role": "functional-verification",
@@ -496,7 +516,8 @@
           "artifacts": {
             "layout/adc-top/adc_block.gds": "sha256:4dbbb57452f5e0acb1045527e75fd5d4da63457366596ce748d71f725a46ba2d",
             "layout/erc/adc_block.supply-spec.json": "sha256:be8691178e83cf1b4a2e2156b8d65590cad63eb77e39599ee4eaecbb581dd312"
-          }
+          },
+          "input_artifact": "layout/adc-top/adc_block.gds"
         },
         {
           "role": "lvs",
@@ -533,7 +554,8 @@
           "artifacts": {
             "layout/adc-top/adc_block.spice": "sha256:ef6a5102f5dbc0d71f281b1e4b85df3af99f5efef6734623e06b0bdb0e1aee8d",
             "layout/adc-top/adc_block.ref.spice": "sha256:004f38dcb8b007efc98118505fbf213b4b3d710d3589a144ad897d7c5ac0b91c"
-          }
+          },
+          "input_artifact": "layout/adc-top/adc_block.spice"
         }
       ]
     },
@@ -570,7 +592,8 @@
           "artifacts": {
             "layout/adc-top/sar_ctrl/sar_ctrl.gds": "sha256:6463fa6be608980981e6d4a0ca1391106f0022d0bea36a9f0d7e26a59d6bc168",
             "layout/erc/sar_ctrl.supply-spec.json": "sha256:0a29d2087dbcd1eed4d0b00737c6ca90886bb2640abe0d814486d5accfd8117b"
-          }
+          },
+          "input_artifact": "layout/adc-top/sar_ctrl/sar_ctrl.gds"
         },
         {
           "role": "lvs",
@@ -596,7 +619,8 @@
           "artifacts": {
             "layout/lvs/sar_ctrl/reports/20261208-210607-7c1e260f/gatelevel.extract.spice": "sha256:2cba396e204479c3402a461514a9ac39e47503fa13e64297532ca86bd23d8692",
             "layout/adc-top/sar_ctrl/sar_ctrl.v": "sha256:acea9f2576b55347b5ab9b2941961a2fd5e391f99c6c095979fccbf70bcd63fa"
-          }
+          },
+          "input_artifact": "layout/lvs/sar_ctrl/reports/20261208-210607-7c1e260f/gatelevel.extract.spice"
         },
         {
           "role": "pnr",
@@ -703,37 +727,55 @@
       ]
     },
     "7.analog": {
-      "file": "signoff/evidence/adc-block-pex-20261119-090400-5d1b101d.pex-report.json",
-      "manifest_pins": "sha256:e34ae69ab18339bac65466c16617e9b6483c28b2c95373cac510f287b957f36d",
+      "file": "signoff/evidence/adc-block-pex-20261227-225237-77e01c96.pex-report.json",
+      "manifest_pins": "sha256:4dbbb57452f5e0acb1045527e75fd5d4da63457366596ce748d71f725a46ba2d",
       "manifest_pin_note": null,
       "note": [
         "T1 item 7 (post-layout verification), analog partition. Re-pointed at",
         "issue #428 from the errored, comparator-scoped 2026-08-15 run",
-        "(sim/comparator-pex/, klt 0.2.0) to a BLOCK-scoped `klt pex` run",
-        "against the current layout/adc-top/adc_block.gds, under the released",
-        "klt 0.7.0 (layout/adc-top/parasitics/run_pex_adc_block.py). What",
-        "unblocked it was not klayout-tools#1030 (closed with diagnostics only;",
+        "(sim/comparator-pex/, klt 0.2.0) to a BLOCK-scoped `klt pex` run against",
+        "layout/adc-top/adc_block.gds (layout/adc-top/parasitics/run_pex_adc_block.py).",
+        "What unblocked it was not klayout-tools#1030 (closed with diagnostics only;",
         "pin mapping was out of its scope) but #1558's `klt pex --pins` /",
         "`--deck-option`, plus a pin-matched schematic ADC_BLOCK wrapper",
         "(sim/adc-block-pex/testbench/adc_block_schematic.spice).",
         "",
-        "READ THE SCOPE BEFORE READING THE TICK. Re-pointed at issue #439 to the",
-        "FULL committed 117-point grid (sim/adc-block-pex/records/",
-        "20261015-071816-0dacd542.md): CORNER_SETS['full'] x V_dd {2.97, 3.3,",
-        "3.63} V x {-40, 27, 125} C, run on the Spot batch fleet (runner klt",
-        "0.7.0, matching the client), 468/468 delta rows passing. Until #439 it",
-        "cited ONE PVT point (tt / 3.3 V / 27 C, record 20261008-185501-c618a90d)",
-        "because the fleet runner then ran klt 0.5.0 and refused 0.7.0 clients.",
-        "Corner coverage is now met; the row is still narrower than the item's own",
-        "text ('the spec suite re-run against the netlist extracted from the",
-        "layout'): one stimulus, four delta rows per corner. `envelope_asserts`",
-        "pins `corner_count` so any change in grid size is a visible, reviewed",
-        "re-point.",
+        "READ THE SCOPE BEFORE READING THE TICK. Re-taken at issue #867 (2026-12-27)",
+        "on the committed GDS `4dbbb574...` under the released klt 0.10.0 -- the",
+        "runner's pin (PEX_KLT_VERSION), moved from 0.9.0 because the fleet's",
+        "runner image is baked to 0.10.0 and refused the 0.9.0 client",
+        "(`batch_runner_version_mismatch`). Record",
+        "sim/adc-block-pex/records/20261227-225237-77e01c96.md: the FULL",
+        "committed 117-point grid (sim/adc-block-pex/testbench/request.json:",
+        "CORNER_SETS['full'] x V_dd {2.97, 3.3, 3.63} V x {-40, 27, 125} C) on the",
+        "Spot batch fleet, 468/468 delta rows passing, body_bias biased. It",
+        "replaces the 20261119-090400-5d1b101d envelope this citation held from",
+        "issue #439, which ran on `e34ae69a...` and had printed `input: CHANGED`",
+        "on every re-grade since the GDS moved. Corner coverage is met; the row",
+        "is still narrower than the item's own text ('the spec suite re-run",
+        "against the netlist extracted from the layout'): one stimulus, four",
+        "delta rows per corner. `envelope_asserts` pins `corner_count` so any",
+        "change in grid size is a visible, reviewed re-point.",
         "",
-        "`artifacts` pins every byte the delta depends on -- the GDS, both",
-        "design/ netlists the schematic side is composed from, and the three",
-        "committed testbench files -- so editing any of them without re-running",
-        "the pex turns CI red."
+        "WHAT `--check` CATCHES HERE, AND WHAT IT DOES NOT. `artifacts` pins six",
+        "files the delta depends on -- the GDS, both design/ netlists the schematic",
+        "side is composed from, and three committed testbench files -- so editing",
+        "one without refreshing its pin turns CI red. Surviving a refreshed pin is",
+        "narrower: ONLY THE GDS is compared with the envelope's own",
+        "`provenance.input.content_hash` (`input_artifact`), so a GDS edited and",
+        "`--regen`'d without a PEX re-run fails. Before #867 that comparison did not",
+        "exist and a re-pinned GDS beside the stale 20261119 envelope read `met`,",
+        "with only the grader's `input: CHANGED` disclosure. `--selftest` carries",
+        "the control.",
+        "",
+        "The other five (design/adc-top/adc_top.spice,",
+        "design/comparator/comparator.spice, and testbench/",
+        "adc_block_schematic.spice, tb_adc_block_pex.spice, request.json) CAN be",
+        "edited and re-pinned without a PEX re-run as far as this citation is",
+        "concerned: nothing compares them with what the envelope read. That includes",
+        "a tightened limit in request.json that the recorded values would fail. A",
+        "failure elsewhere (e.g. an item 9 inventory that lists the file) does not",
+        "establish that the PEX was re-run. Re-run it whenever one of them changes."
       ],
       "envelope_asserts": {
         "status": "pass",
@@ -743,7 +785,7 @@
         "corner_count": 117,
         "body_bias.status": "biased",
         "pin_count_mismatch": null,
-        "provenance.input.content_hash": "sha256:e34ae69ab18339bac65466c16617e9b6483c28b2c95373cac510f287b957f36d"
+        "provenance.input.content_hash": "sha256:4dbbb57452f5e0acb1045527e75fd5d4da63457366596ce748d71f725a46ba2d"
       },
       "artifacts": {
         "layout/adc-top/adc_block.gds": "sha256:4dbbb57452f5e0acb1045527e75fd5d4da63457366596ce748d71f725a46ba2d",
@@ -752,7 +794,8 @@
         "sim/adc-block-pex/testbench/adc_block_schematic.spice": "sha256:71cc89d7f51534b486be4d359bbc630bdb01efdee0c44c5e1d5a40a33d7bf1f7",
         "sim/adc-block-pex/testbench/tb_adc_block_pex.spice": "sha256:ff7980e5cd172b5e861acb937cef0838613dd5801dd9a390a889f073b764730f",
         "sim/adc-block-pex/testbench/request.json": "sha256:8c0ccca00257fa7c2be08a6f284eecdb17f8538bde10937977876c57842aa80e"
-      }
+      },
+      "input_artifact": "layout/adc-top/adc_block.gds"
     },
     "7.digital": {
       "note": [
@@ -862,7 +905,8 @@
       },
       "artifacts": {
         "sim/characterization-summary.md": "sha256:7b417caf80ad2aec8f632b60aaf066f052c7c7caea1cdadefdca4adc9eb8eff0"
-      }
+      },
+      "input_artifact": "sim/characterization-summary.md"
     },
     "8.digital": {
       "file": "signoff/evidence/characterization-summary.digital.json",
@@ -912,7 +956,8 @@
       },
       "artifacts": {
         "sim/characterization-summary.md": "sha256:7b417caf80ad2aec8f632b60aaf066f052c7c7caea1cdadefdca4adc9eb8eff0"
-      }
+      },
+      "input_artifact": "sim/characterization-summary.md"
     },
     "9.analog": {
       "file": "signoff/testbench-inventory.analog.envelope.json",
@@ -1288,7 +1333,8 @@
       },
       "artifacts": {
         "layout/adc-top/adc_block.gds": "sha256:4dbbb57452f5e0acb1045527e75fd5d4da63457366596ce748d71f725a46ba2d"
-      }
+      },
+      "input_artifact": "layout/adc-top/adc_block.gds"
     },
     "2.digital": {
       "file": "signoff/layout/layout.digital.json",
@@ -1308,7 +1354,8 @@
       },
       "artifacts": {
         "layout/adc-top/sar_ctrl/sar_ctrl.gds": "sha256:6463fa6be608980981e6d4a0ca1391106f0022d0bea36a9f0d7e26a59d6bc168"
-      }
+      },
+      "input_artifact": "layout/adc-top/sar_ctrl/sar_ctrl.gds"
     }
   },
   "expected_rows": {
@@ -1414,11 +1461,11 @@
     }
   },
   "report": {
-    "record_id": "20261227-235931-c4cfd018",
-    "json": "signoff/reports/20261227-235931-c4cfd018/signoff.json",
-    "text": "signoff/reports/20261227-235931-c4cfd018/signoff.txt",
-    "sha256": "sha256:fcd9eaf8f1b917d6c592bb4d9531c138287fa72c947eba84a9103eb0536a032b",
-    "text_sha256": "sha256:4810a0c3ea8b5cb6ae29e72787d0e97ce004530f3d9042d669be49fad9af14b5",
+    "record_id": "20261227-235926-c7158678",
+    "json": "signoff/reports/20261227-235926-c7158678/signoff.json",
+    "text": "signoff/reports/20261227-235926-c7158678/signoff.txt",
+    "sha256": "sha256:4a6d2606e1e7324c673f798ffe48fbcf08f60d9e871a80e280c15689e67be628",
+    "text_sha256": "sha256:c6674c409d22dcf883ad7a5937046a1c46d1d240b4bae617d24353b4f0b93bc0",
     "tier": null,
     "t1_item_count": 22,
     "t1_met_count": 20,

@@ -522,11 +522,13 @@ block's bounding-box area, in space the block already occupied.
 [#867](https://github.com/2AMLogic/gf180-sar-adc/issues/867)'s re-take,
 which this change joins rather than replaces:
 
-- **The 117-corner block PEX behind T1 item 7**
-  (`signoff/evidence/adc-block-pex-20261119-090400-5d1b101d.pex-report.json`).
-  It already reported `input: CHANGED`, having run on the `e34ae69a…`
-  stream; this puts one more GDS between it and the tree. The row stays
-  `met` over the recorded evidence, and the signoff record says so.
+- **The 117-corner block PEX behind T1 item 7** — re-taken at #867 on this
+  stream (`4dbbb574…`):
+  [`sim/adc-block-pex/records/20261227-225237-77e01c96.md`](../../sim/adc-block-pex/records/20261227-225237-77e01c96.md),
+  468/468 rows passing, and `7.analog` now cites it instead of the
+  `20261119-090400-5d1b101d` envelope that had reported `input: CHANGED`
+  from the `e34ae69a…` stream. The runner's klt pin moved to 0.10.0 with it
+  (the fleet's runner image refused the 0.9.0 client).
 - **The extracted sim campaigns.** Their decks are regenerated from the new
   parasitics record and attested as files: switch `R_on`, timing budget,
   ENOB/FFT, INL/DNL, power, low-rate 8-bit and DR-0014 sampling. None was
