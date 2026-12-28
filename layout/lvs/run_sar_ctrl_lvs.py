@@ -301,7 +301,13 @@ def gatelevel_compare(klt: str, pdk: dict, wd: str, rel: str, name: str, gds: st
 
 
 def execute(wd: str) -> dict:
-    klt, _pin = klt_env.require_klt()
+    # Not `require_klt()`: this runs on the fleet image's own `klt`, not the
+    # layout pin, so no build is refused up front. What exposes a bad one is
+    # `assertions()` (the committed match and the injected-defect controls,
+    # exit 2). A recording run still writes its record when they fail, stamped
+    # with the build's full identity, so check the exit status before
+    # committing it.
+    klt = klt_env.find_klt()
     pdk = klt_env.resolve_pdk(klt)
     pdk_spice = os.path.join(pdk["assets"]["libs_ref"], LIBRARY, "spice", f"{LIBRARY}.spice")
     if not os.path.isfile(pdk_spice):
@@ -385,7 +391,8 @@ def sha(path: str) -> str:
 def write_record(
     res: dict, rec_id: str, wd: str, dirty: bool, issue: str | None = None, supersedes: str = ""
 ) -> str:
-    ident = klt_env.klt_identity(res["klt"])
+    # The reports came from `klt` launched in `wd`; identify that build.
+    ident = klt_env.klt_identity(res["klt"], cwd=wd)
     ex, c = res["extract"], res["committed"]
     f = res["golden_facts"]
     pdk_spice_sha = klt_env.sha256(res["pdk_spice"])

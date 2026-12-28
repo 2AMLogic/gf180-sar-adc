@@ -18,11 +18,12 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 from pathlib import Path
 from unittest import mock
@@ -74,6 +75,49 @@ class Base(unittest.TestCase):
         """The Reproduce-block lines that claim to be this record's shape."""
         block = text.split("## Reproduce", 1)[1].split("```")[1]
         return [ln for ln in block.splitlines() if "this record's shape" in ln]
+
+
+class RelativeKltPath(unittest.TestCase):
+    """`--klt ./dir/klt` names a file under the caller's directory, while the
+    probes and `klt pex` are launched with other working directories."""
+
+    def test_the_selected_executable_is_carried_through_the_run(self):
+        ident = {"version": "v", "package_version": mod.PEX_KLT_VERSION,
+                 "git_commit": mod.PEX_KLT_COMMIT, "is_release": True}
+        with tempfile.TemporaryDirectory() as td:
+            caller = Path(td).resolve()
+            fake = caller / "klt090" / "klt"
+            fake.parent.mkdir()
+            fake.write_text(
+                f"#!{sys.executable}\n"
+                "import json, sys\n"
+                f"ident = {ident!r}\n"
+                "pdk = {'variant': 'gf180mcuD'}\n"
+                "print(json.dumps(pdk if sys.argv[1] == 'pdk' else ident))\n",
+                encoding="utf-8",
+            )
+            fake.chmod(0o755)
+            args = argparse.Namespace(
+                klt="./klt090/klt", check=False, probe=True, nominal=False,
+                signoff=False, subset_reason=None, backend=None, capacity_wait=0,
+                keep_scratch=False)
+            start = os.getcwd()
+            os.chdir(caller)
+            try:
+                with (
+                    mock.patch.dict(mod.resolve_pdk.__globals__,
+                                    {"pdk_pin_error": lambda pdk: None}),
+                    mock.patch.object(
+                        mod, "run_pex",
+                        return_value=({}, 0, [], "", 0.0, "")) as launch,
+                    redirect_stdout(StringIO()),
+                ):
+                    self.assertEqual(mod.run(args), 0)
+            finally:
+                os.chdir(start)
+            used = launch.call_args.args[0]
+            self.assertTrue(os.path.isabs(used), used)
+            self.assertEqual(Path(used).resolve(), fake)
 
 
 class Store(Base):
@@ -188,13 +232,22 @@ class Signoff(Base):
         self.assertIn(f"(1 objects, {m['entries'][0]['size']} B)", text)
 
 
+def stub_klt(directory):
+    """An executable `run()` can locate without any klt on PATH. Never
+    launched: every fixture that passes it mocks the calls that would."""
+    path = Path(directory) / "klt"
+    path.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+    path.chmod(0o755)
+    return str(path)
+
+
 class RunSignoff(Base):
     """`--signoff` end to end through `run()`: the destination is decided
     before the record is minted, and a failed store leaves no partial
     signoff evidence (issue #927)."""
 
     def run_signoff(self, fail=None, **kw):
-        args = dict(klt="klt", backend=None, capacity_wait=0, probe=False,
+        args = dict(klt=stub_klt(self.root), backend=None, capacity_wait=0, probe=False,
                     nominal=False, check=False, subset_reason=None,
                     supersedes=None, signoff=True, artifact_klt="klt",
                     keep_scratch=False)
@@ -256,8 +309,13 @@ class RunSignoff(Base):
 
 
 class Preflight(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.klt = stub_klt(tmp.name)
+
     def args(self, **kw):
-        d = dict(klt="klt", backend=None, probe=False, nominal=True, check=False,
+        d = dict(klt=self.klt, backend=None, probe=False, nominal=True, check=False,
                  subset_reason="r", keep_scratch=False, artifact_klt="klt",
                  signoff=False)
         d.update(kw)

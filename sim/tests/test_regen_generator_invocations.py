@@ -212,7 +212,7 @@ class _RegenTestCase(unittest.TestCase):
             for target, name, value in (
                 (mod, "CELLS_DIR", self.cells_dir),
                 (mod, "load_manifest", lambda path: manifest),
-                (mod, "require_klt", lambda: (KLT, {"klt_required_commands": []})),
+                (mod, "require_klt", lambda: (KLT, {"klt_last_verified_commit": "abc1234"})),
                 (mod, "klt_version", lambda klt: "test"),
                 (mod, "find_klayout_python", lambda: PYTHON),
                 (subprocess, "run", recorder),

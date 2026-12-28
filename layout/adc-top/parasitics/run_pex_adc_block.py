@@ -693,6 +693,12 @@ def run(args) -> int:
     try:
         if not klt:
             raise ToolingError("no `klt` given (--klt) or on PATH")
+        located = shutil.which(klt)
+        if not located:
+            raise ToolingError(f"`{klt}` is not an executable path or a command on PATH")
+        # Resolved once, from the caller's directory: the launches below run
+        # with another `cwd`, where a relative path names another file or none.
+        klt = os.path.join(os.getcwd(), located)
         ident = check_klt(klt)
         pdk = resolve_pdk(klt)
     except ToolingError as exc:

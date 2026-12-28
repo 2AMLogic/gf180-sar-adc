@@ -97,8 +97,7 @@ def load_klt_env():
 
     `layout/` is a plain directory, not a package; the module is loaded by
     file path the same way the other layout-facing suites here load theirs.
-    `klt_env` imports `toolchain_pin` from beside itself, so `layout/` goes
-    on `sys.path` first.
+    `klt_env` lives in `layout/`, so that goes on `sys.path` first.
     """
     if str(LAYOUT) not in sys.path:
         sys.path.insert(0, str(LAYOUT))

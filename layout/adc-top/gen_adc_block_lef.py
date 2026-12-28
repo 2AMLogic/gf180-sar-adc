@@ -79,11 +79,11 @@ for _path in (LAYOUT_DIR, HERE):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
-import toolchain_pin  # noqa: E402
 from klt_env import (  # noqa: E402
     PDK_VARIANT,
     ToolingError,
     klt_identity,
+    load_toolchain_pin,
     resolve_pdk,
     sha256,
 )
@@ -365,14 +365,14 @@ def socket_document(layout: kdb.Layout, top: kdb.Cell, entries: list[Entry]) -> 
 
 
 def resolve_pinned_klt(override: str | None) -> str:
-    """A `klt` that is the build `layout/toolchain.json` pins and has the
-    commands this script runs; refused otherwise.
+    """A `klt` that is the build `layout/toolchain.json` pins (its commit or
+    its release version); refused otherwise.
 
     Looked for beside the running interpreter first, so a throwaway
     environment (`uvx --from <pin> python this-script`) is found before
     whatever `klt` is on $PATH. An explicit `override` is the only candidate.
     """
-    pin = toolchain_pin.load_toolchain_pin()
+    pin = load_toolchain_pin()
     release = pin["klt_install"].split("==")[-1]
     if override:
         candidates = [override]
@@ -393,12 +393,6 @@ def resolve_pinned_klt(override: str | None) -> str:
             continue
         pinned = identity.get("git_commit") == pin["klt_last_verified_commit"]
         if pinned or identity.get("version") == release:
-            problem = toolchain_pin.klt_capability_error(
-                candidate,
-                {**pin, "klt_required_commands": [LEF_COMMAND, SOCKET_CHECK_COMMAND]},
-            )
-            if problem:
-                raise ToolingError(problem)
             return candidate
         tried.append(
             f"  {candidate}: {identity.get('version')}"

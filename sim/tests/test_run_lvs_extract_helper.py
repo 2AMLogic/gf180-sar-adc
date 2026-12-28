@@ -33,7 +33,7 @@ sys.path.insert(0, str(HERE))
 
 from _loadmod import load_module  # noqa: E402
 
-# run_lvs does `from klt_env import ...` / `import toolchain_pin`; both live in layout/.
+# run_lvs does `from klt_env import ...`, which lives in layout/.
 if str(LAYOUT) not in sys.path:
     sys.path.insert(0, str(LAYOUT))
 

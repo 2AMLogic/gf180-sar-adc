@@ -103,7 +103,8 @@ python3 layout/adc-top/parasitics/run_extract_parasitics.py            # run + m
 python3 layout/adc-top/parasitics/run_extract_parasitics.py --check    # run + assert, write nothing
 ```
 
-The runner probes `klt`'s capabilities against the pin and resolves the
+The runner refuses (exit 1) any `klt` other than the build
+`layout/toolchain.json` pins, and resolves the
 fleet-ratified `gf180mcuD` PDK install via `klt pdk find --pdk gf180mcuD`
 (the same resolver `sim/harness/pdk.py` uses for its own `PDK_ROOT`/`PDK`,
 now pinned to the same `DEFAULT_VARIANT` — see DR-0022). To reproduce the
