@@ -3028,6 +3028,7 @@ class _MockedCliTestCase(unittest.TestCase):
             mock.patch.object(cli.report, "klt_env_provenance", return_value=(None, "unit test")),
             mock.patch.object(cli.toolchain_mod, "load_pins", return_value=PINS),
             mock.patch.object(cli.batch_mod, "klt_available", return_value=["klt"]),
+            mock.patch.object(cli.batch_mod, "client_version_text", return_value="klt 0.10.0"),
             mock.patch.object(cli.runner, "run_grid", side_effect=AssertionError("ran locally")),
             mock.patch.object(cli, "WORK_DIR", self.root / "work"),
             *extra_patches,
@@ -3200,6 +3201,21 @@ class CliBatchTests(_MockedCliTestCase):
         cli.batch_mod.submit_set.assert_not_called()
         cli.runner.run_grid.assert_not_called()
         self.assertFalse((self.root / "work").exists())  # no record id reserved
+
+    def test_a_pool_bound_the_remote_backend_would_drop_is_refused(self):
+        """klt's remote launcher overwrites ``options.max_workers``: refused
+        whether ``remote`` is named or ``auto`` resolves to it."""
+        for extra, host in ((["--backend", "remote"], "batch"), ([], "remote")):
+            for flag in (["--max-workers", "1"], ["--mem-per-worker-mb", "3072"]):
+                with self.subTest(extra=extra, host=host, flag=flag):
+                    err = io.StringIO()
+                    with contextlib.redirect_stderr(err):
+                        code = self._run(extra + flag, {"KLT_SIM_BACKEND": host},
+                                         AssertionError("must not submit"))
+                    self.assertEqual(code, cli.EXIT_ENVIRONMENT)
+                    self.assertIn("need the batch backend, not 'remote'", err.getvalue())
+        cli.batch_mod.submit_set.assert_not_called()
+        self.assertFalse((self.root / "work").exists())
 
     def test_a_non_integer_worker_count_is_refused_at_the_flag(self):
         """``--max-workers`` is an integer flag: a fractional or non-numeric
@@ -4253,6 +4269,7 @@ class SubmitCollectTests(unittest.TestCase):
     STEMS = tuple(batch.supply_stem(i, v) for i, v in enumerate(SUPPLIES))
 
     def setUp(self):
+        self.klt_version = "klt 0.10.0"
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
@@ -4294,6 +4311,8 @@ class SubmitCollectTests(unittest.TestCase):
             mock.patch.object(cli.runner, "run_grid", side_effect=AssertionError("ran locally")),
             mock.patch.object(cli.store_mod, "preflight", return_value=None),
             mock.patch.object(cli.store_mod, "put_files", side_effect=fake_put),
+            mock.patch.object(cli.batch_mod, "client_version_text",
+                              side_effect=lambda argv: self.klt_version),
             mock.patch.object(batch.subprocess, "run", side_effect=self.fleet),
             mock.patch.dict(cli.os.environ, {"KLT_SIM_BACKEND": "batch"}, clear=False),
         ]
@@ -4581,6 +4600,31 @@ class SubmitCollectTests(unittest.TestCase):
                 self.assertEqual(self.fleet.launches, [])
                 self.assertEqual(self._record_files(), [])
         self.assertFalse(self.work.exists())
+
+    def test_an_old_or_unreadable_client_refuses_a_bounded_submit(self):
+        for said in ("klt 0.9.2.dev111+g978f7464fae1", "klt 0.9.9", ""):
+            with self.subTest(said=said):
+                self.klt_version = said
+                code, out, err = self._submit(extra=["--max-workers", "4"])
+                self.assertEqual(code, cli.EXIT_ENVIRONMENT)
+                self.assertIn("uvx --from klayout-tools==0.10.0 klt", err)
+                self.assertEqual(self.fleet.launches, [])
+                self.assertEqual(self._record_files(), [])
+        self.assertFalse(self.work.exists())
+
+    def test_the_client_version_gates_neither_unbounded_runs_nor_collect(self):
+        self.klt_version = "klt 0.9.2"
+        code, _, err = self._submit()
+        self.assertEqual(code, cli.EXIT_OK, err)
+        self.klt_version = "klt 0.10.14.dev1513+gb59cebbb0021"
+        code, out, err = self._submit(extra=["--max-workers", "4"])
+        self.assertEqual(code, cli.EXIT_OK, err)
+        self.klt_version = "klt 0.9.2"
+        self.fleet.finish()
+        code, _, err = self._collect(self._submission_dir(out))
+        self.assertEqual(code, cli.EXIT_OK, err)
+
+    def test_collect_replays_the_submitting_runs_flags(self):
         code, out, _ = self._submit(extra=["--supersedes", "20260101-000000-0000000",
                                            "--subset-reason", "why not", "--note", "n1",
                                            "--max-units-per-job", "5"])

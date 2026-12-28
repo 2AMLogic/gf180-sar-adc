@@ -213,6 +213,49 @@ def pool_options(
         pool["mem_per_worker_mb"] = mem_per_worker_mb
     return pool or None
 
+#: The first klt release whose batch client stages ``options.max_workers`` into
+#: the job (klayout-tools#8348, ``d04612718``). An older client drops it and the
+#: job runs one ``ngspice -b`` per physical core, with no diagnostic.
+POOL_BOUND_MIN_KLT = (0, 10, 0)
+
+
+def client_version_text(argv: list[str]) -> str:
+    """What ``klt --version`` printed, or ``""`` when it could not be run."""
+    try:
+        proc = subprocess.run([*argv, "--version"], capture_output=True, text=True)
+    except OSError:
+        return ""
+    return (proc.stdout or "").strip() if proc.returncode == 0 else ""
+
+
+def check_pool_support(backend: str, klt_cmd: str = KLT) -> None:
+    """Refuse a fresh submission whose pool bound would be silently lost.
+
+    Call only for a run that asks for a bound (:func:`pool_options`). Raises
+    :class:`BatchError` for any backend but ``batch`` -- klt's ``remote``
+    launcher replaces ``options.max_workers`` with its own wave capacity, or
+    removes it -- and for a client older than :data:`POOL_BOUND_MIN_KLT`, or
+    one whose ``--version`` cannot be read.
+    """
+    if backend != "batch":
+        raise BatchError(
+            f"--max-workers / --mem-per-worker-mb need the batch backend, not {backend!r}: "
+            "klt's remote launcher does not keep the requested worker limit. Pass "
+            "--backend batch, or drop the flags."
+        )
+    said = client_version_text(klt_available(klt_cmd))
+    found = re.search(r"\b(\d+)\.(\d+)\.(\d+)", said)
+    if found and tuple(map(int, found.groups())) >= POOL_BOUND_MIN_KLT:
+        return
+    want = ".".join(map(str, POOL_BOUND_MIN_KLT))
+    raise BatchError(
+        f"--max-workers / --mem-per-worker-mb need a klt client >= {want}, which older "
+        f"batch clients silently ignore; `{klt_cmd} --version` said {said!r}. Pass "
+        f"--klt-cmd 'uvx --from klayout-tools=={want} klt' (or any newer release), or "
+        "drop the flags."
+    )
+
+
 #: The supply ``.param`` the generated netlist body defines -- the same name
 #: ``compose_deck`` uses. It is a ``.param``, not a source, so ``klt sim``'s
 #: ``corners.supply_v`` axis (an ngspice ``alter`` on a source) cannot move it:

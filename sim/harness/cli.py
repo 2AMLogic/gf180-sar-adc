@@ -218,7 +218,7 @@ def build_parser() -> argparse.ArgumentParser:
         type=int,
         default=None,
         metavar="N",
-        help="batch/remote path only (`options.max_workers`): run at most N "
+        help="batch path only (`options.max_workers`): run at most N "
         "ngspice at once inside each fleet job, replacing the core-derived "
         "width (one per physical core: 8 on a c7i.4xlarge). A memory-heavy "
         "deck -- an extracted transient peaking at a few GB per ngspice -- is "
@@ -227,14 +227,15 @@ def build_parser() -> argparse.ArgumentParser:
         "only: no measured value changes. The report's `environment.remote` "
         "carries `requested_max_workers` (what this flag asked for) and "
         "`worker_max_workers` (what the worker ran). Default: klt's "
-        "core-derived width.",
+        "core-derived width. Refused on --backend remote and on a klt client "
+        "older than 0.10.0, which would not keep the limit.",
     )
     parser.add_argument(
         "--mem-per-worker-mb",
         type=float,
         default=None,
         metavar="MIB",
-        help="batch/remote path only (`options.mem_per_worker_mb`): declare "
+        help="batch path only (`options.mem_per_worker_mb`): declare "
         "the per-ngspice peak footprint in MiB (e.g. one unit's peak RSS) and "
         "the job's host lowers the pool to "
         "max(1, min(width, floor((available - 2 GiB) / MIB))) from its own "
@@ -1022,6 +1023,16 @@ def run(args: argparse.Namespace, submission: batch_mod.Submission | None = None
                 file=sys.stderr,
             )
             return EXIT_ENVIRONMENT
+        # A collect replays the flags of jobs already launched: nothing to gate.
+        if pool and not collecting:
+            try:
+                batch_mod.check_pool_support(
+                    batch_mod.klt_backend_name(args.backend), args.klt_cmd
+                )
+            except batch_mod.BatchError as exc:
+                print(f"error: {exc}", file=sys.stderr)
+                print("nothing was launched, and no point was run on this host.", file=sys.stderr)
+                return EXIT_ENVIRONMENT
         if args.sabotage_corners:
             print("error: --sabotage-corners is a local self-test; use --backend local",
                   file=sys.stderr)
