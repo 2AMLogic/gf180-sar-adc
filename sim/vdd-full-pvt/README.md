@@ -336,17 +336,17 @@ of this class). No bound, budget or DR-0036 value moves.
 
 ## Re-take on the current extraction: the INL / DNL pair (issue #617)
 
-*Measured 2026-12-28.* The September INL / DNL row above ran on the
+*Measured 2026-12-28.* The October 7 INL / DNL row above ran on the
 `20260923-094816-904af96` extraction and is history. Between then and this
 pass the deck was re-extracted several times (#381, #837, #1382) and this
 pair was not re-simulated; issue #1433 then re-took the governing ideal-`V_cm`
 record on the current extraction ([`20261227-230925-d87a7b2`](../adc-inl-dnl/records/20261227-230925-d87a7b2.md),
 deck sha256 `0ecb3eec…`, extraction `20261227-181227-015a77f8`), which is
-what let this pair's preflight pass: `run_full_pvt.sh`'s `adc-inl-dnl-extracted`
-row now pins that record, so `PREFLIGHT_ONLY=1` passes for it on the committed
-deck again. (`dr0014-sampling-extracted` stays pinned to the published Gain
-error citation, `20261020-233008-0bf0747`, and fails its preflight until #886
-moves that citation.) Both arms ran from a clean clone of `58677e0c`,
+what let this pair's preflight pass at `58677e0c`: `run_full_pvt.sh`'s
+`adc-inl-dnl-extracted` row pins that record, whose deck sha256 matched the deck
+committed then. (`dr0014-sampling-extracted` stayed pinned to the published Gain
+error citation, `20261020-233008-0bf0747`, and failed its preflight there too.
+Neither passes after #1458; see below.) Both arms ran from a clean clone of `58677e0c`,
 `--corners tt ss ff`, 27/27 PASS, Spot batch fleet (runner klt 0.10.0
 `[match]`, ngspice 47, open_pdks `f6eeac7`), no local grid. `58677e0c` is kept
 reachable as a merged parent in this repository's history.
@@ -418,16 +418,16 @@ The largest paired move over all 27 bounded `inl_*`/`dnl_*` measures is
 **0.002695 LSB** (`inl_t384_lsb`, `ff_125c_3.63v`), 282× inside its margin;
 next `inl_t640_lsb` 0.002405 LSB (342×) and `dnl_t767_t768_lsb` 0.000595 LSB. `gain_err_lsb` moves ≤ 9e-5 LSB and `vref_droop_mv` ≤ 3.4e-5 mV.
 `compare_vdd.py` reports **no measurement leaving its manifest bound under the
-network that the control leaves**. September's reading — the static-linearity
+network that the control leaves**. The October 7 reading — the static-linearity
 row is insensitive to the external V_DD budget — holds on this netlist at the
 same order (was 0.0018 LSB largest move, 407× tightest).
 
-**Before/after, each arm against its own September record**
+**Before/after, each arm against its own October 7 record**
 (`schematic_vs_extracted.py`, both sides extracted, columns so relabelled;
-both September records ran locally on ngspice-46 / open_pdks `c6d73a35`, so
+both October 7 records ran locally on ngspice-46 / open_pdks `c6d73a35`, so
 every delta mixes layout, engine and PDK and is reported, not attributed):
 
-| arm | Sept worst \|INL\| → now | Sept worst \|DNL\| → now | largest per-corner move |
+| arm | Oct 7 worst \|INL\| → now | Oct 7 worst \|DNL\| → now | largest per-corner move |
 |---|---|---|---|
 | ideal `…044826` → `…034026…` | 0.517545 → 0.256979 LSB (`inl_t768` → `inl_t255`, `ss_125c_2.97v`) −50.3 % | 0.681240 → 0.206147 LSB (`dnl_t767_t768` → `dnl_t128_t129`, same corner) −69.7 % | `dnl_t767_t768_lsb` 0.681240 → 0.152897 at `ss_125c_2.97v` |
 | network `…044830` → `…031735…` | 0.517513 → 0.256954 LSB (same transitions, same corner) −50.4 % | 0.681199 → 0.206152 LSB (same) −69.7 % | `dnl_t767_t768_lsb` 0.681199 → 0.152916 at `ss_125c_2.97v` |
@@ -435,7 +435,7 @@ every delta mixes layout, engine and PDK and is reported, not attributed):
 At #1436's reporting tolerance (max(0.001 LSB, 1 % of the larger magnitude)),
 25 of the 27 terms moved in each arm (58 of all 83 measurement columns, counting
 decision-error, transition-error and droop terms); the per-term tables are in
-[`sim/requalification-617-vdd-vcm-switching-fullpvt.md`](../requalification-617-vdd-vcm-switching-fullpvt.md#movement-beyond-the-reporting-tolerance-inl--dnl-september--current)
+[`sim/requalification-617-vdd-vcm-switching-fullpvt.md`](../requalification-617-vdd-vcm-switching-fullpvt.md#movement-beyond-the-reporting-tolerance-inl--dnl-october-7--2026-12-28)
 and the disposition is open in #1459.
 
 The measures that set the row's worst figures moved *toward* zero by half or
@@ -453,9 +453,12 @@ two records here are excepted against it in
 `sim/tools/characterization_citation_exceptions.json` as the paired V_DD-network
 arms, the same shape as the #1435 Power pair. No bound, budget or DR-0036
 value moves. The ENOB / SFDR extracted pair is **not** re-taken here. #1434 has
-since merged a governing record for its deck
-(`20261228-041442-a70a81e`), but the `run_full_pvt.sh` row is not yet re-pinned
-to it, so it still fails the preflight.
+since merged a governing record for the deck of that extraction
+(`20261228-041442-a70a81e`, deck `d9a196fa…`), but #1458 has changed the deck
+again (`4b2d461e…`), so that record cannot be pinned for it. At `e601fefa` all
+four extracted rows fail the preflight on a deck mismatch. What the ENOB pair
+needs first is listed under "Follow-up" in
+[`sim/requalification-617-vdd-vcm-switching-fullpvt.md`](../requalification-617-vdd-vcm-switching-fullpvt.md).
 
 ## Provenance
 

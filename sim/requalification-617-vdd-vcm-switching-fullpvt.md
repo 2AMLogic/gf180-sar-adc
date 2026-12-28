@@ -127,16 +127,28 @@ September record whose deck sha256 no longer matched the committed deck, so
 its preflight refused every run on `main` (the same state #1435 fixed for
 `adc-power-extracted`). That row now pins `20261227-230925-d87a7b2`, the
 governing record #1433 minted on exactly these bytes and the one
-`sim/characterization-summary.md` cites; preflight passes for it and for
-`adc-power-extracted`. Two extracted rows still fail, by design:
+`sim/characterization-summary.md` cites. At `58677e0c` (extraction
+`20261227-181227-015a77f8`) preflight passed for it and for
+`adc-power-extracted`, and two extracted rows failed, by design:
 
 - `dr0014-sampling-extracted` pins the published Gain error citation,
   `20261020-233008-0bf0747`. #1436's newer `20261227-221925-77e01c9` ran the
-  current deck, but the summary does not cite it yet (#886), and the preflight
+  deck committed then, but the summary does not cite it yet (#886), and the preflight
   asserts reproduction of a published figure. Move the pin together with that
   citation.
 - `adc-enob-fft-extracted` still pins `20260923-111149-904af96`. #1434 has since
-  merged a record on the current extraction; the pin has not been moved (below).
+  merged a record on that extraction; the pin has not been moved (below).
+
+**Those results do not carry to this branch after merging #1458**, which
+re-extracted the decks. At `e601fefa`, `PREFLIGHT_ONLY=1` run separately for each
+of the four extracted tags exits 2 on a deck sha256 mismatch:
+
+| tag | committed deck | pinned record's deck |
+|---|---|---|
+| `dr0014-sampling-extracted` | `64d51cda…` | `4fea809d…` |
+| `adc-inl-dnl-extracted` | `db6abd10…` | `0ecb3eec…` |
+| `adc-power-extracted` | `1569b5b9…` | `1e9ab821…` |
+| `adc-enob-fft-extracted` | `4b2d461e…` | `b0baf132…` |
 
 Because the
 script is pinned by signoff item 9.analog, the edit was re-attested in the
@@ -148,14 +160,14 @@ same PR (`klt signoff --attest 9`, the pinned grader in a throwaway venv, then
 
 | experiment | new record(s) | supersedes | old-vs-new |
 |---|---|---|---|
-| vdd-full-pvt, adc-inl-dnl-extracted pair (the one arm #867 left this issue to run) | `sim/adc-inl-dnl/records/20261228-034026-58677e0.md` (ideal control) / `20261228-031735-58677e0.md` (V_DD network) | `20261007-044826-800bf53` / `20261007-044830-800bf53` | 27 + 27 points, both PASS at 27/27, both clean at `58677e0c`. Paired same-commit: worst \|INL\| 0.256979 → 0.256954 LSB, worst \|DNL\| 0.206147 → 0.206152 LSB (both `ss_125c_2.97v`); largest bounded paired move 0.002695 LSB (`inl_t384_lsb`, `ff_125c_3.63v`), 282× inside its margin; `compare_vdd.py` reports no measurement leaving its bound under the network. Against September (ngspice-46 / `c6d73a3`, so layout + engine + PDK mixed): network worst \|INL\| 0.517513 → 0.256954 (−50.4 %), \|DNL\| 0.681199 → 0.206152 (−69.7 %), same transitions and corner. The terms that set those worst figures moved toward zero by half or more; 9 of the 27 bounded measures moved slightly away from zero in both arms, largest `inl_t640_lsb` 0.1511 → 0.1786 LSB (+18 %, 5.6× inside its bound). The ideal control differs from #1433's governing record in 0 of 2,241 stored measurement cells (83 columns × 27 corners). Old-vs-new movement against September and its disposition: "Movement beyond the reporting tolerance" below. Full tables: `sim/vdd-full-pvt/README.md`, "Re-take on the current extraction: the INL / DNL pair" |
+| vdd-full-pvt, adc-inl-dnl-extracted pair (the one arm #867 left this issue to run) | `sim/adc-inl-dnl/records/20261228-034026-58677e0.md` (ideal control) / `20261228-031735-58677e0.md` (V_DD network) | `20261007-044826-800bf53` / `20261007-044830-800bf53` | 27 + 27 points, both PASS at 27/27, both clean at `58677e0c`. Paired same-commit: worst \|INL\| 0.256979 → 0.256954 LSB, worst \|DNL\| 0.206147 → 0.206152 LSB (both `ss_125c_2.97v`); largest bounded paired move 0.002695 LSB (`inl_t384_lsb`, `ff_125c_3.63v`), 282× inside its margin; `compare_vdd.py` reports no measurement leaving its bound under the network. Against October 7 (ngspice-46 / `c6d73a3`, so layout + engine + PDK mixed): network worst \|INL\| 0.517513 → 0.256954 (−50.4 %), \|DNL\| 0.681199 → 0.206152 (−69.7 %), same transitions and corner. The terms that set those worst figures moved toward zero by half or more; 9 of the 27 bounded measures moved slightly away from zero in both arms, largest `inl_t640_lsb` 0.1511 → 0.1786 LSB (+18 %, 5.6× inside its bound). The ideal control differs from #1433's governing record in 0 of 2,241 stored measurement cells (83 columns × 27 corners). Old-vs-new movement against October 7 and its disposition: "Movement beyond the reporting tolerance" below. Full tables: `sim/vdd-full-pvt/README.md`, "Re-take on the current extraction: the INL / DNL pair" |
 | vdd-full-pvt, adc-power-extracted pair | `20261227-221712-77e01c9` / `20261227-223639-77e01c9` | `20260923-102440-904af96` / `20261007-072514-800bf53` | not run here: already re-qualified by #1435 (PR #1443), both arms at `77e01c9`, 27/27 PASS. Power verdict PASS unchanged; governing figure 218.6 → 229.5 µW (ideal) / 286.7 µW (network); the mid-scale comparator-current excursions are stated there, not absorbed |
-| vdd-full-pvt, dr0014-sampling-extracted pair | `20261227-221925-77e01c9` / `20261227-223624-ee255f6` | `20261020-231428-0bf0747` / `20261020-235636-0bf0747` | not run here: already re-qualified by #1436, both arms on the current extraction, 27/27 PASS. Gain-error verdict unchanged; `sim/dr0014-sampling/investigations/20261227-issue-1436-extraction-refresh.md` |
+| vdd-full-pvt, dr0014-sampling-extracted pair | `20261227-221925-77e01c9` / `20261227-223624-ee255f6` | `20261020-231428-0bf0747` / `20261020-235636-0bf0747` | not run here: already re-qualified by #1436, both arms on extraction `20261227-181227-015a77f8`, 27/27 PASS. Gain-error verdict unchanged; `sim/dr0014-sampling/investigations/20261227-issue-1436-extraction-refresh.md` |
 
 No metric left a ratified bound in any of the three pairs, so no follow-up
 decision record arises from this tranche.
 
-### Movement beyond the reporting tolerance (INL / DNL, September → current)
+### Movement beyond the reporting tolerance (INL / DNL, October 7 → 2026-12-28)
 
 **Tolerance.** The one sibling #1436 used
 (`sim/dr0014-sampling/requal_delta.py`): a term is *moved* when
@@ -165,9 +177,9 @@ a reporting threshold, not a spec bound.
 **Moved: 58 of the 83 measurement columns, in both arms**, each judged in its
 own unit: 25 of the 27 `inl_t*`/`dnl_*` terms (only `inl_t1_lsb` and
 `inl_t1023_lsb` stay inside), 18 `decerr_t*`, 14 `terr_t*` and
-`vref_droop_mv`. The other 25 (`code_t*`, five `terr_t*`, `gain_err_lsb` and the
+`vref_droop_mv`. The other 25 (`code_t*`, four `terr_t*`, `gain_err_lsb` and the
 two `inl_t*` above) stay inside it. The per-term tables are
-[below](#per-term-movement-inl--dnl-september--current). The largest moves, all
+[below](#per-term-movement-inl--dnl-october-7--2026-12-28). The largest moves, all
 at `ss_125c_2.97v` in the ideal arm, are `dnl_t767_t768_lsb` 0.681240 →
 0.152897 LSB (0.528343), `inl_t768_lsb` 0.517545 → 0.066708 LSB (0.450837) and
 `dnl_t768_t769_lsb` −0.462025 → −0.012506 LSB (0.449519). Against the 0.5 LSB
@@ -177,7 +189,7 @@ none.
 **Disposition (#617): open in #1459**, one grouped follow-up for all 58 columns.
 Every measurement is inside its manifest bound in both arms, the ratified
 verdict is unchanged, and no bound moves. The movement is **not attributed**: the
-September baselines differ from these runs in layout (re-extracted since, #837 /
+October 7 baselines differ from these runs in layout (re-extracted since, #837 /
 #867), engine (ngspice-46 → 47) and PDK (`c6d73a3` → `f6eeac7`) at once. The two
 new INL / DNL records are excepted against their governing citations in
 `sim/tools/characterization_citation_exceptions.json` (paired V_DD-network
@@ -188,7 +200,7 @@ arms, the same shape as the #1435 Power pair).
 passing) fails again on the deck hash, and these records describe the
 extraction current when they were measured (`20261227-181227-015a77f8`).
 
-### Per-term movement (INL / DNL, September → current)
+### Per-term movement (INL / DNL, October 7 → 2026-12-28)
 
 Each cell is at the corner of that term's largest |new − old|. Ideal arm:
 `20261007-044826-800bf53` → `20261228-034026-58677e0`. Network arm:
@@ -224,7 +236,7 @@ Each cell is at the corner of that term's largest |new − old|. Ideal arm:
 | `dnl_t768_t769_lsb` | -0.462025 → -0.012506 | 0.449519 | `ss_125c_2.97v` | yes | -0.462010 → -0.012512 | 0.449498 | `ss_125c_2.97v` | yes |
 | `dnl_t1022_t1023_lsb` | 0.203653 → 0.142002 | 0.061651 | `ss_125c_2.97v` | yes | 0.203658 → 0.142006 | 0.061652 | `ss_125c_2.97v` | yes |
 
-### Per-term movement (other columns, September → current)
+### Per-term movement (other columns, October 7 → 2026-12-28)
 
 Same record pairs and tolerance as above; only the columns that moved are
 listed. `decerr_t*` and `terr_t*` are in LSB, `vref_droop_mv` in mV.
@@ -291,17 +303,30 @@ listed. `decerr_t*` and `terr_t*` are in LSB, `vref_droop_mv` in mV.
 
 | experiment | attempt | reason |
 |---|---|---|
-| vdd-full-pvt, adc-enob-fft-extracted pair (`20261007-072654/072721`) | `PREFLIGHT_ONLY=1 ./sim/vdd-full-pvt/run_full_pvt.sh adc-enob-fft-extracted`, 2026-12-28 | refused by the campaign's own preflight gate: the committed `tb_adc_enob_fft_extracted.spice` (sha256 `d9a196fa…`) has no governing record on the current extraction. The ENOB/SFDR campaign's own re-take, #1434, merged after this attempt: `sim/adc-enob-fft/records/20261228-041442-a70a81e.md` ran this deck and is now the governing citation. The `run_full_pvt.sh` row is not yet re-pinned to it and the pair was not re-run here; both remain under #617, superseding the two #393 records named here |
-| vcm-full-pvt | README check only, as in both sections above -- no run needed now | every pair this campaign ran already carries an `f6eeac7` record minted by another issue: `adc-inl-dnl` schematic `vcmnet` `20261122-153841-58fdbe8` and `adc-power` schematic `vcmnet` `20261122-065245-908b343` (#594), `dr0014-sampling` schematic `vcmnet` `20261020-235634-0bf0747` (#615), and the extracted INL / DNL pair `20261227-230925` / `20261227-230945-d87a7b2` on the current extraction (#1433). Its two never-run arms (`adc-power-extracted` and `adc-enob-fft` `vcmnet`) stay "wired, deferred" for the reasons its README already records; `PREFLIGHT_ONLY=1 ./sim/vcm-full-pvt/run_full_pvt.sh` passes. Nothing here depends on the old PDK |
+| vdd-full-pvt, adc-enob-fft-extracted pair (`20261007-072654/072721`) | `PREFLIGHT_ONLY=1 ./sim/vdd-full-pvt/run_full_pvt.sh adc-enob-fft-extracted`, 2026-12-28 | refused by the campaign's own preflight gate: the committed `tb_adc_enob_fft_extracted.spice` (sha256 `d9a196fa…`) has no governing record on the current extraction. The ENOB/SFDR campaign's own re-take, #1434, merged after this attempt: `sim/adc-enob-fft/records/20261228-041442-a70a81e.md` ran that deck and is the governing citation. #1458 has since changed the deck (now `4b2d461e…`), so that record does not match it either. The pair was not re-run here and remains under #617, to supersede the two #393 records named here (see "Follow-up") |
+| vcm-full-pvt | README check only, as in both sections above -- no run needed now | every pair this campaign ran already carries an `f6eeac7` record minted by another issue: `adc-inl-dnl` schematic `vcmnet` `20261122-153841-58fdbe8` and `adc-power` schematic `vcmnet` `20261122-065245-908b343` (#594), `dr0014-sampling` schematic `vcmnet` `20261020-235634-0bf0747` (#615), and the extracted INL / DNL pair `20261227-230925` / `20261227-230945-d87a7b2` on extraction `20261227-181227-015a77f8` (#1433, before #1458). Its two never-run arms (`adc-power-extracted` and `adc-enob-fft` `vcmnet`) stay "wired, deferred" for the reasons its README already records; `PREFLIGHT_ONLY=1 ./sim/vcm-full-pvt/run_full_pvt.sh` passes. Nothing here depends on the old PDK |
 | vdd-drive-impedance | none | unchanged: `gen_vdd_variant.py` is a deck generator with no records. Exercised for real again here: it generated this tranche's V_DD-network deck (variant sha256 `b8f8ac33…`) |
 
 ## Follow-up
 
 When #886 moves the Gain error citation, re-pin the `dr0014-sampling-extracted`
-row with it. #1434 has merged the ENOB/SFDR governing record on the current extraction
-(`20261228-041442-a70a81e`):
-re-pin `run_full_pvt.sh`'s `adc-enob-fft-extracted` row to it and run that
-pair (`TIMEOUT=14400`, per the README) superseding `20261007-072654` /
-`20261007-072721`; that is the last extracted pair of this campaign on an
-old-PDK record. This section closes out item 1 of the revised scope for the
-three decks whose re-takes have landed, and item 2 as a README check.
+row with it, to a record that ran the then-committed deck.
+
+The `adc-enob-fft-extracted` pair is the last extracted pair of this campaign on
+an old-PDK record. Do **not** pin it to `20261228-041442-a70a81e`: that record
+ran deck sha256 `d9a196fa…`, and the committed deck is `4b2d461e…`. Before the
+pair can run, both of these are needed:
+
+1. **A governing ENOB / SFDR record for the committed deck.** None exists on this
+   branch: no file under `sim/adc-enob-fft/records/` names `4b2d461e…`.
+2. **A driver grid that matches that record's coverage.** `20261228-041442-a70a81e`
+   covers 27 points (−40, 27 and 125 °C), while the two ENOB rows of
+   `run_full_pvt.sh` pass `--temps 125` (9 points). If the next governing record
+   also covers 27, either widen those rows to match or state that the pair
+   reproduces only its 125 °C subset.
+
+Then pin the row to that record and run the pair (`TIMEOUT=14400`, per the
+README), superseding `20261007-072654` / `20261007-072721`. This section closes
+out item 1 of the revised scope for the INL / DNL, Power and DR-0014 sampling
+re-takes as of extraction `20261227-181227-015a77f8`, and item 2 as a README
+check.
