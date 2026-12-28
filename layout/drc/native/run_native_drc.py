@@ -25,6 +25,9 @@ Each run:
   * compares the SB.10 markers with the curated report's
     poly2.enclosing.sab.1 markers, box for box.
   * fails if a rule fires that CLASSIFICATION does not cover.
+  * when the newest committed summary was made from a different GDS, records
+    the before/after against it: rule-count, per-cell and location deltas
+    per rule (`against_previous` in `summary.json`).
 """
 
 from __future__ import annotations
@@ -263,7 +266,72 @@ def sb10_verdict(cmp_: dict) -> str:
             "but they are **not** the only finding.")
 
 
-def record_lines(rec_id: str, s: dict, issue: str | None) -> list[str]:
+def previous_summary() -> dict | None:
+    """The newest committed summary before this run, if any."""
+    found = sorted(glob.glob(str(REPORTS / "*" / "summary.json")))
+    return json.loads(Path(found[-1]).read_text()) if found else None
+
+
+def against_previous(old: dict | None, s: dict) -> dict | None:
+    """Rule-count and location deltas against the previous summary, when it
+    was made from a different GDS. A re-run of the same stream compares with
+    `--check` instead; this is the before/after a layout change records."""
+    if old is None or old["gds_sha256"] == s["gds_sha256"]:
+        return None
+    out = {"previous_report": old["gds_sha256"][:12], "gds_changed": True, "rules": {}}
+    for rule in sorted(set(old["rules"]) | set(s["rules"])):
+        a, b = old["rules"].get(rule), s["rules"].get(rule)
+        if a == b:
+            continue
+        out["rules"][rule] = {
+            "count": [a["count"] if a else 0, b["count"] if b else 0],
+            "cells": [a["cells"] if a else {}, b["cells"] if b else {}],
+            "first_marker_um": [a["first_marker_um"] if a else None,
+                                b["first_marker_um"] if b else None],
+            "extent_um": [a["extent_um"] if a else None, b["extent_um"] if b else None],
+        }
+    out["violation_count"] = [old["violation_count"], s["violation_count"]]
+    out["rule_categories"] = [old["rule_categories"], s["rule_categories"]]
+    out["identical_rule_sets"] = set(old["rules"]) == set(s["rules"])
+    return out
+
+
+def comparison_lines(cmp_: dict | None) -> list[str]:
+    if cmp_ is None:
+        return ["", "## Against the previous record", "",
+                "No earlier summary from a different GDS; nothing to compare."]
+    lines = [
+        "", "## Against the previous record", "",
+        f"The previous summary was made from `{cmp_['previous_report']}…`, a different "
+        f"GDS. Marker total {cmp_['violation_count'][0]} -> {cmp_['violation_count'][1]}; "
+        f"rule categories {cmp_['rule_categories'][0]} -> {cmp_['rule_categories'][1]}; "
+        + ("the same rule set fired."
+           if cmp_["identical_rule_sets"] else
+           "the SET of firing rules changed."),
+        "",
+    ]
+    moved = {r: d for r, d in cmp_["rules"].items()
+             if d["count"][0] != d["count"][1] or d["cells"][0] != d["cells"][1]}
+    if moved:
+        lines += ["| Rule | Count | Cells |", "|---|---|---|"]
+        for rule, d in moved.items():
+            lines.append(f"| `{rule}` | {d['count'][0]} -> {d['count'][1]} | "
+                         f"{d['cells'][0]} -> {d['cells'][1]} |")
+        lines.append("")
+    else:
+        lines += ["Every rule's count and per-cell split are unchanged.", ""]
+    shifted = [r for r, d in cmp_["rules"].items()
+               if d["first_marker_um"][0] != d["first_marker_um"][1]
+               or d["extent_um"][0] != d["extent_um"][1]]
+    if shifted:
+        lines += ["Rules whose first marker or extent moved with the geometry: "
+                  + ", ".join(f"`{r}`" for r in shifted) + ". Per-rule boxes are in "
+                  "`summary.json` under `against_previous`.", ""]
+    return lines
+
+
+def record_lines(rec_id: str, s: dict, issue: str | None,
+                 previous: dict | None = None) -> list[str]:
     options = " ".join(f"{k}={v}" for k, v in s["deck_options"].items())
     cmp_ = s["curated_comparison"]
     lines = [
@@ -316,6 +384,7 @@ def record_lines(rec_id: str, s: dict, issue: str | None) -> list[str]:
         "- #1402 (MOSFET gate end cap and head): moves `comparator.gds` and `adc_block.gds`.",
         "- #1404 (dummy `CAP_MK`): moves `adc_block.gds`.",
         "- #1403 (unit cap area): needs a spec decision first. Do not wait for it.",
+        *comparison_lines(previous),
         "",
         "## Negative control",
         "",
@@ -354,6 +423,7 @@ def main() -> int:
         deck = Path(pdk["assets"]["klayout"]) / "tech" / "drc" / "gf180mcu.drc"
         require(deck.is_file(), f"no native deck at {deck}")
         with tempfile.TemporaryDirectory() as work:
+            old = None if args.check else previous_summary()
             report, summary = run(klt, deck, work)
         if args.check:
             found = sorted(glob.glob(str(REPORTS / "*" / "summary.json")))
@@ -365,12 +435,14 @@ def main() -> int:
             require(not drift, f"differs from {found[-1]}: {drift}")
             print(f"OK: matches {found[-1]}")
             return 0
+        summary["against_previous"] = against_previous(old, summary)
         rec_id = klt_env.record_id(str(REPO))
         report_dir = Path(klt_env.reserve_record_slot(rec_id, str(REPORTS), str(RECORDS)))
         (report_dir / "adc_block.native.drc.json.gz").write_bytes(publishable(report))
         (report_dir / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
         klt_env.write_record_text(str(RECORDS / f"{rec_id}.md"),
-                                  record_lines(rec_id, summary, args.issue))
+                                  record_lines(rec_id, summary, args.issue,
+                                               summary["against_previous"]))
         print(f"wrote record {rec_id}: {summary['violation_count']} markers")
         return 0
     except (Failure, klt_env.ToolingError) as exc:

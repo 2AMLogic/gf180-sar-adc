@@ -1,0 +1,17 @@
+layout: layout/adc-top/adc_top.spice
+reference: layout/adc-top/adc_top.ref.spice
+top: ADC_TOP
+engine: klayout
+status: match
+mismatches: 1
+errors: 0
+  nets: layout=156  reference=156  matched=156
+  devices: layout=1392  reference=1392  matched=1392
+  pins: layout=64  reference=64  matched=64
+power_connectivity: unchecked
+  (reference.form is 'plain-element', whose reference netlist carries its own power/ground pins and nets -- they take part in the ordinary compare, so this check (which exists to cover the signal-only 'gate-level-verilog' form) does not apply)
+
+category_counts:
+  device.geometry_not_compared: 1
+
+[warning] device.geometry_not_compared  (both)  device class 'cap_mim_2f0_m4m5_noshield' is a capacitor class, whose ['A', 'P'] parameter(s) KLayout declares *secondary*: kdb.NetlistComparer compares primary parameters only, so none of them took part in this compare and each is NOT verified -- this capacitor's geometry could differ between the two sides by any amount and this run would still report 'match'. The compared parameter(s) were ['C']. Name them in options.compare_parameters to compare them (see docs/cli/lvs.md, 'device.geometry_not_compared')

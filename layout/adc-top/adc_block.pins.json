@@ -4,7 +4,7 @@
     -9.46,
     -14.22,
     662.54,
-    160.58
+    196.24
   ],
   "added_metal_um2": {
     "Metal1": 30.994,
@@ -47,7 +47,7 @@
       "cell": "ADC_BLOCK",
       "label_um": [
         560.84,
-        118.32
+        153.98
       ],
       "where": "substrate-tie guard ring"
     }
