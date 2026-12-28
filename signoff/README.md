@@ -644,7 +644,10 @@ tagged — in either file, per `run_signoff.py`'s `README_CURRENT_RECORD_FILES`
 — with a line-ending `<!-- signoff:current-record -->` HTML comment, which a
 reader never sees, names `freshness.json`'s `report.record_id`, the record
 whose report the checks above just re-derived, **and** that no other record's
-`Supersedes:` line claims to replace it. The second half catches the inverse
+`**Supersedes:**` header claims to replace it. That header is read to the next
+blank line or `**` header, and every `records/` sibling it links counts as
+superseded, so a merge record names both parents there and nothing it merely
+compares against. The second half catches the inverse
 mistake: a
 `--regen` whose record was written but whose pins were never refreshed would
 otherwise leave these files and `freshness.json` agreeing on the same stale

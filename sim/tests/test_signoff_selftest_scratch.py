@@ -72,6 +72,7 @@ class SelftestScratchLifetimeTests(unittest.TestCase):
                 required.append(f"{label}: {part['file']} says it read {target} at ")
         required.append(
             f"item 7.analog: pinned artifact is missing: {mod.PEX_LAYOUT_REL}")
+        required.append(f"{mod.MANIFEST_REL} is not the manifest")
 
         def spy_check(root, verbose=True):
             seen.append((os.path.realpath(root), self.live_overlays(scratch.name)))

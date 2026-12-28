@@ -243,12 +243,17 @@ _RECORD_ID_RE = re.compile(r"\d{8}-\d{6}-[0-9a-f]{7,40}")
 #: A `records/<record-id>.md` link target, as `signoff/README.md` writes it.
 _RECORD_CITATION_RE = re.compile(r"records/(\d{8}-\d{6}-[0-9a-f]{7,40})\.md")
 
-#: A record's `**Supersedes:**` header line. Anchored at line start so the
-#: prose `**Supersedes**.` every record closes with (no colon, no link) is
-#: not mistaken for a claim about the chain.
+#: A record's `**Supersedes:**` header paragraph: that line and those wrapped
+#: under it, up to a blank line or the next `**` header. A merge record names
+#: both parents there, so reading only the first link leaves the second one
+#: looking current. Anchored at line start so the prose `**Supersedes**.`
+#: every record closes with (no colon) is not mistaken for a claim.
 _SUPERSEDES_RE = re.compile(
-    r"^\*\*Supersedes:\*\*\s*\[`(\d{8}-\d{6}-[0-9a-f]{7,40})`\]", re.MULTILINE
+    r"^\*\*Supersedes:\*\*.*(?:\n(?!\*\*|\s*$).*)*", re.MULTILINE
 )
+
+#: A link to a sibling record inside that paragraph.
+_SUPERSEDED_LINK_RE = re.compile(r"\[`(\d{8}-\d{6}-[0-9a-f]{7,40})`\]\(\1\.md\)")
 
 
 # --------------------------------------------------------------------------
@@ -264,7 +269,7 @@ def sha256(path: str) -> str:
 def record_successors(root: str) -> dict:
     """`{superseded record id: [ids of the records that supersede it]}`.
 
-    Read from the `**Supersedes:**` header line of every
+    Read from the `**Supersedes:**` header paragraph of every
     `signoff/records/<record-id>.md`. A record absent from this mapping is a
     TIP of the chain: nothing on file claims to replace it. `records/` is
     append-only, so this is the only place the ordering is written down --
@@ -279,8 +284,13 @@ def record_successors(root: str) -> dict:
             continue
         with open(os.path.join(records_dir, name), encoding="utf-8") as fh:
             text = fh.read()
-        for match in _SUPERSEDES_RE.finditer(text):
-            out.setdefault(match.group(1), []).append(name[: -len(".md")])
+        superseded = {
+            rid
+            for header in _SUPERSEDES_RE.findall(text)
+            for rid in _SUPERSEDED_LINK_RE.findall(header)
+        }
+        for rid in superseded:
+            out.setdefault(rid, []).append(name[: -len(".md")])
     return out
 
 
@@ -2083,8 +2093,15 @@ def selftest(root: str) -> int:
         "a grading option added to the manifest after the report was graded",
         lambda d: _mutate_json(
             os.path.join(d, MANIFEST_REL),
-            lambda doc: doc.update({"require_coverage_disclosure": True}),
+            lambda doc: doc.update(
+                {
+                    "require_coverage_disclosure": not doc.get(
+                        "require_coverage_disclosure", False
+                    )
+                }
+            ),
         ),
+        expect=(f"{MANIFEST_REL} is not the manifest",),
     )
 
     failures = []
