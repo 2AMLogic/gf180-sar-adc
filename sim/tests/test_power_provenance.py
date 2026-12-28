@@ -122,6 +122,54 @@ class SolvedSampleTests(CommittedReportFixture):
                 self.assertFalse(power.solved_covers_network(report))
                 self.assertIsNone(power.report_deltas(self.report, report))
 
+    def test_a_duplicate_id_is_refused_in_either_order(self):
+        """A lookup map keeps one of two entries; which one is position."""
+
+        def nets(report, where):
+            return report[where]["nets"] if where == "ir_drop_map" else report[where]
+
+        def duplicate(wheres, kind, position):
+            report = copy.deepcopy(self.report)
+            report["provenance"] = provenance_block(self.layout_sha)
+            for where in wheres:
+                island = nets(report, where)[0]["islands"][0]
+                entries = island[kind] if kind else nets(report, where)[0]["islands"]
+                copied = copy.deepcopy(entries[0])
+                if where == "ir_drop_map" and kind != "edges":
+                    node = copied["nodes"][0] if kind is None else copied
+                    node["voltage_v"] -= 1.0
+                entries.insert(position * len(entries), copied)
+            return report
+
+        both = ("networks", "ir_drop_map")
+        for wheres, kind in (
+            (("ir_drop_map",), None),
+            (("networks",), None),
+            (both, None),
+            (both, "nodes"),
+            (both, "edges"),
+        ):
+            for position in (0, 1):
+                with self.subTest(wheres=wheres, kind=kind, position=position):
+                    report = duplicate(wheres, kind, position)
+                    self.assertFalse(power.solved_covers_network(report))
+                    if kind is None and "networks" in wheres:
+                        # A second geometry island is already refused outright.
+                        with self.assertRaises(power.ToolingError):
+                            self.failures(report)
+                    else:
+                        self.assertEqual(
+                            len([f for f in self.failures(report) if "solved sample" in f]),
+                            1,
+                        )
+                    self.assertIsNone(power.report_deltas(self.report, report))
+                    self.assertIsNone(power.report_deltas(report, self.report))
+                    self.assertIsNone(
+                        power.report_deltas(report, copy.deepcopy(report))
+                    )
+                    if "networks" in wheres:
+                        self.assertFalse(power.same_network(report, report))
+
     def test_a_null_current_across_a_zero_ohm_edge_is_accepted(self):
         report = copy.deepcopy(self.report)
         edge = report["networks"][0]["islands"][0]["edges"][0]

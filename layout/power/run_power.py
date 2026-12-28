@@ -480,28 +480,44 @@ def same_network(previous: dict, report: dict) -> bool:
 
     def shape(run: dict) -> dict:
         return {
-            (net["net"], island["island_id"]): (
+            key: (
                 {
-                    n["id"]: (n["layer"], n["x_um"], n["y_um"])
-                    for n in island["nodes"]
+                    i: (n["layer"], n["x_um"], n["y_um"])
+                    for i, n in _by_id(island["nodes"]).items()
                 },
                 {
-                    e["id"]: (e["kind"], e["layer"], e["from"], e["to"])
-                    for e in island["edges"]
+                    i: (e["kind"], e["layer"], e["from"], e["to"])
+                    for i, e in _by_id(island["edges"]).items()
                 },
             )
-            for net in run["networks"]
-            for island in net["islands"]
+            for key, island in _islands(run["networks"]).items()
         }
 
     try:
         return shape(previous) == shape(report)
-    except (KeyError, TypeError):
+    except (KeyError, TypeError, ValueError):
         return False
 
 
+def _keyed(pairs) -> dict:
+    """`dict(pairs)`, refusing a repeated key with `ValueError`.
+
+    A plain dict keeps the last of two entries while other readers take the
+    first, so a repeated id would let them judge different solutions.
+    """
+    pairs = list(pairs)
+    out = dict(pairs)
+    if len(out) != len(pairs):
+        raise ValueError("duplicate island, node or edge id")
+    return out
+
+
 def _islands(nets: list) -> dict:
-    return {(n["net"], i["island_id"]): i for n in nets for i in n["islands"]}
+    return _keyed(((n["net"], i["island_id"]), i) for n in nets for i in n["islands"])
+
+
+def _by_id(entries: list) -> dict:
+    return _keyed((entry["id"], entry) for entry in entries)
 
 
 def _island_values_present(geometry: dict, solved: dict) -> bool:
@@ -539,7 +555,8 @@ def _island_values_present(geometry: dict, solved: dict) -> bool:
 def solved_covers_network(run: dict) -> bool:
     """Whether every node and edge of the network has exactly one solved
     sample, every sample names one of them, and each solved island's samples
-    carry their values (see `_island_values_present`).
+    carry their values (see `_island_values_present`). A repeated island,
+    node or edge id is refused on either side (see `_keyed`).
 
     `ir_drop_map` holds the voltages and currents apart from the geometry in
     `networks`, so matching geometry says nothing about which were solved.
@@ -548,15 +565,14 @@ def solved_covers_network(run: dict) -> bool:
         geometry = _islands(run["networks"])
         solved = _islands(run["ir_drop_map"]["nets"])
         return geometry.keys() == solved.keys() and all(
-            sorted(x["id"] for x in island[kind])
-            == sorted(x["id"] for x in solved[key][kind])
+            _by_id(island[kind]).keys() == _by_id(solved[key][kind]).keys()
             for key, island in geometry.items()
             for kind in ("nodes", "edges")
         ) and all(
             _island_values_present(island, solved[key])
             for key, island in geometry.items()
         )
-    except (KeyError, TypeError):
+    except (KeyError, TypeError, ValueError):
         return False
 
 
