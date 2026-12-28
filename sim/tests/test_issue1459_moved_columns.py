@@ -1,6 +1,7 @@
 """Input handling of the #1459 moved-column disposition script."""
 
 import re
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -68,10 +69,14 @@ class MovedColumnsTest(unittest.TestCase):
     def test_committed_transcript_matches_its_command(self):
         transcript = SCRIPT.with_suffix(".txt").read_text(encoding="utf-8")
         command, output = transcript.split("\n\n", 1)
-        command = command.replace("python3 ", f"'{sys.executable}' ", 1)
-        result = subprocess.run(
-            ["bash", "-c", command], cwd=SIM.parent, capture_output=True, text=True
-        )
+        # The transcript is data: its command is parsed, never handed to a shell.
+        python, script, *args = shlex.split(command.replace("\\\n", " "))
+        self.assertEqual(python, "python3")
+        self.assertEqual(script, SCRIPT.relative_to(SIM.parent).as_posix())
+        self.assertTrue(args)
+        self.assertEqual(len(args) % 4, 0, args)
+        self.assertEqual(set(args[::4]), {"--lead"})
+        result = run(*args)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.rstrip(), output.rstrip())
 

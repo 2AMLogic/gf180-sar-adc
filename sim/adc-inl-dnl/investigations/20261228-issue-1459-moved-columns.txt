@@ -4,7 +4,8 @@ python3 sim/adc-inl-dnl/investigations/20261228-issue-1459-moved-columns.py \
     --lead "layout + extractor + engine + PDK, extracted ideal-V_cm arm: 20260923 extraction / klt 0.5.0 / c6d73a3 / ngspice 46 -> 2026-11 extraction / klt 0.6.0 / f6eeac7 / ngspice 47" 20261007-044826-800bf53 20261123-071742-3703e3a \
     --lead "layout + extractor, extracted ideal-V_cm arm: 2026-11 extraction / klt 0.6.0 -> 20261227-181227-015a77f8 / klt 0.10.0, f6eeac7 / ngspice 47 unchanged" 20261123-071742-3703e3a 20261227-230925-d87a7b2 \
     --lead "same deck 0ecb3eec re-run, extracted ideal-V_cm arm: d87a7b2 -> 58677e0c" 20261227-230925-d87a7b2 20261228-034026-58677e0 \
-    --lead "PDK (and local -> fleet execution), schematic ideal-V_cm arm: c6d73a3 -> f6eeac7, deck 881bdef3 and ngspice 46 unchanged" 20260923-072117-664c8dc 20261105-065009-758b973
+    --lead "PDK (and local -> fleet execution), schematic ideal-V_cm arm: c6d73a3 -> f6eeac7, deck 881bdef3 and ngspice 46 unchanged" 20260923-072117-664c8dc 20261105-065009-758b973 \
+    --lead "local -> fleet execution, extracted ideal-V_cm arm: deck 5be8dedb, ngspice 46 and open_pdks c6d73a3 unchanged" 20261007-044826-800bf53 20261015-000027-74685b3
 
 ### Verdicts and manifest bounds, re-read from the records
 
@@ -271,4 +272,18 @@ Largest \|new - old\| over all 83 columns: 0 (`terr_t1_lsb` at `tt_-40c_2.97v`, 
 | `vref_droop_mv` | 1 | 0 | none | — | — | — | — |
 
 Largest \|new - old\| over all 83 columns: 0.000844 (`vref_droop_mv` at `tt_125c_3.63v`, 0.425 -> 0.425844); over the 27 linearity columns: 1e-06 (`inl_t128_lsb`); 1402 of 5229 cells differ at all.
+
+### Lead: local -> fleet execution, extracted ideal-V_cm arm: deck 5be8dedb, ngspice 46 and open_pdks c6d73a3 unchanged (`20261007-044826-800bf53` -> `20261015-000027-74685b3`, 27 paired corners)
+
+| family | columns | moved | largest \|new - old\| among moved | column | corner | old | new |
+|---|---:|---:|---:|---|---|---:|---:|
+| `inl_t*` | 18 | 0 | none | — | — | — | — |
+| `dnl_*` | 9 | 0 | none | — | — | — | — |
+| `decerr_t*` | 18 | 0 | none | — | — | — | — |
+| `terr_t*` | 18 | 0 | none | — | — | — | — |
+| `code_t*` | 18 | 0 | none | — | — | — | — |
+| `gain_err_lsb` | 1 | 0 | none | — | — | — | — |
+| `vref_droop_mv` | 1 | 0 | none | — | — | — | — |
+
+Largest \|new - old\| over all 83 columns: 0.000732 (`vref_droop_mv` at `ff_27c_3.30v`, 0.539 -> 0.538268); over the 27 linearity columns: 5.9e-06 (`dnl_t512_t513_lsb`); 921 of 2241 cells differ at all.
 

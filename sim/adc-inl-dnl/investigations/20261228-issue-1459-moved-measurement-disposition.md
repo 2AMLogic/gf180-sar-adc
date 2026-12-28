@@ -148,6 +148,7 @@ with the factor(s) that changed between its two records:
 | D. `20261123-071742-3703e3a` → `20261227-230925-d87a7b2` | extracted, plain deck, `f7c162d7…` → `0ecb3eec…` | **layout + extractor**: → extraction `20261227-181227-015a77f8`, klt 0.6.0 → 0.10.0; `f6eeac7` / 47 unchanged | 27 | 0.0255 LSB | 54 of 83 |
 | E. `20261227-230925-d87a7b2` → `20261228-034026-58677e0` | extracted, plain deck, `0ecb3eec…` byte-identical | **nothing** in deck, engine or PDK (re-run at another commit, another fleet job) | 27 | 0 | 0 of 83 (0 of 2,241 cells differ) |
 | F. `20260923-072117-664c8dc` → `20261105-065009-758b973` | schematic, plain deck, `881bdef3…` byte-identical | **PDK**, with execution also moved from local to fleet: `c6d73a3` → `f6eeac7`, ngspice 46 unchanged | 63 | 0.000001 LSB | 0 of 83 |
+| G. `20261007-044826-800bf53` → `20261015-000027-74685b3` | extracted, plain deck, `5be8dedb…` byte-identical | **execution only** among deck, engine and PDK: local → fleet, `c6d73a3` / ngspice 46 unchanged | 27 | 0.0000059 LSB | 0 of 83 (921 of 2,241 cells differ) |
 
 C, D and E are one arm across the three steps: `20261007-044826-800bf53` is
 byte-identical (`5be8dedb…`) to the governing ideal-V_cm record
@@ -185,6 +186,9 @@ What these do and do not license:
   step. It covers only the last regeneration (2026-11-21 → 2026-12-27), not the
   September → 2026-11 change.
 - **E** is repeatability, not attribution (the issue says so).
+- **G** is the execution-backend control for the September ideal arm: the
+  same deck, engine and PDK, run locally on 2026-10-07 and on the fleet on
+  2026-10-15, moves none of the 83 columns beyond the tolerance.
 - The **V_DD-network arm has no intermediate record on the extracted deck**:
   only the September and 2026-12-28 pair exists there, so nothing isolates any
   factor for the arm that carries the DR-0036 budget. (A schematic record of
@@ -203,12 +207,16 @@ excludes. The leads point there; they do not prove it.
 Separating the deck change from the engine and PDK over the full interval needs
 a comparison that does not exist: **the September deck `5be8dedb…` (and its
 V_DD variant `d60cd458…`) on open_pdks `f6eeac7` / ngspice 47**, at the 27
-corners, on the batch fleet. In the ideal arm, comparing it with
-`20261007-044826-800bf53` gives "engine + PDK", and comparing it with
+corners, on the batch fleet. In the ideal arm, the fleet-to-fleet control for
+"engine + PDK" is `20261015-000027-74685b3` (the same `5be8dedb…` deck and
+manifest on `c6d73a3` / ngspice 46, run on the fleet; pair G), not
+`20261007-044826-800bf53`, which ran locally and would add the execution
+backend to the comparison. Comparing the run with
 `20261123-071742-3703e3a` or `20261228-034026-58677e0` gives the deck change up
 to that extraction, which is layout and extractor together. For the network arm
-the two comparisons are with `20261007-044830-800bf53` and
-`20261228-031735-58677e0`. That run would separate neither the layout from the
+the only committed record on `d60cd458…` is `20261007-044830-800bf53`, which
+ran locally, so its "engine + PDK" comparison would also be local → fleet; its
+deck-change comparison is with `20261228-031735-58677e0`. That run would separate neither the layout from the
 extractor nor the engine from the PDK on the extracted deck. The first split
 would need decks from one extractor release over both geometries; the second
 would need the old PDK or the old engine on the fleet. Neither was checked to
@@ -239,7 +247,9 @@ to request, and its record must state the extraction
   for the three reasons above; it is a campaign with its own records, not a
   note's side effect.
 - **Keep the September figures as the cited evidence and park the new
-  records.** Rejected: the September deck no longer exists in the tree, the
+  records.** Rejected: the September decks are no longer the committed
+  testbench deck (their frozen copies remain in
+  [`netlist-snapshots/`](../netlist-snapshots/)), the
   2026-12-28 pair is the current evidence for the V_DD-network arm (its ideal
   control reproduces the governing citation cell for cell), and the September
   worst linearity figures are the higher ones (one corner outside the 0.5 LSB
