@@ -7,7 +7,7 @@ signoff --manifest`, with the grader's own output committed under
 [`reports/`](reports/) and re-derived by CI on every pull request.
 
 Current verdict — record <!-- signoff:current-record -->
-[`20261227-235926-c7158678`](records/20261227-235926-c7158678.md):
+[`20261228-001633-81ccffbe`](records/20261228-001633-81ccffbe.md):
 
 ```
 block: gf180-sar-adc  kind: mixed-signal
@@ -350,7 +350,7 @@ footnotes above). Each row's
 reasoning — and every coverage disclosure the checklist requires the
 *claimant* to make, which a `met` verdict does not discharge — is not
 in <!-- signoff:current-record -->
-[`records/20261227-235926-c7158678.md`](records/20261227-235926-c7158678.md)
+[`records/20261228-001633-81ccffbe.md`](records/20261228-001633-81ccffbe.md)
 alone. Each record's own title says what it re-pinned or re-pointed and
 whether it moved a row, and its `**Supersedes:**` line links its predecessor,
 so the chain behind the citation above is read by walking it backwards from
@@ -440,6 +440,10 @@ stays true whichever record the citation above names:
   committed GDS (`input: CHANGED` cleared), the PEX runner's klt pin moved
   to 0.10.0, and `--check` gained the `input_artifact` input-hash join.
   Verdict unchanged at 20/22, no row moved.
+- [`20261227-234103-9d357784`](records/20261227-234103-9d357784.md) — item 8
+  re-pinned over issue #1433's extracted INL/DNL re-takes on the current
+  extraction (both arms 27/27, clean tree); verdict unchanged at 20/22, no
+  row moved.
 - [`20261227-230216-13e00697`](records/20261227-230216-13e00697.md) — item 8 re-pinned at the characterization
   summary citing the re-run extracted switch R_on record (#1437); verdict
   unchanged at 20/22, no row moved.
@@ -449,6 +453,12 @@ stays true whichever record the citation above names:
 - [`20261227-235926-c7158678`](records/20261227-235926-c7158678.md) — re-grade of the merge of the #867
   branch with `main`: the #867 7.analog re-point together with the #1437
   item 8 re-pins. Verdict unchanged at 20/22, no row moved.
+- [`20261227-235931-c4cfd018`](records/20261227-235931-c4cfd018.md) — item 8 re-graded over the summary that
+  carries both #1433 and #1437 after merging them; verdict unchanged at 20/22,
+  no row moved.
+- [`20261228-001633-81ccffbe`](records/20261228-001633-81ccffbe.md) — re-grade of the #1433
+  branch merged with `main`'s #867 7.analog re-point; verdict unchanged at
+  20/22, no row moved.
 
 ## What is here
 
