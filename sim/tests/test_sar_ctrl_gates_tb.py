@@ -758,9 +758,12 @@ def _ngspice_skip_reason() -> str:
     the timepoint behaviour the control pins was validated on that engine
     and ``harness.toolchain.check`` refuses to simulate below it -- and
     ngspice-42 steps over 382 of the 1031 explicit PWL ramps, so there the
-    control measures the engine, not the deck. Asked at run time rather
-    than through a decorator, so importing this module never spawns the
-    ``--version`` probe.
+    control measures the engine, not the deck. Only a major positively
+    read below the floor skips: a probe that yields none (say a launcher
+    that prints its banner on stderr, or a broken install) is inconclusive,
+    and the control runs so that its own exit-status assertions decide.
+    Asked at run time rather than through a decorator, so importing this
+    module never spawns the ``--version`` probe.
     """
     if shutil.which("ngspice") is None:
         return "ngspice not on PATH"
@@ -771,12 +774,7 @@ def _ngspice_skip_reason() -> str:
     if floor is None:
         return ""
     major = toolchain.parse_ngspice_major(runner.ngspice_version())
-    if major is None:
-        return (
-            f"ngspice on PATH reports no major version; "
-            f"sim/toolchain.json requires ngspice >= {floor}"
-        )
-    if major < int(floor):
+    if major is not None and major < int(floor):
         return f"ngspice-{major} on PATH; sim/toolchain.json requires ngspice >= {floor}"
     return ""
 
@@ -933,8 +931,9 @@ class ExplicitClockTests(unittest.TestCase):
 class NgspiceSkipReasonTests(unittest.TestCase):
     """The guard `ExplicitClockTests`' simulator-backed control runs behind
     (issue #1452), checked through stand-ins so it holds on any host's PATH:
-    a missing tool, an engine below the floor, and a supported one. The
-    floor is read from `sim/toolchain.json`, never restated."""
+    a missing tool, an engine below the floor, an inconclusive version
+    probe, and a supported one. The floor is read from
+    `sim/toolchain.json`, never restated."""
 
     def test_reason_by_what_path_resolves_to(self):
         sys.path.insert(0, str(REPO))
@@ -947,9 +946,9 @@ class NgspiceSkipReasonTests(unittest.TestCase):
         cases = {
             "missing": (None, None, "ngspice not on PATH"),
             "older": (exe, banner.format(floor - 1), f"ngspice-{floor - 1} on PATH; {required}"),
-            "unparseable": (
-                exe, "some other banner", f"ngspice on PATH reports no major version; {required}",
-            ),
+            # Inconclusive probes run the control rather than skipping it.
+            "unparseable": (exe, "some other banner", ""),
+            "nothing on stdout": (exe, "unknown", ""),
             "at the floor": (exe, banner.format(floor), ""),
             "newer": (exe, banner.format(floor + 1), ""),
         }
