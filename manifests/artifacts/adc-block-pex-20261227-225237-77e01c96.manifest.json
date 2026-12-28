@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "entries": [
+    {
+      "sha256": "76b8761616d02416b53eb6bfaf7dce4707ae9a278470cb9a41f289f6edddea61",
+      "size": 2458,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.14.dev1248+g3f4527183c56",
+        "loom.repo": "2AMLogic/gf180-sar-adc",
+        "commit": "77e01c96c9c371332d04f37724d109c29da1b6d1"
+      },
+      "uri": "artifact:evidence/2AMLogic__gf180-sar-adc/76/76b8761616d02416b53eb6bfaf7dce4707ae9a278470cb9a41f289f6edddea61",
+      "name": "sim/adc-block-pex/corners/20261227-225237-77e01c96/klt-pex.stderr.txt",
+      "media_type": "text/plain"
+    },
+    {
+      "sha256": "d613fcb6f00e81fba90aa30ce7194d0db0f3e0e6d1cde1f2715b6daf30333a26",
+      "size": 536357,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.14.dev1248+g3f4527183c56",
+        "loom.repo": "2AMLogic/gf180-sar-adc",
+        "commit": "77e01c96c9c371332d04f37724d109c29da1b6d1"
+      },
+      "uri": "artifact:evidence/2AMLogic__gf180-sar-adc/d6/d613fcb6f00e81fba90aa30ce7194d0db0f3e0e6d1cde1f2715b6daf30333a26",
+      "name": "sim/adc-block-pex/netlist-snapshots/20261227-225237-77e01c96.spice"
+    }
+  ]
+}
