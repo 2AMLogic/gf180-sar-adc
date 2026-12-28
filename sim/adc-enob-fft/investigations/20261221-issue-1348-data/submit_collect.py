@@ -12,9 +12,16 @@ One request (one corner unit, N = 256) per job, timeout 3300 s, as #943:
             one rename. A request that already has an envelope is never
             re-submitted; a submit the fleet refuses for capacity is reported
             and left without one, so re-running `submit` retries exactly
-            those. A launch whose envelope could not be written is finished by
-            the next run from sim/.work/issue-1348/pending/, without a second
-            launch. Overlapping runs in one checkout are serialised per
+            those. An in-flight record (sim/.work/issue-1348/pending/) is
+            written before klt is run, from a private snapshot of the request
+            and body that is what gets hashed and submitted. A launch whose
+            envelope could not be written is finished from that record by the
+            next run, without a second launch. A record that names no job (the
+            launch's outcome is unknown) or cannot be read stops the slot until
+            it is reconciled by hand: look for the job (`klt sim --list-jobs`,
+            out/<name>/batch-receipt.json); add its "job_id" to the record if
+            it exists, delete the record if it does not. Overlapping runs in one
+            checkout are serialised per
             request by a lock held from the envelope check to the write.
   collect  klt sim <request> --backend batch --attach <job_id>
             -o sim/.work/issue-1348/out/<name> --format json
@@ -55,6 +62,8 @@ OUT = WORK / "out"
 JOBS = DATA / "jobs"
 PEND = WORK / "pending"
 STALE = WORK / "stale"
+#: klt's error codes for a launch the fleet refused: no job is running.
+REFUSED_LAUNCH = re.compile(r'"code"\s*:\s*"batch_(no_capacity|concurrency_cap)"')
 CAPACITY_WAIT_S = 600
 POLL_TIMEOUT_S = 3300
 SUBMIT_WORKERS = 3
@@ -112,11 +121,23 @@ def _write_envelope(name: str, record: dict) -> None:
     os.replace(tmp, envp)
 
 
+def _write_pending(path: pathlib.Path, record: dict) -> None:
+    """One rename, so a failed write leaves the earlier record whole."""
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(record))
+    os.replace(tmp, path)
+
+
 def _finish(name: str, payload_path: pathlib.Path) -> tuple[str, str, str]:
     """Record a launched job from the pending record on `payload_path`: klt's
     receipt and the digests taken at launch. The body file is not read again --
     it may have been regenerated since, and would not be what was submitted."""
     payload = json.loads(payload_path.read_text())
+    payload.pop("state", None)
+    # A record without the launch-time digest (written by earlier tooling)
+    # stays unknown: an explicit null, which collate.py does not fill from the
+    # body ledger.
+    payload.setdefault("body_sha256", None)
     try:
         _write_envelope(name, payload)
     except OSError as exc:
@@ -139,19 +160,35 @@ def _submit_one(c: dict) -> tuple[str, str | None, str]:
         if envp.exists():
             return name, _job_id(envp), "already submitted"
         pend = PEND / f"{name}.json"
-        if _job_id(pend):
-            # Launched by an earlier run that could not write its envelope.
-            return _finish(name, pend)
-        req = leg_dir(name) / f"{name}.json"
+        if pend.exists():
+            # An earlier run got as far as launching.
+            if _job_id(pend):
+                return _finish(name, pend)
+            return name, None, (f"IN DOUBT: {pend} names no job or cannot be read, so the slot "
+                                "may already be launched; not launching (see \"submit\" above)")
+        src = leg_dir(name) / f"{name}.json"
+        # The builder may rewrite req/ at any time: hash and submit a private copy.
+        snap = PEND / f"{name}.snapshot"
+        snap.mkdir(exist_ok=True)
+        req = snap / src.name
+        for path in (src, src.with_suffix(".spice")):
+            (snap / path.name).write_bytes(path.read_bytes())
         # -o gives each submit its own output-directory lock (klt refuses a second
         # run in the same .klt/sim) and is where --attach later collects.
         cmd = ["klt", "sim", str(req), "--backend", "batch", "--submit-only",
                "-o", str(OUT / name),
                "--wait-for-capacity", str(CAPACITY_WAIT_S), "--format", "json"]
-        # The identity of what is about to be submitted, saved with the launch.
+        # The identity of what is about to be submitted, on disk before the launch:
+        # if it cannot be written, nothing is launched.
         body_sha, staged_sha = body_digests(req)
+        digests = {"body_sha256": body_sha, "staged_netlist_sha256": staged_sha}
+        _write_pending(pend, {"state": "launching", **digests})
         t0 = time.time()
-        proc = subprocess.run(cmd, capture_output=True, text=True, check=False, env=klt_env())
+        try:
+            proc = subprocess.run(cmd, capture_output=True, text=True, check=False, env=klt_env())
+        except OSError:
+            pend.unlink()  # klt never started
+            raise
         try:
             payload = json.loads(proc.stdout) if proc.stdout.strip() else None
         except json.JSONDecodeError:
@@ -159,11 +196,20 @@ def _submit_one(c: dict) -> tuple[str, str | None, str]:
         dt = time.time() - t0
         if isinstance(payload, dict) and payload.get("job_id"):
             # A job exists, whatever the exit code: it is never launched again.
-            pend.write_text(json.dumps(
-                {**payload, "body_sha256": body_sha, "staged_netlist_sha256": staged_sha}))
+            job_id = payload["job_id"]
+            try:
+                _write_pending(pend, {**payload, **digests})
+            except OSError as exc:
+                return (name, job_id,
+                        f"LAUNCHED {job_id} but it could not be recorded ({exc}); add "
+                        f"\"job_id\": \"{job_id}\" to {pend}, then re-run `submit`")
             return _finish(name, pend)
         tail = (proc.stderr or proc.stdout or "").strip()[-600:]
-        return name, None, f"SUBMIT REFUSED exit={proc.returncode} ({dt:.0f}s)\n{tail}"
+        if REFUSED_LAUNCH.search(proc.stderr or ""):
+            pend.unlink()
+            return name, None, f"SUBMIT REFUSED exit={proc.returncode} ({dt:.0f}s)\n{tail}"
+        return name, None, (f"IN DOUBT exit={proc.returncode} ({dt:.0f}s): no job id and no capacity "
+                            f"refusal; {pend} is kept and the slot is not launched again\n{tail}")
 
 
 PROC_RANK = {"ss": 0, "ff": 1, "tt": 2}

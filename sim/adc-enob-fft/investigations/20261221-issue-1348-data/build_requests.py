@@ -135,7 +135,10 @@ def build_all() -> list[dict]:
                     d = REQ / sub
                     d.mkdir(parents=True, exist_ok=True)
                     (d / f"{name}.json").write_text(json.dumps(req, indent=1, sort_keys=True))
-                    (d / f"{name}.spice").write_text(body)
+                    # One rename: a submit running beside this reads a whole body.
+                    tmp = d / f"{name}.spice.tmp"
+                    tmp.write_text(body)
+                    tmp.replace(d / f"{name}.spice")
                     index.append({
                         "leg": sub, "bin": BIN[sub], "name": name,
                         "proc": proc, "temp_c": temp, "supply_v": supply,

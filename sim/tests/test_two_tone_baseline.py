@@ -248,6 +248,87 @@ class ReceiptRecoveryTests(unittest.TestCase):
     """A launch whose envelope could not be written is finished later from the
     pending record, with the digests of the body that was launched."""
 
+    NAME = "t115-tt-27c-3p63v"
+    BODY = '.include "/first/libs.tech/ngspice/design.ngspice"\n.end\n'
+
+    @contextlib.contextmanager
+    def slot(self, *, stdout='{"job_id": "klt-sim-launched"}', stderr="", code=0):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for sub in ("jobs", "pending", "out", "req/t115"):
+                (root / sub).mkdir(parents=True)
+            (root / "req/t115" / f"{self.NAME}.json").write_text("{}")
+            (root / "req/t115" / f"{self.NAME}.spice").write_text(self.BODY)
+            launch = mock.Mock(return_value=mock.Mock(stdout=stdout, stderr=stderr, returncode=code))
+            with mock.patch.multiple(SUBMIT, JOBS=root / "jobs", PEND=root / "pending",
+                                     OUT=root / "out", REQ=root / "req"), \
+                    mock.patch.object(SUBMIT.subprocess, "run", launch):
+                yield root, launch
+
+    def submit_one(self):
+        return SUBMIT._submit_one({"name": self.NAME})
+
+    def test_a_failed_record_write_after_launch_never_launches_again(self):
+        real = Path.write_text
+
+        def disk_full(path, data, *a, **k):
+            if path.name.startswith(f"{self.NAME}.json") and "klt-sim-launched" in data:
+                real(path, data[:5])
+                raise OSError("disk full")
+            return real(path, data, *a, **k)
+
+        with self.slot() as (root, launch):
+            with mock.patch.object(Path, "write_text", disk_full):
+                self.assertIn("could not be recorded", self.submit_one()[2])
+            self.assertIn("IN DOUBT", self.submit_one()[2])
+            self.assertEqual(launch.call_count, 1)
+
+    def test_a_failed_record_write_before_launch_launches_nothing(self):
+        with self.slot() as (root, launch):
+            with mock.patch.object(SUBMIT, "_write_pending", side_effect=OSError("disk full")):
+                with self.assertRaises(OSError):
+                    self.submit_one()
+            self.assertEqual(launch.call_count, 0)
+
+    def test_a_truncated_pending_record_stops_the_slot(self):
+        with self.slot() as (root, launch):
+            (root / "pending" / f"{self.NAME}.json").write_text('{"job')
+            self.assertIn("IN DOUBT", self.submit_one()[2])
+            self.assertEqual(launch.call_count, 0)
+
+    def test_only_a_capacity_refusal_is_retried(self):
+        refusal = '{"error": {"code": "batch_no_capacity"}}'
+        for stderr, launches in ((refusal, 2), ("connection reset", 1)):
+            with self.subTest(stderr=stderr), self.slot(stdout="", stderr=stderr, code=1) as (_, launch):
+                self.submit_one()
+                self.submit_one()
+                self.assertEqual(launch.call_count, launches)
+
+    def test_the_recorded_digest_is_of_the_bytes_submitted(self):
+        """req/ is regenerated while klt is starting: klt reads the snapshot."""
+        with self.slot() as (root, launch):
+            read = []
+
+            def client(cmd, **_):
+                (root / "req/t115" / f"{self.NAME}.spice").write_text(self.BODY.replace("first", "second"))
+                read.append(Path(cmd[2]).with_suffix(".spice").read_bytes())
+                return mock.DEFAULT
+
+            launch.side_effect = client
+            self.submit_one()
+            record = json.loads((root / "jobs" / f"{self.NAME}.submit.json").read_text())
+        self.assertEqual(record["body_sha256"], hashlib.sha256(read[0]).hexdigest())
+
+    def test_an_old_format_pending_record_keeps_the_body_digest_unknown(self):
+        with self.slot() as (root, launch):
+            (root / "pending" / f"{self.NAME}.json").write_text('{"job_id": "klt-sim-old"}')
+            self.submit_one()
+            record = json.loads((root / "jobs" / f"{self.NAME}.submit.json").read_text())
+            self.assertEqual(launch.call_count, 0)
+        self.assertIsNone(record["body_sha256"])
+        cap = next(c for c in COLLATE.CAPTURES if c["name"] == self.NAME)
+        self.assertIsNone(COLLATE.check_receipt(self.NAME, cap, record))
+
     def test_recovery_records_the_launched_body_without_a_second_launch(self):
         name = "t115-tt-27c-3p63v"
         with tempfile.TemporaryDirectory() as tmp:
@@ -488,6 +569,24 @@ class PartialResumeTests(unittest.TestCase):
                if (r["leg"], r["corner_id"]) != (row["leg"], row["corner_id"])]
         (self.data / "points.json").write_text(json.dumps(pts, indent=1) + "\n")
         return name
+
+    def test_store_refuses_a_local_log_that_is_not_the_published_one(self):
+        cap = self.capture_of(self.published_new()[0])
+        self.stored_log(cap).parent.mkdir(parents=True)
+        self.stored_log(cap).write_bytes(b"stale bytes\n")
+        with mock.patch.object(COLLATE.subprocess, "run") as put:
+            with self.assertRaises(COLLATE.CollateError), contextlib.redirect_stdout(io.StringIO()):
+                COLLATE.main(["--store"])
+        put.assert_not_called()
+
+    def test_store_ignores_stray_logs_and_leaves_pinned_entries(self):
+        stray = self.data / "logs" / "t115" / "stray.log"
+        stray.parent.mkdir(parents=True)
+        stray.write_bytes(b"stray\n")
+        with mock.patch.object(COLLATE.subprocess, "run") as put, \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(COLLATE.main(["--store"]), 0)
+        put.assert_not_called()
 
     def test_resume_without_any_report_keeps_every_published_point(self):
         before = {self.key(r) for r in self.published_new()}

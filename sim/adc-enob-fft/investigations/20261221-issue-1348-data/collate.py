@@ -53,8 +53,10 @@ is refused whether or not a report is on this host.
 
 The submitted body's raw digest is bound by the submission itself (the
 receipt), because it depends on the submitting host's PDK path; captures.json
-supplies it only for a receipt that records none. The report check and the
-output row both use that bound digest.
+supplies it only for a receipt without the field (the first step's). A receipt
+recovered without a launch-time digest says so with a null, and the point's
+body_sha256 is then null too. The report check and the output row both use that
+bound digest.
 
 A new capture with no report on this host keeps its published `points.json`
 row when that row is the receipt's job; the script writes nothing if a
@@ -204,7 +206,7 @@ def pdk_stamp_comparison(env: dict) -> dict:
             or rem.get("pdk_stamp_comparison") or env.get("pdk_stamp_comparison") or {})
 
 
-def check_report(name: str, rep: dict, receipt: dict, body_sha: str) -> dict:
+def check_report(name: str, rep: dict, receipt: dict, body_sha: str | None) -> dict:
     """The report is the receipt's job, run on the pinned PDK and models, on
     the submitted body. Returns the identity fields recorded per point."""
     env = rep["environment"]
@@ -234,7 +236,7 @@ def check_report(name: str, rep: dict, receipt: dict, body_sha: str) -> dict:
     verified_by = rem.get("netlist_closure_verified_by")
     if verified_by not in ("worker", "receipt"):
         raise CollateError(f"{name}: staged inputs verified by {verified_by!r}")
-    if env.get("netlist_sha256") != body_sha and \
+    if body_sha is not None and env.get("netlist_sha256") != body_sha and \
             env.get("netlist_sha256_scope") != "client-at-collection":
         raise CollateError(f"{name}: submitted body is {body_sha!r}, a staged report has "
                            f"{env.get('netlist_sha256')!r}")
@@ -287,7 +289,7 @@ def read_receipts() -> dict:
     return receipts
 
 
-def check_receipt(name: str, c: dict, receipt: dict) -> str:
+def check_receipt(name: str, c: dict, receipt: dict) -> str | None:
     """The receipt filed in `name`'s slot is that capture's submission.
     Returns the raw digest of the body that was submitted for it.
 
@@ -295,7 +297,8 @@ def check_receipt(name: str, c: dict, receipt: dict) -> str:
     receipt's, not the one captures.json generated: a grid may be continued on
     a host with another path. The staged-deck digest (the same body with the
     include line replaced) is what ties such a body to this slot. A receipt
-    without a body digest leaves the ledger's.
+    without the body field leaves the ledger's; a null one means the submitted
+    digest is unknown, and None is returned.
 
     A digest the envelope does not carry binds nothing: the first step's
     envelopes have no body digests, and the timing probe's reconstructed one
@@ -310,14 +313,14 @@ def check_receipt(name: str, c: dict, receipt: dict) -> str:
                                f"{want!r}; it is the receipt of another capture")
     body = receipt.get("body_sha256")
     if body is None:
-        return c["body_sha256"]
+        return None if "body_sha256" in receipt else c["body_sha256"]
     if body != c["body_sha256"] and receipt.get("staged_netlist_sha256") is None:
         raise CollateError(f"{name}: the receipt's submitted body is {body!r}, the ledger's is "
                            f"{c['body_sha256']!r}, and no staged-deck digest ties it to this capture")
     return body
 
 
-def prior_row(name: str, c: dict, prior: dict, receipt: dict, body_sha: str):
+def prior_row(name: str, c: dict, prior: dict, receipt: dict, body_sha: str | None):
     """This capture's published row, if it is still the receipt's job and
     submitted body, and the capture index's path-free body; refuses a point that would be carried misattributed
     or replaced by another job."""
@@ -596,11 +599,50 @@ def fs(v):
     return "—" if v is None else f"{v:+.2f}"
 
 
+def store_logs(rows: list) -> int:
+    """`klt artifact put` the raw logs of the accepted new captures only. Every
+    one is checked against its point and any manifest pin before anything is
+    uploaded; pinned entries are not put again."""
+    manifest = SIM.parent / "manifests" / "artifacts" / "adc-enob-fft-20261221-issue-1348.manifest.json"
+    prefix = "sim/adc-enob-fft/investigations/20261221-issue-1348-data/logs"
+    pins = ({e["name"]: e["sha256"] for e in json.loads(manifest.read_text())["entries"]}
+            if manifest.exists() else {})
+    todo, absent = [], []
+    for row in rows:
+        if row["source"] != "new":
+            continue
+        rel = f"{row['leg']}/{row['corner_id']}.log"
+        path = DATA / "logs" / rel
+        pin = pins.get(f"{prefix}/{rel}")
+        if pin not in (None, row["log_sha256"]):
+            raise CollateError(f"{rel}: the manifest pins {pin}, the point is {row['log_sha256']}")
+        if not path.exists():
+            if pin is None:
+                absent.append(rel)
+            continue
+        got = sha256_file(path)
+        if got != row["log_sha256"]:
+            raise CollateError(f"{path}: local log is {got}, the point is {row['log_sha256']}; "
+                               "nothing was stored")
+        if pin is None:
+            todo.append(path)
+    if absent:
+        print(f"not stored and not on this host: {absent}")
+    if not todo:
+        print("no logs to store")
+        return 1 if absent else 0
+    cmd = ["klt", "artifact", "put", *map(str, todo), "--manifest", str(manifest),
+           "--name-prefix", prefix, "--name-root", str(DATA / "logs")]
+    proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    print(proc.stdout[-2000:], proc.stderr[-2000:])
+    return proc.returncode or (1 if absent else 0)
+
+
 def main(argv: list | None = None) -> int:
     """`argv` None means the command line; the tests pass an empty list."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--store", action="store_true",
-                    help="after collating, store logs/<leg>/*.log with `klt artifact put` "
+                    help="after collating, store the accepted captures' logs with `klt artifact put` "
                          "into manifests/artifacts/adc-enob-fft-20261221-issue-1348.manifest.json")
     args = ap.parse_args(sys.argv[1:] if argv is None else argv)
     published = load_published()
@@ -752,17 +794,7 @@ def main(argv: list | None = None) -> int:
         print("missing:", missing)
 
     if args.store:
-        logs = sorted((DATA / "logs").glob("*/*.log"))
-        if not logs:
-            print("no logs to store")
-            return 0
-        manifest = SIM.parent / "manifests" / "artifacts" / "adc-enob-fft-20261221-issue-1348.manifest.json"
-        cmd = ["klt", "artifact", "put", *map(str, logs), "--manifest", str(manifest),
-               "--name-prefix", "sim/adc-enob-fft/investigations/20261221-issue-1348-data/logs",
-               "--name-root", str(DATA / "logs")]
-        proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
-        print(proc.stdout[-2000:], proc.stderr[-2000:])
-        return proc.returncode
+        return store_logs(rows)
     return 0
 
 
