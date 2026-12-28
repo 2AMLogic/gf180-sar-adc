@@ -7,7 +7,7 @@ signoff --manifest`, with the grader's own output committed under
 [`reports/`](reports/) and re-derived by CI on every pull request.
 
 Current verdict — record <!-- signoff:current-record -->
-[`20261227-232544-251c67e3`](records/20261227-232544-251c67e3.md):
+[`20261227-235926-c7158678`](records/20261227-235926-c7158678.md):
 
 ```
 block: gf180-sar-adc  kind: mixed-signal
@@ -254,17 +254,23 @@ T1: 20/22 items met, 1 not applicable
     nine-mutant RTL record).
 
 [^item7]: **`met` as of issue #428, across the committed 117-point grid as
-    of issue #439. Read the scope before reading the tick.** The citation is a
-    block-scoped `klt pex` run (released klt 0.7.0) of the whole `ADC_BLOCK`
-    against the current GDS:
-    [`sim/adc-block-pex/records/20261015-071816-0dacd542.md`](../sim/adc-block-pex/records/20261015-071816-0dacd542.md).
+    of issue #439, re-taken on the current stream at issue #867. Read the
+    scope before reading the tick.** The citation is a block-scoped `klt pex`
+    run (released klt 0.10.0, the runner's pin) of the whole `ADC_BLOCK`
+    against the committed GDS:
+    [`sim/adc-block-pex/records/20261227-225237-77e01c96.md`](../sim/adc-block-pex/records/20261227-225237-77e01c96.md).
     It ran the full committed request on the Spot batch fleet, with 468/468
     delta rows passing over 117 corners (`CORNER_SETS['full']` × V_dd
-    {2.97, 3.3, 3.63} V × {−40, 27, 125} C). `freshness.json` pins
-    `corner_count: 117`. Until #439 the row rested on one PVT point,
+    {2.97, 3.3, 3.63} V × {−40, 27, 125} C), `body_bias` biased.
+    `freshness.json` pins `corner_count: 117`, and its `input_artifact`
+    makes `--check` assert the envelope's input hash against the committed
+    GDS (the grader reports `input_verified: null` on this row — see
+    "strictly stronger" below). Until #867 the row rested on the
+    `20261119-090400-5d1b101d` envelope, which had printed `input: CHANGED`
+    on every re-grade since the GDS moved; until #439 on one PVT point,
     [`20261008-185501-c618a90d`](../sim/adc-block-pex/records/20261008-185501-c618a90d.md)
     (tt / 3.3 V / 27 C), because the fleet runner then ran klt 0.5.0 and
-    refused 0.7.0 clients. The corner coverage is now met, but the row is
+    refused 0.7.0 clients. The corner coverage is met, but the row is
     still narrower than the item's text, like 6.analog. The testbench is one
     sample/redistribute/decide sequence, not the spec suite: the spec-row
     post-layout evidence is still the five extracted campaigns, which item 7
@@ -272,9 +278,11 @@ T1: 20/22 items met, 1 not applicable
     `klt pex --pins`/`--deck-option` plus a pin-matched schematic `ADC_BLOCK`;
     #1030's closure added diagnostics only. Full reasoning:
     [`records/20261008-185541-ad38795c.md`](records/20261008-185541-ad38795c.md)
-    (the #428 move) and
+    (the #428 move),
     [`records/20261015-222800-a90cb5ba.md`](records/20261015-222800-a90cb5ba.md)
-    (the #439 grid re-point, including the batch probe).
+    (the #439 grid re-point, including the batch probe) and
+    [`records/20261227-225418-77e01c96.md`](records/20261227-225418-77e01c96.md)
+    (the #867 re-take: before/after against the 2026-11-19 envelope).
 
 [^item1]: **`met` as of issue #560 -- read what the inventories cover.** Each
     partition cites the envelope `klt signoff --attest 1 --inventory
@@ -342,7 +350,7 @@ footnotes above). Each row's
 reasoning — and every coverage disclosure the checklist requires the
 *claimant* to make, which a `met` verdict does not discharge — is not
 in <!-- signoff:current-record -->
-[`records/20261227-232544-251c67e3.md`](records/20261227-232544-251c67e3.md)
+[`records/20261227-235926-c7158678.md`](records/20261227-235926-c7158678.md)
 alone. Each record's own title says what it re-pinned or re-pointed and
 whether it moved a row, and its `**Supersedes:**` line links its predecessor,
 so the chain behind the citation above is read by walking it backwards from
@@ -427,12 +435,20 @@ stays true whichever record the citation above names:
 - [`20261227-184923-0e323d01`](records/20261227-184923-0e323d01.md) — items 3/4/11 (analog) re-pointed at the
   issue #838 DRC, LVS and ERC records on the SAB-overhang stream.
   **3.analog moves `unmet` -> `met`: 20/22.**
+- [`20261227-225418-77e01c96`](records/20261227-225418-77e01c96.md) — 7.analog
+  re-pointed at the #867 re-take of the 117-corner block PEX on the
+  committed GDS (`input: CHANGED` cleared), the PEX runner's klt pin moved
+  to 0.10.0, and `--check` gained the `input_artifact` input-hash join.
+  Verdict unchanged at 20/22, no row moved.
 - [`20261227-230216-13e00697`](records/20261227-230216-13e00697.md) — item 8 re-pinned at the characterization
   summary citing the re-run extracted switch R_on record (#1437); verdict
   unchanged at 20/22, no row moved.
 - [`20261227-232544-251c67e3`](records/20261227-232544-251c67e3.md) — item 8 re-pinned after review corrections to the
   #1437 summary text (measured switch, delta bounds); verdict unchanged at
   20/22, no row moved.
+- [`20261227-235926-c7158678`](records/20261227-235926-c7158678.md) — re-grade of the merge of the #867
+  branch with `main`: the #867 7.analog re-point together with the #1437
+  item 8 re-pins. Verdict unchanged at 20/22, no row moved.
 
 ## What is here
 
@@ -473,7 +489,13 @@ exactly the failure the manifest exists to end.
 `--check` re-derives, with nothing but CPython: that every cited envelope still
 says what the report says it said; that every repo artifact behind a citation
 still hashes to its pin (**edit `layout/adc-top/adc_block.gds` without re-running
-DRC and the next pull request goes red**); that both committed renderings of the
+DRC and the next pull request goes red**); that, for a citation naming an
+`input_artifact`, the envelope's own `provenance.input.content_hash` is still
+that committed file's hash — the join the two pins before it lacked, because
+`--regen` re-pins `artifacts` from the tree (until #867 an input that moved
+without its flow being re-run left every pin agreeing with itself, and 7.analog
+read `met` over a stale envelope with only the grader's `input: CHANGED`
+disclosure); that both committed renderings of the
 report (`signoff.json` and `signoff.txt`) hash to what `--regen` wrote; that the
 committed report agrees with the manifest and with the toolchain pin; and that
 every rendered row's status/reason is the one recorded beside it — a row
@@ -497,7 +519,7 @@ cited. Such a gap must be declared in `freshness.json`
 (`report_citation_note`), and `--check` fails any cited item that renders no
 citation and has no such note.
 
-For **three** citations the repo-side check is strictly *stronger* than the
+For **four** citations the repo-side check is strictly *stronger* than the
 grader's — each one a case where `klt signoff` reports
 `input: not re-hashed` and `--check` re-hashes the committed artifact anyway:
 
@@ -505,6 +527,12 @@ grader's — each one a case where `klt signoff` reports
   the Spot batch job that produced it (a `repo-script` working tree that no
   longer exists), which does not exist anywhere in this repo. `--check` hashes
   the committed macro GDS and compares.
+- **`7.analog`** — the grader re-hashes the `klt pex` envelope's layout and it
+  matches, but folds that `True` into `input_verified: null` because the
+  four schematic-side inputs the runner staged in scratch are
+  `unverifiable` (klayout-tools#11577), and renders `not re-hashed`. The
+  citation's `input_artifact` makes `--check` assert the envelope's input
+  hash against the committed GDS directly.
 - **`8.analog` / `8.digital`** — a `generic` envelope's author chooses their
   own field names, so the grader cannot know which key names the input and
   reports `input_verified: null` by construction (klayout-tools#2196's table
