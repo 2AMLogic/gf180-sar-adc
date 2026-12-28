@@ -78,32 +78,33 @@ def main() -> int:
     for d in args.dirs:
         for log in sorted(d.glob("*.log")):
             cid = log.stem
-            r = af.analyze(af.extract_codes(log.read_text(), af.DEFAULT_N), af.DEFAULT_BIN)
             m = _ID.match(cid)
             vn = noise.get(cid)
-            if m is None or vn is None:
+            sig_lsb = None
+            if m is not None and vn is not None:
+                t_k = int(m.group("t")) + 273.15
+                ktc = math.sqrt(2 * K_B * t_k / (args.c_side_pf * 1e-12)) * 1e6
+                sig_uv = math.hypot(vn, ktc)
+                sig_lsb = sig_uv / lsb_uv
+            r = af.analyze(
+                af.extract_codes(log.read_text(), af.DEFAULT_N),
+                af.DEFAULT_BIN,
+                sigma_extra_lsb=sig_lsb,
+            )
+            if sig_lsb is None:
                 print(
                     f"| `{cid}` | {r['sfdr_db']:.2f} | {r['thd_db']:.2f} | "
                     f"{r['sndr_db']:.2f} | {r['enob_bits']:.3f} | n/a | n/a | n/a | "
                     f"noise-unavailable | none |"
                 )
                 continue
-            t_k = int(m.group("t")) + 273.15
-            ktc = math.sqrt(2 * K_B * t_k / (args.c_side_pf * 1e-12)) * 1e6
-            sig_uv = math.hypot(vn, ktc)
-            sig_lsb = sig_uv / lsb_uv
-            c = af.analyze(
-                af.extract_codes(log.read_text(), af.DEFAULT_N),
-                af.DEFAULT_BIN,
-                sigma_extra_lsb=sig_lsb,
-            )
             print(
                 f"| `{cid}` | {r['sfdr_db']:.2f} | {r['thd_db']:.2f} | "
                 f"{r['sndr_db']:.2f} | {r['enob_bits']:.3f} | {vn:.1f} | {ktc:.1f} | "
-                f"{sig_lsb:.4f} | {c['enob_composed_bits']:.3f} | "
+                f"{sig_lsb:.4f} | {r['enob_composed_bits']:.3f} | "
                 f"same-corner comparator + same-T kT/C |"
             )
-            worst[cid] = (r["sfdr_db"], c["enob_composed_bits"], r["enob_bits"])
+            worst[cid] = (r["sfdr_db"], r["enob_composed_bits"], r["enob_bits"])
     if worst:
         s = min(worst.items(), key=lambda kv: kv[1][0])
         e = min(worst.items(), key=lambda kv: kv[1][1])

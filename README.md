@@ -20,8 +20,8 @@ Pre-tapeout, and not a converged design: no silicon, and several ratified
 spec rows are failing or unmeasured (table below). The block is graded against
 the [design-evidence ladder](signoff/README.md) by `klt signoff`; as of record
 <!-- signoff:current-record -->
-`20261227-161222-9ad0fc97` the verdict is <!-- status:summary-begin -->
-**`tier: none`**, **19 of 22 T1 evidence-checklist items met**
+`20261228-174806-f3e034a8` the verdict is <!-- status:summary-begin -->
+**`tier: none`**, **20 of 22 T1 evidence-checklist items met**
 <!-- status:summary-end -->, plus one recorded not applicable (6, digital)
 ([`signoff/README.md`](signoff/README.md)). Those counts grade whether
 evidence exists and is fresh; they are **not** a count of passing
@@ -40,11 +40,10 @@ or whose verdict says its stretch target is still missed):
 <!-- status:spec-rows-begin -->
 | Spec row | Class | Governing value (worst corner) | Coverage limit |
 |---|---|---|---|
-| ENOB @ Nyquist | FAIL | 8.734 bits extracted (`ss_-40c_2.97v`, composed) against `> 9.0`; at or below target at 8 of 27 corners (hot-only subset worst was 8.855, `tt_125c_3.63v`; schematic: 8.5064 bits) | 27-point extracted FFT grid (3 process x 3 temperature x 3 supply), 27/27 completed (#430); cold governs. Worst composed ENOB: -40 C 8.734, 27 C 8.873, 125 C 8.856; [record](sim/adc-enob-fft/records/20261105-125230-b281aa8.md), [analysis](sim/adc-enob-fft/investigations/20261105-issue-430-27pt-temperature-coverage-result.md) |
-| SFDR @ Nyquist | FAIL | 57.96 dB extracted (`ss_-40c_2.97v`) against `>= 62 dB`; short at 13 of 27 corners (hot-only subset worst was 60.41 dB, `ff_125c_2.97v`; schematic: 56.41 dB) | Same 27-point grid (see ENOB row); candidate fix not adopted ([DR-0025](spec/decision-records/DR-0025-acquisition-leg-widening-not-adopted.md)) |
-| Area | FAIL | 0.117414 mm^2 against the ratified `< 0.1 mm^2` (`layout/adc-top/area.json`); a `< 0.16 mm^2` revision is proposed, not ratified ([DR-0024](spec/decision-records/DR-0024-adc-top-area-budget-reconciliation.md)); area-limit analysis: [`layout/adc-top/economy/records/20261030-210500-be1c350.md`](layout/adc-top/economy/records/20261030-210500-be1c350.md) | Single as-built layout figure, not a corner sweep |
+| ENOB @ Nyquist | PASS, stretch missed | 9.024 bits extracted (`ff_-40c_3.63v`) against `> 9.0` at all 27 corners, by 0.024 bits at the worst -- inside the capture's tone sensitivity (#1347); `> 9.5` stretch missed (schematic: 8.5064 bits at `ss_125c_2.97v`, 2 of 9, still failing) | 27-point extracted FFT grid, 27/27, clean tree (issue #1434, record `20261228-041442-a70a81e`, supersedes issue #940's `20261123-074332-78a2985`, 8.925 bits at 2 of 27 and FAIL); before/after: `sim/adc-enob-fft/investigations/20261228-issue-1434-re-take-on-current-extraction.md` |
+| SFDR @ Nyquist | FAIL | 60.44 dB extracted (`ss_-40c_2.97v`) against `>= 62 dB`; short at 3 of 27 corners, all on the 2.97 V or 3.63 V rails (schematic: 56.41 dB at `ss_125c_2.97v`) | Same 27-point grid, re-taken on the current extraction (issue #1434, record `20261228-041442-a70a81e`, supersedes the issue #940 `20261123-074332-78a2985`, 60.28 dB at 7 of 27); candidate fix not adopted ([DR-0025](spec/decision-records/DR-0025-acquisition-leg-widening-not-adopted.md)) |
+| Area | FAIL | 0.117466 mm^2 against the ratified `< 0.1 mm^2` (`layout/adc-top/area.json`); a `< 0.16 mm^2` revision is proposed, not ratified ([DR-0024](spec/decision-records/DR-0024-adc-top-area-budget-reconciliation.md)); area-limit analysis: [`layout/adc-top/economy/records/20261030-210500-be1c350.md`](layout/adc-top/economy/records/20261030-210500-be1c350.md) | Single as-built layout figure, not a corner sweep |
 | Offset error | Unmeasured | No comparator-inclusive (`ADC_BLOCK`) 3-sigma statistical population; comparator-only and deterministic extracted-core results clear the bound | Comparator-only `klt yield` at N = 150 is a sample-size artifact, not a 3-sigma claim |
-| INL / DNL | PASS, stretch missed | Extracted worst \|INL\| 0.5175 LSB / \|DNL\| 0.6812 LSB: inside `< 1 LSB`, outside the `< 0.5 LSB` stretch | 27-point extracted grid; schematic 63/63 PASS |
 <!-- status:spec-rows-end -->
 
 Relocated history: the long DR-0019-era narrative that used to open this
@@ -60,7 +59,7 @@ is a dated snapshot, not a current claim.
 | Device characterization | Done — CDAC caps, sampling switches, comparator input devices |
 | Full-ADC characterization (aggregated) | Current as of 2026-08-17, re-taken at DR-0019's resized `C_u` on **both** sides — all six `C_u`-dependent schematic campaigns (#197 and sub-issues #203/#204/#205) and, against a re-extraction of the #202 layout, all five extracted campaigns (#218) — [`sim/characterization-summary.md`](sim/characterization-summary.md), one row per ratified spec line with a dated citation; the consolidated before/after adjudication of the resize is [`spec/testbench-suite-memo.md`](spec/testbench-suite-memo.md) §11.9 (§11.9.8 for the extracted half) |
 | Schematics | The analog core combines the CDAC, comparator and track switch (`design/adc-top/`). The DR-0023 RTL passed synthesis and equivalence checks. The standalone routed SAR macro matched [gate-level LVS][sar-lvs]. [Post-route STA][sar-sta] passed setup and hold at five corners (ideal clock, no SPEF). [SDF functional replay][sar-sdf] passed at all five corners. Icarus omits setup/hold checks during replay. Integration into the analog layout is pending. [Dated history][sar-history]. |
-| Layout | Drawn, LVS-matched, **not DRC-clean**: 395-device `adc_block` at 0.117414 mm² (`layout/adc-top/area.json`), over the ratified `< 0.1 mm²` budget ([DR-0024](spec/decision-records/DR-0024-adc-top-area-budget-reconciliation.md)); 28 open `poly2.enclosing.sab.1` (SB.10) markers inherited from the comparator, owned by #838 ([DRC record](layout/drc/records/20261218-223744-39959be2.md)). Details: [`layout/adc-top/README.md`](layout/adc-top/README.md) |
+| Layout | Drawn, LVS-matched and **DRC-clean on the pinned klt 0.10.0 deck**: 395-device `adc_block` at 0.141429 mm² (`layout/adc-top/area.json`; issue #1419's `MIMTM.10` Via4 bottom-plate contact grew it from 0.117466 mm²), over the ratified `< 0.1 mm^2` budget ([DR-0024](spec/decision-records/DR-0024-adc-top-area-budget-reconciliation.md)); the #838 SB.10 markers stay cleared and no Via3 touches a MiM bottom plate ([DRC record](layout/drc/records/20261228-052522-e36621c9.md)). Details: [`layout/adc-top/README.md`](layout/adc-top/README.md) |
 | Verification suite | Post-resize (DR-0019) re-takes are done; two rows fail: ENOB 8.734 bits worst against `> 9.0` and SFDR 57.96 dB worst against `>= 62 dB` (extracted, 27-corner grid, both at `ss_-40c_2.97v`); other rows per [`sim/characterization-summary.md`](sim/characterization-summary.md), the dated per-spec-row status. Pre-resize and issue-by-issue narrative is retained, not current: [`docs/status-history-2026-10-08-state-table.md`](docs/status-history-2026-10-08-state-table.md) |
 | Silicon | None |
 
@@ -453,8 +452,8 @@ is **graded, not asserted**: [`signoff/`](signoff/) holds the block manifest
 `klt signoff --manifest` reads, the grader's own committed output, and a
 repo-side check that re-derives every input behind it on each pull request. As
 of record <!-- signoff:current-record -->
-`20261227-161222-9ad0fc97` the verdict is `kind: mixed-signal`,
-`tier: none`, **19 of 22 T1 rows met** (plus one not applicable) — read
+`20261228-174806-f3e034a8` the verdict is `kind: mixed-signal`,
+`tier: none`, **20 of 22 T1 rows met** (plus one not applicable) — read
 [`signoff/README.md`](signoff/README.md) for what each unmet row does and does
 not mean, since several are structural rather than missing work.
 

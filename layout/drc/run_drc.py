@@ -16,6 +16,12 @@ that makes a run *evidence* rather than a screenful of output:
   * it **asserts** each cell's reported `rule_counts` against the expected
     mapping in that manifest, so a run that silently stops catching the
     seeded violations fails instead of looking green;
+  * on every cell that manifest marks `mim_contacts`, it runs the MiM
+    bottom-plate contact check (`mim_contacts.py`, issue #1419) beside the
+    deck and asserts its census: no Via3 on any MiM plate metal, every
+    active plate contacted through a Via4 outside FuseTop, no dummy with a
+    cut. Neither deck sees the Via3 that rule forbids. A Via3 planted on an
+    active plate's Metal4 rim, on a scratch copy, must be reported;
   * it verifies the committed GDS hashes, so the report provably belongs to
     the committed geometry;
   * it probes `klt`'s own capabilities against `../toolchain.json`'s
@@ -57,9 +63,9 @@ is recorded per cell but is not this script's exit code.
 Requirements
 ------------
 `klt` (2AMLogic/klayout-tools) on PATH with every verb in
-`../toolchain.json`'s `klt_required_commands`, and -- only for `--regen`
-and `--verify-generators` -- an interpreter with the pip `klayout`
-package. `--verify-generators` additionally needs no `klt` at all. Both
+`../toolchain.json`'s `klt_required_commands`; an interpreter with the pip
+`klayout` package for `--regen`, `--verify-generators` and the MiM contact
+check (`--verify-generators` needs no `klt` at all). Both
 are headless; neither the KLayout GUI application nor the gf180mcu PDK
 install is needed. See ../README.md.
 """
@@ -69,7 +75,9 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import subprocess
 import sys
+import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CELLS_DIR = os.path.join(HERE, "cells")
@@ -181,6 +189,71 @@ def check_cell(cell: dict, report: dict) -> list[str]:
     return failures
 
 
+# --------------------------------------------------------------------------- #
+# the MiM bottom-plate contact check (issue #1419)
+# --------------------------------------------------------------------------- #
+#
+# `mim_contacts.py` re-states gf180mcu's `MIMTM.10` as geometry over the
+# drawn layers, because neither deck sees a Via3 in the Metal4 ring outside
+# FuseTop: the native rule only looks under FuseTop, the curated deck has no
+# MIMTM.10 at all. It runs beside `klt drc` on every cell the manifest marks
+# `mim_contacts`, with the census that manifest expects, and once per run on
+# a scratch copy with one such Via3 planted, which it must report. Pure
+# `klayout.db` -- run under the interpreter `find_klayout_python` finds, the
+# same one `--regen` uses.
+
+MIM_CONTACTS = os.path.join(HERE, "mim_contacts.py")
+
+
+def run_mim_contacts(
+    python: str, gds_path: str, cell_name: str | None, *, planted: str | None = None
+) -> tuple[int, dict]:
+    """Run `mim_contacts.py` on `gds_path` and return its exit code and census.
+
+    With `planted`, the checker first writes that scratch copy with one Via3
+    planted in an active plate's Metal4 rim and checks the copy instead -- the
+    negative control. Both paths build the one checker command, so a new
+    checker option cannot reach the cell under test and miss its control.
+    """
+    cmd = [python, MIM_CONTACTS, "--json"]
+    if planted is not None:
+        cmd += ["--plant-via3-on-rim", planted]
+    if cell_name:
+        cmd += ["--cell", cell_name]
+    proc = subprocess.run([*cmd, gds_path], capture_output=True, text=True)
+    if proc.returncode not in (0, 2):
+        where = (
+            f"control exit {proc.returncode}"
+            if planted is not None
+            else f"exit {proc.returncode} on {gds_path}"
+        )
+        raise ToolingError(f"mim_contacts.py {where}:\n{proc.stderr[-2000:]}")
+    return proc.returncode, json.loads(proc.stdout)
+
+
+def mim_contact_failures(cell: dict, result: dict) -> list[str]:
+    failures = list(result["violations"])
+    expect = cell["mim_contacts"]["expect"]
+    counted = {k: v for k, v in result.items() if k not in ("violations", "exit_code")}
+    if counted != expect:
+        failures.append(f"mim_contacts census mismatch: expected {expect}, got {counted}")
+    return failures
+
+
+def mim_contact_control(python: str, gds_path: str, cell_name: str | None, work: str) -> dict:
+    """Plant one Via3 in an active plate's Metal4 rim, outside FuseTop, on a
+    scratch copy of `gds_path`, and require the check to report it."""
+    planted = os.path.join(work, "mim_via3_control.gds")
+    code, result = run_mim_contacts(python, gds_path, cell_name, planted=planted)
+    result["exit_code"] = code
+    result["passes"] = (
+        code == 2
+        and result["via3_on_virtual_plate"] == 1
+        and any("MIMTM.10" in v for v in result["violations"])
+    )
+    return result
+
+
 def write_record(
     rec_id: str,
     manifest: dict,
@@ -188,11 +261,27 @@ def write_record(
     toolchain: dict,
     overall_ok: bool,
     issue: str | None = None,
+    mim_control: dict | None = None,
 ) -> str:
     report_dir = reserve_record_slot(rec_id, REPORTS_DIR, RECORDS_DIR)
     record_path = os.path.join(RECORDS_DIR, f"{rec_id}.md")
 
     write_case_reports(report_dir, "drc", results, toolchain)
+    for result in results:
+        if result.get("mim_contacts") is not None:
+            with open(
+                os.path.join(report_dir, f"{result['name']}.mim_contacts.json"),
+                "w",
+                encoding="utf-8",
+            ) as fh:
+                json.dump(result["mim_contacts"], fh, indent=2, sort_keys=True)
+                fh.write("\n")
+    if mim_control is not None:
+        with open(
+            os.path.join(report_dir, "mim_via3_control.json"), "w", encoding="utf-8"
+        ) as fh:
+            json.dump(mim_control, fh, indent=2, sort_keys=True)
+            fh.write("\n")
 
     lines = [
         f"# DRC record {rec_id}",
@@ -204,16 +293,18 @@ def write_record(
         f"- **Record ID** — `{rec_id}`",
         "- **Claim** — the `klt drc` gf180mcu flow runs headless in this repo "
         "and reports exactly the violations its proof cells seed (and nothing "
-        "on the layers it does not cover).",
+        "on the layers it does not cover), and every MiM-bearing cell passes the "
+        "`MIMTM.10` contact check in `mim_contacts.py`, which issue #1419 added.",
         "- **Geometry provenance** — synthetic proof cells built by the "
         "committed generators under `layout/drc/cells/`, via the `klayout.db` "
         "API. Not extracted from, and not representative of, this block's "
-        "real layout.",
+        "real layout. The MiM contact check runs on the block's own streams.",
         f"- **Deck** — `{manifest['deck']}` (upstream-owned curated subset; "
         "see the deck-coverage note in `layout/README.md`)",
         "- **Overall** — "
         + (
-            "PASS (every cell's report matched its expected `rule_counts`)"
+            "PASS (every cell's report matched its expected `rule_counts` and "
+            "every MiM contact census matched)"
             if overall_ok
             else "FAIL (at least one cell's report did not match its expectation)"
         ),
@@ -265,6 +356,57 @@ def write_record(
         )
 
     lines += case_failures_section(results)
+
+    mim_results = [r for r in results if r.get("mim_contacts") is not None]
+    if mim_results:
+        lines += [
+            "",
+            "## MiM bottom-plate contact check (`mim_contacts.py`, from #1419)",
+            "",
+            "gf180mcu `MIMTM.10` re-stated as geometry: no Via3 may touch a MiM "
+            "bottom plate's virtual plate or its whole Metal4 polygon, every active "
+            "plate needs a Via4 contact outside FuseTop (`MIMTM.5`) enclosed by "
+            "Metal4 (`MIMTM.2`), FuseTop enclosed by Metal4 (`MIMTM.3`), no dummy "
+            "carries a cut, and a plate's top and bottom contacts reach different "
+            "Metal5 polygons. Neither deck reports the Via3 this replaces: the "
+            "native rule only looks under FuseTop, the curated deck has no "
+            "MIMTM.10.",
+            "",
+            "| Cell | FuseTop plates | active / dummy | Via3 on plate metal | "
+            "Via4 contacts outside FuseTop | active without contact | "
+            "dummy with cut | shorted Metal5 | Match |",
+            "|---|---:|---|---:|---:|---:|---:|---:|---|",
+        ]
+        for result in mim_results:
+            m = result["mim_contacts"]
+            bad = [f for f in result["failures"] if "mim_contacts" in f or "MIMTM" in f]
+            lines.append(
+                f"| `{result['name']}` | {m['fusetop_plates']} | "
+                f"{m['active_plates']} / {m['dummy_plates']} | "
+                f"{m['via3_on_bottom_metal']} | {m['via4_contacts_outside_fusetop']} | "
+                f"{m['active_plates_without_contact']} | {m['dummy_plates_with_cut']} | "
+                f"{m['shorted_top_and_bottom_metal5']} | "
+                f"{'yes' if not bad else '**NO**'} |"
+            )
+        if mim_control is not None:
+            verdict = (
+                "was reported as a `MIMTM.10` finding"
+                if mim_control["passes"]
+                else "was **NOT** reported -- the check is blind to the defect it exists for"
+            )
+            lines += [
+                "",
+                f"**Negative control**: one Via3 planted on the Metal4 rim of an "
+                f"active plate, outside FuseTop (`--plant-via3-on-rim`, copy of "
+                f"`{mim_results[0]['name']}`): {mim_control['via3_on_virtual_plate']} "
+                f"cut on the virtual plate, and it {verdict}. The compliant streams "
+                "above are the positive control: the same check passes on them.",
+                "",
+                "Per-cell census: `reports/"
+                + rec_id
+                + "/<name>.mim_contacts.json`; the planted copy's: "
+                "`reports/" + rec_id + "/mim_via3_control.json`.",
+            ]
 
     lines += [
         "",
@@ -332,54 +474,89 @@ def main() -> int:
         results = []
         overall_ok = True
         deck = manifest["deck"]
+        mim_python = None
+        if any("mim_contacts" in cell for cell in manifest["cells"]):
+            mim_python = find_klayout_python()
+        mim_control = None
 
         print(f"deck: {deck}   klt: {version}")
-        for cell in manifest["cells"]:
-            gds_path = os.path.join(CELLS_DIR, cell["gds"])
-            if not os.path.exists(gds_path):
-                raise ToolingError(
-                    f"{gds_path} missing -- run with --regen to build it"
+        with tempfile.TemporaryDirectory() as work:
+            for cell in manifest["cells"]:
+                gds_path = os.path.join(CELLS_DIR, cell["gds"])
+                if not os.path.exists(gds_path):
+                    raise ToolingError(
+                        f"{gds_path} missing -- run with --regen to build it"
+                    )
+
+                digest = sha256(gds_path)
+                report, text, exit_code = run_cell(
+                    klt, gds_path, deck, want_text=not args.check
+                )
+                failures = check_cell(cell, report)
+                if digest != cell["sha256"]:
+                    failures.append(
+                        f"GDS sha256 mismatch: manifest says {cell['sha256']}, "
+                        f"file is {digest}"
+                    )
+
+                mim = None
+                if "mim_contacts" in cell:
+                    spec = cell["mim_contacts"]
+                    code, mim = run_mim_contacts(mim_python, gds_path, spec.get("cell"))
+                    mim["exit_code"] = code
+                    failures += mim_contact_failures(cell, mim)
+                    if mim_control is None:
+                        mim_control = mim_contact_control(
+                            mim_python, gds_path, spec.get("cell"), work
+                        )
+                        if not mim_control["passes"]:
+                            failures.append(
+                                "negative control: a Via3 planted on the Metal4 "
+                                "rim was not reported"
+                            )
+                if failures:
+                    overall_ok = False
+
+                results.append(
+                    {
+                        "name": cell["name"],
+                        "cell": cell,
+                        "report": report,
+                        "text": text,
+                        "exit_code": exit_code,
+                        "sha256": digest,
+                        "failures": failures,
+                        "mim_contacts": mim,
+                    }
                 )
 
-            digest = sha256(gds_path)
-            report, text, exit_code = run_cell(
-                klt, gds_path, deck, want_text=not args.check
-            )
-            failures = check_cell(cell, report)
-            if digest != cell["sha256"]:
-                failures.append(
-                    f"GDS sha256 mismatch: manifest says {cell['sha256']}, "
-                    f"file is {digest}"
+                status = "ok" if not failures else "FAIL"
+                print(
+                    f"  {cell['name']:<24} {report['status']:<10} "
+                    f"{json.dumps(report.get('rule_counts', {})):<40} [{status}]"
                 )
-            if failures:
-                overall_ok = False
-
-            results.append(
-                {
-                    "name": cell["name"],
-                    "cell": cell,
-                    "report": report,
-                    "text": text,
-                    "exit_code": exit_code,
-                    "sha256": digest,
-                    "failures": failures,
-                }
-            )
-
-            status = "ok" if not failures else "FAIL"
-            print(
-                f"  {cell['name']:<24} {report['status']:<10} "
-                f"{json.dumps(report.get('rule_counts', {})):<40} [{status}]"
-            )
-            for failure in failures:
-                print(f"      - {failure}")
+                if mim is not None:
+                    print(
+                        f"      mim_contacts: {mim['active_plates']} active plates, "
+                        f"{mim['via3_on_bottom_metal']} Via3 on plate metal, "
+                        f"{mim['active_plates_without_contact']} without a Via4 contact"
+                    )
+                for failure in failures:
+                    print(f"      - {failure}")
+            if mim_control is not None:
+                verdict = "reported" if mim_control["passes"] else "MISSED"
+                print(
+                    f"  mim_contacts control: a Via3 planted on the Metal4 rim "
+                    f"outside FuseTop was {verdict} ({mim_control['via3_on_virtual_plate']} "
+                    "on the virtual plate)"
+                )
 
         if args.check:
             print("--check: no record written")
         else:
             rec_id = record_id(REPO_ROOT)
             path = write_record(
-                rec_id, manifest, results, toolchain, overall_ok, args.issue
+                rec_id, manifest, results, toolchain, overall_ok, args.issue, mim_control
             )
             print(f"wrote {os.path.relpath(path, REPO_ROOT)}")
 
