@@ -376,6 +376,11 @@ job, returned five `timeout` units that are not counted as valid draws. It is ne
 will not run them (klayout-tools#11689): after its gate, the next session reruns that one slice explicitly with the identical
 seeds listed in the note. The corner cannot be complete, and no 1 % comparison is made for it, until those reruns are in.
 
+*(2026-12-28, pass 13: [`campaigns/20261228-183000-resume13-655.md`](campaigns/20261228-183000-resume13-655.md).)* The owed
+§6.6 rerun of `ss_v2.97_tm40` mc140–mc144 is **done**: all five pass under their original ngspice seeds (a control draw
+reproduced exactly), so the failure was transient. With 110 further draws on ranks 13–24 the population stands at **6,360 of
+22,050**, 0 of 45 corners complete, no grade, no verdict. The next resume input is the 12 `reports/` maps of that note.
+
 Two shards lost all five units to the 600 s kill on single instances (`ss_v3.63_tm40` shard 0 on
 `i-0f59de265f06c8378`, `sf_v3.63_tp27` shard 5 on `i-0e0e6199139d7608f`, 613 s each). A two-draw probe of
 the first corner at a 1,700 s budget ran in 313 s and 297 s, so the corner is not slow; both members were
