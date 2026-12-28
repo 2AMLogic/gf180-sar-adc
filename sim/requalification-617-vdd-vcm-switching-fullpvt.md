@@ -209,7 +209,8 @@ too. The ratified
 verdict is unchanged, and no bound moves. The movement is **not attributed**: the
 October 7 baselines differ from these runs in layout (re-extracted since, #837 /
 #867), extractor (klayout-tools 0.5.0 → 0.10.0), engine (ngspice-46 → 47) and
-PDK (`c6d73a3` → `f6eeac7`) at once. The two
+PDK (`c6d73a3` → `f6eeac7`) at once, and ran locally where these ran on the
+batch fleet. The two
 new INL / DNL records are excepted against their governing citations in
 `sim/tools/characterization_citation_exceptions.json` (paired V_DD-network
 arms, the same shape as the #1435 Power pair).

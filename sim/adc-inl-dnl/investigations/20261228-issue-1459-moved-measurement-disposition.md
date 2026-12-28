@@ -26,10 +26,11 @@ the extracted deck was regenerated over new parasitics extractions between
 `800bf53` and `58677e0c` (extraction `20260923-094816-904af96` became
 `20261227-181227-015a77f8`), the extractor went from klayout-tools 0.5.0
 (`b15edf5e`) to 0.10.0, the engine from ngspice 46 to 47, and the PDK from
-open_pdks `c6d73a3` to `f6eeac7`. Committed comparisons isolate some factors
+open_pdks `c6d73a3` to `f6eeac7`; execution also moved from local to the batch
+fleet. Committed comparisons isolate some factors
 over part of this (the extracted deck, meaning layout and extractor together,
-between two later extractions; the engine and the PDK on the schematic deck,
-see the leads below), but none splits the
+between two later extractions; the engine alone on the schematic deck; no pair
+isolates the PDK, see the leads below), but none splits the
 full September → December movement on the extracted deck, so its cause is
 unresolved and this note does not run the comparison that would narrow it (see
 "Why not attributed here").
@@ -78,10 +79,14 @@ third layout and is outside this note.
 **Tolerance** (the one #1436 used, `sim/dr0014-sampling/requal_delta.py`): a
 column is *moved* when |new − old| > max(0.001, 1 % of the larger magnitude)
 at any of the 27 paired corners, in the column's own unit. It is a reporting
-threshold, not a spec bound. Each cell is the corner of that family's largest
+threshold, not a spec bound. Every largest move in this table, the "all 83
+columns" row included, is taken **among the moved columns only**. A column
+inside its tolerance can move further in its own unit: `code_t767` goes 768 →
+766 at `tt_125c_2.97v` in both arms, two codes against a 7.68-code tolerance.
+Each cell is the corner of that family's largest
 absolute move; LSB except `vref_droop_mv` (mV). Script output, "Per family".
 
-| family | ideal: moved | largest \|new − old\| | column | corner | old → new | network: moved | largest \|new − old\| | column | corner | old → new |
+| family | ideal: moved | largest \|new − old\| among moved | column | corner | old → new | network: moved | largest \|new − old\| among moved | column | corner | old → new |
 |---|---:|---:|---|---|---|---:|---:|---|---|---|
 | `inl_t*` | 16 of 18 | 0.450837 | `inl_t768_lsb` | `ss_125c_2.97v` | 0.517545 → 0.0667082 | 16 of 18 | 0.450794 | `inl_t768_lsb` | `ss_125c_2.97v` | 0.517513 → 0.066719 |
 | `dnl_*` | 9 of 9 | 0.528343 | `dnl_t767_t768_lsb` | `ss_125c_2.97v` | 0.68124 → 0.152897 | 9 of 9 | 0.528283 | `dnl_t767_t768_lsb` | `ss_125c_2.97v` | 0.681199 → 0.152916 |
@@ -143,8 +148,8 @@ with the factor(s) that changed between its two records:
 | pair (records) | deck | what changed | corners | largest linearity move | columns moved |
 |---|---|---|---:|---:|---|
 | A. `20261105-065009-758b973` → `20261117-023919-9318a2c` | schematic, plain deck, `881bdef3…` byte-identical | **engine only**: ngspice 46 → 47, PDK `f6eeac7` unchanged | 63 | 0.00021 LSB | 0 of 83 |
-| B. `20260923-071835-664c8dc` → `20261122-153841-58fdbe8` | schematic, V_cm network, `a56faec6…` → `b76e7c67…` (3 comment lines differ, `sim/vcm-full-pvt/README.md` pins table) | **engine + PDK**: `c6d73a3` / ngspice 46 → `f6eeac7` / ngspice 47 | 63 | 0.000241 LSB | 0 of 83 |
-| C. `20261007-044826-800bf53` → `20261123-071742-3703e3a` | extracted, plain deck (ideal V_cm, ideal V_DD), `5be8dedb…` → `f7c162d7…` | **layout + extractor + engine + PDK together**: 20260923 extraction / klt 0.5.0 / `c6d73a3` / 46 → the 2026-11-21 regeneration (`91b296ad`) / klt 0.6.0 / `f6eeac7` / 47 | 27 | 0.503 LSB | 43 of 83 |
+| B. `20260923-071835-664c8dc` → `20261122-153841-58fdbe8` | schematic, V_cm network, `a56faec6…` → `b76e7c67…` (3 comment lines differ, `sim/vcm-full-pvt/README.md` pins table) | **engine + PDK**, with execution also moved from local to fleet: `c6d73a3` / ngspice 46 → `f6eeac7` / ngspice 47 | 63 | 0.000241 LSB | 0 of 83 |
+| C. `20261007-044826-800bf53` → `20261123-071742-3703e3a` | extracted, plain deck (ideal V_cm, ideal V_DD), `5be8dedb…` → `f7c162d7…` | **layout + extractor + engine + PDK together**, with execution also moved from local to fleet: 20260923 extraction / klt 0.5.0 / `c6d73a3` / 46 → the 2026-11-21 regeneration (`91b296ad`) / klt 0.6.0 / `f6eeac7` / 47 | 27 | 0.503 LSB | 43 of 83 |
 | D. `20261123-071742-3703e3a` → `20261227-230925-d87a7b2` | extracted, plain deck, `f7c162d7…` → `0ecb3eec…` | **layout + extractor**: → extraction `20261227-181227-015a77f8`, klt 0.6.0 → 0.10.0; `f6eeac7` / 47 unchanged | 27 | 0.0255 LSB | 54 of 83 |
 | E. `20261227-230925-d87a7b2` → `20261228-034026-58677e0` | extracted, plain deck, `0ecb3eec…` byte-identical | **nothing** in deck, engine or PDK (re-run at another commit, another fleet job) | 27 | 0 | 0 of 83 (0 of 2,241 cells differ) |
 | F. `20260923-072117-664c8dc` → `20261105-065009-758b973` | schematic, plain deck, `881bdef3…` byte-identical | **PDK**, with execution also moved from local to fleet: `c6d73a3` → `f6eeac7`, ngspice 46 unchanged | 63 | 0.000001 LSB | 0 of 83 |
@@ -158,9 +163,10 @@ corner; they are not additive.
 
 What these do and do not license:
 
-- **A, B and F** show that on the *schematic* deck the engine alone (A),
-  engine and PDK together (B) and the PDK change (F, which also moved from
-  local to fleet execution) move none of the 83 columns beyond the tolerance:
+- **A, B and F** show that on the *schematic* deck none of the 83 columns moves
+  beyond the tolerance under an engine change alone (A), an engine, PDK and
+  local → fleet execution change together (B), or a PDK and local → fleet
+  execution change together (F):
   the linearity terms move by at most 0.00021 LSB (A), 0.000241 LSB (B) and
   0.000001 LSB (F), and the largest move of any column is 0.00135 LSB
   (`decerr_t257_lsb`, a 1.5 LSB value, 0.09 %) in A, 0.0008 mV
@@ -172,7 +178,8 @@ What these do and do not license:
   extracted parasitics would not appear in them.
 - **C** is where the linearity movement sits: the September → 2026-11-23 step
   moves the linearity terms by up to 0.503 LSB of the 0.528 LSB total, and in
-  that step all four factors changed at once. It isolates nothing.
+  that step all four factors, and the execution backend, changed at once. It
+  isolates nothing.
 - **D** is the one comparison on an extracted deck that holds the engine and
   PDK fixed, over one interval. It is a comparison of two extracted decks, not
   of geometry alone: the extractor moved from klayout-tools 0.6.0 to 0.10.0
@@ -195,9 +202,9 @@ What these do and do not license:
   that arm, `20261117-024356-9318a2c`, has no September counterpart.)
 
 For the full September → December movement the cause remains unresolved. No
-pair isolates the engine on an extracted deck; the PDK is isolated only on the
-schematic deck (F, where execution also moved from local to fleet); and no
-pair isolates the layout from the extractor. Reading A, B and F as "the deck
+pair isolates the engine on an extracted deck (A isolates it on the schematic
+deck); no pair isolates the PDK on any deck (B and F both change the execution
+backend with it); and no pair isolates the layout from the extractor. Reading A, B and F as "the deck
 change did it" would be an inference across decks, which is exactly what
 #1459's attribution bar ("a comparison that changes only that factor")
 excludes. The leads point there; they do not prove it.

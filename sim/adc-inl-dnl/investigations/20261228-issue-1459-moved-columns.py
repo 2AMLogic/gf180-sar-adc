@@ -157,7 +157,7 @@ def family_summary(title, pairs):
     """Largest move per family per arm; `pairs` is [(arm label, cols, rows)]."""
     print(f"### {title}")
     print()
-    head = " | ".join(f"{arm}: moved | largest \\|new - old\\| | column | corner | old | new"
+    head = " | ".join(f"{arm}: moved | largest \\|new - old\\| among moved | column | corner | old | new"
                      for arm, _, _ in pairs)
     print(f"| family | {head} |")
     print("|---|" + "---|---:|---|---|---:|---:|" * len(pairs))

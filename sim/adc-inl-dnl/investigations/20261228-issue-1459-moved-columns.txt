@@ -1,10 +1,10 @@
 python3 sim/adc-inl-dnl/investigations/20261228-issue-1459-moved-columns.py \
     --lead "engine only, schematic ideal-V_DD arm: ngspice 46 -> 47, deck 881bdef3 and open_pdks f6eeac7 unchanged" 20261105-065009-758b973 20261117-023919-9318a2c \
-    --lead "engine + PDK, schematic V_cm-network arm: c6d73a3 / ngspice 46 -> f6eeac7 / ngspice 47, circuit byte-identical" 20260923-071835-664c8dc 20261122-153841-58fdbe8 \
-    --lead "layout + extractor + engine + PDK, extracted ideal-V_cm arm: 20260923 extraction / klt 0.5.0 / c6d73a3 / ngspice 46 -> 2026-11 extraction / klt 0.6.0 / f6eeac7 / ngspice 47" 20261007-044826-800bf53 20261123-071742-3703e3a \
+    --lead "engine + PDK + local -> fleet execution, schematic V_cm-network arm: c6d73a3 / ngspice 46 -> f6eeac7 / ngspice 47, circuit byte-identical" 20260923-071835-664c8dc 20261122-153841-58fdbe8 \
+    --lead "layout + extractor + engine + PDK + local -> fleet execution, extracted ideal-V_cm arm: 20260923 extraction / klt 0.5.0 / c6d73a3 / ngspice 46 -> 2026-11 extraction / klt 0.6.0 / f6eeac7 / ngspice 47" 20261007-044826-800bf53 20261123-071742-3703e3a \
     --lead "layout + extractor, extracted ideal-V_cm arm: 2026-11 extraction / klt 0.6.0 -> 20261227-181227-015a77f8 / klt 0.10.0, f6eeac7 / ngspice 47 unchanged" 20261123-071742-3703e3a 20261227-230925-d87a7b2 \
     --lead "same deck 0ecb3eec re-run, extracted ideal-V_cm arm: d87a7b2 -> 58677e0c" 20261227-230925-d87a7b2 20261228-034026-58677e0 \
-    --lead "PDK (and local -> fleet execution), schematic ideal-V_cm arm: c6d73a3 -> f6eeac7, deck 881bdef3 and ngspice 46 unchanged" 20260923-072117-664c8dc 20261105-065009-758b973 \
+    --lead "PDK + local -> fleet execution, schematic ideal-V_cm arm: c6d73a3 -> f6eeac7, deck 881bdef3 and ngspice 46 unchanged" 20260923-072117-664c8dc 20261105-065009-758b973 \
     --lead "local -> fleet execution, extracted ideal-V_cm arm: deck 5be8dedb, ngspice 46 and open_pdks c6d73a3 unchanged" 20261007-044826-800bf53 20261015-000027-74685b3
 
 ### Verdicts and manifest bounds, re-read from the records
@@ -163,7 +163,7 @@ old `20261007-044830-800bf53`: 27 corners; new `20261228-031735-58677e0`: 27 cor
 
 ### Per family
 
-| family | ideal: moved | largest \|new - old\| | column | corner | old | new | V_DD network: moved | largest \|new - old\| | column | corner | old | new |
+| family | ideal: moved | largest \|new - old\| among moved | column | corner | old | new | V_DD network: moved | largest \|new - old\| among moved | column | corner | old | new |
 |---|---|---:|---|---|---:|---:|---|---:|---|---|---:|---:|
 | `inl_t*` | 16 of 18 | 0.450837 | `inl_t768_lsb` | `ss_125c_2.97v` | 0.517545 | 0.0667082 | 16 of 18 | 0.450794 | `inl_t768_lsb` | `ss_125c_2.97v` | 0.517513 | 0.066719 |
 | `dnl_*` | 9 of 9 | 0.528343 | `dnl_t767_t768_lsb` | `ss_125c_2.97v` | 0.68124 | 0.152897 | 9 of 9 | 0.528283 | `dnl_t767_t768_lsb` | `ss_125c_2.97v` | 0.681199 | 0.152916 |
@@ -203,7 +203,7 @@ old `20261007-044830-800bf53`: 27 corners; new `20261228-031735-58677e0`: 27 cor
 
 Largest \|new - old\| over all 83 columns: 0.00135 (`decerr_t257_lsb` at `cap_ss_-40c_3.63v`, 1.54319 -> 1.54184); over the 27 linearity columns: 0.00021 (`inl_t257_lsb`); 1194 of 5229 cells differ at all.
 
-### Lead: engine + PDK, schematic V_cm-network arm: c6d73a3 / ngspice 46 -> f6eeac7 / ngspice 47, circuit byte-identical (`20260923-071835-664c8dc` -> `20261122-153841-58fdbe8`, 63 paired corners)
+### Lead: engine + PDK + local -> fleet execution, schematic V_cm-network arm: c6d73a3 / ngspice 46 -> f6eeac7 / ngspice 47, circuit byte-identical (`20260923-071835-664c8dc` -> `20261122-153841-58fdbe8`, 63 paired corners)
 
 | family | columns | moved | largest \|new - old\| among moved | column | corner | old | new |
 |---|---:|---:|---:|---|---|---:|---:|
@@ -217,7 +217,7 @@ Largest \|new - old\| over all 83 columns: 0.00135 (`decerr_t257_lsb` at `cap_ss
 
 Largest \|new - old\| over all 83 columns: 0.000804 (`vref_droop_mv` at `cap_ff_-40c_3.30v`, 0.351 -> 0.350196); over the 27 linearity columns: 0.000241 (`dnl_t1022_t1023_lsb`); 1580 of 5229 cells differ at all.
 
-### Lead: layout + extractor + engine + PDK, extracted ideal-V_cm arm: 20260923 extraction / klt 0.5.0 / c6d73a3 / ngspice 46 -> 2026-11 extraction / klt 0.6.0 / f6eeac7 / ngspice 47 (`20261007-044826-800bf53` -> `20261123-071742-3703e3a`, 27 paired corners)
+### Lead: layout + extractor + engine + PDK + local -> fleet execution, extracted ideal-V_cm arm: 20260923 extraction / klt 0.5.0 / c6d73a3 / ngspice 46 -> 2026-11 extraction / klt 0.6.0 / f6eeac7 / ngspice 47 (`20261007-044826-800bf53` -> `20261123-071742-3703e3a`, 27 paired corners)
 
 | family | columns | moved | largest \|new - old\| among moved | column | corner | old | new |
 |---|---:|---:|---:|---|---|---:|---:|
@@ -259,7 +259,7 @@ Largest \|new - old\| over all 83 columns: 1 (`code_t640` at `tt_125c_3.30v`, 64
 
 Largest \|new - old\| over all 83 columns: 0 (`terr_t1_lsb` at `tt_-40c_2.97v`, 1.01844 -> 1.01844); over the 27 linearity columns: 0 (`inl_t1_lsb`); 0 of 2241 cells differ at all.
 
-### Lead: PDK (and local -> fleet execution), schematic ideal-V_cm arm: c6d73a3 -> f6eeac7, deck 881bdef3 and ngspice 46 unchanged (`20260923-072117-664c8dc` -> `20261105-065009-758b973`, 63 paired corners)
+### Lead: PDK + local -> fleet execution, schematic ideal-V_cm arm: c6d73a3 -> f6eeac7, deck 881bdef3 and ngspice 46 unchanged (`20260923-072117-664c8dc` -> `20261105-065009-758b973`, 63 paired corners)
 
 | family | columns | moved | largest \|new - old\| among moved | column | corner | old | new |
 |---|---:|---:|---:|---|---|---:|---:|
