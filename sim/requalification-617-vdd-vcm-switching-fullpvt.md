@@ -195,10 +195,15 @@ at `ss_125c_2.97v` in the ideal arm, are `dnl_t767_t768_lsb` 0.681240 →
 stretch target, each arm goes from one corner missing it (`ss_125c_2.97v`) to
 none.
 
-**Disposition (#617): open in #1459**, one grouped follow-up for all 58 columns.
+**Disposition (#617): accepted without attribution**, recorded in
+[`sim/adc-inl-dnl/investigations/20261228-issue-1459-moved-measurement-disposition.md`](adc-inl-dnl/investigations/20261228-issue-1459-moved-measurement-disposition.md)
+(#1459): layout, ngspice and open_pdks changed together between the two
+baselines, no committed comparison isolates one of them on the extracted deck,
+and the 58 columns are accepted on the records' own verdicts. That note's
+companion script reproduces the two per-term tables below. Here,
 `tb.json` defines 83 measurements and limits 65 of them; all 65 are inside their
 bounds at every corner in both arms. The 18 `terr_t*` columns have no manifest
-limit, and 14 of them moved beyond the reporting tolerance; #1459 covers them
+limit, and 14 of them moved beyond the reporting tolerance; the note covers them
 too. The ratified
 verdict is unchanged, and no bound moves. The movement is **not attributed**: the
 October 7 baselines differ from these runs in layout (re-extracted since, #837 /
