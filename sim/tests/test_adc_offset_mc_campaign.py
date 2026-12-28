@@ -22,6 +22,7 @@ sys.path.insert(0, str(TB))
 
 import analyze_campaign as C  # noqa: E402
 import gen_pilot as G  # noqa: E402
+import merge_rerun as M  # noqa: E402
 import record_writer as W  # noqa: E402
 import sample_size as S  # noqa: E402
 
@@ -360,6 +361,46 @@ class Decision(unittest.TestCase):
         self.assertEqual(len(C.apply_rerun(pop, rr2)["rerun"]["deterministic"]), 2)
         # no rerun report: both stay failed and are reported
         self.assertEqual(len(C.apply_rerun(pop, None)["rerun"]["deterministic"]), 2)
+
+    def test_single_unit_reruns_are_tied_to_their_original_draws(self):
+        """A rerun sent as its own n = 1 request carries sample_index 0 and a fresh mismatch_seed."""
+        vals = normal_values(490, sd=1.2, seed=1)
+        failed = [140, 141, 142, 143, 144]
+        for i in failed:
+            vals[i] = None
+        prim = make_report("tt_v3.30_tp27", vals, 3.3, 21)
+        pop = C.corner_population(prim, ("tt", 3.3, 27))
+
+        def deck(label, seed, load="1p"):
+            return f"* t\n.param mc_sample_index={label}\n.param mc_mismatch_seed={label + 7}\n.options seed={seed}\nC1 a 0 {load}\n"
+
+        with tempfile.TemporaryDirectory() as tmp:
+            units, root = Path(tmp) / "units", Path(tmp) / "reruns"
+            for i in failed + [145]:
+                seed = prim["corners"][i]["monte_carlo"]["seed"]
+                up_at = 20 if i != 145 else math.floor((vals[i] + 6.0) / 0.5)
+                rr = make_report("tt_v3.30_tp27", [0.0], 3.3, 21)
+                rr["corners"] = [corner(0, up_at, seed, 5000 + i, 3.3)]
+                for path, text in ((units / f"c_mc{i}" / "corner.cir", deck(i, seed)),
+                                   (root / f"rerun_tt_v3.30_tp27_mc{i}" / "c_mc0" / "corner.cir", deck(0, seed)),
+                                   (root / f"rerun_tt_v3.30_tp27_mc{i}" / "report.json", json.dumps(rr))):
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_text(text)
+
+            def run():
+                return M.merge("tt_v3.30_tp27", prim, units, root, {145})
+
+            merged = run()
+            out = C.apply_rerun(pop, merged)
+            self.assertEqual([t["sample_index"] for t in out["rerun"]["transient"]], failed)
+            self.assertEqual((out["rerun"]["deterministic"], out["n_valid"], len(merged["corners"])), ([], 490, 5))
+            self.assertEqual(out["rerun"]["transient"][0]["rerun_identity"]["monte_carlo"]["mismatch_seed"], 5140)
+            self.assertEqual(out["draws"][145], pop["draws"][145])          # the control replaces nothing
+            # negative control: a rerun deck that differs in the circuit is not an identical rerun
+            seed = prim["corners"][142]["monte_carlo"]["seed"]
+            (root / "rerun_tt_v3.30_tp27_mc142" / "c_mc0" / "corner.cir").write_text(deck(0, seed, load="2p"))
+            with self.assertRaisesRegex(ValueError, "decks differ"):
+                run()
 
     def test_censored_draw_is_imputed_at_its_range_edge_for_claim_a(self):
         vals = normal_values(150, sd=1.2, seed=1)

@@ -341,7 +341,9 @@ def apply_rerun(pop: dict, rerun_report: dict | None) -> dict:
     if not pop["failed"]:
         return out
     by_seed = {}
+    identity = {}   # merge_rerun.py: the single-unit request's own labels, kept beside the original's
     if rerun_report is not None:
+        identity = {c["monte_carlo"]["seed"]: c["rerun_identity"] for c in rerun_report.get("corners", []) if "rerun_identity" in c}
         for c in rerun_report.get("corners", []):
             s = A.sample_from_corner(c, pop["point"]["vdd_v"])
             by_seed[s["seed"]] = s
@@ -349,7 +351,8 @@ def apply_rerun(pop: dict, rerun_report: dict | None) -> dict:
         r = by_seed.get(f["seed"])
         if r is not None and r["seed"] == f["seed"] and r["mismatch_seed"] == f["mismatch_seed"] and r["vos_v"] is not None:
             out["rerun"]["transient"].append({"sample_index": f["sample_index"], "seed": f["seed"], "first_failure": f["reason"],
-                                              "vos_mv": r["vos_v"] * 1e3})
+                                              "vos_mv": r["vos_v"] * 1e3}
+                                             | ({"rerun_identity": identity[f["seed"]]} if f["seed"] in identity else {}))
             out["draws"][f["sample_index"]].update(vos_mv=r["vos_v"] * 1e3, status=r["klt_status"],
                                                    failure=None, vos_down_mv=r["vos_down_v"] * 1e3, hysteresis_mv=r["hysteresis_v"] * 1e3)
         else:

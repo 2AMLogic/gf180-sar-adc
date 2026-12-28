@@ -719,6 +719,7 @@ needed N. Fix the stopping rule in advance.
 | `testbench/record_writer.py`, `testbench/fixtures/` | append-only record writer and its dry-run fixture (qualification, not a claim) |
 | `testbench/sample_size.py` | the section 6 sample-size tables and the Claim B yield plan `claim_b_plan(N)` |
 | `testbench/analyze_campaign.py` | #655 campaign grader: `screen` (ranking, `r_max`, decision N, run order), `decide` (6.6 checks, both normality gates, DR-0038 grading, block verdict), `record` (append-only screening-stage record) |
+| `testbench/merge_rerun.py` | 6.6: ties single-unit identical-seed reruns to their original draws (deck comparison) and writes the `decide --rerun-dir` input |
 | `testbench/request_decision_<point>.json` (45) | decision-stage requests at the 6.3 reference with the screening-fixed N and fresh seeds (not run by the generator) |
 | `yield-evidence/` | Claim B (raw absolute-offset yield) sample set, spec limits and `klt yield` report, separate from the option 1 verdict |
 | `corners/20261009-042900-2a4b3fac/` | klt reports (`*-report.json`), per-draw decks (`*/*/corner.cir`), refusal evidence, `pilot-summary.json`, `submit-attempts.log` |
