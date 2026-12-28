@@ -79,11 +79,18 @@ class SummaryTests(unittest.TestCase):
     def test_spec_row_projection_controls(self):
         rows = C.char_summary_rows(self.char)
         self.assertEqual(set(rows.values()) - {"FAIL", "Unmeasured", "PASS, stretch missed"}, set())
-        self.assertEqual(rows["ENOB @ Nyquist"], "FAIL")
-        # A source verdict flips: the stale README table must now fail.
-        flipped = self.char.replace("| **FAIL** (governing extracted result at the current design, and schematic; re-confirmed on a clean tree, issue #249) — regression flagged", "| **PASS** (x) — regression flagged", 1)
+        # Since issue #1434 the governing extracted ENOB record clears the ratified
+        # > 9.0 row at 27 of 27 corners and misses only the stretch; SFDR still FAILs.
+        self.assertEqual(rows["ENOB @ Nyquist"], "PASS, stretch missed")
+        self.assertEqual(rows["SFDR @ Nyquist"], "FAIL")
+        # A source verdict flips: the stale README table must now fail. Flip the
+        # ENOB token back to FAIL and the stretch-missed row must be flagged.
+        flipped = self.char.replace("| **PASS on the ratified row — stretch target still missed (> 9.5)**", "| **FAIL** (x)", 1)
         self.assertNotEqual(flipped, self.char)
         self.assertTrue(any("ENOB" in e for e in self.errs(char=flipped)))
+        # Dropping the stretch clause alone must be caught too (the class changes).
+        unstretched = self.char.replace("| **PASS on the ratified row — stretch target still missed (> 9.5)**", "| **PASS** (x)", 1)
+        self.assertTrue(any("ENOB" in e for e in self.errs(char=unstretched)))
         # An eligible row is omitted from the README table.
         lines = [l for l in self.status.splitlines() if not l.startswith("| Area |")]
         self.assertTrue(any("'Area'" in e and "missing" in e for e in self.errs(status="\n".join(lines))))

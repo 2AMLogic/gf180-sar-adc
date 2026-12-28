@@ -478,6 +478,9 @@ stays true whichever record the citation above names:
 - [`20261228-010634-87ba3ab1`](records/20261228-010634-87ba3ab1.md) — item 8 re-pinned after PR #1443's second review
   qualified the one-corner claim (`ff_125c_3.30v` also moved); verdict
   unchanged at 20/22, no row moved.
+- [`20261228-050208-a70a81e0`](records/20261228-050208-a70a81e0.md) — item 8 re-pinned on the summary carrying the #1434 ENOB / SFDR re-take
+  (ENOB @ Nyquist FAIL -> PASS on the governing extracted record, by 0.024 bits; SFDR still FAIL);
+  verdict unchanged at 20/22, no T1 row moved.
 - [`20261228-053528-e36621c9`](records/20261228-053528-e36621c9.md) — MiM bottom plates contacted through Via4 (#1419): items 2, 3,
   4, 7, 9 and 11 re-run and re-pointed onto the new stream; verdict unchanged
   at 20/22, no row moved.
