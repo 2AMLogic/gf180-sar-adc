@@ -326,7 +326,7 @@
     "input": {
       "role": "record",
       "path": "sim/characterization-summary.md",
-      "content_hash": "sha256:18b839777589a6f38d69e47c45daeba14f81f7365518d7d30cab8d9cdae4beeb"
+      "content_hash": "sha256:8ac52873c66921cc90e826d931024f50d9cad33aeb4dd5a0a4585d47afaa1cc1"
     }
   },
   "partial_updates": [
@@ -371,13 +371,23 @@
       "gap_declared_not_closed": "The other four extracted campaigns of #886 (adc-inl-dnl #1433, adc-enob-fft #1434, adc-power #1435, dr0014-sampling #1436) are not re-taken by this pass; their governing extracted citations still name records taken on earlier extractions until their own re-runs land. The README staleness banner (#886) is out of scope here."
     },
     {
+      "issue": 1433,
+      "commit": "feature/issue-1433",
+      "date": "2026-12-27",
+      "by": "Loom Builder agent, #1433 re-take of the extracted INL/DNL campaign on the current extraction",
+      "scope": "NOT a re-read; reread_commit/reread_date are NOT bumped. provenance.input.content_hash was re-pinned to the new bytes.",
+      "changed": "The INL / DNL and V_CM rows' governing extracted citations move from the DR-0050 fold-adoption pair (adc-inl-dnl ideal-V_cm 20261123-071742-3703e3a; V_cm-network 20261123-081333-78a2985, dirty tree) to their issue #1433 re-takes on the current extraction (parasitics record 20261227-181227-015a77f8, from which the deck was regenerated with nothing re-simulated): ideal-V_cm 20261227-230925-d87a7b2 (worst |INL| 0.256979 / |DNL| 0.206147 LSB, inl_t255_lsb / dnl_t128_t129_lsb, ss_125c_2.97v; were 0.266831 / 0.216176, -3.69 % / -4.64 % at the same corner and transitions) and V_cm-network 20261227-230945-d87a7b2 (worst |INL| 0.408085 LSB at inl_t384_lsb, ss_27c_2.97v; worst |DNL| 0.403170 LSB at dnl_t1_t2_lsb, ss_-40c_2.97v; were 0.668629 / 0.670839, -39.0 % / -39.9 %). Both arms 27/27 PASS on the batch fleet (client klt 0.10.14 vs runner 0.10.0, match) from a clean tree at d87a7b2e. The network arm's worst-case remaining margin under DR-0026's budget widens 0.3292 -> 0.5919 LSB, its largest single paired move shrinks 0.6245 -> 0.3553 LSB (dnl_t1_t2_lsb, ss_27c_3.63v, 1.69x the move retained), and its corners outside the < 0.5 LSB stretch target go 18 of 27 -> 0 of 27. The stretch target (non-ratified) therefore changes pass/fail for the network arm in the improving direction; the ratified < 1 LSB verdict was PASS before and after in both rows, so no verdict token moved. The superseded governing citations stay in their columns as historical, and the retirement of the now-unused #940 citation exception plus one new one (the #1433 V_cm-network arm against the INL row) is part of the same edit. Two verdict-cell prose clauses were corrected, not the verdict tokens: the INL / DNL cell's 'stretch target still missed post-layout' (stale since #940) now reads as met on the governing extraction, and the V_CM cell carries the re-take's margin and paired-move figures with the #392-vintage figures kept as history. Two superseded intermediate ideal-arm attempts (20261227-221453-77e01c9, 18/27, stalled fleet job; 20261227-223212-77e01c9, 27/27, dirty tree) are retained append-only on the Supersedes chain and are not cited.",
+      "verdicts_moved": "none, on either partition: the ratified verdict tokens in both rows are unchanged (PASS). The non-ratified < 0.5 LSB stretch target of the V_CM network arm changes missed -> met, stated in the row.",
+      "gap_declared_not_closed": "Open on this head, after this entry: both INL/DNL arms (#1433) and the switch R_on row (#1437) have current governing records, so neither is outstanding. The extracted adc-enob-fft (#1434) and adc-power (#1435) campaigns of #886 have no re-take on this head; their governing extracted citations still name records taken on earlier extractions. The dr0014-sampling (#1436) re-take is on this head (20261227-221925-77e01c9 ideal V_DD, 20261227-223624-ee255f6 V_DD network), but the Gain error, systematic row still cites the pre-refresh extracted record 20261020-233008-0bf0747: that citation follow-up and its re-pin are open under #886 (see the hand-off section of sim/dr0014-sampling/investigations/20261227-issue-1436-extraction-refresh.md). The README staleness banner (#886) is out of scope here."
+    },
+    {
       "issue": 1435,
       "commit": "feature/issue-1435 (77e01c96)",
       "date": "2026-12-27",
       "by": "Loom Builder agent, issue #1435 (part of #886): extracted Power campaign re-run on the current committed extraction",
       "scope": "NOT a re-read; reread_commit/reread_date are NOT bumped. provenance.input.content_hash was re-pinned to the new bytes.",
       "verdicts_moved": "none, on either partition.",
-      "gap_declared_not_closed": "Unchanged from the previous entry; the two comparator-current excursions this entry reports are carried under the open #107, not closed here.",
+      "gap_declared_not_closed": "Unchanged from the previous entry; the two comparator-current excursions this entry reports are carried under the open #107, not closed here. Merged with main's #1433 entry above: that entry's statement that adc-power (#1435) has no re-take describes its own head; this entry supplies it.",
       "changed": "No change to the Digital partition (sar_ctrl_a) section. This envelope's provenance.input.content_hash is re-pinned because sim/characterization-summary.md moved in the analog per-spec-row table only: the Power @ 1 MS/s row's governing extracted citation moves from adc-power 20260923-102440-904af96 to 20261227-221712-77e01c9 (issue #1435, part of #886; current extraction 20261227-181227-015a77f8, clean tree 77e01c9, Spot batch fleet, 27/27 PASS). Worst p_total 218.627 -> 229.476 uW, verdict unchanged at PASS. Follow-up in PR #1443 review: the Supply (V_DD) row's verdict and references cells now qualify the earlier 'nil sensitivity' reading (Power's mid-scale window responds to the V_DD network at tt_-40c_3.63v; no row status changes), and content_hash was re-pinned again."
     }
   ]

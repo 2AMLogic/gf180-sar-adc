@@ -277,9 +277,9 @@
   {
    "row": "INL / DNL",
    "mode": "extracted",
-   "cited": "sim/adc-inl-dnl/records/20261123-071742-3703e3a.md",
-   "newer": "sim/adc-inl-dnl/records/20261123-081333-78a2985.md",
-   "reason": "Issue #940 V_cm-network arm of the #358 pair, re-taken on the same DR-0050 folded extraction as this citation: the same deck with its single ideal V_cm source line replaced by DR-0026's budget network. It is the V_CM row's governing citation (a drive-network sensitivity measurement), not a replacement for this row's ideal-V_cm linearity figure -- the same shape as the retired entries that covered the 20261015 pair against 20260923-095400."
+   "cited": "sim/adc-inl-dnl/records/20261227-230925-d87a7b2.md",
+   "newer": "sim/adc-inl-dnl/records/20261227-230945-d87a7b2.md",
+   "reason": "Issue #1433 V_cm-network arm, re-taken with this citation on the same current extraction (20261227-181227-015a77f8) as a paired same-commit arm: the same deck with its single ideal V_cm source line replaced by DR-0026's budget network. It is the V_CM row's governing citation (a drive-network sensitivity measurement), not a replacement for this row's ideal-V_cm linearity figure -- the same shape as the retired entry that covered the #940 pair."
   }
  ]
 }
