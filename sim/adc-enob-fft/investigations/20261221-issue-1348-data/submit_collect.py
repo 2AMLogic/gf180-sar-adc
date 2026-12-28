@@ -24,12 +24,17 @@ One request (one corner unit, N = 256) per job, timeout 3300 s, as #943:
             checkout are serialised per
             request by a lock held from the envelope check to the write; `collect`
             takes the same lock to archive an interrupted job's envelope.
+            A slot with a published point in points.json is never launched
+            without its envelope: the published job id is reported, and the
+            envelope has to be restored.
   collect  klt sim <request> --backend batch --attach <job_id>
             -o sim/.work/issue-1348/out/<name> --format json
             --attach waits for the job and never re-launches it. A job still
             running is skipped (so `collect` can be polled); a report already
-            collected for the envelope's job is kept, one from any other job
-            (an interrupted job's replacement) is moved aside and re-attached.
+            collected for the envelope's job is kept if its corner log is the
+            published one (before publication: holds all 256 samples) and is
+            attached again if not; one from any other job (an interrupted job's
+            replacement) is moved aside and re-attached.
 
 Nothing is ever run locally: both paths pass --backend batch explicitly.
 
@@ -62,8 +67,13 @@ WORK = SIM / ".work" / "issue-1348"
 REQ = WORK / "req"
 OUT = WORK / "out"
 JOBS = DATA / "jobs"
+PUBLISHED = DATA / "points.json"
 PEND = WORK / "pending"
 STALE = WORK / "stale"
+sys.path.insert(0, str(SIM / "adc-enob-fft" / "testbench"))
+import analyze_fft as af  # noqa: E402
+
+N = 256
 #: klt's error codes for a launch the fleet refused: no job is running.
 REFUSED_LAUNCH = re.compile(r'"code"\s*:\s*"batch_(no_capacity|concurrency_cap)"')
 CAPACITY_WAIT_S = 600
@@ -116,6 +126,21 @@ def _job_id(path: pathlib.Path) -> str | None:
         return None
     job = record.get("job_id") if isinstance(record, dict) else None
     return job if isinstance(job, str) and job else None
+
+
+def published_point(name: str) -> dict | None:
+    """The points.json row publishing new capture `name`, or None. A file that
+    cannot be read raises: it cannot be taken to publish nothing."""
+    if not PUBLISHED.exists():
+        return None
+    slot = next(((c["leg"], c["corner_id"]) for c in new_captures() if c["name"] == name), None)
+    return next((r for r in json.loads(PUBLISHED.read_text())
+                 if r.get("source") == "new" and (r["leg"], r["corner_id"]) == slot), None)
+
+
+def _restore_receipt(name: str, row: dict) -> str:
+    return (f"RECEIPT MISSING: points.json publishes this capture as job {row.get('job_id')}; "
+            f"restore {JOBS / f'{name}.submit.json'}; not launching")
 
 
 @contextlib.contextmanager
@@ -176,6 +201,11 @@ def _submit_one(c: dict) -> tuple[str, str | None, str]:
             return name, job_id, ("already submitted" if job_id else
                                   f"UNUSABLE RECEIPT: {envp} names no job or cannot be read")
         pend = PEND / f"{name}.json"
+        row = published_point(name)
+        # A published capture is never launched again. Only the pending record
+        # of that very job may still be turned back into its envelope.
+        if row is not None and not (pend.exists() and _job_id(pend) == row.get("job_id")):
+            return name, None, _restore_receipt(name, row)
         if pend.exists():
             # An earlier run got as far as launching.
             if _job_id(pend):
@@ -257,6 +287,13 @@ def submit(limit: int | None = None) -> int:
     todo = [c for c in new_captures()
             if not (JOBS / f"{c['name']}.submit.json").exists()]
     todo.sort(key=priority)
+    # Published slots without an envelope take no place in the wave.
+    lost = {c["name"]: row for c in todo
+            if (row := published_point(c["name"])) is not None
+            and not (PEND / f"{c['name']}.json").exists()}
+    for name, row in lost.items():
+        print(f"{name}: {_restore_receipt(name, row)}")
+    todo = [c for c in todo if c["name"] not in lost]
     if limit is not None:
         todo = todo[:limit]
     refused, unrecorded = [], []
@@ -269,7 +306,7 @@ def submit(limit: int | None = None) -> int:
                 unrecorded.append(name)
     print(f"submitted {len(todo) - len(refused) - len(unrecorded)}, refused {len(refused)}: {refused}"
           f"; launched but unrecorded {len(unrecorded)}: {unrecorded}")
-    return 0 if not (refused or unrecorded) else 1
+    return 0 if not (refused or unrecorded or lost) else 1
 
 
 def job_status(name: str, job_id: str) -> dict | None:
@@ -299,8 +336,22 @@ def _corner_log(c: dict) -> pathlib.Path:
 
 
 def _collected(c: dict, job_id: str) -> bool:
-    """The attach tree holds `job_id`'s report and the corner log."""
-    return _cached_report_job(c["name"]) == job_id and _corner_log(c).is_file()
+    """The attach tree holds `job_id`'s report and a usable corner log: the
+    published bytes when `job_id` is published, else all N samples."""
+    if _cached_report_job(c["name"]) != job_id:
+        return False
+    try:
+        data = _corner_log(c).read_bytes()
+    except OSError:
+        return False
+    row = published_point(c["name"])
+    if row is not None and row.get("job_id") == job_id:
+        return hashlib.sha256(data).hexdigest() == row.get("log_sha256")
+    try:
+        af.extract_codes(data.decode(), N)
+    except ValueError:
+        return False
+    return True
 
 
 def collect() -> int:
@@ -310,7 +361,9 @@ def collect() -> int:
         envp = JOBS / f"{name}.submit.json"
         with _slot_lock(name):
             if not envp.exists():
-                pending.append((name, "not-submitted"))
+                row = published_point(name)
+                pending.append((name, "not-submitted" if row is None else
+                                _restore_receipt(name, row)))
                 continue
             job_id = _job_id(envp)
             if job_id is None:
@@ -351,7 +404,7 @@ def collect() -> int:
                "-o", str(OUT / name), "--format", "json"]
         proc = subprocess.run(cmd, capture_output=True, text=True, check=False, env=klt_env())
         ok = _collected(c, job_id)
-        print(f"{name}: {job_id} {state} -> attach {'ok' if ok else 'INCOMPLETE (report or log missing)'} "
+        print(f"{name}: {job_id} {state} -> attach {'ok' if ok else 'INCOMPLETE (report or log missing or invalid)'} "
               f"(exit {proc.returncode})")
         if ok:
             done += 1

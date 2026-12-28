@@ -33,6 +33,7 @@ import os
 import re
 import shutil
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -261,7 +262,8 @@ class ReceiptRecoveryTests(unittest.TestCase):
             (root / "req/t115" / f"{self.NAME}.spice").write_text(self.BODY)
             launch = mock.Mock(return_value=mock.Mock(stdout=stdout, stderr=stderr, returncode=code))
             with mock.patch.multiple(SUBMIT, JOBS=root / "jobs", PEND=root / "pending",
-                                     OUT=root / "out", REQ=root / "req"), \
+                                     OUT=root / "out", REQ=root / "req",
+                                     PUBLISHED=root / "points.json"), \
                     mock.patch.object(SUBMIT.subprocess, "run", launch):
                 yield root, launch
 
@@ -329,6 +331,28 @@ class ReceiptRecoveryTests(unittest.TestCase):
         cap = next(c for c in COLLATE.CAPTURES if c["name"] == self.NAME)
         self.assertIsNone(COLLATE.check_receipt(self.NAME, cap, record))
 
+    def test_a_published_capture_without_its_receipt_is_never_launched(self):
+        row = next(r for r in points() if r.get("source") == "new"
+                   and (r["leg"], r["corner_id"]) == ("t115", "tt_27c_3.63v"))
+        cap = next(c for c in COLLATE.CAPTURES if c["name"] == self.NAME)
+        with self.slot() as (root, launch):
+            (root / "points.json").write_text(json.dumps([row]))
+            with mock.patch.object(SUBMIT, "new_captures", return_value=[cap]), \
+                    mock.patch.object(SUBMIT, "STALE", root / "stale"), \
+                    mock.patch.object(SUBMIT, "fleet_headroom_vcpu", return_value=64):
+                for run, code in ((SUBMIT.submit, 1), (SUBMIT.cycle, 0)):
+                    text = io.StringIO()
+                    with contextlib.redirect_stdout(text):
+                        self.assertEqual(run(), code)
+                    self.assertIn(row["job_id"], text.getvalue())
+                self.assertIn(row["job_id"], self.submit_one()[2])
+                self.assertEqual(launch.call_count, 0)
+                # The published job's own pending record restores the envelope.
+                (root / "pending" / f"{self.NAME}.json").write_text(
+                    json.dumps({"job_id": row["job_id"]}))
+                self.assertEqual(self.submit_one()[1], row["job_id"])
+                self.assertEqual(launch.call_count, 0)
+
     def test_recovery_records_the_launched_body_without_a_second_launch(self):
         name = "t115-tt-27c-3p63v"
         with tempfile.TemporaryDirectory() as tmp:
@@ -342,7 +366,8 @@ class ReceiptRecoveryTests(unittest.TestCase):
             launch = mock.Mock(return_value=mock.Mock(
                 stdout=json.dumps({"job_id": "klt-sim-launched"}), stderr="", returncode=0))
             with mock.patch.multiple(SUBMIT, JOBS=root / "jobs", PEND=root / "pending",
-                                     OUT=root / "out", REQ=root / "req"), \
+                                     OUT=root / "out", REQ=root / "req",
+                                     PUBLISHED=root / "points.json"), \
                     mock.patch.object(SUBMIT.subprocess, "run", launch):
                 with mock.patch.object(SUBMIT, "_write_envelope", side_effect=OSError("disk full")):
                     self.assertIn("not written", SUBMIT._submit_one({"name": name})[2])
@@ -368,9 +393,11 @@ class CollectTests(unittest.TestCase):
         self.jobs.mkdir()
         self.envelope = self.jobs / f"{self.CAP['name']}.submit.json"
         self.envelope.write_text('{"job_id": "klt-sim-first"}')
+        self.published = root / "points.json"
         for patcher in (
                 mock.patch.multiple(SUBMIT, JOBS=self.jobs, PEND=root / "pending",
-                                    OUT=self.out, STALE=root / "stale"),
+                                    OUT=self.out, STALE=root / "stale",
+                                    PUBLISHED=self.published),
                 mock.patch.object(SUBMIT, "new_captures", return_value=[self.CAP])):
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -381,13 +408,15 @@ class CollectTests(unittest.TestCase):
             code = SUBMIT.collect()
         return code, text.getvalue()
 
-    def attach_tree(self, *, log: bool):
+    LOG = "".join(f"m_code_s{i:03d} = {i % 7}\n" for i in range(256))
+
+    def attach_tree(self, *, log: bool | str):
         corner = self.out / self.CAP["name"] / "tt_novdd_n40C"
         corner.mkdir(parents=True, exist_ok=True)
         (corner.parent / "report.json").write_text(
             json.dumps({"environment": {"remote": {"job_id": "klt-sim-first"}}}))
         if log:
-            (corner / "ngspice.log").write_text("log\n")
+            (corner / "ngspice.log").write_text(self.LOG if log is True else log)
 
     def test_overlapping_runs_replace_an_interrupted_job_once(self):
         """A second run archives and re-launches while the first is polling."""
@@ -422,6 +451,29 @@ class CollectTests(unittest.TestCase):
                 self.assertEqual(run.call_count, 1)
                 self.assertEqual(got, code)
                 self.assertIn(f"collected {int(restored)}/1", text)
+
+    def test_an_invalid_cached_log_stays_pending_until_re_attached(self):
+        truncated = self.LOG.rsplit("m_code_s255", 1)[0]
+        altered = self.LOG.replace("m_code_s000 = 0", "m_code_s000 = 1")
+        published = [{"source": "new", "leg": "t115", "corner_id": "tt_-40c_2.97v",
+                      "job_id": "klt-sim-first",
+                      "log_sha256": hashlib.sha256(self.LOG.encode()).hexdigest()}]
+        cap = dict(self.CAP, leg="t115", corner_id="tt_-40c_2.97v")
+        for rows, bad in (([], truncated), (published, altered)):
+            self.published.write_text(json.dumps(rows))
+            self.attach_tree(log=bad)
+            with self.subTest(published=bool(rows)), \
+                    mock.patch.object(SUBMIT, "new_captures", return_value=[cap]), \
+                    mock.patch.object(SUBMIT, "job_status", return_value={"state": "succeeded"}), \
+                    mock.patch.object(SUBMIT.subprocess, "run", return_value=mock.Mock(
+                        stdout="", stderr="", returncode=0)) as run:
+                for attempt in (1, 2):
+                    code, text = self.run_collect()
+                    self.assertEqual((code, run.call_count), (1, attempt))
+                    self.assertIn("collected 0/1; pending 1", text)
+                self.attach_tree(log=True)
+                self.assertEqual(self.run_collect()[0], 0)
+                self.assertEqual(run.call_count, 2)
 
     def test_an_unusable_receipt_is_an_error(self):
         for receipt in ('{"job', "{}", "[]"):
@@ -561,6 +613,48 @@ class PartialResumeTests(unittest.TestCase):
 
     def reused(self):
         return [r for r in self.read_points() if r.get("source") == "reused:issue-943"]
+
+    def test_a_concurrent_collation_cannot_drop_a_newer_point(self):
+        """One collator pauses before its first write; the last report arrives
+        and a second one runs."""
+        name = "t115-tt--40c-2p97v"
+        cap = next(c for c in COLLATE.CAPTURES if c["name"] == name)
+        key = (cap["leg"], cap["corner_id"])
+        (self.data / "points.json").write_text(json.dumps(
+            [r for r in self.read_points()
+             if not (r["source"] == "new" and (r["leg"], r["corner_id"]) == key)]))
+        self.unpin(cap)
+        real, paused, resume = COLLATE.write_atomic, threading.Event(), threading.Event()
+        codes = []
+
+        def write(path, data):
+            if threading.current_thread().name == "first" and not paused.is_set():
+                paused.set()
+                resume.wait(30)
+            real(path, data)
+
+        def run():
+            codes.append(COLLATE.main([]))
+
+        with mock.patch.object(COLLATE, "write_atomic", write), \
+                contextlib.redirect_stdout(io.StringIO()):
+            first = threading.Thread(target=run, name="first")
+            first.start()
+            self.assertTrue(paused.wait(30))
+            self.synthetic(name)
+            second = threading.Thread(target=run, name="second")
+            second.start()
+            second.join(1)
+            resume.set()
+            first.join(30)
+            second.join(30)
+        self.assertEqual(codes, [0, 0])
+        rows = self.read_points()
+        self.assertEqual(len(rows), 54)
+        job = receipt_of(name)["job_id"]
+        self.assertIn(job, (self.data / "points.md").read_text())
+        self.assertIn("corners with both tones: 27/27", (self.data / "summary.txt").read_text())
+        self.assertNotIn("missing", (self.data / "baseline.md").read_text())
 
     def capture_of(self, row: dict) -> dict:
         return next(c for c in COLLATE.CAPTURES

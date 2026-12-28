@@ -76,7 +76,9 @@ re-analysis values are kept and the row says so (`reanalysis_carried`).
 
 Nothing is replaced before the last check has passed: a re-collected log is
 verified against the published point and analysed from the attach tree, and
-the logs and the four outputs are then written, each in one rename.
+the logs and the four outputs are then written, each in one rename. Collations
+in one checkout are serialised from the read of the published points to the last
+write (and the `--store` upload), so none publishes from a stale snapshot.
 
 Resolution rule (#943 Sec 5, as the sibling #1347 record applies it): the
 per-corner figure is the MIN over the tone set {bin 125, bin 115}, and a
@@ -100,6 +102,8 @@ Outputs (this directory)
 from __future__ import annotations
 
 import argparse
+import contextlib
+import fcntl
 import hashlib
 import json
 import math
@@ -670,6 +674,15 @@ def store_logs(rows: list) -> int:
     return proc.returncode or (1 if absent else 0)
 
 
+@contextlib.contextmanager
+def publication_lock():
+    """Exclusive lock on this checkout's published dataset."""
+    WORK.mkdir(parents=True, exist_ok=True)
+    with open(WORK / "collate.lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+
 def main(argv: list | None = None) -> int:
     """`argv` None means the command line; the tests pass an empty list."""
     ap = argparse.ArgumentParser()
@@ -677,6 +690,12 @@ def main(argv: list | None = None) -> int:
                     help="after collating, store the accepted captures' logs with `klt artifact put` "
                          "into manifests/artifacts/adc-enob-fft-20261221-issue-1348.manifest.json")
     args = ap.parse_args(sys.argv[1:] if argv is None else argv)
+    with publication_lock():
+        return collate(args.store)
+
+
+def collate(store: bool) -> int:
+    """One collation; the caller holds publication_lock()."""
     published = load_published()
     new, missing, logs = new_rows(published)
     reused = reused_rows(published)
@@ -826,7 +845,7 @@ def main(argv: list | None = None) -> int:
     if missing:
         print("missing:", missing)
 
-    if args.store:
+    if store:
         return store_logs(rows)
     return 0
 
