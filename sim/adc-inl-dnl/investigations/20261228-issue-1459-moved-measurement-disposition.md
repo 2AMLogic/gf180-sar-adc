@@ -21,13 +21,15 @@ not edited.
 **Accepted without attribution.** The 58 moved columns are accepted as the
 current evidence for the INL / DNL row's V_DD-network pair, and the cause of
 their movement is **not attributed**. Between the September baseline and the
-2026-12-28 re-take, the **layout, ngspice and open_pdks changed together**:
+2026-12-28 re-take, the **layout, parasitic extractor, ngspice and open_pdks changed together**:
 the extracted deck was regenerated over new parasitics extractions between
 `800bf53` and `58677e0c` (extraction `20260923-094816-904af96` became
-`20261227-181227-015a77f8`), the engine went from ngspice 46 to 47, and the
-PDK from open_pdks `c6d73a3` to `f6eeac7`. Committed comparisons isolate some
-factors over part of this (the layout between two later extractions; the engine
-and the PDK on the schematic deck, see the leads below), but none splits the
+`20261227-181227-015a77f8`), the extractor went from klayout-tools 0.5.0
+(`b15edf5e`) to 0.10.0, the engine from ngspice 46 to 47, and the PDK from
+open_pdks `c6d73a3` to `f6eeac7`. Committed comparisons isolate some factors
+over part of this (the extracted deck, meaning layout and extractor together,
+between two later extractions; the engine and the PDK on the schematic deck,
+see the leads below), but none splits the
 full September → December movement on the extracted deck, so its cause is
 unresolved and this note does not run the comparison that would narrow it (see
 "Why not attributed here").
@@ -142,8 +144,8 @@ with the factor(s) that changed between its two records:
 |---|---|---|---:|---:|---|
 | A. `20261105-065009-758b973` → `20261117-023919-9318a2c` | schematic, plain deck, `881bdef3…` byte-identical | **engine only**: ngspice 46 → 47, PDK `f6eeac7` unchanged | 63 | 0.00021 LSB | 0 of 83 |
 | B. `20260923-071835-664c8dc` → `20261122-153841-58fdbe8` | schematic, V_cm network, `a56faec6…` → `b76e7c67…` (3 comment lines differ, `sim/vcm-full-pvt/README.md` pins table) | **engine + PDK**: `c6d73a3` / ngspice 46 → `f6eeac7` / ngspice 47 | 63 | 0.000241 LSB | 0 of 83 |
-| C. `20261007-044826-800bf53` → `20261123-071742-3703e3a` | extracted, plain deck (ideal V_cm, ideal V_DD), `5be8dedb…` → `f7c162d7…` | **layout + engine + PDK together**: 20260923 extraction / `c6d73a3` / 46 → the 2026-11-21 regeneration (`91b296ad`) / `f6eeac7` / 47 | 27 | 0.503 LSB | 43 of 83 |
-| D. `20261123-071742-3703e3a` → `20261227-230925-d87a7b2` | extracted, plain deck, `f7c162d7…` → `0ecb3eec…` | **layout only**: → extraction `20261227-181227-015a77f8`, `f6eeac7` / 47 unchanged | 27 | 0.0255 LSB | 54 of 83 |
+| C. `20261007-044826-800bf53` → `20261123-071742-3703e3a` | extracted, plain deck (ideal V_cm, ideal V_DD), `5be8dedb…` → `f7c162d7…` | **layout + extractor + engine + PDK together**: 20260923 extraction / klt 0.5.0 / `c6d73a3` / 46 → the 2026-11-21 regeneration (`91b296ad`) / klt 0.6.0 / `f6eeac7` / 47 | 27 | 0.503 LSB | 43 of 83 |
+| D. `20261123-071742-3703e3a` → `20261227-230925-d87a7b2` | extracted, plain deck, `f7c162d7…` → `0ecb3eec…` | **layout + extractor**: → extraction `20261227-181227-015a77f8`, klt 0.6.0 → 0.10.0; `f6eeac7` / 47 unchanged | 27 | 0.0255 LSB | 54 of 83 |
 | E. `20261227-230925-d87a7b2` → `20261228-034026-58677e0` | extracted, plain deck, `0ecb3eec…` byte-identical | **nothing** in deck, engine or PDK (re-run at another commit, another fleet job) | 27 | 0 | 0 of 83 (0 of 2,241 cells differ) |
 | F. `20260923-072117-664c8dc` → `20261105-065009-758b973` | schematic, plain deck, `881bdef3…` byte-identical | **PDK**, with execution also moved from local to fleet: `c6d73a3` → `f6eeac7`, ngspice 46 unchanged | 63 | 0.000001 LSB | 0 of 83 |
 
@@ -169,12 +171,19 @@ What these do and do not license:
   extracted parasitics would not appear in them.
 - **C** is where the linearity movement sits: the September → 2026-11-23 step
   moves the linearity terms by up to 0.503 LSB of the 0.528 LSB total, and in
-  that step all three factors changed at once. It isolates nothing.
-- **D** is the one layout-only comparison on an extracted deck, over one
-  interval. It moves the linearity terms by at most 0.0255 LSB, but `decerr_t*`
-  by 0.322 LSB and `vref_droop_mv` by 0.0547 mV: the non-linearity movement is
-  not confined to the three-factor step. It covers only the last regeneration
-  (2026-11-21 → 2026-12-27), not the September → 2026-11 layout change.
+  that step all four factors changed at once. It isolates nothing.
+- **D** is the one comparison on an extracted deck that holds the engine and
+  PDK fixed, over one interval. It is a comparison of two extracted decks, not
+  of geometry alone: the extractor moved from klayout-tools 0.6.0 to 0.10.0
+  alongside the layout. On identical November GDS, that extractor change alone
+  moves ADC_TOP series resistance from 151,455.7632 to 135,546.3109 Ω and
+  coupling capacitance from 189.505712 to 60.560354 fF
+  ([`20261218-223925-39959be2`](../../../layout/adc-top/parasitics/records/20261218-223925-39959be2.md)),
+  so none of D's deltas can be assigned to the geometry. D moves the linearity
+  terms by at most 0.0255 LSB, but `decerr_t*` by 0.322 LSB and `vref_droop_mv`
+  by 0.0547 mV: the non-linearity movement is not confined to the four-factor
+  step. It covers only the last regeneration (2026-11-21 → 2026-12-27), not the
+  September → 2026-11 change.
 - **E** is repeatability, not attribution (the issue says so).
 - The **V_DD-network arm has no intermediate record on the extracted deck**:
   only the September and 2026-12-28 pair exists there, so nothing isolates any
@@ -183,25 +192,27 @@ What these do and do not license:
 
 For the full September → December movement the cause remains unresolved. No
 pair isolates the engine on an extracted deck; the PDK is isolated only on the
-schematic deck (F), and the layout on the extracted deck only between the
-2026-11 and 2026-12 extractions (D). Reading A, B and F as "the layout did it"
-would be an inference across decks, which is exactly what #1459's attribution
-bar ("a comparison that changes only that factor") excludes. The leads point
-there; they do not prove it.
+schematic deck (F, where execution also moved from local to fleet); and no
+pair isolates the layout from the extractor. Reading A, B and F as "the deck
+change did it" would be an inference across decks, which is exactly what
+#1459's attribution bar ("a comparison that changes only that factor")
+excludes. The leads point there; they do not prove it.
 
 ## Why not attributed here
 
-Separating the layout from the toolchain over the full interval needs a
-comparison that does not exist: **the September deck `5be8dedb…` (and its V_DD
-variant `d60cd458…`) on open_pdks `f6eeac7` / ngspice 47**, at the 27 corners,
-on the batch fleet. In the ideal arm, comparing it with
+Separating the deck change from the engine and PDK over the full interval needs
+a comparison that does not exist: **the September deck `5be8dedb…` (and its
+V_DD variant `d60cd458…`) on open_pdks `f6eeac7` / ngspice 47**, at the 27
+corners, on the batch fleet. In the ideal arm, comparing it with
 `20261007-044826-800bf53` gives "engine + PDK", and comparing it with
-`20261123-071742-3703e3a` or `20261228-034026-58677e0` gives the layout change
-alone up to that extraction. For the network arm the two comparisons are with
-`20261007-044830-800bf53` and `20261228-031735-58677e0`. Even that run would
-not separate the engine from the PDK on the extracted deck. Splitting those two
-would need the old PDK or the old engine on the fleet, and neither was checked
-to be available.
+`20261123-071742-3703e3a` or `20261228-034026-58677e0` gives the deck change up
+to that extraction, which is layout and extractor together. For the network arm
+the two comparisons are with `20261007-044830-800bf53` and
+`20261228-031735-58677e0`. That run would separate neither the layout from the
+extractor nor the engine from the PDK on the extracted deck. The first split
+would need decks from one extractor release over both geometries; the second
+would need the old PDK or the old engine on the fleet. Neither was checked to
+be available.
 
 It was not run for this note because (1) the September deck governs nothing
 now: the committed deck is `db6abd10…` (#1458), so a record minted on
@@ -219,8 +230,9 @@ to request, and its record must state the extraction
 
 - **Attribute to the layout from pairs A, B and F.** Rejected: they are
   schematic-deck comparisons, and the issue's bar is a comparison that changes
-  only the claimed factor. On the extracted deck only D does, for one later
-  interval of the ideal arm; nothing does for the network arm. Stating the
+  only the claimed factor. On the extracted deck no pair changes only the
+  layout: D changes the extractor with it, and the network arm has no
+  intermediate record at all there. Stating the
   inference as a cause would make the margin's provenance look settled when it
   is not.
 - **Run the September deck on `f6eeac7` / 47 now.** Rejected for this issue,

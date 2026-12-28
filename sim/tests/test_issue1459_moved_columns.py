@@ -1,7 +1,9 @@
 """Input handling of the #1459 moved-column disposition script."""
 
+import re
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -21,7 +23,36 @@ class MovedColumnsTest(unittest.TestCase):
         result = run("--lead", "partial", "20261227-221453-77e01c9",
                      "20261228-034026-58677e0")
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("747 non-numeric measurement cells at 9 of 27 corners", result.stderr)
+        self.assertIn("747 non-numeric or non-finite measurement cells at 9 of 27 corners", result.stderr)
+
+    def test_non_finite_cells_are_rejected(self):
+        source = SIM / "adc-inl-dnl" / "records" / "20261228-034026-58677e0.md"
+        lines = source.read_text(encoding="utf-8").split("\n")
+        column = None
+        for i, line in enumerate(lines):
+            cells = [c.strip() for c in line.split("|")]
+            if "inl_t768_lsb" in cells:
+                column = cells.index("inl_t768_lsb")
+            elif column is not None and re.search(r"_-?\d+c_", line):
+                parts = line.split("|")
+                parts[column] = " nan "
+                lines[i] = "|".join(parts)
+            elif column is not None and not line.lstrip().startswith("|"):
+                column = None
+        with tempfile.TemporaryDirectory() as tmp:
+            # An absolute record id overrides the script's records directory.
+            record = Path(tmp) / "nonfinite"
+            record.with_suffix(".md").write_text("\n".join(lines), encoding="utf-8")
+            result = run("--new-ideal", str(record))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(
+            "27 non-numeric or non-finite measurement cells at 27 of 27", result.stderr
+        )
+
+    def test_bounds_table_counts_distinct_corners(self):
+        result = run("--old-ideal", "20260801-144717-d407dfe")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("| 27 (264 limit violations: ", result.stdout)
 
     def test_mismatched_corner_sets_are_rejected(self):
         result = run("--lead", "grids", "20261105-065009-758b973",

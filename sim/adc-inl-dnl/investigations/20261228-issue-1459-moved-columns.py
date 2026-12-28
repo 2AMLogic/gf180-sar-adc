@@ -22,16 +22,17 @@ PASS and inside-bounds from the records rather than from prose.
 
 `--lead LABEL OLD NEW` (repeatable) adds the same per-family largest-move
 table for any other pair of adc-inl-dnl records; the disposition note uses it
-for the pairs that change one factor between their baselines. Nothing is
+for the pairs that narrow down what changed between two baselines. Nothing is
 transcribed by hand. Stdlib only.
 
-Only complete comparisons are scored: a record with a non-numeric measurement
-cell (for example a corner that ended in ERROR), or two records whose corner or
+Only complete comparisons are scored: a record with a measurement cell that is
+not a finite number (for example a corner that ended in ERROR), or two records whose corner or
 column sets differ, stop the script with a message naming what is missing.
 """
 
 import argparse
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -70,10 +71,11 @@ def load(record_id):
     except (OSError, ValueError) as exc:
         sys.exit(f"{record_id}: {exc}")
     bad = {c: n for c, r in rows.items()
-           if (n := sum(1 for k, v in r.items() if k != "pass/fail" and not isinstance(v, float)))}
+           if (n := sum(1 for k, v in r.items() if k != "pass/fail"
+                        and not (isinstance(v, float) and math.isfinite(v))))}
     if bad:
-        sys.exit(f"{record_id}: incomplete record, {sum(bad.values())} non-numeric measurement "
-                 f"cells at {len(bad)} of {len(rows)} corners: {', '.join(bad)}")
+        sys.exit(f"{record_id}: incomplete record, {sum(bad.values())} non-numeric or non-finite "
+                 f"measurement cells at {len(bad)} of {len(rows)} corners: {', '.join(bad)}")
     return rows
 
 
@@ -103,16 +105,13 @@ def moved(old, new):
         best, top = None, None
         for c in corners:
             o, n = old[c][col], new[c][col]
-            if not (isinstance(o, float) and isinstance(n, float)):
-                continue
             tol = max(ABS, REL * max(abs(o), abs(n)))
             score = abs(n - o) / tol
             if best is None or score > best[0]:
                 best = (score, c, o, n)
             if top is None or round(abs(n - o), 10) > round(abs(top[3] - top[2]), 10):
                 top = (score, c, o, n)
-        if best is not None:
-            rows[col] = (best[0],) + top[1:]
+        rows[col] = (best[0],) + top[1:]
     return corners, cols, rows
 
 
@@ -212,14 +211,15 @@ def verdicts_and_bounds(ids):
                 continue
             n_lim += 1
             for c, r in rows.items():
-                v = r.get(name)
-                if not isinstance(v, float):
-                    continue
+                v = r[name]
                 lo, hi = lim.get("min"), lim.get("max")
                 if (lo is not None and v < lo) or (hi is not None and v > hi):
-                    outside.append(f"`{name}` `{c}` {v:.6g}")
-        print(f"| `{rid}` | {len(rows)} | {', '.join(vs)} | {n_lim} | "
-              f"{len(outside)}{' (' + '; '.join(outside) + ')' if outside else ''} |")
+                    outside.append((c, f"`{name}` `{c}` {v:.6g}"))
+        cell = str(len({c for c, _ in outside}))
+        if outside:
+            cell += (f" ({len(outside)} limit violations: "
+                     + "; ".join(text for _, text in outside) + ")")
+        print(f"| `{rid}` | {len(rows)} | {', '.join(vs)} | {n_lim} | {cell} |")
         worst.append((rid, rows))
     print()
     for name in ("inl_t255_lsb", "inl_t768_lsb", "inl_t896_lsb", "dnl_t767_t768_lsb",
@@ -259,8 +259,7 @@ def linearity_shape(ids, pairs):
             worst[fam] = (abs(rows[c][col]), col, c)
         over05 = over1 = 0
         for k, r in rows.items():
-            m = max(abs(r[n]) for n in r if (n.startswith("inl_t") or n.startswith("dnl_"))
-                    and isinstance(r[n], float))
+            m = max(abs(r[n]) for n in r if n.startswith("inl_t") or n.startswith("dnl_"))
             over05 += m > 0.5
             over1 += m > 1.0
         w1, w2 = worst["inl_t"], worst["dnl_"]

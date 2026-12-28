@@ -197,8 +197,8 @@ none.
 
 **Disposition (#617): accepted without attribution**, recorded in
 [`sim/adc-inl-dnl/investigations/20261228-issue-1459-moved-measurement-disposition.md`](adc-inl-dnl/investigations/20261228-issue-1459-moved-measurement-disposition.md)
-(#1459): layout, ngspice and open_pdks changed together between the two
-baselines, no committed comparison splits that full interval by factor on the
+(#1459): layout, parasitic extractor, ngspice and open_pdks changed together
+between the two baselines, no committed comparison splits that full interval by factor on the
 extracted deck (partial isolations are listed in the note),
 and the 58 columns are accepted on the records' own verdicts. That note's
 companion script reproduces the two per-term tables below. Here,
@@ -208,7 +208,8 @@ limit, and 14 of them moved beyond the reporting tolerance; the note covers them
 too. The ratified
 verdict is unchanged, and no bound moves. The movement is **not attributed**: the
 October 7 baselines differ from these runs in layout (re-extracted since, #837 /
-#867), engine (ngspice-46 → 47) and PDK (`c6d73a3` → `f6eeac7`) at once. The two
+#867), extractor (klayout-tools 0.5.0 → 0.10.0), engine (ngspice-46 → 47) and
+PDK (`c6d73a3` → `f6eeac7`) at once. The two
 new INL / DNL records are excepted against their governing citations in
 `sim/tools/characterization_citation_exceptions.json` (paired V_DD-network
 arms, the same shape as the #1435 Power pair).

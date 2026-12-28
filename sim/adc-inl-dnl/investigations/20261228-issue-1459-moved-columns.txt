@@ -1,8 +1,8 @@
 python3 sim/adc-inl-dnl/investigations/20261228-issue-1459-moved-columns.py \
     --lead "engine only, schematic ideal-V_DD arm: ngspice 46 -> 47, deck 881bdef3 and open_pdks f6eeac7 unchanged" 20261105-065009-758b973 20261117-023919-9318a2c \
     --lead "engine + PDK, schematic V_cm-network arm: c6d73a3 / ngspice 46 -> f6eeac7 / ngspice 47, circuit byte-identical" 20260923-071835-664c8dc 20261122-153841-58fdbe8 \
-    --lead "layout + engine + PDK, extracted ideal-V_cm arm: 20260923 extraction / c6d73a3 / ngspice 46 -> 2026-11 extraction / f6eeac7 / ngspice 47" 20261007-044826-800bf53 20261123-071742-3703e3a \
-    --lead "layout only, extracted ideal-V_cm arm: 2026-11 extraction -> 20261227-181227-015a77f8, f6eeac7 / ngspice 47 unchanged" 20261123-071742-3703e3a 20261227-230925-d87a7b2 \
+    --lead "layout + extractor + engine + PDK, extracted ideal-V_cm arm: 20260923 extraction / klt 0.5.0 / c6d73a3 / ngspice 46 -> 2026-11 extraction / klt 0.6.0 / f6eeac7 / ngspice 47" 20261007-044826-800bf53 20261123-071742-3703e3a \
+    --lead "layout + extractor, extracted ideal-V_cm arm: 2026-11 extraction / klt 0.6.0 -> 20261227-181227-015a77f8 / klt 0.10.0, f6eeac7 / ngspice 47 unchanged" 20261123-071742-3703e3a 20261227-230925-d87a7b2 \
     --lead "same deck 0ecb3eec re-run, extracted ideal-V_cm arm: d87a7b2 -> 58677e0c" 20261227-230925-d87a7b2 20261228-034026-58677e0 \
     --lead "PDK (and local -> fleet execution), schematic ideal-V_cm arm: c6d73a3 -> f6eeac7, deck 881bdef3 and ngspice 46 unchanged" 20260923-072117-664c8dc 20261105-065009-758b973
 
@@ -216,7 +216,7 @@ Largest \|new - old\| over all 83 columns: 0.00135 (`decerr_t257_lsb` at `cap_ss
 
 Largest \|new - old\| over all 83 columns: 0.000804 (`vref_droop_mv` at `cap_ff_-40c_3.30v`, 0.351 -> 0.350196); over the 27 linearity columns: 0.000241 (`dnl_t1022_t1023_lsb`); 1580 of 5229 cells differ at all.
 
-### Lead: layout + engine + PDK, extracted ideal-V_cm arm: 20260923 extraction / c6d73a3 / ngspice 46 -> 2026-11 extraction / f6eeac7 / ngspice 47 (`20261007-044826-800bf53` -> `20261123-071742-3703e3a`, 27 paired corners)
+### Lead: layout + extractor + engine + PDK, extracted ideal-V_cm arm: 20260923 extraction / klt 0.5.0 / c6d73a3 / ngspice 46 -> 2026-11 extraction / klt 0.6.0 / f6eeac7 / ngspice 47 (`20261007-044826-800bf53` -> `20261123-071742-3703e3a`, 27 paired corners)
 
 | family | columns | moved | largest \|new - old\| among moved | column | corner | old | new |
 |---|---:|---:|---:|---|---|---:|---:|
@@ -230,7 +230,7 @@ Largest \|new - old\| over all 83 columns: 0.000804 (`vref_droop_mv` at `cap_ff_
 
 Largest \|new - old\| over all 83 columns: 2 (`code_t767` at `tt_125c_2.97v`, 768 -> 766); over the 27 linearity columns: 0.503 (`dnl_t767_t768_lsb`); 1754 of 2241 cells differ at all.
 
-### Lead: layout only, extracted ideal-V_cm arm: 2026-11 extraction -> 20261227-181227-015a77f8, f6eeac7 / ngspice 47 unchanged (`20261123-071742-3703e3a` -> `20261227-230925-d87a7b2`, 27 paired corners)
+### Lead: layout + extractor, extracted ideal-V_cm arm: 2026-11 extraction / klt 0.6.0 -> 20261227-181227-015a77f8 / klt 0.10.0, f6eeac7 / ngspice 47 unchanged (`20261123-071742-3703e3a` -> `20261227-230925-d87a7b2`, 27 paired corners)
 
 | family | columns | moved | largest \|new - old\| among moved | column | corner | old | new |
 |---|---:|---:|---:|---|---|---:|---:|
