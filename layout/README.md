@@ -11,9 +11,9 @@ drawn `design/adc-top/` block — 1024 common-centroid unit capacitors with
 dummy rings, the 216-transistor decode banks, the two input sampling
 switches, the comparator, guard rings and the reserved SAR-logic region —
 LVS-matched against `design/adc-top/adc_top.spice`. Under the pinned `klt`
-0.10.0 deck `adc_top` and the five leaf cells are DRC-clean; `comparator` and
-`adc_block` are not: each reports 28 `poly2.enclosing.sab.1` (SB.10) markers
-on the comparator's poly resistors, the open finding issue #838 owns (see
+0.10.0 deck every block and leaf cell is DRC-clean, `comparator` and
+`adc_block` included since issue #838's 220 nm SAB overhang on the comparator's
+poly resistors cleared the 28 `poly2.enclosing.sab.1` (SB.10) markers (see
 "The gf180mcu deck: coverage" below). See
 [`adc-top/README.md`](adc-top/README.md) for what that does and does not
 prove, and for the as-drawn area tally.
@@ -450,7 +450,10 @@ tracked (#885) — see
 `layout/drc/records/20261117-171000-3a3d3617.md`.
 
 **At the committed 0.10.0 pin (issue #652, 2026-12-18) the deck also carries
-the `SB` section, and that is the one family the block does not clear.**
+the `SB` section; `comparator` and `adc_block` did not clear it until issue
+#838 (2026-12-27) drew the 220 nm SAB overhang, and now report `clean`/`{}`
+(`drc/records/20261227-180951-015a77f8.md`). The paragraph below is that
+gap's history.**
 `comparator` and `adc_block` each report exactly 28 `poly2.enclosing.sab.1`
 markers (DRM SB.10, minimum Poly2 extension beyond related SAB, 220 nm):
 `draw_poly_resistor` draws each resistor's SAB marker coincident with its

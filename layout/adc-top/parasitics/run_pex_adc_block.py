@@ -40,13 +40,13 @@ difference is closable without a per-pin rewiring layer:
 Like the retired `run_pex_comparator.py`, this runner pins its OWN `klt` rather than
 moving `layout/toolchain.json`'s production pin (whose blast radius that
 module's docstring explains, and which #426 owns). The pin is the PyPI
-release `klayout-tools==0.9.0` (tag `v0.9.0`, commit `PEX_KLT_COMMIT`),
+release `klayout-tools==0.10.0` (tag `v0.10.0`, commit `PEX_KLT_COMMIT`),
 verified through `klt version --format json` -- `is_release` must be true,
-so a dev build that merely calls itself 0.9.0 is refused. Run it from a
+so a dev build that merely calls itself 0.10.0 is refused. Run it from a
 throwaway environment, never a host-wide install:
 
-    uv venv /tmp/klt-0.9.0 && uv pip install --python /tmp/klt-0.9.0/bin/python klayout-tools==0.9.0
-    python3 layout/adc-top/parasitics/run_pex_adc_block.py --klt /tmp/klt-0.9.0/bin/klt
+    uv venv /tmp/klt-0.10.0 && uv pip install --python /tmp/klt-0.10.0/bin/python klayout-tools==0.10.0
+    python3 layout/adc-top/parasitics/run_pex_adc_block.py --klt /tmp/klt-0.10.0/bin/klt
 
 ## What this script does
 
@@ -156,11 +156,12 @@ from klt_env import (  # noqa: E402
     sha256,
 )
 
-#: The released `klt` this run pins (PyPI `klayout-tools==0.9.0`, tag v0.9.0).
-#: Bumped from 0.7.0: the batch runner image is baked to 0.9.0 and a client
-#: whose version differs is refused (`runner_compatibility`).
-PEX_KLT_VERSION = "0.9.0"
-PEX_KLT_COMMIT = "5dbbad05ff42265c92a6f3d2f20d1bbcd2957d49"
+#: The released `klt` this run pins (PyPI `klayout-tools==0.10.0`, tag v0.10.0).
+#: Bumped from 0.9.0 (issue #867): the batch runner image is baked to 0.10.0
+#: and refused the 0.9.0 client (`batch_runner_version_mismatch`, exit 87);
+#: 0.10.0 is also `layout/toolchain.json`'s pin.
+PEX_KLT_VERSION = "0.10.0"
+PEX_KLT_COMMIT = "9152898a2cde84ba0ec2d95b1053ba3274053108"
 
 EXPERIMENT_DIR = os.path.join(REPO_ROOT, "sim", "adc-block-pex")
 TESTBENCH_DIR = os.path.join(EXPERIMENT_DIR, "testbench")
@@ -362,9 +363,9 @@ def remote_provenance(artifacts: str) -> dict:
     """Batch-fleet provenance scraped from the per-corner decks `klt pex`
     leaves under `--outdir` (the request sets `keep_artifacts`).
 
-    `klt pex`'s JSON report does not carry its `klt sim` sub-invocations'
-    `environment.remote` block, so the fleet job ids and the runner-side
-    model-library path are read from each kept `corner.cir`: the runner
+    The report's per-side `environment` (`worker_environment`) carries the job
+    id and engine version but not the model library the runner resolved, so
+    that is read from each kept `corner.cir`: the runner
     stages the netlist under `/var/tmp/eda-job-<job id>/` and writes the
     model library it resolved on its own PDK root into the `.lib` cards.
     Returns {side: {"job_ids": [...], "corners": N, "model_libs": [...]}}."""
@@ -385,6 +386,41 @@ def remote_provenance(artifacts: str) -> dict:
 # --------------------------------------------------------------------------
 # record
 # --------------------------------------------------------------------------
+
+
+def worker_environment(report: dict) -> dict:
+    """{side: environment} from the report's
+    `testbenches[0].sides.<side>.environment`: where each side ran, the
+    engine version found there, and (batch) `remote.job_id`."""
+    benches = report.get("testbenches") or [{}]
+    return {
+        side: body.get("environment") or {}
+        for side, body in sorted((benches[0].get("sides") or {}).items())
+    }
+
+
+def _engine_line(report: dict, backend: str | None) -> str:
+    """The record's engine provenance. The report's per-side `environment`
+    decides it whenever present, whatever backend was asked for or the deck
+    scan found; this host's ngspice is named only for an explicit local run
+    whose report says nothing."""
+    envs = worker_environment(report)
+    if not any(envs.values()):
+        if backend == "local":
+            return (f"engine `{ngspice_version()}` (`ngspice --version` on the host that "
+                    "ran the local backend). ")
+        return "engine: not reported (this report carries no per-side `environment`). "
+    parts, fleet = [], False
+    for side, env in envs.items():
+        job = (env.get("remote") or {}).get("job_id")
+        fleet = fleet or bool(job)
+        parts.append(
+            f"{side}: `engine_host={env.get('engine_host') or 'not reported'}`, "
+            f"`engine_version={env.get('engine_version') or 'not reported'}`"
+            + (f", job `{job}`" if job else ""))
+    return ("engine: ngspice" + (" on the batch-fleet runner image" if fleet else "")
+            + ", as reported in `testbenches[0].sides.<side>.environment` ("
+            + "; ".join(parts) + "). ")
 
 
 def ngspice_version() -> str:
@@ -463,13 +499,7 @@ def record_body(rec_id, ident, pdk, report, exit_code, cmd, wall_s, backend, sou
         f"- **Toolchain**: klt `{ident.get('version')}` (PyPI release, tag `{ident.get('git_tag')}`, "
         f"commit `{ident.get('git_commit')}`, `is_release: {str(ident.get('is_release')).lower()}`), "
         f"KLayout `{ident.get('klayout_version')}`; "
-        + (
-            "engine: ngspice on the batch-fleet runner image (the runner's `klt` must match this client's "
-            "version or the job is refused, `runner_compatibility`; `klt pex`'s report does not carry the "
-            "runner's ngspice version, so it is not recorded here). "
-            if remote else
-            f"engine `{ngspice_version()}` (`ngspice --version` on the host that ran the local backend). "
-        )
+        + _engine_line(report, backend)
         + "A separate, investigative pin -- `layout/toolchain.json` is unchanged."
     )
     a(f"- **PDK**: `{pdk['variant']}` ({pdk['version']}), resolved via `klt pdk find`.")
@@ -477,9 +507,9 @@ def record_body(rec_id, ident, pdk, report, exit_code, cmd, wall_s, backend, sou
       + (f" Capacity wait {capacity_wait_s} s (staged request's"
          " `batch.capacity_wait_s`, the shared-fleet `batch_no_capacity`"
          " backoff)." if capacity_wait_s > 0 else ""))
-    if remote:
-        a("- **Batch-fleet jobs** (scraped from the kept per-corner decks; `klt pex` does not surface "
-          "its `klt sim` sub-runs' `environment.remote`):")
+    if remote and any(e["job_ids"] for e in remote.values()):
+        a("- **Batch-fleet decks** (job ids and runner model library as written in the kept "
+          "per-corner decks):")
         for side, e in remote.items():
             a(f"  - {side}: {e['corners']} corner decks, job id(s) {', '.join(f'`{j}`' for j in e['job_ids'])}; "
               f"runner model library {', '.join(f'`{m}`' for m in e['model_libs'])}")
@@ -582,11 +612,8 @@ def record_body(rec_id, ident, pdk, report, exit_code, cmd, wall_s, backend, sou
         "`extracted_only` is empty."
     )
     a(
-        "- Coverage caveat carried from extraction, not introduced here: `klt extract` reports "
-        "681 unmarked poly shapes treated as interconnect, the same count as the committed "
-        "extraction `layout/adc-top/parasitics/records/20260923-094816-904af96.md`. They are all "
-        "0.4 um wide gate-poly routing, and their resistance is in the lumped RC. The LVS of the "
-        "same GDS that T1 item 4 cites matches device for device, so none of them hides a device."
+        "- Extraction coverage: the `klt pex` report carries no count of unmarked poly shapes "
+        "treated as interconnect, so this record states none."
     )
     a("")
     a(
@@ -706,7 +733,7 @@ def run(args) -> int:
         backend = "local" if nominal else args.backend
         report, exit_code, cmd, stderr, wall_s, extracted = run_pex(
             klt, pdk, work_dir, backend, nominal, capacity_wait_s=args.capacity_wait)
-        remote = remote_provenance(os.path.join(work_dir, "klt-artifacts")) if backend == "batch" else None
+        remote = remote_provenance(os.path.join(work_dir, "klt-artifacts")) if backend != "local" else None
         if args.probe:
             print(f"probe: klt pex exit {exit_code}, status {report.get('status')}, {wall_s} s")
             for r in report.get("delta") or []:

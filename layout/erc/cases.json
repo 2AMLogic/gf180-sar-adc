@@ -90,7 +90,7 @@
     ],
     "layout": "layout/adc-top/adc_block.gds",
     "layout_top": "ADC_BLOCK",
-    "layout_sha256": "ce0a4a8d9cc71a601097ca1d9adc9c1bd5f187c94176156ad71c2193e8fe3388",
+    "layout_sha256": "4dbbb57452f5e0acb1045527e75fd5d4da63457366596ce748d71f725a46ba2d",
     "cases": [
         {
             "name": "adc_block.supply",
@@ -124,10 +124,10 @@
                     {
                         "id": "erc.missing_tie:[\"substrate_tie\"]",
                         "tap_layer": "22/0",
-                        "drawn_tap_area_um2": 12078.438,
+                        "drawn_tap_area_um2": 12081.728,
                         "uncovered_tap_area_um2": 0.0,
                         "uncovered_tap_fraction": 0.0,
-                        "extent_uncovered_fraction": 0.737258
+                        "extent_uncovered_fraction": 0.737345
                     }
                 ],
                 "erc_coverage_inapplicable_ids": []
