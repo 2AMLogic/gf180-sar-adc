@@ -576,10 +576,18 @@ def draw_cdac_array(
     x_lo = min(p.left for p in plates)
     x_hi = max(p.right for p in plates)
     for r in range(ARRAY_ROWS):
-        y = r * UNIT_PITCH_Y + geo.MIM_M4_LANDING + geo.MIM_M4_ENCLOSURE + UNIT_CAP_NM // 2
-        cell.shapes(metal5).insert(
-            kdb.Box(x_lo, y - strap // 2, x_hi, y + strap // 2)
-        )
+        # On the plate centre, where `draw_mim_cap` puts the top-plate Via4:
+        # the plate starts one landing tab above the unit's own origin.
+        y = r * UNIT_PITCH_Y + geo.MIM_M4_LANDING + UNIT_CAP_NM // 2
+        row_strap = kdb.Box(x_lo, y - strap // 2, x_hi, y + strap // 2)
+        # Same-layer overlap alone merges, so neither DRC nor LVS notices a
+        # strap that only clips a unit's Via4 pad (PR #1458 review).
+        for (c, row), cap in caps.items():
+            assert row != r or (
+                row_strap.bottom <= cap.top_pad.bottom
+                and cap.top_pad.top <= row_strap.top
+            ), f"row {r} strap {row_strap} does not enclose unit {c}'s pad {cap.top_pad}"
+        cell.shapes(metal5).insert(row_strap)
     x_centre = top_plate_exit_x()
     cell.shapes(metal5).insert(
         kdb.Box(
