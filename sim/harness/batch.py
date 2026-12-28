@@ -2470,6 +2470,7 @@ def build_deck_request(
     save_measured: bool = False,
     batch: dict | None = None,
     pool: dict | None = None,
+    save_vectors: list[str] | None = None,
 ) -> DeckRequest:
     """One deck per PVT point: the local runner's own deck, run verbatim.
 
@@ -2484,6 +2485,11 @@ def build_deck_request(
     ``pool`` (:func:`pool_options`) bounds the list's worker pool the same
     way it does a corner request's -- klt applies both options to a deck
     list -- and ``None`` adds nothing.
+
+    ``save_vectors`` is the save list ``runner.compose_deck`` emits under
+    ``save_measured``, derived once for the grid
+    (:func:`runner.measured_vectors`) instead of once per deck; ``None``
+    lets each deck derive it (issue #1451).
     """
     staged: dict[str, Path] = {DECK_NETLIST_NAME: tb.netlist}
     staged.update(model_closure(pdk))
@@ -2497,7 +2503,7 @@ def build_deck_request(
     decks = {
         point.corner_id: runner.compose_deck(
             tb, pdk, point, num_threads=num_threads,
-            save_measured_only=save_measured, refs=refs,
+            save_measured_only=save_measured, refs=refs, save_vectors=save_vectors,
         )
         for point in points
     }
