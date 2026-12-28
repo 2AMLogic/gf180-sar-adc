@@ -77,7 +77,7 @@
   ],
   "layout": "layout/adc-top/adc_block.gds",
   "layout_top": "ADC_BLOCK",
-  "layout_sha256": "e028225309eb7b407afa40f3f8357879590fa3e477316a2d425ff1badc957958",
+  "layout_sha256": "42ee7a736ae737ed0d8e9a9cc9a6913fab90341910d380b5ec427b67d1cb7c8f",
   "layers": {
     "nwell": "21/0",
     "comp": "22/0",

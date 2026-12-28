@@ -7244,2065 +7244,2065 @@ Rsel_in_t53 sel_in__t53 sel_in 53.5978031252
 * device instance sel_in r0 *1 0,0 
 Csel_in sel_in vsubs 1.25781037e-13
 * device instance topn_t0 r0 *1 0,0 
-Rtopn_t0 topn__t0 topn 1.81457905525
+Rtopn_t0 topn__t0 topn 1.74349737722
 * device instance topn_t1 r0 *1 0,0 
-Rtopn_t1 topn__t1 topn 0.821896712251
+Rtopn_t1 topn__t1 topn 0.789700927059
 * device instance topn_t2 r0 *1 0,0 
-Rtopn_t2 topn__t2 topn 1.17299381234
+Rtopn_t2 topn__t2 topn 1.12704466052
 * device instance topn_t3 r0 *1 0,0 
-Rtopn_t3 topn__t3 topn 1.09789236957
+Rtopn_t3 topn__t3 topn 1.05488513233
 * device instance topn_t4 r0 *1 0,0 
-Rtopn_t4 topn__t4 topn 0.947728897541
+Rtopn_t4 topn__t4 topn 0.910603945524
 * device instance topn_t5 r0 *1 0,0 
-Rtopn_t5 topn__t5 topn 0.872673650303
+Rtopn_t5 topn__t5 topn 0.838488803266
 * device instance topn_t6 r0 *1 0,0 
-Rtopn_t6 topn__t6 topn 0.797642709324
+Rtopn_t6 topn__t6 topn 0.766397015131
 * device instance topn_t7 r0 *1 0,0 
-Rtopn_t7 topn__t7 topn 0.834152712547
+Rtopn_t7 topn__t7 topn 0.801476828643
 * device instance topn_t8 r0 *1 0,0 
-Rtopn_t8 topn__t8 topn 1.02280310013
+Rtopn_t8 topn__t8 topn 0.982737300606
 * device instance topn_t9 r0 *1 0,0 
-Rtopn_t9 topn__t9 topn 1.18119376667
+Rtopn_t9 topn__t9 topn 1.13492340178
 * device instance topn_t10 r0 *1 0,0 
-Rtopn_t10 topn__t10 topn 1.10664894425
+Rtopn_t10 topn__t10 topn 1.06329868969
 * device instance topn_t11 r0 *1 0,0 
-Rtopn_t11 topn__t11 topn 1.0321968864
+Rtopn_t11 topn__t11 topn 0.991763108362
 * device instance topn_t12 r0 *1 0,0 
-Rtopn_t12 topn__t12 topn 0.957859224457
+Rtopn_t12 topn__t12 topn 0.920337441762
 * device instance topn_t13 r0 *1 0,0 
-Rtopn_t13 topn__t13 topn 0.883664829319
+Rtopn_t13 topn__t13 topn 0.849049429838
 * device instance topn_t14 r0 *1 0,0 
-Rtopn_t14 topn__t14 topn 0.809653087674
+Rtopn_t14 topn__t14 topn 0.777936916406
 * device instance topn_t15 r0 *1 0,0 
-Rtopn_t15 topn__t15 topn 1.27678179321
+Rtopn_t15 topn__t15 topn 1.22676700213
 * device instance topn_t16 r0 *1 0,0 
-Rtopn_t16 topn__t16 topn 1.21281914313
+Rtopn_t16 topn__t16 topn 1.16530993178
 * device instance topn_t17 r0 *1 0,0 
-Rtopn_t17 topn__t17 topn 1.15021483017
+Rtopn_t17 topn__t17 topn 1.10515798903
 * device instance topn_t18 r0 *1 0,0 
-Rtopn_t18 topn__t18 topn 1.08920309962
+Rtopn_t18 topn__t18 topn 1.04653624319
 * device instance topn_t19 r0 *1 0,0 
-Rtopn_t19 topn__t19 topn 1.03006698036
+Rtopn_t19 topn__t19 topn 0.989716636168
 * device instance topn_t20 r0 *1 0,0 
-Rtopn_t20 topn__t20 topn 1.34190855727
+Rtopn_t20 topn__t20 topn 1.28934258516
 * device instance topn_t21 r0 *1 0,0 
-Rtopn_t21 topn__t21 topn 1.39393671618
+Rtopn_t21 topn__t21 topn 1.33933266872
 * device instance topn_t22 r0 *1 0,0 
-Rtopn_t22 topn__t22 topn 1.27014615953
+Rtopn_t22 topn__t22 topn 1.2203913031
 * device instance topn_t23 r0 *1 0,0 
-Rtopn_t23 topn__t23 topn 1.2105102842
+Rtopn_t23 topn__t23 topn 1.16309151673
 * device instance topn_t24 r0 *1 0,0 
-Rtopn_t24 topn__t24 topn 1.1526944022
+Rtopn_t24 topn__t24 topn 1.10754042991
 * device instance topn_t25 r0 *1 0,0 
-Rtopn_t25 topn__t25 topn 1.09698631562
+Rtopn_t25 topn__t25 topn 1.05401457082
 * device instance topn_t26 r0 *1 0,0 
-Rtopn_t26 topn__t26 topn 1.3313574802
+Rtopn_t26 topn__t26 topn 1.27920482062
 * device instance topn_t27 r0 *1 0,0 
-Rtopn_t27 topn__t27 topn 1.18605682094
+Rtopn_t27 topn__t27 topn 1.13959595784
 * device instance topn_t28 r0 *1 0,0 
-Rtopn_t28 topn__t28 topn 1.11691060922
+Rtopn_t28 topn__t28 topn 1.07315837914
 * device instance topn_t29 r0 *1 0,0 
-Rtopn_t29 topn__t29 topn 1.0485958185
+Rtopn_t29 topn__t29 topn 1.00751965258
 * device instance topn_t30 r0 *1 0,0 
-Rtopn_t30 topn__t30 topn 0.981286108775
+Rtopn_t30 topn__t30 topn 0.942846635421
 * device instance topn_t31 r0 *1 0,0 
-Rtopn_t31 topn__t31 topn 0.915203266537
+Rtopn_t31 topn__t31 topn 0.879352426234
 * device instance topn_t32 r0 *1 0,0 
-Rtopn_t32 topn__t32 topn 1.25589713398
+Rtopn_t32 topn__t32 topn 1.20670044813
 * device instance topn_t33 r0 *1 0,0 
-Rtopn_t33 topn__t33 topn 1.295681773
+Rtopn_t33 topn__t33 topn 1.24492662163
 * device instance topn_t34 r0 *1 0,0 
-Rtopn_t34 topn__t34 topn 1.22810603299
+Rtopn_t34 topn__t34 topn 1.17999799527
 * device instance topn_t35 r0 *1 0,0 
-Rtopn_t35 topn__t35 topn 1.16146586465
+Rtopn_t35 topn__t35 topn 1.11596829187
 * device instance topn_t36 r0 *1 0,0 
-Rtopn_t36 topn__t36 topn 1.09593194877
+Rtopn_t36 topn__t36 topn 1.0530015062
 * device instance topn_t37 r0 *1 0,0 
-Rtopn_t37 topn__t37 topn 1.03171511234
+Rtopn_t37 topn__t37 topn 0.991300206624
 * device instance topn_t38 r0 *1 0,0 
-Rtopn_t38 topn__t38 topn 0.969077223364
+Rtopn_t38 topn__t38 topn 0.931116003112
 * device instance topn_t39 r0 *1 0,0 
-Rtopn_t39 topn__t39 topn 1.19811991883
+Rtopn_t39 topn__t39 topn 1.15118651349
 * device instance topn_t40 r0 *1 0,0 
-Rtopn_t40 topn__t40 topn 1.1246975199
+Rtopn_t40 topn__t40 topn 1.08064025672
 * device instance topn_t41 r0 *1 0,0 
-Rtopn_t41 topn__t41 topn 1.17275733312
+Rtopn_t41 topn__t41 topn 1.12681744479
 * device instance topn_t42 r0 *1 0,0 
-Rtopn_t42 topn__t42 topn 1.02253188716
+Rtopn_t42 topn__t42 topn 0.98247671173
 * device instance topn_t43 r0 *1 0,0 
-Rtopn_t43 topn__t43 topn 0.947436194073
+Rtopn_t43 topn__t43 topn 0.910322707995
 * device instance topn_t44 r0 *1 0,0 
-Rtopn_t44 topn__t44 topn 0.872355763745
+Rtopn_t44 topn__t44 topn 0.838183369133
 * device instance topn_t45 r0 *1 0,0 
-Rtopn_t45 topn__t45 topn 0.797294908013
+Rtopn_t45 topn__t45 topn 0.766062838082
 * device instance topn_t46 r0 *1 0,0 
-Rtopn_t46 topn__t46 topn 1.05152414987
+Rtopn_t46 topn__t46 topn 1.01033327375
 * device instance topn_t47 r0 *1 0,0 
-Rtopn_t47 topn__t47 topn 0.978655669449
+Rtopn_t47 topn__t47 topn 0.940319237096
 * device instance topn_t48 r0 *1 0,0 
-Rtopn_t48 topn__t48 topn 0.90616563389
+Rtopn_t48 topn__t48 topn 0.87066882065
 * device instance topn_t49 r0 *1 0,0 
-Rtopn_t49 topn__t49 topn 1.09763971036
+Rtopn_t49 topn__t49 topn 1.05464237042
 * device instance topn_t50 r0 *1 0,0 
-Rtopn_t50 topn__t50 topn 1.1818979984
+Rtopn_t50 topn__t50 topn 1.13560004695
 * device instance topn_t51 r0 *1 0,0 
-Rtopn_t51 topn__t51 topn 1.10740058244
+Rtopn_t51 topn__t51 topn 1.06402088431
 * device instance topn_t52 r0 *1 0,0 
-Rtopn_t52 topn__t52 topn 1.03300269916
+Rtopn_t52 topn__t52 topn 0.992537355389
 * device instance topn_t53 r0 *1 0,0 
-Rtopn_t53 topn__t53 topn 0.958727520238
+Rtopn_t53 topn__t53 topn 0.921171724188
 * device instance topn_t54 r0 *1 0,0 
-Rtopn_t54 topn__t54 topn 0.884605954512
+Rtopn_t54 topn__t54 topn 0.849953688763
 * device instance topn_t55 r0 *1 0,0 
-Rtopn_t55 topn__t55 topn 0.810680138257
+Rtopn_t55 topn__t55 topn 0.778923734804
 * device instance topn_t56 r0 *1 0,0 
-Rtopn_t56 topn__t56 topn 1.22318340358
+Rtopn_t56 topn__t56 topn 1.17526819778
 * device instance topn_t57 r0 *1 0,0 
-Rtopn_t57 topn__t57 topn 1.07999506325
+Rtopn_t57 topn__t57 topn 1.03768890903
 * device instance topn_t58 r0 *1 0,0 
-Rtopn_t58 topn__t58 topn 1.00918443222
+Rtopn_t58 topn__t58 topn 0.969652110566
 * device instance topn_t59 r0 *1 0,0 
-Rtopn_t59 topn__t59 topn 0.939054021313
+Rtopn_t59 topn__t59 topn 0.902268886267
 * device instance topn_t60 r0 *1 0,0 
-Rtopn_t60 topn__t60 topn 0.869768386842
+Rtopn_t60 topn__t60 topn 0.835697346366
 * device instance topn_t61 r0 *1 0,0 
-Rtopn_t61 topn__t61 topn 1.15136041715
+Rtopn_t61 topn__t61 topn 1.10625870045
 * device instance topn_t62 r0 *1 0,0 
-Rtopn_t62 topn__t62 topn 0.680180463251
+Rtopn_t62 topn__t62 topn 0.65353606407
 * device instance topn_t63 r0 *1 0,0 
-Rtopn_t63 topn__t63 topn 0.750617849871
+Rtopn_t63 topn__t63 topn 0.721214239057
 * device instance topn_t64 r0 *1 0,0 
-Rtopn_t64 topn__t64 topn 1.1992768433
+Rtopn_t64 topn__t64 topn 1.15229811829
 * device instance topn_t65 r0 *1 0,0 
-Rtopn_t65 topn__t65 topn 1.12592989047
+Rtopn_t65 topn__t65 topn 1.0818243522
 * device instance topn_t66 r0 *1 0,0 
-Rtopn_t66 topn__t66 topn 1.05284217465
+Rtopn_t66 topn__t66 topn 1.01159966815
 * device instance topn_t67 r0 *1 0,0 
-Rtopn_t67 topn__t67 topn 0.980071694479
+Rtopn_t67 topn__t67 topn 0.941679792822
 * device instance topn_t68 r0 *1 0,0 
-Rtopn_t68 topn__t68 topn 0.907694752115
+Rtopn_t68 topn__t68 topn 0.872138039424
 * device instance topn_t69 r0 *1 0,0 
-Rtopn_t69 topn__t69 topn 0.83581358856
+Rtopn_t69 topn__t69 topn 0.803072643917
 * device instance topn_t70 r0 *1 0,0 
-Rtopn_t70 topn__t70 topn 1.25788318364
+Rtopn_t70 topn__t70 topn 1.20860869918
 * device instance topn_t71 r0 *1 0,0 
-Rtopn_t71 topn__t71 topn 1.18815961683
+Rtopn_t71 topn__t71 topn 1.14161638186
 * device instance topn_t72 r0 *1 0,0 
-Rtopn_t72 topn__t72 topn 1.11914333378
+Rtopn_t72 topn__t72 topn 1.0753036422
 * device instance topn_t73 r0 *1 0,0 
-Rtopn_t73 topn__t73 topn 1.05097368337
+Rtopn_t73 topn__t73 topn 1.00980437042
 * device instance topn_t74 r0 *1 0,0 
-Rtopn_t74 topn__t74 topn 0.871997761758
+Rtopn_t74 topn__t74 topn 0.837839390996
 * device instance topn_t75 r0 *1 0,0 
-Rtopn_t75 topn__t75 topn 1.22476964714
+Rtopn_t75 topn__t75 topn 1.17679230415
 * device instance topn_t76 r0 *1 0,0 
-Rtopn_t76 topn__t76 topn 1.15304547175
+Rtopn_t76 topn__t76 topn 1.10787774718
 * device instance topn_t77 r0 *1 0,0 
-Rtopn_t77 topn__t77 topn 1.08179128598
+Rtopn_t77 topn__t77 topn 1.03941476914
 * device instance topn_t78 r0 *1 0,0 
-Rtopn_t78 topn__t78 topn 1.01110645731
+Rtopn_t78 topn__t78 topn 0.971498845035
 * device instance topn_t79 r0 *1 0,0 
-Rtopn_t79 topn__t79 topn 0.941119282931
+Rtopn_t79 topn__t79 topn 0.904253246334
 * device instance topn_t80 r0 *1 0,0 
-Rtopn_t80 topn__t80 topn 0.576971834903
+Rtopn_t80 topn__t80 topn 0.554370380266
 * device instance topn_t81 r0 *1 0,0 
-Rtopn_t81 topn__t81 topn 0.649902175039
+Rtopn_t81 topn__t81 topn 0.624443853437
 * device instance topn_t82 r0 *1 0,0 
-Rtopn_t82 topn__t82 topn 0.251763172066
+Rtopn_t82 topn__t82 topn 0.24190096811
 * device instance topn_t83 r0 *1 0,0 
-Rtopn_t83 topn__t83 topn 0.723294221653
+Rtopn_t83 topn__t83 topn 0.69496094687
 * device instance topn_t84 r0 *1 0,0 
-Rtopn_t84 topn__t84 topn 0.797020438973
+Rtopn_t84 topn__t84 topn 0.765799120692
 * device instance topn_t85 r0 *1 0,0 
-Rtopn_t85 topn__t85 topn 0.622628825153
+Rtopn_t85 topn__t85 topn 0.598238870052
 * device instance topn_t86 r0 *1 0,0 
-Rtopn_t86 topn__t86 topn 0.647259159285
+Rtopn_t86 topn__t86 topn 0.621904371335
 * device instance topn_t87 r0 *1 0,0 
-Rtopn_t87 topn__t87 topn 0.572306802691
+Rtopn_t87 topn__t87 topn 0.549888089233
 * device instance topn_t88 r0 *1 0,0 
-Rtopn_t88 topn__t88 topn 0.422649329806
+Rtopn_t88 topn__t88 topn 0.406093080302
 * device instance topn_t89 r0 *1 0,0 
-Rtopn_t89 topn__t89 topn 0.34805054006
+Rtopn_t89 topn__t89 topn 0.334416514937
 * device instance topn_t90 r0 *1 0,0 
-Rtopn_t90 topn__t90 topn 0.273772270317
+Rtopn_t90 topn__t90 topn 0.263047913989
 * device instance topn_t91 r0 *1 0,0 
-Rtopn_t91 topn__t91 topn 0.200171647994
+Rtopn_t91 topn__t91 topn 0.192330415288
 * device instance topn_t92 r0 *1 0,0 
-Rtopn_t92 topn__t92 topn 0.128419143565
+Rtopn_t92 topn__t92 topn 0.123388639003
 * device instance topn_t93 r0 *1 0,0 
-Rtopn_t93 topn__t93 topn 0.0649585969288
+Rtopn_t93 topn__t93 topn 0.062414003427
 * device instance topn_t94 r0 *1 0,0 
-Rtopn_t94 topn__t94 topn 0.0570361052623
+Rtopn_t94 topn__t94 topn 0.0548018559146
 * device instance topn_t95 r0 *1 0,0 
-Rtopn_t95 topn__t95 topn 0.116584606186
+Rtopn_t95 topn__t95 topn 0.112017690561
 * device instance topn_t96 r0 *1 0,0 
-Rtopn_t96 topn__t96 topn 0.497424455211
+Rtopn_t96 topn__t96 topn 0.477939073811
 * device instance topn_t97 r0 *1 0,0 
-Rtopn_t97 topn__t97 topn 0.692153159917
+Rtopn_t97 topn__t97 topn 0.665039759748
 * device instance topn_t98 r0 *1 0,0 
-Rtopn_t98 topn__t98 topn 0.662422351159
+Rtopn_t98 topn__t98 topn 0.636473582407
 * device instance topn_t99 r0 *1 0,0 
-Rtopn_t99 topn__t99 topn 0.589401415372
+Rtopn_t99 topn__t99 topn 0.566313062446
 * device instance topn_t100 r0 *1 0,0 
-Rtopn_t100 topn__t100 topn 0.517001006458
+Rtopn_t100 topn__t100 topn 0.496748761742
 * device instance topn_t101 r0 *1 0,0 
-Rtopn_t101 topn__t101 topn 0.445523745744
+Rtopn_t101 topn__t101 topn 0.428071447174
 * device instance topn_t102 r0 *1 0,0 
-Rtopn_t102 topn__t102 topn 0.375497177716
+Rtopn_t102 topn__t102 topn 0.360787997969
 * device instance topn_t103 r0 *1 0,0 
-Rtopn_t103 topn__t103 topn 0.307912662993
+Rtopn_t103 topn__t103 topn 0.295850940628
 * device instance topn_t104 r0 *1 0,0 
-Rtopn_t104 topn__t104 topn 0.244801226911
+Rtopn_t104 topn__t104 topn 0.235211740059
 * device instance topn_t105 r0 *1 0,0 
-Rtopn_t105 topn__t105 topn 0.504703392628
+Rtopn_t105 topn__t105 topn 0.484932876731
 * device instance topn_t106 r0 *1 0,0 
-Rtopn_t106 topn__t106 topn 0.155172714586
+Rtopn_t106 topn__t106 topn 0.149094204583
 * device instance topn_t107 r0 *1 0,0 
-Rtopn_t107 topn__t107 topn 0.152026541566
+Rtopn_t107 topn__t107 topn 0.146071275164
 * device instance topn_t108 r0 *1 0,0 
-Rtopn_t108 topn__t108 topn 0.182895933351
+Rtopn_t108 topn__t108 topn 0.17573143434
 * device instance topn_t109 r0 *1 0,0 
-Rtopn_t109 topn__t109 topn 0.234723519572
+Rtopn_t109 topn__t109 topn 0.225528802154
 * device instance topn_t110 r0 *1 0,0 
-Rtopn_t110 topn__t110 topn 0.296723261561
+Rtopn_t110 topn__t110 topn 0.285099856517
 * device instance topn_t111 r0 *1 0,0 
-Rtopn_t111 topn__t111 topn 0.363730136736
+Rtopn_t111 topn__t111 topn 0.34948190192
 * device instance topn_t112 r0 *1 0,0 
-Rtopn_t112 topn__t112 topn 0.367536166247
+Rtopn_t112 topn__t112 topn 0.353138839573
 * device instance topn_t113 r0 *1 0,0 
-Rtopn_t113 topn__t113 topn 0.433428063116
+Rtopn_t113 topn__t113 topn 0.416449583206
 * device instance topn_t114 r0 *1 0,0 
-Rtopn_t114 topn__t114 topn 0.190657883317
+Rtopn_t114 topn__t114 topn 0.183189328978
 * device instance topn_t115 r0 *1 0,0 
-Rtopn_t115 topn__t115 topn 0.934894385986
+Rtopn_t115 topn__t115 topn 0.898272194438
 * device instance topn_t116 r0 *1 0,0 
-Rtopn_t116 topn__t116 topn 1.00996565651
+Rtopn_t116 topn__t116 topn 0.970402732311
 * device instance topn_t117 r0 *1 0,0 
-Rtopn_t117 topn__t117 topn 1.08505257791
+Rtopn_t117 topn__t117 topn 1.04254830797
 * device instance topn_t118 r0 *1 0,0 
-Rtopn_t118 topn__t118 topn 1.16015211133
+Rtopn_t118 topn__t118 topn 1.11470600161
 * device instance topn_t119 r0 *1 0,0 
-Rtopn_t119 topn__t119 topn 1.01947773785
+Rtopn_t119 topn__t119 topn 0.979542201225
 * device instance topn_t120 r0 *1 0,0 
-Rtopn_t120 topn__t120 topn 0.87195077183
+Rtopn_t120 topn__t120 topn 0.837794241783
 * device instance topn_t121 r0 *1 0,0 
-Rtopn_t121 topn__t121 topn 0.94604223361
+Rtopn_t121 topn__t121 topn 0.90898335251
 * device instance topn_t122 r0 *1 0,0 
-Rtopn_t122 topn__t122 topn 1.02029359606
+Rtopn_t122 topn__t122 topn 0.980326100191
 * device instance topn_t123 r0 *1 0,0 
-Rtopn_t123 topn__t123 topn 0.187713021933
+Rtopn_t123 topn__t123 topn 0.180359825306
 * device instance topn_t124 r0 *1 0,0 
-Rtopn_t124 topn__t124 topn 1.16915410287
+Rtopn_t124 topn__t124 topn 1.12335536224
 * device instance topn_t125 r0 *1 0,0 
-Rtopn_t125 topn__t125 topn 1.09391193771
+Rtopn_t125 topn__t125 topn 1.05106062411
 * device instance topn_t126 r0 *1 0,0 
-Rtopn_t126 topn__t126 topn 1.1684421903
+Rtopn_t126 topn__t126 topn 1.12267133709
 * device instance topn_t127 r0 *1 0,0 
-Rtopn_t127 topn__t127 topn 0.966232047212
+Rtopn_t127 topn__t127 topn 0.928382279748
 * device instance topn_t128 r0 *1 0,0 
-Rtopn_t128 topn__t128 topn 0.859520233779
+Rtopn_t128 topn__t128 topn 0.825850639531
 * device instance topn_t129 r0 *1 0,0 
-Rtopn_t129 topn__t129 topn 0.93459766293
+Rtopn_t129 topn__t129 topn 0.897987094779
 * device instance topn_t130 r0 *1 0,0 
-Rtopn_t130 topn__t130 topn 1.00969099528
+Rtopn_t130 topn__t130 topn 0.970138830253
 * device instance topn_t131 r0 *1 0,0 
-Rtopn_t131 topn__t131 topn 1.09467232159
+Rtopn_t131 topn__t131 topn 1.05179122182
 * device instance topn_t132 r0 *1 0,0 
-Rtopn_t132 topn__t132 topn 0.261123997201
+Rtopn_t132 topn__t132 topn 0.25089510591
 * device instance topn_t133 r0 *1 0,0 
-Rtopn_t133 topn__t133 topn 0.335321726604
+Rtopn_t133 topn__t133 topn 0.322186321487
 * device instance topn_t134 r0 *1 0,0 
-Rtopn_t134 topn__t134 topn 0.409879169828
+Rtopn_t134 topn__t134 topn 0.39382315998
 * device instance topn_t135 r0 *1 0,0 
-Rtopn_t135 topn__t135 topn 0.484630335919
+Rtopn_t135 topn__t135 topn 0.465646132721
 * device instance topn_t136 r0 *1 0,0 
-Rtopn_t136 topn__t136 topn 0.559497583761
+Rtopn_t136 topn__t136 topn 0.537580639997
 * device instance topn_t137 r0 *1 0,0 
-Rtopn_t137 topn__t137 topn 0.634439819907
+Rtopn_t137 topn__t137 topn 0.609587198093
 * device instance topn_t138 r0 *1 0,0 
-Rtopn_t138 topn__t138 topn 0.316544256251
+Rtopn_t138 topn__t138 topn 0.304144412419
 * device instance topn_t139 r0 *1 0,0 
-Rtopn_t139 topn__t139 topn 0.709433280189
+Rtopn_t139 topn__t139 topn 0.681642973747
 * device instance topn_t140 r0 *1 0,0 
-Rtopn_t140 topn__t140 topn 0.859842865685
+Rtopn_t140 topn__t140 topn 0.826160633125
 * device instance topn_t141 r0 *1 0,0 
-Rtopn_t141 topn__t141 topn 0.554583326604
+Rtopn_t141 topn__t141 topn 0.532858886795
 * device instance topn_t142 r0 *1 0,0 
-Rtopn_t142 topn__t142 topn 1.0847969282
+Rtopn_t142 topn__t142 topn 1.04230267271
 * device instance topn_t143 r0 *1 0,0 
-Rtopn_t143 topn__t143 topn 1.159913014
+Rtopn_t143 topn__t143 topn 1.11447627032
 * device instance topn_t144 r0 *1 0,0 
-Rtopn_t144 topn__t144 topn 1.03904161776
+Rtopn_t144 topn__t144 topn 0.998339714188
 * device instance topn_t145 r0 *1 0,0 
-Rtopn_t145 topn__t145 topn 1.11216723245
+Rtopn_t145 topn__t145 topn 1.06860081251
 * device instance topn_t146 r0 *1 0,0 
-Rtopn_t146 topn__t146 topn 1.18555041122
+Rtopn_t146 topn__t146 topn 1.13910938547
 * device instance topn_t147 r0 *1 0,0 
-Rtopn_t147 topn__t147 topn 0.893815758297
+Rtopn_t147 topn__t147 topn 0.858802721103
 * device instance topn_t148 r0 *1 0,0 
-Rtopn_t148 topn__t148 topn 0.870995972615
+Rtopn_t148 topn__t148 topn 0.836876844482
 * device instance topn_t149 r0 *1 0,0 
-Rtopn_t149 topn__t149 topn 0.945162284262
+Rtopn_t149 topn__t149 topn 0.908137873016
 * device instance topn_t150 r0 *1 0,0 
-Rtopn_t150 topn__t150 topn 0.784463273903
+Rtopn_t150 topn__t150 topn 0.753733851725
 * device instance topn_t151 r0 *1 0,0 
-Rtopn_t151 topn__t151 topn 0.983826671638
+Rtopn_t151 topn__t151 topn 0.945287677973
 * device instance topn_t152 r0 *1 0,0 
-Rtopn_t152 topn__t152 topn 1.34459285816
+Rtopn_t152 topn__t152 topn 1.29192173515
 * device instance topn_t153 r0 *1 0,0 
-Rtopn_t153 topn__t153 topn 1.27960272178
+Rtopn_t153 topn__t153 topn 1.22947742775
 * device instance topn_t154 r0 *1 0,0 
-Rtopn_t154 topn__t154 topn 1.21578848986
+Rtopn_t154 topn__t154 topn 1.16816296164
 * device instance topn_t155 r0 *1 0,0 
-Rtopn_t155 topn__t155 topn 1.15334536617
+Rtopn_t155 topn__t155 topn 1.10816589397
 * device instance topn_t156 r0 *1 0,0 
-Rtopn_t156 topn__t156 topn 0.917926746332
+Rtopn_t156 topn__t156 topn 0.881969220396
 * device instance topn_t157 r0 *1 0,0 
-Rtopn_t157 topn__t157 topn 0.972220448347
+Rtopn_t157 topn__t157 topn 0.934136099976
 * device instance topn_t158 r0 *1 0,0 
-Rtopn_t158 topn__t158 topn 1.29803435711
+Rtopn_t158 topn__t158 topn 1.24718704903
 * device instance topn_t159 r0 *1 0,0 
-Rtopn_t159 topn__t159 topn 1.23058781223
+Rtopn_t159 topn__t159 topn 1.18238255691
 * device instance topn_t160 r0 *1 0,0 
-Rtopn_t160 topn__t160 topn 1.16408972596
+Rtopn_t160 topn__t160 topn 1.11848936985
 * device instance topn_t161 r0 *1 0,0 
-Rtopn_t161 topn__t161 topn 1.09871232435
+Rtopn_t161 topn__t161 topn 1.05567296739
 * device instance topn_t162 r0 *1 0,0 
-Rtopn_t162 topn__t162 topn 1.03466806676
+Rtopn_t162 topn__t162 topn 0.994137486306
 * device instance topn_t163 r0 *1 0,0 
-Rtopn_t163 topn__t163 topn 1.10077236411
+Rtopn_t163 topn__t163 topn 1.05765231015
 * device instance topn_t164 r0 *1 0,0 
-Rtopn_t164 topn__t164 topn 1.09250847611
+Rtopn_t164 topn__t164 topn 1.04971213966
 * device instance topn_t165 r0 *1 0,0 
-Rtopn_t165 topn__t165 topn 1.03356149414
+Rtopn_t165 topn__t165 topn 0.993074260948
 * device instance topn_t166 r0 *1 0,0 
-Rtopn_t166 topn__t166 topn 1.15629806096
+Rtopn_t166 topn__t166 topn 1.11100292419
 * device instance topn_t167 r0 *1 0,0 
-Rtopn_t167 topn__t167 topn 1.39691817571
+Rtopn_t167 topn__t167 topn 1.34219733689
 * device instance topn_t168 r0 *1 0,0 
-Rtopn_t168 topn__t168 topn 1.33447876004
+Rtopn_t168 topn__t168 topn 1.28220383199
 * device instance topn_t169 r0 *1 0,0 
-Rtopn_t169 topn__t169 topn 1.27341748358
+Rtopn_t169 topn__t169 topn 1.22353448107
 * device instance topn_t170 r0 *1 0,0 
-Rtopn_t170 topn__t170 topn 1.21394232527
+Rtopn_t170 topn__t170 topn 1.16638911602
 * device instance topn_t171 r0 *1 0,0 
-Rtopn_t171 topn__t171 topn 0.491891303889
+Rtopn_t171 topn__t171 topn 0.472622670103
 * device instance topn_t172 r0 *1 0,0 
-Rtopn_t172 topn__t172 topn 0.547220551871
+Rtopn_t172 topn__t172 topn 0.52578453068
 * device instance topn_t173 r0 *1 0,0 
-Rtopn_t173 topn__t173 topn 0.606835204192
+Rtopn_t173 topn__t173 topn 0.583063925405
 * device instance topn_t174 r0 *1 0,0 
-Rtopn_t174 topn__t174 topn 0.669591631378
+Rtopn_t174 topn__t174 topn 0.64336202368
 * device instance topn_t175 r0 *1 0,0 
-Rtopn_t175 topn__t175 topn 0.73468516773
+Rtopn_t175 topn__t175 topn 0.70590568061
 * device instance topn_t176 r0 *1 0,0 
-Rtopn_t176 topn__t176 topn 0.770298479521
+Rtopn_t176 topn__t176 topn 0.740123928375
 * device instance topn_t177 r0 *1 0,0 
-Rtopn_t177 topn__t177 topn 0.733348126081
+Rtopn_t177 topn__t177 topn 0.704621014284
 * device instance topn_t178 r0 *1 0,0 
-Rtopn_t178 topn__t178 topn 0.702527263249
+Rtopn_t178 topn__t178 topn 0.67500748306
 * device instance topn_t179 r0 *1 0,0 
-Rtopn_t179 topn__t179 topn 0.678671490706
+Rtopn_t179 topn__t179 topn 0.652086201818
 * device instance topn_t180 r0 *1 0,0 
-Rtopn_t180 topn__t180 topn 0.662533609784
+Rtopn_t180 topn__t180 topn 0.636580482748
 * device instance topn_t181 r0 *1 0,0 
-Rtopn_t181 topn__t181 topn 0.904046722708
+Rtopn_t181 topn__t181 topn 0.86863291261
 * device instance topn_t182 r0 *1 0,0 
-Rtopn_t182 topn__t182 topn 0.839769865961
+Rtopn_t182 topn__t182 topn 0.806873943867
 * device instance topn_t183 r0 *1 0,0 
-Rtopn_t183 topn__t183 topn 0.77745207815
+Rtopn_t183 topn__t183 topn 0.746997302346
 * device instance topn_t184 r0 *1 0,0 
-Rtopn_t184 topn__t184 topn 0.717603926251
+Rtopn_t184 topn__t184 topn 0.689493554816
 * device instance topn_t185 r0 *1 0,0 
-Rtopn_t185 topn__t185 topn 0.670120637092
+Rtopn_t185 topn__t185 topn 0.643870306895
 * device instance topn_t186 r0 *1 0,0 
-Rtopn_t186 topn__t186 topn 0.608209489071
+Rtopn_t186 topn__t186 topn 0.584384376049
 * device instance topn_t187 r0 *1 0,0 
-Rtopn_t187 topn__t187 topn 0.560676831222
+Rtopn_t187 topn__t187 topn 0.538713693335
 * device instance topn_t188 r0 *1 0,0 
-Rtopn_t188 topn__t188 topn 0.519714912862
+Rtopn_t188 topn__t188 topn 0.499356357527
 * device instance topn_t189 r0 *1 0,0 
-Rtopn_t189 topn__t189 topn 0.486984627416
+Rtopn_t189 topn__t189 topn 0.467908200631
 * device instance topn_t190 r0 *1 0,0 
-Rtopn_t190 topn__t190 topn 0.464230351373
+Rtopn_t190 topn__t190 topn 0.446045267469
 * device instance topn_t191 r0 *1 0,0 
-Rtopn_t191 topn__t191 topn 0.452958017966
+Rtopn_t191 topn__t191 topn 0.43521450004
 * device instance topn_t192 r0 *1 0,0 
-Rtopn_t192 topn__t192 topn 0.454023642613
+Rtopn_t192 topn__t192 topn 0.436238381458
 * device instance topn_t193 r0 *1 0,0 
-Rtopn_t193 topn__t193 topn 0.467342834727
+Rtopn_t193 topn__t193 topn 0.449035826932
 * device instance topn_t194 r0 *1 0,0 
-Rtopn_t194 topn__t194 topn 0.491921271543
+Rtopn_t194 topn__t194 topn 0.472651463849
 * device instance topn_t195 r0 *1 0,0 
-Rtopn_t195 topn__t195 topn 0.526183527613
+Rtopn_t195 topn__t195 topn 0.505571580182
 * device instance topn_t196 r0 *1 0,0 
-Rtopn_t196 topn__t196 topn 0.56838105807
+Rtopn_t196 topn__t196 topn 0.546116126017
 * device instance topn_t197 r0 *1 0,0 
-Rtopn_t197 topn__t197 topn 0.616887594884
+Rtopn_t197 topn__t197 topn 0.592722538379
 * device instance topn_t198 r0 *1 0,0 
-Rtopn_t198 topn__t198 topn 0.670334944172
+Rtopn_t198 topn__t198 topn 0.644076219021
 * device instance topn_t199 r0 *1 0,0 
-Rtopn_t199 topn__t199 topn 0.727635159364
+Rtopn_t199 topn__t199 topn 0.699131839008
 * device instance topn_t200 r0 *1 0,0 
-Rtopn_t200 topn__t200 topn 0.787948137896
+Rtopn_t200 topn__t200 topn 0.75708220473
 * device instance topn_t201 r0 *1 0,0 
-Rtopn_t201 topn__t201 topn 0.660896672128
+Rtopn_t201 topn__t201 topn 0.635007668105
 * device instance topn_t202 r0 *1 0,0 
-Rtopn_t202 topn__t202 topn 0.615128239064
+Rtopn_t202 topn__t202 topn 0.591032101003
 * device instance topn_t203 r0 *1 0,0 
-Rtopn_t203 topn__t203 topn 0.651590878493
+Rtopn_t203 topn__t203 topn 0.626066406081
 * device instance topn_t204 r0 *1 0,0 
-Rtopn_t204 topn__t204 topn 0.694308253216
+Rtopn_t204 topn__t204 topn 0.66711043256
 * device instance topn_t205 r0 *1 0,0 
-Rtopn_t205 topn__t205 topn 0.742201174306
+Rtopn_t205 topn__t205 topn 0.713127266087
 * device instance topn_t206 r0 *1 0,0 
-Rtopn_t206 topn__t206 topn 0.794334042394
+Rtopn_t206 topn__t206 topn 0.763217957101
 * device instance topn_t207 r0 *1 0,0 
-Rtopn_t207 topn__t207 topn 0.84992700497
+Rtopn_t207 topn__t207 topn 0.816633201901
 * device instance topn_t208 r0 *1 0,0 
-Rtopn_t208 topn__t208 topn 0.739255025096
+Rtopn_t208 topn__t208 topn 0.710296525037
 * device instance topn_t209 r0 *1 0,0 
-Rtopn_t209 topn__t209 topn 0.777168752382
+Rtopn_t209 topn__t209 topn 0.746725075169
 * device instance topn_t210 r0 *1 0,0 
-Rtopn_t210 topn__t210 topn 0.820237710871
+Rtopn_t210 topn__t210 topn 0.788106912984
 * device instance topn_t211 r0 *1 0,0 
-Rtopn_t211 topn__t211 topn 0.867694583422
+Rtopn_t211 topn__t211 topn 0.833704779102
 * device instance topn_t212 r0 *1 0,0 
-Rtopn_t212 topn__t212 topn 0.918859746083
+Rtopn_t212 topn__t212 topn 0.882865672173
 * device instance topn_t213 r0 *1 0,0 
-Rtopn_t213 topn__t213 topn 1.0201673597
+Rtopn_t213 topn__t213 topn 0.98020480883
 * device instance topn_t214 r0 *1 0,0 
-Rtopn_t214 topn__t214 topn 0.963667158688
+Rtopn_t214 topn__t214 topn 0.925917864433
 * device instance topn_t215 r0 *1 0,0 
-Rtopn_t215 topn__t215 topn 0.909875100647
+Rtopn_t215 topn__t215 topn 0.874232978157
 * device instance topn_t216 r0 *1 0,0 
-Rtopn_t216 topn__t216 topn 0.442458057221
+Rtopn_t216 topn__t216 topn 0.42512584947
 * device instance topn_t217 r0 *1 0,0 
-Rtopn_t217 topn__t217 topn 0.812542538078
+Rtopn_t217 topn__t217 topn 0.780713179686
 * device instance topn_t218 r0 *1 0,0 
-Rtopn_t218 topn__t218 topn 0.85802127276
+Rtopn_t218 topn__t218 topn 0.824410396629
 * device instance topn_t219 r0 *1 0,0 
-Rtopn_t219 topn__t219 topn 0.790008516058
+Rtopn_t219 topn__t219 topn 0.759061872637
 * device instance topn_t220 r0 *1 0,0 
-Rtopn_t220 topn__t220 topn 0.723416727404
+Rtopn_t220 topn__t220 topn 0.69507865376
 * device instance topn_t221 r0 *1 0,0 
-Rtopn_t221 topn__t221 topn 0.658677024527
+Rtopn_t221 topn__t221 topn 0.632874969747
 * device instance topn_t222 r0 *1 0,0 
-Rtopn_t222 topn__t222 topn 0.596392856176
+Rtopn_t222 topn__t222 topn 0.573030630727
 * device instance topn_t223 r0 *1 0,0 
-Rtopn_t223 topn__t223 topn 0.537418654556
+Rtopn_t223 topn__t223 topn 0.516366598619
 * device instance topn_t224 r0 *1 0,0 
-Rtopn_t224 topn__t224 topn 0.482968463503
+Rtopn_t224 topn__t224 topn 0.464049360076
 * device instance topn_t225 r0 *1 0,0 
-Rtopn_t225 topn__t225 topn 0.434745463828
+Rtopn_t225 topn__t225 topn 0.417715377982
 * device instance topn_t226 r0 *1 0,0 
-Rtopn_t226 topn__t226 topn 0.395036776779
+Rtopn_t226 topn__t226 topn 0.379562181227
 * device instance topn_t227 r0 *1 0,0 
-Rtopn_t227 topn__t227 topn 0.366619485031
+Rtopn_t227 topn__t227 topn 0.352258067092
 * device instance topn_t228 r0 *1 0,0 
-Rtopn_t228 topn__t228 topn 0.352237127101
+Rtopn_t228 topn__t228 topn 0.338439102712
 * device instance topn_t229 r0 *1 0,0 
-Rtopn_t229 topn__t229 topn 0.353606413573
+Rtopn_t229 topn__t229 topn 0.33975475075
 * device instance topn_t230 r0 *1 0,0 
-Rtopn_t230 topn__t230 topn 0.370552766606
+Rtopn_t230 topn__t230 topn 0.356037272021
 * device instance topn_t231 r0 *1 0,0 
-Rtopn_t231 topn__t231 topn 0.401106675419
+Rtopn_t231 topn__t231 topn 0.385394306494
 * device instance topn_t232 r0 *1 0,0 
-Rtopn_t232 topn__t232 topn 0.859299924315
+Rtopn_t232 topn__t232 topn 0.825638960149
 * device instance topn_t233 r0 *1 0,0 
-Rtopn_t233 topn__t233 topn 0.927142334639
+Rtopn_t233 topn__t233 topn 0.890823810664
 * device instance topn_t234 r0 *1 0,0 
-Rtopn_t234 topn__t234 topn 1.24391159202
+Rtopn_t234 topn__t234 topn 1.19518441035
 * device instance topn_t235 r0 *1 0,0 
-Rtopn_t235 topn__t235 topn 1.17418151245
+Rtopn_t235 topn__t235 topn 1.12818583539
 * device instance topn_t236 r0 *1 0,0 
-Rtopn_t236 topn__t236 topn 1.10516684472
+Rtopn_t236 topn__t236 topn 1.06187464778
 * device instance topn_t237 r0 *1 0,0 
-Rtopn_t237 topn__t237 topn 1.03701043403
+Rtopn_t237 topn__t237 topn 0.99638809709
 * device instance topn_t238 r0 *1 0,0 
-Rtopn_t238 topn__t238 topn 0.969893231759
+Rtopn_t238 topn__t238 topn 0.931900046382
 * device instance topn_t239 r0 *1 0,0 
-Rtopn_t239 topn__t239 topn 1.28406763628
+Rtopn_t239 topn__t239 topn 1.23376744019
 * device instance topn_t240 r0 *1 0,0 
-Rtopn_t240 topn__t240 topn 1.21664122482
+Rtopn_t240 topn__t240 topn 1.16898229281
 * device instance topn_t241 r0 *1 0,0 
-Rtopn_t241 topn__t241 topn 1.15017711699
+Rtopn_t241 topn__t241 topn 1.10512175317
 * device instance topn_t242 r0 *1 0,0 
-Rtopn_t242 topn__t242 topn 1.08485219549
+Rtopn_t242 topn__t242 topn 1.04235577504
 * device instance topn_t243 r0 *1 0,0 
-Rtopn_t243 topn__t243 topn 1.02088516826
+Rtopn_t243 topn__t243 topn 0.980894499003
 * device instance topn_t244 r0 *1 0,0 
-Rtopn_t244 topn__t244 topn 1.33069794233
+Rtopn_t244 topn__t244 topn 1.27857111853
 * device instance topn_t245 r0 *1 0,0 
-Rtopn_t245 topn__t245 topn 0.691038612307
+Rtopn_t245 topn__t245 topn 0.663968871803
 * device instance topn_t246 r0 *1 0,0 
-Rtopn_t246 topn__t246 topn 0.737834664632
+Rtopn_t246 topn__t246 topn 0.708931803706
 * device instance topn_t247 r0 *1 0,0 
-Rtopn_t247 topn__t247 topn 0.654684604216
+Rtopn_t247 topn__t247 topn 0.629038942697
 * device instance topn_t248 r0 *1 0,0 
-Rtopn_t248 topn__t248 topn 0.843828960704
+Rtopn_t248 topn__t248 topn 0.810774033542
 * device instance topn_t249 r0 *1 0,0 
-Rtopn_t249 topn__t249 topn 0.901570301684
+Rtopn_t249 topn__t249 topn 0.866253499298
 * device instance topn_t250 r0 *1 0,0 
-Rtopn_t250 topn__t250 topn 0.961725562696
+Rtopn_t250 topn__t250 topn 0.924052325696
 * device instance topn_t251 r0 *1 0,0 
-Rtopn_t251 topn__t251 topn 0.371877528989
+Rtopn_t251 topn__t251 topn 0.357310140091
 * device instance topn_t252 r0 *1 0,0 
-Rtopn_t252 topn__t252 topn 0.399921373235
+Rtopn_t252 topn__t252 topn 0.384255435613
 * device instance topn_t253 r0 *1 0,0 
-Rtopn_t253 topn__t253 topn 0.439188647487
+Rtopn_t253 topn__t253 topn 0.421984510833
 * device instance topn_t254 r0 *1 0,0 
-Rtopn_t254 topn__t254 topn 0.48697185391
+Rtopn_t254 topn__t254 topn 0.467895927495
 * device instance topn_t255 r0 *1 0,0 
-Rtopn_t255 topn__t255 topn 0.541019278794
+Rtopn_t255 topn__t255 topn 0.519826177245
 * device instance topn_t256 r0 *1 0,0 
-Rtopn_t256 topn__t256 topn 0.922775493336
+Rtopn_t256 topn__t256 topn 0.886628029644
 * device instance topn_t257 r0 *1 0,0 
-Rtopn_t257 topn__t257 topn 0.871840162088
+Rtopn_t257 topn__t257 topn 0.837687964905
 * device instance topn_t258 r0 *1 0,0 
-Rtopn_t258 topn__t258 topn 0.824621901519
+Rtopn_t258 topn__t258 topn 0.79231936373
 * device instance topn_t259 r0 *1 0,0 
-Rtopn_t259 topn__t259 topn 0.781794504847
+Rtopn_t259 topn__t259 topn 0.751169625142
 * device instance topn_t260 r0 *1 0,0 
-Rtopn_t260 topn__t260 topn 0.744116503149
+Rtopn_t260 topn__t260 topn 0.714967566627
 * device instance topn_t261 r0 *1 0,0 
-Rtopn_t261 topn__t261 topn 0.712405395697
+Rtopn_t261 topn__t261 topn 0.684498663929
 * device instance topn_t262 r0 *1 0,0 
-Rtopn_t262 topn__t262 topn 0.687487367508
+Rtopn_t262 topn__t262 topn 0.660556738298
 * device instance topn_t263 r0 *1 0,0 
-Rtopn_t263 topn__t263 topn 0.78903166988
+Rtopn_t263 topn__t263 topn 0.758123292009
 * device instance topn_t264 r0 *1 0,0 
-Rtopn_t264 topn__t264 topn 0.65542233179
+Rtopn_t264 topn__t264 topn 0.629747771605
 * device instance topn_t265 r0 *1 0,0 
-Rtopn_t265 topn__t265 topn 0.664718203548
+Rtopn_t265 topn__t265 topn 0.638679500416
 * device instance topn_t266 r0 *1 0,0 
-Rtopn_t266 topn__t266 topn 0.682222472771
+Rtopn_t266 topn__t266 topn 0.655498082882
 * device instance topn_t267 r0 *1 0,0 
-Rtopn_t267 topn__t267 topn 0.707325999584
+Rtopn_t267 topn__t267 topn 0.679618240685
 * device instance topn_t268 r0 *1 0,0 
-Rtopn_t268 topn__t268 topn 0.958547923999
+Rtopn_t268 topn__t268 topn 0.920999163191
 * device instance topn_t269 r0 *1 0,0 
-Rtopn_t269 topn__t269 topn 0.89817986703
+Rtopn_t269 topn__t269 topn 0.862995876595
 * device instance topn_t270 r0 *1 0,0 
-Rtopn_t270 topn__t270 topn 0.840205557933
+Rtopn_t270 topn__t270 topn 0.807292568677
 * device instance topn_t271 r0 *1 0,0 
-Rtopn_t271 topn__t271 topn 0.785155424571
+Rtopn_t271 topn__t271 topn 0.75439888909
 * device instance topn_t272 r0 *1 0,0 
-Rtopn_t272 topn__t272 topn 0.733687983405
+Rtopn_t272 topn__t272 topn 0.704947558532
 * device instance topn_t273 r0 *1 0,0 
-Rtopn_t273 topn__t273 topn 0.68660937101
+Rtopn_t273 topn__t273 topn 0.659713135156
 * device instance topn_t274 r0 *1 0,0 
-Rtopn_t274 topn__t274 topn 0.644881504489
+Rtopn_t274 topn__t274 topn 0.619619855326
 * device instance topn_t275 r0 *1 0,0 
-Rtopn_t275 topn__t275 topn 0.609604163711
+Rtopn_t275 topn__t275 topn 0.585724417735
 * device instance topn_t276 r0 *1 0,0 
-Rtopn_t276 topn__t276 topn 1.38314786135
+Rtopn_t276 topn__t276 topn 1.32896644078
 * device instance topn_t277 r0 *1 0,0 
-Rtopn_t277 topn__t277 topn 1.32078922685
+Rtopn_t277 topn__t277 topn 1.26905055263
 * device instance topn_t278 r0 *1 0,0 
-Rtopn_t278 topn__t278 topn 0.997141247747
+Rtopn_t278 topn__t278 topn 0.958080688263
 * device instance topn_t279 r0 *1 0,0 
-Rtopn_t279 topn__t279 topn 1.20048848302
+Rtopn_t279 topn__t279 topn 1.153462295
 * device instance topn_t280 r0 *1 0,0 
-Rtopn_t280 topn__t280 topn 1.14301130292
+Rtopn_t280 topn__t280 topn 1.09823664227
 * device instance topn_t281 r0 *1 0,0 
-Rtopn_t281 topn__t281 topn 0.560136634362
+Rtopn_t281 topn__t281 topn 0.53819465736
 * device instance topn_t282 r0 *1 0,0 
-Rtopn_t282 topn__t282 topn 0.559273231206
+Rtopn_t282 topn__t282 topn 0.537365075902
 * device instance topn_t283 r0 *1 0,0 
-Rtopn_t283 topn__t283 topn 0.568441202095
+Rtopn_t283 topn__t283 topn 0.546173914047
 * device instance topn_t284 r0 *1 0,0 
-Rtopn_t284 topn__t284 topn 0.587170851152
+Rtopn_t284 topn__t284 topn 0.564169875101
 * device instance topn_t285 r0 *1 0,0 
-Rtopn_t285 topn__t285 topn 0.614588619935
+Rtopn_t285 topn__t285 topn 0.590513620128
 * device instance topn_t286 r0 *1 0,0 
-Rtopn_t286 topn__t286 topn 0.64959532801
+Rtopn_t286 topn__t286 topn 0.624149026388
 * device instance topn_t287 r0 *1 0,0 
-Rtopn_t287 topn__t287 topn 1.26575795045
+Rtopn_t287 topn__t287 topn 1.21617499134
 * device instance topn_t288 r0 *1 0,0 
-Rtopn_t288 topn__t288 topn 1.20201277848
+Rtopn_t288 topn__t288 topn 1.15492687993
 * device instance topn_t289 r0 *1 0,0 
-Rtopn_t289 topn__t289 topn 1.13966293493
+Rtopn_t289 topn__t289 topn 1.09501943837
 * device instance topn_t290 r0 *1 0,0 
-Rtopn_t290 topn__t290 topn 1.07895034453
+Rtopn_t290 topn__t290 topn 1.0366851146
 * device instance topn_t291 r0 *1 0,0 
-Rtopn_t291 topn__t291 topn 1.21087409603
+Rtopn_t291 topn__t291 topn 1.16344107713
 * device instance topn_t292 r0 *1 0,0 
-Rtopn_t292 topn__t292 topn 1.13912345768
+Rtopn_t292 topn__t292 topn 1.09450109382
 * device instance topn_t293 r0 *1 0,0 
-Rtopn_t293 topn__t293 topn 1.06784539253
+Rtopn_t293 topn__t293 topn 1.02601517182
 * device instance topn_t294 r0 *1 0,0 
-Rtopn_t294 topn__t294 topn 1.2598316206
+Rtopn_t294 topn__t294 topn 1.2104808109
 * device instance topn_t295 r0 *1 0,0 
-Rtopn_t295 topn__t295 topn 0.545684658911
+Rtopn_t295 topn__t295 topn 0.524308802555
 * device instance topn_t296 r0 *1 0,0 
-Rtopn_t296 topn__t296 topn 0.613141688937
+Rtopn_t296 topn__t296 topn 0.589123369098
 * device instance topn_t297 r0 *1 0,0 
-Rtopn_t297 topn__t297 topn 0.68221629236
+Rtopn_t297 topn__t297 topn 0.655492144573
 * device instance topn_t298 r0 *1 0,0 
-Rtopn_t298 topn__t298 topn 0.752463131002
+Rtopn_t298 topn__t298 topn 0.722987235832
 * device instance topn_t299 r0 *1 0,0 
-Rtopn_t299 topn__t299 topn 0.82358230468
+Rtopn_t299 topn__t299 topn 0.791320490544
 * device instance topn_t300 r0 *1 0,0 
-Rtopn_t300 topn__t300 topn 0.895365968056
+Rtopn_t300 topn__t300 topn 0.860292205202
 * device instance topn_t301 r0 *1 0,0 
-Rtopn_t301 topn__t301 topn 0.967666252399
+Rtopn_t301 topn__t301 topn 0.929760303469
 * device instance topn_t302 r0 *1 0,0 
-Rtopn_t302 topn__t302 topn 1.04037545647
+Rtopn_t302 topn__t302 topn 0.999621303036
 * device instance topn_t303 r0 *1 0,0 
-Rtopn_t303 topn__t303 topn 1.11341347213
+Rtopn_t303 topn__t303 topn 1.06979823381
 * device instance topn_t304 r0 *1 0,0 
-Rtopn_t304 topn__t304 topn 1.18671958967
+Rtopn_t304 topn__t304 topn 1.14023276423
 * device instance topn_t305 r0 *1 0,0 
-Rtopn_t305 topn__t305 topn 0.929234070857
+Rtopn_t305 topn__t305 topn 0.892833608253
 * device instance topn_t306 r0 *1 0,0 
-Rtopn_t306 topn__t306 topn 0.999086441566
+Rtopn_t306 topn__t306 topn 0.959949683891
 * device instance topn_t307 r0 *1 0,0 
-Rtopn_t307 topn__t307 topn 1.0696620177
+Rtopn_t307 topn__t307 topn 1.02776063516
 * device instance topn_t308 r0 *1 0,0 
-Rtopn_t308 topn__t308 topn 1.140826587
+Rtopn_t308 topn__t308 topn 1.09613750723
 * device instance topn_t309 r0 *1 0,0 
-Rtopn_t309 topn__t309 topn 0.58608888674
+Rtopn_t309 topn__t309 topn 0.563130293987
 * device instance topn_t310 r0 *1 0,0 
-Rtopn_t310 topn__t310 topn 0.972463558989
+Rtopn_t310 topn__t310 topn 0.934369687356
 * device instance topn_t311 r0 *1 0,0 
-Rtopn_t311 topn__t311 topn 1.03941480307
+Rtopn_t311 topn__t311 topn 0.998698280877
 * device instance topn_t312 r0 *1 0,0 
-Rtopn_t312 topn__t312 topn 1.10742324665
+Rtopn_t312 topn__t312 topn 1.06404266071
 * device instance topn_t313 r0 *1 0,0 
-Rtopn_t313 topn__t313 topn 1.17630553715
+Rtopn_t313 topn__t313 topn 1.13022665664
 * device instance topn_t314 r0 *1 0,0 
-Rtopn_t314 topn__t314 topn 1.24591674735
+Rtopn_t314 topn__t314 topn 1.19711101864
 * device instance topn_t315 r0 *1 0,0 
-Rtopn_t315 topn__t315 topn 1.02386935793
+Rtopn_t315 topn__t315 topn 0.983761790374
 * device instance topn_t316 r0 *1 0,0 
-Rtopn_t316 topn__t316 topn 1.08766089449
+Rtopn_t316 topn__t316 topn 1.04505445015
 * device instance topn_t317 r0 *1 0,0 
-Rtopn_t317 topn__t317 topn 1.15282667205
+Rtopn_t317 topn__t317 topn 1.10766751842
 * device instance topn_t318 r0 *1 0,0 
-Rtopn_t318 topn__t318 topn 1.21914634285
+Rtopn_t318 topn__t318 topn 1.17138927899
 * device instance topn_t319 r0 *1 0,0 
-Rtopn_t319 topn__t319 topn 1.28644145995
+Rtopn_t319 topn__t319 topn 1.23604827515
 * device instance topn_t320 r0 *1 0,0 
-Rtopn_t320 topn__t320 topn 1.08228703406
+Rtopn_t320 topn__t320 topn 1.03989109751
 * device instance topn_t321 r0 *1 0,0 
-Rtopn_t321 topn__t321 topn 1.14282237613
+Rtopn_t321 topn__t321 topn 1.09805511622
 * device instance topn_t322 r0 *1 0,0 
-Rtopn_t322 topn__t322 topn 1.20500875423
+Rtopn_t322 topn__t322 topn 1.15780549568
 * device instance topn_t323 r0 *1 0,0 
-Rtopn_t323 topn__t323 topn 1.26860339242
+Rtopn_t323 topn__t323 topn 1.21890897011
 * device instance topn_t324 r0 *1 0,0 
-Rtopn_t324 topn__t324 topn 1.3334048117
+Rtopn_t324 topn__t324 topn 1.28117195293
 * device instance topn_t325 r0 *1 0,0 
-Rtopn_t325 topn__t325 topn 1.21247644357
+Rtopn_t325 topn__t325 topn 1.16498065663
 * device instance topn_t326 r0 *1 0,0 
-Rtopn_t326 topn__t326 topn 1.04372358581
+Rtopn_t326 topn__t326 topn 1.00283827763
 * device instance topn_t327 r0 *1 0,0 
-Rtopn_t327 topn__t327 topn 0.973148462954
+Rtopn_t327 topn__t327 topn 0.93502776189
 * device instance topn_t328 r0 *1 0,0 
-Rtopn_t328 topn__t328 topn 0.90834498499
+Rtopn_t328 topn__t328 topn 0.872762801023
 * device instance topn_t329 r0 *1 0,0 
-Rtopn_t329 topn__t329 topn 0.850633273505
+Rtopn_t329 topn__t329 topn 0.8173118041
 * device instance topn_t330 r0 *1 0,0 
-Rtopn_t330 topn__t330 topn 0.801546626006
+Rtopn_t330 topn__t330 topn 0.770148005465
 * device instance topn_t331 r0 *1 0,0 
-Rtopn_t331 topn__t331 topn 0.762752053267
+Rtopn_t331 topn__t331 topn 0.732873114836
 * device instance topn_t332 r0 *1 0,0 
-Rtopn_t332 topn__t332 topn 0.735879113234
+Rtopn_t332 topn__t332 topn 0.707052856231
 * device instance topn_t333 r0 *1 0,0 
-Rtopn_t333 topn__t333 topn 0.722259729777
+Rtopn_t333 topn__t333 topn 0.693966978673
 * device instance topn_t334 r0 *1 0,0 
-Rtopn_t334 topn__t334 topn 0.722643645687
+Rtopn_t334 topn__t334 topn 0.69433585562
 * device instance topn_t335 r0 *1 0,0 
-Rtopn_t335 topn__t335 topn 0.737008977881
+Rtopn_t335 topn__t335 topn 0.708138461206
 * device instance topn_t336 r0 *1 0,0 
-Rtopn_t336 topn__t336 topn 0.76456804912
+Rtopn_t336 topn__t336 topn 0.734617973512
 * device instance topn_t337 r0 *1 0,0 
-Rtopn_t337 topn__t337 topn 0.803965200381
+Rtopn_t337 topn__t337 topn 0.772471838128
 * device instance topn_t338 r0 *1 0,0 
-Rtopn_t338 topn__t338 topn 0.853562802929
+Rtopn_t338 topn__t338 topn 0.820126576404
 * device instance topn_t339 r0 *1 0,0 
-Rtopn_t339 topn__t339 topn 0.911697618236
+Rtopn_t339 topn__t339 topn 0.875984103095
 * device instance topn_t340 r0 *1 0,0 
-Rtopn_t340 topn__t340 topn 0.480526917391
+Rtopn_t340 topn__t340 topn 0.461703455537
 * device instance topn_t341 r0 *1 0,0 
-Rtopn_t341 topn__t341 topn 1.04770212584
+Rtopn_t341 topn__t341 topn 1.00666096813
 * device instance topn_t342 r0 *1 0,0 
-Rtopn_t342 topn__t342 topn 0.694153876137
+Rtopn_t342 topn__t342 topn 0.666962102824
 * device instance topn_t343 r0 *1 0,0 
-Rtopn_t343 topn__t343 topn 0.624852191229
+Rtopn_t343 topn__t343 topn 0.600375141223
 * device instance topn_t344 r0 *1 0,0 
-Rtopn_t344 topn__t344 topn 0.55707833661
+Rtopn_t344 topn__t344 topn 0.535256160912
 * device instance topn_t345 r0 *1 0,0 
-Rtopn_t345 topn__t345 topn 0.491464790665
+Rtopn_t345 topn__t345 topn 0.472212864488
 * device instance topn_t346 r0 *1 0,0 
-Rtopn_t346 topn__t346 topn 0.429003919463
+Rtopn_t346 topn__t346 topn 0.412198744516
 * device instance topn_t347 r0 *1 0,0 
-Rtopn_t347 topn__t347 topn 0.371290237513
+Rtopn_t347 topn__t347 topn 0.356745854317
 * device instance topn_t348 r0 *1 0,0 
-Rtopn_t348 topn__t348 topn 0.320895423991
+Rtopn_t348 topn__t348 topn 0.308325133849
 * device instance topn_t349 r0 *1 0,0 
-Rtopn_t349 topn__t349 topn 0.28177413102
+Rtopn_t349 topn__t349 topn 0.270736321451
 * device instance topn_t350 r0 *1 0,0 
-Rtopn_t350 topn__t350 topn 0.259084549507
+Rtopn_t350 topn__t350 topn 0.24893554857
 * device instance topn_t351 r0 *1 0,0 
-Rtopn_t351 topn__t351 topn 0.257212561477
+Rtopn_t351 topn__t351 topn 0.247136891074
 * device instance topn_t352 r0 *1 0,0 
-Rtopn_t352 topn__t352 topn 0.27658119039
+Rtopn_t352 topn__t352 topn 0.265746801517
 * device instance topn_t353 r0 *1 0,0 
-Rtopn_t353 topn__t353 topn 0.313275219386
+Rtopn_t353 topn__t353 topn 0.301003432045
 * device instance topn_t354 r0 *1 0,0 
-Rtopn_t354 topn__t354 topn 0.362064809658
+Rtopn_t354 topn__t354 topn 0.347881809941
 * device instance topn_t355 r0 *1 0,0 
-Rtopn_t355 topn__t355 topn 0.418743172853
+Rtopn_t355 topn__t355 topn 0.402339937455
 * device instance topn_t356 r0 *1 0,0 
-Rtopn_t356 topn__t356 topn 0.97684661492
+Rtopn_t356 topn__t356 topn 0.938581047835
 * device instance topn_t357 r0 *1 0,0 
-Rtopn_t357 topn__t357 topn 0.698688690208
+Rtopn_t357 topn__t357 topn 0.671319276691
 * device instance topn_t358 r0 *1 0,0 
-Rtopn_t358 topn__t358 topn 0.656256511035
+Rtopn_t358 topn__t358 topn 0.630549273927
 * device instance topn_t359 r0 *1 0,0 
-Rtopn_t359 topn__t359 topn 0.620068291266
+Rtopn_t359 topn__t359 topn 0.595778638792
 * device instance topn_t360 r0 *1 0,0 
-Rtopn_t360 topn__t360 topn 0.591271611444
+Rtopn_t360 topn__t360 topn 0.56810999818
 * device instance topn_t361 r0 *1 0,0 
-Rtopn_t361 topn__t361 topn 0.570985907246
+Rtopn_t361 topn__t361 topn 0.548618936624
 * device instance topn_t362 r0 *1 0,0 
-Rtopn_t362 topn__t362 topn 0.581951607183
+Rtopn_t362 topn__t362 topn 0.559155082196
 * device instance topn_t363 r0 *1 0,0 
-Rtopn_t363 topn__t363 topn 0.56304836817
+Rtopn_t363 topn__t363 topn 0.540992331147
 * device instance topn_t364 r0 *1 0,0 
-Rtopn_t364 topn__t364 topn 0.553791126511
+Rtopn_t364 topn__t364 topn 0.532097719195
 * device instance topn_t365 r0 *1 0,0 
-Rtopn_t365 topn__t365 topn 0.554663063322
+Rtopn_t365 topn__t365 topn 0.532935500023
 * device instance topn_t366 r0 *1 0,0 
-Rtopn_t366 topn__t366 topn 0.565617336132
+Rtopn_t366 topn__t366 topn 0.543460666098
 * device instance topn_t367 r0 *1 0,0 
-Rtopn_t367 topn__t367 topn 1.08769592921
+Rtopn_t367 topn__t367 topn 1.04508811248
 * device instance topn_t368 r0 *1 0,0 
-Rtopn_t368 topn__t368 topn 1.03488906911
+Rtopn_t368 topn__t368 topn 0.994349831427
 * device instance topn_t369 r0 *1 0,0 
-Rtopn_t369 topn__t369 topn 0.984994259578
+Rtopn_t369 topn__t369 topn 0.946409528524
 * device instance topn_t370 r0 *1 0,0 
-Rtopn_t370 topn__t370 topn 0.938476079905
+Rtopn_t370 topn__t370 topn 0.901713584294
 * device instance topn_t371 r0 *1 0,0 
-Rtopn_t371 topn__t371 topn 1.14664539397
+Rtopn_t371 topn__t371 topn 1.10172837673
 * device instance topn_t372 r0 *1 0,0 
-Rtopn_t372 topn__t372 topn 0.857729992584
+Rtopn_t372 topn__t372 topn 0.824130526639
 * device instance topn_t373 r0 *1 0,0 
-Rtopn_t373 topn__t373 topn 0.824706291144
+Rtopn_t373 topn__t373 topn 0.792400447599
 * device instance topn_t374 r0 *1 0,0 
-Rtopn_t374 topn__t374 topn 0.797424321321
+Rtopn_t374 topn__t374 topn 0.766187181941
 * device instance topn_t375 r0 *1 0,0 
-Rtopn_t375 topn__t375 topn 0.776489526602
+Rtopn_t375 topn__t375 topn 0.746072456391
 * device instance topn_t376 r0 *1 0,0 
-Rtopn_t376 topn__t376 topn 0.762424931858
+Rtopn_t376 topn__t376 topn 0.732558807605
 * device instance topn_t377 r0 *1 0,0 
-Rtopn_t377 topn__t377 topn 0.75561426907
+Rtopn_t377 topn__t377 topn 0.726014935806
 * device instance topn_t378 r0 *1 0,0 
-Rtopn_t378 topn__t378 topn 0.756253545866
+Rtopn_t378 topn__t378 topn 0.726629170502
 * device instance topn_t379 r0 *1 0,0 
-Rtopn_t379 topn__t379 topn 0.764324069197
+Rtopn_t379 topn__t379 topn 0.734383550902
 * device instance topn_t380 r0 *1 0,0 
-Rtopn_t380 topn__t380 topn 0.779595083989
+Rtopn_t380 topn__t380 topn 0.749056361195
 * device instance topn_t381 r0 *1 0,0 
-Rtopn_t381 topn__t381 topn 0.801655201638
+Rtopn_t381 topn__t381 topn 0.770252327913
 * device instance topn_t382 r0 *1 0,0 
-Rtopn_t382 topn__t382 topn 0.829963243015
+Rtopn_t382 topn__t382 topn 0.797451471291
 * device instance topn_t383 r0 *1 0,0 
-Rtopn_t383 topn__t383 topn 0.863905239193
+Rtopn_t383 topn__t383 topn 0.830063873127
 * device instance topn_t384 r0 *1 0,0 
-Rtopn_t384 topn__t384 topn 0.902845997367
+Rtopn_t384 topn__t384 topn 0.867479222735
 * device instance topn_t385 r0 *1 0,0 
-Rtopn_t385 topn__t385 topn 0.946168527655
+Rtopn_t385 topn__t385 topn 0.909104699296
 * device instance topn_t386 r0 *1 0,0 
-Rtopn_t386 topn__t386 topn 0.993299665558
+Rtopn_t386 topn__t386 topn 0.954389590621
 * device instance topn_t387 r0 *1 0,0 
-Rtopn_t387 topn__t387 topn 0.895860686051
+Rtopn_t387 topn__t387 topn 0.860767543835
 * device instance topn_t388 r0 *1 0,0 
-Rtopn_t388 topn__t388 topn 1.20394909311
+Rtopn_t388 topn__t388 topn 1.15678734418
 * device instance topn_t389 r0 *1 0,0 
-Rtopn_t389 topn__t389 topn 1.2631296581
+Rtopn_t389 topn__t389 topn 1.21364965589
 * device instance topn_t390 r0 *1 0,0 
-Rtopn_t390 topn__t390 topn 1.32393542239
+Rtopn_t390 topn__t390 topn 1.2720735037
 * device instance topn_t391 r0 *1 0,0 
-Rtopn_t391 topn__t391 topn 1.3861525267
+Rtopn_t391 topn__t391 topn 1.33185340574
 * device instance topn_t392 r0 *1 0,0 
-Rtopn_t392 topn__t392 topn 0.791109828384
+Rtopn_t392 topn__t392 topn 0.760120043757
 * device instance topn_t393 r0 *1 0,0 
-Rtopn_t393 topn__t393 topn 0.73105773896
+Rtopn_t393 topn__t393 topn 0.702420347454
 * device instance topn_t394 r0 *1 0,0 
-Rtopn_t394 topn__t394 topn 0.674048536776
+Rtopn_t394 topn__t394 topn 0.647644340755
 * device instance topn_t395 r0 *1 0,0 
-Rtopn_t395 topn__t395 topn 0.620920926747
+Rtopn_t395 topn__t395 topn 0.596597874372
 * device instance topn_t396 r0 *1 0,0 
-Rtopn_t396 topn__t396 topn 0.572756073494
+Rtopn_t396 topn__t396 topn 0.550319760956
 * device instance topn_t397 r0 *1 0,0 
-Rtopn_t397 topn__t397 topn 0.530906392203
+Rtopn_t397 topn__t397 topn 0.510109438151
 * device instance topn_t398 r0 *1 0,0 
-Rtopn_t398 topn__t398 topn 0.496969848128
+Rtopn_t398 topn__t398 topn 0.477502274844
 * device instance topn_t399 r0 *1 0,0 
-Rtopn_t399 topn__t399 topn 0.472654014816
+Rtopn_t399 topn__t399 topn 0.454138954585
 * device instance topn_t400 r0 *1 0,0 
-Rtopn_t400 topn__t400 topn 0.459488803566
+Rtopn_t400 topn__t400 topn 0.441489458153
 * device instance topn_t401 r0 *1 0,0 
-Rtopn_t401 topn__t401 topn 0.458435882748
+Rtopn_t401 topn__t401 topn 0.440477782922
 * device instance topn_t402 r0 *1 0,0 
-Rtopn_t402 topn__t402 topn 0.46957673674
+Rtopn_t402 topn__t402 topn 0.45118222132
 * device instance topn_t403 r0 *1 0,0 
-Rtopn_t403 topn__t403 topn 0.746300555059
+Rtopn_t403 topn__t403 topn 0.717066063667
 * device instance topn_t404 r0 *1 0,0 
-Rtopn_t404 topn__t404 topn 0.524496027823
+Rtopn_t404 topn__t404 topn 0.503950184052
 * device instance topn_t405 r0 *1 0,0 
-Rtopn_t405 topn__t405 topn 0.565111494858
+Rtopn_t405 topn__t405 topn 0.542974639914
 * device instance topn_t406 r0 *1 0,0 
-Rtopn_t406 topn__t406 topn 0.612299987871
+Rtopn_t406 topn__t406 topn 0.588314639604
 * device instance topn_t407 r0 *1 0,0 
-Rtopn_t407 topn__t407 topn 0.664663000159
+Rtopn_t407 topn__t407 topn 0.638626459485
 * device instance topn_t408 r0 *1 0,0 
-Rtopn_t408 topn__t408 topn 0.721074120685
+Rtopn_t408 topn__t408 topn 0.692827812906
 * device instance topn_t409 r0 *1 0,0 
-Rtopn_t409 topn__t409 topn 0.780656279275
+Rtopn_t409 topn__t409 topn 0.750075986761
 * device instance topn_t410 r0 *1 0,0 
-Rtopn_t410 topn__t410 topn 0.842737159693
+Rtopn_t410 topn__t410 topn 0.809725001155
 * device instance topn_t411 r0 *1 0,0 
-Rtopn_t411 topn__t411 topn 0.906803710508
+Rtopn_t411 topn__t411 topn 0.871281902184
 * device instance topn_t412 r0 *1 0,0 
-Rtopn_t412 topn__t412 topn 0.446824554117
+Rtopn_t412 topn__t412 topn 0.429321299573
 * device instance topn_t413 r0 *1 0,0 
-Rtopn_t413 topn__t413 topn 0.405918236629
+Rtopn_t413 topn__t413 topn 0.39001738661
 * device instance topn_t414 r0 *1 0,0 
-Rtopn_t414 topn__t414 topn 0.375755775207
+Rtopn_t414 topn__t414 topn 0.361036465538
 * device instance topn_t415 r0 *1 0,0 
-Rtopn_t415 topn__t415 topn 0.359055073049
+Rtopn_t415 topn__t415 topn 0.344989972372
 * device instance topn_t416 r0 *1 0,0 
-Rtopn_t416 topn__t416 topn 0.357706644432
+Rtopn_t416 topn__t416 topn 0.343694365134
 * device instance topn_t417 r0 *1 0,0 
-Rtopn_t417 topn__t417 topn 0.853509138274
+Rtopn_t417 topn__t417 topn 0.82007501393
 * device instance topn_t418 r0 *1 0,0 
-Rtopn_t418 topn__t418 topn 0.798165713524
+Rtopn_t418 topn__t418 topn 0.766899531926
 * device instance topn_t419 r0 *1 0,0 
-Rtopn_t419 topn__t419 topn 0.492083854532
+Rtopn_t419 topn__t419 topn 0.472807678048
 * device instance topn_t420 r0 *1 0,0 
-Rtopn_t420 topn__t420 topn 0.425759035067
+Rtopn_t420 topn__t420 topn 0.409080970497
 * device instance topn_t421 r0 *1 0,0 
-Rtopn_t421 topn__t421 topn 0.271520805657
+Rtopn_t421 topn__t421 topn 0.260884644928
 * device instance topn_t422 r0 *1 0,0 
-Rtopn_t422 topn__t422 topn 0.308816703092
+Rtopn_t422 topn__t422 topn 0.296719567176
 * device instance topn_t423 r0 *1 0,0 
-Rtopn_t423 topn__t423 topn 0.358214069265
+Rtopn_t423 topn__t423 topn 0.344181912846
 * device instance topn_t424 r0 *1 0,0 
-Rtopn_t424 topn__t424 topn 0.415418148181
+Rtopn_t424 topn__t424 topn 0.399145162459
 * device instance topn_t425 r0 *1 0,0 
-Rtopn_t425 topn__t425 topn 0.477632192555
+Rtopn_t425 topn__t425 topn 0.458922124436
 * device instance topn_t426 r0 *1 0,0 
-Rtopn_t426 topn__t426 topn 0.25367537685
+Rtopn_t426 topn__t426 topn 0.243738266968
 * device instance topn_t427 r0 *1 0,0 
-Rtopn_t427 topn__t427 topn 0.543137312287
+Rtopn_t427 topn__t427 topn 0.521861241978
 * device instance topn_t428 r0 *1 0,0 
-Rtopn_t428 topn__t428 topn 0.262184025655
+Rtopn_t428 topn__t428 topn 0.251913610353
 * device instance topn_t429 r0 *1 0,0 
-Rtopn_t429 topn__t429 topn 0.610875702365
+Rtopn_t429 topn__t429 topn 0.586946146985
 * device instance topn_t430 r0 *1 0,0 
-Rtopn_t430 topn__t430 topn 0.336147856943
+Rtopn_t430 topn__t430 topn 0.322980090199
 * device instance topn_t431 r0 *1 0,0 
-Rtopn_t431 topn__t431 topn 0.410555301091
+Rtopn_t431 topn__t431 topn 0.39447280546
 * device instance topn_t432 r0 *1 0,0 
-Rtopn_t432 topn__t432 topn 0.485202312327
+Rtopn_t432 topn__t432 topn 0.466195703358
 * device instance topn_t433 r0 *1 0,0 
-Rtopn_t433 topn__t433 topn 0.559993096055
+Rtopn_t433 topn__t433 topn 0.538056741813
 * device instance topn_t434 r0 *1 0,0 
-Rtopn_t434 topn__t434 topn 0.634876843551
+Rtopn_t434 topn__t434 topn 0.61000710241
 * device instance topn_t435 r0 *1 0,0 
-Rtopn_t435 topn__t435 topn 0.709824133454
+Rtopn_t435 topn__t435 topn 0.682018516295
 * device instance topn_t436 r0 *1 0,0 
-Rtopn_t436 topn__t436 topn 0.784816761734
+Rtopn_t436 topn__t436 topn 0.754073492538
 * device instance topn_t437 r0 *1 0,0 
-Rtopn_t437 topn__t437 topn 0.488634867248
+Rtopn_t437 topn__t437 topn 0.46949379637
 * device instance topn_t438 r0 *1 0,0 
-Rtopn_t438 topn__t438 topn 0.663677282645
+Rtopn_t438 topn__t438 topn 0.637679355033
 * device instance topn_t439 r0 *1 0,0 
-Rtopn_t439 topn__t439 topn 0.276808695563
+Rtopn_t439 topn__t439 topn 0.265965394733
 * device instance topn_t440 r0 *1 0,0 
-Rtopn_t440 topn__t440 topn 0.590811469613
+Rtopn_t440 topn__t440 topn 0.567667881275
 * device instance topn_t441 r0 *1 0,0 
-Rtopn_t441 topn__t441 topn 0.518607949093
+Rtopn_t441 topn__t441 topn 0.498292756346
 * device instance topn_t442 r0 *1 0,0 
-Rtopn_t442 topn__t442 topn 0.447387496703
+Rtopn_t442 topn__t442 topn 0.429862190266
 * device instance topn_t443 r0 *1 0,0 
-Rtopn_t443 topn__t443 topn 0.79806374703
+Rtopn_t443 topn__t443 topn 0.766801559719
 * device instance topn_t444 r0 *1 0,0 
-Rtopn_t444 topn__t444 topn 0.310603239222
+Rtopn_t444 topn__t444 topn 0.298436120141
 * device instance topn_t445 r0 *1 0,0 
-Rtopn_t445 topn__t445 topn 0.248176962833
+Rtopn_t445 topn__t445 topn 0.238455239816
 * device instance topn_t446 r0 *1 0,0 
-Rtopn_t446 topn__t446 topn 0.194973312673
+Rtopn_t446 topn__t446 topn 0.187335711987
 * device instance topn_t447 r0 *1 0,0 
-Rtopn_t447 topn__t447 topn 0.160445428528
+Rtopn_t447 topn__t447 topn 0.154160372906
 * device instance topn_t448 r0 *1 0,0 
-Rtopn_t448 topn__t448 topn 0.157404680757
+Rtopn_t448 topn__t448 topn 0.151238738961
 * device instance topn_t449 r0 *1 0,0 
-Rtopn_t449 topn__t449 topn 0.187390198837
+Rtopn_t449 topn__t449 topn 0.180049648012
 * device instance topn_t450 r0 *1 0,0 
-Rtopn_t450 topn__t450 topn 0.238242092888
+Rtopn_t450 topn__t450 topn 0.228909544002
 * device instance topn_t451 r0 *1 0,0 
-Rtopn_t451 topn__t451 topn 0.299514370498
+Rtopn_t451 topn__t451 topn 0.287781630616
 * device instance topn_t452 r0 *1 0,0 
-Rtopn_t452 topn__t452 topn 0.366010623553
+Rtopn_t452 topn__t452 topn 0.351673056267
 * device instance topn_t453 r0 *1 0,0 
-Rtopn_t453 topn__t453 topn 0.435343600022
+Rtopn_t453 topn__t453 topn 0.418290083659
 * device instance topn_t454 r0 *1 0,0 
-Rtopn_t454 topn__t454 topn 0.506349364287
+Rtopn_t454 topn__t454 topn 0.486514371493
 * device instance topn_t455 r0 *1 0,0 
-Rtopn_t455 topn__t455 topn 0.57841219079
+Rtopn_t455 topn__t455 topn 0.555754313749
 * device instance topn_t456 r0 *1 0,0 
-Rtopn_t456 topn__t456 topn 0.651181235374
+Rtopn_t456 topn__t456 topn 0.625672809726
 * device instance topn_t457 r0 *1 0,0 
-Rtopn_t457 topn__t457 topn 0.724443714349
+Rtopn_t457 topn__t457 topn 0.696065411013
 * device instance topn_t458 r0 *1 0,0 
-Rtopn_t458 topn__t458 topn 0.377706625116
+Rtopn_t458 topn__t458 topn 0.362910895694
 * device instance topn_t459 r0 *1 0,0 
-Rtopn_t459 topn__t459 topn 0.806828286088
+Rtopn_t459 topn__t459 topn 0.775222769484
 * device instance topn_t460 r0 *1 0,0 
-Rtopn_t460 topn__t460 topn 0.784913572248
+Rtopn_t460 topn__t460 topn 0.754166510737
 * device instance topn_t461 r0 *1 0,0 
-Rtopn_t461 topn__t461 topn 0.769748078057
+Rtopn_t461 topn__t461 topn 0.739595087536
 * device instance topn_t462 r0 *1 0,0 
-Rtopn_t462 topn__t462 topn 0.761735023845
+Rtopn_t462 topn__t462 topn 0.731895925044
 * device instance topn_t463 r0 *1 0,0 
-Rtopn_t463 topn__t463 topn 0.761100351164
+Rtopn_t463 topn__t463 topn 0.731286114106
 * device instance topn_t464 r0 *1 0,0 
-Rtopn_t464 topn__t464 topn 0.767862355919
+Rtopn_t464 topn__t464 topn 0.737783233932
 * device instance topn_t465 r0 *1 0,0 
-Rtopn_t465 topn__t465 topn 0.78182914108
+Rtopn_t465 topn__t465 topn 0.751202904585
 * device instance topn_t466 r0 *1 0,0 
-Rtopn_t466 topn__t466 topn 0.737323094339
+Rtopn_t466 topn__t466 topn 0.708440272922
 * device instance topn_t467 r0 *1 0,0 
-Rtopn_t467 topn__t467 topn 0.802624675145
+Rtopn_t467 topn__t467 topn 0.771183824676
 * device instance topn_t468 r0 *1 0,0 
-Rtopn_t468 topn__t468 topn 0.829735673315
+Rtopn_t468 topn__t468 topn 0.797232816075
 * device instance topn_t469 r0 *1 0,0 
-Rtopn_t469 topn__t469 topn 0.862566844423
+Rtopn_t469 topn__t469 topn 0.828777906685
 * device instance topn_t470 r0 *1 0,0 
-Rtopn_t470 topn__t470 topn 0.900492748294
+Rtopn_t470 topn__t470 topn 0.865218156416
 * device instance topn_t471 r0 *1 0,0 
-Rtopn_t471 topn__t471 topn 0.942898814016
+Rtopn_t471 topn__t471 topn 0.905963068658
 * device instance topn_t472 r0 *1 0,0 
-Rtopn_t472 topn__t472 topn 0.989209033683
+Rtopn_t472 topn__t472 topn 0.950459199204
 * device instance topn_t473 r0 *1 0,0 
-Rtopn_t473 topn__t473 topn 1.03890144204
+Rtopn_t473 topn__t473 topn 0.998205029506
 * device instance topn_t474 r0 *1 0,0 
-Rtopn_t474 topn__t474 topn 1.091514203
+Rtopn_t474 topn__t474 topn 1.04875681476
 * device instance topn_t475 r0 *1 0,0 
-Rtopn_t475 topn__t475 topn 0.660169151905
+Rtopn_t475 topn__t475 topn 0.6343086467
 * device instance topn_t476 r0 *1 0,0 
-Rtopn_t476 topn__t476 topn 0.667953712635
+Rtopn_t476 topn__t476 topn 0.641788266381
 * device instance topn_t477 r0 *1 0,0 
-Rtopn_t477 topn__t477 topn 0.68396372011
+Rtopn_t477 topn__t477 topn 0.657171121133
 * device instance topn_t478 r0 *1 0,0 
-Rtopn_t478 topn__t478 topn 0.707641105178
+Rtopn_t478 topn__t478 topn 0.67992100279
 * device instance topn_t479 r0 *1 0,0 
-Rtopn_t479 topn__t479 topn 0.738248502983
+Rtopn_t479 topn__t479 topn 0.709329430955
 * device instance topn_t480 r0 *1 0,0 
-Rtopn_t480 topn__t480 topn 0.774965241596
+Rtopn_t480 topn__t480 topn 0.744607881507
 * device instance topn_t481 r0 *1 0,0 
-Rtopn_t481 topn__t481 topn 0.816968025271
+Rtopn_t481 topn__t481 topn 0.784965309287
 * device instance topn_t482 r0 *1 0,0 
-Rtopn_t482 topn__t482 topn 0.863485806518
+Rtopn_t482 topn__t482 topn 0.829660870697
 * device instance topn_t483 r0 *1 0,0 
-Rtopn_t483 topn__t483 topn 0.913829347803
+Rtopn_t483 topn__t483 topn 0.878032327392
 * device instance topn_t484 r0 *1 0,0 
-Rtopn_t484 topn__t484 topn 0.967401556161
+Rtopn_t484 topn__t484 topn 0.929505976056
 * device instance topn_t485 r0 *1 0,0 
-Rtopn_t485 topn__t485 topn 0.834960960569
+Rtopn_t485 topn__t485 topn 0.802253415534
 * device instance topn_t486 r0 *1 0,0 
-Rtopn_t486 topn__t486 topn 0.599639465563
+Rtopn_t486 topn__t486 topn 0.576150062164
 * device instance topn_t487 r0 *1 0,0 
-Rtopn_t487 topn__t487 topn 0.661618071399
+Rtopn_t487 topn__t487 topn 0.635700808331
 * device instance topn_t488 r0 *1 0,0 
-Rtopn_t488 topn__t488 topn 0.726095593741
+Rtopn_t488 topn__t488 topn 0.697652582087
 * device instance topn_t489 r0 *1 0,0 
-Rtopn_t489 topn__t489 topn 0.792462305228
+Rtopn_t489 topn__t489 topn 0.761419540642
 * device instance topn_t490 r0 *1 0,0 
-Rtopn_t490 topn__t490 topn 0.860281090267
+Rtopn_t490 topn__t490 topn 0.826581691335
 * device instance topn_t491 r0 *1 0,0 
-Rtopn_t491 topn__t491 topn 0.997479346411
+Rtopn_t491 topn__t491 topn 0.958405542742
 * device instance topn_t492 r0 *1 0,0 
-Rtopn_t492 topn__t492 topn 0.950555471103
+Rtopn_t492 topn__t492 topn 0.913319795008
 * device instance topn_t493 r0 *1 0,0 
-Rtopn_t493 topn__t493 topn 0.907442403616
+Rtopn_t493 topn__t493 topn 0.871895576057
 * device instance topn_t494 r0 *1 0,0 
-Rtopn_t494 topn__t494 topn 0.868707708739
+Rtopn_t494 topn__t494 topn 0.834678217724
 * device instance topn_t495 r0 *1 0,0 
-Rtopn_t495 topn__t495 topn 1.02369566763
+Rtopn_t495 topn__t495 topn 0.983594903963
 * device instance topn_t496 r0 *1 0,0 
-Rtopn_t496 topn__t496 topn 0.118939866294
+Rtopn_t496 topn__t496 topn 0.114280689139
 * device instance topn_t497 r0 *1 0,0 
-Rtopn_t497 topn__t497 topn 0.061707687512
+Rtopn_t497 topn__t497 topn 0.0592904404027
 * device instance topn_t498 r0 *1 0,0 
-Rtopn_t498 topn__t498 topn 0.0690966041823
+Rtopn_t498 topn__t498 topn 0.066389914409
 * device instance topn_t499 r0 *1 0,0 
-Rtopn_t499 topn__t499 topn 0.130561088493
+Rtopn_t499 topn__t499 topn 0.125446678499
 * device instance topn_t500 r0 *1 0,0 
-Rtopn_t500 topn__t500 topn 0.610026241082
+Rtopn_t500 topn__t500 topn 0.586129961262
 * device instance topn_t501 r0 *1 0,0 
-Rtopn_t501 topn__t501 topn 0.201552499501
+Rtopn_t501 topn__t501 topn 0.193657175329
 * device instance topn_t502 r0 *1 0,0 
-Rtopn_t502 topn__t502 topn 0.348846527617
+Rtopn_t502 topn__t502 topn 0.335181321636
 * device instance topn_t503 r0 *1 0,0 
-Rtopn_t503 topn__t503 topn 0.423305064203
+Rtopn_t503 topn__t503 topn 0.406723127915
 * device instance topn_t504 r0 *1 0,0 
-Rtopn_t504 topn__t504 topn 0.49798173665
+Rtopn_t504 topn__t504 topn 0.478474525118
 * device instance topn_t505 r0 *1 0,0 
-Rtopn_t505 topn__t505 topn 0.572791234047
+Rtopn_t505 topn__t505 topn 0.550353544181
 * device instance topn_t506 r0 *1 0,0 
-Rtopn_t506 topn__t506 topn 0.672484945983
+Rtopn_t506 topn__t506 topn 0.646141999791
 * device instance topn_t507 r0 *1 0,0 
-Rtopn_t507 topn__t507 topn 0.647687533208
+Rtopn_t507 topn__t507 topn 0.622315964761
 * device instance topn_t508 r0 *1 0,0 
-Rtopn_t508 topn__t508 topn 0.495822654387
+Rtopn_t508 topn__t508 topn 0.476400019601
 * device instance topn_t509 r0 *1 0,0 
-Rtopn_t509 topn__t509 topn 0.550757099049
+Rtopn_t509 topn__t509 topn 0.529182542307
 * device instance topn_t510 r0 *1 0,0 
-Rtopn_t510 topn__t510 topn 0.189184830253
+Rtopn_t510 topn__t510 topn 0.18177397915
 * device instance topn_t511 r0 *1 0,0 
-Rtopn_t511 topn__t511 topn 0.274783510039
+Rtopn_t511 topn__t511 topn 0.264019540878
 * device instance topn_t512 r0 *1 0,0 
-Rtopn_t512 topn__t512 topn 0.660900757405
+Rtopn_t512 topn__t512 topn 0.635011593351
 * device instance topn_t513 r0 *1 0,0 
-Rtopn_t513 topn__t513 topn 1.76495835378
+Rtopn_t513 topn__t513 topn 1.69582044486
 * device instance topn r0 *1 0,0 
-Ctopn topn vsubs 2.51095301e-13
+Ctopn topn vsubs 2.35717702e-13
 * device instance topp_t0 r0 *1 0,0 
-Rtopp_t0 topp__t0 topp 1.10310712936
+Rtopp_t0 topp__t0 topp 1.05638261314
 * device instance topp_t1 r0 *1 0,0 
-Rtopp_t1 topp__t1 topp 3.81245504508
+Rtopp_t1 topp__t1 topp 3.65097016947
 * device instance topp_t2 r0 *1 0,0 
-Rtopp_t2 topp__t2 topp 0.179743853345
+Rtopp_t2 topp__t2 topp 0.172130409132
 * device instance topp_t3 r0 *1 0,0 
-Rtopp_t3 topp__t3 topp 0.144470760417
+Rtopp_t3 topp__t3 topp 0.138351385238
 * device instance topp_t4 r0 *1 0,0 
-Rtopp_t4 topp__t4 topp 0.137375798656
+Rtopp_t4 topp__t4 topp 0.131556946107
 * device instance topp_t5 r0 *1 0,0 
-Rtopp_t5 topp__t5 topp 0.816735765577
+Rtopp_t5 topp__t5 topp 0.782141135094
 * device instance topp_t6 r0 *1 0,0 
-Rtopp_t6 topp__t6 topp 0.749171303618
+Rtopp_t6 topp__t6 topp 0.717438513761
 * device instance topp_t7 r0 *1 0,0 
-Rtopp_t7 topp__t7 topp 0.681831603255
+Rtopp_t7 topp__t7 topp 0.652951133756
 * device instance topp_t8 r0 *1 0,0 
-Rtopp_t8 topp__t8 topp 0.614790525196
+Rtopp_t8 topp__t8 topp 0.588749727254
 * device instance topp_t9 r0 *1 0,0 
-Rtopp_t9 topp__t9 topp 0.548157647202
+Rtopp_t9 topp__t9 topp 0.524939230609
 * device instance topp_t10 r0 *1 0,0 
-Rtopp_t10 topp__t10 topp 0.416898937079
+Rtopp_t10 topp__t10 topp 0.399240270366
 * device instance topp_t11 r0 *1 0,0 
-Rtopp_t11 topp__t11 topp 0.353020148114
+Rtopp_t11 topp__t11 topp 0.338067207284
 * device instance topp_t12 r0 *1 0,0 
-Rtopp_t12 topp__t12 topp 0.291338442112
+Rtopp_t12 topp__t12 topp 0.278998164908
 * device instance topp_t13 r0 *1 0,0 
-Rtopp_t13 topp__t13 topp 0.233600754218
+Rtopp_t13 topp__t13 topp 0.223706083122
 * device instance topp_t14 r0 *1 0,0 
-Rtopp_t14 topp__t14 topp 0.183567149922
+Rtopp_t14 topp__t14 topp 0.175791761616
 * device instance topp_t15 r0 *1 0,0 
-Rtopp_t15 topp__t15 topp 0.149200691454
+Rtopp_t15 topp__t15 topp 0.142880969696
 * device instance topp_t16 r0 *1 0,0 
-Rtopp_t16 topp__t16 topp 0.142341686695
+Rtopp_t16 topp__t16 topp 0.136312493092
 * device instance topp_t17 r0 *1 0,0 
-Rtopp_t17 topp__t17 topp 0.166426641055
+Rtopp_t17 topp__t17 topp 0.159377276508
 * device instance topp_t18 r0 *1 0,0 
-Rtopp_t18 topp__t18 topp 0.48210225486
+Rtopp_t18 topp__t18 topp 0.461681758949
 * device instance topp_t19 r0 *1 0,0 
-Rtopp_t19 topp__t19 topp 0.326585816291
+Rtopp_t19 topp__t19 topp 0.312752559427
 * device instance topp_t20 r0 *1 0,0 
-Rtopp_t20 topp__t20 topp 0.258675778303
+Rtopp_t20 topp__t20 topp 0.247718999694
 * device instance topp_t21 r0 *1 0,0 
-Rtopp_t21 topp__t21 topp 0.191322718983
+Rtopp_t21 topp__t21 topp 0.183218826579
 * device instance topp_t22 r0 *1 0,0 
-Rtopp_t22 topp__t22 topp 0.125427146018
+Rtopp_t22 topp__t22 topp 0.120114404797
 * device instance topp_t23 r0 *1 0,0 
-Rtopp_t23 topp__t23 topp 0.0655432434226
+Rtopp_t23 topp__t23 topp 0.0627670159297
 * device instance topp_t24 r0 *1 0,0 
-Rtopp_t24 topp__t24 topp 0.0479189544878
+Rtopp_t24 topp__t24 topp 0.0458892423171
 * device instance topp_t25 r0 *1 0,0 
-Rtopp_t25 topp__t25 topp 0.0986554472942
+Rtopp_t25 topp__t25 topp 0.0944766799521
 * device instance topp_t26 r0 *1 0,0 
-Rtopp_t26 topp__t26 topp 0.163113242881
+Rtopp_t26 topp__t26 topp 0.156204224564
 * device instance topp_t27 r0 *1 0,0 
-Rtopp_t27 topp__t27 topp 0.45390578425
+Rtopp_t27 topp__t27 topp 0.434679611549
 * device instance topp_t28 r0 *1 0,0 
-Rtopp_t28 topp__t28 topp 0.705067424035
+Rtopp_t28 topp__t28 topp 0.675202750504
 * device instance topp_t29 r0 *1 0,0 
-Rtopp_t29 topp__t29 topp 0.640463212924
+Rtopp_t29 topp__t29 topp 0.613334992118
 * device instance topp_t30 r0 *1 0,0 
-Rtopp_t30 topp__t30 topp 0.576803730418
+Rtopp_t30 topp__t30 topp 0.552371946289
 * device instance topp_t31 r0 *1 0,0 
-Rtopp_t31 topp__t31 topp 0.514439813175
+Rtopp_t31 topp__t31 topp 0.492649589222
 * device instance topp_t32 r0 *1 0,0 
-Rtopp_t32 topp__t32 topp 0.0525284821549
+Rtopp_t32 topp__t32 topp 0.0503035233536
 * device instance topp_t33 r0 *1 0,0 
-Rtopp_t33 topp__t33 topp 0.10097481131
+Rtopp_t33 topp__t33 topp 0.0966978022301
 * device instance topp_t34 r0 *1 0,0 
-Rtopp_t34 topp__t34 topp 0.164526427183
+Rtopp_t34 topp__t34 topp 0.157557550353
 * device instance topp_t35 r0 *1 0,0 
-Rtopp_t35 topp__t35 topp 0.231037528563
+Rtopp_t35 topp__t35 topp 0.221251428499
 * device instance topp_t36 r0 *1 0,0 
-Rtopp_t36 topp__t36 topp 0.230033311428
+Rtopp_t36 topp__t36 topp 0.220289747177
 * device instance topp_t37 r0 *1 0,0 
-Rtopp_t37 topp__t37 topp 0.708351767195
+Rtopp_t37 topp__t37 topp 0.678347978123
 * device instance topp_t38 r0 *1 0,0 
-Rtopp_t38 topp__t38 topp 0.776892858493
+Rtopp_t38 topp__t38 topp 0.743985861521
 * device instance topp_t39 r0 *1 0,0 
-Rtopp_t39 topp__t39 topp 0.845457960343
+Rtopp_t39 topp__t39 topp 0.809646738453
 * device instance topp_t40 r0 *1 0,0 
-Rtopp_t40 topp__t40 topp 0.914041669443
+Rtopp_t40 topp__t40 topp 0.875325434483
 * device instance topp_t41 r0 *1 0,0 
-Rtopp_t41 topp__t41 topp 0.982640089702
+Rtopp_t41 topp__t41 topp 0.941018218549
 * device instance topp_t42 r0 *1 0,0 
-Rtopp_t42 topp__t42 topp 1.05125034123
+Rtopp_t42 topp__t42 topp 1.00672233275
 * device instance topp_t43 r0 *1 0,0 
-Rtopp_t43 topp__t43 topp 0.211118117591
+Rtopp_t43 topp__t43 topp 0.202175747765
 * device instance topp_t44 r0 *1 0,0 
-Rtopp_t44 topp__t44 topp 0.991505653148
+Rtopp_t44 topp__t44 topp 0.949508261656
 * device instance topp_t45 r0 *1 0,0 
-Rtopp_t45 topp__t45 topp 0.365845866472
+Rtopp_t45 topp__t45 topp 0.350349664276
 * device instance topp_t46 r0 *1 0,0 
-Rtopp_t46 topp__t46 topp 0.43412173097
+Rtopp_t46 topp__t46 topp 0.415733555136
 * device instance topp_t47 r0 *1 0,0 
-Rtopp_t47 topp__t47 topp 0.428991683864
+Rtopp_t47 topp__t47 topp 0.410820802401
 * device instance topp_t48 r0 *1 0,0 
-Rtopp_t48 topp__t48 topp 0.266233457586
+Rtopp_t48 topp__t48 topp 0.254956556934
 * device instance topp_t49 r0 *1 0,0 
-Rtopp_t49 topp__t49 topp 0.162199818551
+Rtopp_t49 topp__t49 topp 0.155329490321
 * device instance topp_t50 r0 *1 0,0 
-Rtopp_t50 topp__t50 topp 0.518741170608
+Rtopp_t50 topp__t50 topp 0.496768753249
 * device instance topp_t51 r0 *1 0,0 
-Rtopp_t51 topp__t51 topp 0.585306419451
+Rtopp_t51 topp__t51 topp 0.560514485323
 * device instance topp_t52 r0 *1 0,0 
-Rtopp_t52 topp__t52 topp 0.652312171325
+Rtopp_t52 topp__t52 topp 0.624682061958
 * device instance topp_t53 r0 *1 0,0 
-Rtopp_t53 topp__t53 topp 0.719635390116
+Rtopp_t53 topp__t53 topp 0.689153658505
 * device instance topp_t54 r0 *1 0,0 
-Rtopp_t54 topp__t54 topp 0.787194627901
+Rtopp_t54 topp__t54 topp 0.753851276945
 * device instance topp_t55 r0 *1 0,0 
-Rtopp_t55 topp__t55 topp 0.854933933896
+Rtopp_t55 topp__t55 topp 0.818721336411
 * device instance topp_t56 r0 *1 0,0 
-Rtopp_t56 topp__t56 topp 0.808263673036
+Rtopp_t56 topp__t56 topp 0.77402789657
 * device instance topp_t57 r0 *1 0,0 
-Rtopp_t57 topp__t57 topp 0.990804932622
+Rtopp_t57 topp__t57 topp 0.948837221682
 * device instance topp_t58 r0 *1 0,0 
-Rtopp_t58 topp__t58 topp 1.05888627745
+Rtopp_t58 topp__t58 topp 1.01403483217
 * device instance topp_t59 r0 *1 0,0 
-Rtopp_t59 topp__t59 topp 0.742623644695
+Rtopp_t59 topp__t59 topp 0.711168195259
 * device instance topp_t60 r0 *1 0,0 
-Rtopp_t60 topp__t60 topp 0.922813655132
+Rtopp_t60 topp__t60 topp 0.883725863523
 * device instance topp_t61 r0 *1 0,0 
-Rtopp_t61 topp__t61 topp 0.680812227771
+Rtopp_t61 topp__t61 topp 0.651974936151
 * device instance topp_t62 r0 *1 0,0 
-Rtopp_t62 topp__t62 topp 0.613659795128
+Rtopp_t62 topp__t62 topp 0.587666891732
 * device instance topp_t63 r0 *1 0,0 
-Rtopp_t63 topp__t63 topp 0.546889166533
+Rtopp_t63 topp__t63 topp 0.523724479215
 * device instance topp_t64 r0 *1 0,0 
-Rtopp_t64 topp__t64 topp 0.480659482822
+Rtopp_t64 topp__t64 topp 0.460300098677
 * device instance topp_t65 r0 *1 0,0 
-Rtopp_t65 topp__t65 topp 0.415229669006
+Rtopp_t65 topp__t65 topp 0.397641707795
 * device instance topp_t66 r0 *1 0,0 
-Rtopp_t66 topp__t66 topp 0.351047260721
+Rtopp_t66 topp__t66 topp 0.336177885853
 * device instance topp_t67 r0 *1 0,0 
-Rtopp_t67 topp__t67 topp 0.288944704291
+Rtopp_t67 topp__t67 topp 0.276705819089
 * device instance topp_t68 r0 *1 0,0 
-Rtopp_t68 topp__t68 topp 0.230608470478
+Rtopp_t68 topp__t68 topp 0.220840544107
 * device instance topp_t69 r0 *1 0,0 
-Rtopp_t69 topp__t69 topp 0.394765492623
+Rtopp_t69 topp__t69 topp 0.378044336381
 * device instance topp_t70 r0 *1 0,0 
-Rtopp_t70 topp__t70 topp 1.01171763457
+Rtopp_t70 topp__t70 topp 0.968864120381
 * device instance topp_t71 r0 *1 0,0 
-Rtopp_t71 topp__t71 topp 0.943113894806
+Rtopp_t71 topp__t71 topp 0.903166242126
 * device instance topp_t72 r0 *1 0,0 
-Rtopp_t72 topp__t72 topp 0.874523542671
+Rtopp_t72 topp__t72 topp 0.837481184442
 * device instance topp_t73 r0 *1 0,0 
-Rtopp_t73 topp__t73 topp 0.805949996239
+Rtopp_t73 topp__t73 topp 0.771812220617
 * device instance topp_t74 r0 *1 0,0 
-Rtopp_t74 topp__t74 topp 0.73739794401
+Rtopp_t74 topp__t74 topp 0.706163840562
 * device instance topp_t75 r0 *1 0,0 
-Rtopp_t75 topp__t75 topp 0.668873994758
+Rtopp_t75 topp__t75 topp 0.64054237312
 * device instance topp_t76 r0 *1 0,0 
-Rtopp_t76 topp__t76 topp 0.600387770976
+Rtopp_t76 topp__t76 topp 0.574957033204
 * device instance topp_t77 r0 *1 0,0 
-Rtopp_t77 topp__t77 topp 0.531953843724
+Rtopp_t77 topp__t77 topp 0.509421774683
 * device instance topp_t78 r0 *1 0,0 
-Rtopp_t78 topp__t78 topp 1.08033221153
+Rtopp_t78 topp__t78 topp 1.0345723768
 * device instance topp_t79 r0 *1 0,0 
-Rtopp_t79 topp__t79 topp 0.839816041456
+Rtopp_t79 topp__t79 topp 0.804243795386
 * device instance topp_t80 r0 *1 0,0 
-Rtopp_t80 topp__t80 topp 0.786361264408
+Rtopp_t80 topp__t80 topp 0.753053212386
 * device instance topp_t81 r0 *1 0,0 
-Rtopp_t81 topp__t81 topp 0.735440993198
+Rtopp_t81 topp__t81 topp 0.704289780683
 * device instance topp_t82 r0 *1 0,0 
-Rtopp_t82 topp__t82 topp 0.687618522461
+Rtopp_t82 topp__t82 topp 0.658492935337
 * device instance topp_t83 r0 *1 0,0 
-Rtopp_t83 topp__t83 topp 0.643584782315
+Rtopp_t83 topp__t83 topp 0.616324340607
 * device instance topp_t84 r0 *1 0,0 
-Rtopp_t84 topp__t84 topp 0.604168745687
+Rtopp_t84 topp__t84 topp 0.578577856458
 * device instance topp_t85 r0 *1 0,0 
-Rtopp_t85 topp__t85 topp 0.570328621185
+Rtopp_t85 topp__t85 topp 0.546171104476
 * device instance topp_t86 r0 *1 0,0 
-Rtopp_t86 topp__t86 topp 0.543107687905
+Rtopp_t86 topp__t86 topp 0.520103173388
 * device instance topp_t87 r0 *1 0,0 
-Rtopp_t87 topp__t87 topp 0.748243674513
+Rtopp_t87 topp__t87 topp 0.716550176418
 * device instance topp_t88 r0 *1 0,0 
-Rtopp_t88 topp__t88 topp 0.512501214262
+Rtopp_t88 topp__t88 topp 0.490793103908
 * device instance topp_t89 r0 *1 0,0 
-Rtopp_t89 topp__t89 topp 0.510546573842
+Rtopp_t89 topp__t89 topp 0.488921256559
 * device instance topp_t90 r0 *1 0,0 
-Rtopp_t90 topp__t90 topp 0.256754037491
+Rtopp_t90 topp__t90 topp 0.24587865842
 * device instance topp_t91 r0 *1 0,0 
-Rtopp_t91 topp__t91 topp 0.23342361399
+Rtopp_t91 topp__t91 topp 0.223536446056
 * device instance topp_t92 r0 *1 0,0 
-Rtopp_t92 topp__t92 topp 0.229100181163
+Rtopp_t92 topp__t92 topp 0.219396141687
 * device instance topp_t93 r0 *1 0,0 
-Rtopp_t93 topp__t93 topp 0.244792900409
+Rtopp_t93 topp__t93 topp 0.234424161471
 * device instance topp_t94 r0 *1 0,0 
-Rtopp_t94 topp__t94 topp 0.277121989046
+Rtopp_t94 topp__t94 topp 0.265383880819
 * device instance topp_t95 r0 *1 0,0 
-Rtopp_t95 topp__t95 topp 0.815884958225
+Rtopp_t95 topp__t95 topp 0.781326365549
 * device instance topp_t96 r0 *1 0,0 
-Rtopp_t96 topp__t96 topp 0.523539441514
+Rtopp_t96 topp__t96 topp 0.501363782891
 * device instance topp_t97 r0 *1 0,0 
-Rtopp_t97 topp__t97 topp 0.884473482373
+Rtopp_t97 topp__t97 topp 0.847009672675
 * device instance topp_t98 r0 *1 0,0 
-Rtopp_t98 topp__t98 topp 1.08011789729
+Rtopp_t98 topp__t98 topp 1.0343671403
 * device instance topp_t99 r0 *1 0,0 
-Rtopp_t99 topp__t99 topp 1.01148878237
+Rtopp_t99 topp__t99 topp 0.968644961717
 * device instance topp_t100 r0 *1 0,0 
-Rtopp_t100 topp__t100 topp 1.03600203845
+Rtopp_t100 topp__t100 topp 0.992119905196
 * device instance topp_t101 r0 *1 0,0 
-Rtopp_t101 topp__t101 topp 0.969118914348
+Rtopp_t101 topp__t101 topp 0.928069762163
 * device instance topp_t102 r0 *1 0,0 
-Rtopp_t102 topp__t102 topp 0.90250710704
+Rtopp_t102 topp__t102 topp 0.86427944371
 * device instance topp_t103 r0 *1 0,0 
-Rtopp_t103 topp__t103 topp 0.836231456003
+Rtopp_t103 topp__t103 topp 0.800811042893
 * device instance topp_t104 r0 *1 0,0 
-Rtopp_t104 topp__t104 topp 0.463595372936
+Rtopp_t104 topp__t104 topp 0.443958776504
 * device instance topp_t105 r0 *1 0,0 
-Rtopp_t105 topp__t105 topp 0.942868391313
+Rtopp_t105 topp__t105 topp 0.902931137471
 * device instance topp_t106 r0 *1 0,0 
-Rtopp_t106 topp__t106 topp 0.874258778308
+Rtopp_t106 topp__t106 topp 0.837227634752
 * device instance topp_t107 r0 *1 0,0 
-Rtopp_t107 topp__t107 topp 0.805662696915
+Rtopp_t107 topp__t107 topp 0.771537090484
 * device instance topp_t108 r0 *1 0,0 
-Rtopp_t108 topp__t108 topp 0.737083925067
+Rtopp_t108 topp__t108 topp 0.705863122578
 * device instance topp_t109 r0 *1 0,0 
-Rtopp_t109 topp__t109 topp 0.668527789718
+Rtopp_t109 topp__t109 topp 0.640210832352
 * device instance topp_t110 r0 *1 0,0 
-Rtopp_t110 topp__t110 topp 0.600002050246
+Rtopp_t110 topp__t110 topp 0.574587650519
 * device instance topp_t111 r0 *1 0,0 
-Rtopp_t111 topp__t111 topp 0.531518463098
+Rtopp_t111 topp__t111 topp 0.509004835557
 * device instance topp_t112 r0 *1 0,0 
-Rtopp_t112 topp__t112 topp 0.463095729379
+Rtopp_t112 topp__t112 topp 0.443480296443
 * device instance topp_t113 r0 *1 0,0 
-Rtopp_t113 topp__t113 topp 0.770378724656
+Rtopp_t113 topp__t113 topp 0.737747648077
 * device instance topp_t114 r0 *1 0,0 
-Rtopp_t114 topp__t114 topp 0.395351501077
+Rtopp_t114 topp__t114 topp 0.378605523165
 * device instance topp_t115 r0 *1 0,0 
-Rtopp_t115 topp__t115 topp 0.327293920874
+Rtopp_t115 topp__t115 topp 0.31343067069
 * device instance topp_t116 r0 *1 0,0 
-Rtopp_t116 topp__t116 topp 0.25956920757
+Rtopp_t116 topp__t116 topp 0.24857458581
 * device instance topp_t117 r0 *1 0,0 
-Rtopp_t117 topp__t117 topp 0.192528953764
+Rtopp_t117 topp__t117 topp 0.184373968647
 * device instance topp_t118 r0 *1 0,0 
-Rtopp_t118 topp__t118 topp 0.127259515151
+Rtopp_t118 topp__t118 topp 0.121869159926
 * device instance topp_t119 r0 *1 0,0 
-Rtopp_t119 topp__t119 topp 0.0689850128409
+Rtopp_t119 topp__t119 topp 0.0660630016731
 * device instance topp_t120 r0 *1 0,0 
-Rtopp_t120 topp__t120 topp 0.321101216404
+Rtopp_t120 topp__t120 topp 0.307500271769
 * device instance topp_t121 r0 *1 0,0 
-Rtopp_t121 topp__t121 topp 0.396041616768
+Rtopp_t121 topp__t121 topp 0.379266407496
 * device instance topp_t122 r0 *1 0,0 
-Rtopp_t122 topp__t122 topp 0.95234748538
+Rtopp_t122 topp__t122 topp 0.912008723767
 * device instance topp_t123 r0 *1 0,0 
-Rtopp_t123 topp__t123 topp 1.01964966568
+Rtopp_t123 topp__t123 topp 0.976460172956
 * device instance topp_t124 r0 *1 0,0 
-Rtopp_t124 topp__t124 topp 0.951617931312
+Rtopp_t124 topp__t124 topp 0.911310071558
 * device instance topp_t125 r0 *1 0,0 
-Rtopp_t125 topp__t125 topp 0.883687894737
+Rtopp_t125 topp__t125 topp 0.846257360323
 * device instance topp_t126 r0 *1 0,0 
-Rtopp_t126 topp__t126 topp 0.342204361589
+Rtopp_t126 topp__t126 topp 0.327709547063
 * device instance topp_t127 r0 *1 0,0 
-Rtopp_t127 topp__t127 topp 0.207802343251
+Rtopp_t127 topp__t127 topp 0.199000420302
 * device instance topp_t128 r0 *1 0,0 
-Rtopp_t128 topp__t128 topp 0.263611851447
+Rtopp_t128 topp__t128 topp 0.25244599466
 * device instance topp_t129 r0 *1 0,0 
-Rtopp_t129 topp__t129 topp 0.294609995772
+Rtopp_t129 topp__t129 topp 0.282131144753
 * device instance topp_t130 r0 *1 0,0 
-Rtopp_t130 topp__t130 topp 1.08840231606
+Rtopp_t130 topp__t130 topp 1.04230065439
 * device instance topp_t131 r0 *1 0,0 
-Rtopp_t131 topp__t131 topp 1.02033057704
+Rtopp_t131 topp__t131 topp 0.977112242822
 * device instance topp_t132 r0 *1 0,0 
-Rtopp_t132 topp__t132 topp 1.08776401664
+Rtopp_t132 topp__t132 topp 1.04168939153
 * device instance topp_t133 r0 *1 0,0 
-Rtopp_t133 topp__t133 topp 0.82525542129
+Rtopp_t133 topp__t133 topp 0.790299922147
 * device instance topp_t134 r0 *1 0,0 
-Rtopp_t134 topp__t134 topp 0.874056104937
+Rtopp_t134 topp__t134 topp 0.837033546055
 * device instance topp_t135 r0 *1 0,0 
-Rtopp_t135 topp__t135 topp 0.925385325378
+Rtopp_t135 topp__t135 topp 0.886188605049
 * device instance topp_t136 r0 *1 0,0 
-Rtopp_t136 topp__t136 topp 0.978845385091
+Rtopp_t136 topp__t136 topp 0.937384246955
 * device instance topp_t137 r0 *1 0,0 
-Rtopp_t137 topp__t137 topp 1.03410586356
+Rtopp_t137 topp__t137 topp 0.990304046939
 * device instance topp_t138 r0 *1 0,0 
-Rtopp_t138 topp__t138 topp 1.09089318809
+Rtopp_t138 topp__t138 topp 1.04468602008
 * device instance topp_t139 r0 *1 0,0 
-Rtopp_t139 topp__t139 topp 1.14898099211
+Rtopp_t139 topp__t139 topp 1.10031338806
 * device instance topp_t140 r0 *1 0,0 
-Rtopp_t140 topp__t140 topp 1.2081817141
+Rtopp_t140 topp__t140 topp 1.15700653393
 * device instance topp_t141 r0 *1 0,0 
-Rtopp_t141 topp__t141 topp 0.488520566722
+Rtopp_t141 topp__t141 topp 0.467828209167
 * device instance topp_t142 r0 *1 0,0 
-Rtopp_t142 topp__t142 topp 0.653339168925
+Rtopp_t142 topp__t142 topp 0.625665558828
 * device instance topp_t143 r0 *1 0,0 
-Rtopp_t143 topp__t143 topp 0.713988539025
+Rtopp_t143 topp__t143 topp 0.683745992148
 * device instance topp_t144 r0 *1 0,0 
-Rtopp_t144 topp__t144 topp 0.622182937934
+Rtopp_t144 topp__t144 topp 0.595829018174
 * device instance topp_t145 r0 *1 0,0 
-Rtopp_t145 topp__t145 topp 0.939565512887
+Rtopp_t145 topp__t145 topp 0.899768159688
 * device instance topp_t146 r0 *1 0,0 
-Rtopp_t146 topp__t146 topp 0.987495457638
+Rtopp_t146 topp__t146 topp 0.945667926752
 * device instance topp_t147 r0 *1 0,0 
-Rtopp_t147 topp__t147 topp 1.03776084256
+Rtopp_t147 topp__t147 topp 0.993804211305
 * device instance topp_t148 r0 *1 0,0 
-Rtopp_t148 topp__t148 topp 1.09003863027
+Rtopp_t148 topp__t148 topp 1.04386765893
 * device instance topp_t149 r0 *1 0,0 
-Rtopp_t149 topp__t149 topp 1.14405298227
+Rtopp_t149 topp__t149 topp 1.09559411486
 * device instance topp_t150 r0 *1 0,0 
-Rtopp_t150 topp__t150 topp 1.19956933883
+Rtopp_t150 topp__t150 topp 1.14875895466
 * device instance topp_t151 r0 *1 0,0 
-Rtopp_t151 topp__t151 topp 1.25638860736
+Rtopp_t151 topp__t151 topp 1.20317151874
 * device instance topp_t152 r0 *1 0,0 
-Rtopp_t152 topp__t152 topp 0.77945834257
+Rtopp_t152 topp__t152 topp 0.746442678907
 * device instance topp_t153 r0 *1 0,0 
-Rtopp_t153 topp__t153 topp 0.537871756238
+Rtopp_t153 topp__t153 topp 0.515089021064
 * device instance topp_t154 r0 *1 0,0 
-Rtopp_t154 topp__t154 topp 0.594441643128
+Rtopp_t154 topp__t154 topp 0.569262766612
 * device instance topp_t155 r0 *1 0,0 
-Rtopp_t155 topp__t155 topp 0.699200963665
+Rtopp_t155 topp__t155 topp 0.6695847769
 * device instance topp_t156 r0 *1 0,0 
-Rtopp_t156 topp__t156 topp 0.737224841467
+Rtopp_t156 topp__t156 topp 0.705998070156
 * device instance topp_t157 r0 *1 0,0 
-Rtopp_t157 topp__t157 topp 0.70323868693
+Rtopp_t157 topp__t157 topp 0.673451473561
 * device instance topp_t158 r0 *1 0,0 
-Rtopp_t158 topp__t158 topp 0.759915926273
+Rtopp_t158 topp__t158 topp 0.727728024413
 * device instance topp_t159 r0 *1 0,0 
-Rtopp_t159 topp__t159 topp 0.818435178161
+Rtopp_t159 topp__t159 topp 0.78376856534
 * device instance topp_t160 r0 *1 0,0 
-Rtopp_t160 topp__t160 topp 0.878428385437
+Rtopp_t160 topp__t160 topp 0.841220629047
 * device instance topp_t161 r0 *1 0,0 
-Rtopp_t161 topp__t161 topp 0.939613259523
+Rtopp_t161 topp__t161 topp 0.899813883911
 * device instance topp_t162 r0 *1 0,0 
-Rtopp_t162 topp__t162 topp 1.00177147506
+Rtopp_t162 topp__t162 topp 0.959339252217
 * device instance topp_t163 r0 *1 0,0 
-Rtopp_t163 topp__t163 topp 1.06473257706
+Rtopp_t163 topp__t163 topp 1.01963349898
 * device instance topp_t164 r0 *1 0,0 
-Rtopp_t164 topp__t164 topp 1.12836217355
+Rtopp_t164 topp__t164 topp 1.08056792468
 * device instance topp_t165 r0 *1 0,0 
-Rtopp_t165 topp__t165 topp 0.664627781199
+Rtopp_t165 topp__t165 topp 0.636476017228
 * device instance topp_t166 r0 *1 0,0 
-Rtopp_t166 topp__t166 topp 0.869689567961
+Rtopp_t166 topp__t166 topp 0.832851963307
 * device instance topp_t167 r0 *1 0,0 
-Rtopp_t167 topp__t167 topp 0.829641924311
+Rtopp_t167 topp__t167 topp 0.794500625235
 * device instance topp_t168 r0 *1 0,0 
-Rtopp_t168 topp__t168 topp 0.793528740608
+Rtopp_t168 topp__t168 topp 0.759917094448
 * device instance topp_t169 r0 *1 0,0 
-Rtopp_t169 topp__t169 topp 0.711185579485
+Rtopp_t169 topp__t169 topp 0.681061758093
 * device instance topp_t170 r0 *1 0,0 
-Rtopp_t170 topp__t170 topp 0.761101918953
+Rtopp_t170 topp__t170 topp 0.728863781779
 * device instance topp_t171 r0 *1 0,0 
-Rtopp_t171 topp__t171 topp 0.813758990883
+Rtopp_t171 topp__t171 topp 0.779290448205
 * device instance topp_t172 r0 *1 0,0 
-Rtopp_t172 topp__t172 topp 0.868658518113
+Rtopp_t172 topp__t172 topp 0.831864585832
 * device instance topp_t173 r0 *1 0,0 
-Rtopp_t173 topp__t173 topp 0.925401485076
+Rtopp_t173 topp__t173 topp 0.886204080267
 * device instance topp_t174 r0 *1 0,0 
-Rtopp_t174 topp__t174 topp 0.983668926881
+Rtopp_t174 topp__t174 topp 0.942003477077
 * device instance topp_t175 r0 *1 0,0 
-Rtopp_t175 topp__t175 topp 1.04320542966
+Rtopp_t175 topp__t175 topp 0.999018181012
 * device instance topp_t176 r0 *1 0,0 
-Rtopp_t176 topp__t176 topp 1.10380566265
+Rtopp_t176 topp__t176 topp 1.05705155853
 * device instance topp_t177 r0 *1 0,0 
-Rtopp_t177 topp__t177 topp 0.648886313793
+Rtopp_t177 topp__t177 topp 0.621401314119
 * device instance topp_t178 r0 *1 0,0 
-Rtopp_t178 topp__t178 topp 0.775979097469
+Rtopp_t178 topp__t178 topp 0.743110804845
 * device instance topp_t179 r0 *1 0,0 
-Rtopp_t179 topp__t179 topp 0.549891014672
+Rtopp_t179 topp__t179 topp 0.526599177507
 * device instance topp_t180 r0 *1 0,0 
-Rtopp_t180 topp__t180 topp 0.597493604403
+Rtopp_t180 topp__t180 topp 0.572185455389
 * device instance topp_t181 r0 *1 0,0 
-Rtopp_t181 topp__t181 topp 1.16530368357
+Rtopp_t181 topp__t181 topp 1.11594469621
 * device instance topp_t182 r0 *1 0,0 
-Rtopp_t182 topp__t182 topp 1.07464176892
+Rtopp_t182 topp__t182 topp 1.02912296533
 * device instance topp_t183 r0 *1 0,0 
-Rtopp_t183 topp__t183 topp 0.845184090876
+Rtopp_t183 topp__t183 topp 0.809384469326
 * device instance topp_t184 r0 *1 0,0 
-Rtopp_t184 topp__t184 topp 0.913788355277
+Rtopp_t184 topp__t184 topp 0.875082849993
 * device instance topp_t185 r0 *1 0,0 
-Rtopp_t185 topp__t185 topp 0.98240446388
+Rtopp_t185 topp__t185 topp 0.940792573174
 * device instance topp_t186 r0 *1 0,0 
-Rtopp_t186 topp__t186 topp 1.05103009695
+Rtopp_t186 topp__t186 topp 1.0065114174
 * device instance topp_t187 r0 *1 0,0 
-Rtopp_t187 topp__t187 topp 0.894346570855
+Rtopp_t187 topp__t187 topp 0.856464564891
 * device instance topp_t188 r0 *1 0,0 
-Rtopp_t188 topp__t188 topp 0.366478121111
+Rtopp_t188 topp__t188 topp 0.350955138386
 * device instance topp_t189 r0 *1 0,0 
-Rtopp_t189 topp__t189 topp 0.550188317794
+Rtopp_t189 topp__t189 topp 0.526883887705
 * device instance topp_t190 r0 *1 0,0 
-Rtopp_t190 topp__t190 topp 0.613350134592
+Rtopp_t190 topp__t190 topp 0.587370347545
 * device instance topp_t191 r0 *1 0,0 
-Rtopp_t191 topp__t191 topp 0.677588335061
+Rtopp_t191 topp__t191 topp 0.648887598472
 * device instance topp_t192 r0 *1 0,0 
-Rtopp_t192 topp__t192 topp 0.502510217037
+Rtopp_t192 topp__t192 topp 0.481225297232
 * device instance topp_t193 r0 *1 0,0 
-Rtopp_t193 topp__t193 topp 0.570970858095
+Rtopp_t193 topp__t193 topp 0.546786138036
 * device instance topp_t194 r0 *1 0,0 
-Rtopp_t194 topp__t194 topp 0.639480480548
+Rtopp_t194 topp__t194 topp 0.612393885521
 * device instance topp_t195 r0 *1 0,0 
-Rtopp_t195 topp__t195 topp 0.708024865983
+Rtopp_t195 topp__t195 topp 0.678034923527
 * device instance topp_t196 r0 *1 0,0 
-Rtopp_t196 topp__t196 topp 0.776594809627
+Rtopp_t196 topp__t196 topp 0.743700437167
 * device instance topp_t197 r0 *1 0,0 
-Rtopp_t197 topp__t197 topp 1.00762552442
+Rtopp_t197 topp__t197 topp 0.964945340507
 * device instance topp_t198 r0 *1 0,0 
-Rtopp_t198 topp__t198 topp 0.874372240112
+Rtopp_t198 topp__t198 topp 0.837336290634
 * device instance topp_t199 r0 *1 0,0 
-Rtopp_t199 topp__t199 topp 0.940850585933
+Rtopp_t199 topp__t199 topp 0.900998800653
 * device instance topp_t200 r0 *1 0,0 
-Rtopp_t200 topp__t200 topp 1.05954197382
+Rtopp_t200 topp__t200 topp 1.01466275509
 * device instance topp_t201 r0 *1 0,0 
-Rtopp_t201 topp__t201 topp 0.584747373326
+Rtopp_t201 topp__t201 topp 0.559979118819
 * device instance topp_t202 r0 *1 0,0 
-Rtopp_t202 topp__t202 topp 0.507146931739
+Rtopp_t202 topp__t202 topp 0.485665613737
 * device instance topp_t203 r0 *1 0,0 
-Rtopp_t203 topp__t203 topp 0.839013615621
+Rtopp_t203 topp__t203 topp 0.803475358052
 * device instance topp_t204 r0 *1 0,0 
-Rtopp_t204 topp__t204 topp 0.902873466399
+Rtopp_t204 topp__t204 topp 0.864630285116
 * device instance topp_t205 r0 *1 0,0 
-Rtopp_t205 topp__t205 topp 0.967395217633
+Rtopp_t205 topp__t205 topp 0.926419076394
 * device instance topp_t206 r0 *1 0,0 
-Rtopp_t206 topp__t206 topp 1.03245478328
+Rtopp_t206 topp__t206 topp 0.988722901775
 * device instance topp_t207 r0 *1 0,0 
-Rtopp_t207 topp__t207 topp 1.09795656269
+Rtopp_t207 topp__t207 topp 1.05145021
 * device instance topp_t208 r0 *1 0,0 
-Rtopp_t208 topp__t208 topp 0.434654681947
+Rtopp_t208 topp__t208 topp 0.416243931808
 * device instance topp_t209 r0 *1 0,0 
-Rtopp_t209 topp__t209 topp 0.484445607755
+Rtopp_t209 topp__t209 topp 0.463925854004
 * device instance topp_t210 r0 *1 0,0 
-Rtopp_t210 topp__t210 topp 0.779545550959
+Rtopp_t210 topp__t210 topp 0.746526193394
 * device instance topp_t211 r0 *1 0,0 
-Rtopp_t211 topp__t211 topp 0.813824148884
+Rtopp_t211 topp__t211 topp 0.779352846297
 * device instance topp_t212 r0 *1 0,0 
-Rtopp_t212 topp__t212 topp 0.852270254222
+Rtopp_t212 topp__t212 topp 0.816170482718
 * device instance topp_t213 r0 *1 0,0 
-Rtopp_t213 topp__t213 topp 0.502970708357
+Rtopp_t213 topp__t213 topp 0.481666283434
 * device instance topp_t214 r0 *1 0,0 
-Rtopp_t214 topp__t214 topp 0.57137617734
+Rtopp_t214 topp__t214 topp 0.547174289098
 * device instance topp_t215 r0 *1 0,0 
-Rtopp_t215 topp__t215 topp 0.639842402658
+Rtopp_t215 topp__t215 topp 0.612740477629
 * device instance topp_t216 r0 *1 0,0 
-Rtopp_t216 topp__t216 topp 0.387838989623
+Rtopp_t216 topp__t216 topp 0.371411220572
 * device instance topp_t217 r0 *1 0,0 
-Rtopp_t217 topp__t217 topp 0.452810734367
+Rtopp_t217 topp__t217 topp 0.433630944899
 * device instance topp_t218 r0 *1 0,0 
-Rtopp_t218 topp__t218 topp 0.389625624911
+Rtopp_t218 topp__t218 topp 0.373122179012
 * device instance topp_t219 r0 *1 0,0 
-Rtopp_t219 topp__t219 topp 0.454341949277
+Rtopp_t219 topp__t219 topp 0.435097301851
 * device instance topp_t220 r0 *1 0,0 
-Rtopp_t220 topp__t220 topp 0.520078309295
+Rtopp_t220 topp__t220 topp 0.4980492545
 * device instance topp_t221 r0 *1 0,0 
-Rtopp_t221 topp__t221 topp 0.65337601316
+Rtopp_t221 topp__t221 topp 0.625700842445
 * device instance topp_t222 r0 *1 0,0 
-Rtopp_t222 topp__t222 topp 0.720599847642
+Rtopp_t222 topp__t222 topp 0.690077264322
 * device instance topp_t223 r0 *1 0,0 
-Rtopp_t223 topp__t223 topp 0.788076409945
+Rtopp_t223 topp__t223 topp 0.75469570918
 * device instance topp_t224 r0 *1 0,0 
-Rtopp_t224 topp__t224 topp 0.855745918507
+Rtopp_t224 topp__t224 topp 0.819498927637
 * device instance topp_t225 r0 *1 0,0 
-Rtopp_t225 topp__t225 topp 0.923565962892
+Rtopp_t225 topp__t225 topp 0.884446305642
 * device instance topp_t226 r0 *1 0,0 
-Rtopp_t226 topp__t226 topp 0.435322213112
+Rtopp_t226 topp__t226 topp 0.416883188229
 * device instance topp_t227 r0 *1 0,0 
-Rtopp_t227 topp__t227 topp 0.750006098893
+Rtopp_t227 topp__t227 topp 0.718237949456
 * device instance topp_t228 r0 *1 0,0 
-Rtopp_t228 topp__t228 topp 0.666108001713
+Rtopp_t228 topp__t228 topp 0.637893539763
 * device instance topp_t229 r0 *1 0,0 
-Rtopp_t229 topp__t229 topp 0.586491816111
+Rtopp_t229 topp__t229 topp 0.561649671914
 * device instance topp_t230 r0 *1 0,0 
-Rtopp_t230 topp__t230 topp 0.375721736624
+Rtopp_t230 topp__t230 topp 0.359807220337
 * device instance topp_t231 r0 *1 0,0 
-Rtopp_t231 topp__t231 topp 0.431681527305
+Rtopp_t231 topp__t231 topp 0.413396711636
 * device instance topp_t232 r0 *1 0,0 
-Rtopp_t232 topp__t232 topp 0.490884324767
+Rtopp_t232 topp__t232 topp 0.470091845068
 * device instance topp_t233 r0 *1 0,0 
-Rtopp_t233 topp__t233 topp 0.55228820486
+Rtopp_t233 topp__t233 topp 0.52889482946
 * device instance topp_t234 r0 *1 0,0 
-Rtopp_t234 topp__t234 topp 0.615234478711
+Rtopp_t234 topp__t234 topp 0.589174876146
 * device instance topp_t235 r0 *1 0,0 
-Rtopp_t235 topp__t235 topp 0.679294507561
+Rtopp_t235 topp__t235 topp 0.650521502302
 * device instance topp_t236 r0 *1 0,0 
-Rtopp_t236 topp__t236 topp 0.744180726606
+Rtopp_t236 topp__t236 topp 0.712659323559
 * device instance topp_t237 r0 *1 0,0 
-Rtopp_t237 topp__t237 topp 0.809694535822
+Rtopp_t237 topp__t237 topp 0.775398152033
 * device instance topp_t238 r0 *1 0,0 
-Rtopp_t238 topp__t238 topp 0.895351489893
+Rtopp_t238 topp__t238 topp 0.857426918385
 * device instance topp_t239 r0 *1 0,0 
-Rtopp_t239 topp__t239 topp 0.942080092795
+Rtopp_t239 topp__t239 topp 0.902176229062
 * device instance topp_t240 r0 *1 0,0 
-Rtopp_t240 topp__t240 topp 1.00877364837
+Rtopp_t240 topp__t240 topp 0.966044833159
 * device instance topp_t241 r0 *1 0,0 
-Rtopp_t241 topp__t241 topp 1.07571836821
+Rtopp_t241 topp__t241 topp 1.0301539629
 * device instance topp_t242 r0 *1 0,0 
-Rtopp_t242 topp__t242 topp 0.875695089898
+Rtopp_t242 topp__t242 topp 0.838603108222
 * device instance topp_t243 r0 *1 0,0 
-Rtopp_t243 topp__t243 topp 0.970312602381
+Rtopp_t243 topp__t243 topp 0.929212888927
 * device instance topp_t244 r0 *1 0,0 
-Rtopp_t244 topp__t244 topp 0.903788777563
+Rtopp_t244 topp__t244 topp 0.865506826274
 * device instance topp_t245 r0 *1 0,0 
-Rtopp_t245 topp__t245 topp 0.837614543929
+Rtopp_t245 topp__t245 topp 0.802135547103
 * device instance topp_t246 r0 *1 0,0 
-Rtopp_t246 topp__t246 topp 0.771879819398
+Rtopp_t246 topp__t246 topp 0.739185160666
 * device instance topp_t247 r0 *1 0,0 
-Rtopp_t247 topp__t247 topp 0.706707258083
+Rtopp_t247 topp__t247 topp 0.676773125792
 * device instance topp_t248 r0 *1 0,0 
-Rtopp_t248 topp__t248 topp 0.642268015162
+Rtopp_t248 topp__t248 topp 0.615063348008
 * device instance topp_t249 r0 *1 0,0 
-Rtopp_t249 topp__t249 topp 0.578807065969
+Rtopp_t249 topp__t249 topp 0.554290426179
 * device instance topp_t250 r0 *1 0,0 
-Rtopp_t250 topp__t250 topp 0.516685008076
+Rtopp_t250 topp__t250 topp 0.49479968398
 * device instance topp_t251 r0 *1 0,0 
-Rtopp_t251 topp__t251 topp 0.324686105905
+Rtopp_t251 topp__t251 topp 0.310933315431
 * device instance topp_t252 r0 *1 0,0 
-Rtopp_t252 topp__t252 topp 0.398953679522
+Rtopp_t252 topp__t252 topp 0.382055123459
 * device instance topp_t253 r0 *1 0,0 
-Rtopp_t253 topp__t253 topp 0.345570399892
+Rtopp_t253 topp__t253 topp 0.330933009449
 * device instance topp_t254 r0 *1 0,0 
-Rtopp_t254 topp__t254 topp 0.298513192004
+Rtopp_t254 topp__t254 topp 0.285869012568
 * device instance topp_t255 r0 *1 0,0 
-Rtopp_t255 topp__t255 topp 0.261223490444
+Rtopp_t255 topp__t255 topp 0.250158797913
 * device instance topp_t256 r0 *1 0,0 
-Rtopp_t256 topp__t256 topp 0.238330987829
+Rtopp_t256 topp__t256 topp 0.228235957338
 * device instance topp_t257 r0 *1 0,0 
-Rtopp_t257 topp__t257 topp 0.234098204181
+Rtopp_t257 topp__t257 topp 0.224182462503
 * device instance topp_t258 r0 *1 0,0 
-Rtopp_t258 topp__t258 topp 0.249476732948
+Rtopp_t258 topp__t258 topp 0.238909600034
 * device instance topp_t259 r0 *1 0,0 
-Rtopp_t259 topp__t259 topp 0.281267973656
+Rtopp_t259 topp__t259 topp 0.269354253178
 * device instance topp_t260 r0 *1 0,0 
-Rtopp_t260 topp__t260 topp 0.456448833022
+Rtopp_t260 topp__t260 topp 0.437114943925
 * device instance topp_t261 r0 *1 0,0 
-Rtopp_t261 topp__t261 topp 0.487779308234
+Rtopp_t261 topp__t261 topp 0.467118348304
 * device instance topp_t262 r0 *1 0,0 
-Rtopp_t262 topp__t262 topp 0.540876263878
+Rtopp_t262 topp__t262 topp 0.517966266209
 * device instance topp_t263 r0 *1 0,0 
-Rtopp_t263 topp__t263 topp 0.553667106808
+Rtopp_t263 topp__t263 topp 0.530215324998
 * device instance topp_t264 r0 *1 0,0 
-Rtopp_t264 topp__t264 topp 0.600970668541
+Rtopp_t264 topp__t264 topp 0.575515240867
 * device instance topp_t265 r0 *1 0,0 
-Rtopp_t265 topp__t265 topp 0.652089399832
+Rtopp_t265 topp__t265 topp 0.624468726439
 * device instance topp_t266 r0 *1 0,0 
-Rtopp_t266 topp__t266 topp 0.706195290228
+Rtopp_t266 topp__t266 topp 0.676282843456
 * device instance topp_t267 r0 *1 0,0 
-Rtopp_t267 topp__t267 topp 0.76265283855
+Rtopp_t267 topp__t267 topp 0.730349008782
 * device instance topp_t268 r0 *1 0,0 
-Rtopp_t268 topp__t268 topp 0.820977026473
+Rtopp_t268 topp__t268 topp 0.786202748104
 * device instance topp_t269 r0 *1 0,0 
-Rtopp_t269 topp__t269 topp 0.941828123712
+Rtopp_t269 topp__t269 topp 0.901934932681
 * device instance topp_t270 r0 *1 0,0 
-Rtopp_t270 topp__t270 topp 1.00384920451
+Rtopp_t270 topp__t270 topp 0.961328974886
 * device instance topp_t271 r0 *1 0,0 
-Rtopp_t271 topp__t271 topp 1.06668767584
+Rtopp_t271 topp__t271 topp 1.02150578527
 * device instance topp_t272 r0 *1 0,0 
-Rtopp_t272 topp__t272 topp 1.13020720748
+Rtopp_t272 topp__t272 topp 1.08233480816
 * device instance topp_t273 r0 *1 0,0 
-Rtopp_t273 topp__t273 topp 0.880797119367
+Rtopp_t273 topp__t273 topp 0.843489030069
 * device instance topp_t274 r0 *1 0,0 
-Rtopp_t274 topp__t274 topp 0.297760105404
+Rtopp_t274 topp__t274 topp 0.285147824599
 * device instance topp_t275 r0 *1 0,0 
-Rtopp_t275 topp__t275 topp 0.439029083201
+Rtopp_t275 topp__t275 topp 0.420433045725
 * device instance topp_t276 r0 *1 0,0 
-Rtopp_t276 topp__t276 topp 0.372628162087
+Rtopp_t276 topp__t276 topp 0.356844680919
 * device instance topp_t277 r0 *1 0,0 
-Rtopp_t277 topp__t277 topp 0.51123883608
+Rtopp_t277 topp__t277 topp 0.489584196516
 * device instance topp_t278 r0 *1 0,0 
-Rtopp_t278 topp__t278 topp 0.58908629099
+Rtopp_t278 topp__t278 topp 0.564134252132
 * device instance topp_t279 r0 *1 0,0 
-Rtopp_t279 topp__t279 topp 0.298536590067
+Rtopp_t279 topp__t279 topp 0.285891419555
 * device instance topp_t280 r0 *1 0,0 
-Rtopp_t280 topp__t280 topp 0.670610966242
+Rtopp_t280 topp__t280 topp 0.642205771376
 * device instance topp_t281 r0 *1 0,0 
-Rtopp_t281 topp__t281 topp 0.324402472598
+Rtopp_t281 topp__t281 topp 0.310661696033
 * device instance topp_t282 r0 *1 0,0 
-Rtopp_t282 topp__t282 topp 0.326536383796
+Rtopp_t282 topp__t282 topp 0.312705220753
 * device instance topp_t283 r0 *1 0,0 
-Rtopp_t283 topp__t283 topp 0.969068941699
+Rtopp_t283 topp__t283 topp 0.928021906215
 * device instance topp_t284 r0 *1 0,0 
-Rtopp_t284 topp__t284 topp 1.03402320389
+Rtopp_t284 topp__t284 topp 0.9902248885
 * device instance topp_t285 r0 *1 0,0 
-Rtopp_t285 topp__t285 topp 1.09943154413
+Rtopp_t285 topp__t285 topp 1.05286271537
 * device instance topp_t286 r0 *1 0,0 
-Rtopp_t286 topp__t286 topp 0.75462200932
+Rtopp_t286 topp__t286 topp 0.722658342897
 * device instance topp_t287 r0 *1 0,0 
-Rtopp_t287 topp__t287 topp 1.03711874916
+Rtopp_t287 topp__t287 topp 0.993189315183
 * device instance topp_t288 r0 *1 0,0 
-Rtopp_t288 topp__t288 topp 1.10415597405
+Rtopp_t288 topp__t288 topp 1.05738703173
 * device instance topp_t289 r0 *1 0,0 
-Rtopp_t289 topp__t289 topp 0.654195036632
+Rtopp_t289 topp__t289 topp 0.626485174385
 * device instance topp_t290 r0 *1 0,0 
-Rtopp_t290 topp__t290 topp 0.630604765659
+Rtopp_t290 topp__t290 topp 0.603894120959
 * device instance topp_t291 r0 *1 0,0 
-Rtopp_t291 topp__t291 topp 0.613832189309
+Rtopp_t291 topp__t291 topp 0.58783198378
 * device instance topp_t292 r0 *1 0,0 
-Rtopp_t292 topp__t292 topp 0.604445121108
+Rtopp_t292 topp__t292 topp 0.578842525393
 * device instance topp_t293 r0 *1 0,0 
-Rtopp_t293 topp__t293 topp 0.602788697532
+Rtopp_t293 topp__t293 topp 0.577256263262
 * device instance topp_t294 r0 *1 0,0 
-Rtopp_t294 topp__t294 topp 0.608926009425
+Rtopp_t294 topp__t294 topp 0.583133615881
 * device instance topp_t295 r0 *1 0,0 
-Rtopp_t295 topp__t295 topp 0.622626627825
+Rtopp_t295 topp__t295 topp 0.596253914609
 * device instance topp_t296 r0 *1 0,0 
-Rtopp_t296 topp__t296 topp 0.643407578476
+Rtopp_t296 topp__t296 topp 0.616154642623
 * device instance topp_t297 r0 *1 0,0 
-Rtopp_t297 topp__t297 topp 0.446441482335
+Rtopp_t297 topp__t297 topp 0.427531476474
 * device instance topp_t298 r0 *1 0,0 
-Rtopp_t298 topp__t298 topp 0.474994096292
+Rtopp_t298 topp__t298 topp 0.454874681991
 * device instance topp_t299 r0 *1 0,0 
-Rtopp_t299 topp__t299 topp 0.396233239257
+Rtopp_t299 topp__t299 topp 0.379449913395
 * device instance topp_t300 r0 *1 0,0 
-Rtopp_t300 topp__t300 topp 1.12727109764
+Rtopp_t300 topp__t300 topp 1.07952306367
 * device instance topp_t301 r0 *1 0,0 
-Rtopp_t301 topp__t301 topp 1.06169440631
+Rtopp_t301 topp__t301 topp 1.0167240166
 * device instance topp_t302 r0 *1 0,0 
-Rtopp_t302 topp__t302 topp 0.99653713371
+Rtopp_t302 topp__t302 topp 0.954326622849
 * device instance topp_t303 r0 *1 0,0 
-Rtopp_t303 topp__t303 topp 0.931887260871
+Rtopp_t303 topp__t303 topp 0.892415136838
 * device instance topp_t304 r0 *1 0,0 
-Rtopp_t304 topp__t304 topp 0.867858189295
+Rtopp_t304 topp__t304 topp 0.831098156692
 * device instance topp_t305 r0 *1 0,0 
-Rtopp_t305 topp__t305 topp 0.427126403337
+Rtopp_t305 topp__t305 topp 0.409034529911
 * device instance topp_t306 r0 *1 0,0 
-Rtopp_t306 topp__t306 topp 0.528547408043
+Rtopp_t306 topp__t306 topp 0.50615962604
 * device instance topp_t307 r0 *1 0,0 
-Rtopp_t307 topp__t307 topp 0.489507125001
+Rtopp_t307 topp__t307 topp 0.468772979612
 * device instance topp_t308 r0 *1 0,0 
-Rtopp_t308 topp__t308 topp 0.457502404306
+Rtopp_t308 topp__t308 topp 0.438123888892
 * device instance topp_t309 r0 *1 0,0 
-Rtopp_t309 topp__t309 topp 0.434092197701
+Rtopp_t309 topp__t309 topp 0.415705272813
 * device instance topp_t310 r0 *1 0,0 
-Rtopp_t310 topp__t310 topp 0.420713660231
+Rtopp_t310 topp__t310 topp 0.402893412571
 * device instance topp_t311 r0 *1 0,0 
-Rtopp_t311 topp__t311 topp 0.418330363882
+Rtopp_t311 topp__t311 topp 0.400611065954
 * device instance topp_t312 r0 *1 0,0 
-Rtopp_t312 topp__t312 topp 1.23600673935
+Rtopp_t312 topp__t312 topp 1.18365296935
 * device instance topp_t313 r0 *1 0,0 
-Rtopp_t313 topp__t313 topp 1.1765065
+Rtopp_t313 topp__t313 topp 1.12667299283
 * device instance topp_t314 r0 *1 0,0 
-Rtopp_t314 topp__t314 topp 0.683897860119
+Rtopp_t314 topp__t314 topp 0.65492986979
 * device instance topp_t315 r0 *1 0,0 
-Rtopp_t315 topp__t315 topp 1.06084230643
+Rtopp_t315 topp__t315 topp 1.01590800927
 * device instance topp_t316 r0 *1 0,0 
-Rtopp_t316 topp__t316 topp 1.00506237064
+Rtopp_t316 topp__t316 topp 0.962490754713
 * device instance topp_t317 r0 *1 0,0 
-Rtopp_t317 topp__t317 topp 0.950973553925
+Rtopp_t317 topp__t317 topp 0.910692988186
 * device instance topp_t318 r0 *1 0,0 
-Rtopp_t318 topp__t318 topp 0.898881189757
+Rtopp_t318 topp__t318 topp 0.860807110087
 * device instance topp_t319 r0 *1 0,0 
-Rtopp_t319 topp__t319 topp 0.849152782468
+Rtopp_t319 topp__t319 topp 0.813185058301
 * device instance topp_t320 r0 *1 0,0 
-Rtopp_t320 topp__t320 topp 0.802228062515
+Rtopp_t320 topp__t320 topp 0.768247937541
 * device instance topp_t321 r0 *1 0,0 
-Rtopp_t321 topp__t321 topp 0.758627472639
+Rtopp_t321 topp__t321 topp 0.726494146053
 * device instance topp_t322 r0 *1 0,0 
-Rtopp_t322 topp__t322 topp 0.718956036096
+Rtopp_t322 topp__t322 topp 0.688503080011
 * device instance topp_t323 r0 *1 0,0 
-Rtopp_t323 topp__t323 topp 1.11806028058
+Rtopp_t323 topp__t323 topp 1.07070239092
 * device instance topp_t324 r0 *1 0,0 
-Rtopp_t324 topp__t324 topp 0.797892906815
+Rtopp_t324 topp__t324 topp 0.764096406846
 * device instance topp_t325 r0 *1 0,0 
-Rtopp_t325 topp__t325 topp 0.766453907279
+Rtopp_t325 topp__t325 topp 0.733989074928
 * device instance topp_t326 r0 *1 0,0 
-Rtopp_t326 topp__t326 topp 0.740071925464
+Rtopp_t326 topp__t326 topp 0.708724559681
 * device instance topp_t327 r0 *1 0,0 
-Rtopp_t327 topp__t327 topp 0.719303607233
+Rtopp_t327 topp__t327 topp 0.688835929012
 * device instance topp_t328 r0 *1 0,0 
-Rtopp_t328 topp__t328 topp 0.704645489263
+Rtopp_t328 topp__t328 topp 0.674798687702
 * device instance topp_t329 r0 *1 0,0 
-Rtopp_t329 topp__t329 topp 0.696483462358
+Rtopp_t329 topp__t329 topp 0.666982381307
 * device instance topp_t330 r0 *1 0,0 
-Rtopp_t330 topp__t330 topp 0.695046417716
+Rtopp_t330 topp__t330 topp 0.665606205835
 * device instance topp_t331 r0 *1 0,0 
-Rtopp_t331 topp__t331 topp 0.700375751908
+Rtopp_t331 topp__t331 topp 0.670709804416
 * device instance topp_t332 r0 *1 0,0 
-Rtopp_t332 topp__t332 topp 0.804598140762
+Rtopp_t332 topp__t332 topp 0.770517625937
 * device instance topp_t333 r0 *1 0,0 
-Rtopp_t333 topp__t333 topp 0.73055364002
+Rtopp_t333 topp__t333 topp 0.699609442043
 * device instance topp_t334 r0 *1 0,0 
-Rtopp_t334 topp__t334 topp 0.329213262619
+Rtopp_t334 topp__t334 topp 0.315268714516
 * device instance topp_t335 r0 *1 0,0 
-Rtopp_t335 topp__t335 topp 0.32616204826
+Rtopp_t335 topp__t335 topp 0.312346741018
 * device instance topp_t336 r0 *1 0,0 
-Rtopp_t336 topp__t336 topp 1.19374044495
+Rtopp_t336 topp__t336 topp 1.14317695633
 * device instance topp_t337 r0 *1 0,0 
-Rtopp_t337 topp__t337 topp 1.13202081904
+Rtopp_t337 topp__t337 topp 1.08407160023
 * device instance topp_t338 r0 *1 0,0 
-Rtopp_t338 topp__t338 topp 1.0711500274
+Rtopp_t338 topp__t338 topp 1.02577912416
 * device instance topp_t339 r0 *1 0,0 
-Rtopp_t339 topp__t339 topp 1.01128136011
+Rtopp_t339 topp__t339 topp 0.96844632528
 * device instance topp_t340 r0 *1 0,0 
-Rtopp_t340 topp__t340 topp 0.952603778631
+Rtopp_t340 topp__t340 topp 0.912254161157
 * device instance topp_t341 r0 *1 0,0 
-Rtopp_t341 topp__t341 topp 0.712319609855
+Rtopp_t341 topp__t341 topp 0.682147754124
 * device instance topp_t342 r0 *1 0,0 
-Rtopp_t342 topp__t342 topp 0.742303752618
+Rtopp_t342 topp__t342 topp 0.710861852912
 * device instance topp_t343 r0 *1 0,0 
-Rtopp_t343 topp__t343 topp 0.681239984018
+Rtopp_t343 topp__t343 topp 0.652384573847
 * device instance topp_t344 r0 *1 0,0 
-Rtopp_t344 topp__t344 topp 0.621769516895
+Rtopp_t344 topp__t344 topp 0.595433108489
 * device instance topp_t345 r0 *1 0,0 
-Rtopp_t345 topp__t345 topp 0.564396235012
+Rtopp_t345 topp__t345 topp 0.5404899975
 * device instance topp_t346 r0 *1 0,0 
-Rtopp_t346 topp__t346 topp 0.509828647382
+Rtopp_t346 topp__t346 topp 0.488233739446
 * device instance topp_t347 r0 *1 0,0 
-Rtopp_t347 topp__t347 topp 0.459068351042
+Rtopp_t347 topp__t347 topp 0.439623506528
 * device instance topp_t348 r0 *1 0,0 
-Rtopp_t348 topp__t348 topp 0.413519786475
+Rtopp_t348 topp__t348 topp 0.39600425108
 * device instance topp_t349 r0 *1 0,0 
-Rtopp_t349 topp__t349 topp 0.375086441137
+Rtopp_t349 topp__t349 topp 0.359198834181
 * device instance topp_t350 r0 *1 0,0 
-Rtopp_t350 topp__t350 topp 0.83381709694
+Rtopp_t350 topp__t350 topp 0.798498949291
 * device instance topp_t351 r0 *1 0,0 
-Rtopp_t351 topp__t351 topp 1.28352949659
+Rtopp_t351 topp__t351 topp 1.22916279622
 * device instance topp_t352 r0 *1 0,0 
-Rtopp_t352 topp__t352 topp 1.22633716956
+Rtopp_t352 topp__t352 topp 1.17439297535
 * device instance topp_t353 r0 *1 0,0 
-Rtopp_t353 topp__t353 topp 1.17038203161
+Rtopp_t353 topp__t353 topp 1.1208079397
 * device instance topp_t354 r0 *1 0,0 
-Rtopp_t354 topp__t354 topp 1.11585021756
+Rtopp_t354 topp__t354 topp 1.06858593996
 * device instance topp_t355 r0 *1 0,0 
-Rtopp_t355 topp__t355 topp 1.06296080726
+Rtopp_t355 topp__t355 topp 1.01793677637
 * device instance topp_t356 r0 *1 0,0 
-Rtopp_t356 topp__t356 topp 1.011971348
+Rtopp_t356 topp__t356 topp 0.96910708722
 * device instance topp_t357 r0 *1 0,0 
-Rtopp_t357 topp__t357 topp 0.963183628497
+Rtopp_t357 topp__t357 topp 0.922385878332
 * device instance topp_t358 r0 *1 0,0 
-Rtopp_t358 topp__t358 topp 0.916949157194
+Rtopp_t358 topp__t358 topp 0.878109769228
 * device instance topp_t359 r0 *1 0,0 
-Rtopp_t359 topp__t359 topp 0.873673379012
+Rtopp_t359 topp__t359 topp 0.836667031324
 * device instance topp_t360 r0 *1 0,0 
-Rtopp_t360 topp__t360 topp 0.346146536144
+Rtopp_t360 topp__t360 topp 0.331484742188
 * device instance topp_t361 r0 *1 0,0 
-Rtopp_t361 topp__t361 topp 0.65581489486
+Rtopp_t361 topp__t361 topp 0.628036419973
 * device instance topp_t362 r0 *1 0,0 
-Rtopp_t362 topp__t362 topp 0.716254661784
+Rtopp_t362 topp__t362 topp 0.685916128319
 * device instance topp_t363 r0 *1 0,0 
-Rtopp_t363 topp__t363 topp 0.703492136195
+Rtopp_t363 topp__t363 topp 0.673694187427
 * device instance topp_t364 r0 *1 0,0 
-Rtopp_t364 topp__t364 topp 0.741295936164
+Rtopp_t364 topp__t364 topp 0.709896724729
 * device instance topp_t365 r0 *1 0,0 
-Rtopp_t365 topp__t365 topp 0.783309967957
+Rtopp_t365 topp__t365 topp 0.750131160272
 * device instance topp_t366 r0 *1 0,0 
-Rtopp_t366 topp__t366 topp 0.828894268569
+Rtopp_t366 topp__t366 topp 0.793784638088
 * device instance topp_t367 r0 *1 0,0 
-Rtopp_t367 topp__t367 topp 0.877492605482
+Rtopp_t367 topp__t367 topp 0.8403244861
 * device instance topp_t368 r0 *1 0,0 
-Rtopp_t368 topp__t368 topp 0.928631896137
+Rtopp_t368 topp__t368 topp 0.8892976602
 * device instance topp_t369 r0 *1 0,0 
-Rtopp_t369 topp__t369 topp 0.573187457392
+Rtopp_t369 topp__t369 topp 0.54890884842
 * device instance topp_t370 r0 *1 0,0 
-Rtopp_t370 topp__t370 topp 1.03701211909
+Rtopp_t370 topp__t370 topp 0.99308720166
 * device instance topp_t371 r0 *1 0,0 
-Rtopp_t371 topp__t371 topp 1.09364854771
+Rtopp_t371 topp__t371 topp 1.04732467042
 * device instance topp_t372 r0 *1 0,0 
-Rtopp_t372 topp__t372 topp 1.15159737683
+Rtopp_t372 topp__t372 topp 1.10281895008
 * device instance topp_t373 r0 *1 0,0 
-Rtopp_t373 topp__t373 topp 1.21067016663
+Rtopp_t373 topp__t373 topp 1.15938958261
 * device instance topp_t374 r0 *1 0,0 
-Rtopp_t374 topp__t374 topp 0.98191521325
+Rtopp_t374 topp__t374 topp 0.940324045825
 * device instance topp_t375 r0 *1 0,0 
-Rtopp_t375 topp__t375 topp 0.597161597688
+Rtopp_t375 topp__t375 topp 0.571867511544
 * device instance topp_t376 r0 *1 0,0 
-Rtopp_t376 topp__t376 topp 0.626262545485
+Rtopp_t376 topp__t376 topp 0.599735825021
 * device instance topp_t377 r0 *1 0,0 
-Rtopp_t377 topp__t377 topp 0.668448393792
+Rtopp_t377 topp__t377 topp 0.640134799414
 * device instance topp_t378 r0 *1 0,0 
-Rtopp_t378 topp__t378 topp 0.714757368684
+Rtopp_t378 topp__t378 topp 0.684482256345
 * device instance topp_t379 r0 *1 0,0 
-Rtopp_t379 topp__t379 topp 0.764440513484
+Rtopp_t379 topp__t379 topp 0.732060962833
 * device instance topp_t380 r0 *1 0,0 
-Rtopp_t380 topp__t380 topp 0.81688240455
+Rtopp_t380 topp__t380 topp 0.782281562853
 * device instance topp_t381 r0 *1 0,0 
-Rtopp_t381 topp__t381 topp 0.871585215978
+Rtopp_t381 topp__t381 topp 0.834667317005
 * device instance topp_t382 r0 *1 0,0 
-Rtopp_t382 topp__t382 topp 0.986254391793
+Rtopp_t382 topp__t382 topp 0.944479428966
 * device instance topp_t383 r0 *1 0,0 
-Rtopp_t383 topp__t383 topp 1.04564369462
+Rtopp_t383 topp__t383 topp 1.00135316792
 * device instance topp_t384 r0 *1 0,0 
-Rtopp_t384 topp__t384 topp 1.10611035097
+Rtopp_t384 topp__t384 topp 1.05925862673
 * device instance topp_t385 r0 *1 0,0 
-Rtopp_t385 topp__t385 topp 1.16748697747
+Rtopp_t385 topp__t385 topp 1.11803551192
 * device instance topp_t386 r0 *1 0,0 
-Rtopp_t386 topp__t386 topp 0.928149274741
+Rtopp_t386 topp__t386 topp 0.888835481289
 * device instance topp_t387 r0 *1 0,0 
-Rtopp_t387 topp__t387 topp 0.904666570066
+Rtopp_t387 topp__t387 topp 0.866347437954
 * device instance topp_t388 r0 *1 0,0 
-Rtopp_t388 topp__t388 topp 0.517778403512
+Rtopp_t388 topp__t388 topp 0.495846766259
 * device instance topp_t389 r0 *1 0,0 
-Rtopp_t389 topp__t389 topp 0.533823480062
+Rtopp_t389 topp__t389 topp 0.511212218483
 * device instance topp_t390 r0 *1 0,0 
-Rtopp_t390 topp__t390 topp 0.557921949943
+Rtopp_t390 topp__t390 topp 0.534289944942
 * device instance topp_t391 r0 *1 0,0 
-Rtopp_t391 topp__t391 topp 0.337369756805
+Rtopp_t391 topp__t391 topp 0.323079722544
 * device instance topp_t392 r0 *1 0,0 
-Rtopp_t392 topp__t392 topp 0.361512635366
+Rtopp_t392 topp__t392 topp 0.346199976655
 * device instance topp_t393 r0 *1 0,0 
-Rtopp_t393 topp__t393 topp 1.15730667465
+Rtopp_t393 topp__t393 topp 1.10828641809
 * device instance topp_t394 r0 *1 0,0 
-Rtopp_t394 topp__t394 topp 1.03039063975
+Rtopp_t394 topp__t394 topp 0.986746189564
 * device instance topp_t395 r0 *1 0,0 
-Rtopp_t395 topp__t395 topp 0.968004379429
+Rtopp_t395 topp__t395 topp 0.92700243581
 * device instance topp_t396 r0 *1 0,0 
-Rtopp_t396 topp__t396 topp 0.906529893796
+Rtopp_t396 topp__t396 topp 0.86813183653
 * device instance topp_t397 r0 *1 0,0 
-Rtopp_t397 topp__t397 topp 0.8461659292
+Rtopp_t397 topp__t397 topp 0.810324719739
 * device instance topp_t398 r0 *1 0,0 
-Rtopp_t398 topp__t398 topp 0.78716800797
+Rtopp_t398 topp__t398 topp 0.753825784559
 * device instance topp_t399 r0 *1 0,0 
-Rtopp_t399 topp__t399 topp 0.729867472522
+Rtopp_t399 topp__t399 topp 0.698952338671
 * device instance topp_t400 r0 *1 0,0 
-Rtopp_t400 topp__t400 topp 0.674696927339
+Rtopp_t400 topp__t400 topp 0.64611866265
 * device instance topp_t401 r0 *1 0,0 
-Rtopp_t401 topp__t401 topp 0.622223208918
+Rtopp_t401 topp__t401 topp 0.595867583393
 * device instance topp_t402 r0 *1 0,0 
-Rtopp_t402 topp__t402 topp 1.09353263509
+Rtopp_t402 topp__t402 topp 1.04721366753
 * device instance topp_t403 r0 *1 0,0 
-Rtopp_t403 topp__t403 topp 0.778064692925
+Rtopp_t403 topp__t403 topp 0.745108060342
 * device instance topp_t404 r0 *1 0,0 
-Rtopp_t404 topp__t404 topp 0.840942895722
+Rtopp_t404 topp__t404 topp 0.805322919273
 * device instance topp_t405 r0 *1 0,0 
-Rtopp_t405 topp__t405 topp 0.78398756023
+Rtopp_t405 topp__t405 topp 0.750780051642
 * device instance topp_t406 r0 *1 0,0 
-Rtopp_t406 topp__t406 topp 0.818080053467
+Rtopp_t406 topp__t406 topp 0.783428482729
 * device instance topp_t407 r0 *1 0,0 
-Rtopp_t407 topp__t407 topp 0.856335106606
+Rtopp_t407 topp__t407 topp 0.820063159385
 * device instance topp_t408 r0 *1 0,0 
-Rtopp_t408 topp__t408 topp 0.898221029243
+Rtopp_t408 topp__t408 topp 0.860174912116
 * device instance topp_t409 r0 *1 0,0 
-Rtopp_t409 topp__t409 topp 0.943254250762
+Rtopp_t409 topp__t409 topp 0.903300652999
 * device instance topp_t410 r0 *1 0,0 
-Rtopp_t410 topp__t410 topp 1.0411017217
+Rtopp_t410 topp__t410 topp 0.997003580198
 * device instance topp_t411 r0 *1 0,0 
-Rtopp_t411 topp__t411 topp 1.09321976018
+Rtopp_t411 topp__t411 topp 1.04691404512
 * device instance topp_t412 r0 *1 0,0 
-Rtopp_t412 topp__t412 topp 1.14708432768
+Rtopp_t412 topp__t412 topp 1.098497061
 * device instance topp_t413 r0 *1 0,0 
-Rtopp_t413 topp__t413 topp 1.20246073833
+Rtopp_t413 topp__t413 topp 1.15152788261
 * device instance topp_t414 r0 *1 0,0 
-Rtopp_t414 topp__t414 topp 1.25914953889
+Rtopp_t414 topp__t414 topp 1.20581550497
 * device instance topp_t415 r0 *1 0,0 
-Rtopp_t415 topp__t415 topp 0.991005805952
+Rtopp_t415 topp__t415 topp 0.949029586581
 * device instance topp_t416 r0 *1 0,0 
-Rtopp_t416 topp__t416 topp 0.836778235775
+Rtopp_t416 topp__t416 topp 0.801334662611
 * device instance topp_t417 r0 *1 0,0 
-Rtopp_t417 topp__t417 topp 0.783116128387
+Rtopp_t417 topp__t417 topp 0.749945531202
 * device instance topp_t418 r0 *1 0,0 
-Rtopp_t418 topp__t418 topp 0.731970140685
+Rtopp_t418 topp__t418 topp 0.700965943724
 * device instance topp_t419 r0 *1 0,0 
-Rtopp_t419 topp__t419 topp 0.735364689311
+Rtopp_t419 topp__t419 topp 0.704216708815
 * device instance topp_t420 r0 *1 0,0 
-Rtopp_t420 topp__t420 topp 0.683905011541
+Rtopp_t420 topp__t420 topp 0.654936718297
 * device instance topp_t421 r0 *1 0,0 
-Rtopp_t421 topp__t421 topp 0.740117392367
+Rtopp_t421 topp__t421 topp 0.708768100733
 * device instance topp_t422 r0 *1 0,0 
-Rtopp_t422 topp__t422 topp 0.639615669294
+Rtopp_t422 topp__t422 topp 0.612523348053
 * device instance topp_t423 r0 *1 0,0 
-Rtopp_t423 topp__t423 topp 0.802581498323
+Rtopp_t423 topp__t423 topp 0.768586402801
 * device instance topp_t424 r0 *1 0,0 
-Rtopp_t424 topp__t424 topp 0.865988874096
+Rtopp_t424 topp__t424 topp 0.829308020429
 * device instance topp_t425 r0 *1 0,0 
-Rtopp_t425 topp__t425 topp 0.930146633766
+Rtopp_t425 topp__t425 topp 0.890748237802
 * device instance topp_t426 r0 *1 0,0 
-Rtopp_t426 topp__t426 topp 0.994909620114
+Rtopp_t426 topp__t426 topp 0.952768046153
 * device instance topp_t427 r0 *1 0,0 
-Rtopp_t427 topp__t427 topp 1.06016692352
+Rtopp_t427 topp__t427 topp 1.01526123368
 * device instance topp_t428 r0 *1 0,0 
-Rtopp_t428 topp__t428 topp 1.12583259008
+Rtopp_t428 topp__t428 topp 1.07814548725
 * device instance topp_t429 r0 *1 0,0 
-Rtopp_t429 topp__t429 topp 0.913154164588
+Rtopp_t429 topp__t429 topp 0.874475521838
 * device instance topp_t430 r0 *1 0,0 
-Rtopp_t430 topp__t430 topp 0.95957150522
+Rtopp_t430 topp__t430 topp 0.91892675444
 * device instance topp_t431 r0 *1 0,0 
-Rtopp_t431 topp__t431 topp 0.638712857192
+Rtopp_t431 topp__t431 topp 0.611658776532
 * device instance topp_t432 r0 *1 0,0 
-Rtopp_t432 topp__t432 topp 0.617774003644
+Rtopp_t432 topp__t432 topp 0.591606833944
 * device instance topp_t433 r0 *1 0,0 
-Rtopp_t433 topp__t433 topp 0.60396331582
+Rtopp_t433 topp__t433 topp 0.578381128022
 * device instance topp_t434 r0 *1 0,0 
-Rtopp_t434 topp__t434 topp 0.597775054494
+Rtopp_t434 topp__t434 topp 0.572454984045
 * device instance topp_t435 r0 *1 0,0 
-Rtopp_t435 topp__t435 topp 1.02836653647
+Rtopp_t435 topp__t435 topp 0.984807821612
 * device instance topp_t436 r0 *1 0,0 
-Rtopp_t436 topp__t436 topp 1.09162561662
+Rtopp_t436 topp__t436 topp 1.045387425
 * device instance topp_t437 r0 *1 0,0 
-Rtopp_t437 topp__t437 topp 1.15550491217
+Rtopp_t437 topp__t437 topp 1.1065609732
 * device instance topp_t438 r0 *1 0,0 
-Rtopp_t438 topp__t438 topp 0.538398359061
+Rtopp_t438 topp__t438 topp 0.515593318472
 * device instance topp_t439 r0 *1 0,0 
-Rtopp_t439 topp__t439 topp 0.518652464758
+Rtopp_t439 topp__t439 topp 0.496683804729
 * device instance topp_t440 r0 *1 0,0 
-Rtopp_t440 topp__t440 topp 0.507507957572
+Rtopp_t440 topp__t440 topp 0.486011347531
 * device instance topp_t441 r0 *1 0,0 
-Rtopp_t441 topp__t441 topp 0.505534011161
+Rtopp_t441 topp__t441 topp 0.484121011939
 * device instance topp_t442 r0 *1 0,0 
-Rtopp_t442 topp__t442 topp 1.05800151277
+Rtopp_t442 topp__t442 topp 1.01318754364
 * device instance topp_t443 r0 *1 0,0 
-Rtopp_t443 topp__t443 topp 1.11536522848
+Rtopp_t443 topp__t443 topp 1.06812149366
 * device instance topp_t444 r0 *1 0,0 
-Rtopp_t444 topp__t444 topp 1.17394563181
+Rtopp_t444 topp__t444 topp 1.12422059582
 * device instance topp_t445 r0 *1 0,0 
-Rtopp_t445 topp__t445 topp 1.23356939878
+Rtopp_t445 topp__t445 topp 1.18131886768
 * device instance topp_t446 r0 *1 0,0 
-Rtopp_t446 topp__t446 topp 0.512836530994
+Rtopp_t446 topp__t446 topp 0.491114217566
 * device instance topp_t447 r0 *1 0,0 
-Rtopp_t447 topp__t447 topp 1.00853397593
+Rtopp_t447 topp__t447 topp 0.965815312563
 * device instance topp_t448 r0 *1 0,0 
-Rtopp_t448 topp__t448 topp 0.599445332231
+Rtopp_t448 topp__t448 topp 0.574054513514
 * device instance topp_t449 r0 *1 0,0 
-Rtopp_t449 topp__t449 topp 1.11273378643
+Rtopp_t449 topp__t449 topp 1.06560151208
 * device instance topp_t450 r0 *1 0,0 
-Rtopp_t450 topp__t450 topp 1.16741118349
+Rtopp_t450 topp__t450 topp 1.11796292836
 * device instance topp_t451 r0 *1 0,0 
-Rtopp_t451 topp__t451 topp 1.22350219651
+Rtopp_t451 topp__t451 topp 1.17167808379
 * device instance topp_t452 r0 *1 0,0 
-Rtopp_t452 topp__t452 topp 1.28082111946
+Rtopp_t452 topp__t452 topp 1.22656913833
 * device instance topp_t453 r0 *1 0,0 
-Rtopp_t453 topp__t453 topp 0.455524581401
+Rtopp_t453 topp__t453 topp 0.436229841005
 * device instance topp_t454 r0 *1 0,0 
-Rtopp_t454 topp__t454 topp 0.52903151158
+Rtopp_t454 topp__t454 topp 0.506623224312
 * device instance topp_t455 r0 *1 0,0 
-Rtopp_t455 topp__t455 topp 0.553338715984
+Rtopp_t455 topp__t455 topp 0.529900843886
 * device instance topp_t456 r0 *1 0,0 
-Rtopp_t456 topp__t456 topp 0.506640052724
+Rtopp_t456 topp__t456 topp 0.485180204691
 * device instance topp_t457 r0 *1 0,0 
-Rtopp_t457 topp__t457 topp 0.561517589598
+Rtopp_t457 topp__t457 topp 0.537733283411
 * device instance topp_t458 r0 *1 0,0 
-Rtopp_t458 topp__t458 topp 0.619157674161
+Rtopp_t458 topp__t458 topp 0.592931896068
 * device instance topp_t459 r0 *1 0,0 
-Rtopp_t459 topp__t459 topp 0.678856987264
+Rtopp_t459 topp__t459 topp 0.650102514135
 * device instance topp_t460 r0 *1 0,0 
-Rtopp_t460 topp__t460 topp 0.392122013185
+Rtopp_t460 topp__t460 topp 0.375512827299
 * device instance topp_t461 r0 *1 0,0 
-Rtopp_t461 topp__t461 topp 0.357001791118
+Rtopp_t461 topp__t461 topp 0.341880199085
 * device instance topp_t462 r0 *1 0,0 
-Rtopp_t462 topp__t462 topp 0.332531571642
+Rtopp_t462 topp__t462 topp 0.3184464693
 * device instance topp_t463 r0 *1 0,0 
-Rtopp_t463 topp__t463 topp 1.05968884547
+Rtopp_t463 topp__t463 topp 1.01480340567
 * device instance topp_t464 r0 *1 0,0 
-Rtopp_t464 topp__t464 topp 0.608909483038
+Rtopp_t464 topp__t464 topp 0.583117789505
 * device instance topp_t465 r0 *1 0,0 
-Rtopp_t465 topp__t465 topp 0.625814007813
+Rtopp_t465 topp__t465 topp 0.599306286143
 * device instance topp_t466 r0 *1 0,0 
-Rtopp_t466 topp__t466 topp 0.649578284625
+Rtopp_t466 topp__t466 topp 0.622063975011
 * device instance topp_t467 r0 *1 0,0 
-Rtopp_t467 topp__t467 topp 0.679482954148
+Rtopp_t467 topp__t467 topp 0.650701966822
 * device instance topp_t468 r0 *1 0,0 
-Rtopp_t468 topp__t468 topp 0.714757709816
+Rtopp_t468 topp__t468 topp 0.684482583027
 * device instance topp_t469 r0 *1 0,0 
-Rtopp_t469 topp__t469 topp 0.754649881829
+Rtopp_t469 topp__t469 topp 0.722685034805
 * device instance topp_t470 r0 *1 0,0 
-Rtopp_t470 topp__t470 topp 0.798467698902
+Rtopp_t470 topp__t470 topp 0.764646852356
 * device instance topp_t471 r0 *1 0,0 
-Rtopp_t471 topp__t471 topp 0.845601117475
+Rtopp_t471 topp__t471 topp 0.809783831851
 * device instance topp_t472 r0 *1 0,0 
-Rtopp_t472 topp__t472 topp 0.59993891826
+Rtopp_t472 topp__t472 topp 0.574527192627
 * device instance topp_t473 r0 *1 0,0 
-Rtopp_t473 topp__t473 topp 0.895526769673
+Rtopp_t473 topp__t473 topp 0.857594773806
 * device instance topp_t474 r0 *1 0,0 
-Rtopp_t474 topp__t474 topp 0.947803514537
+Rtopp_t474 topp__t474 topp 0.907657222752
 * device instance topp_t475 r0 *1 0,0 
-Rtopp_t475 topp__t475 topp 1.00206345646
+Rtopp_t475 topp__t475 topp 0.959618866108
 * device instance topp_t476 r0 *1 0,0 
-Rtopp_t476 topp__t476 topp 0.470587137912
+Rtopp_t476 topp__t476 topp 0.450654389975
 * device instance topp_t477 r0 *1 0,0 
-Rtopp_t477 topp__t477 topp 0.441749770803
+Rtopp_t477 topp__t477 topp 0.423038492651
 * device instance topp_t478 r0 *1 0,0 
-Rtopp_t478 topp__t478 topp 0.965849543899
+Rtopp_t478 topp__t478 topp 0.924938873053
 * device instance topp_t479 r0 *1 0,0 
-Rtopp_t479 topp__t479 topp 0.413319677974
+Rtopp_t479 topp__t479 topp 0.395812618613
 * device instance topp_t480 r0 *1 0,0 
-Rtopp_t480 topp__t480 topp 0.415731700451
+Rtopp_t480 topp__t480 topp 0.3981224746
 * device instance topp_t481 r0 *1 0,0 
-Rtopp_t481 topp__t481 topp 0.429265534326
+Rtopp_t481 topp__t481 topp 0.411083053326
 * device instance topp_t482 r0 *1 0,0 
-Rtopp_t482 topp__t482 topp 0.452925283905
+Rtopp_t482 topp__t482 topp 0.433740642442
 * device instance topp_t483 r0 *1 0,0 
-Rtopp_t483 topp__t483 topp 0.565845887607
+Rtopp_t483 topp__t483 topp 0.541878246887
 * device instance topp_t484 r0 *1 0,0 
-Rtopp_t484 topp__t484 topp 0.48523199429
+Rtopp_t484 topp__t484 topp 0.464678931416
 * device instance topp_t485 r0 *1 0,0 
-Rtopp_t485 topp__t485 topp 0.524590531181
+Rtopp_t485 topp__t485 topp 0.502370351355
 * device instance topp_t486 r0 *1 0,0 
-Rtopp_t486 topp__t486 topp 0.569540801144
+Rtopp_t486 topp__t486 topp 0.545416654276
 * device instance topp_t487 r0 *1 0,0 
-Rtopp_t487 topp__t487 topp 0.618865562599
+Rtopp_t487 topp__t487 topp 0.592652157531
 * device instance topp_t488 r0 *1 0,0 
-Rtopp_t488 topp__t488 topp 0.671601672583
+Rtopp_t488 topp__t488 topp 0.643154514182
 * device instance topp_t489 r0 *1 0,0 
-Rtopp_t489 topp__t489 topp 0.727007145977
+Rtopp_t489 topp__t489 topp 0.696213167516
 * device instance topp_t490 r0 *1 0,0 
-Rtopp_t490 topp__t490 topp 0.784516625463
+Rtopp_t490 topp__t490 topp 0.751286707159
 * device instance topp_t491 r0 *1 0,0 
-Rtopp_t491 topp__t491 topp 0.843699971906
+Rtopp_t491 topp__t491 topp 0.807963213462
 * device instance topp_t492 r0 *1 0,0 
-Rtopp_t492 topp__t492 topp 0.904228572432
+Rtopp_t492 topp__t492 topp 0.865927992668
 * device instance topp_t493 r0 *1 0,0 
-Rtopp_t493 topp__t493 topp 0.422220117098
+Rtopp_t493 topp__t493 topp 0.404336060162
 * device instance topp_t494 r0 *1 0,0 
-Rtopp_t494 topp__t494 topp 0.695399859999
+Rtopp_t494 topp__t494 topp 0.665944677297
 * device instance topp_t495 r0 *1 0,0 
-Rtopp_t495 topp__t495 topp 0.707427733418
+Rtopp_t495 topp__t495 topp 0.677463083818
 * device instance topp_t496 r0 *1 0,0 
-Rtopp_t496 topp__t496 topp 0.725784673558
+Rtopp_t496 topp__t496 topp 0.695042475591
 * device instance topp_t497 r0 *1 0,0 
-Rtopp_t497 topp__t497 topp 0.409582112816
+Rtopp_t497 topp__t497 topp 0.392233366204
 * device instance topp_t498 r0 *1 0,0 
-Rtopp_t498 topp__t498 topp 0.37074078769
+Rtopp_t498 topp__t498 topp 0.355037250395
 * device instance topp_t499 r0 *1 0,0 
-Rtopp_t499 topp__t499 topp 0.324253397232
+Rtopp_t499 topp__t499 topp 0.31051893508
 * device instance topp_t500 r0 *1 0,0 
-Rtopp_t500 topp__t500 topp 0.321155063882
+Rtopp_t500 topp__t500 topp 0.307551838419
 * device instance topp_t501 r0 *1 0,0 
-Rtopp_t501 topp__t501 topp 1.19160525439
+Rtopp_t501 topp__t501 topp 1.14113220644
 * device instance topp_t502 r0 *1 0,0 
-Rtopp_t502 topp__t502 topp 1.12976898838
+Rtopp_t502 topp__t502 topp 1.08191515079
 * device instance topp_t503 r0 *1 0,0 
-Rtopp_t503 topp__t503 topp 0.341432742742
+Rtopp_t503 topp__t503 topp 0.326970611821
 * device instance topp_t504 r0 *1 0,0 
-Rtopp_t504 topp__t504 topp 0.761909681923
+Rtopp_t504 topp__t504 topp 0.729637330181
 * device instance topp_t505 r0 *1 0,0 
-Rtopp_t505 topp__t505 topp 0.714459551553
+Rtopp_t505 topp__t505 topp 0.684197053909
 * device instance topp_t506 r0 *1 0,0 
-Rtopp_t506 topp__t506 topp 0.699699962101
+Rtopp_t506 topp__t506 topp 0.670062639165
 * device instance topp_t507 r0 *1 0,0 
-Rtopp_t507 topp__t507 topp 0.691479562073
+Rtopp_t507 topp__t507 topp 0.662190432167
 * device instance topp_t508 r0 *1 0,0 
-Rtopp_t508 topp__t508 topp 0.690032096503
+Rtopp_t508 topp__t508 topp 0.660804277169
 * device instance topp_t509 r0 *1 0,0 
-Rtopp_t509 topp__t509 topp 0.949926729512
+Rtopp_t509 topp__t509 topp 0.909690504311
 * device instance topp_t510 r0 *1 0,0 
-Rtopp_t510 topp__t510 topp 1.06876995353
+Rtopp_t510 topp__t510 topp 1.02349986353
 * device instance topp_t511 r0 *1 0,0 
-Rtopp_t511 topp__t511 topp 0.892502729874
+Rtopp_t511 topp__t511 topp 0.85469882383
 * device instance topp_t512 r0 *1 0,0 
-Rtopp_t512 topp__t512 topp 1.00876004168
+Rtopp_t512 topp__t512 topp 0.966031802806
 * device instance topp_t513 r0 *1 0,0 
-Rtopp_t513 topp__t513 topp 3.75038806901
+Rtopp_t513 topp__t513 topp 3.59153217598
 * device instance topp r0 *1 0,0 
-Ctopp topp vsubs 2.64643975e-13
+Ctopp topp vsubs 2.49266376e-13
 * device instance tp_gn_t0 r0 *1 0,0 
 Rtp_gn_t0 tp_gn__t0 tp_gn 25.4758550006
 * device instance tp_gn_t1 r0 *1 0,0 
