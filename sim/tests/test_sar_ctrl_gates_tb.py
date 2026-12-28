@@ -66,6 +66,7 @@ import tempfile
 import unittest
 from decimal import Decimal
 from pathlib import Path
+from unittest import mock
 
 REPO = Path(__file__).resolve().parents[2]
 GEN = REPO / "design" / "sar-logic" / "flow" / "gen_sar_ctrl_gates_tb.py"
@@ -748,6 +749,38 @@ def _edges_without_a_ramp_sample(log: str, period_ps: int, rise_ps: int, edges: 
     return missed
 
 
+def _ngspice_skip_reason() -> str:
+    """Why the simulator-backed clock control cannot run here, or ``""``.
+
+    Both guards resolve ``ngspice`` the way the deck run itself does, on
+    PATH. Missing is the long-standing skip. Present but older than the
+    floor ``sim/toolchain.json`` records skips the same way (issue #1452):
+    the timepoint behaviour the control pins was validated on that engine
+    and ``harness.toolchain.check`` refuses to simulate below it -- and
+    ngspice-42 steps over 382 of the 1031 explicit PWL ramps, so there the
+    control measures the engine, not the deck. Asked at run time rather
+    than through a decorator, so importing this module never spawns the
+    ``--version`` probe.
+    """
+    if shutil.which("ngspice") is None:
+        return "ngspice not on PATH"
+    sys.path.insert(0, str(REPO))
+    from sim.harness import runner, toolchain  # noqa: PLC0415
+
+    floor = toolchain.load_pins(REPO / "sim").get("ngspice_min_major")
+    if floor is None:
+        return ""
+    major = toolchain.parse_ngspice_major(runner.ngspice_version())
+    if major is None:
+        return (
+            f"ngspice on PATH reports no major version; "
+            f"sim/toolchain.json requires ngspice >= {floor}"
+        )
+    if major < int(floor):
+        return f"ngspice-{major} on PATH; sim/toolchain.json requires ngspice >= {floor}"
+    return ""
+
+
 class ExplicitClockTests(unittest.TestCase):
     """Issue #854, DR-0054: the gate-level FUNCTIONAL deck's clock is the
     same waveform as before, written as explicit PWL edge times.
@@ -768,7 +801,9 @@ class ExplicitClockTests(unittest.TestCase):
       records stay evidence for the decks as recorded;
     * in ngspice, every explicit edge gets an accepted timepoint inside its
       ramp where the `pulse(...)` card's edges are stepped over (the
-      negative control: skipped when ngspice is not installed).
+      negative control: skipped when ngspice is not installed, or is older
+      than the floor `sim/toolchain.json` records -- see
+      `_ngspice_skip_reason`).
     """
 
     @classmethod
@@ -844,11 +879,13 @@ class ExplicitClockTests(unittest.TestCase):
                     _clock_card((REPO / rel).read_text().splitlines()),
                 )
 
-    @unittest.skipUnless(shutil.which("ngspice"), "ngspice not on PATH")
     def test_every_explicit_edge_gets_an_accepted_timepoint(self):
         """The clock-only control of PR #1317, as a regression test: the
         same clock driving only a 1 kohm resistor, under the functional
         deck's own `tran` line."""
+        reason = _ngspice_skip_reason()
+        if reason:
+            self.skipTest(reason)
         edges = 1031
         period_ps = 62_500
         decks = {
@@ -891,6 +928,36 @@ class ExplicitClockTests(unittest.TestCase):
             "longer demonstrates why the functional deck's clock is explicit",
         )
         self.assertLess(missed["pulse"], edges)
+
+
+class NgspiceSkipReasonTests(unittest.TestCase):
+    """The guard `ExplicitClockTests`' simulator-backed control runs behind
+    (issue #1452), checked through stand-ins so it holds on any host's PATH:
+    a missing tool, an engine below the floor, and a supported one. The
+    floor is read from `sim/toolchain.json`, never restated."""
+
+    def test_reason_by_what_path_resolves_to(self):
+        sys.path.insert(0, str(REPO))
+        from sim.harness import runner, toolchain  # noqa: PLC0415
+
+        floor = int(toolchain.load_pins(REPO / "sim")["ngspice_min_major"])
+        banner = "ngspice-{} : Circuit level simulation program"
+        required = f"sim/toolchain.json requires ngspice >= {floor}"
+        exe = "/usr/bin/ngspice"
+        cases = {
+            "missing": (None, None, "ngspice not on PATH"),
+            "older": (exe, banner.format(floor - 1), f"ngspice-{floor - 1} on PATH; {required}"),
+            "unparseable": (
+                exe, "some other banner", f"ngspice on PATH reports no major version; {required}",
+            ),
+            "at the floor": (exe, banner.format(floor), ""),
+            "newer": (exe, banner.format(floor + 1), ""),
+        }
+        for name, (resolved, version, expected) in cases.items():
+            with self.subTest(case=name), \
+                 mock.patch.object(shutil, "which", return_value=resolved), \
+                 mock.patch.object(runner, "ngspice_version", return_value=version):
+                self.assertEqual(expected, _ngspice_skip_reason())
 
 
 FUNCTIONAL_DECKS = (
