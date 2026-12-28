@@ -88,7 +88,7 @@ two block streams moved).
 ## Results
 
 **Latest records (issue #1419, the MiM bottom-plate contact, 2026-12-28 —
-`adc_top.gds` `3edb5cda…`, `adc_block.gds` `e0282253…`,
+`adc_top.gds` `03aef61f…`, `adc_block.gds` `42ee7a73…`,
 `cells/adc_cdac_cell.gds` `d4b6fa1c…`; `comparator.gds` `ed0c62a7…` and the
 other four leaf cells byte-identical):** every bottom plate is now contacted
 through the Via4 on a 1.06 µm Metal4 landing tab, onto Metal5 and down to a
@@ -96,7 +96,12 @@ separate Metal4 routing patch before the Via3 (`MIMTM.10` — see "The MiM
 stack"). The row pitch grew 6.4 → 8.6 µm; the arrays 216.4 × 114.0 →
 216.4 × 151.86 µm; `adc_block` 672.0 × 174.8 → 672.0 × 210.46 µm.
 
-- DRC [`layout/drc/records/20261228-052522-e36621c9.md`](../drc/records/20261228-052522-e36621c9.md)
+These are PR #1458's re-mint of every stream-bound record on the corrected
+stream (the top-plate row straps centred on the plate, from that PR's
+review). The list first cited the intermediate `e36621c9` re-mint, which
+that PR superseded append-only; no headline result differs between the two.
+
+- DRC [`layout/drc/records/20261228-055112-8695734b.md`](../drc/records/20261228-055112-8695734b.md)
   (klt 0.10.0): `adc_cdac_cell`, `adc_top` and `adc_block` are `clean`/`{}` —
   `mim.space.1`, `mim.enclosing.via4.1`, `mim.enclosing.fusetop.1` and every
   `metal*`/`via*` rule stay quiet on the landing tabs, the routing patches
@@ -105,7 +110,7 @@ stack"). The row pitch grew 6.4 → 8.6 µm; the arrays 216.4 × 114.0 →
   dummy with a cut** on all three streams (1 / 1 / 0 on the proof cell), and
   a Via3 planted on a real plate's rim is reported. On the pre-#1419 stream
   the same check counts 1024 / 0 / 0, the census the issue opened with.
-- Native DRC [`layout/drc/native/records/20261228-045905-e36621c9.md`](../drc/native/records/20261228-045905-e36621c9.md)
+- Native DRC [`layout/drc/native/records/20261228-055132-8695734b.md`](../drc/native/records/20261228-055132-8695734b.md)
   (gf180mcu.drc, open_pdks `f6eeac7d`, KLayout 0.30.12): **3802 markers in
   the same 14 rules as the record before it, every rule's count and per-cell
   split unchanged.** No new geometry violation is attributable to the
@@ -114,45 +119,58 @@ stack"). The row pitch grew 6.4 → 8.6 µm; the arrays 216.4 × 114.0 →
   the Via3 it forbids, which is why `mim_contacts.py` exists). The unrelated
   findings stay where they were: `MIMTM.8a` × 1224 (#1403), `MIMTM.7` × 200
   (#1404), `PL.4_LV`/`DF.6_LV`/`PL.5a,b_LV` (#1402), the eight density rows.
-- LVS [`layout/lvs/records/20261228-045441-e36621c9.md`](../lvs/records/20261228-045441-e36621c9.md):
+- LVS [`layout/lvs/records/20261228-055131-8695734b.md`](../lvs/records/20261228-055131-8695734b.md):
   every case matches; `adc_top` 1392/156/64 and `adc_block` 1421/172/70
   devices/nets/pins, as before — still 1024 `cap_mim_2f0_m4m5_noshield` per
   block, each between its top-plate net and its weight's `bp` net. The
   landing Via4 extracts as an ordinary via on both the pinned deck and the
   PDK's own (`via4.not(fusetop)`), so no plate opened and none shorted.
-- ERC [`layout/erc/records/20261228-050247-e36621c9.md`](../erc/records/20261228-050247-e36621c9.md):
+- ERC [`layout/erc/records/20261228-055314-8695734b.md`](../erc/records/20261228-055314-8695734b.md):
   `erc_status: clean`, `gate_count` 142 as before; the substrate tie's ten
   ring `well_boxes` were re-derived for the taller block and
   `uncovered_tap_area_um2` is 0.0 again.
-- IR/EM [`layout/power/records/20261228-050248-e36621c9.md`](../power/records/20261228-050248-e36621c9.md):
+- IR/EM [`layout/power/records/20261228-055324-8695734b.md`](../power/records/20261228-055324-8695734b.md):
   every droop reproduced to the printed digit (`landed.ADC_BLOCK` 14.482 mV
   nominal, `pessimistic.ADC_BLOCK` 28.780 mV, both at COMPARATOR, under
   DR-0034's 33 mV) — the supply network is unchanged geometry.
 - Parasitics
-  [`layout/adc-top/parasitics/records/20261228-050507-e36621c9.md`](parasitics/records/20261228-050507-e36621c9.md):
-  `adc_top` total R +451 Ω (+0.3 %) and C +408 fF (+6.1 %); `adc_block` the
-  same deltas; `adc_tgate` unchanged. Per net: `topp` +18.1 fF and `topn`
-  +18.1 fF of ground capacitance (+7.5 % each, on 18.25 nF of CDAC —
-  0.1 %), their worst terminal drop unchanged (3.9 / 1.8 Ω); the 19
-  bottom-plate nets +361 fF in total, **0.64 fF per unit** (the tab, patch
-  and strips of the new contact), the weight-256 nets +82.4 fF each; `vcm`
-  +3.0 fF. The extracted-deck campaigns under `sim/` predate this stream;
-  re-running them is the re-characterization this change leaves open.
-- Block PEX [`sim/adc-block-pex/records/20261228-051403-e36621c9.md`](../../sim/adc-block-pex/records/20261228-051403-e36621c9.md)
-  (117 PVT corners, batch fleet, 333 s): `status: pass`, 468/468 delta rows.
-  `vres_diff` — the DR-0014 residue after every bottom plate moves from
-  V_in to V_cm, the row the new contact's own parasitic lands on — moved
-  −0.4904 → −0.4900 V, its delta against the schematic 1.29–1.60 % →
-  1.38–1.71 %, the +0.64 fF per unit on the bottom-plate nets. `vtop_cm`
-  and the comparator rows are unchanged. Against the published limits: the
-  top-plate (input) node gains 18 fF per side, 0.1 % of its CDAC, and its
-  worst terminal drop does not move; the settling and input-drive rows are
-  not re-measured here.
-- Signoff [`signoff/records/20261228-053528-e36621c9.md`](../../signoff/records/20261228-053528-e36621c9.md):
+  [`layout/adc-top/parasitics/records/20261228-055304-8695734b.md`](parasitics/records/20261228-055304-8695734b.md)
+  — the **current extraction**. Against `20261227-181227-015a77f8`, the
+  pre-contact stream: `adc_top` total R +419 Ω (+0.3 %) and C +377 fF
+  (+5.6 %); `adc_block` the same deltas; `adc_tgate` unchanged, its
+  `adc_tgate.para.spice` byte-identical across both. Per net: `topp` +2.8 fF
+  and `topn` +2.8 fF of ground capacitance (+1.1 % each), the bottom-plate
+  nets about +0.33 fF per unit. **What has run on it: the block PEX below,
+  and nothing else.** The five extracted campaigns were re-run by
+  #1433–#1437 under [#886](https://github.com/2AMLogic/gf180-sar-adc/issues/886)
+  on `015a77f8`, the pre-contact stream, and PR #1458 only regenerated
+  their decks — the switch on-resistance deck changed in its `* Source:`
+  comment alone, so that campaign's record measures the leaf netlist this
+  extraction also produces. The exclusions, the verdict changes the re-runs
+  reported (ENOB fail → pass; SFDR still fail) and the open gap are listed
+  under "What this made stale" below and in
+  [`parasitics/README.md`](parasitics/README.md), "Reproduce".
+- Block PEX [`sim/adc-block-pex/records/20261228-055710-8695734b.md`](../../sim/adc-block-pex/records/20261228-055710-8695734b.md)
+  (117 PVT corners, batch fleet, 398 s): `status: pass`, 468/468 delta rows,
+  on `adc_block.gds` `42ee7a73…` — the committed bytes. `vres_diff` — the
+  DR-0014 residue after every bottom plate moves from V_in to V_cm, the row
+  the new contact's own parasitic lands on — spans −0.4903 … −0.4882 V
+  extracted against −0.4969 … −0.4962 V schematic, its delta 1.30–1.62 %
+  (1.29–1.60 % before the contact). The `vtop_cm` range moved from
+  1.48482 … 1.81519 V to 1.48483 … 1.81521 V and the minimum `dout_end` from
+  −40.851 to −52.506 µV; the shifts are small, and the decision checks still
+  pass at all 117 corners. Against the published limits: the top-plate (input) node gains
+  2.8 fF per side, 1.1 % of its ground capacitance; the settling and
+  input-drive rows are not re-measured here.
+- Signoff [`signoff/records/20261228-060204-8695734b.md`](../../signoff/records/20261228-060204-8695734b.md)
+  ([`signoff.txt`](../../signoff/reports/20261228-060204-8695734b/signoff.txt)):
   **T1 20/22**, 1 not applicable — no row moved; items 2, 3, 4, 7, 9 and 11
-  re-pointed onto the records above. Item 9 re-attested after the seven
-  extracted testbench decks were regenerated on the new PEX netlist
-  (`gen_extracted_*_tb.py`) — attested as files, not simulated.
+  re-run and re-pointed onto the records above. Item 9 re-attested (165/165)
+  after the extracted testbench decks were regenerated on the new PEX
+  netlist (`gen_extracted_*_tb.py`) — attested as files, not simulated. The
+  current signoff report is now #617's later
+  [`20261228-074152-865e619b`](../../signoff/reports/20261228-074152-865e619b/signoff.txt):
+  still T1 20/22, no row moved.
 - The LEF abstract of #1381, regenerated on this stream: `SIZE 672.0000 BY
   210.4600`, byte-reproducible under `--check`.
 
@@ -184,8 +202,10 @@ and resistor-column gap (550 nm) are unchanged.
 - Parasitics
   [`layout/adc-top/parasitics/records/20261227-181227-015a77f8.md`](parasitics/records/20261227-181227-015a77f8.md):
   `adc_block` total R +0.99 Ω and C +0.47 fF; `adc_top` and `adc_tgate`
-  unchanged. The extracted-campaign records under `sim/` predate it;
-  re-running them is #867's.
+  unchanged. The extracted-campaign records under `sim/` predated it;
+  #1433–#1437 under #886
+  re-ran them on this extraction (`20261227-181227-015a77f8`) — see "What
+  this made stale".
 - Signoff
   [`signoff/records/20261227-184923-0e323d01.md`](../../signoff/records/20261227-184923-0e323d01.md):
   **T1 20/22**, 1 not applicable — 3.analog `unmet` → `met`.
@@ -587,28 +607,90 @@ block's bounding-box area, in space the block already occupied.
 
 ### What this made stale
 
-`sim/` records are append-only, so nothing was edited. This is the list for
-[#867](https://github.com/2AMLogic/gf180-sar-adc/issues/867)'s re-take,
-which this change joins rather than replaces:
+`sim/` records are append-only, so nothing was edited. When #1382 landed
+this was the list for
+[#867](https://github.com/2AMLogic/gf180-sar-adc/issues/867)'s re-take, and
+it read the campaign re-runs as #867's. They were not: **#867 re-ran the
+117-corner block PEX only; the five extracted campaigns were re-run by
+#1433–#1437, split out of
+[#886](https://github.com/2AMLogic/gf180-sar-adc/issues/886)** — on the
+2026-12-27 extraction `20261227-181227-015a77f8`, which predates the MiM
+contact change (#1419). The current extraction is
+[`parasitics/records/20261228-055304-8695734b.md`](parasitics/records/20261228-055304-8695734b.md);
+no extracted campaign has run on it, and PR #1458 regenerated the decks
+without adding a record for any of the five. Where each stands:
 
-- **The 117-corner block PEX behind T1 item 7** — re-taken at #867 on this
-  stream (`4dbbb574…`):
+- **The 117-corner block PEX behind T1 item 7 — current.** Re-run on the
+  committed stream by PR #1458:
+  [`sim/adc-block-pex/records/20261228-055710-8695734b.md`](../../sim/adc-block-pex/records/20261228-055710-8695734b.md),
+  on `adc_block.gds` `42ee7a73…` (the committed bytes), 468/468 rows
+  passing; `7.analog` cites it in the current signoff report,
+  [`signoff/reports/20261228-074152-865e619b/signoff.txt`](../../signoff/reports/20261228-074152-865e619b/signoff.txt).
+  *Historical, oldest first, all retained append-only:* #867's re-take of this
+  grid on the edge-pin stream (`4dbbb574…`),
   [`sim/adc-block-pex/records/20261227-225237-77e01c96.md`](../../sim/adc-block-pex/records/20261227-225237-77e01c96.md),
-  468/468 rows passing, and `7.analog` now cites it instead of the
-  `20261119-090400-5d1b101d` envelope that had reported `input: CHANGED`
-  from the `e34ae69a…` stream. The runner's klt pin moved to 0.10.0 with it
-  (the fleet's runner image refused the 0.9.0 client).
-- **The extracted sim campaigns.** Their decks are regenerated from the new
-  parasitics record and attested as files: switch `R_on`, timing budget,
-  ENOB/FFT, INL/DNL, power, low-rate 8-bit and DR-0014 sampling. None was
-  re-simulated. What reaches those decks is the per-net accounting in
-  [`parasitics/README.md`](parasitics/README.md): about 2.5–2.8 fF and
-  6–8 Ω on each of `pinp`, `pinn`, `vcm` and `vref`, and about 4.2 fF and
-  9 Ω on each comparator pin. ENOB and SFDR are already below spec and can
-  move.
-- **Not stale:** `comparator.gds` and the five leaf cells are
-  byte-identical, so `comparator`'s own DRC and LVS results and
-  `sim/comparator-pex/` still describe the committed bytes.
+  replaced the `20261119-090400-5d1b101d` envelope that reported
+  `input: CHANGED` from the `e34ae69a…` stream; the intermediate
+  [`20261228-051403-e36621c9`](../../sim/adc-block-pex/records/20261228-051403-e36621c9.md)
+  then superseded #867's record; and the strap-corrected
+  `20261228-055710-8695734b` above superseded the intermediate one. The
+  runner's klt pin moved to 0.10.0 with #867 (the fleet's runner image
+  refused the 0.9.0 client).
+- **The five extracted campaigns — re-run on `015a77f8` (#1433–#1437, under
+  #886), hence two extractions behind the committed layout (`015a77f8` →
+  `e36621c9` → `8695734b`).** Each governing
+  record cites `20261227-181227-015a77f8`: INL/DNL (#1433,
+  [`20261227-230925-d87a7b2`](../../sim/adc-inl-dnl/records/20261227-230925-d87a7b2.md),
+  [`20261227-230945-d87a7b2`](../../sim/adc-inl-dnl/records/20261227-230945-d87a7b2.md)),
+  ENOB/SFDR (#1434,
+  [`20261228-041442-a70a81e`](../../sim/adc-enob-fft/records/20261228-041442-a70a81e.md)),
+  power (#1435,
+  [`20261227-221712-77e01c9`](../../sim/adc-power/records/20261227-221712-77e01c9.md),
+  [`20261227-223639-77e01c9`](../../sim/adc-power/records/20261227-223639-77e01c9.md)),
+  DR-0014 sampling (#1436,
+  [`20261227-221925-77e01c9`](../../sim/dr0014-sampling/records/20261227-221925-77e01c9.md),
+  [`20261227-223624-ee255f6`](../../sim/dr0014-sampling/records/20261227-223624-ee255f6.md))
+  and switch `R_on` (#1437,
+  [`20261227-223059-2b3305a`](../../sim/device-switch-ron/records/20261227-223059-2b3305a.md)).
+  **Spec-row verdicts the re-runs reported, on that extraction:** ENOB
+  `> 9.0` moved **FAIL → PASS** on the governing extracted record — worst
+  composed 8.925 → 9.024 bits, 0 of 27 corners at or below 9.0, by a
+  0.024-bit margin that sits inside the capture's tone sensitivity (#1347) —
+  while **SFDR `≥ 62 dB` stayed FAIL** (60.44 dB worst, 3 of 27 corners
+  below 62 dB); #1434's before/after is
+  [`sim/adc-enob-fft/investigations/20261228-issue-1434-re-take-on-current-extraction.md`](../../sim/adc-enob-fft/investigations/20261228-issue-1434-re-take-on-current-extraction.md).
+  INL/DNL (#1433,
+  [`investigations/20261227-issue-1433-re-take-on-current-extraction.md`](../../sim/adc-inl-dnl/investigations/20261227-issue-1433-re-take-on-current-extraction.md))
+  and DR-0014 sampling (#1436,
+  [`investigations/20261227-issue-1436-extraction-refresh.md`](../../sim/dr0014-sampling/investigations/20261227-issue-1436-extraction-refresh.md))
+  moved no ratified verdict; power (#1435,
+  [`sim/vdd-full-pvt/README.md`](../../sim/vdd-full-pvt/README.md) "Re-take
+  on the current extraction") is 27/27 PASS in both arms; switch `R_on`'s
+  harness verdict moved FAIL → PASS on its supply-axis sanity witness only,
+  the row unchanged. **The switch on-resistance deck changed only in its
+  `* Source:` comment** between `015a77f8` and the current extraction —
+  `adc_tgate.para.spice` is byte-identical (`45e47eeb…`) across
+  `015a77f8`, `e36621c9` and `8695734b` — so #1437's record measures the
+  leaf netlist the current extraction also produces. The other four embed
+  `adc_top`, which the contact changed by +377 fF (+5.6 %) and +419 Ω they
+  never saw. (What #1382's own move added to those decks — about 2.5–2.8 fF
+  and 6–8 Ω on each of `pinp`, `pinn`, `vcm` and `vref`, about 4.2 fF and
+  9 Ω on each comparator pin — is in
+  [`parasitics/README.md`](parasitics/README.md).) **Whether any of these
+  figures reproduces on `8695734b` is unverified**; open layout issues
+  #1402, #1403 and #1404 may move the geometry again first.
+- **Excluded from the five — neither was re-run.** `sim/timing-budget-closure`
+  embeds no extracted core: its deck takes three post-layout scalars pinned
+  from 2026-08 records (`R_WORST_BIT_OHM`, `C_WORST_BIT_F`,
+  `T_COMP_REGEN_NS`), so no extraction here moves it. `sim/adc-low-rate-8bit`'s
+  extracted record, [`20261223-095250-b874f01`](../../sim/adc-low-rate-8bit/records/20261223-095250-b874f01.md),
+  predates the edge pins, #838 and the MiM change alike; PR #1458
+  regenerated its base deck and nothing re-ran.
+- **Not stale (for #1382):** `comparator.gds` and the five leaf cells were
+  byte-identical across it, so `comparator`'s own DRC and LVS results and
+  `sim/comparator-pex/` still describe the committed bytes. (#1419 has
+  since moved `cells/adc_cdac_cell.gds`; `comparator.gds` is still
+  `ed0c62a7…`.)
 
 ### The LEF abstract
 
