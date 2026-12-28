@@ -139,6 +139,11 @@ RUN_SIGNOFF_REL = "signoff/run_signoff.py"
 #: re-derives (issue #764).
 ATTEST_PRODUCER = "klt signoff --attest"
 
+#: Per-check fields `klt signoff --attest` prints but never writes to an `-o`
+#: envelope (klayout-tools `signoff_attest_live`): they are host- and
+#: run-dependent, so they must not reach committed evidence.
+ATTEST_LIVE_FIELDS = ("output_tail", "duration_s", "hint")
+
 #: The field an envelope carries about the input IT consumed -- the hash
 #: the manifest's `content_hash` is compared against for every anchored
 #: citation (see `mint_attestations`), and the one `klt signoff` re-hashes
@@ -1225,8 +1230,14 @@ def _attest_item1(root: str, klt_bin: str, key: str) -> list:
         env={**os.environ, "NO_COLOR": "1"},
     )
     if proc.returncode == 3:
-        # Nothing is written on a failed attestation; keep its record.
+        # Nothing is written on a failed attestation; keep its record, minus
+        # what klt adds to stdout only (timings, captured output, the
+        # suggested manifest entry).
         doc = json.loads(proc.stdout)
+        doc.pop("manifest_entry", None)
+        for check in doc["attestation"]["checks"]:
+            for field in ATTEST_LIVE_FIELDS:
+                check.pop(field, None)
         _write_json(root, envelope, doc)
         return [
             check.get("target") or check.get("path")
@@ -1760,7 +1771,6 @@ def selftest(root: str) -> int:
             "has no swappable pair. If that was deliberate, remove the "
             "control in the same change rather than leaving it vacuous."
         )
-    swap_from, swap_to = f"{swap_item}.analog", f"{swap_item}.digital"
     copied = ("file", "manifest_pins", "envelope_asserts", "artifacts", "input_artifact")
 
     def _repoint_case(number: str, note: str) -> None:

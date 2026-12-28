@@ -685,43 +685,74 @@ Any change to what this block claims goes through the same four steps:
    after a hand bridge, `--regen` last.
 
    ```bash
+   (
+   set -e
+   # Every moved attested file, item 9 and item 10 alike, one argument per
+   # file -- but only if an analog item-9 file moved (the bridge, see below).
+   # Otherwise leave this empty: `set --`.
+   set -- 'path/to/moved/file'
+
+   # A failure before (c) succeeds puts these files back as they were.
+   backup=$(mktemp -d)
+   cp signoff/freshness.json signoff/*.envelope.json "$backup"/
+   trap 'cp "$backup"/* signoff/' EXIT
+
    # (a) Not cyclic. Digital 9's cold_start is `gen_sar_logic.py --check`
    #     and item 10's unit-test audit runs `-p test_harness.py`; neither
    #     runs the citation-structure tests, so these re-attest directly.
-   #     Skip any whose files did not move.
+   #     Delete either command if none of its files moved.
    klt signoff --attest 9 --inventory signoff/testbench-inventory.digital.json \
      --format json -o signoff/testbench-inventory.digital.envelope.json
    klt signoff --attest 10 --inventory signoff/repo-hygiene-inventory.json \
      --format json -o signoff/repo-hygiene.envelope.json
 
-   # (b) ONLY when an analog item-9 file moved -- the bridge, see below.
-   #     Pass EVERY moved attested file, item 9 and item 10 alike.
-   python3 - <moved path>... <<'EOF'
+   # (b) The bridge, then each attested envelope's digest and asserted
+   #     fields (a re-attest can change its check count).
+   python3 - "$@" <<'EOF'
    import hashlib, json, pathlib, sys
    sha = lambda p: "sha256:" + hashlib.sha256(pathlib.Path(p).read_bytes()).hexdigest()
    fresh = json.loads(pathlib.Path("signoff/freshness.json").read_text())
+   keys = ("9.analog", "9.digital", "10.analog", "10.digital")
    envelope = pathlib.Path(fresh["citations"]["9.analog"]["file"])
    env = json.loads(envelope.read_text())
    for p in sys.argv[1:]:
        h = sha(p)
-       for key in ("9.analog", "9.digital", "10.analog", "10.digital"):
+       for key in keys:
            pins = fresh["citations"][key].get("artifacts", {})
            if p in pins:
                pins[p] = h
        for check in env["attestation"]["checks"]:
            if check.get("path") == p:
                check["content_hash"] = h
+   if sys.argv[1:]:
+       envelope.write_text(json.dumps(env, indent=2) + "\n")
+   for key in keys:
+       cite = fresh["citations"][key]
+       cite["envelope_sha256"] = sha(cite["file"])
+       doc = json.loads(pathlib.Path(cite["file"]).read_text())
+       for field in cite["envelope_asserts"]:
+           value = doc
+           for part in field.split("."):
+               value = value[part]
+           cite["envelope_asserts"][field] = value
    pathlib.Path("signoff/freshness.json").write_text(json.dumps(fresh, indent=2) + "\n")
-   envelope.write_text(json.dumps(env, indent=2) + "\n")
    EOF
 
    # (c) Analog 9's cold_start is the whole sim/tests suite; it can pass only
    #     once (a) and (b) have made the tree self-consistent.
    klt signoff --attest 9 --inventory signoff/testbench-inventory.analog.json \
      --format json -o signoff/testbench-inventory.analog.envelope.json
+   trap - EXIT
 
    python3 signoff/run_signoff.py --regen          # last
+   )
    ```
+
+   **Stop on a failed attestation.** The subshell exits at the first failed
+   command, so `--regen` runs only after all three attestations exit 0. A
+   failure before then restores `freshness.json` and the item 9/10 envelopes,
+   so no hand-edited envelope is left to grade and the committed grade stands.
+   Fix what failed and re-run the whole block.
 
    Forgetting the hand step is no longer silent (#764): `--check` re-hashes
    every path an attested envelope records in its own `attestation.checks[]`
@@ -750,9 +781,9 @@ Any change to what this block claims goes through the same four steps:
    on a scratch tree at `3ccb71af` under klt `0.7.1.dev1744+g44cc42323184`:
    one moved analog file, no bridge → 5 failures + 1 error, all six in that
    module; (c) exit 3 (`158/159`, only `cold_start` red); `--regen` exit 1.
-   The places (b) edits are the two below, plus `envelope_sha256` on every
-   citation whose envelope was rewritten by (a) or edited by (b): set it to the
-   sha256 of that file, or `check()` rejects the envelope as not the one graded.
+   The places (b) edits are the two below, plus, on every attested citation,
+   `envelope_sha256` and `envelope_asserts`: both must describe the envelope as
+   (a) or (b) left it, or `check()` rejects it.
 
    - `signoff/freshness.json`, `citations[<key>].artifacts[<path>]` under
      **every** attested key that pins the path — `9.analog`, and for a
