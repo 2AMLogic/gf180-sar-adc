@@ -360,6 +360,21 @@ capacity-wait budget without launching, and the fleet read −480 vCPU at the le
 seven unstamped, so the next session's first leg will abandon seven members before the second re-dispatches them. The population
 stands at **5,860 of 22,050** raw decision draws valid, 0 of 45 corners complete, no grade, no verdict. The next resume input is
 the 12 `reports/` maps of that note.
+*(2026-12-28, pass 12: [`campaigns/20261228-110400-resume12-655.md`](campaigns/20261228-110400-resume12-655.md).)* Still on the
+pinned `7f510ae0cc2a` client (the host client `0.10.15.dev183` refuses the maps with the same `resume_fingerprint_mismatch`),
+the pass passed the gate and resumed ranks 13–24 from the pass-11 `reports/` maps for **385 new raw decision draws**. As the
+pass-11 stop predicted, leg 1 waited out the seven unstamped `launching` entries and abandoned their members, and leg 2
+re-dispatched them; leg 1's own stop left three more, whose members leg 2 abandoned in turn. Capacity bound the pass again (27
+`no_capacity` refusals, 4 shards exhausted their 600 s capacity-wait budget), and there was 1 Spot interruption. The population
+stands at **6,245 of 22,050** raw decision draws valid, 0 of 45 corners complete, no grade, no verdict. **The next resume input
+is the 12 `reports/` maps of this pass**, fetched from manifest `adc-offset-mc-20261228-110400-resume12-655`; the pass-11 maps
+are superseded. Four `launching` entries remain, only **one of them unstamped** (`tt_v2.97_tp125` shard 6), so the next
+session's first leg will abandon one member, not seven; run the command at least twice.
+
+**Owed first (6.6):** shard job `klt-sim-8ce6aadc0610` (`ss_v2.97_tm40` mc140–mc144), the decision stage's first `failed`
+job, returned five `timeout` units that are not counted as valid draws. It is nevertheless marked `collected`, so `--resume`
+will not run them (klayout-tools#11689): after its gate, the next session reruns that one slice explicitly with the identical
+seeds listed in the note. The corner cannot be complete, and no 1 % comparison is made for it, until those reruns are in.
 
 Two shards lost all five units to the 600 s kill on single instances (`ss_v3.63_tm40` shard 0 on
 `i-0f59de265f06c8378`, `sf_v3.63_tp27` shard 5 on `i-0e0e6199139d7608f`, 613 s each). A two-draw probe of
