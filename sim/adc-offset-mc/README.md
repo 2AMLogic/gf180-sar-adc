@@ -334,6 +334,19 @@ leg 2 after their entries were re-marked `submitted`, and the fourth (`fs_v2.97_
 The next resume input is the 12 `reports/` maps (the stop copies after a read-only collect); do not edit them. The
 population stands at
 5,160 of 22,050 raw decision draws valid, 0 of 45 corners complete, no grade, no verdict.
+*(2026-12-28, pass 10: [`campaigns/20261227-234831-resume10-655.md`](campaigns/20261227-234831-resume10-655.md).)* The host client
+installed overnight (`0.10.14.dev1254`) **refuses every stored map**: klayout-tools#11270 keyed the resume fingerprint on the
+`options.ngspice_init` lines, and `--resume` and `--attach <shard map>` compare fingerprints before the request digest is
+consulted, so a pre-#11270 map is refused with `resume_fingerprint_mismatch` although its `request_sha256` names the request (the
+second fingerprint change to strand this campaign's maps in two days; recorded on klayout-tools#11555). Pass 10 ran on a scratch
+venv pinned at `7f510ae0cc2a` (klt `0.10.14.dev890`), passed the gate (`runner_compatibility: match`, runner klt `0.10.0`, ngspice 47),
+and resumed ranks 13–24 from the pass-9 `reports/` maps for **360 new raw decision draws**. This time `--resume` re-partitioned
+every outstanding unit, the 16 `submitted`-unlaunched ids included, under fresh job ids (no re-launch under id), and waited out the
+one unstamped `launching` entry, abandoning `ss_v3.63_tp125` in leg 1 as the pass-9 note predicted; leg 2 re-dispatched it. Three
+leg-1 jobs were Spot-reclaimed between the legs and re-submitted; no collected draw was lost or re-billed. The fleet's stale launch
+reservations (1,312 vCPU held against the 640 budget at the stop) bound the second leg to 10 shards. The population stands at
+**5,520 of 22,050** raw decision draws valid, 0 of 45 corners complete, no grade, no verdict. The next resume input is the 12
+`reports/` maps, and the pinned client is mandatory for them.
 
 Two shards lost all five units to the 600 s kill on single instances (`ss_v3.63_tm40` shard 0 on
 `i-0f59de265f06c8378`, `sf_v3.63_tp27` shard 5 on `i-0e0e6199139d7608f`, 613 s each). A two-draw probe of
