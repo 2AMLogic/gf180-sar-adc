@@ -2299,6 +2299,57 @@ Paired same-commit difference, network minus ideal control
   this class and is historical context only. Reported in the Supply row's (2b)
   paragraph; DR-0036's values and every ratified bound are unchanged.
 
+### 4.16 The current-extraction re-take (issue #1434, part of #886): ENOB / SFDR
+
+Between §4.14 (issue #381) and this pass the committed extracted deck had been
+regenerated several times with nothing re-simulated (`layout/adc-top/README.md`,
+"What this made stale"). Issue #1434 re-ran the extracted ENOB/SFDR campaign on
+the deck as it stands, `tb_adc_enob_fft_extracted.spice` sha256
+`d9a196fa4268965921e34b5b574e9048314686d6a5a788c1a4f636ad7b88c69f`, from
+`layout/adc-top/parasitics/records/20261227-181227-015a77f8` (1392 devices,
+3520 parasitic R + 156 parasitic C, ΣR 135575.41 Ω, ΣC 6682.77 fF; the issue #940
+baseline deck ran `20261121-133413-c352cac`: the same device and parasitic
+counts, ΣR 151455.76 Ω, ΣC 6626.95 fF). 27/27 capture-valid on the Spot batch
+fleet from a clean tree, worker pool bounded at 4 (§4.16's record note and
+issue #1445). Every figure below is `sim/tools/fft_record_delta.py` output over
+the two records' manifest-verified logs; the per-corner table, the two
+compositions side by side and the fleet trail are in
+[`sim/adc-enob-fft/investigations/20261228-issue-1434-re-take-on-current-extraction.md`](adc-enob-fft/investigations/20261228-issue-1434-re-take-on-current-extraction.md).
+
+**Baseline and attribution.** The comparison is against the issue #940 record
+`20261123-074332-78a2985` (**dirty tree**, fleet ngspice-47 / open_pdks `f6eeac7`,
+runner klt 0.9.0, width 8). This pass: same engine and PDK, runner klt 0.10.0,
+width 4. Layout and toolchain both changed under the delta and no run isolates
+them on this deck, so it is attributed to "the current extraction as run today",
+not to parasitics alone.
+
+| measurement | baseline worst (issue #940, `c352cac`) | current worst (`20261227-181227-015a77f8`) | delta (worst) | corners failing the row | largest per-corner move |
+|---|---|---|---|---|---|
+| composed ENOB, per-corner composition (`compose_enob_by_corner.py`, the summary row's method) | **8.925 bits** (`tt_125c_3.63v`) | **9.024 bits** (`ff_-40c_3.63v`) | +0.099 bits; worst corner moves hot `tt` -> cold `ff` | at or below 9.0: **2 of 27 -> 0 of 27** | +0.675 bits (`tt_125c_3.63v`); span −0.470 … +0.675, 26 of 27 move |
+| composed ENOB, one noise figure (`analyze_fft.py --sigma-extra-lsb 0.0488`) | 8.924 bits (`tt_125c_3.63v`) | 9.020 bits (`ff_-40c_3.63v`) | +0.096 bits | 2 of 27 -> 0 of 27 | +0.673 bits (`tt_125c_3.63v`) |
+| SFDR | **60.28 dB** (`ff_27c_3.63v`) | **60.44 dB** (`ss_-40c_2.97v`) | +0.16 dB, i.e. the worst value is **worse**; worst corner moves hot `ff` -> cold `ss` | below 62 dB: **7 of 27 -> 3 of 27** | +4.80 dB (`ff_125c_2.97v`); span −3.61 … +4.80, 27 of 27 move |
+
+- **ENOB `> 9.0`: FAIL -> PASS on the governing extracted record, by 0.024 bits
+  at the new worst corner.** That margin (0.27 %) is smaller than the tone
+  sensitivity measured on a sibling capture (#1347: 0.32 bits across two
+  tones), so it is the ratified capture's result (64 samples, bin 31, no
+  window), not 0.024 bits of design margin -- stated, not smoothed over. The
+  schematic side is unchanged and still fails (8.506 bits at `ss_125c_2.97v`).
+- **SFDR `>= 62 dB`: still FAIL, 1.56 dB short at the worst corner.** The
+  four that clear 62 dB (`ff_27c_3.63v`, `tt_125c_3.63v`, `ff_125c_3.63v`,
+  `ss_27c_2.97v`) and the three that remain (`ss_-40c_2.97v` 60.44,
+  `ss_125c_2.97v` 61.27, `ff_-40c_3.63v` 61.30) all sit on the 2.97 V or 3.63 V
+  rails; `ff_-40c_3.63v` entered the failing set (61.63 -> 61.30).
+- **The moves are not one-directional:** ENOB improves at 17 corners and
+  degrades at 9, SFDR improves at 17 and degrades at 10. The per-sample codes
+  differ at 12 to 30 of the 64 samples at every corner (555 by exactly 1 LSB,
+  one by 2), while the static picture is unmoved (`code_max`, `code_min`
+  identical at every corner, `vref_droop_mv` +0.03 % at worst). One run per
+  side; whether any corner's move reproduces is unmeasured.
+- **No spec value, limit or testbench was changed.** The verdict change and
+  the fail-count change are carried into `sim/characterization-summary.md`'s
+  two rows; the records' own PASS covers capture validity only.
+
 ---
 
 ## 5. Scope item 2 — Monte Carlo on the extracted netlist: the explicit answer
