@@ -232,13 +232,22 @@ class Signoff(Base):
         self.assertIn(f"(1 objects, {m['entries'][0]['size']} B)", text)
 
 
+def stub_klt(directory):
+    """An executable `run()` can locate without any klt on PATH. Never
+    launched: every fixture that passes it mocks the calls that would."""
+    path = Path(directory) / "klt"
+    path.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+    path.chmod(0o755)
+    return str(path)
+
+
 class RunSignoff(Base):
     """`--signoff` end to end through `run()`: the destination is decided
     before the record is minted, and a failed store leaves no partial
     signoff evidence (issue #927)."""
 
     def run_signoff(self, fail=None, **kw):
-        args = dict(klt="klt", backend=None, capacity_wait=0, probe=False,
+        args = dict(klt=stub_klt(self.root), backend=None, capacity_wait=0, probe=False,
                     nominal=False, check=False, subset_reason=None,
                     supersedes=None, signoff=True, artifact_klt="klt",
                     keep_scratch=False)
@@ -300,8 +309,13 @@ class RunSignoff(Base):
 
 
 class Preflight(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.klt = stub_klt(tmp.name)
+
     def args(self, **kw):
-        d = dict(klt="klt", backend=None, probe=False, nominal=True, check=False,
+        d = dict(klt=self.klt, backend=None, probe=False, nominal=True, check=False,
                  subset_reason="r", keep_scratch=False, artifact_klt="klt",
                  signoff=False)
         d.update(kw)
