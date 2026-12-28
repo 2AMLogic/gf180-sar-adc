@@ -394,14 +394,17 @@ every delta mixes layout, engine and PDK and is reported, not attributed):
 
 | arm | Sept worst \|INL\| → now | Sept worst \|DNL\| → now | largest per-corner move |
 |---|---|---|---|
-| ideal `…044826` → `…034026…` | 0.517545 → 0.256979 LSB (`inl_t768` → `inl_t255`, `ss_125c_2.97v`) −50.3 % | 0.681240 → 0.206147 LSB (`dnl_t767_t768` → `dnl_t128_t129`, same corner) −69.7 % | `inl_t768_lsb` 0.517513 → 0.066719 at `ss_125c_2.97v` |
+| ideal `…044826` → `…034026…` | 0.517545 → 0.256979 LSB (`inl_t768` → `inl_t255`, `ss_125c_2.97v`) −50.3 % | 0.681240 → 0.206147 LSB (`dnl_t767_t768` → `dnl_t128_t129`, same corner) −69.7 % | `inl_t768_lsb` 0.517545 → 0.0667082 at `ss_125c_2.97v` |
 | network `…044830` → `…031735…` | 0.517513 → 0.256954 LSB (same transitions, same corner) −50.4 % | 0.681199 → 0.206152 LSB (same) −69.7 % | `dnl_t767_t768_lsb` 0.681199 → 0.152916 at `ss_125c_2.97v` |
 
-Every bounded linearity measure moved *toward* zero, and the #1433 ideal
-re-take found the same on its own arm (−3.69 % / −4.64 % against its
-immediate predecessor) — the direction is the current extraction's, not the
-network's. `gain_err_lsb` moves ≤ 0.0137 LSB per corner (±60 LSB bound) and
-`vref_droop_mv` ≤ 0.052 mV (50 mV bound).
+The measures that set the row's worst figures moved *toward* zero by half or
+more, and the #1433 ideal re-take found the same direction on its own arm
+(−3.69 % / −4.64 % against its immediate predecessor) — the direction is the
+current extraction's, not the network's. Not every measure did: 9 of the 27
+bounded `inl_*`/`dnl_*` terms moved slightly away from zero in both arms,
+largest `inl_t640_lsb` 0.1511 → 0.1786 LSB (+18 %, still 5.6× inside its
+1 LSB bound), the other eight by ≤ 0.0044 LSB. `gain_err_lsb` moves ≤ 0.0137
+LSB per corner (±60 LSB bound) and `vref_droop_mv` ≤ 0.052 mV (50 mV bound).
 
 **Result.** The INL / DNL row's verdict is unchanged (PASS at 27/27 in both
 arms) and its governing citation stays #1433's `20261227-230925-d87a7b2`; the
