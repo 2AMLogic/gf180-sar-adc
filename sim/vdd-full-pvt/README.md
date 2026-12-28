@@ -130,7 +130,7 @@ rows** requires one more: `Gain error, systematic` is cited from the
 | `dr0014-sampling` | `sim/dr0014-sampling/testbench/` (schematic) | Gain error, systematic | manifest default | 27 | — |
 | `adc-inl-dnl-extracted` | `tb_adc_inl_dnl_extracted.spice` | **INL / DNL** (< 1 LSB) | `--corners tt ss ff` × 3 T × 3 V | 27 | [`20260923-095400-904af96`](../adc-inl-dnl/records/20260923-095400-904af96.md) |
 | `adc-inl-dnl` | `tb_adc_inl_dnl.spice` (schematic) | INL / DNL | manifest default `cdac` 7 × 3 T × 3 V | 63 | — |
-| `adc-power-extracted` | `tb_adc_power_extracted.spice` | **Power @ 1 MS/s** (< 1 mW) | `--corners tt ss ff` × 3 T × 3 V | 27 | [`20260923-102440-904af96`](../adc-power/records/20260923-102440-904af96.md) |
+| `adc-power-extracted` | `tb_adc_power_extracted.spice` | **Power @ 1 MS/s** (< 1 mW) | `--corners tt ss ff` × 3 T × 3 V | 27 | [`20261227-221712-77e01c9`](../adc-power/records/20261227-221712-77e01c9.md) (moved here from `20260923-102440-904af96` by issue #1435: the committed deck now hashes to the `20261227-181227-015a77f8` extraction; see *Re-take on the current extraction* below) |
 | `adc-power` | `tb_adc_power.spice` (schematic) | Power @ 1 MS/s | `--corners tt ss ff` (load-bearing, #266) | 27 | — |
 | `adc-enob-fft-extracted` | `tb_adc_enob_fft_extracted.spice` | **ENOB / SFDR** | `--corners tt ss ff --temps 125` (two-stage, §5) | 9 | [`20260923-111149-904af96`](../adc-enob-fft/records/20260923-111149-904af96.md) |
 | `adc-enob-fft` | `tb_adc_enob_fft.spice` (schematic) | ENOB / SFDR | same | 9 | — |
@@ -253,6 +253,86 @@ records that harness minted. A request-based re-expression would mint a
 different artifact. That tool gap is filed generically as
 [klayout-tools#2804](https://github.com/2AMLogic/klayout-tools/issues/2804)
 (a corrected re-filing of #2464).
+
+## Re-take on the current extraction (issue #1435, part of #886)
+
+*Measured 2026-12-27. The findings above are the September campaign on the
+`20260923-094816-904af96` extraction and stand as history; this section is the
+same pair on the deck as it stands.* Between #381 and this pass the committed
+extracted decks were regenerated several times (`layout/adc-top/README.md`,
+"What this made stale") and nothing was re-simulated. Issue #1435 re-ran the
+Power pair on `tb_adc_power_extracted.spice` sha256 `1e9ab821…` (extraction
+`20261227-181227-015a77f8`: 1392 devices, 3520 R + 156 C, against the
+September deck's 1320 / 3232 / 156). Both arms: same commit `77e01c9`,
+`--corners tt ss ff`, 27/27 PASS, Spot batch fleet via
+`sim/run_corners.py --submit-only` / `--collect` (the fleet was over its vCPU
+budget; the blocking path's 600 s launch wait expired on the first attempt and
+one single-corner `--no-write` probe, both withdrawn and re-queued — no local
+grid). `run_full_pvt.sh`'s `adc-power-extracted` row now pins the new governing
+record, so its preflight passes on the committed deck again.
+
+| arm | new record | supersedes | fleet jobs | wall |
+|---|---|---|---|---|
+| ideal | [`20261227-221712-77e01c9`](../adc-power/records/20261227-221712-77e01c9.md) (clean) | `20260923-102440-904af96` (governing Power) | `klt-sim-e354a3f55767` / `klt-sim-29513d388b50` / `klt-sim-ee0aa5edf0f2` | 361.72 s |
+| V_DD network | [`20261227-223639-77e01c9`](../adc-power/records/20261227-223639-77e01c9.md) | `20261007-072514-800bf53` | `klt-sim-eee77a2a932e` / `klt-sim-bc3996dc8728` / `klt-sim-dc6ea4e7d609` | 831.57 s |
+
+The network record's git line reads `(dirty)`: the ideal arm's own record and
+artifact manifest sat **untracked** in the worktree when it was submitted
+(collected four minutes earlier). No tracked file differed from `77e01c9`; its
+netlist (`5935884…`) and manifest sha256 are pinned in the record.
+
+**Attribution.** The September baselines ran locally on ngspice-46 / open_pdks
+`c6d73a35`; this pair ran on the fleet's ngspice-47 / open_pdks `f6eeac7`.
+Every before/after number below mixes layout, engine and PDK changes and is
+not attributable to layout alone — unlike the September pair, whose delta
+carried the network and nothing else. The same-commit paired difference
+shares commit, engine and PDK pins and differs in the netlist only by the
+network, but it is one run per arm, and at `tt_-40c_3.63v` the two arms ran on
+different worker types (`c7i.4xlarge` ideal, `c6i.4xlarge` network). For the
+threshold-sensitive mid-scale window it therefore cannot, on its own, separate
+a supply response from run or worker sensitivity.
+
+**Before/after, each arm against its own September record** (per-window worst
+`p_total`, µW; full tables in `sim/extracted-delta-summary.md` §4.15):
+
+| window | ideal: `…072338` → `…221712` | network: `…072514` → `…223639` |
+|---|---|---|
+| f000 | 196.399 → 198.322 (`ff_125c_3.63v`) +0.98 % | 196.392 → 198.319 (same) +0.98 % |
+| f025 | 211.437 → 212.815 (`ff_125c_3.63v`) +0.65 % | 211.417 → 212.748 (same) +0.63 % |
+| **f050** | **218.627 (`ff_125c_3.63v`) → 229.476 (`tt_-40c_3.30v`) +4.96 %** | **218.554 (`ff_125c_3.63v`) → 286.672 (`tt_-40c_3.63v`) +31.17 %** |
+| f075 | 202.468 → 203.024 (same) +0.27 % | 202.446 → 203.054 (same) +0.30 % |
+| f100 | 177.566 → 177.991 (same) +0.24 % | 177.631 → 177.992 (same) +0.20 % |
+
+**Paired same-commit difference** (`compare_vdd.py`): every deterministic
+window moves by ≤ 0.78 µW at every corner — September's nil-sensitivity result,
+reproduced on the new netlist. The mid-scale window does not:
+
+- `tt_-40c_3.30v` reads `p_cmp_f050_uw` **146.09 µW under the ideal supply and
+  146.09 under the network** (September: 94.27 ideal, 94.24 network). That excursion is the
+  netlist's, not the network's (§4.15.1).
+- `tt_-40c_3.63v` reads **114.58 → 183.16 µW** under the network: a second
+  excursion, observed in the network arm only, the largest paired move this
+  campaign has recorded on any deck (September Power pair: 2.555 µW). It is 16.8 µW under
+  `p_cmp_f050_uw`'s 200 µW manifest ceiling — a bias-sanity check, not a spec
+  row — and the remaining margin is 0.25× the move.
+- `ff_125c_3.30v` reads **117.34 → 100.35 µW** under the network
+  (`p_total` 201.663 → 184.669 µW, −16.994 µW; September ideal: 102.07). It
+  does not set either arm's maximum. The next-largest paired `p_total` move is
+  −2.720 µW (`tt_125c_3.63v`); every other corner is within 0.839 µW.
+
+**Result.** Worst `p_total` is **229.5 µW ideal / 286.7 µW network** (was
+218.6 / 218.6), margins **4.36× / 3.49×** against 1 mW and **2.18× / 1.74×**
+against the 500 µW stretch (were 4.57× / 4.57× and 2.29× / 2.29×). Both arms
+PASS at 27/27 and `compare_vdd.py` reports no measurement leaving its manifest
+bound under the network that the control leaves. The Power row's verdict is
+unchanged and its governing citation moves to `20261227-221712-77e01c9`. What
+changed is the *reading*: "the external budget is not what limits any ratified
+row" still holds for every deterministic term; the mid-scale comparator
+current differed between the arms at `tt_-40c_3.63v` (+68.6 µW) and
+`ff_125c_3.30v` (−17.0 µW), and whether the network caused either is not
+established. None of these observations has been re-run and no open
+issue tracks a repeat (#107, closed 2026-08-07, covered an earlier excursion
+of this class). No bound, budget or DR-0036 value moves.
 
 ## Provenance
 

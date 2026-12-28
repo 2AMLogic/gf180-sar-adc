@@ -96,6 +96,9 @@ ENOB/SFDR citation it is meant to be read against."
 #   adc-inl-dnl-extracted      27  --corners tt ss ff -- GOVERNING, INL / DNL
 #   adc-power                  27  --corners tt ss ff (LOAD-BEARING, #266)
 #   adc-power-extracted        27  --corners tt ss ff -- GOVERNING, Power
+#                                  (pin moved to 20261227-221712-77e01c9 by
+#                                  #1435: the deck it hashes is the current
+#                                  extraction 20261227-181227-015a77f8)
 #   adc-enob-fft                9  --corners tt ss ff --temps 125 (two-stage)
 #   adc-enob-fft-extracted      9  same -- GOVERNING, ENOB / SFDR
 DECKS=(
@@ -104,7 +107,7 @@ DECKS=(
   "adc-inl-dnl|adc-inl-dnl|sim/adc-inl-dnl/testbench/tb_adc_inl_dnl.spice||"
   "adc-inl-dnl-extracted|adc-inl-dnl|sim/adc-inl-dnl/testbench/tb_adc_inl_dnl_extracted.spice|--corners tt ss ff|sim/adc-inl-dnl/records/20260923-095400-904af96.md"
   "adc-power|adc-power|sim/adc-power/testbench/tb_adc_power.spice|--corners tt ss ff|"
-  "adc-power-extracted|adc-power|sim/adc-power/testbench/tb_adc_power_extracted.spice|--corners tt ss ff|sim/adc-power/records/20260923-102440-904af96.md"
+  "adc-power-extracted|adc-power|sim/adc-power/testbench/tb_adc_power_extracted.spice|--corners tt ss ff|sim/adc-power/records/20261227-221712-77e01c9.md"
   "adc-enob-fft|adc-enob-fft|sim/adc-enob-fft/testbench/tb_adc_enob_fft.spice|--corners tt ss ff --temps 125|"
   "adc-enob-fft-extracted|adc-enob-fft|sim/adc-enob-fft/testbench/tb_adc_enob_fft_extracted.spice|--corners tt ss ff --temps 125|sim/adc-enob-fft/records/20260923-111149-904af96.md"
 )

@@ -32,16 +32,9 @@
   {
    "row": "Power @ 1 MS/s",
    "mode": "extracted",
-   "cited": "sim/adc-power/records/20260923-102440-904af96.md",
-   "newer": "sim/adc-power/records/20261007-072338-800bf53.md",
-   "reason": "Issue #393 paired same-commit (800bf53) ideal-supply CONTROL arm of the V_DD-network campaign, on the same layout/adc-top/parasitics/reports/20260923-094816-904af96 extraction this citation used. It reproduces this citation's worst p_total, 218.628 vs 218.627 uW (Supply row (2b)). It is a control for a sensitivity experiment, not a re-take that moves this row's governing figure."
-  },
-  {
-   "row": "Power @ 1 MS/s",
-   "mode": "extracted",
-   "cited": "sim/adc-power/records/20260923-102440-904af96.md",
-   "newer": "sim/adc-power/records/20261007-072514-800bf53.md",
-   "reason": "Issue #393 V_DD PIN NETWORK arm (Z_vdd = 3 ohm, C_dec = 40 nF, one shared pin; the record's own Netlist provenance) - a different supply condition from the ideal island sources this row's ratified measurement uses. Its result is reported in the Supply row's (2b) paragraph; it is not a replacement for this row's governing record."
+   "cited": "sim/adc-power/records/20261227-221712-77e01c9.md",
+   "newer": "sim/adc-power/records/20261227-223639-77e01c9.md",
+   "reason": "Issue #393 V_DD PIN NETWORK arm (Z_vdd = 3 ohm, C_dec = 40 nF, one shared pin; the record's own Netlist provenance) re-taken on the current extraction by issue #1435 (part of #886), supersedes 20261007-072514-800bf53 - a different supply condition from the ideal island sources this row's ratified measurement uses, and the paired network arm of the governing record it is excepted against (same deck bytes, same 27-point grid, same commit 77e01c9, same fleet engine). Its result is reported in the Supply row's (2b) paragraph and sim/vdd-full-pvt/README.md; it is not a replacement for this row's governing record."
   },
   {
    "row": "Power @ 1 MS/s",

@@ -7,7 +7,7 @@ signoff --manifest`, with the grader's own output committed under
 [`reports/`](reports/) and re-derived by CI on every pull request.
 
 Current verdict — record <!-- signoff:current-record -->
-[`20261228-001633-81ccffbe`](records/20261228-001633-81ccffbe.md):
+[`20261228-010634-87ba3ab1`](records/20261228-010634-87ba3ab1.md):
 
 ```
 block: gf180-sar-adc  kind: mixed-signal
@@ -350,7 +350,7 @@ footnotes above). Each row's
 reasoning — and every coverage disclosure the checklist requires the
 *claimant* to make, which a `met` verdict does not discharge — is not
 in <!-- signoff:current-record -->
-[`records/20261228-001633-81ccffbe.md`](records/20261228-001633-81ccffbe.md)
+[`records/20261228-010634-87ba3ab1.md`](records/20261228-010634-87ba3ab1.md)
 alone. Each record's own title says what it re-pinned or re-pointed and
 whether it moved a row, and its `**Supersedes:**` line links its predecessor,
 so the chain behind the citation above is read by walking it backwards from
@@ -447,18 +447,37 @@ stays true whichever record the citation above names:
 - [`20261227-230216-13e00697`](records/20261227-230216-13e00697.md) — item 8 re-pinned at the characterization
   summary citing the re-run extracted switch R_on record (#1437); verdict
   unchanged at 20/22, no row moved.
+- [`20261227-231719-77e01c96`](records/20261227-231719-77e01c96.md) — item 8 re-pinned on issue #1435's extracted
+  Power re-take on the current extraction (governing citation `20261227-221712-77e01c9`,
+  verdict unchanged at PASS) and item 9 re-attested over the moved `run_full_pvt.sh`
+  pin; verdict unchanged at 20/22, no row moved.
 - [`20261227-232544-251c67e3`](records/20261227-232544-251c67e3.md) — item 8 re-pinned after review corrections to the
   #1437 summary text (measured switch, delta bounds); verdict unchanged at
   20/22, no row moved.
+- [`20261227-233247-8b1f4bc8`](records/20261227-233247-8b1f4bc8.md) — item 8 re-pinned after PR #1443's review qualified the Supply (V_DD) row's
+  sensitivity wording; verdict unchanged at 20/22, no row moved.
+- [`20261227-235806-fe353011`](records/20261227-235806-fe353011.md) — item 8 re-pinned on the merge of `main` (#1437) into the #1435 branch;
+  verdict unchanged at 20/22, no row moved.
 - [`20261227-235926-c7158678`](records/20261227-235926-c7158678.md) — re-grade of the merge of the #867
   branch with `main`: the #867 7.analog re-point together with the #1437
   item 8 re-pins. Verdict unchanged at 20/22, no row moved.
+- [`20261228-003345-5e908b5f`](records/20261228-003345-5e908b5f.md) — re-grade of the merge of `main` (#867) into the
+  #1435 branch (PR #1443); verdict unchanged at 20/22, no row moved.
 - [`20261227-235931-c4cfd018`](records/20261227-235931-c4cfd018.md) — item 8 re-graded over the summary that
   carries both #1433 and #1437 after merging them; verdict unchanged at 20/22,
   no row moved.
 - [`20261228-001633-81ccffbe`](records/20261228-001633-81ccffbe.md) — re-grade of the #1433
   branch merged with `main`'s #867 7.analog re-point; verdict unchanged at
   20/22, no row moved.
+- [`20261228-003534-ffd6ebe7`](records/20261228-003534-ffd6ebe7.md) — re-grade of the merge of `main` (#1433) into the
+  #1435 branch (PR #1443): item 8 re-pinned on the summary carrying both;
+  verdict unchanged at 20/22, no row moved.
+- [`20261228-004832-8d1d3cff`](records/20261228-004832-8d1d3cff.md) — item 8 re-pinned after PR #1443's review
+  corrected the mid-scale excursion text; verdict unchanged at 20/22, no row
+  moved.
+- [`20261228-010634-87ba3ab1`](records/20261228-010634-87ba3ab1.md) — item 8 re-pinned after PR #1443's second review
+  qualified the one-corner claim (`ff_125c_3.30v` also moved); verdict
+  unchanged at 20/22, no row moved.
 
 ## What is here
 
