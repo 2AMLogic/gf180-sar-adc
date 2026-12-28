@@ -315,7 +315,7 @@ def derive_reserved_footprint() -> dict:
     }
 
 
-def build_request(pdk: Pdk, footprint: dict, req_path: Path) -> dict:
+def build_request(footprint: dict, req_path: Path) -> dict:
     w, h = footprint["core_w_um"], footprint["core_h_um"]
     request = {
         "schema": "klt.place_and_route.request/1",
@@ -587,7 +587,7 @@ def main() -> int:
     rid = record_id(REPO_ROOT, when)
 
     req_path = REPORTS_DIR / f"{rid}.{LIB_TAG}.pnr_request.json"
-    build_request(pdk, footprint, req_path)
+    build_request(footprint, req_path)
 
     print(f"Running klt place-and-route ({CELL_LIBRARY}) ...")
     try:

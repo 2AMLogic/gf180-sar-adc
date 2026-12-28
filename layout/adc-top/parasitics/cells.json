@@ -106,7 +106,7 @@
     },
     "adc_block": {
       "gds": "../adc_block.gds",
-      "gds_sha256": "ce0a4a8d9cc71a601097ca1d9adc9c1bd5f187c94176156ad71c2193e8fe3388",
+      "gds_sha256": "4dbbb57452f5e0acb1045527e75fd5d4da63457366596ce748d71f725a46ba2d",
       "top": "ADC_BLOCK",
       "expect": {
         "device_count": 1421,
@@ -121,8 +121,8 @@
         "parasitics": {
           "r_count": 3634,
           "c_count": 172,
-          "total_resistance_ohm": 145109.9645,
-          "total_capacitance_ff": 6936.035507
+          "total_resistance_ohm": 145110.9572,
+          "total_capacitance_ff": 6936.505307
         }
       }
     },

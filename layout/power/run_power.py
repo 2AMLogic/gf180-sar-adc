@@ -321,7 +321,7 @@ def poly_width_um(edge: dict, index: dict, sheet_r: float) -> float | None:
     return sheet_r * length / edge["resistance_ohm"]
 
 
-def analyze(report: dict, manifest: dict, case: dict, spec: dict) -> dict:
+def analyze(report: dict, manifest: dict, spec: dict) -> dict:
     """Everything this flow claims, derived from one report.
 
     Pure and stdlib-only: `--check` and `--verify` call it on the same
@@ -429,8 +429,11 @@ def analyze(report: dict, manifest: dict, case: dict, spec: dict) -> dict:
 # --------------------------------------------------------------------------- #
 
 
-def run_case(klt: str, layout_rel: str, spec_path: str) -> tuple[dict, str, int]:
-    """Run `klt power` twice: JSON (the contract) and text (a courtesy view).
+def run_case(
+    klt: str, layout_rel: str, spec_path: str, *, want_text: bool = True
+) -> tuple[dict, str, int]:
+    """Run `klt power` for JSON (the contract) and, under `want_text`, again
+    for text (a courtesy view, wanted by a record run only -- #1420).
 
     Invoked from the repo root with a repo-relative layout path so the
     report's own `file` field is portable.
@@ -443,6 +446,7 @@ def run_case(klt: str, layout_rel: str, spec_path: str) -> tuple[dict, str, int]
         POWER_REPORT_EXITS,
         label=spec_rel,
         repo_root=REPO_ROOT,
+        want_text=want_text,
     )
 
 
@@ -463,7 +467,7 @@ def check_case(
     """
     failures: list[str] = []
     expect = case["expect"]
-    derived = analyze(report, manifest, case, spec)
+    derived = analyze(report, manifest, spec)
 
     def cmp(name: str, actual) -> None:
         if name in expect and actual != expect[name]:
@@ -988,7 +992,9 @@ def main() -> int:
                     json.dump(spec, fh, indent=2)
                     fh.write("\n")
 
-                report, text, exit_code = run_case(klt, layout_rel, spec_path)
+                report, text, exit_code = run_case(
+                    klt, layout_rel, spec_path, want_text=not args.check
+                )
                 # klt power emits no provenance block (klayout-tools#2349);
                 # stamp the geometry digest on so the committed report can
                 # be tied to the bytes it was solved against.

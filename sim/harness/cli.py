@@ -214,6 +214,39 @@ def build_parser() -> argparse.ArgumentParser:
         "fleet's instance cap. Default: every shard is submitted at once.",
     )
     parser.add_argument(
+        "--max-workers",
+        type=int,
+        default=None,
+        metavar="N",
+        help="batch path only (`options.max_workers`): run at most N "
+        "ngspice at once inside each fleet job, replacing the core-derived "
+        "width (one per physical core: 8 on a c7i.4xlarge). A memory-heavy "
+        "deck -- an extracted transient peaking at a few GB per ngspice -- is "
+        "OOM-killed (`engine_killed`) at that width on a ~32 GiB instance, and "
+        "its units are lost; N=4 trades wall time for completeness. Scheduling "
+        "only: no measured value changes. A klt client newer than 0.10.0 may "
+        "report `requested_max_workers` and `worker_max_workers` under "
+        "`environment.remote`; 0.10.0 enforces the limit but reports neither. "
+        "Default: klt's core-derived width. Refused on --backend local and "
+        "remote (including when auto resolves to either) and on a klt client "
+        "older than 0.10.0, which would not keep the limit.",
+    )
+    parser.add_argument(
+        "--mem-per-worker-mb",
+        type=float,
+        default=None,
+        metavar="MIB",
+        help="batch path only (`options.mem_per_worker_mb`): declare "
+        "the per-ngspice peak footprint in MiB (e.g. one unit's peak RSS) and "
+        "the job's host lowers the pool to "
+        "max(1, min(width, floor((available - 2 GiB) / MIB))) from its own "
+        "MemAvailable, so the bound follows the instance type the fleet hands "
+        "out instead of assuming one. Stacks with --max-workers (the cap "
+        "applies on top) and replaces neither a job ceiling nor --timeout. "
+        "Scheduling only. Default: unset -- klt sizes the pool from cores "
+        "alone.",
+    )
+    parser.add_argument(
         "--capacity-retries",
         type=int,
         default=0,
@@ -535,12 +568,35 @@ def _write_json(path: Path, payload) -> None:
     path.write_text(json.dumps(payload, indent=2) + "\n")
 
 
-def _write_supply_set(members, klt_dir: Path) -> None:
-    """Lay the per-supply bodies and requests down where ``klt sim`` reads them."""
+def _prepare_supply_set(args, tb, pdk, plan, corner_list, temperatures, supplies,
+                        klt_dir: Path, block: dict, pool: dict | None = None):
+    """Build a fresh grid's per-supply requests and lay them down; return the members.
+
+    The one place a run's flags reach a ``klt sim`` request
+    (:func:`batch.build_supply_set`), so a blocking run
+    (:func:`_run_through_klt`) and a ``--submit-only`` one
+    (:func:`_submit_through_klt`) send the same request for the same grid and
+    flags. One request per supply value, each body binding ``.param
+    vdd_val=<V>`` (issue #505): klt's corners.supply_v axis can only alter a
+    source, and vdd_val also sets the clocks, references and thresholds at
+    parse time. What becomes of the members -- launched and read back, or
+    launched and receipted -- stays with the caller. ``pool`` is the
+    worker-pool bound (:func:`batch.pool_options`), validated by the caller
+    before anything is launched.
+    """
+    members = batch_mod.build_supply_set(
+        tb, pdk, plan, corner_list, temperatures, supplies,
+        timeout_s=args.timeout,
+        num_threads=args.ngspice_threads,
+        save_vectors=runner.measured_vectors(tb) if args.save_measured_vectors else None,
+        batch=block,
+        pool=pool,
+    )
     klt_dir.mkdir(parents=True, exist_ok=True)
     for member in members:
         (klt_dir / member.body_name).write_text(member.body)
         (klt_dir / member.request_name).write_text(batch_mod.request_text(member.request))
+    return members
 
 
 def _check_deferred_route(args, tb, route: str, decks: bool, requested_backend: str) -> None:
@@ -579,7 +635,7 @@ def _check_deferred_route(args, tb, route: str, decks: bool, requested_backend: 
 
 def _submit_through_klt(
     args, tb, pdk, plan, corner_list, temperatures, supplies, workdir, record_id,
-    started_utc, git, pdk_root=None,
+    started_utc, git, pdk_root=None, pool=None,
 ) -> Path:
     """Launch the grid with ``klt sim --submit-only`` and leave it to a later ``--collect``.
 
@@ -590,17 +646,11 @@ def _submit_through_klt(
     :func:`collect` to refuse. Nothing is recorded here, and nothing runs on
     this host.
     """
-    save_vectors = runner.measured_vectors(tb) if args.save_measured_vectors else None
     block, requested = _klt_batch_and_backend(args)
-    members = batch_mod.build_supply_set(
-        tb, pdk, plan, corner_list, temperatures, supplies,
-        timeout_s=args.timeout,
-        num_threads=args.ngspice_threads,
-        save_vectors=save_vectors,
-        batch=block,
-    )
     klt_dir = workdir / "klt"
-    _write_supply_set(members, klt_dir)
+    members = _prepare_supply_set(
+        args, tb, pdk, plan, corner_list, temperatures, supplies, klt_dir, block, pool,
+    )
     submission = batch_mod.Submission(
         experiment=tb.experiment,
         # Resolved: a later session may run from another working directory.
@@ -654,7 +704,7 @@ def _submit_through_klt(
 def _run_through_klt(
     args, tb, pdk, plan, corner_list, temperatures, supplies, points,
     workdir, log_dir, stage_exp, record_id, no_write, progress, pins, pdk_root=None,
-    submission=None,
+    submission=None, pool=None,
 ):
     """Submit the grid as a ``klt sim`` request and read the report back.
 
@@ -687,17 +737,9 @@ def _run_through_klt(
             "collected_utc": _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds"),
         }
     else:
-        # One request per supply value, each body binding `.param vdd_val=<V>`
-        # (issue #505): klt's corners.supply_v axis can only alter a source, and
-        # vdd_val also sets the clocks, references and thresholds at parse time.
-        members = batch_mod.build_supply_set(
-            tb, pdk, plan, corner_list, temperatures, supplies,
-            timeout_s=args.timeout,
-            num_threads=args.ngspice_threads,
-            save_vectors=save_vectors,
-            batch=block,
+        members = _prepare_supply_set(
+            args, tb, pdk, plan, corner_list, temperatures, supplies, klt_dir, block, pool,
         )
-        _write_supply_set(members, klt_dir)
         outcomes, envelope = batch_mod.submit_set(
             members, klt_dir, klt_dir / "out", requested, klt_cmd=args.klt_cmd,
             max_in_flight=args.max_in_flight,
@@ -749,7 +791,7 @@ def _run_through_klt(
 
 
 def _run_decks_through_klt(args, tb, pdk, points, workdir, log_dir, stage_exp, record_id,
-                           no_write, progress, pins, pdk_root=None):
+                           no_write, progress, pins, pdk_root=None, pool=None):
     """Submit the grid as one ``klt sim`` deck-list request and score it back.
 
     The deck-transport twin of :func:`_run_through_klt`: nothing about the
@@ -762,26 +804,26 @@ def _run_decks_through_klt(args, tb, pdk, points, workdir, log_dir, stage_exp, r
     captured tree the model files were staged from (``batch.klt_pdk_root``);
     the ``klt sim`` child gets it in ``PDK_ROOT`` (issue #1343).
 
-    The report is attested once (:func:`batch.check_units`), right after it
-    comes back; the scorer and the execution summary share that one
-    attestation, so the counts the record carries are the facts the points
-    were judged on.
+    The report is scored once (:func:`batch.deck_results`), right after it
+    comes back: one transcript read per point, which the point's check is
+    derived from and which is then scored and retained. The scorer returns
+    that :class:`batch.DeckAttestation` beside the results, and the
+    execution summary reads it, so the counts the record carries are the
+    facts the points were judged on.
     """
     block, requested = _klt_batch_and_backend(args)
     build = batch_mod.build_deck_request(
         tb, pdk, points, timeout_s=args.timeout,
         num_threads=args.ngspice_threads, save_measured=bool(args.save_measured_vectors),
-        batch=block,
+        batch=block, pool=pool,
     )
     deck_dir = workdir / "klt-decks"
     request_path = batch_mod.write_deck_request(build, deck_dir)
     outdir = deck_dir / "out"
     klt_report = batch_mod.submit_decks(request_path, outdir, requested, klt_cmd=args.klt_cmd,
                                         pdk_root=pdk_root)
-    attestation = batch_mod.check_units(build, klt_report, outdir)
-    results = batch_mod.deck_results(
+    results, attestation = batch_mod.deck_results(
         tb, points, build, klt_report, outdir, log_dir or workdir, args.timeout,
-        attestation=attestation,
     )
     for result in results:
         progress(result)
@@ -939,6 +981,17 @@ def run(args: argparse.Namespace, submission: batch_mod.Submission | None = None
     except batch_mod.BatchError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return EXIT_ENVIRONMENT
+    # The pool bound is checked on every route, before klt is invoked, a record
+    # id is reserved or a point starts. A collect replays the flags of jobs
+    # already launched: nothing to gate there.
+    try:
+        pool = batch_mod.pool_options(args.max_workers, args.mem_per_worker_mb)
+        if pool and not collecting and route != "klt":
+            batch_mod.check_pool_support("local")
+    except batch_mod.BatchError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        print("nothing was launched, and no point was run on this host.", file=sys.stderr)
+        return EXIT_ENVIRONMENT
     plan = None
     decks = route == "klt" and tb.klt_decks
     if args.submit_only or collecting:
@@ -973,6 +1026,15 @@ def run(args: argparse.Namespace, submission: batch_mod.Submission | None = None
                 file=sys.stderr,
             )
             return EXIT_ENVIRONMENT
+        if pool and not collecting:
+            try:
+                batch_mod.check_pool_support(
+                    batch_mod.klt_backend_name(args.backend), args.klt_cmd
+                )
+            except batch_mod.BatchError as exc:
+                print(f"error: {exc}", file=sys.stderr)
+                print("nothing was launched, and no point was run on this host.", file=sys.stderr)
+                return EXIT_ENVIRONMENT
         if args.sabotage_corners:
             print("error: --sabotage-corners is a local self-test; use --backend local",
                   file=sys.stderr)
@@ -1125,19 +1187,19 @@ def run(args: argparse.Namespace, submission: batch_mod.Submission | None = None
                 if args.submit_only:
                     submission_dir = _submit_through_klt(
                         args, tb, pdk, plan, corner_list, temperatures, supplies,
-                        workdir, record_id, started_utc, git, pdk_root=pdk_root,
+                        workdir, record_id, started_utc, git, pdk_root=pdk_root, pool=pool,
                     )
                 elif decks:
                     results, execution, ngspice, fleet_drifts = _run_decks_through_klt(
                         args, tb, pdk, points,
                         workdir, log_dir, stage_exp, record_id, no_write, progress, pins,
-                        pdk_root=pdk_root,
+                        pdk_root=pdk_root, pool=pool,
                     )
                 else:
                     results, execution, ngspice, fleet_drifts = _run_through_klt(
                         args, tb, pdk, plan, corner_list, temperatures, supplies, points,
                         workdir, log_dir, stage_exp, record_id, no_write, progress, pins,
-                        pdk_root=pdk_root, submission=submission,
+                        pdk_root=pdk_root, submission=submission, pool=pool,
                     )
         except batch_mod.BatchError as exc:
             print(f"error: {exc}", file=sys.stderr)

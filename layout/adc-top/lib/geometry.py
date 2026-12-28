@@ -557,7 +557,6 @@ VIA_SIDE = 260
 VIA_METAL_MARGIN = 140
 _METAL2_WIDTH_MIN = 280
 _METAL2_SPACE_MIN = 280
-_METAL3_WIDTH_MIN = 280
 _METAL5_WIDTH_MIN = 280
 assert VIA_SIDE + 2 * VIA_METAL_MARGIN >= _METAL2_WIDTH_MIN, (
     "via landing pad narrower than metal2.width.1/metal3.width.1"
@@ -1176,12 +1175,11 @@ def draw_sd_implants(
             SD_IMPLANT_MARGIN, SD_IMPLANT_MARGIN
         )
         cell.shapes(layers[L_PPLUS]).insert(pplus_box)
-    _assert_implant_clearances(nplus_box, pplus_box, tap_comp, pfet_actives)
+    _assert_implant_clearances(pplus_box, tap_comp, pfet_actives)
     return SdImplants(nplus=nplus_box, pplus=pplus_box)
 
 
 def _assert_implant_clearances(
-    nplus_box: kdb.Box | None,
     pplus_box: kdb.Box | None,
     tap_comp: kdb.Box | None,
     pfet_actives: list[kdb.Box],

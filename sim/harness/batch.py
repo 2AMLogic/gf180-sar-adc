@@ -56,6 +56,13 @@ Fidelity rules (the record must not get weaker)
   partial-output retention the local runner does; when no log artifact comes
   back, the message and log say ``no transcript retained`` instead of
   leaving a stub that reads as a transcript.
+* **A memory-heavy deck can bound the pool that runs it.** A batch job
+  without ``options.max_workers`` runs one ``ngspice -b`` per physical core,
+  and a deck of a few GB per process is OOM-killed on a 32 GiB instance
+  (issue #1445). ``--max-workers`` / ``--mem-per-worker-mb`` ride in every
+  request as ``options.max_workers`` / ``options.mem_per_worker_mb``
+  (:func:`pool_options`), trading wall time for completeness; unset, the
+  request carries neither and klt sizes the pool from the core count.
 * **No silent drift between the local deck and a ``klt_sim`` block.** The
   block duplicates ``analyses``/``measure`` in ``klt sim``'s own vocabulary,
   and an edit to either side alone would mint batch numbers the local runner
@@ -155,6 +162,105 @@ def batch_block(
     if max_concurrent_jobs is not None:
         block["max_concurrent_jobs"] = int(max_concurrent_jobs)
     return block or None
+
+
+def pool_options(
+    max_workers: int | None = None,
+    mem_per_worker_mb: float | None = None,
+) -> dict | None:
+    """The request's pool bound -- ``options.max_workers``,
+    ``options.mem_per_worker_mb`` or both -- or ``None`` when neither is set.
+
+    A batch job without a staged ``max_workers`` runs one ``ngspice -b`` per
+    physical core. A deck that peaks near a few GB per ``ngspice -b`` then runs
+    eight-wide on a 32 GiB instance and is OOM-killed (issue #1445): the
+    ``engine_killed`` units are lost, and whether the grid completes depends on
+    which instance type the fleet hands out. ``max_workers`` replaces the
+    core-derived width outright, trading wall time for completeness;
+    ``mem_per_worker_mb`` declares the per-worker footprint (MiB) and lets the
+    host that runs the pool lower the width to what its own memory holds. klt
+    forwards both unevaluated, so the job instance applies them to itself, and
+    reports what it did: ``environment.remote.requested_max_workers`` (from the
+    submitted options) and ``worker_max_workers`` (the width the worker ran).
+
+    Only the knobs that were asked for are written, so a request with neither
+    is byte for byte what it was before issue #1445 and klt resolves the width
+    from the instance's core count as before. Neither value changes a
+    measurement -- they are scheduling knobs, like ``--ngspice-threads``.
+
+    Raises :class:`BatchError` for a ``max_workers`` that is not a positive
+    integer or a ``mem_per_worker_mb`` that is not a positive finite number:
+    klt refuses both, but only once ``klt sim`` has been invoked.
+    """
+    pool: dict = {}
+    if max_workers is not None:
+        if isinstance(max_workers, bool) or not isinstance(max_workers, int) or max_workers < 1:
+            raise BatchError(
+                f"options.max_workers must be a positive integer, got {max_workers!r}"
+            )
+        pool["max_workers"] = max_workers
+    if mem_per_worker_mb is not None:
+        if (
+            isinstance(mem_per_worker_mb, bool)
+            or not isinstance(mem_per_worker_mb, (int, float))
+            or not math.isfinite(mem_per_worker_mb)
+            or mem_per_worker_mb <= 0
+        ):
+            raise BatchError(
+                "options.mem_per_worker_mb must be a positive number, got "
+                f"{mem_per_worker_mb!r}"
+            )
+        pool["mem_per_worker_mb"] = mem_per_worker_mb
+    return pool or None
+
+#: The first klt release whose batch client stages ``options.max_workers`` into
+#: the job (klayout-tools#8348, ``d04612718``). An older client drops it and the
+#: job runs one ``ngspice -b`` per physical core, with no diagnostic.
+POOL_BOUND_MIN_KLT = (0, 10, 0)
+
+
+#: klt's own ``--version`` line. A wrapper may print other versions around it
+#: (an interpreter's, say), so no other dotted number counts.
+KLT_VERSION_LINE = re.compile(r"^klt (\d+)\.(\d+)\.(\d+)\S*$", re.MULTILINE)
+
+
+def client_version_text(argv: list[str]) -> str:
+    """What ``klt --version`` printed, or ``""`` when it could not be run."""
+    try:
+        proc = subprocess.run([*argv, "--version"], capture_output=True, text=True)
+    except OSError:
+        return ""
+    return (proc.stdout or "").strip() if proc.returncode == 0 else ""
+
+
+def check_pool_support(backend: str, klt_cmd: str = KLT) -> None:
+    """Refuse a fresh submission whose pool bound would be silently lost.
+
+    Call only for a run that asks for a bound (:func:`pool_options`). Raises
+    :class:`BatchError` for any backend but ``batch`` -- the local runner sizes
+    its pool from ``--jobs``, and klt's ``remote`` launcher replaces
+    ``options.max_workers`` with its own wave capacity, or removes it -- and for
+    a client older than :data:`POOL_BOUND_MIN_KLT`, or one whose ``--version``
+    does not hold exactly one ``klt X.Y.Z`` line.
+    """
+    if backend != "batch":
+        raise BatchError(
+            f"--max-workers / --mem-per-worker-mb need the batch backend, not {backend!r}: "
+            "no other route keeps the requested worker limit. Pass --backend batch, "
+            "or drop the flags."
+        )
+    said = client_version_text(klt_available(klt_cmd))
+    found = KLT_VERSION_LINE.findall(said)
+    if len(found) == 1 and tuple(map(int, found[0])) >= POOL_BOUND_MIN_KLT:
+        return
+    want = ".".join(map(str, POOL_BOUND_MIN_KLT))
+    raise BatchError(
+        f"--max-workers / --mem-per-worker-mb need a klt client >= {want}, which older "
+        f"batch clients silently ignore; `{klt_cmd} --version` said {said!r}. Pass "
+        f"--klt-cmd 'uvx --from klayout-tools=={want} klt' (or any newer release), or "
+        "drop the flags."
+    )
+
 
 #: The supply ``.param`` the generated netlist body defines -- the same name
 #: ``compose_deck`` uses. It is a ``.param``, not a source, so ``klt sim``'s
@@ -298,25 +404,34 @@ def klt_backend_flag(requested: str) -> list[str]:
 
 @dataclass(frozen=True)
 class AnalysisPlan:
+    """What one grid asks ``klt sim`` to run, checked once by :func:`check_exportable`.
+
+    For a scalar analysis the measurement entries and the names their values
+    are read back by are resolved together, once, and every supply request
+    (:func:`build_request`) and the readback (:func:`to_point_results`) use
+    that one resolution -- so a request cannot emit under names the scoring
+    was not mapped to (issue #1447). A ``klt_sim`` block is carried as
+    written (:func:`_steps_plan`).
+    """
+
     kind: str
     args: str
-    #: (name, ".meas ..." card) in manifest order.
-    meas_cards: tuple[tuple[str, str], ...]
+    #: The request's ``measurements`` for a scalar analysis, in execution
+    #: order: the manifest's ``.meas`` cards, then one ``spice`` card or
+    #: ``expr`` entry per ``measure`` map entry it emits. The resolver's
+    #: (:func:`_resolve_measurements`) first output, kept beside its second.
+    #: Unused when ``steps`` is set.
+    measurements: tuple[dict, ...]
     #: harness measurement name -> klt measurement name that carries its value.
     value_names: dict
     #: Set when the manifest carries a ``klt_sim`` block: the request's
     #: ``analysis_steps`` and derived ``measurements`` -- the manifest's block
     #: with a stop-time probe added to every ``tran`` step. ``kind`` is
-    #: then ``"steps"`` and ``args`` / ``meas_cards`` are unused.
+    #: then ``"steps"`` and ``args`` / ``measurements`` are unused.
     steps: dict | None = None
     #: A bare ``linearize`` line after a ``tran`` analysis -> klt's
     #: ``analysis.linearize`` (klayout-tools#4014).
     linearize: bool = False
-    #: ``let name = expr`` lines in manifest order -> klt ``expr`` measurements.
-    #: A ``let`` whose right-hand side reads the bare ``time`` vector is a
-    #: vector, not a scalar result: it is inlined into later expressions
-    #: instead of being emitted as a measurement.
-    lets: tuple[tuple[str, str], ...] = ()
     #: One ``(stop, name)`` per ``tran`` the request runs, in order: the
     #: stop it declares (:class:`runner.TransientStop`), and the name ``klt
     #: sim`` reports its probe's verdict under -- the probe's own name for a
@@ -395,6 +510,11 @@ def check_exportable(tb: Testbench) -> AnalysisPlan:
     A manifest with a ``klt_sim`` block must carry a current ``klt_sim_pin``
     (:func:`_check_klt_sim_pin`) -- the block bypasses the derivation below,
     so the pin is what makes an edit to either side of the pair loud.
+
+    Both of the resolver's outputs stay on the plan -- the entries a request
+    emits and the names their values are read back by -- so a grid resolves
+    its measurements once here, and :func:`build_request` copies that result
+    for each supply instead of resolving the same manifest again (issue #1447).
     """
     if tb.klt_sim is not None:
         _check_klt_sim_pin(tb)
@@ -439,10 +559,10 @@ def check_exportable(tb: Testbench) -> AnalysisPlan:
     if len(set(meas_names)) != len(meas_names):
         raise NotExportable("duplicate meas names; klt sim would read back an ambiguous value")
 
-    _, value_names = _resolve_measurements(kind, tuple(cards), tuple(lets), tb.measure)
+    measurements, value_names = _resolve_measurements(kind, tuple(cards), tuple(lets), tb.measure)
     _refuse_probe_clash(meas_names + list(tb.measure), tb)
     return AnalysisPlan(
-        kind, args, tuple(cards), value_names, linearize=linearize, lets=tuple(lets),
+        kind, args, tuple(measurements), value_names, linearize=linearize,
         stops=tuple((stop, stop.probe) for stop in runner.transient_stops(lines[:1])),
     )
 
@@ -756,6 +876,7 @@ def build_request(
     num_threads: int = 0,
     save_measured: bool = False,
     batch: dict | None = None,
+    pool: dict | None = None,
 ) -> dict:
     """The ``klt sim`` request document for one supply value of this grid.
 
@@ -767,10 +888,21 @@ def build_request(
     and thresholds at nominal (issue #505). klt's expansion order is
     irrelevant: results are matched back to points by value, see
     :func:`point_key`.
+
+    ``pool`` (:func:`pool_options`) is the worker-pool bound the job runs its
+    units under, merged into ``options`` after the keys the harness always
+    sets; ``None`` adds nothing.
+
+    ``tb`` is not read: the plan (:func:`check_exportable`) already carries
+    everything the request takes from the manifest, resolved once per grid,
+    and the parameter stays so a plan and its testbench are passed together
+    as before. Each scalar request gets its own copy of the plan's entries --
+    the supplies of one set (:func:`build_supply_set`) share the plan, and an
+    edit to one request's list or entries must not reach its siblings.
     """
     measurements: list[dict] = []
     if plan.steps is None:
-        measurements, _ = _resolve_measurements(plan.kind, plan.meas_cards, plan.lets, tb.measure)
+        measurements = [dict(entry) for entry in plan.measurements]
         # klt evaluates expressions after linearize, which creates a resampled
         # plot. A scalar request makes exactly one solve, so tran1 still holds
         # its original timesteps. Capture the endpoint before any manifest let.
@@ -790,6 +922,8 @@ def build_request(
     options["ngspice_init"] = init
     if save_measured:
         options["save_mode"] = "netlist"
+    if pool:
+        options.update(pool)
     request: dict = {
         "netlist": netlist_name,
         "engine": "ngspice",
@@ -869,6 +1003,7 @@ def build_supply_set(
     num_threads: int = 0,
     save_vectors: list[str] | None = None,
     batch: dict | None = None,
+    pool: dict | None = None,
 ) -> list[SupplyRequest]:
     """The grid as one ``klt sim`` request per supply value (issue #505).
 
@@ -891,6 +1026,7 @@ def build_supply_set(
                 num_threads=num_threads,
                 save_measured=bool(save_vectors),
                 batch=batch,
+                pool=pool,
             ),
         ))
     return members
@@ -1072,10 +1208,9 @@ def submit(
     """
     proc, report = _run_klt_sim(request_path, outdir, requested_backend, klt_cmd, pdk_root)
     if not isinstance(report, dict) or "corners" not in report:
-        message = (proc.stderr or proc.stdout or "").strip()
         raise BatchError(
             f"`klt sim` returned no corner report (exit {proc.returncode}); "
-            f"nothing was simulated locally. klt said:\n{message[-4000:]}"
+            f"nothing was simulated locally. klt said:\n{_klt_said(proc)}"
         )
     return report, proc.stderr
 
@@ -1143,19 +1278,12 @@ def submit_set(
             cmd += ["--max-in-flight", str(max_in_flight)]
         if capacity_retries:
             cmd += ["--capacity-retries", str(capacity_retries)]
-        proc = subprocess.run(
-            cmd, capture_output=True, text=True, check=False, env=klt_child_env(pdk_root)
-        )
-        try:
-            envelope = json.loads(proc.stdout) if proc.stdout.strip() else None
-        except json.JSONDecodeError:
-            envelope = None
+        proc, envelope = _run_klt_cmd(cmd, pdk_root)
         entries = envelope.get("requests") if isinstance(envelope, dict) else None
         if not isinstance(entries, list):
-            message = (proc.stderr or proc.stdout or "").strip()
             raise BatchError(
                 f"`klt sim --batch-set` returned no set report (exit {proc.returncode}); "
-                f"nothing was simulated locally. klt said:\n{message[-4000:]}"
+                f"nothing was simulated locally. klt said:\n{_klt_said(proc)}"
             )
         by_index = {e.get("index"): e for e in entries if isinstance(e, dict)}
         for index, (member, path) in enumerate(zip(members, paths)):
@@ -2341,6 +2469,7 @@ def build_deck_request(
     num_threads: int = 0,
     save_measured: bool = False,
     batch: dict | None = None,
+    pool: dict | None = None,
 ) -> DeckRequest:
     """One deck per PVT point: the local runner's own deck, run verbatim.
 
@@ -2351,6 +2480,10 @@ def build_deck_request(
     launcher's install, whose ``SOURCES`` revision the pin check has already
     verified, so the worker executes those bytes and not whatever PDK its
     image carries.
+
+    ``pool`` (:func:`pool_options`) bounds the list's worker pool the same
+    way it does a corner request's -- klt applies both options to a deck
+    list -- and ``None`` adds nothing.
     """
     staged: dict[str, Path] = {DECK_NETLIST_NAME: tb.netlist}
     staged.update(model_closure(pdk))
@@ -2368,6 +2501,9 @@ def build_deck_request(
         )
         for point in points
     }
+    options: dict = {"timeout_s": timeout_s}
+    if pool:
+        options.update(pool)
     request: dict = {
         "engine": "ngspice",
         # Selects the fleet image only: the model files it runs are the
@@ -2378,7 +2514,7 @@ def build_deck_request(
              "inputs": [dict(entry) for entry in inputs], "timeout_s": timeout_s}
             for point in points
         ],
-        "options": {"timeout_s": timeout_s},
+        "options": options,
     }
     if batch:
         request["batch"] = dict(batch)
@@ -2416,10 +2552,9 @@ def submit_decks(
     """
     proc, report = _run_klt_sim(request_path, outdir, requested_backend, klt_cmd, pdk_root)
     if not isinstance(report, dict) or report.get("mode") != "decks" or "units" not in report:
-        message = (proc.stderr or proc.stdout or "").strip()
         raise BatchError(
             f"`klt sim` returned no deck report (exit {proc.returncode}); "
-            f"nothing was simulated locally. klt said:\n{message[-4000:]}"
+            f"nothing was simulated locally. klt said:\n{_klt_said(proc)}"
         )
     return report
 
@@ -2448,10 +2583,11 @@ class DeckAttestation:
     the bytes the worker records were verified against, and ``units`` holds
     one :class:`UnitCheck` per deck klt reported, keyed by corner-id -- a
     timed-out, stream-less or unscorable unit included, which is what keeps
-    the execution summary's counts meaningful. The scorer and the summary
-    read the same attestation, so the counts the record carries are the
-    facts the points were judged on, not a second read of artifacts that may
-    have changed in between.
+    the execution summary's counts meaningful. :func:`deck_results` derives
+    it in its scoring pass, from the same transcript text each point is
+    scored or retained on, and returns it beside the results so the summary
+    counts the facts the points were judged on and never a second read of
+    artifacts that may have changed in between.
     """
 
     staged: dict[str, str]
@@ -2506,28 +2642,26 @@ def _worker_record_error(key: dict | None, deck_sha256: str, staged: dict[str, s
     return None
 
 
-def check_units(build: DeckRequest, report: dict, outdir: Path) -> DeckAttestation:
-    """Attest a deck report: one :class:`UnitCheck` per deck klt reported.
+def _unit_check(
+    build: DeckRequest, outdir: Path, unit: dict, transcript: str | None, staged: dict[str, str],
+) -> UnitCheck:
+    """Check one reported unit against what was sent, given its transcript.
 
-    Every unit of the report whose id is a composed deck is checked, over
-    the staged files' digests read here. Compute it once per run and hand it
-    to :func:`deck_results` and :func:`deck_execution_summary` alike.
+    ``transcript`` is the text :func:`deck_results` is about to score or
+    retain -- loaded once per point, so the check says that text exists
+    exactly when the point has it. The worker's record is read only for a
+    unit whose streams came back; without them there is nothing to verify
+    the run against. ``staged`` is the digests of the staged inputs, hashed
+    once before the pass (:func:`deck_results`).
     """
-    staged = {name: _sha256_raw(path.read_bytes()) for name, path in build.staged.items()}
-    checks: dict[str, UnitCheck] = {}
-    for unit in report.get("units") or []:
-        if not isinstance(unit, dict) or unit.get("id") not in build.decks:
-            continue
-        transcript = _unit_transcript(outdir, unit) is not None
-        record = _worker_record(outdir, unit) if transcript else None
-        deck_sha256 = build.deck_sha256(unit["id"])
-        checks[unit["id"]] = UnitCheck(
-            transcript=transcript,
-            deck_sha256_match=unit.get("deck_sha256") == deck_sha256 if transcript else None,
-            worker_key_present=record is not None,
-            worker_error=_worker_record_error(record, deck_sha256, staged),
-        )
-    return DeckAttestation(staged, checks)
+    deck_sha256 = build.deck_sha256(unit["id"])
+    record = _worker_record(outdir, unit) if transcript is not None else None
+    return UnitCheck(
+        transcript=transcript is not None,
+        deck_sha256_match=unit.get("deck_sha256") == deck_sha256 if transcript is not None else None,
+        worker_key_present=record is not None,
+        worker_error=_worker_record_error(record, deck_sha256, staged),
+    )
 
 
 def _diagnostic_text(diags) -> str:
@@ -2548,9 +2682,9 @@ def deck_results(
     outdir: Path,
     log_dir: Path,
     timeout_s: int,
-    attestation: DeckAttestation,
-) -> list[PointResult]:
-    """One :class:`PointResult` per grid point, in grid order.
+) -> tuple[list[PointResult], DeckAttestation]:
+    """Score the deck report: one :class:`PointResult` per grid point, in
+    grid order, with the :class:`DeckAttestation` they were judged on.
 
     The grid was not graded by klt -- deck transport runs each deck and
     returns its streams -- so every point is scored here by the same
@@ -2558,9 +2692,15 @@ def deck_results(
     that the right deck ran has been checked: a unit that is absent from the
     report, timed out, came back without its streams, ran a deck whose
     sha256 is not the composed one, or whose worker record does not confirm
-    the staged bytes is an ``error`` point, never ``ok``. ``attestation`` is
-    :func:`check_units`' verdict on ``report``, the one the execution
-    summary counts as well.
+    the staged bytes is an ``error`` point, never ``ok``.
+
+    This is the one pass over the returned artifacts. The staged inputs are
+    hashed once up front (:func:`_unit_check`); each point's transcript is
+    loaded once, held only while that point is checked, scored and its log
+    written, and that same text is what the point's :class:`UnitCheck` is
+    derived from. The attestation therefore counts a transcript exactly
+    when the score and the retained log have it, and
+    :func:`deck_execution_summary` reads it instead of the artifacts again.
     """
     log_dir.mkdir(parents=True, exist_ok=True)
     units = {
@@ -2568,9 +2708,13 @@ def deck_results(
         for unit in report.get("units") or []
         if isinstance(unit, dict)
     }
-    checks = attestation.units
+    staged = {name: _sha256_raw(path.read_bytes()) for name, path in build.staged.items()}
+    checks: dict[str, UnitCheck] = {}
     results: list[PointResult] = []
     for point in points:
+        # Drop the previous point's text before the next one is read: a loop
+        # local outlives its iteration, which would hold two at once.
+        transcript = None
         corner_id = point.corner_id
         deck_name = f"{corner_id}.spice"
         log_name = f"{corner_id}.log"
@@ -2586,6 +2730,7 @@ def deck_results(
         seconds = float(unit.get("duration_s") or 0.0)
         message = _diagnostic_text(unit.get("diagnostics")) or _diagnostic_text(report.get("diagnostics"))
         transcript = _unit_transcript(outdir, unit)
+        check = checks[corner_id] = _unit_check(build, outdir, unit, transcript, staged)
 
         if unit.get("timed_out") or unit.get("status") == "timeout":
             results.append(runner.timeout_result(
@@ -2605,8 +2750,7 @@ def deck_results(
             continue
         # From here the streams exist: keep them whatever the checks below say.
         log_path.write_text(transcript)
-        check = checks.get(corner_id)
-        if check is None or not check.deck_sha256_match:
+        if not check.deck_sha256_match:
             results.append(PointResult(
                 point=point, status="error", seconds=seconds, deck=deck_name, log=log_name,
                 message=(
@@ -2630,7 +2774,7 @@ def deck_results(
         results.append(runner.score_output(
             tb, point, transcript, unit.get("exit_code"), seconds, deck_name, log_name, log_path,
         ))
-    return results
+    return results, DeckAttestation(staged, checks)
 
 
 def _deck_engine_versions(report: dict, results: list[PointResult] | None) -> dict:

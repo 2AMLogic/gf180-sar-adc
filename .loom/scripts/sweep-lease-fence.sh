@@ -266,6 +266,16 @@
 # both verdicts are printed (plus a final `VERDICT:` line), and only then
 # does `check` exit, with the precedence given under "Exit codes" below.
 #
+# ## Native fence (#17630)
+#
+# When the binary `loom_select_lease_bin` selected serves `lease fence`,
+# `check` execs it unchanged and nothing below this header runs: the Rust
+# verb (loom-daemon/src/cli/lease_fence.rs) owns the whole decision under
+# this script's contract -- the exit codes, the diagnostics and the final
+# `VERDICT:` line. The shell fence that follows is the compatibility path
+# for a checkout with no compatible binary; the comment at the exec names
+# the condition for deleting it.
+#
 # ## Commands
 #
 #   sweep-lease-fence.sh check <issue> [--branch B] [--host HOST] [--ttl-minutes N] [--sweep-id ID]
@@ -344,6 +354,39 @@ if [[ -r "$_lease_lib" ]]; then
     source "$_lease_lib" && loom_select_lease_bin "$PWD" && loom_select_lease_read || true
 fi
 unset _lease_lib
+
+# --- Native fence (#17630) ---------------------------------------------------
+# requires-daemon: lease optional   `lease fence --help` is probed on the selected binary; with no binary, or one predating the verb, the shell fence below answers exactly as it did before the verb existed.
+# When the binary chosen above serves `lease fence`, this script is only
+# its name: the invocation is handed over unchanged and `exec` makes the
+# verb's exit status final, so no result -- 1, 3, 4, 5 or 6 -- ever falls
+# back to a second fence that could answer differently. The Rust verb owns
+# marker parsing, host resolution, the heartbeat read, the branch probe and
+# the verdict (loom-daemon/src/cli/lease_fence.rs); no shell fence logic runs
+# after the exec. The binary is `$LOOM_DAEMON_BIN` as exported by
+# loom_select_lease_bin above; a tree without the locator probes
+# `loom-daemon` on PATH.
+#
+# RETIREMENT CONDITION for the shell fence below (also recorded in
+# docs/design/loom-tools-cli-boundary.md §15.1.2): it may be deleted, leaving
+# the exec above as a plain stub, only when BOTH hold --
+#   1. REQUIRES_DAEMON (loom-daemon/src/install_compat.rs) is at least the
+#      first release that ships `lease fence`, so an install cannot pair
+#      this script with an older binary; and
+#   2. every supported install mode that receives sweep-lease-fence.sh
+#      also provisions a fence-capable loom-daemon or loom-tools (a
+#      version floor alone does not cover a host with neither).
+# Until then a checkout with no compatible binary keeps fencing through
+# `gh`, `forge trusted-comments` and `forge check-branch` exactly as before
+# (its documented no-binary answers: exit 6 on a branch never pushed, 0 on
+# this worktree's own upstream), and the behaviour the fallback implements
+# stays tested in test-sweep-lease-fence.sh, its race and convergence
+# suites, whose stand-in daemon has no fence verb.
+if [[ "${1:-}" == check ]] \
+    && "${LOOM_DAEMON_BIN:-loom-daemon}" lease fence --help > /dev/null 2>&1; then
+    shift
+    exec "${LOOM_DAEMON_BIN:-loom-daemon}" lease fence "$@"
+fi
 
 LEASE_MARKER_PREFIX="<!-- loom:lease host="
 YIELD_MARKER_PREFIX="<!-- loom:lease-yield host="

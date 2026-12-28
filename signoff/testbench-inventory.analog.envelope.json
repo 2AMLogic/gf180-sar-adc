@@ -850,7 +850,7 @@
         "role": "testbench",
         "path": "sim/device-switch-ron/testbench/tb_switch_ron_extracted.spice",
         "passed": true,
-        "content_hash": "sha256:576f110f5e3b6839c4d408c443e1e9695c54f8f5cd2361ee52ffaf6ed55b33fa"
+        "content_hash": "sha256:ffd9b9bdde6f12522e14946cd6257e5647e1218b732f670de846b035aa91861c"
       },
       {
         "check": "present",
@@ -1088,7 +1088,7 @@
         "role": "testbench",
         "path": "sim/vdd-full-pvt/run_full_pvt.sh",
         "passed": true,
-        "content_hash": "sha256:f87aabc250701c889754ac82862d7fb3b9ced64c6bc817872976e83d0d5a3701"
+        "content_hash": "sha256:e6317d351d1f8bfadc3d92a546f8630284fb1a2529dc3a9b03d60283ee650a23"
       },
       {
         "check": "present",

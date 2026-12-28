@@ -9,8 +9,36 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 
 ## Entries
 
+### 2026-12-27
+
+- **PR #1431**: docs(adc-offset-mc): decision stage pass 8 -- 105 raw draws on ranks 13-24; pass-7 maps refused by klt 0.10 (#8390)
+- **PR #1430**: fix(layout): clear SB.10 on the comparator load resistors with the 220 nm Poly2 halo
+- **Issue #838** (closed): layout: clear SB.10 on the comparator load resistors with the fixed extraction deck
+
+### 2026-12-26
+
+- **PR #1424**: refactor(harness): share per-supply request staging between blocking and deferred PVT submits
+- **PR #1423**: test(sar-logic): patch probe_common.subprocess.run in readout tests; drop the probe's test-only import
+- **PR #1425**: perf(layout): skip the courtesy text launch in --check runs
+- **PR #1418**: sim(sar-logic-timing-gates-bad): Stage D not launched a third time; the launch script checks the include it ships
+- **PR #1417**: refactor: launch the batch-set submit through the shared klt process helper
+- **PR #1362**: refactor: share nightly ngspice and PDK setup through local actions
+- **Issue #1422** (closed): Share per-supply request staging between blocking and deferred PVT submits
+- **Issue #1421** (closed): Patch the shared ngspice runner directly in readout tests and drop the probe’s test-only import
+- **Issue #1420** (closed): Skip unused text report runs in layout --check
+- **Issue #1414** (closed): Reuse the shared klt process and JSON handling for batch-set submissions
+- **Issue #1357** (closed): Fetch Git history for the nightly stage 1 width-variant tests
+- **Issue #1413** (closed): Bin-115 logs for #943: the pinned bytes are unrecoverable and runner klt 0.10.0 cannot reproduce them; decide whether to store a re-run as evidence
+- **Issue #1360** (closed): Share the ngspice and PDK setup steps across the nightly-pdk.yml jobs
+
 ### 2026-12-25
 
+- **PR #1412**: sim(sar-logic-timing-gates-bad): Stage D launch scripts and second capacity record; not launched (#303)
+- **PR #1411**: sim(sar-logic-timing-gates-bad): Stage D pre-launch receipts (not yet launched)
+- **Issue #1067** (closed): check_artifact_manifests.py verify stops at the artifact broker's per-caller rate limit after about 69 objects
+- **Issue #593** (closed): Re-qualify device/comparator characterization records under open_pdks f6eeac7 (part of #515)
+- **PR #1407**: Remove seven unread function parameters and one unused constant
+- **Issue #1401** (closed): Remove seven unread function parameters and one unused constant in the flow and layout scripts
 - **PR #1399**: refactor(lvs): retire gen_lvs_unit.py's unread EXPECTED_* constants
 - **Issue #1398** (closed): run_lvs.py --check exits 2 on unmodified main with the workers' klt 0.10.12.dev16: device_classes declares 24 classes against the 19 pinned
 - **Issue #1365** (closed): Remove the unread LVS expectation constants from gen_lvs_unit.py
@@ -722,4 +750,3 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 - **PR #648**: feat(signoff): cite multi-corner STA and cocotb suite as 5.digital
 - **Issue #646** (closed): Consolidate duplicated liberty_path/working_tree_dirty helpers into flow_env.py
 - **Issue #642** (closed): T1 item 5 (corner verification, digital): one multi-corner klt sta citation and a klt functional-verification envelope for sar_ctrl
-

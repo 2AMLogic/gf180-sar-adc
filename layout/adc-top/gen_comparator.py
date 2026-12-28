@@ -282,7 +282,7 @@ def build_into(
         escape_left_margin=escape_left_margin,
     )
 
-    draw_load_resistors(top, layers, devices, block, prefix)
+    draw_load_resistors(top, layers, devices, block)
     place.finish_block(
         block, [net for net in labelled if net not in unlabel]
     )
@@ -343,7 +343,6 @@ def draw_load_resistors(
     layers: dict[tuple[int, int], int],
     devices: list[nl.Device],
     block: place.PlacedBlock,
-    prefix: str = "",
 ) -> None:
     """Draw both preamp load resistors, each as ONE connected `ppolyf_u_1k`
     body folded into `RESISTOR_LEGS` legs (see this module's docstring --
