@@ -1446,12 +1446,12 @@ class DeckTransportTests(unittest.TestCase):
                 batch.submit_decks(path, self.root / "out", "batch")
 
     def _deck_results(self, build, units, timeout=60, outdir=None):
-        """Score ``units`` the way the CLI does: attested once, then scored
-        against that attestation. Returns ``(results, klt report, attestation)``."""
+        """Score ``units`` the way the CLI does: one pass, returning the
+        results and the attestation they were judged on. Returns
+        ``(results, klt report, attestation)``."""
         report = deck_report(units)
-        attested = batch.check_units(build, report, outdir or self.root / "out")
-        results = batch.deck_results(self.tb, self.points, build, report,
-                                     outdir or self.root / "out", self.logs, timeout, attested)
+        results, attested = batch.deck_results(self.tb, self.points, build, report,
+                                               outdir or self.root / "out", self.logs, timeout)
         return results, report, attested
 
     def _unit(self, point, stdout, **kw):
@@ -1763,6 +1763,73 @@ class DeckTransportTests(unittest.TestCase):
                          list(attested.staged.items()))
         self.assertEqual(attested.staged, self._record(build))
 
+    def test_the_scoring_pass_loads_each_transcript_and_record_once_and_hashes_staged_once(self):
+        """Issue #1438: attestation was a separate pass that loaded each
+        unit's streams for presence alone, then scoring loaded them again --
+        and a stream that vanished in between was counted present yet scored
+        missing. The scoring pass is now the only reader: one transcript load
+        and one worker record per reported point, the staged inputs hashed
+        once before it, and the returned attestation carries what the points
+        were judged on."""
+        build = self._build()
+        units = [self._unit(p, "m_n = 3\nm_vout_mv = 1.5\n", build=build) for p in self.points]
+        report = deck_report(units)
+        (self.root / "out" / units[1]["id"] / "unit.json").unlink()
+        with mock.patch.object(batch, "_unit_transcript", wraps=batch._unit_transcript) as streams, \
+                mock.patch.object(batch, "_worker_record", wraps=batch._worker_record) as records, \
+                mock.patch.object(batch, "_sha256_raw", wraps=batch._sha256_raw) as digests:
+            results, attested = batch.deck_results(
+                self.tb, self.points, build, report, self.root / "out", self.logs, 60)
+        self.assertEqual(streams.call_count, 2, "one transcript load per point")
+        self.assertEqual(records.call_count, 2, "one worker record per point")
+        self.assertEqual([c.args[0] for c in digests.call_args_list],
+                         [path.read_bytes() for path in build.staged.values()], "staged, hashed once")
+        self.assertEqual([r.status for r in results], ["ok", "error"])
+        self.assertEqual(sorted(attested.units), sorted(p.corner_id for p in self.points))
+        self.assertEqual(attested.staged, self._record(build))
+        good, bad = (attested.units[p.corner_id] for p in self.points)
+        self.assertEqual((good.transcript, good.deck_sha256_match, good.worker_key_present, good.worker_error),
+                         (True, True, True, None))
+        self.assertTrue(bad.transcript and bad.deck_sha256_match)
+        self.assertEqual((bad.worker_key_present, results[1].message),
+                         (False, "the worker's unit.json is missing, unreadable, or has no usable key"))
+        for result in results:  # the streams exist: kept whatever the checks say
+            self.assertIn("m_n = 3", (self.logs / result.log).read_text())
+
+    def test_each_units_check_is_the_fact_its_point_was_scored_on(self):
+        """A timed-out unit with partial streams and one with none: the
+        attestation returned with the results states, per unit, exactly what
+        its log and message say -- so the summary's transcript and
+        worker-record counts agree with the points on an incomplete run."""
+        build = self._build()
+        tt, ss = self.points
+        units = [
+            self._unit(tt, "partial transcript\n", build=build, status="timeout", timed_out=True,
+                       exit_code=None),
+            self._unit(ss, "never read", build=build, status="error", exit_code=None),
+        ]
+        (self.root / "out" / ss.corner_id / "stdout.bin").unlink()
+        with mock.patch.object(batch, "_unit_transcript", wraps=batch._unit_transcript) as streams, \
+                mock.patch.object(batch, "_worker_record", wraps=batch._worker_record) as records:
+            results, attested = batch.deck_results(
+                self.tb, self.points, build, deck_report(units), self.root / "out", self.logs, 60)
+        self.assertEqual(streams.call_count, 2)
+        self.assertEqual(records.call_count, 1, "nothing to verify for a unit without its streams")
+        timed, streamless = (attested.units[p.corner_id] for p in self.points)
+        self.assertEqual(
+            (timed.transcript, timed.deck_sha256_match, timed.worker_key_present, timed.worker_error),
+            (True, True, True, None))
+        self.assertEqual(
+            (streamless.transcript, streamless.deck_sha256_match, streamless.worker_key_present),
+            (False, None, False))
+        self.assertIn("unit.json", streamless.worker_error)
+        self.assertEqual([r.status for r in results], ["error", "error"])
+        self.assertEqual(results[0].message, "ngspice timed out after 60s")
+        self.assertTrue((self.logs / results[0].log).read_text().startswith(
+            "TIMEOUT after 60s\npartial transcript\n"))
+        self.assertIn("no transcript", results[1].message)
+        self.assertTrue((self.logs / results[1].log).read_text().startswith("NO TRANSCRIPT:"))
+
     def test_committed_decks_manifests_are_ones_the_corner_engine_refuses(self):
         """Deck transport is for decks a corner request cannot carry. An
         exportable manifest that set the flag would bypass the corner path
@@ -1815,8 +1882,7 @@ class DeckTransportTests(unittest.TestCase):
         report = deck_report([unit])
         return batch.deck_results(
             tb, self.points[:1], build, report, self.root / "out", self.logs, 60,
-            batch.check_units(build, report, self.root / "out"),
-        )
+        )[0]
 
     def test_the_transported_deck_carries_the_probe_right_after_its_tran(self):
         _, build = self._tran_build()
@@ -3385,28 +3451,63 @@ class CliDeckTests(_MockedCliTestCase):
         kwargs = record.call_args.kwargs
         return kwargs["results"], kwargs["execution"]
 
-    def test_the_report_is_attested_once_for_the_scorer_and_the_summary(self):
-        """Regression (issue #1330): scoring and the execution summary each
-        attested the report themselves -- two passes over the same artifacts,
-        which could see different bytes. One attestation now reaches both:
-        per unit its streams are loaded twice (attested, then scored) and its
-        worker record read once."""
-        with mock.patch.object(batch, "check_units", wraps=batch.check_units) as attest, \
-                mock.patch.object(batch, "_unit_transcript", wraps=batch._unit_transcript) as streams, \
+    def test_the_report_is_read_once_for_the_scorer_and_the_summary(self):
+        """Regression (issues #1330, #1438): the report used to be attested
+        in one pass and scored in another, loading each unit's streams
+        twice -- presence first, text second -- so a stream that vanished in
+        between was counted as present yet scored as missing. The scoring
+        pass is now the only one: per unit its streams are loaded once (that
+        text is checked, scored and retained) and its worker record read
+        once; the attestation it returns is the one the summary counts."""
+        produced = []
+        score_points = batch.deck_results  # captured: patching cli.batch_mod patches batch too
+
+        def scored(*args, **kwargs):
+            results, attestation = score_points(*args, **kwargs)
+            produced.append(attestation)
+            return results, attestation
+
+        self.assertFalse(hasattr(batch, "check_units"), "the separate attestation pass is gone")
+        with mock.patch.object(batch, "_unit_transcript", wraps=batch._unit_transcript) as streams, \
                 mock.patch.object(batch, "_worker_record", wraps=batch._worker_record) as records, \
-                mock.patch.object(cli.batch_mod, "deck_results", wraps=batch.deck_results) as score, \
+                mock.patch.object(cli.batch_mod, "deck_results", side_effect=scored) as score, \
                 mock.patch.object(cli.batch_mod, "deck_execution_summary",
                                   wraps=batch.deck_execution_summary) as summary:
             results, execution = self._recorded(self._fleet())
-        self.assertEqual(attest.call_count, 1)
-        self.assertEqual(streams.call_count, 4)
-        self.assertEqual(records.call_count, 2)
-        self.assertIs(score.call_args.kwargs["attestation"],
-                      summary.call_args.kwargs["attestation"])
+        self.assertEqual(score.call_count, 1)
+        self.assertNotIn("attestation", score.call_args.kwargs)
+        self.assertEqual(streams.call_count, 2, "one transcript load per point")
+        self.assertEqual(records.call_count, 2, "one worker-record read per point")
+        self.assertEqual(summary.call_count, 1)
+        self.assertIs(summary.call_args.kwargs["attestation"], produced[0])
+        self.assertEqual(sorted(produced[0].units), ["ss_27c_3.30v", "tt_27c_3.30v"])
         self.assertEqual([r.status for r in results], ["ok", "ok"])
         self.assertEqual(execution["units"], {
             "decks": 2, "reported": 2, "with_transcript": 2, "deck_sha256_match": 2,
             "worker_record": 2, "worker_record_match": 2})
+
+    def test_the_stream_count_agrees_with_the_scored_points_on_an_incomplete_run(self):
+        """The agreement the single pass buys (issue #1438): on the same
+        incomplete fleet result, each unit's streams are still loaded once,
+        the stream-less point is an ``error`` with no transcript, and the
+        summary counts exactly the points that were scored with one."""
+        def fleet(request_path, outdir, requested, klt_cmd="klt", pdk_root=None):
+            collected = self._fleet()(request_path, outdir, requested, klt_cmd)
+            (outdir / "tt_27c_3.30v" / "stdout.bin").unlink()
+            (outdir / "ss_27c_3.30v" / "unit.json").unlink()
+            return collected
+
+        with mock.patch.object(batch, "_unit_transcript", wraps=batch._unit_transcript) as streams, \
+                mock.patch.object(batch, "_worker_record", wraps=batch._worker_record) as records:
+            results, execution = self._recorded(fleet, code=cli.EXIT_SIM_ERROR)
+        self.assertEqual(streams.call_count, 2, "one transcript load per point")
+        self.assertEqual(records.call_count, 1, "the stream-less unit's record is not read")
+        self.assertEqual([r.status for r in results], ["error", "error"])
+        self.assertIn("no transcript", results[0].message)
+        self.assertIn("unit.json", results[1].message)
+        self.assertEqual(execution["units"], {
+            "decks": 2, "reported": 2, "with_transcript": 1, "deck_sha256_match": 1,
+            "worker_record": 0, "worker_record_match": 0})
 
     def test_a_unit_without_its_streams_is_counted_as_it_is_scored(self):
         """The agreement check on an incomplete run: the stream-less unit is

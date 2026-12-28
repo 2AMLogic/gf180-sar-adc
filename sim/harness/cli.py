@@ -804,10 +804,12 @@ def _run_decks_through_klt(args, tb, pdk, points, workdir, log_dir, stage_exp, r
     captured tree the model files were staged from (``batch.klt_pdk_root``);
     the ``klt sim`` child gets it in ``PDK_ROOT`` (issue #1343).
 
-    The report is attested once (:func:`batch.check_units`), right after it
-    comes back; the scorer and the execution summary share that one
-    attestation, so the counts the record carries are the facts the points
-    were judged on.
+    The report is scored once (:func:`batch.deck_results`), right after it
+    comes back: one transcript read per point, which the point's check is
+    derived from and which is then scored and retained. The scorer returns
+    that :class:`batch.DeckAttestation` beside the results, and the
+    execution summary reads it, so the counts the record carries are the
+    facts the points were judged on.
     """
     block, requested = _klt_batch_and_backend(args)
     build = batch_mod.build_deck_request(
@@ -820,10 +822,8 @@ def _run_decks_through_klt(args, tb, pdk, points, workdir, log_dir, stage_exp, r
     outdir = deck_dir / "out"
     klt_report = batch_mod.submit_decks(request_path, outdir, requested, klt_cmd=args.klt_cmd,
                                         pdk_root=pdk_root)
-    attestation = batch_mod.check_units(build, klt_report, outdir)
-    results = batch_mod.deck_results(
+    results, attestation = batch_mod.deck_results(
         tb, points, build, klt_report, outdir, log_dir or workdir, args.timeout,
-        attestation=attestation,
     )
     for result in results:
         progress(result)
