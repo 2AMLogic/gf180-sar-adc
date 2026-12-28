@@ -93,7 +93,7 @@ omits.
 >   with the ideal supply and 286.7 µW with the V_DD network; no verdict moved.
 > - **Switch `R_on`** (#1437): the harness verdict moved FAIL → PASS on its
 >   supply-axis sanity witness only (9.74 % → 10.34 % against a 10 % floor,
->   as `ron_t_max` 647.8 → 633.5 Ω); the row's own verdict is unchanged, and
+>   as `ron_t_max` 647.3 → 633.5 Ω); the row's own verdict is unchanged, and
 >   the move tracks the 0.6.0 → 0.10.0 extraction pin, not geometry.
 >
 > **Block PEX.** The 117-corner grid behind T1 item 7 (analog) is current on
