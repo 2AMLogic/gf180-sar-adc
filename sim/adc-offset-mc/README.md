@@ -351,8 +351,9 @@ reservations (1,312 vCPU held against the 640 budget at the stop) bound the seco
 moved on again (`0.10.14.dev1524`) and **refuses the maps exactly as `dev1254` did** (same `resume_fingerprint_mismatch`, same
 fingerprint pair), so the scratch venv pinned at `7f510ae0cc2a` remains mandatory. Pass 11 passed the gate
 (`runner_compatibility: match`, runner klt `0.10.0`, ngspice 47) and resumed ranks 13–24 from the pass-10 `reports/` maps in two
-legs for **340 new raw decision draws**. One correction to pass 10: on the same client, 11 of the 29 inherited
-`submitted`-unlaunched entries *were* re-launched under their job ids and collected, and 18 were re-minted, by member. Every leg
+legs for **340 new raw decision draws**. One correction to pass 10: on the same client, 10 of the 29 inherited
+`submitted`-unlaunched entries *were* re-launched under their job ids and collected, and 19 were re-minted; the split is per
+entry, not per member. Every leg
 abandoned the members that inherited an unstamped `launching` entry (`ff_v3.63_tp27` in leg 1, three more in leg 2) and the leg
 after re-dispatched them; no Spot interruption, no failed job. Capacity bound the pass: 27 shards exhausted their 600 s
 capacity-wait budget without launching, and the fleet read −480 vCPU at the leg-2 submit. The stop left ten `launching` entries,
