@@ -8,7 +8,7 @@ One request (one corner unit, N = 256) per job, timeout 3300 s, as #943:
             --wait-for-capacity 600 --format json
             The submit envelope (job_id, request_sha256, launched_at, and the
             digests of the body it submitted: body_sha256 and
-            staged_netlist_sha256) is written to jobs/<name>.submit.json in
+            staged_netlist_sha256, taken at launch) is written to jobs/<name>.submit.json in
             one rename. A request that already has an envelope is never
             re-submitted; a submit the fleet refuses for capacity is reported
             and left without one, so re-running `submit` retries exactly
@@ -103,22 +103,22 @@ def _job_id(path: pathlib.Path) -> str | None:
         return None
 
 
-def _write_envelope(name: str, payload: dict, digests: tuple[str, str]) -> None:
+def _write_envelope(name: str, record: dict) -> None:
     """jobs/<name>.submit.json = klt's receipt + the submitted digests, in one
     rename, so the envelope never names a job without its body's identity."""
     envp = JOBS / f"{name}.submit.json"
-    record = dict(payload)
-    record["body_sha256"], record["staged_netlist_sha256"] = digests
     tmp = envp.with_name(envp.name + ".tmp")
     tmp.write_text(json.dumps(record, indent=2, sort_keys=True) + "\n")
     os.replace(tmp, envp)
 
 
 def _finish(name: str, payload_path: pathlib.Path) -> tuple[str, str, str]:
-    """Record a launched job: its receipt is on `payload_path`."""
+    """Record a launched job from the pending record on `payload_path`: klt's
+    receipt and the digests taken at launch. The body file is not read again --
+    it may have been regenerated since, and would not be what was submitted."""
     payload = json.loads(payload_path.read_text())
     try:
-        _write_envelope(name, payload, body_digests(leg_dir(name) / f"{name}.json"))
+        _write_envelope(name, payload)
     except OSError as exc:
         return (name, payload["job_id"],
                 f"LAUNCHED {payload['job_id']} but its envelope was not written ({exc}); "
@@ -148,6 +148,8 @@ def _submit_one(c: dict) -> tuple[str, str | None, str]:
         cmd = ["klt", "sim", str(req), "--backend", "batch", "--submit-only",
                "-o", str(OUT / name),
                "--wait-for-capacity", str(CAPACITY_WAIT_S), "--format", "json"]
+        # The identity of what is about to be submitted, saved with the launch.
+        body_sha, staged_sha = body_digests(req)
         t0 = time.time()
         proc = subprocess.run(cmd, capture_output=True, text=True, check=False, env=klt_env())
         try:
@@ -157,7 +159,8 @@ def _submit_one(c: dict) -> tuple[str, str | None, str]:
         dt = time.time() - t0
         if isinstance(payload, dict) and payload.get("job_id"):
             # A job exists, whatever the exit code: it is never launched again.
-            pend.write_text(proc.stdout)
+            pend.write_text(json.dumps(
+                {**payload, "body_sha256": body_sha, "staged_netlist_sha256": staged_sha}))
             return _finish(name, pend)
         tail = (proc.stderr or proc.stdout or "").strip()[-600:]
         return name, None, f"SUBMIT REFUSED exit={proc.returncode} ({dt:.0f}s)\n{tail}"

@@ -36,10 +36,12 @@ Identity check against #943 (the script refuses on any failure):
     host's PDK include path (as the #943 record says of its own bodies vs
     #935's), so the path-free hash (body_sha256_nopdk) is what travels.
 
-captures.json is the submitted-body ledger: once published, a capture's raw
+captures.json is the body ledger (a submit receipt's own body_sha256 is what
+was actually submitted, and differs from the ledger's when the slot was first
+submitted from another PDK path): once published, a capture's raw
 body_sha256 is kept as published when the script is re-run on a host whose
 PDK sits on another path (see keep_published_bodies), so re-running this
-script never rewrites the identity of a body that was already submitted.
+script never rewrites the identity of a published body.
 The whole regenerated index is checked against that ledger before anything
 is published: a refused regeneration leaves requests/ and captures.json as
 they were (see publish).
@@ -183,7 +185,7 @@ def check_identity(index: list[dict]) -> None:
 
 
 def keep_published_bodies(index: list[dict]) -> None:
-    """captures.json is the submitted-body ledger: a capture's raw body_sha256
+    """captures.json is the body ledger: a capture's raw body_sha256
     embeds the building host's PDK include path, so it is written once and
     then kept, whatever path the regenerating host has, together with what
     the ledger notes about that hash against #943's. The path-free

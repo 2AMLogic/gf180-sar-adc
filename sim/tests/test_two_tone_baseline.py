@@ -244,6 +244,36 @@ class EnvelopeTests(unittest.TestCase):
         self.assertEqual(json.loads(archived[0].read_text())["job_id"], "klt-sim-5613c652efe7")
 
 
+class ReceiptRecoveryTests(unittest.TestCase):
+    """A launch whose envelope could not be written is finished later from the
+    pending record, with the digests of the body that was launched."""
+
+    def test_recovery_records_the_launched_body_without_a_second_launch(self):
+        name = "t115-tt-27c-3p63v"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for sub in ("jobs", "pending", "out", "req/t115"):
+                (root / sub).mkdir(parents=True)
+            body_path = root / "req/t115" / f"{name}.spice"
+            body_path.with_suffix(".json").write_text("{}")
+            body = '.include "/first/libs.tech/ngspice/design.ngspice"\n.end\n'
+            body_path.write_text(body)
+            launch = mock.Mock(return_value=mock.Mock(
+                stdout=json.dumps({"job_id": "klt-sim-launched"}), stderr="", returncode=0))
+            with mock.patch.multiple(SUBMIT, JOBS=root / "jobs", PEND=root / "pending",
+                                     OUT=root / "out", REQ=root / "req"), \
+                    mock.patch.object(SUBMIT.subprocess, "run", launch):
+                with mock.patch.object(SUBMIT, "_write_envelope", side_effect=OSError("disk full")):
+                    self.assertIn("not written", SUBMIT._submit_one({"name": name})[2])
+                body_path.write_text(body.replace("/first/", "/second/"))
+                self.assertEqual(SUBMIT._submit_one({"name": name})[1], "klt-sim-launched")
+            record = json.loads((root / "jobs" / f"{name}.submit.json").read_text())
+        self.assertEqual(launch.call_count, 1)
+        self.assertEqual(record["body_sha256"], hashlib.sha256(body.encode()).hexdigest())
+        self.assertEqual(record["staged_netlist_sha256"], hashlib.sha256(
+            b'.include "design.ngspice"\n.end\n').hexdigest())
+
+
 class ReportIdentityTests(unittest.TestCase):
     NAME = "c1-tt--40c-2p97v"
 
@@ -479,6 +509,49 @@ class PartialResumeTests(unittest.TestCase):
         self.assertTrue(row["report_on_host"])
         self.assertEqual(row["job_id"], receipt_of(name)["job_id"])
         self.assertEqual(row["body_sha256"], cap["body_sha256"])
+
+    def submitted_elsewhere(self, name: str, **fields) -> str:
+        """Rewrite `name`'s receipt as a submission from another PDK path: its
+        raw body digest is not the ledger's, its staged deck is the slot's."""
+        cap = next(c for c in COLLATE.CAPTURES if c["name"] == name)
+        other = hashlib.sha256(b"body with another PDK include path").hexdigest()
+        path = self.data / "jobs" / f"{name}.submit.json"
+        sub = {**json.loads(path.read_text()), "body_sha256": other,
+               "staged_netlist_sha256": COLLATE.staged_deck_sha(cap), **fields}
+        path.write_text(json.dumps({k: v for k, v in sub.items() if v is not None}))
+        return other
+
+    def test_partial_grid_continued_from_another_pdk_path(self):
+        name = self.pending_slot()
+        other = self.submitted_elsewhere(name)
+        before = {self.key(r) for r in self.published_new()}
+        cap = self.synthetic(name)
+        report = self.work / "out" / name / "report.json"
+        rep = json.loads(report.read_text())
+        # A staged report names the submitted body itself: it must be the receipt's.
+        rep["environment"]["netlist_sha256"] = other
+        del rep["environment"]["netlist_sha256_scope"]
+        report.write_text(json.dumps(rep))
+        self.collate()
+        rows = self.published_new()
+        self.assertTrue(before <= {self.key(r) for r in rows})
+        row = next(r for r in rows if (r["leg"], r["corner_id"]) == (cap["leg"], cap["corner_id"]))
+        self.assertEqual(row["body_sha256"], other)
+        self.assertNotEqual(row["body_sha256"], cap["body_sha256"])
+        report.unlink()
+        self.collate()
+        self.assertIn(other, {r["body_sha256"] for r in self.published_new()})
+
+    def test_unledgered_body_without_a_staged_deck_digest_is_refused(self):
+        name = self.pending_slot()
+        self.submitted_elsewhere(name, staged_netlist_sha256=None)
+        cap = self.synthetic(name)
+        self.refused_untouched(cap, "no staged-deck digest")
+
+    def test_published_point_keeps_its_submitted_body(self):
+        cap = self.capture_of(self.published_new()[0])
+        self.submitted_elsewhere(cap["name"])
+        self.refused_untouched(cap, "published point is body")
 
     def test_replaced_receipt_of_a_published_point_refuses_before_writing(self):
         row = self.published_new()[0]
@@ -883,7 +956,8 @@ class DatasetConsistencyTests(unittest.TestCase):
         for r in rows:
             c = by_name[(r["leg"], r["corner_id"])]
             self.assertEqual(r["job_id"], receipt_of(c["name"])["job_id"], c["name"])
-            self.assertEqual(r["body_sha256"], c["body_sha256"], c["name"])
+            self.assertEqual(r["body_sha256"],
+                             receipt_of(c["name"]).get("body_sha256", c["body_sha256"]), c["name"])
             self.assertEqual(r["body_sha256_nopdk"], c["body_sha256_nopdk"], c["name"])
             self.assertEqual(r["pdk_stamp"], f"open_pdks {PIN}", c["name"])
             self.assertEqual(r["pdk_stamp_comparison"], "match", c["name"])

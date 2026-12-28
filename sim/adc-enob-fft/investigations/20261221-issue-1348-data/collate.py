@@ -17,11 +17,13 @@ Inputs
   20261105-issue-430-27pt-temperature-coverage-result.md
                                               the #430 N = 64 per-corner table
   jobs/<name>.submit.json                     each new capture's batch receipt
-  captures.json                               the submitted-body ledger (the
+  captures.json                               the body ledger (the
                                               harness-composed body's sha256 per
                                               capture; written once by
                                               build_requests.py and not
-                                              rewritten on another host)
+                                              rewritten on another host). A
+                                              receipt's own body_sha256, when it
+                                              has one, is what was submitted
 
 Each new corner's ngspice.log is read from the attach tree with
 sim/adc-enob-fft/testbench/analyze_fft.py's analyze() at the leg's bin and,
@@ -42,12 +44,17 @@ the worker or the receipt, and a different local digest is fine on one.
 A receipt and a report are also checked against the slot they are filed in,
 on a first collection as on a later one, so a matching receipt and report of
 another capture cannot stand in for it: the receipt's request hash is klt's
-hash of the slot's committed requests/<name>.json, its body and staged-deck
-digests (when the envelope carries them) are the slot's, no job is the receipt
+hash of the slot's committed requests/<name>.json, its staged-deck digest
+(when the envelope carries it) is the slot's, no job is the receipt
 of two slots, the report holds the slot's one corner, and the deck the runner
 staged is the slot's tone and supply. A slot with a published point keeps that
 point's job and log: a receipt naming another job, or a log with other bytes,
 is refused whether or not a report is on this host.
+
+The submitted body's raw digest is bound by the submission itself (the
+receipt), because it depends on the submitting host's PDK path; captures.json
+supplies it only for a receipt that records none. The report check and the
+output row both use that bound digest.
 
 A new capture with no report on this host keeps its published `points.json`
 row when that row is the receipt's job; the script writes nothing if a
@@ -280,8 +287,15 @@ def read_receipts() -> dict:
     return receipts
 
 
-def check_receipt(name: str, c: dict, receipt: dict) -> None:
+def check_receipt(name: str, c: dict, receipt: dict) -> str:
     """The receipt filed in `name`'s slot is that capture's submission.
+    Returns the raw digest of the body that was submitted for it.
+
+    That digest embeds the submitting host's PDK include path, so it is the
+    receipt's, not the one captures.json generated: a grid may be continued on
+    a host with another path. The staged-deck digest (the same body with the
+    include line replaced) is what ties such a body to this slot. A receipt
+    without a body digest leaves the ledger's.
 
     A digest the envelope does not carry binds nothing: the first step's
     envelopes have no body digests, and the timing probe's reconstructed one
@@ -290,16 +304,22 @@ def check_receipt(name: str, c: dict, receipt: dict) -> None:
         raise CollateError(f"{name}: the receipt names no job")
     for what, got, want in (
             ("request", receipt.get("request_sha256"), request_sha256(name)),
-            ("submitted body", receipt.get("body_sha256"), c["body_sha256"]),
             ("staged deck", receipt.get("staged_netlist_sha256"), staged_deck_sha(c))):
         if got is not None and got != want:
             raise CollateError(f"{name}: the receipt's {what} is {got!r}, this capture's is "
                                f"{want!r}; it is the receipt of another capture")
+    body = receipt.get("body_sha256")
+    if body is None:
+        return c["body_sha256"]
+    if body != c["body_sha256"] and receipt.get("staged_netlist_sha256") is None:
+        raise CollateError(f"{name}: the receipt's submitted body is {body!r}, the ledger's is "
+                           f"{c['body_sha256']!r}, and no staged-deck digest ties it to this capture")
+    return body
 
 
-def prior_row(name: str, c: dict, prior: dict, receipt: dict):
-    """This capture's published row, if it is still the receipt's job and the
-    capture index's body; refuses a point that would be carried misattributed
+def prior_row(name: str, c: dict, prior: dict, receipt: dict, body_sha: str):
+    """This capture's published row, if it is still the receipt's job and
+    submitted body, and the capture index's path-free body; refuses a point that would be carried misattributed
     or replaced by another job."""
     row = prior.get((c["leg"], c["corner_id"]))
     if row is None:
@@ -315,6 +335,10 @@ def prior_row(name: str, c: dict, prior: dict, receipt: dict):
         raise CollateError(
             f"{name}: published point is request {row.get('request_sha256')!r}, the receipt "
             f"names {receipt.get('request_sha256')!r}")
+    if row.get("body_sha256") != body_sha:
+        raise CollateError(
+            f"{name}: published point is body {row.get('body_sha256')!r}, the submitted body "
+            f"is {body_sha!r}")
     if row.get("body_sha256_nopdk") != c["body_sha256_nopdk"]:
         raise CollateError(f"{name}: published point's path-free body digest no longer "
                            "matches the capture index")
@@ -353,8 +377,8 @@ def new_rows(published: dict) -> tuple[list, list, list]:
         # The receipt is this slot's submission, and -- when the slot has a
         # published point -- that point's job. Checked with or without a
         # report, so neither path attributes another capture's job to it.
-        check_receipt(name, c, receipt)
-        old = prior_row(name, c, prior, receipt)
+        body_sha = check_receipt(name, c, receipt)
+        old = prior_row(name, c, prior, receipt, body_sha)
         if not rep_path.exists():
             # No report on this host: keep the published point (if it is
             # still the receipt's job) rather than dropping it.
@@ -365,7 +389,7 @@ def new_rows(published: dict) -> tuple[list, list, list]:
                 rows.append(old)
             continue
         rep = json.loads(rep_path.read_text())
-        ident = check_report(name, rep, receipt, c["body_sha256"])
+        ident = check_report(name, rep, receipt, body_sha)
         env, rem = rep["environment"], rep["environment"]["remote"]
         # The report agrees with its receipt; it must also be this slot's
         # capture, on a first collection too: the slot's tone and supply (the
@@ -410,7 +434,7 @@ def new_rows(published: dict) -> tuple[list, list, list]:
                 "job_id": rem["job_id"],
                 "request_sha256": receipt.get("request_sha256") or rem.get("request_sha256"),
                 "request_sha256_file": c["request_sha256_file"],
-                "body_sha256": c["body_sha256"], "body_sha256_nopdk": c["body_sha256_nopdk"],
+                "body_sha256": body_sha, "body_sha256_nopdk": c["body_sha256_nopdk"],
                 "staged_netlist_sha256": ident["netlist_sha256_runner"],
                 "design_include_sha256_runner": ident["design_include_sha256_runner"],
                 "log_sha256": hashlib.sha256(data).hexdigest(),
