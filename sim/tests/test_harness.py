@@ -768,6 +768,66 @@ class SaveListTests(unittest.TestCase):
             plain.splitlines(),
         )
 
+    def test_a_handed_list_is_emitted_verbatim_and_not_derived_again(self):
+        """Issue #1451: a caller that holds the validated list hands it to
+        `save_vectors`; the deck is the one the derivation gives, byte for
+        byte, and the manifest is not scanned for it."""
+        tb = self._tb(["tran 1n 1u", "meas tran a MAX v(out) FROM=0.1u",
+                       "meas tran b MAX v(o2)"], {"a": "a", "b": "b"})
+        pdk = fake_pdk(self.root / "gf180mcuD")
+        point = corners.build_grid(corners.resolve_corners(["tt"]), (27,), [3.3])[0]
+        derived = runner.compose_deck(tb, pdk, point, save_measured_only=True)
+        self.assertIn("  save v(out) v(o2)", derived.splitlines())
+        with mock.patch.object(runner, "measured_vectors",
+                               side_effect=AssertionError("derived again")):
+            handed = runner.compose_deck(tb, pdk, point, save_measured_only=True,
+                                         save_vectors=["v(out)", "v(o2)"])
+        self.assertEqual(handed, derived)
+
+    def test_a_validated_empty_list_emits_no_save_line_and_is_not_derived_again(self):
+        """`[]` is the flag on a manifest that reads no `v(node)`: distinct
+        from the flag being off (`None`, which derives), and still no scan."""
+        tb = self._tb(["tran 1n 1u"], {"n": "1"})
+        pdk = fake_pdk(self.root / "gf180mcuD")
+        point = corners.build_grid(corners.resolve_corners(["tt"]), (27,), [3.3])[0]
+        self.assertEqual(runner.measured_vectors(tb), [])
+        with mock.patch.object(runner, "measured_vectors",
+                               side_effect=AssertionError("derived again")):
+            deck = runner.compose_deck(tb, pdk, point, save_measured_only=True, save_vectors=[])
+        self.assertEqual(deck, runner.compose_deck(tb, pdk, point))
+
+    def test_a_list_handed_in_without_the_flag_is_not_read(self):
+        """The flag stays opt-in: `save_vectors` alone changes no deck."""
+        tb = self._tb(["tran 1n 1u", "meas tran a MAX v(out)"], {"a": "a"})
+        pdk = fake_pdk(self.root / "gf180mcuD")
+        point = corners.build_grid(corners.resolve_corners(["tt"]), (27,), [3.3])[0]
+        self.assertEqual(runner.compose_deck(tb, pdk, point, save_vectors=["v(out)"]),
+                         runner.compose_deck(tb, pdk, point))
+
+    def test_a_grid_composed_from_the_handed_list_scans_the_manifest_zero_times(self):
+        """Issue #1451: `run_grid` hands its one list to every point. Left to
+        derive (`None`), each deck scans the manifest once, as before."""
+        tb = self._tb(["tran 1n 1u", "meas tran a MAX v(out)"], {"a": "a"})
+        pdk = fake_pdk(self.root / "gf180mcuD")
+        points = corners.build_grid(corners.resolve_corners(["tt", "ss"]), (27,), [3.3])
+        completed = subprocess.CompletedProcess(args=["ngspice"], returncode=0,
+                                                stdout="m_a = 1.0\nh_end_1 = 1.0000000000e-06\n",
+                                                stderr="")
+
+        def decks():
+            return [(self.root / "work" / f"{p.corner_id}.spice").read_text() for p in points]
+
+        with mock.patch.object(runner, "measured_vectors", wraps=runner.measured_vectors) as scan, \
+                mock.patch.object(runner.subprocess, "run", return_value=completed):
+            results = runner.run_grid(tb, pdk, points, self.root / "work",
+                                      save_measured_only=True, save_vectors=["v(out)"])
+            self.assertEqual([r.status for r in results], ["ok", "ok"])
+            self.assertEqual(scan.call_count, 0)
+            self.assertTrue(all("  save v(out)" in d.splitlines() for d in decks()))
+            runner.run_grid(tb, pdk, points, self.root / "work", save_measured_only=True)
+        self.assertEqual(scan.call_count, len(points), "the keyword default derives per deck")
+        self.assertTrue(all("  save v(out)" in d.splitlines() for d in decks()))
+
 
 class ParseTests(unittest.TestCase):
     def test_parses_print_output(self):

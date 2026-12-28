@@ -569,7 +569,8 @@ def _write_json(path: Path, payload) -> None:
 
 
 def _prepare_supply_set(args, tb, pdk, plan, corner_list, temperatures, supplies,
-                        klt_dir: Path, block: dict, pool: dict | None = None):
+                        klt_dir: Path, block: dict, pool: dict | None = None,
+                        save_vectors: list[str] | None = None):
     """Build a fresh grid's per-supply requests and lay them down; return the members.
 
     The one place a run's flags reach a ``klt sim`` request
@@ -582,13 +583,15 @@ def _prepare_supply_set(args, tb, pdk, plan, corner_list, temperatures, supplies
     parse time. What becomes of the members -- launched and read back, or
     launched and receipted -- stays with the caller. ``pool`` is the
     worker-pool bound (:func:`batch.pool_options`), validated by the caller
-    before anything is launched.
+    before anything is launched. ``save_vectors`` is the save list ``run``
+    derived once for the grid under ``--save-measured-vectors`` (``None``
+    with the flag off); it is not derived here again.
     """
     members = batch_mod.build_supply_set(
         tb, pdk, plan, corner_list, temperatures, supplies,
         timeout_s=args.timeout,
         num_threads=args.ngspice_threads,
-        save_vectors=runner.measured_vectors(tb) if args.save_measured_vectors else None,
+        save_vectors=save_vectors,
         batch=block,
         pool=pool,
     )
@@ -635,7 +638,7 @@ def _check_deferred_route(args, tb, route: str, decks: bool, requested_backend: 
 
 def _submit_through_klt(
     args, tb, pdk, plan, corner_list, temperatures, supplies, workdir, record_id,
-    started_utc, git, pdk_root=None, pool=None,
+    started_utc, git, pdk_root=None, pool=None, save_vectors=None,
 ) -> Path:
     """Launch the grid with ``klt sim --submit-only`` and leave it to a later ``--collect``.
 
@@ -644,12 +647,14 @@ def _submit_through_klt(
     rewritten as each receipt arrives, so the job ids survive a submit that is
     killed or fails part-way; a failed submit leaves it marked ``failed`` for
     :func:`collect` to refuse. Nothing is recorded here, and nothing runs on
-    this host.
+    this host. ``save_vectors`` is the save list ``run`` derived once for
+    the grid (:func:`_prepare_supply_set`).
     """
     block, requested = _klt_batch_and_backend(args)
     klt_dir = workdir / "klt"
     members = _prepare_supply_set(
         args, tb, pdk, plan, corner_list, temperatures, supplies, klt_dir, block, pool,
+        save_vectors=save_vectors,
     )
     submission = batch_mod.Submission(
         experiment=tb.experiment,
@@ -704,7 +709,7 @@ def _submit_through_klt(
 def _run_through_klt(
     args, tb, pdk, plan, corner_list, temperatures, supplies, points,
     workdir, log_dir, stage_exp, record_id, no_write, progress, pins, pdk_root=None,
-    submission=None, pool=None,
+    submission=None, pool=None, save_vectors=None,
 ):
     """Submit the grid as a ``klt sim`` request and read the report back.
 
@@ -720,8 +725,12 @@ def _run_through_klt(
     submit laid down, read back and checked against their digests, and the
     reports come from ``--attach`` instead of a fresh submit. From the
     outcomes on, both paths are one.
+
+    ``save_vectors`` is the save list ``run`` derived once for the grid under
+    ``--save-measured-vectors`` (``None`` with the flag off). A fresh run
+    stages its requests with it; either run's runner caveat is raised when it
+    has entries, exactly as a request's ``save_mode`` is set when it does.
     """
-    save_vectors = runner.measured_vectors(tb) if args.save_measured_vectors else None
     block, requested = _klt_batch_and_backend(args)
     klt_dir = workdir / "klt"
     deferred = None
@@ -739,6 +748,7 @@ def _run_through_klt(
     else:
         members = _prepare_supply_set(
             args, tb, pdk, plan, corner_list, temperatures, supplies, klt_dir, block, pool,
+            save_vectors=save_vectors,
         )
         outcomes, envelope = batch_mod.submit_set(
             members, klt_dir, klt_dir / "out", requested, klt_cmd=args.klt_cmd,
@@ -791,7 +801,8 @@ def _run_through_klt(
 
 
 def _run_decks_through_klt(args, tb, pdk, points, workdir, log_dir, stage_exp, record_id,
-                           no_write, progress, pins, pdk_root=None, pool=None):
+                           no_write, progress, pins, pdk_root=None, pool=None,
+                           save_vectors=None):
     """Submit the grid as one ``klt sim`` deck-list request and score it back.
 
     The deck-transport twin of :func:`_run_through_klt`: nothing about the
@@ -804,6 +815,10 @@ def _run_decks_through_klt(args, tb, pdk, points, workdir, log_dir, stage_exp, r
     captured tree the model files were staged from (``batch.klt_pdk_root``);
     the ``klt sim`` child gets it in ``PDK_ROOT`` (issue #1343).
 
+    ``save_vectors`` is the save list ``run`` derived once for the grid under
+    ``--save-measured-vectors`` (``None`` with the flag off); every deck is
+    composed with it. The runner caveat goes by the flag, as before.
+
     The report is scored once (:func:`batch.deck_results`), right after it
     comes back: one transcript read per point, which the point's check is
     derived from and which is then scored and retained. The scorer returns
@@ -815,7 +830,7 @@ def _run_decks_through_klt(args, tb, pdk, points, workdir, log_dir, stage_exp, r
     build = batch_mod.build_deck_request(
         tb, pdk, points, timeout_s=args.timeout,
         num_threads=args.ngspice_threads, save_measured=bool(args.save_measured_vectors),
-        batch=block, pool=pool,
+        batch=block, pool=pool, save_vectors=save_vectors,
     )
     deck_dir = workdir / "klt-decks"
     request_path = batch_mod.write_deck_request(build, deck_dir)
@@ -1169,9 +1184,10 @@ def run(args: argparse.Namespace, submission: batch_mod.Submission | None = None
 
     # Fail fast on a save list this manifest cannot express, before any point
     # runs -- the alternative is discovering it at the far end of a long grid.
+    save_vectors = None
     if args.save_measured_vectors:
         try:
-            runner.measured_vectors(tb)
+            save_vectors = runner.measured_vectors(tb)
         except runner.UnsupportedSaveList as exc:
             print(f"error: --save-measured-vectors: {exc}", file=sys.stderr)
             return EXIT_ENVIRONMENT
@@ -1188,18 +1204,20 @@ def run(args: argparse.Namespace, submission: batch_mod.Submission | None = None
                     submission_dir = _submit_through_klt(
                         args, tb, pdk, plan, corner_list, temperatures, supplies,
                         workdir, record_id, started_utc, git, pdk_root=pdk_root, pool=pool,
+                        save_vectors=save_vectors,
                     )
                 elif decks:
                     results, execution, ngspice, fleet_drifts = _run_decks_through_klt(
                         args, tb, pdk, points,
                         workdir, log_dir, stage_exp, record_id, no_write, progress, pins,
-                        pdk_root=pdk_root, pool=pool,
+                        pdk_root=pdk_root, pool=pool, save_vectors=save_vectors,
                     )
                 else:
                     results, execution, ngspice, fleet_drifts = _run_through_klt(
                         args, tb, pdk, plan, corner_list, temperatures, supplies, points,
                         workdir, log_dir, stage_exp, record_id, no_write, progress, pins,
                         pdk_root=pdk_root, submission=submission, pool=pool,
+                        save_vectors=save_vectors,
                     )
         except batch_mod.BatchError as exc:
             print(f"error: {exc}", file=sys.stderr)
@@ -1239,6 +1257,7 @@ def run(args: argparse.Namespace, submission: batch_mod.Submission | None = None
                 log_dir=log_dir,
                 num_threads=args.ngspice_threads,
                 save_measured_only=args.save_measured_vectors,
+                save_vectors=save_vectors,
             )
         except NgspiceMissing as exc:
             print(f"error: {exc}", file=sys.stderr)
