@@ -347,6 +347,19 @@ leg-1 jobs were Spot-reclaimed between the legs and re-submitted; no collected d
 reservations (1,312 vCPU held against the 640 budget at the stop) bound the second leg to 10 shards. The population stands at
 **5,520 of 22,050** raw decision draws valid, 0 of 45 corners complete, no grade, no verdict. The next resume input is the 12
 `reports/` maps, and the pinned client is mandatory for them.
+*(2026-12-28, pass 11: [`campaigns/20261228-023300-resume11-655.md`](campaigns/20261228-023300-resume11-655.md).)* The host client
+moved on again (`0.10.14.dev1524`) and **refuses the maps exactly as `dev1254` did** (same `resume_fingerprint_mismatch`, same
+fingerprint pair), so the scratch venv pinned at `7f510ae0cc2a` remains mandatory. Pass 11 passed the gate
+(`runner_compatibility: match`, runner klt `0.10.0`, ngspice 47) and resumed ranks 13–24 from the pass-10 `reports/` maps in two
+legs for **340 new raw decision draws**. One correction to pass 10: on the same client, 10 of the 29 inherited
+`submitted`-unlaunched entries *were* re-launched under their job ids and collected, and 19 were re-minted; the split is per
+entry, not per member. Every leg
+abandoned the members that inherited an unstamped `launching` entry (`ff_v3.63_tp27` in leg 1, three more in leg 2) and the leg
+after re-dispatched them; no Spot interruption, no failed job. Capacity bound the pass: 27 shards exhausted their 600 s
+capacity-wait budget without launching, and the fleet read −480 vCPU at the leg-2 submit. The stop left ten `launching` entries,
+seven unstamped, so the next session's first leg will abandon seven members before the second re-dispatches them. The population
+stands at **5,860 of 22,050** raw decision draws valid, 0 of 45 corners complete, no grade, no verdict. The next resume input is
+the 12 `reports/` maps of that note.
 
 Two shards lost all five units to the 600 s kill on single instances (`ss_v3.63_tm40` shard 0 on
 `i-0f59de265f06c8378`, `sf_v3.63_tp27` shard 5 on `i-0e0e6199139d7608f`, 613 s each). A two-draw probe of
