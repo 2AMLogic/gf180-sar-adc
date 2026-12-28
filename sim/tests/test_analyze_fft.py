@@ -15,22 +15,34 @@ is known in closed form:
   at the amplitude it was injected with;
 * the `--sigma-extra-lsb` composition must reproduce quantization itself when
   handed 1/sqrt(12) LSB against an unquantized sine -- the direct check of the
-  Parseval normalisation the composition depends on.
+  Parseval normalisation the composition depends on;
+* `compose_enob_by_corner.py` must read and analyse each corner log exactly
+  once, taking the distortion-only and the composed figures from that one
+  result (issue #1455), and must keep reporting the distortion-only figures
+  for a corner with no noise row.
 
 No ngspice and no PDK are required, so these run on the PDK-free CI path.
 """
 
 from __future__ import annotations
 
+import contextlib
+import io
 import math
+import re
+import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 from _loadmod import load_module
 
 REPO = Path(__file__).resolve().parents[2]
 SCRIPT = REPO / "sim" / "adc-enob-fft" / "testbench" / "analyze_fft.py"
+COMPOSE = REPO / "sim" / "adc-enob-fft" / "testbench" / "compose_enob_by_corner.py"
 
 afft = load_module("analyze_fft", SCRIPT)
+ce = load_module("compose_enob_by_corner", COMPOSE)
 
 N = afft.DEFAULT_N       # 64
 BIN = afft.DEFAULT_BIN   # 31
@@ -149,6 +161,128 @@ class LogParsingTests(unittest.TestCase):
         text = "\n".join(f"m_code_s{i:03d} = 1.0e+00" for i in range(N - 1))
         with self.assertRaises(ValueError):
             afft.extract_codes(text, N)
+
+
+def write_log(path: Path, codes: list[float]) -> None:
+    path.write_text(
+        "".join(f"m_code_s{i:03d} = {c:.10e}\n" for i, c in enumerate(codes)),
+        encoding="utf-8",
+    )
+
+
+def quantized_sine(amp_lsb: float, phase: float) -> list[float]:
+    return [
+        math.floor(v) for v in offset(sine(N, BIN, amp_lsb, phase), FS_CODES / 2)
+    ]
+
+
+def run_compose(dirs: list[str], noise_record: Path):
+    """``compose_enob_by_corner.main()`` in-process.
+
+    Returns ``(stdout, sigmas, log_reads)`` where ``sigmas`` has one entry per
+    ``analyze()`` call (the ``sigma_extra_lsb`` it was handed) and
+    ``log_reads`` counts ``.log`` files read.
+    """
+    sigmas: list = []
+    log_reads = [0]
+    real_analyze, real_read_text = ce.af.analyze, Path.read_text
+
+    def counting_analyze(*args, **kwargs):
+        sigmas.append(kwargs.get("sigma_extra_lsb"))
+        return real_analyze(*args, **kwargs)
+
+    def counting_read_text(self, *args, **kwargs):
+        if self.suffix == ".log":
+            log_reads[0] += 1
+        return real_read_text(self, *args, **kwargs)
+
+    argv = ["compose_enob_by_corner.py", *dirs, "--noise-record", str(noise_record)]
+    out = io.StringIO()
+    with (
+        mock.patch.object(ce.af, "analyze", counting_analyze),
+        mock.patch.object(Path, "read_text", counting_read_text),
+        mock.patch.object(sys, "argv", argv),
+        contextlib.redirect_stdout(out),
+    ):
+        rc = ce.main()
+    assert rc == 0
+    return out.getvalue(), sigmas, log_reads[0]
+
+
+def table_rows(stdout: str) -> dict[str, list[str]]:
+    rows = {}
+    for line in stdout.splitlines():
+        m = re.match(r"^\| `([^`]+)` \|(.+)\|$", line)
+        if m:
+            rows[m.group(1)] = [c.strip() for c in m.group(2).strip().strip("|").split("|")]
+    return rows
+
+
+class ComposeByCornerTests(unittest.TestCase):
+    """The per-corner ENOB report: one read and one ``analyze()`` per log."""
+
+    VN_TT = 104.491
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        self.corners = root / "corners"
+        self.corners.mkdir()
+        write_log(self.corners / "tt_27c_3.30v.log", quantized_sine(480.0, 0.1))
+        write_log(self.corners / "ff_27c_3.30v.log", quantized_sine(470.0, 0.3))
+        write_log(self.corners / "nominal.log", quantized_sine(460.0, 0.5))
+        self.noise = root / "noise.md"
+        self.noise.write_text(
+            f"| corner-id | vn_in_uv |\n|---|---|\n| `tt_27c_3.30v` | {self.VN_TT} |\n",
+            encoding="utf-8",
+        )
+
+    def test_each_log_is_read_and_analysed_exactly_once(self):
+        """Issue #1455. A corner with a noise row used to be read and
+        transformed twice; ``analyze()`` already returns both figure sets."""
+        _, sigmas, log_reads = run_compose([str(self.corners)], self.noise)
+        self.assertEqual(log_reads, 3)
+        self.assertEqual(len(sigmas), 3)
+        self.assertEqual(sum(s is not None for s in sigmas), 1)
+
+    def test_both_figure_sets_come_from_the_one_composed_analysis(self):
+        stdout, _, _ = run_compose([str(self.corners)], self.noise)
+        row = table_rows(stdout)["tt_27c_3.30v"]
+        codes = afft.extract_codes(
+            (self.corners / "tt_27c_3.30v.log").read_text(encoding="utf-8"), N
+        )
+        ktc_uv = math.sqrt(2 * ce.K_B * (27 + 273.15) / (8.827e-12)) * 1e6
+        sigma_lsb = math.hypot(self.VN_TT, ktc_uv) / (3.3 / 1024 * 1e6)
+        single = afft.analyze(codes, BIN, sigma_extra_lsb=sigma_lsb)
+        self.assertEqual(row[3], f"{single['enob_bits']:.3f}")
+        self.assertEqual(row[7], f"{single['enob_composed_bits']:.3f}")
+        self.assertEqual(row[6], f"{sigma_lsb:.4f}")
+        self.assertLess(single["enob_composed_bits"], single["enob_bits"])
+
+    def test_a_corner_without_a_noise_row_keeps_the_distortion_only_figures(self):
+        """No noise row (``ff``) and an unrecognised id (``nominal``) both get
+        the distortion-only figures and the ``noise-unavailable`` cell."""
+        stdout, _, _ = run_compose([str(self.corners)], self.noise)
+        rows = table_rows(stdout)
+        for cid in ("ff_27c_3.30v", "nominal"):
+            codes = afft.extract_codes(
+                (self.corners / f"{cid}.log").read_text(encoding="utf-8"), N
+            )
+            self.assertEqual(rows[cid][3], f"{afft.analyze(codes, BIN)['enob_bits']:.3f}")
+            self.assertEqual(rows[cid][7], "noise-unavailable")
+        self.assertIn("composed-ENOB-worst: `tt_27c_3.30v`", stdout)
+
+    def test_a_truncated_log_still_raises_the_missing_samples_diagnostic(self):
+        write_log(self.corners / "ff_27c_3.30v.log", quantized_sine(470.0, 0.3)[: N - 1])
+        with self.assertRaisesRegex(ValueError, "missing 1 of 64 samples"):
+            run_compose([str(self.corners)], self.noise)
+
+    def test_the_names_the_investigation_collators_import_are_unchanged(self):
+        self.assertEqual(ce.read_noise_rows(self.noise), {"tt_27c_3.30v": self.VN_TT})
+        self.assertEqual(ce.K_B, 1.380649e-23)
+        self.assertEqual(ce.DEFAULT_NOISE.name, "20260801-123440-033b56b.md")
+        self.assertTrue(ce.DEFAULT_NOISE.is_file())
 
 
 if __name__ == "__main__":
