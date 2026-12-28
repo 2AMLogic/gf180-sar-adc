@@ -142,7 +142,7 @@ Because the
 script is pinned by signoff item 9.analog, the edit was re-attested in the
 same PR (`klt signoff --attest 9`, the pinned grader in a throwaway venv, then
 `run_signoff.py --regen` with a new signoff record): signoff record
-`signoff/records/@@SIGNOFF@@.md` (165/165 checks), no T1 row moved.
+`signoff/records/20261228-051142-00213da4.md` (165/165 checks), no T1 row moved.
 
 ## Re-qualified
 
