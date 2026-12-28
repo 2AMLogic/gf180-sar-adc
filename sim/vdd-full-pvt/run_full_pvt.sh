@@ -94,18 +94,20 @@ ENOB/SFDR citation it is meant to be read against."
 #                                  one; sim/characterize.sh does the same;
 #                                  pin is the PUBLISHED Gain error citation,
 #                                  20261020-233008-0bf0747. #1436's newer
-#                                  20261227-221925-77e01c9 matches the current
-#                                  deck but is not cited yet (#886), so this
-#                                  row fails the preflight until it is)
+#                                  20261227-221925-77e01c9 matches the deck of
+#                                  extraction 20261227-181227-015a77f8 but is
+#                                  not cited (#886); #1458 changed the deck
+#                                  again, so neither record matches it now)
 #   adc-inl-dnl                63  manifest default (cdac 7 x 3 T x 3 V)
 #   adc-inl-dnl-extracted      27  --corners tt ss ff -- GOVERNING, INL / DNL
 #                                  (pin moved to 20261227-230925-d87a7b2 by
-#                                  #1433: same current extraction)
+#                                  #1433 on extraction 20261227-181227-015a77f8;
+#                                  predates #1458's deck)
 #   adc-power                  27  --corners tt ss ff (LOAD-BEARING, #266)
 #   adc-power-extracted        27  --corners tt ss ff -- GOVERNING, Power
 #                                  (pin moved to 20261227-221712-77e01c9 by
-#                                  #1435: the deck it hashes is the current
-#                                  extraction 20261227-181227-015a77f8)
+#                                  #1435: it ran extraction
+#                                  20261227-181227-015a77f8, predates #1458)
 #   adc-enob-fft                9  --corners tt ss ff --temps 125 (two-stage)
 #   adc-enob-fft-extracted      9  same -- GOVERNING, ENOB / SFDR
 DECKS=(

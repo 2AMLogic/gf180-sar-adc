@@ -127,17 +127,26 @@ September record whose deck sha256 no longer matched the committed deck, so
 its preflight refused every run on `main` (the same state #1435 fixed for
 `adc-power-extracted`). That row now pins `20261227-230925-d87a7b2`, the
 governing record #1433 minted on exactly these bytes and the one
-`sim/characterization-summary.md` cites. At `58677e0c` (extraction
-`20261227-181227-015a77f8`) preflight passed for it and for
-`adc-power-extracted`, and two extracted rows failed, by design:
+`sim/characterization-summary.md` cites. Preflight history of the four extracted rows, run per tag with each revision's
+own files (exit 0 passes, exit 2 is a deck sha256 mismatch):
 
-- `dr0014-sampling-extracted` pins the published Gain error citation,
-  `20261020-233008-0bf0747`. #1436's newer `20261227-221925-77e01c9` ran the
-  deck committed then, but the summary does not cite it yet (#886), and the preflight
-  asserts reproduction of a published figure. Move the pin together with that
-  citation.
-- `adc-enob-fft-extracted` still pins `20260923-111149-904af96`. #1434 has since
-  merged a record on that extraction; the pin has not been moved (below).
+| revision | sampling | INL / DNL | Power | ENOB |
+|---|---:|---:|---:|---:|
+| `58677e0c` (the simulated commit) | 0 | 0 | 0 | 2 |
+| `ae8853bd` (published sampling citation restored) | 2 | 0 | 0 | 2 |
+| `6b9494e2` (after #1458) | 2 | 2 | 2 | 2 |
+
+- At `58677e0c` the `dr0014-sampling-extracted` row pinned #1436's
+  `20261227-221925-77e01c9`, which matches that revision's deck (`3fb22086…`).
+  Its pass validated that record, not the published Gain error citation.
+- From `ae8853bd` the row pins the published citation,
+  `20261020-233008-0bf0747` (deck `4fea809d…`), and fails by design against the
+  same deck: the summary does not cite the newer record yet (#886), and the
+  preflight asserts reproduction of a published figure. Move the pin together
+  with that citation.
+- `adc-enob-fft-extracted` pins `20260923-111149-904af96` at all three
+  revisions. #1434 has since merged a record on the `58677e0c` extraction; the
+  pin has not been moved (below).
 
 **Those results do not carry to this branch after merging #1458**, which
 re-extracted the decks. At `e601fefa`, `PREFLIGHT_ONLY=1` run separately for each
@@ -160,7 +169,7 @@ same PR (`klt signoff --attest 9`, the pinned grader in a throwaway venv, then
 
 | experiment | new record(s) | supersedes | old-vs-new |
 |---|---|---|---|
-| vdd-full-pvt, adc-inl-dnl-extracted pair (the one arm #867 left this issue to run) | `sim/adc-inl-dnl/records/20261228-034026-58677e0.md` (ideal control) / `20261228-031735-58677e0.md` (V_DD network) | `20261007-044826-800bf53` / `20261007-044830-800bf53` | 27 + 27 points, both PASS at 27/27, both clean at `58677e0c`. Paired same-commit: worst \|INL\| 0.256979 → 0.256954 LSB, worst \|DNL\| 0.206147 → 0.206152 LSB (both `ss_125c_2.97v`); largest bounded paired move 0.002695 LSB (`inl_t384_lsb`, `ff_125c_3.63v`), 282× inside its margin; `compare_vdd.py` reports no measurement leaving its bound under the network. Against October 7 (ngspice-46 / `c6d73a3`, so layout + engine + PDK mixed): network worst \|INL\| 0.517513 → 0.256954 (−50.4 %), \|DNL\| 0.681199 → 0.206152 (−69.7 %), same transitions and corner. The terms that set those worst figures moved toward zero by half or more; 9 of the 27 bounded measures moved slightly away from zero in both arms, largest `inl_t640_lsb` 0.1511 → 0.1786 LSB (+18 %, 5.6× inside its bound). The ideal control differs from #1433's governing record in 0 of 2,241 stored measurement cells (83 columns × 27 corners). Old-vs-new movement against October 7 and its disposition: "Movement beyond the reporting tolerance" below. Full tables: `sim/vdd-full-pvt/README.md`, "Re-take on the current extraction: the INL / DNL pair" |
+| vdd-full-pvt, adc-inl-dnl-extracted pair (the one arm #867 left this issue to run) | `sim/adc-inl-dnl/records/20261228-034026-58677e0.md` (ideal control) / `20261228-031735-58677e0.md` (V_DD network) | `20261007-044826-800bf53` / `20261007-044830-800bf53` | 27 + 27 points, both PASS at 27/27, both clean at `58677e0c`. Paired same-commit: worst \|INL\| 0.256979 → 0.256954 LSB, worst \|DNL\| 0.206147 → 0.206152 LSB (both `ss_125c_2.97v`); largest paired INL / DNL move 0.002695 LSB (`inl_t384_lsb`, `ff_125c_3.63v`), 282× inside its margin; `compare_vdd.py` reports no measurement leaving its bound under the network. Against October 7 (ngspice-46 / `c6d73a3`, so layout + engine + PDK mixed): network worst \|INL\| 0.517513 → 0.256954 (−50.4 %), \|DNL\| 0.681199 → 0.206152 (−69.7 %), same transitions and corner. The terms that set those worst figures moved toward zero by half or more; 9 of the 27 bounded measures moved slightly away from zero in both arms, largest `inl_t640_lsb` 0.1511 → 0.1786 LSB (+18 %, 5.6× inside its bound). The ideal control differs from #1433's governing record in 0 of 2,241 stored measurement cells (83 columns × 27 corners). Old-vs-new movement against October 7 and its disposition: "Movement beyond the reporting tolerance" below. Full tables: `sim/vdd-full-pvt/README.md`, "Re-take on the current extraction: the INL / DNL pair" |
 | vdd-full-pvt, adc-power-extracted pair | `20261227-221712-77e01c9` / `20261227-223639-77e01c9` | `20260923-102440-904af96` / `20261007-072514-800bf53` | not run here: already re-qualified by #1435 (PR #1443), both arms at `77e01c9`, 27/27 PASS. Power verdict PASS unchanged; governing figure 218.6 → 229.5 µW (ideal) / 286.7 µW (network); the mid-scale comparator-current excursions are stated there, not absorbed |
 | vdd-full-pvt, dr0014-sampling-extracted pair | `20261227-221925-77e01c9` / `20261227-223624-ee255f6` | `20261020-231428-0bf0747` / `20261020-235636-0bf0747` | not run here: already re-qualified by #1436, both arms on extraction `20261227-181227-015a77f8`, 27/27 PASS. Gain-error verdict unchanged; `sim/dr0014-sampling/investigations/20261227-issue-1436-extraction-refresh.md` |
 
@@ -187,7 +196,10 @@ stretch target, each arm goes from one corner missing it (`ss_125c_2.97v`) to
 none.
 
 **Disposition (#617): open in #1459**, one grouped follow-up for all 58 columns.
-Every measurement is inside its manifest bound in both arms, the ratified
+`tb.json` defines 83 measurements and limits 65 of them; all 65 are inside their
+bounds at every corner in both arms. The 18 `terr_t*` columns have no manifest
+limit, and 14 of them moved beyond the reporting tolerance; #1459 covers them
+too. The ratified
 verdict is unchanged, and no bound moves. The movement is **not attributed**: the
 October 7 baselines differ from these runs in layout (re-extracted since, #837 /
 #867), engine (ngspice-46 → 47) and PDK (`c6d73a3` → `f6eeac7`) at once. The two
@@ -296,8 +308,9 @@ listed. `decerr_t*` and `terr_t*` are in LSB, `vref_droop_mv` in mV.
   `klt-sim-4dbc18bef7fe` / `klt-sim-c39fa3be52c3`). The discarded control
   (jobs `klt-sim-6debc24499a1` / `klt-sim-c2a373cfd03c` / `klt-sim-5e79f29c5598`,
   27/27 PASS, 679 s) matched #1433's governing record in every stored
-  measurement cell, as the committed one does. Its 37 stored objects are orphaned in the artifact
-  store, referenced by no committed manifest.
+  measurement cell, as the committed one does. Its manifest was not committed. The
+  store addresses objects by content and object reachability was not checked, so
+  no orphan count is given.
 
 ## Not re-qualified, with reason
 

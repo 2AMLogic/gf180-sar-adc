@@ -344,9 +344,10 @@ record on the current extraction ([`20261227-230925-d87a7b2`](../adc-inl-dnl/rec
 deck sha256 `0ecb3eec…`, extraction `20261227-181227-015a77f8`), which is
 what let this pair's preflight pass at `58677e0c`: `run_full_pvt.sh`'s
 `adc-inl-dnl-extracted` row pins that record, whose deck sha256 matched the deck
-committed then. (`dr0014-sampling-extracted` stayed pinned to the published Gain
-error citation, `20261020-233008-0bf0747`, and failed its preflight there too.
-Neither passes after #1458; see below.) Both arms ran from a clean clone of `58677e0c`,
+committed then. (At `58677e0c` `dr0014-sampling-extracted` also passed, pinned to #1436's
+`20261227-221925-77e01c9`. From `ae8853bd` it pins the published Gain error
+citation, `20261020-233008-0bf0747`, and fails against the same deck. No
+extracted row passes after #1458; see below.) Both arms ran from a clean clone of `58677e0c`,
 `--corners tt ss ff`, 27/27 PASS, Spot batch fleet (runner klt 0.10.0
 `[match]`, ngspice 47, open_pdks `f6eeac7`), no local grid. `58677e0c` is kept
 reachable as a merged parent in this repository's history.
