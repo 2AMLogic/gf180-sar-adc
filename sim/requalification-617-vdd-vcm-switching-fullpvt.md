@@ -135,8 +135,8 @@ governing record #1433 minted on exactly these bytes and the one
   current deck, but the summary does not cite it yet (#886), and the preflight
   asserts reproduction of a published figure. Move the pin together with that
   citation.
-- `adc-enob-fft-extracted` pins `20260923-111149-904af96` because no record on
-  the current extraction exists for its deck (below).
+- `adc-enob-fft-extracted` still pins `20260923-111149-904af96`. #1434 has since
+  merged a record on the current extraction; the pin has not been moved (below).
 
 Because the
 script is pinned by signoff item 9.analog, the edit was re-attested in the
@@ -243,14 +243,15 @@ Each cell is at the corner of that term's largest |new − old|. Ideal arm:
 
 | experiment | attempt | reason |
 |---|---|---|
-| vdd-full-pvt, adc-enob-fft-extracted pair (`20261007-072654/072721`) | `PREFLIGHT_ONLY=1 ./sim/vdd-full-pvt/run_full_pvt.sh adc-enob-fft-extracted`, 2026-12-28 | refused by the campaign's own preflight gate: the committed `tb_adc_enob_fft_extracted.spice` (sha256 `d9a196fa…`) has no governing record on the current extraction. The ENOB/SFDR campaign's own re-take is #1434 (open, part of #886); until it mints one, the ideal arm cannot "reproduce the citation" and the row stays pinned to `20260923-111149-904af96` on purpose. Re-run this pair after #1434 lands, superseding the two #393 records named here |
+| vdd-full-pvt, adc-enob-fft-extracted pair (`20261007-072654/072721`) | `PREFLIGHT_ONLY=1 ./sim/vdd-full-pvt/run_full_pvt.sh adc-enob-fft-extracted`, 2026-12-28 | refused by the campaign's own preflight gate: the committed `tb_adc_enob_fft_extracted.spice` (sha256 `d9a196fa…`) has no governing record on the current extraction. The ENOB/SFDR campaign's own re-take, #1434, merged after this attempt: `sim/adc-enob-fft/records/20261228-041442-a70a81e.md` ran this deck and is now the governing citation. The `run_full_pvt.sh` row is not yet re-pinned to it and the pair was not re-run here; both remain under #617, superseding the two #393 records named here |
 | vcm-full-pvt | README check only, as in both sections above -- no run needed now | every pair this campaign ran already carries an `f6eeac7` record minted by another issue: `adc-inl-dnl` schematic `vcmnet` `20261122-153841-58fdbe8` and `adc-power` schematic `vcmnet` `20261122-065245-908b343` (#594), `dr0014-sampling` schematic `vcmnet` `20261020-235634-0bf0747` (#615), and the extracted INL / DNL pair `20261227-230925` / `20261227-230945-d87a7b2` on the current extraction (#1433). Its two never-run arms (`adc-power-extracted` and `adc-enob-fft` `vcmnet`) stay "wired, deferred" for the reasons its README already records; `PREFLIGHT_ONLY=1 ./sim/vcm-full-pvt/run_full_pvt.sh` passes. Nothing here depends on the old PDK |
 | vdd-drive-impedance | none | unchanged: `gen_vdd_variant.py` is a deck generator with no records. Exercised for real again here: it generated this tranche's V_DD-network deck (variant sha256 `b8f8ac33…`) |
 
 ## Follow-up
 
 When #886 moves the Gain error citation, re-pin the `dr0014-sampling-extracted`
-row with it. After #1434 mints the ENOB/SFDR governing record on the current extraction,
+row with it. #1434 has merged the ENOB/SFDR governing record on the current extraction
+(`20261228-041442-a70a81e`):
 re-pin `run_full_pvt.sh`'s `adc-enob-fft-extracted` row to it and run that
 pair (`TIMEOUT=14400`, per the README) superseding `20261007-072654` /
 `20261007-072721`; that is the last extracted pair of this campaign on an

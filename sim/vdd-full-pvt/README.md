@@ -442,9 +442,10 @@ arms) and its governing citation stays #1433's `20261227-230925-d87a7b2`; the
 two records here are excepted against it in
 `sim/tools/characterization_citation_exceptions.json` as the paired V_DD-network
 arms, the same shape as the #1435 Power pair. No bound, budget or DR-0036
-value moves. The ENOB / SFDR extracted pair is **not** re-taken: its deck has
-no governing record on the current extraction until #1434 lands, so its
-`run_full_pvt.sh` row keeps failing the preflight by design.
+value moves. The ENOB / SFDR extracted pair is **not** re-taken here. #1434 has
+since merged a governing record for its deck
+(`20261228-041442-a70a81e`), but the `run_full_pvt.sh` row is not yet re-pinned
+to it, so it still fails the preflight.
 
 ## Provenance
 

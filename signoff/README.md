@@ -7,7 +7,7 @@ signoff --manifest`, with the grader's own output committed under
 [`reports/`](reports/) and re-derived by CI on every pull request.
 
 Current verdict — record <!-- signoff:current-record -->
-[`20261228-051142-00213da4`](records/20261228-051142-00213da4.md):
+[`20261228-055938-6df20491`](records/20261228-055938-6df20491.md):
 
 ```
 block: gf180-sar-adc  kind: mixed-signal
@@ -350,7 +350,7 @@ footnotes above). Each row's
 reasoning — and every coverage disclosure the checklist requires the
 *claimant* to make, which a `met` verdict does not discharge — is not
 in <!-- signoff:current-record -->
-[`records/20261228-051142-00213da4.md`](records/20261228-051142-00213da4.md)
+[`records/20261228-055938-6df20491.md`](records/20261228-055938-6df20491.md)
 alone. Each record's own title says what it re-pinned or re-pointed and
 whether it moved a row, and its `**Supersedes:**` line links its predecessor,
 so the chain behind the citation above is read by walking it backwards from
@@ -481,9 +481,14 @@ stays true whichever record the citation above names:
 - [`20261228-040708-58677e0c`](records/20261228-040708-58677e0c.md) — item 9 re-attested on the re-pinned
   `run_full_pvt.sh` for the #617 INL / DNL V_DD-network re-take; verdict
   unchanged at 20/22, no row moved.
+- [`20261228-050208-a70a81e0`](records/20261228-050208-a70a81e0.md) — item 8 re-pinned on the summary carrying the #1434 ENOB / SFDR re-take
+  (ENOB @ Nyquist FAIL -> PASS on the governing extracted record, by 0.024 bits; SFDR still FAIL);
+  verdict unchanged at 20/22, no T1 row moved.
 - [`20261228-051142-00213da4`](records/20261228-051142-00213da4.md) — item 9 re-attested after #617 review
   restored the sampling preflight pin to its published citation; verdict
   unchanged at 20/22, no row moved.
+- [`20261228-055938-6df20491`](records/20261228-055938-6df20491.md) — re-graded after merging `main` (#1434) into the
+  #617 branch; report bytes identical to `20261228-050208-a70a81e0`, no row moved.
 
 ## What is here
 
