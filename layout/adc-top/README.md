@@ -143,7 +143,7 @@ that PR superseded append-only; no headline result differs between the two.
   nets about +0.33 fF per unit. **What has run on it: the block PEX below,
   and nothing else.** The five extracted campaigns were re-run by
   #1433–#1437 under [#886](https://github.com/2AMLogic/gf180-sar-adc/issues/886)
-  on `015a77f8`, one stream before this one, and PR #1458 only regenerated
+  on `015a77f8`, the pre-contact stream, and PR #1458 only regenerated
   their decks — the switch on-resistance deck changed in its `* Source:`
   comment alone, so that campaign's record measures the leaf netlist this
   extraction also produces. The exclusions, the verdict changes the re-runs
@@ -156,8 +156,10 @@ that PR superseded append-only; no headline result differs between the two.
   DR-0014 residue after every bottom plate moves from V_in to V_cm, the row
   the new contact's own parasitic lands on — spans −0.4903 … −0.4882 V
   extracted against −0.4969 … −0.4962 V schematic, its delta 1.30–1.62 %
-  (1.29–1.60 % before the contact); `vtop_cm` and the comparator rows are
-  unchanged. Against the published limits: the top-plate (input) node gains
+  (1.29–1.60 % before the contact). The `vtop_cm` range moved from
+  1.48482 … 1.81519 V to 1.48483 … 1.81521 V and the minimum `dout_end` from
+  −40.851 to −52.506 µV; the shifts are small, and the decision checks still
+  pass at all 117 corners. Against the published limits: the top-plate (input) node gains
   2.8 fF per side, 1.1 % of its ground capacitance; the settling and
   input-drive rows are not re-measured here.
 - Signoff [`signoff/records/20261228-060204-8695734b.md`](../../signoff/records/20261228-060204-8695734b.md)
@@ -165,7 +167,10 @@ that PR superseded append-only; no headline result differs between the two.
   **T1 20/22**, 1 not applicable — no row moved; items 2, 3, 4, 7, 9 and 11
   re-run and re-pointed onto the records above. Item 9 re-attested (165/165)
   after the extracted testbench decks were regenerated on the new PEX
-  netlist (`gen_extracted_*_tb.py`) — attested as files, not simulated.
+  netlist (`gen_extracted_*_tb.py`) — attested as files, not simulated. The
+  current signoff report is now #617's later
+  [`20261228-074152-865e619b`](../../signoff/reports/20261228-074152-865e619b/signoff.txt):
+  still T1 20/22, no row moved.
 - The LEF abstract of #1381, regenerated on this stream: `SIZE 672.0000 BY
   210.4600`, byte-reproducible under `--check`.
 
@@ -198,8 +203,8 @@ and resistor-column gap (550 nm) are unchanged.
   [`layout/adc-top/parasitics/records/20261227-181227-015a77f8.md`](parasitics/records/20261227-181227-015a77f8.md):
   `adc_block` total R +0.99 Ω and C +0.47 fF; `adc_top` and `adc_tgate`
   unchanged. The extracted-campaign records under `sim/` predated it;
-  re-running them was #867's to do at the time, and #1433–#1437 under #886
-  then did it on this extraction (`20261227-181227-015a77f8`) — see "What
+  #1433–#1437 under #886
+  re-ran them on this extraction (`20261227-181227-015a77f8`) — see "What
   this made stale".
 - Signoff
   [`signoff/records/20261227-184923-0e323d01.md`](../../signoff/records/20261227-184923-0e323d01.md):
@@ -620,17 +625,20 @@ without adding a record for any of the five. Where each stands:
   [`sim/adc-block-pex/records/20261228-055710-8695734b.md`](../../sim/adc-block-pex/records/20261228-055710-8695734b.md),
   on `adc_block.gds` `42ee7a73…` (the committed bytes), 468/468 rows
   passing; `7.analog` cites it in the current signoff report,
-  [`signoff/reports/20261228-060204-8695734b/signoff.txt`](../../signoff/reports/20261228-060204-8695734b/signoff.txt).
-  *Historical:* #867's re-take of this grid on the edge-pin stream
-  (`4dbbb574…`),
+  [`signoff/reports/20261228-074152-865e619b/signoff.txt`](../../signoff/reports/20261228-074152-865e619b/signoff.txt).
+  *Historical, oldest first, all retained append-only:* #867's re-take of this
+  grid on the edge-pin stream (`4dbbb574…`),
   [`sim/adc-block-pex/records/20261227-225237-77e01c96.md`](../../sim/adc-block-pex/records/20261227-225237-77e01c96.md),
-  which had replaced the `20261119-090400-5d1b101d` envelope that reported
-  `input: CHANGED` from the `e34ae69a…` stream, and the intermediate
-  `20261228-051403-e36621c9` — both superseded, retained append-only. The
+  replaced the `20261119-090400-5d1b101d` envelope that reported
+  `input: CHANGED` from the `e34ae69a…` stream; the intermediate
+  [`20261228-051403-e36621c9`](../../sim/adc-block-pex/records/20261228-051403-e36621c9.md)
+  then superseded #867's record; and the strap-corrected
+  `20261228-055710-8695734b` above superseded the intermediate one. The
   runner's klt pin moved to 0.10.0 with #867 (the fleet's runner image
   refused the 0.9.0 client).
 - **The five extracted campaigns — re-run on `015a77f8` (#1433–#1437, under
-  #886), hence one extraction behind the committed layout.** Each governing
+  #886), hence two extractions behind the committed layout (`015a77f8` →
+  `e36621c9` → `8695734b`).** Each governing
   record cites `20261227-181227-015a77f8`: INL/DNL (#1433,
   [`20261227-230925-d87a7b2`](../../sim/adc-inl-dnl/records/20261227-230925-d87a7b2.md),
   [`20261227-230945-d87a7b2`](../../sim/adc-inl-dnl/records/20261227-230945-d87a7b2.md)),

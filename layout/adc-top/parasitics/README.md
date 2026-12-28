@@ -43,6 +43,12 @@ omits.
 > | DR-0014 sampling | [#1436](https://github.com/2AMLogic/gf180-sar-adc/issues/1436) | [`sim/dr0014-sampling/records/20261227-221925-77e01c9.md`](../../../sim/dr0014-sampling/records/20261227-221925-77e01c9.md), [`20261227-223624-ee255f6.md`](../../../sim/dr0014-sampling/records/20261227-223624-ee255f6.md) (the same two arms) |
 > | Switch on-resistance | [#1437](https://github.com/2AMLogic/gf180-sar-adc/issues/1437) | [`sim/device-switch-ron/records/20261227-223059-2b3305a.md`](../../../sim/device-switch-ron/records/20261227-223059-2b3305a.md) |
 >
+> Outside those five, #617 (PR #1454) later added an extracted INL/DNL V_DD
+> pair, [`20261228-031735-58677e0`](../../../sim/adc-inl-dnl/records/20261228-031735-58677e0.md)
+> (V_DD network) and
+> [`20261228-034026-58677e0`](../../../sim/adc-inl-dnl/records/20261228-034026-58677e0.md)
+> (ideal control), also on the `015a77f8` extraction.
+>
 > **The switch on-resistance deck changed only in its source-path comment.**
 > PR #1458's diff to `tb_switch_ron_extracted.spice` is the one `* Source:`
 > line, and the netlist it embeds, `adc_tgate.para.spice`, is byte-identical
@@ -83,8 +89,8 @@ omits.
 >   **no ratified verdict moved** — every spec-bearing row passes before and
 >   after, in both arms.
 > - **Power** (#1435, [`sim/vdd-full-pvt/README.md`](../../../sim/vdd-full-pvt/README.md)
->   "Re-take on the current extraction"): 27/27 PASS in both arms, 229.5 µW
->   worst; no verdict moved.
+>   "Re-take on the current extraction"): 27/27 PASS in both arms, worst 229.5 µW
+>   with the ideal supply and 286.7 µW with the V_DD network; no verdict moved.
 > - **Switch `R_on`** (#1437): the harness verdict moved FAIL → PASS on its
 >   supply-axis sanity witness only (9.74 % → 10.34 % against a 10 % floor,
 >   as `ron_t_max` 647.8 → 633.5 Ω); the row's own verdict is unchanged, and
@@ -95,7 +101,7 @@ omits.
 > [`sim/adc-block-pex/records/20261228-055710-8695734b.md`](../../../sim/adc-block-pex/records/20261228-055710-8695734b.md),
 > run on `adc_block.gds` `42ee7a73…` — the committed bytes — 468/468 delta
 > rows pass, cited by the current signoff report
-> [`signoff/reports/20261228-060204-8695734b/signoff.txt`](../../../signoff/reports/20261228-060204-8695734b/signoff.txt).
+> [`signoff/reports/20261228-074152-865e619b/signoff.txt`](../../../signoff/reports/20261228-074152-865e619b/signoff.txt).
 > The earlier #867 re-take (`20261227-225237-77e01c96`, on `4dbbb574…`) is
 > history, two streams back. **#867 re-ran the block PEX only; the five
 > campaigns are #1433–#1437's, under #886.**
@@ -947,8 +953,12 @@ strap-corrected `adc_block.gds` `42ee7a73…` — the committed bytes, matching
 ([`sim/adc-block-pex/records/20261228-055710-8695734b.md`](../../../sim/adc-block-pex/records/20261228-055710-8695734b.md)).
 The extracted `vres_diff` spans −0.4903 … −0.4882 V against the schematic's
 −0.4969 … −0.4962 V, its delta 1.30–1.62 % (1.29–1.60 % before the contact);
-`vtop_cm` unchanged. `7.analog` cites it in the current signoff report,
-[`signoff/reports/20261228-060204-8695734b/signoff.txt`](../../../signoff/reports/20261228-060204-8695734b/signoff.txt).
+against the pre-contact run `20261227-225237-77e01c96`, the extracted
+`vtop_cm` range moved from 1.48482 … 1.81519 V to 1.48483 … 1.81521 V and the
+minimum `dout_end` from −40.851 to −52.506 µV. The shifts are small, and the
+decision checks still pass at all 117 corners. `7.analog` cites it in the
+current signoff report,
+[`signoff/reports/20261228-074152-865e619b/signoff.txt`](../../../signoff/reports/20261228-074152-865e619b/signoff.txt).
 That PR regenerated the extracted decks and re-attested item 9 as files; it
 re-ran none of the five campaigns, which stand on `015a77f8` — the
 "Reproduce" banner above says which, and what moved.
