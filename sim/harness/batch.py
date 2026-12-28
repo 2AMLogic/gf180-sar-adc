@@ -2583,10 +2583,11 @@ class DeckAttestation:
     the bytes the worker records were verified against, and ``units`` holds
     one :class:`UnitCheck` per deck klt reported, keyed by corner-id -- a
     timed-out, stream-less or unscorable unit included, which is what keeps
-    the execution summary's counts meaningful. The scorer and the summary
-    read the same attestation, so the counts the record carries are the
-    facts the points were judged on, not a second read of artifacts that may
-    have changed in between.
+    the execution summary's counts meaningful. :func:`deck_results` derives
+    it in its scoring pass, from the same transcript text each point is
+    scored or retained on, and returns it beside the results so the summary
+    counts the facts the points were judged on and never a second read of
+    artifacts that may have changed in between.
     """
 
     staged: dict[str, str]
@@ -2641,28 +2642,26 @@ def _worker_record_error(key: dict | None, deck_sha256: str, staged: dict[str, s
     return None
 
 
-def check_units(build: DeckRequest, report: dict, outdir: Path) -> DeckAttestation:
-    """Attest a deck report: one :class:`UnitCheck` per deck klt reported.
+def _unit_check(
+    build: DeckRequest, outdir: Path, unit: dict, transcript: str | None, staged: dict[str, str],
+) -> UnitCheck:
+    """Check one reported unit against what was sent, given its transcript.
 
-    Every unit of the report whose id is a composed deck is checked, over
-    the staged files' digests read here. Compute it once per run and hand it
-    to :func:`deck_results` and :func:`deck_execution_summary` alike.
+    ``transcript`` is the text :func:`deck_results` is about to score or
+    retain -- loaded once per point, so the check says that text exists
+    exactly when the point has it. The worker's record is read only for a
+    unit whose streams came back; without them there is nothing to verify
+    the run against. ``staged`` is the digests of the staged inputs, hashed
+    once before the pass (:func:`deck_results`).
     """
-    staged = {name: _sha256_raw(path.read_bytes()) for name, path in build.staged.items()}
-    checks: dict[str, UnitCheck] = {}
-    for unit in report.get("units") or []:
-        if not isinstance(unit, dict) or unit.get("id") not in build.decks:
-            continue
-        transcript = _unit_transcript(outdir, unit) is not None
-        record = _worker_record(outdir, unit) if transcript else None
-        deck_sha256 = build.deck_sha256(unit["id"])
-        checks[unit["id"]] = UnitCheck(
-            transcript=transcript,
-            deck_sha256_match=unit.get("deck_sha256") == deck_sha256 if transcript else None,
-            worker_key_present=record is not None,
-            worker_error=_worker_record_error(record, deck_sha256, staged),
-        )
-    return DeckAttestation(staged, checks)
+    deck_sha256 = build.deck_sha256(unit["id"])
+    record = _worker_record(outdir, unit) if transcript is not None else None
+    return UnitCheck(
+        transcript=transcript is not None,
+        deck_sha256_match=unit.get("deck_sha256") == deck_sha256 if transcript is not None else None,
+        worker_key_present=record is not None,
+        worker_error=_worker_record_error(record, deck_sha256, staged),
+    )
 
 
 def _diagnostic_text(diags) -> str:
@@ -2683,9 +2682,9 @@ def deck_results(
     outdir: Path,
     log_dir: Path,
     timeout_s: int,
-    attestation: DeckAttestation,
-) -> list[PointResult]:
-    """One :class:`PointResult` per grid point, in grid order.
+) -> tuple[list[PointResult], DeckAttestation]:
+    """Score the deck report: one :class:`PointResult` per grid point, in
+    grid order, with the :class:`DeckAttestation` they were judged on.
 
     The grid was not graded by klt -- deck transport runs each deck and
     returns its streams -- so every point is scored here by the same
@@ -2693,9 +2692,15 @@ def deck_results(
     that the right deck ran has been checked: a unit that is absent from the
     report, timed out, came back without its streams, ran a deck whose
     sha256 is not the composed one, or whose worker record does not confirm
-    the staged bytes is an ``error`` point, never ``ok``. ``attestation`` is
-    :func:`check_units`' verdict on ``report``, the one the execution
-    summary counts as well.
+    the staged bytes is an ``error`` point, never ``ok``.
+
+    This is the one pass over the returned artifacts. The staged inputs are
+    hashed once up front (:func:`_unit_check`); each point's transcript is
+    loaded once, held only while that point is checked, scored and its log
+    written, and that same text is what the point's :class:`UnitCheck` is
+    derived from. The attestation therefore counts a transcript exactly
+    when the score and the retained log have it, and
+    :func:`deck_execution_summary` reads it instead of the artifacts again.
     """
     log_dir.mkdir(parents=True, exist_ok=True)
     units = {
@@ -2703,9 +2708,13 @@ def deck_results(
         for unit in report.get("units") or []
         if isinstance(unit, dict)
     }
-    checks = attestation.units
+    staged = {name: _sha256_raw(path.read_bytes()) for name, path in build.staged.items()}
+    checks: dict[str, UnitCheck] = {}
     results: list[PointResult] = []
     for point in points:
+        # Drop the previous point's text before the next one is read: a loop
+        # local outlives its iteration, which would hold two at once.
+        transcript = None
         corner_id = point.corner_id
         deck_name = f"{corner_id}.spice"
         log_name = f"{corner_id}.log"
@@ -2721,6 +2730,7 @@ def deck_results(
         seconds = float(unit.get("duration_s") or 0.0)
         message = _diagnostic_text(unit.get("diagnostics")) or _diagnostic_text(report.get("diagnostics"))
         transcript = _unit_transcript(outdir, unit)
+        check = checks[corner_id] = _unit_check(build, outdir, unit, transcript, staged)
 
         if unit.get("timed_out") or unit.get("status") == "timeout":
             results.append(runner.timeout_result(
@@ -2740,8 +2750,7 @@ def deck_results(
             continue
         # From here the streams exist: keep them whatever the checks below say.
         log_path.write_text(transcript)
-        check = checks.get(corner_id)
-        if check is None or not check.deck_sha256_match:
+        if not check.deck_sha256_match:
             results.append(PointResult(
                 point=point, status="error", seconds=seconds, deck=deck_name, log=log_name,
                 message=(
@@ -2765,7 +2774,7 @@ def deck_results(
         results.append(runner.score_output(
             tb, point, transcript, unit.get("exit_code"), seconds, deck_name, log_name, log_path,
         ))
-    return results
+    return results, DeckAttestation(staged, checks)
 
 
 def _deck_engine_versions(report: dict, results: list[PointResult] | None) -> dict:
