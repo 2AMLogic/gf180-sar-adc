@@ -205,15 +205,29 @@ def check_cell(cell: dict, report: dict) -> list[str]:
 MIM_CONTACTS = os.path.join(HERE, "mim_contacts.py")
 
 
-def run_mim_contacts(python: str, gds_path: str, cell_name: str | None) -> tuple[int, dict]:
+def run_mim_contacts(
+    python: str, gds_path: str, cell_name: str | None, *, planted: str | None = None
+) -> tuple[int, dict]:
+    """Run `mim_contacts.py` on `gds_path` and return its exit code and census.
+
+    With `planted`, the checker first writes that scratch copy with one Via3
+    planted in an active plate's Metal4 rim and checks the copy instead -- the
+    negative control. Both paths build the one checker command, so a new
+    checker option cannot reach the cell under test and miss its control.
+    """
     cmd = [python, MIM_CONTACTS, "--json"]
+    if planted is not None:
+        cmd += ["--plant-via3-on-rim", planted]
     if cell_name:
         cmd += ["--cell", cell_name]
     proc = subprocess.run([*cmd, gds_path], capture_output=True, text=True)
     if proc.returncode not in (0, 2):
-        raise ToolingError(
-            f"mim_contacts.py exit {proc.returncode} on {gds_path}:\n{proc.stderr[-2000:]}"
+        where = (
+            f"control exit {proc.returncode}"
+            if planted is not None
+            else f"exit {proc.returncode} on {gds_path}"
         )
+        raise ToolingError(f"mim_contacts.py {where}:\n{proc.stderr[-2000:]}")
     return proc.returncode, json.loads(proc.stdout)
 
 
@@ -230,16 +244,10 @@ def mim_contact_control(python: str, gds_path: str, cell_name: str | None, work:
     """Plant one Via3 in an active plate's Metal4 rim, outside FuseTop, on a
     scratch copy of `gds_path`, and require the check to report it."""
     planted = os.path.join(work, "mim_via3_control.gds")
-    cmd = [python, MIM_CONTACTS, "--json", "--plant-via3-on-rim", planted]
-    if cell_name:
-        cmd += ["--cell", cell_name]
-    proc = subprocess.run([*cmd, gds_path], capture_output=True, text=True)
-    if proc.returncode not in (0, 2):
-        raise ToolingError(f"mim_contacts.py control exit {proc.returncode}:\n{proc.stderr[-2000:]}")
-    result = json.loads(proc.stdout)
-    result["exit_code"] = proc.returncode
+    code, result = run_mim_contacts(python, gds_path, cell_name, planted=planted)
+    result["exit_code"] = code
     result["passes"] = (
-        proc.returncode == 2
+        code == 2
         and result["via3_on_virtual_plate"] == 1
         and any("MIMTM.10" in v for v in result["violations"])
     )
