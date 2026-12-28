@@ -2691,6 +2691,9 @@ def deck_results(
     checks: dict[str, UnitCheck] = {}
     results: list[PointResult] = []
     for point in points:
+        # Drop the previous point's text before the next one is read: a loop
+        # local outlives its iteration, which would hold two at once.
+        transcript = None
         corner_id = point.corner_id
         deck_name = f"{corner_id}.spice"
         log_name = f"{corner_id}.log"

@@ -20,6 +20,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import weakref
 from pathlib import Path
 from unittest import mock
 
@@ -1795,6 +1796,35 @@ class DeckTransportTests(unittest.TestCase):
                          (False, "the worker's unit.json is missing, unreadable, or has no usable key"))
         for result in results:  # the streams exist: kept whatever the checks say
             self.assertIn("m_n = 3", (self.logs / result.log).read_text())
+
+    def test_each_transcript_is_released_before_the_next_one_is_read(self):
+        """Issue #1438: only one point's transcript is resident. After a
+        scored, a timed-out and an evidence-error point alike, the previous
+        text is dead by the time the next load starts."""
+
+        class Text(str):  # a plain str cannot be weak-referenced
+            pass
+
+        build = self._build()
+        good = "m_n = 3\nm_vout_mv = 1.5\n"
+        load = batch._unit_transcript
+        for name, first in (("scored", {}),
+                            ("timed out", {"status": "timeout", "timed_out": True, "exit_code": None}),
+                            ("evidence error", {"deck_sha256": "f" * 64})):
+            with self.subTest(first=name):
+                units = [self._unit(self.points[0], good, build=build, **first),
+                         self._unit(self.points[1], good, build=build)]
+                loaded, alive = [], []
+
+                def tracked(outdir, unit):
+                    alive.append([ref() is not None for ref in loaded])
+                    text = Text(load(outdir, unit))
+                    loaded.append(weakref.ref(text))
+                    return text
+
+                with mock.patch.object(batch, "_unit_transcript", tracked):
+                    self._deck_results(build, units)
+                self.assertEqual(alive, [[], [False]])
 
     def test_each_units_check_is_the_fact_its_point_was_scored_on(self):
         """A timed-out unit with partial streams and one with none: the
