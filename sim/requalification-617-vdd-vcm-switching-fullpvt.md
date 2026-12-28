@@ -162,8 +162,11 @@ decision record arises from this tranche.
 |new − old| > max(0.001 LSB, 1 % of the larger magnitude) at any corner. It is
 a reporting threshold, not a spec bound.
 
-**Moved: 25 of the 27 `inl_t*`/`dnl_*` terms, in both arms.** Only
-`inl_t1_lsb` and `inl_t1023_lsb` stay inside it. The full per-term table is
+**Moved: 58 of the 83 measurement columns, in both arms**, each judged in its
+own unit: 25 of the 27 `inl_t*`/`dnl_*` terms (only `inl_t1_lsb` and
+`inl_t1023_lsb` stay inside), 18 `decerr_t*`, 14 `terr_t*` and
+`vref_droop_mv`. The other 25 (`code_t*`, five `terr_t*`, `gain_err_lsb` and the
+two `inl_t*` above) stay inside it. The per-term tables are
 [below](#per-term-movement-inl--dnl-september--current). The largest moves, all
 at `ss_125c_2.97v` in the ideal arm, are `dnl_t767_t768_lsb` 0.681240 →
 0.152897 LSB (0.528343), `inl_t768_lsb` 0.517545 → 0.066708 LSB (0.450837) and
@@ -171,15 +174,19 @@ at `ss_125c_2.97v` in the ideal arm, are `dnl_t767_t768_lsb` 0.681240 →
 stretch target, each arm goes from one corner missing it (`ss_125c_2.97v`) to
 none.
 
-**Disposition (#617): accepted, no follow-up issue and no decision record.**
-Every term is inside the ratified < 1 LSB bound in both arms, the ratified
-verdict is unchanged, and the current figures are already the published ones
-(#1433). The movement is **not attributed**: the September baselines differ
-from these runs in layout (re-extracted since, #837 / #867), engine (ngspice-46
-→ 47) and PDK (`c6d73a3` → `f6eeac7`) at once. The two new INL / DNL records are
-excepted against their governing citations in
+**Disposition (#617): open in #1459**, one grouped follow-up for all 58 columns.
+Every measurement is inside its manifest bound in both arms, the ratified
+verdict is unchanged, and no bound moves. The movement is **not attributed**: the
+September baselines differ from these runs in layout (re-extracted since, #837 /
+#867), engine (ngspice-46 → 47) and PDK (`c6d73a3` → `f6eeac7`) at once. The two
+new INL / DNL records are excepted against their governing citations in
 `sim/tools/characterization_citation_exceptions.json` (paired V_DD-network
 arms, the same shape as the #1435 Power pair).
+
+**Later change on `main`.** #1458 re-extracted the deck after these runs, so
+`run_full_pvt.sh`'s `adc-inl-dnl-extracted` preflight (described above as
+passing) fails again on the deck hash, and these records describe the
+extraction current when they were measured (`20261227-181227-015a77f8`).
 
 ### Per-term movement (INL / DNL, September → current)
 
@@ -216,6 +223,47 @@ Each cell is at the corner of that term's largest |new − old|. Ideal arm:
 | `dnl_t767_t768_lsb` | 0.681240 → 0.152897 | 0.528343 | `ss_125c_2.97v` | yes | 0.681199 → 0.152916 | 0.528283 | `ss_125c_2.97v` | yes |
 | `dnl_t768_t769_lsb` | -0.462025 → -0.012506 | 0.449519 | `ss_125c_2.97v` | yes | -0.462010 → -0.012512 | 0.449498 | `ss_125c_2.97v` | yes |
 | `dnl_t1022_t1023_lsb` | 0.203653 → 0.142002 | 0.061651 | `ss_125c_2.97v` | yes | 0.203658 → 0.142006 | 0.061652 | `ss_125c_2.97v` | yes |
+
+### Per-term movement (other columns, September → current)
+
+Same record pairs and tolerance as above; only the columns that moved are
+listed. `decerr_t*` and `terr_t*` are in LSB, `vref_droop_mv` in mV.
+
+| term | ideal old → new | \|Δ\| | corner | moved | network old → new | \|Δ\| | corner | moved |
+|---|---|---|---|---|---|---|---|---|
+| `decerr_t1_lsb` | 11.9709 → 12.2762 | 0.3053 | `ff_-40c_2.97v` | yes | 11.9712 → 12.2762 | 0.305 | `ff_-40c_2.97v` | yes |
+| `decerr_t2_lsb` | 11.9433 → 12.248 | 0.3047 | `ff_-40c_2.97v` | yes | 11.9438 → 12.248 | 0.3042 | `ff_-40c_2.97v` | yes |
+| `terr_t128_lsb` | 0.486778 → 0.531755 | 0.044977 | `ss_125c_2.97v` | yes | 0.486783 → 0.531753 | 0.04497 | `ss_125c_2.97v` | yes |
+| `decerr_t128_lsb` | 8.56761 → 8.81225 | 0.24464 | `ff_27c_2.97v` | yes | 8.56767 → 8.81219 | 0.24452 | `ff_27c_2.97v` | yes |
+| `terr_t129_lsb` | 0.735662 → 0.778959 | 0.043297 | `tt_-40c_3.30v` | yes | 0.735656 → 0.778982 | 0.043326 | `tt_-40c_3.30v` | yes |
+| `decerr_t129_lsb` | 8.64209 → 8.8765 | 0.23441 | `ff_27c_2.97v` | yes | 8.64213 → 8.8767 | 0.23457 | `ff_27c_2.97v` | yes |
+| `terr_t255_lsb` | 0.217347 → 0.265457 | 0.04811 | `ss_125c_2.97v` | yes | 0.217353 → 0.265462 | 0.048109 | `ss_125c_2.97v` | yes |
+| `decerr_t255_lsb` | 5.52331 → 5.70079 | 0.17748 | `ff_125c_2.97v` | yes | 5.52331 → 5.70079 | 0.17748 | `ff_125c_2.97v` | yes |
+| `decerr_t256_lsb` | 5.55977 → 5.7253 | 0.16553 | `ff_125c_3.30v` | yes | 5.55961 → 5.7253 | 0.16569 | `ff_125c_3.30v` | yes |
+| `decerr_t257_lsb` | 5.53766 → 5.70267 | 0.16501 | `ff_125c_3.30v` | yes | 5.53764 → 5.70262 | 0.16498 | `ff_125c_3.30v` | yes |
+| `terr_t384_lsb` | -0.0206179 → 0.0310061 | 0.051624 | `ss_125c_2.97v` | yes | -0.0206104 → 0.031008 | 0.0516184 | `ss_125c_2.97v` | yes |
+| `decerr_t384_lsb` | 2.40065 → 2.50891 | 0.10826 | `ss_27c_2.97v` | yes | 2.40066 → 2.50891 | 0.10825 | `ss_27c_2.97v` | yes |
+| `terr_t511_lsb` | -0.252218 → -0.201627 | 0.050591 | `ss_125c_2.97v` | yes | -0.252223 → -0.201626 | 0.050597 | `ss_125c_2.97v` | yes |
+| `decerr_t511_lsb` | 5.10476 → 5.25861 | 0.15385 | `ff_-40c_3.63v` | yes | 5.10471 → 5.25851 | 0.1538 | `ff_-40c_3.63v` | yes |
+| `terr_t512_lsb` | -0.00201191 → 0.000950199 | 0.00296211 | `ff_-40c_2.97v` | yes | -0.00201135 → 0.000952383 | 0.00296373 | `ff_-40c_2.97v` | yes |
+| `decerr_t512_lsb` | 4.9997 → 4.71448 | 0.28522 | `ss_125c_2.97v` | yes | 4.99938 → 4.71465 | 0.28473 | `ss_125c_2.97v` | yes |
+| `terr_t513_lsb` | 0.0564459 → 0.0593938 | 0.0029479 | `ff_27c_3.63v` | yes | 0.0564469 → 0.0593993 | 0.0029524 | `ff_27c_3.63v` | yes |
+| `decerr_t513_lsb` | 4.99721 → 4.71258 | 0.28463 | `ss_125c_2.97v` | yes | 4.9971 → 4.71204 | 0.28506 | `ss_125c_2.97v` | yes |
+| `terr_t640_lsb` | -0.314582 → -0.407476 | 0.092894 | `ss_125c_2.97v` | yes | -0.314541 → -0.407361 | 0.09282 | `ss_125c_2.97v` | yes |
+| `decerr_t640_lsb` | 2.89204 → 2.96437 | 0.07233 | `ff_-40c_3.63v` | yes | 2.892 → 2.96429 | 0.07229 | `ff_-40c_3.63v` | yes |
+| `terr_t767_lsb` | -0.495565 → -0.584512 | 0.088947 | `ss_-40c_3.63v` | yes | -0.495581 → -0.58449 | 0.088909 | `ss_-40c_3.63v` | yes |
+| `decerr_t767_lsb` | 5.57999 → 5.73073 | 0.15074 | `ff_-40c_3.63v` | yes | 5.57995 → 5.73064 | 0.15069 | `ff_-40c_3.63v` | yes |
+| `terr_t768_lsb` | 0.0345993 → -0.411905 | 0.446504 | `ss_125c_2.97v` | yes | 0.0345831 → -0.411899 | 0.446482 | `ss_125c_2.97v` | yes |
+| `decerr_t768_lsb` | 5.51055 → 5.67281 | 0.16226 | `ff_-40c_3.63v` | yes | 5.5105 → 5.67279 | 0.16229 | `ff_-40c_3.63v` | yes |
+| `terr_t769_lsb` | -0.405881 → -0.419495 | 0.013614 | `ff_125c_3.63v` | yes | -0.405885 → -0.41951 | 0.013625 | `ff_125c_3.63v` | yes |
+| `decerr_t769_lsb` | 5.53179 → 5.6947 | 0.16291 | `ff_-40c_3.63v` | yes | 5.53173 → 5.69468 | 0.16295 | `ff_-40c_3.63v` | yes |
+| `terr_t896_lsb` | -1.24153 → -0.920894 | 0.320636 | `ss_125c_2.97v` | yes | -1.24154 → -0.920866 | 0.320674 | `ss_125c_2.97v` | yes |
+| `decerr_t896_lsb` | 8.33996 → 8.57218 | 0.23222 | `ff_-40c_3.63v` | yes | 8.33992 → 8.57209 | 0.23217 | `ff_-40c_3.63v` | yes |
+| `terr_t1022_lsb` | -1.1854 → -1.11821 | 0.06719 | `ss_125c_2.97v` | yes | -1.18541 → -1.11821 | 0.0672 | `ss_125c_2.97v` | yes |
+| `decerr_t1022_lsb` | 11.0893 → 11.4021 | 0.3128 | `ff_-40c_3.63v` | yes | 11.0893 → 11.402 | 0.3127 | `ff_-40c_3.63v` | yes |
+| `terr_t1023_lsb` | -0.979312 → -0.963294 | 0.016018 | `ff_125c_3.63v` | yes | -0.979342 → -0.963296 | 0.016046 | `ff_125c_3.63v` | yes |
+| `decerr_t1023_lsb` | 11.1549 → 11.4797 | 0.3248 | `ff_-40c_2.97v` | yes | 11.0217 → 11.3465 | 0.3248 | `ff_-40c_3.63v` | yes |
+| `vref_droop_mv` | 0.602 → 0.549735 | 0.052265 | `ff_125c_3.63v` | yes | 0.602 → 0.549769 | 0.052231 | `ff_125c_3.63v` | yes |
 
 ## Fleet-infrastructure trail (re-submitted, nothing partial recorded)
 

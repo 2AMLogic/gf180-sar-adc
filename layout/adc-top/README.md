@@ -87,7 +87,76 @@ two block streams moved).
 
 ## Results
 
-**Latest records (issue #838, the SB.10 SAB overhang, 2026-12-27 — `adc_top.gds`
+**Latest records (issue #1419, the MiM bottom-plate contact, 2026-12-28 —
+`adc_top.gds` `3edb5cda…`, `adc_block.gds` `e0282253…`,
+`cells/adc_cdac_cell.gds` `d4b6fa1c…`; `comparator.gds` `ed0c62a7…` and the
+other four leaf cells byte-identical):** every bottom plate is now contacted
+through the Via4 on a 1.06 µm Metal4 landing tab, onto Metal5 and down to a
+separate Metal4 routing patch before the Via3 (`MIMTM.10` — see "The MiM
+stack"). The row pitch grew 6.4 → 8.6 µm; the arrays 216.4 × 114.0 →
+216.4 × 151.86 µm; `adc_block` 672.0 × 174.8 → 672.0 × 210.46 µm.
+
+- DRC [`layout/drc/records/20261228-052522-e36621c9.md`](../drc/records/20261228-052522-e36621c9.md)
+  (klt 0.10.0): `adc_cdac_cell`, `adc_top` and `adc_block` are `clean`/`{}` —
+  `mim.space.1`, `mim.enclosing.via4.1`, `mim.enclosing.fusetop.1` and every
+  `metal*`/`via*` rule stay quiet on the landing tabs, the routing patches
+  and the Metal5 strips. The new `mim_contacts.py` check runs beside the
+  deck: **0 Via3 on any plate metal, 1024 Via4 contacts outside FuseTop, no
+  dummy with a cut** on all three streams (1 / 1 / 0 on the proof cell), and
+  a Via3 planted on a real plate's rim is reported. On the pre-#1419 stream
+  the same check counts 1024 / 0 / 0, the census the issue opened with.
+- Native DRC [`layout/drc/native/records/20261228-045905-e36621c9.md`](../drc/native/records/20261228-045905-e36621c9.md)
+  (gf180mcu.drc, open_pdks `f6eeac7d`, KLayout 0.30.12): **3802 markers in
+  the same 14 rules as the record before it, every rule's count and per-cell
+  split unchanged.** No new geometry violation is attributable to the
+  contact change; `MIMTM.2`, `.3`, `.5` and `.10` report nothing on the new
+  geometry (`.10` reported nothing on the old geometry too — it never saw
+  the Via3 it forbids, which is why `mim_contacts.py` exists). The unrelated
+  findings stay where they were: `MIMTM.8a` × 1224 (#1403), `MIMTM.7` × 200
+  (#1404), `PL.4_LV`/`DF.6_LV`/`PL.5a,b_LV` (#1402), the eight density rows.
+- LVS [`layout/lvs/records/20261228-045441-e36621c9.md`](../lvs/records/20261228-045441-e36621c9.md):
+  every case matches; `adc_top` 1392/156/64 and `adc_block` 1421/172/70
+  devices/nets/pins, as before — still 1024 `cap_mim_2f0_m4m5_noshield` per
+  block, each between its top-plate net and its weight's `bp` net. The
+  landing Via4 extracts as an ordinary via on both the pinned deck and the
+  PDK's own (`via4.not(fusetop)`), so no plate opened and none shorted.
+- ERC [`layout/erc/records/20261228-050247-e36621c9.md`](../erc/records/20261228-050247-e36621c9.md):
+  `erc_status: clean`, `gate_count` 142 as before; the substrate tie's ten
+  ring `well_boxes` were re-derived for the taller block and
+  `uncovered_tap_area_um2` is 0.0 again.
+- IR/EM [`layout/power/records/20261228-050248-e36621c9.md`](../power/records/20261228-050248-e36621c9.md):
+  every droop reproduced to the printed digit (`landed.ADC_BLOCK` 14.482 mV
+  nominal, `pessimistic.ADC_BLOCK` 28.780 mV, both at COMPARATOR, under
+  DR-0034's 33 mV) — the supply network is unchanged geometry.
+- Parasitics
+  [`layout/adc-top/parasitics/records/20261228-050507-e36621c9.md`](parasitics/records/20261228-050507-e36621c9.md):
+  `adc_top` total R +451 Ω (+0.3 %) and C +408 fF (+6.1 %); `adc_block` the
+  same deltas; `adc_tgate` unchanged. Per net: `topp` +18.1 fF and `topn`
+  +18.1 fF of ground capacitance (+7.5 % each, on 18.25 nF of CDAC —
+  0.1 %), their worst terminal drop unchanged (3.9 / 1.8 Ω); the 19
+  bottom-plate nets +361 fF in total, **0.64 fF per unit** (the tab, patch
+  and strips of the new contact), the weight-256 nets +82.4 fF each; `vcm`
+  +3.0 fF. The extracted-deck campaigns under `sim/` predate this stream;
+  re-running them is the re-characterization this change leaves open.
+- Block PEX [`sim/adc-block-pex/records/20261228-051403-e36621c9.md`](../../sim/adc-block-pex/records/20261228-051403-e36621c9.md)
+  (117 PVT corners, batch fleet, 333 s): `status: pass`, 468/468 delta rows.
+  `vres_diff` — the DR-0014 residue after every bottom plate moves from
+  V_in to V_cm, the row the new contact's own parasitic lands on — moved
+  −0.4904 → −0.4900 V, its delta against the schematic 1.29–1.60 % →
+  1.38–1.71 %, the +0.64 fF per unit on the bottom-plate nets. `vtop_cm`
+  and the comparator rows are unchanged. Against the published limits: the
+  top-plate (input) node gains 18 fF per side, 0.1 % of its CDAC, and its
+  worst terminal drop does not move; the settling and input-drive rows are
+  not re-measured here.
+- Signoff [`signoff/records/20261228-053528-e36621c9.md`](../../signoff/records/20261228-053528-e36621c9.md):
+  **T1 20/22**, 1 not applicable — no row moved; items 2, 3, 4, 7, 9 and 11
+  re-pointed onto the records above. Item 9 re-attested after the seven
+  extracted testbench decks were regenerated on the new PEX netlist
+  (`gen_extracted_*_tb.py`) — attested as files, not simulated.
+- The LEF abstract of #1381, regenerated on this stream: `SIZE 672.0000 BY
+  210.4600`, byte-reproducible under `--check`.
+
+**Previous records (issue #838, the SB.10 SAB overhang, 2026-12-27 — `adc_top.gds`
 `10b537c1…` byte-identical, `comparator.gds` `ed0c62a7…`, `adc_block.gds`
 `4dbbb574…`):** the comparator's two load resistors now draw `SAB` as a solid
 plate overhanging the 150 µm × 1 µm body by 220 nm
@@ -661,20 +730,53 @@ from the DRM:
 | Drawn | Size | Rule |
 |---|---|---|
 | FuseTop (the device) | `cw` × `cl` = 4.0 µm | ratified `C_u`, `spec/cdac-sizing-memo.md` §4 / [DR-0019](../../spec/decision-records/DR-0019-cdac-unit-cap-resize-for-gain-error-margin.md) |
-| Metal4 (bottom plate) | plate + 0.6 µm each side | `MIMTM.3` = `mim.enclosing.fusetop.1` |
-| tiling pitch | plate + 2 × 0.6 + 1.2 = **6.4 µm** | + `MIMTM.1` = `mim.space.1` |
-| Via4 + Metal5 pad (device mode only) | 0.26 µm, ≥ 0.4 µm inside Metal4 | `MIMTM.2` = `mim.enclosing.via4.1` |
+| Metal4 (bottom plate) | plate + 0.6 µm left, right and top; a **1.06 µm landing tab** below | `MIMTM.3` = `mim.enclosing.fusetop.1`; the tab is `MIMTM.10(b)` — see below |
+| tiling pitch | X: plate + 2 × 0.6 + 1.2 = **6.4 µm**; Y: plate + 0.6 + 1.06 + 1.2 + 0.54 + 1.2 = **8.6 µm** | `MIMTM.1` = `mim.space.1`, plus the routing channel the down-stack needs |
+| Via4 + Metal5 pad on the plate centre (device mode only) | 0.26 µm, ≥ 0.4 µm inside Metal4 | `MIMTM.2` = `mim.enclosing.via4.1` |
+| Via4 + Metal5 pad on the landing tab (device mode only) | 0.26 µm, 0.4 µm below FuseTop, 0.4 µm above the tab's edge | `MIMTM.5`, `MIMTM.2` |
 
-All three MiM rules, plus Metal2/Metal3/Metal5 width and space, are checked
-by the pinned deck. `adc_cdac_cell`, `adc_top` and `adc_block` report
-**clean** against them — the first time a clean report over this block's
-capacitor geometry has meant anything at all.
+All three MiM rules the deck carries, plus Metal2/Metal3/Metal5 width and
+space, are checked by the pinned deck. `adc_cdac_cell`, `adc_top` and
+`adc_block` report **clean** against them — the first time a clean report
+over this block's capacitor geometry has meant anything at all.
+
+**The bottom plate is contacted through Via4, not Via3 (issue #1419).**
+gf180mcu's MiM option B rule `MIMTM.10` forbids any Via3 on the bottom
+plate — "can only be connected through the higher Via" — and scopes that
+to the *virtual* bottom plate, `FuseTop.sized(1.06 µm) & Metal4`. Until
+#1419 every one of the 1024 real units dropped its bottom plate through a
+Via3 in the 0.6 µm ring below FuseTop: outside FuseTop, where the native
+deck's `MIMTM.10` (`topmin1_via.and(topmin1_metal.and(fusetop))`) stops
+looking, but on the virtual plate, which the rule's text covers. Neither
+deck reported it — the native count was 0 and the curated deck has no
+`MIMTM.10` at all. The contact is now the Via4 on the 1.06 µm tab (0.4 µm
+clear of FuseTop, 0.4 µm inside the tab: `MIMTM.5` + `V4.1` + `MIMTM.2`
+is exactly 1.06 µm), up to a Metal5 pad and down to a **separate** Metal4
+routing patch 1.2 µm below the tab (`MIMTM.1`), and only then
+Via3/Via2/Via1 — the "separate routing metal" the rule permits. Since
+neither deck can see the defect, `layout/drc/mim_contacts.py` re-states
+the rule as geometry and `run_drc.py` runs it on all three streams beside
+the deck: zero Via3 on any plate metal, 1024 Via4 contacts outside
+FuseTop, no dummy with a cut, and a Via3 planted on a real plate's rim is
+reported. The PDK's own LVS deck and the pinned extraction both treat that
+Via4 as an ordinary via (`via4.not(fusetop)`), so the plate still extracts
+onto its net: `klt lvs` matches on all three streams with the device,
+net and pin counts unchanged.
 
 **The area cost is real and is the DRM's, not this layout's**: 6.4 µm is
-the tightest a 4.0 µm MiM unit can legally be tiled on gf180mcu (it was
-5.1136 µm at the pre-DR-0019 2.7136 µm plate). See
-"Area, as drawn" — the block no longer fits DR-0006's row, and that is
-recorded rather than dialled away.
+the tightest a 4.0 µm MiM unit can legally be tiled on gf180mcu in X (it
+was 5.1136 µm at the pre-DR-0019 2.7136 µm plate), and since #1419 the
+row pitch is 8.6 µm — the landing tab plus the 2.94 µm channel every row
+needs below it for its down-stack patches (`MIMTM.1`'s 1.2 µm on each side
+of the 0.54 µm patch). It was 6.4 µm square with the forbidden Via3. The
+two arrays grow 49,339 → 65,725 µm² (+33 %) and `adc_block` 117,466 →
+141,429 µm² (672.0 × 174.8 → 210.46 µm, +20 %). See "Area, as drawn" —
+the block was already outside DR-0006's row, and that is recorded rather
+than dialled away. A narrower patch (0.38 µm is the DRM's floor) would
+recover ~1 % of the block; a patch in a widened inter-column gap instead
+of a per-row channel would recover roughly half the growth but re-tiles
+the array's columns, and is left as a study, not smuggled into a contact
+fix.
 
 ### The CDAC plate interconnect, as drawn (issues #85 + #86)
 
@@ -689,11 +791,13 @@ geometry rather than 200 extracted devices on floating nets.
 
 **Part 1 (#85), inside each `ADC_CDAC_ARRAY_{P,N}` cell:** one full-width
 Metal1 "row trunk" per (row, weight-present-in-that-row), placed just below
-the row and marching downward by `TRUNK_PITCH`; one Via3/Via2/Via1 riser per
-real unit (`geometry.draw_mim_bottom_riser`) onto its own trunk; and one
-vertical Metal2 "spine" per weight in a dedicated inter-column gap, landing a
-Via1 on every row's trunk so the per-row segments merge into one array-wide
-net.
+the row's routing channel and marching downward by `TRUNK_PITCH`; one
+riser per real unit (`geometry.draw_mim_bottom_riser`) onto its own trunk —
+since #1419 a Via4 from the landing tab up to Metal5, down to a separate
+Metal4 patch in the channel below the row, then Via3/Via2/Via1 on
+Metal3/Metal2; and one vertical Metal2 "spine" per weight in a dedicated
+inter-column gap, landing a Via1 on every row's trunk so the per-row
+segments merge into one array-wide net.
 
 **Part 2 (#86), at the block level (`_route_cdac_plates`):** each spine now
 runs on down to the array cell's own bottom edge (`SPINE_EXIT_Y`), so all ten
@@ -742,7 +846,9 @@ direction.
 
 The same construction was already proven end to end at the leaf before it was
 replicated: `adc_cdac_cell` draws one unit cap with both plates wired — Via4 up
-to a Metal5 `top` pin, Via3/Via2/Via1 down onto the `bp` trunk — and
+to a Metal5 `top` pin; since #1419 the bottom plate through its landing tab's
+Via4 onto Metal5 and down a separate Metal4 patch / Via3/Via2/Via1 onto the
+`bp` trunk — and
 `klt extract` reports a `cap_mim_2f0_m4m5_noshield` between exactly those two
 nets (issue #70).
 
@@ -1086,6 +1192,17 @@ electrically wrong:
    refuses to place a contact outside the trunk it is meant to land on.
 
 ## Area, as drawn
+
+**As of issue #1419** (the `MIMTM.10` contact): `area.json` reports the two
+CDAC arrays at **65,725.008 µm²** (216.4 × 151.86 µm each) and
+**`adc_block` at 141,429.12 µm² (672.0 × 210.46 µm)**, up from 49,339.2 and
+117,465.6 µm² (672.0 × 174.8). Every other row is unchanged. The growth is
+the row pitch, 6.4 → 8.6 µm, which is the landing tab (1.06 µm) plus the
+2.94 µm channel each row needs below it for its down-stack patches — all
+`MIMTM.1`, `MIMTM.5` and the 0.26 µm cut; see "The MiM stack". Against the
+published limits: the block was already outside DR-0006's `< 0.1 mm²` row
+and DR-0017's recovery target (below); this moves it 0.1175 → 0.1414 mm²
+and nothing in the spec rows that quote block area is re-ratified here.
 
 Supersedes [`../floorplan-matching-plan.md`](../floorplan-matching-plan.md)
 §4's planning tally, per that section's own instruction ("should be
@@ -1711,7 +1828,7 @@ that are now pads on the boundary are `Metal2`, and are marked so below.
 | File | What it is |
 |---|---|
 | `adc_block.socket.json` | the `klt.socket/1` descriptor: the outline (the GDS bounding box) and one pin entry per offered label, each carrying the LEF `DIRECTION`/`USE` the script assigns from the port's role in `design/` |
-| `adc_block.lef` | `klt lef-abstract`'s output for it at the 0.10.0 pin: `CLASS BLOCK`, `SIZE 672.0000 BY 174.8000`, 66 `PIN`s holding 77 `PORT`s (68 drawn `Metal1`, 9 drawn `Metal2`: the boundary pads), and `OBS` on Metal1–Metal5 |
+| `adc_block.lef` | `klt lef-abstract`'s output for it at the 0.10.0 pin: `CLASS BLOCK`, `SIZE 672.0000 BY 210.4600` (174.8 µm tall before issue #1419 grew the CDAC rows), 66 `PIN`s holding 77 `PORT`s (68 drawn `Metal1`, 9 drawn `Metal2`: the boundary pads), and `OBS` on Metal1–Metal5 |
 | `gen_adc_block_lef.py` | writes both from the GDS and `adc_block.ref.spice`, and writes nothing unless every check under "What was checked" passes. `--check` regenerates in a temporary directory and compares bytes; `--markdown` prints the pin table below |
 
 It refuses any `klt` but the pinned build and needs an interpreter with
@@ -1725,9 +1842,10 @@ uvx --from klayout-tools==0.10.0 --with klayout==0.30.13 python \
 ### Frame and outline
 
 * The outline is the GDS bounding box, (−9.46, −14.22) to (662.54,
-  160.58): 672.0 × 174.8 µm, the 0.117 mm² the records quote (issue #838). The LEF's
-  (0, 0) **is** GDS (−9.46, −14.22): add (9.46, 14.22) to any coordinate
-  in the LEF, or in this section, to get the GDS one.
+  196.24): 672.0 × 210.46 µm, the 0.141 mm² the records quote (issue #1419;
+  it was 174.8 µm tall before the MiM landing tab grew the CDAC rows). The
+  LEF's (0, 0) **is** GDS (−9.46, −14.22): add (9.46, 14.22) to any
+  coordinate in the LEF, or in this section, to get the GDS one.
 * **`FOREIGN ADC_BLOCK 0 0 ;` is wrong for this block at the 0.10.0 pin.**
   `klt lef-abstract` shifts every coordinate by the outline's lower-left
   corner but, at this pin, still writes `FOREIGN … 0 0`
@@ -1739,15 +1857,15 @@ uvx --from klayout-tools==0.10.0 --with klayout==0.30.13 python \
   `FOREIGN ADC_BLOCK -9.4600 -14.2200 ;`, which is what a later build
   writes for the same input. The next pin bump changes it here.
 * What the outline contains, in the LEF frame:
-  * the analog core and its `vss` guard ring, (0, 0)–(600.28, 174.8). The
+  * the analog core and its `vss` guard ring, (0, 0)–(600.28, 210.46). The
     ring is L-shaped: below y = 131.7 it runs the full 601.16 µm width;
     above that the core ends at x = 450.3.
-  * the separately ringed **SAR-logic reserve**, (468.6, 131.7)–(672.0,
-    174.8): 203.4 × 43.1 µm holding two unlabelled `Metal1` rails and
+  * the separately ringed **SAR-logic reserve**, (468.6, 167.36)–(672.0,
+    210.46): 203.4 × 43.1 µm holding two unlabelled `Metal1` rails and
     nothing else. It is what makes the block 672.0 µm wide (its width
     follows `full_ring.width() // 3`, so issue #838 took it 199.985 →
     200.28 µm).
-  * **nothing** at x 601.16–672.0, y 0–131.7: 70.8 × 131.7 µm of outline
+  * **nothing** at x 601.16–672.0, y 0–167.36: 70.8 × 167.36 µm of outline
     with no drawn shape in it.
 
 ### Pins

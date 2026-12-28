@@ -1,0 +1,17 @@
+{
+  "active_plates": 1,
+  "active_plates_with_contact": 1,
+  "active_plates_without_contact": 0,
+  "dummy_plates": 0,
+  "dummy_plates_with_cut": 0,
+  "exit_code": 2,
+  "fusetop_plates": 1,
+  "passes": true,
+  "shorted_top_and_bottom_metal5": 0,
+  "via3_on_bottom_metal": 1,
+  "via3_on_virtual_plate": 1,
+  "via4_contacts_outside_fusetop": 1,
+  "violations": [
+    "1 Via3 cut(s) touch a MiM bottom plate (MIMTM.10); first at (26900,13930;27160,14190)"
+  ]
+}

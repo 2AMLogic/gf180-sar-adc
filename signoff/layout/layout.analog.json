@@ -22,11 +22,11 @@
         "path": "layout/adc-top/adc_block.gds",
         "scope": "repo"
       },
-      "content_hash": "sha256:4dbbb57452f5e0acb1045527e75fd5d4da63457366596ce748d71f725a46ba2d"
+      "content_hash": "sha256:42ee7a736ae737ed0d8e9a9cc9a6913fab90341910d380b5ec427b67d1cb7c8f"
     },
     "regeneration": {
       "generator": "python3 layout/adc-top/gen_adc_top.py --outdir <empty dir>  # writes <dir>/adc_block.gds",
-      "regenerated_hash": "sha256:4dbbb57452f5e0acb1045527e75fd5d4da63457366596ce748d71f725a46ba2d"
+      "regenerated_hash": "sha256:42ee7a736ae737ed0d8e9a9cc9a6913fab90341910d380b5ec427b67d1cb7c8f"
     }
   }
 }

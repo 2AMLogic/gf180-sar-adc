@@ -126,9 +126,9 @@ rows** requires one more: `Gain error, systematic` is cited from the
 
 | tag | Deck | Ratified row | Grid | Points | Governing record the ideal arm must reproduce |
 |---|---|---|---|---|---|
-| `dr0014-sampling-extracted` | `sim/dr0014-sampling/testbench-extracted/` | **Gain error, systematic** (≤ 0.5 LSB) | manifest default `tt`/`ss`/`ff` × 3 T × 3 V | 27 | [`20260923-104443-904af96`](../dr0014-sampling/records/20260923-104443-904af96.md) |
+| `dr0014-sampling-extracted` | `sim/dr0014-sampling/testbench-extracted/` | **Gain error, systematic** (≤ 0.5 LSB) | manifest default `tt`/`ss`/`ff` × 3 T × 3 V | 27 | [`20261020-233008-0bf0747`](../dr0014-sampling/records/20261020-233008-0bf0747.md) |
 | `dr0014-sampling` | `sim/dr0014-sampling/testbench/` (schematic) | Gain error, systematic | manifest default | 27 | — |
-| `adc-inl-dnl-extracted` | `tb_adc_inl_dnl_extracted.spice` | **INL / DNL** (< 1 LSB) | `--corners tt ss ff` × 3 T × 3 V | 27 | [`20260923-095400-904af96`](../adc-inl-dnl/records/20260923-095400-904af96.md) |
+| `adc-inl-dnl-extracted` | `tb_adc_inl_dnl_extracted.spice` | **INL / DNL** (< 1 LSB) | `--corners tt ss ff` × 3 T × 3 V | 27 | [`20261227-230925-d87a7b2`](../adc-inl-dnl/records/20261227-230925-d87a7b2.md) |
 | `adc-inl-dnl` | `tb_adc_inl_dnl.spice` (schematic) | INL / DNL | manifest default `cdac` 7 × 3 T × 3 V | 63 | — |
 | `adc-power-extracted` | `tb_adc_power_extracted.spice` | **Power @ 1 MS/s** (< 1 mW) | `--corners tt ss ff` × 3 T × 3 V | 27 | [`20261227-221712-77e01c9`](../adc-power/records/20261227-221712-77e01c9.md) (moved here from `20260923-102440-904af96` by issue #1435: the committed deck now hashes to the `20261227-181227-015a77f8` extraction; see *Re-take on the current extraction* below) |
 | `adc-power` | `tb_adc_power.spice` (schematic) | Power @ 1 MS/s | `--corners tt ss ff` (load-bearing, #266) | 27 | — |
@@ -369,13 +369,21 @@ python3 sim/vdd-drive-impedance/gen_vdd_variant.py \
 # OLD: 20261007-044830-800bf53 (network) or 20261007-044826-800bf53 (ideal).
 python3 sim/run_corners.py adc-inl-dnl --corners tt ss ff --backend batch \
     --netlist "$DECK" --netlist-provenance "$PROV" --note "$NOTE" \
+    --timeout 1200 --ngspice-threads 1 \
     --supersedes "$OLD" --submit-only
 python3 sim/run_corners.py --collect <submission dir printed by the submit>
 ```
 
-The script's `TIMEOUT`, `JOBS` and `NGSPICE_THREADS` arguments are not shown:
-they are host-side knobs, and their values for these submissions were not
-recorded separately.
+`--timeout 1200` and `--ngspice-threads 1` are both written into the fleet
+request, so they are needed to reproduce the request sha256 each record lists
+(the script's own `TIMEOUT` default differs). Its `-j` is host-side only and is
+not shown.
+
+**Since these runs, #1458 has re-extracted the deck.** The records here ran deck
+sha256 `0ecb3eec…`. After merging `main`, the committed deck differs, so
+`PREFLIGHT_ONLY=1` no longer passes for `adc-inl-dnl-extracted`, and "current
+extraction" in this section means the one current when measured. To reproduce
+these runs, use a checkout of `58677e0c`.
 
 | arm | new record | supersedes | fleet jobs | wall |
 |---|---|---|---|---|
@@ -425,8 +433,10 @@ every delta mixes layout, engine and PDK and is reported, not attributed):
 | network `…044830` → `…031735…` | 0.517513 → 0.256954 LSB (same transitions, same corner) −50.4 % | 0.681199 → 0.206152 LSB (same) −69.7 % | `dnl_t767_t768_lsb` 0.681199 → 0.152916 at `ss_125c_2.97v` |
 
 At #1436's reporting tolerance (max(0.001 LSB, 1 % of the larger magnitude)),
-25 of the 27 terms moved in each arm; the per-term table and disposition are in
-[`sim/requalification-617-vdd-vcm-switching-fullpvt.md`](../requalification-617-vdd-vcm-switching-fullpvt.md#movement-beyond-the-reporting-tolerance-inl--dnl-september--current).
+25 of the 27 terms moved in each arm (58 of all 83 measurement columns, counting
+decision-error, transition-error and droop terms); the per-term tables are in
+[`sim/requalification-617-vdd-vcm-switching-fullpvt.md`](../requalification-617-vdd-vcm-switching-fullpvt.md#movement-beyond-the-reporting-tolerance-inl--dnl-september--current)
+and the disposition is open in #1459.
 
 The measures that set the row's worst figures moved *toward* zero by half or
 more, and the #1433 ideal re-take found the same direction on its own arm

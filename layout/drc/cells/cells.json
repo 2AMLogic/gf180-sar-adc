@@ -12,6 +12,7 @@
         "  gds        committed GDSII stream, byte-reproducible (the generators",
         "             suppress KLayout's BGNLIB/BGNSTR timestamps), so `sha256`",
         "             below is a real integrity check.",
+        "  mim_contacts  on a cell that carries MiM capacitors: the census layout/drc/mim_contacts.py must count (issue #1419 -- gf180mcu MIMTM.10 restated as geometry, since neither deck sees a Via3 in the Metal4 ring outside FuseTop). `cell` names the cell to read when the stream's top cell is not the one to check.",
         "  deck       `klt drc --deck` value.",
         "  expect     exact {rule id: count} the JSON report's `rule_counts` must",
         "             equal. `{}` means the report must be status=clean.",
@@ -85,10 +86,24 @@
             "name": "adc_cdac_cell",
             "generator": "../../adc-top/cells/gen_adc_cells.py",
             "gds": "../../adc-top/cells/adc_cdac_cell.gds",
-            "sha256": "f1dbe5aa13d7754f00513320dda486ed77d28bb9f1cf99a86fb1da4fd291d495",
+            "sha256": "d4b6fa1c555327eea65d813513a035806328f0c0b2f3f64d9ffaa1d74b23e627",
             "role": "leaf cell: one CDAC weighted-position cell (4 decode T-gates -- DR-0014's fourth, one-hot leg to `vin` included -- 4 local drivers, one unit MiM cap footprint) -- expected DRC-clean, but see layout/README.md and layout/adc-top/README.md: the deck covers only Comp/Poly2/Contact/Metal1/Nwell, so a clean report says NOTHING about the MiM capacitor stack",
             "expect_status": "clean",
-            "expect": {}
+            "expect": {},
+            "mim_contacts": {
+                "expect": {
+                    "fusetop_plates": 1,
+                    "active_plates": 1,
+                    "dummy_plates": 0,
+                    "via3_on_virtual_plate": 0,
+                    "via3_on_bottom_metal": 0,
+                    "via4_contacts_outside_fusetop": 1,
+                    "active_plates_with_contact": 1,
+                    "active_plates_without_contact": 0,
+                    "dummy_plates_with_cut": 0,
+                    "shorted_top_and_bottom_metal5": 0
+                }
+            }
         },
         {
             "name": "adc_tp_sw",
@@ -112,19 +127,49 @@
             "name": "adc_top",
             "generator": "../../adc-top/gen_adc_top.py",
             "gds": "../../adc-top/adc_top.gds",
-            "sha256": "10b537c1a41314464fbe72d598c136d0e625a971727085936d9da6edd7fb2910",
+            "sha256": "03aef61fe761bff7c81c508f03da0e42b347229ae384a93812e5c5e2c1314729",
             "role": "BLOCK: everything design/adc-top/adc_top.spice defines -- two CDAC array sides (1024 common-centroid unit caps + dummy rings), their decode banks, the two per-side top-plate V_cm switches (DR-0014), guard rings and the reserved SAR-logic region -- expected DRC-clean, but see layout/README.md and layout/adc-top/README.md: the deck covers only Comp/Poly2/Contact/Metal1/Nwell, so a clean report says NOTHING about the MiM capacitor stack",
             "expect_status": "clean",
-            "expect": {}
+            "expect": {},
+            "mim_contacts": {
+                "expect": {
+                    "fusetop_plates": 1224,
+                    "active_plates": 1024,
+                    "dummy_plates": 200,
+                    "via3_on_virtual_plate": 0,
+                    "via3_on_bottom_metal": 0,
+                    "via4_contacts_outside_fusetop": 1024,
+                    "active_plates_with_contact": 1024,
+                    "active_plates_without_contact": 0,
+                    "dummy_plates_with_cut": 0,
+                    "shorted_top_and_bottom_metal5": 0
+                },
+                "cell": "ADC_TOP"
+            }
         },
         {
             "name": "adc_block",
             "generator": "../../adc-top/gen_adc_top.py",
             "gds": "../../adc-top/adc_block.gds",
-            "sha256": "4dbbb57452f5e0acb1045527e75fd5d4da63457366596ce748d71f725a46ba2d",
+            "sha256": "42ee7a736ae737ed0d8e9a9cc9a6913fab90341910d380b5ec427b67d1cb7c8f",
             "role": "BLOCK: the assembled block -- adc_top plus the comparator, strapped to the top plates and the analog rails -- expected DRC-clean, but see layout/README.md and layout/adc-top/README.md: the deck covers only Comp/Poly2/Contact/Metal1/Nwell, so a clean report says NOTHING about the MiM capacitor stack -- RE-BASELINED at issue #890 (the rebuild of issue #838's fix on current main) for the same resistor-column-gap reason as the `comparator` entry above (400 -> 550 nm, SB.2's 420 nm SAB-to-SAB minimum under the 0.8.0 deck); against the PINNED deck this block still reports exactly `clean`/`{}` -- RE-BASELINED at the issue #652 pin bump (`0.6.0` -> `0.10.0`), which is the event the sentence above was waiting for: the pinned deck now carries the `SB` section, so this cell reports exactly `poly2.enclosing.sab.1` x 28 (DRM SB.10, minimum Poly2 extension beyond related SAB, 220 nm; `draw_poly_resistor` draws SAB coincident with the body) and NOTHING else -- `sab.space.1` stays clear on the 550 nm column gap that issue #890 drew. These 28 markers are a KNOWN, OPEN finding, not a clean claim: issue #838 owns the operator-ruled 220 nm Poly2 halo and was blocked on exactly this release. Pinning the count here records the finding and its size so that the halo's landing shows up as a reviewed re-baseline rather than a silent one. The count is stable: 28 on every release 0.8.0 through 0.10.0, adjudicated in layout/drc/records/20261115-215548-7760b9f1.md -- RE-BASELINED at issue #838 (SAB overhang on the comparator's two load resistors) for the same reason as the `comparator` entry above: its 28 SB.10 markers are gone and this block reports `clean`/`{}` on the pinned deck. Measured in layout/drc/records/ for issue #838",
             "expect_status": "clean",
-            "expect": {}
+            "expect": {},
+            "mim_contacts": {
+                "expect": {
+                    "fusetop_plates": 1224,
+                    "active_plates": 1024,
+                    "dummy_plates": 200,
+                    "via3_on_virtual_plate": 0,
+                    "via3_on_bottom_metal": 0,
+                    "via4_contacts_outside_fusetop": 1024,
+                    "active_plates_with_contact": 1024,
+                    "active_plates_without_contact": 0,
+                    "dummy_plates_with_cut": 0,
+                    "shorted_top_and_bottom_metal5": 0
+                },
+                "cell": "ADC_BLOCK"
+            }
         }
     ]
 }

@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "entries": [
+    {
+      "sha256": "6dd5a6c12c6df68effb70b38cc69093362df91078d52b3da1a2231667f04e7b7",
+      "size": 2458,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.0",
+        "loom.repo": "2AMLogic/gf180-sar-adc",
+        "commit": "e36621c9a27f6e14b3246894004260a513caafb9"
+      },
+      "uri": "artifact:evidence/2AMLogic__gf180-sar-adc/6d/6dd5a6c12c6df68effb70b38cc69093362df91078d52b3da1a2231667f04e7b7",
+      "name": "sim/adc-block-pex/corners/20261228-051403-e36621c9/klt-pex.stderr.txt",
+      "media_type": "text/plain"
+    },
+    {
+      "sha256": "2451aa0b389c6665f5051612a2c827acfd0c2bc8c4943b4893bc1748306af56f",
+      "size": 536509,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.0",
+        "loom.repo": "2AMLogic/gf180-sar-adc",
+        "commit": "e36621c9a27f6e14b3246894004260a513caafb9"
+      },
+      "uri": "artifact:evidence/2AMLogic__gf180-sar-adc/24/2451aa0b389c6665f5051612a2c827acfd0c2bc8c4943b4893bc1748306af56f",
+      "name": "sim/adc-block-pex/netlist-snapshots/20261228-051403-e36621c9.spice"
+    }
+  ]
+}

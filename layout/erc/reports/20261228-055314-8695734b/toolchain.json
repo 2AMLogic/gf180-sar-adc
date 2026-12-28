@@ -1,0 +1,11 @@
+{
+  "klt_version": "0.10.0",
+  "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
+  "klt_install": "klayout-tools==0.10.0",
+  "klt_path": "/tmp/loom-1458/venv/bin/klt",
+  "klayout_package": "0.30.14",
+  "python": "3.13.17",
+  "platform": "Linux x86_64",
+  "repo_git_sha": "8695734bd8cee7bb5a161aa4b860be5e7f20264b",
+  "repo_dirty": true
+}
