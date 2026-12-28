@@ -857,7 +857,7 @@
     },
     "8.analog": {
       "file": "signoff/evidence/characterization-summary.analog.json",
-      "manifest_pins": "sha256:8ac52873c66921cc90e826d931024f50d9cad33aeb4dd5a0a4585d47afaa1cc1",
+      "manifest_pins": "sha256:c4da005542940f823242f11151368d06197def7bb5ae9980cc7c46fa4eecb661",
       "manifest_pin_note": null,
       "note": [
         "T1 item 8 (Characterization report), ANALOG partition. Issue #339.",
@@ -901,16 +901,16 @@
         "source": "sim/characterization-summary.md",
         "assertion.partition": "analog",
         "assertion.reread_commit": "93ddfe3",
-        "provenance.input.content_hash": "sha256:8ac52873c66921cc90e826d931024f50d9cad33aeb4dd5a0a4585d47afaa1cc1"
+        "provenance.input.content_hash": "sha256:c4da005542940f823242f11151368d06197def7bb5ae9980cc7c46fa4eecb661"
       },
       "artifacts": {
-        "sim/characterization-summary.md": "sha256:8ac52873c66921cc90e826d931024f50d9cad33aeb4dd5a0a4585d47afaa1cc1"
+        "sim/characterization-summary.md": "sha256:c4da005542940f823242f11151368d06197def7bb5ae9980cc7c46fa4eecb661"
       },
       "input_artifact": "sim/characterization-summary.md"
     },
     "8.digital": {
       "file": "signoff/evidence/characterization-summary.digital.json",
-      "manifest_pins": "sha256:8ac52873c66921cc90e826d931024f50d9cad33aeb4dd5a0a4585d47afaa1cc1",
+      "manifest_pins": "sha256:c4da005542940f823242f11151368d06197def7bb5ae9980cc7c46fa4eecb661",
       "manifest_pin_note": null,
       "note": [
         "T1 item 8 (Characterization report), DIGITAL partition. Issue #339.",
@@ -952,10 +952,10 @@
         "source": "sim/characterization-summary.md",
         "assertion.partition": "digital",
         "assertion.reread_commit": "93ddfe3",
-        "provenance.input.content_hash": "sha256:8ac52873c66921cc90e826d931024f50d9cad33aeb4dd5a0a4585d47afaa1cc1"
+        "provenance.input.content_hash": "sha256:c4da005542940f823242f11151368d06197def7bb5ae9980cc7c46fa4eecb661"
       },
       "artifacts": {
-        "sim/characterization-summary.md": "sha256:8ac52873c66921cc90e826d931024f50d9cad33aeb4dd5a0a4585d47afaa1cc1"
+        "sim/characterization-summary.md": "sha256:c4da005542940f823242f11151368d06197def7bb5ae9980cc7c46fa4eecb661"
       },
       "input_artifact": "sim/characterization-summary.md"
     },

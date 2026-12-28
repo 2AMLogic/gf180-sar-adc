@@ -286,7 +286,11 @@ netlist (`5935884…`) and manifest sha256 are pinned in the record.
 Every before/after number below mixes layout, engine and PDK changes and is
 not attributable to layout alone — unlike the September pair, whose delta
 carried the network and nothing else. The same-commit paired difference
-*does* carry the network alone.
+shares commit, engine and PDK pins and differs in the netlist only by the
+network, but it is one run per arm, and at `tt_-40c_3.63v` the two arms ran on
+different worker types (`c7i.4xlarge` ideal, `c6i.4xlarge` network). For the
+threshold-sensitive mid-scale window it therefore cannot, on its own, separate
+a supply response from run or worker sensitivity.
 
 **Before/after, each arm against its own September record** (per-window worst
 `p_total`, µW; full tables in `sim/extracted-delta-summary.md` §4.15):
@@ -307,8 +311,8 @@ reproduced on the new netlist. The mid-scale window does not:
   146.09 under the network** (September: 94.27 ideal, 94.24 network). That excursion is the
   netlist's, not the network's (§4.15.1).
 - `tt_-40c_3.63v` reads **114.58 → 183.16 µW** under the network: a second
-  excursion the network adds, the largest paired move this campaign has
-  recorded on any deck (September Power pair: 2.555 µW). It is 16.8 µW under
+  excursion, observed in the network arm only, the largest paired move this
+  campaign has recorded on any deck (September Power pair: 2.555 µW). It is 16.8 µW under
   `p_cmp_f050_uw`'s 200 µW manifest ceiling — a bias-sanity check, not a spec
   row — and the remaining margin is 0.25× the move.
 
@@ -319,11 +323,11 @@ PASS at 27/27 and `compare_vdd.py` reports no measurement leaving its manifest
 bound under the network that the control leaves. The Power row's verdict is
 unchanged and its governing citation moves to `20261227-221712-77e01c9`. What
 changed is the *reading*: "the external budget is not what limits any ratified
-row" still holds for every deterministic term, and the mid-scale comparator
-decision at one `tt / −40 °C` corner per arm is measurably supply-sensitive on
-this netlist. Neither excursion has been re-run; whether either reproduces is
-unmeasured, and both are tracked by #107. No bound, budget or DR-0036 value
-moves.
+row" still holds for every deterministic term; the mid-scale comparator
+current at `tt_-40c_3.63v` differed between the arms, and whether the network
+caused that is not established. Neither excursion has been re-run and no open
+issue tracks a repeat (#107, closed 2026-08-07, covered an earlier excursion
+of this class). No bound, budget or DR-0036 value moves.
 
 ## Provenance
 

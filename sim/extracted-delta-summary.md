@@ -2144,8 +2144,9 @@ on the deck as it stands, `tb_adc_power_extracted.spice` sha256
 3520 parasitic R + 156 parasitic C, ΣR 135575.41 Ω, ΣC 6682.77 fF; the §4.14
 deck ran `20260923-094816-904af96`: 1320 devices, 3232 R + 156 C, ΣR 128351.11
 Ω, ΣC 6146.65 fF). Both arms of the issue #393 pair were re-taken at the same
-commit, `77e01c9`, clean tree, 27/27 PASS each, on the Spot batch fleet
-(`klt sim --submit-only` / `--collect`; no local grid).
+commit, `77e01c9`, 27/27 PASS each, on the Spot batch fleet
+(`klt sim --submit-only` / `--collect`; no local grid). The ideal-supply record
+was taken on a clean tree; the network record carries a dirty flag (§4.15.2).
 
 **What the baseline was, and what that means for attribution.** Both arms are
 compared against their own issue #393 record on the September extraction:
@@ -2253,19 +2254,23 @@ Paired same-commit difference, network minus ideal control
   (`p_total_f050` 229.476 / 229.466), against 94.242 µW on the September
   baseline at that corner: a property of this netlist on this engine, present
   whether or not a pin network is in front of it.
-- **The network adds a second excursion, at a different corner.** At
+- **The network arm shows a second excursion, at a different corner.** At
   `tt_-40c_3.63v` the ideal control reads `p_cmp_f050_uw` 114.583 µW and the
   network 183.155 µW (+68.57 µW; the baseline network arm read 110.664 there).
   That is the paired move the whole grid carries, and it lands only in the
   mid-scale window at the `tt / −40 °C` row — the same threshold-decision
-  signature as §7.2, now with a supply perturbation tipping a decision the
-  ideal source leaves alone. It is the largest paired move this campaign has
-  recorded on any deck (September's Power pair: 2.555 µW, 1.2 % of the window).
+  signature as §7.2. It is the largest paired move this campaign has recorded
+  on any deck (September's Power pair: 2.555 µW, 1.2 % of the window). Its
+  cause is not established: each arm has one observation of this
+  threshold-sensitive window, and the two ran on different worker types at this
+  corner (`c7i.4xlarge` ideal, `c6i.4xlarge` network; engine and model pins
+  match). These runs cannot distinguish a repeatable supply response from run
+  or worker sensitivity.
 - **Both bounded quantities stay inside.** `p_cmp_f050_uw` at 183.155 µW is
   16.8 µW under its 200 µW manifest ceiling — the remaining margin is 0.25×
-  the paired move, so a second excursion of this size at a corner whose
-  comparator term already sits near 115 µW would cross it; that is stated,
-  not absorbed, and the ceiling is the deck's own bias-sanity check
+  the paired move. An increase of that size (68.572 µW) would cross the ceiling
+  only from a starting value above 131.428 µW (from 115 µW it reaches
+  183.572 µW); that is stated, not absorbed, and the ceiling is the deck's own bias-sanity check
   (`tb.json`), not a spec row. Worst `p_total` 286.672 µW leaves **3.49×**
   against 1 mW and **1.74×** against the 500 µW stretch. Excluding the
   `tt_-40c` row the worst f050 is 219.740 µW at `ff_125c_3.63v` (+0.5 % on
@@ -2274,10 +2279,11 @@ Paired same-commit difference, network minus ideal control
   control leaves**, so `compare_vdd.py`'s standing sentence holds — but the
   "nil sensitivity" reading the Supply row carries from September is **no
   longer the whole finding** on this netlist: the network is nil on every
-  deterministic term and measurably not nil on the mid-scale comparator
-  decision at one corner. Whether either excursion reproduces is unmeasured
-  (one run each), and the engine and PDK changed under both, so nothing here
-  is attributed. Tracked by #107 and reported in the Supply row's (2b)
+  deterministic term, while the mid-scale comparator current at one corner
+  differed between the arms, for a cause these runs do not establish. Whether
+  either excursion reproduces is unmeasured (one run each). No open issue
+  tracks a repeat; #107 (closed 2026-08-07) covered an earlier excursion of
+  this class and is historical context only. Reported in the Supply row's (2b)
   paragraph; DR-0036's values and every ratified bound are unchanged.
 
 ---
