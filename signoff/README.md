@@ -7,7 +7,7 @@ signoff --manifest`, with the grader's own output committed under
 [`reports/`](reports/) and re-derived by CI on every pull request.
 
 Current verdict — record <!-- signoff:current-record -->
-[`20261228-010634-87ba3ab1`](records/20261228-010634-87ba3ab1.md):
+[`20261228-053528-e36621c9`](records/20261228-053528-e36621c9.md):
 
 ```
 block: gf180-sar-adc  kind: mixed-signal
@@ -350,7 +350,7 @@ footnotes above). Each row's
 reasoning — and every coverage disclosure the checklist requires the
 *claimant* to make, which a `met` verdict does not discharge — is not
 in <!-- signoff:current-record -->
-[`records/20261228-010634-87ba3ab1.md`](records/20261228-010634-87ba3ab1.md)
+[`records/20261228-053528-e36621c9.md`](records/20261228-053528-e36621c9.md)
 alone. Each record's own title says what it re-pinned or re-pointed and
 whether it moved a row, and its `**Supersedes:**` line links its predecessor,
 so the chain behind the citation above is read by walking it backwards from
@@ -478,6 +478,9 @@ stays true whichever record the citation above names:
 - [`20261228-010634-87ba3ab1`](records/20261228-010634-87ba3ab1.md) — item 8 re-pinned after PR #1443's second review
   qualified the one-corner claim (`ff_125c_3.30v` also moved); verdict
   unchanged at 20/22, no row moved.
+- [`20261228-053528-e36621c9`](records/20261228-053528-e36621c9.md) — MiM bottom plates contacted through Via4 (#1419): items 2, 3,
+  4, 7, 9 and 11 re-run and re-pointed onto the new stream; verdict unchanged
+  at 20/22, no row moved.
 
 ## What is here
 

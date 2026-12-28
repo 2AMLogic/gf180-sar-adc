@@ -564,12 +564,32 @@ assert VIA_SIDE + 2 * VIA_METAL_MARGIN >= _METAL2_WIDTH_MIN, (
 assert VIA_SIDE + 2 * VIA_METAL_MARGIN >= _METAL5_WIDTH_MIN, (
     "top-plate Via4 landing pad narrower than metal5.width.1"
 )
-#: The down-stack's Via3 sits in the Metal4 ring OUTSIDE the FuseTop plate
-#: (see `draw_mim_cap`), so the ring has to be wide enough to hold it with
-#: `MIM_VIA4_ENCLOSURE`-equivalent margin on the outer edge.
-assert MIM_M4_ENCLOSURE >= VIA_SIDE + 2 * VIA_METAL_MARGIN, (
-    "Metal4 ring too narrow to hold the bottom-plate down-stack via"
-)
+#: `MIMTM.10(b)` (issue #1419): the MiM bottom plate "can only be connected
+#: through the higher Via", and no Via3 may touch it. So the bottom plate's
+#: contact is a **Via4 on a Metal4 landing tab** below the FuseTop plate,
+#: where `MIMTM.5` (Via4 to FuseTop, 0.4 um) and `MIMTM.2` (virtual-plate
+#: overlap of Via4, 0.4 um) leave exactly a 0.26 um cut:
+#: 0.4 + 0.26 + 0.4 = 1.06 um of Metal4 beyond the plate. The 0.6 um ring
+#: of `MIM_M4_ENCLOSURE` cannot hold it, which is why the footprint is no
+#: longer square. The pinned deck checks both halves (`mim.enclosing.via4.1`
+#: scopes to the virtual plate `FuseTop.sized(1.06) & Metal4`, which for a
+#: tab of exactly this depth is the whole drawn Metal4); the Via3
+#: prohibition itself is `layout/drc/mim_contacts.py`'s own check, because
+#: the native `MIMTM.10` only sees a Via3 under FuseTop.
+MIM_M4_LANDING = MIM_VIA4_ENCLOSURE + VIA_SIDE + MIM_VIA4_ENCLOSURE
+assert MIM_M4_LANDING >= 1060, "bottom-plate landing shallower than MIMTM.5 + V4.1 + MIMTM.2"
+#: The Metal4 patch that carries the Via4/Via3 pair of the down-stack
+#: (`draw_mim_bottom_riser`). It is ROUTING metal, not the bottom plate: it
+#: is electrically separate on Metal4 and joins the plate only through the
+#: Metal5 strip, so its Via3 touches no plate conductor. `MIMTM.1` requires
+#: `MIM_M4_SPACE` between routing Metal4 and every virtual bottom plate --
+#: the cap's own tab above it and the next row's ring below it -- which is
+#: what sets the array's row pitch.
+MIM_DROP_PAD = VIA_SIDE + 2 * VIA_METAL_MARGIN
+MIM_DROP_CHANNEL = MIM_M4_SPACE + MIM_DROP_PAD + MIM_M4_SPACE
+#: Depth from the landing tab's bottom edge to the down-stack patch's
+#: bottom edge: `MIMTM.1`'s clearance, then the patch.
+MIM_DROP_DEPTH = MIM_M4_SPACE + MIM_DROP_PAD
 
 #: Width of a top-level **Metal2 supply strap** (`stitch_metal2`, issue
 #: #378). Deliberately the SAME width as the Poly2 riser it replaces, so a
@@ -1930,7 +1950,9 @@ class MimCap:
     #: own `c_width`/`c_length`, and the extraction deck computes
     #: `C = area_cap * area(plate)` from it.
     plate: kdb.Box
-    #: Metal4 bottom plate, `MIM_M4_ENCLOSURE` outside `plate` on every side.
+    #: Metal4 bottom plate: `MIM_M4_ENCLOSURE` outside `plate` on three
+    #: sides and a `MIM_M4_LANDING` tab below it. Its lower-left corner is
+    #: the tile origin `(x0, y0)` the stack was drawn at.
     bottom: kdb.Box
     #: Via4 on the plate centre, present only when the cap was drawn as a
     #: recognised device (`device=True`).
@@ -1946,22 +1968,30 @@ class MimCap:
 
 
 def mim_footprint(cw: int, cl: int) -> tuple[int, int]:
-    """Drawn `(width, height)` of a `cw` x `cl`-plate MiM stack."""
-    return cw + 2 * MIM_M4_ENCLOSURE, cl + 2 * MIM_M4_ENCLOSURE
+    """Drawn `(width, height)` of a `cw` x `cl`-plate MiM stack: the plate,
+    `MIM_M4_ENCLOSURE` on the left, right and top, and the `MIM_M4_LANDING`
+    tab below (`MIMTM.10(b)` -- see `draw_mim_cap`)."""
+    return cw + 2 * MIM_M4_ENCLOSURE, cl + MIM_M4_ENCLOSURE + MIM_M4_LANDING
 
 
 def mim_pitch(cw: int, cl: int) -> tuple[int, int]:
     """Minimum legal tiling `(x_pitch, y_pitch)` for a `cw` x `cl`-plate MiM
-    unit: the drawn footprint plus `mim.space.1`'s bottom-plate spacing.
+    unit.
 
-    This is the whole area cost of a MiM array and it is set by the DRM, not
-    by this layout: this layout's ratified 4.0 um plate (DR-0019) cannot be
-    tiled tighter than 4.0 + 2 x 0.6 + 1.2 = 6.4 um without violating
-    `MIMTM.3` or `MIMTM.1` (it was 2.7136 + 2 x 0.6 + 1.2 = 5.1136 um at the
-    pre-DR-0019 2.7136 um plate).
+    X: the drawn footprint plus `mim.space.1`'s bottom-plate spacing.
+
+    Y: the footprint plus `MIM_DROP_CHANNEL` -- the routing channel every
+    row needs BELOW it for its units' down-stack patches. `MIMTM.1` keeps
+    routing Metal4 `MIM_M4_SPACE` from every virtual bottom plate, so the
+    channel is that clearance, the `MIM_DROP_PAD` patch, and the clearance
+    again; the pad is the only thing between two rows' Metal4 that is not
+    itself a plate. Since issue #1419 the pitch is therefore not square:
+    this layout's ratified 4.0 um plate (DR-0019) tiles at 6.4 x 8.6 um
+    (it was 6.4 x 6.4 um with the Via3-in-the-ring contact that `MIMTM.10`
+    forbids, and 5.1136 um square at the pre-DR-0019 2.7136 um plate).
     """
     w, h = mim_footprint(cw, cl)
-    return w + MIM_M4_SPACE, h + MIM_M4_SPACE
+    return w + MIM_M4_SPACE, h + MIM_DROP_CHANNEL
 
 
 def draw_mim_cap(
@@ -1989,10 +2019,13 @@ def draw_mim_cap(
     The stack, outward from the plate:
 
     * **FuseTop** = the plate, `cw` x `cl`, at `(x0 + MIM_M4_ENCLOSURE,
-      y0 + MIM_M4_ENCLOSURE)`;
+      y0 + MIM_M4_LANDING)`;
     * **Metal4** = the bottom plate, `MIM_M4_ENCLOSURE` (`MIMTM.3`, 0.6 um)
-      outside the plate on every side -- a *rule*, so the footprint is
-      derived rather than chosen;
+      outside the plate on the left, right and top, and a tab
+      `MIM_M4_LANDING` (1.06 um) deep below it -- the landing the bottom
+      plate's Via4 needs under `MIMTM.10(b)` (issue #1419; see the
+      constant). A rule each, so the footprint is derived rather than
+      chosen;
     * with `device=True`, **CAP_MK** (117/5) and **MIM_L_MK** (117/10) over
       the plate, plus a **Via4** on the plate centre and a **Metal5** landing
       pad over it.
@@ -2010,17 +2043,20 @@ def draw_mim_cap(
     `metals[3] <-> metals[4]` via to the extraction deck unless it belongs to
     a *recognised* capacitor (upstream klayout-tools#368 excludes exactly
     that overlap), so a Via4 on an unmarked stack would short the bottom
-    plate to the top-plate metal.
+    plate to the top-plate metal. The dummy ring draws the same Metal4 tab
+    as a real unit so an edge unit sees the same geometry, and nothing else.
     """
     if cw <= 0 or cl <= 0:
         raise ValueError(f"MiM plate must be positive, got {cw} x {cl}")
     plate = kdb.Box(
         x0 + MIM_M4_ENCLOSURE,
-        y0 + MIM_M4_ENCLOSURE,
+        y0 + MIM_M4_LANDING,
         x0 + MIM_M4_ENCLOSURE + cw,
-        y0 + MIM_M4_ENCLOSURE + cl,
+        y0 + MIM_M4_LANDING + cl,
     )
-    bottom = plate.enlarged(MIM_M4_ENCLOSURE, MIM_M4_ENCLOSURE)
+    bottom = kdb.Box(
+        x0, y0, x0 + cw + 2 * MIM_M4_ENCLOSURE, y0 + MIM_M4_LANDING + cl + MIM_M4_ENCLOSURE
+    )
     cell.shapes(layers[L_METAL4]).insert(bottom)
     cell.shapes(layers[L_FUSETOP]).insert(plate)
     if not device:
@@ -2056,17 +2092,37 @@ def draw_mim_bottom_riser(
     trunk: kdb.Box,
 ) -> None:
     """Wire `cap`'s Metal4 bottom plate down to the Metal1 `trunk` it belongs
-    to, on Metal3/Metal2 with a Via3/Via2/Via1 stack.
+    to: Via4 up to Metal5, then a separate Metal4 patch, then
+    Via3/Via2/Via1 on Metal3/Metal2.
 
-    The riser runs on **Metal2** for its whole vertical span, because that
-    span crosses the device row: Metal2 carries no connectivity to Metal1
-    except through a Via1, so the crossing is free, whereas a Metal1 riser
-    would short into every stub it passed. It lands on `trunk` with a single
-    Via1 -- the same "exactly one contact per terminal" discipline the Poly2
-    risers in `Channel` use.
+    WHY THE BOTTOM PLATE GOES UP BEFORE IT GOES DOWN (`MIMTM.10`, issue
+    #1419). The DRM's MiM option B forbids any Via3 on the bottom plate and
+    says the plate "can only be connected through the higher Via". Until
+    #1419 this riser put its Via3 in the Metal4 ring below the FuseTop
+    plate -- outside FuseTop, which is where the native deck's `MIMTM.10`
+    stops looking, but inside the virtual bottom plate `FuseTop.sized(1.06)
+    & Metal4`, which the rule's text covers. So the plate is now contacted
+    through the Via4 on the landing tab `draw_mim_cap` draws for it, onto a
+    Metal5 pad, and the down-stack lands on a **routing** Metal4 patch
+    `MIM_M4_SPACE` below the tab. That patch is a different Metal4 polygon
+    -- it touches no plate conductor on Metal4, and joins the plate only
+    through Metal5 -- so the Via3 on it is the "separate routing metal"
+    `MIMTM.10(b)` permits, and its `MIM_M4_SPACE` clearances to the tab above
+    and to the next row's ring below are `MIMTM.1`.
 
-    The Via3 that leaves the bottom plate is placed in the Metal4 ring
-    *outside* the FuseTop plate, so nothing is drawn under the dielectric.
+    The riser runs on **Metal2** below the patch for its whole vertical span,
+    because that span crosses whatever lies between: Metal2 carries no
+    connectivity to Metal1 except through a Via1, so the crossing is free,
+    whereas a Metal1 riser would short into every stub it passed. It lands on
+    `trunk` with a single Via1 -- the same "exactly one contact per terminal"
+    discipline the Poly2 risers in `Channel` use.
+
+    Stack, top to bottom, all on the cap's centre column: the tab's Via4 and
+    its Metal5 pad; a Metal5 strip down to the patch; the patch's Via4; the
+    `MIM_DROP_PAD`-square Metal4 patch; a Via3; the same-square Metal3 pad; a
+    Via2; the Metal2 strip; a Via1 on `trunk`. `trunk` is expected at or
+    below the patch (`gen_adc_top.py` places each row's trunks just under
+    its channel); a trunk above it would still be legal, only longer.
     """
     x = cap.bottom.center().x
     if not (trunk.left + VIA_SIDE <= x <= trunk.right - VIA_SIDE):
@@ -2074,24 +2130,46 @@ def draw_mim_bottom_riser(
             f"bottom-plate riser at x={x} does not land inside its trunk "
             f"({trunk.left}..{trunk.right}) -- the cap is not over its own net"
         )
-    # Via3 centred in the Metal4 ring below the plate.
-    y_top = (cap.bottom.bottom + cap.plate.bottom) // 2
     pad = VIA_SIDE // 2 + VIA_METAL_MARGIN
-    for via_layer, y in ((L_VIA3, y_top), (L_VIA2, y_top)):
-        cell.shapes(layers[via_layer]).insert(
-            kdb.Box(x - VIA_SIDE // 2, y - VIA_SIDE // 2,
-                    x + VIA_SIDE // 2, y + VIA_SIDE // 2)
-        )
-    cell.shapes(layers[L_METAL3]).insert(
-        kdb.Box(x - pad, y_top - pad, x + pad, y_top + pad)
+    half = VIA_SIDE // 2
+    y0 = cap.bottom.bottom
+
+    # 1: the landing Via4 on the tab. `MIMTM.5` keeps it `MIM_VIA4_ENCLOSURE`
+    #    below FuseTop and `MIMTM.2` the same above the tab's bottom edge.
+    y_land = y0 + MIM_VIA4_ENCLOSURE + half
+    assert cap.plate.bottom - (y_land + half) >= MIM_VIA4_ENCLOSURE, (
+        "bottom-plate Via4 violates MIMTM.5 (FuseTop to Via4)"
     )
+    landing_via = kdb.Box(x - half, y_land - half, x + half, y_land + half)
+    cell.shapes(layers[L_VIA4]).insert(landing_via)
+    cell.shapes(layers[L_METAL5]).insert(
+        landing_via.enlarged(VIA_METAL_MARGIN, VIA_METAL_MARGIN)
+    )
+
+    # 2: the routing Metal4 patch, `MIM_M4_SPACE` below the virtual plate.
+    patch_top = y0 - MIM_M4_SPACE
+    patch = kdb.Box(x - pad, patch_top - MIM_DROP_PAD, x + pad, patch_top)
+    y_drop = patch.center().y
+    cell.shapes(layers[L_METAL4]).insert(patch)
+    cell.shapes(layers[L_METAL5]).insert(
+        kdb.Box(x - pad, y_drop - pad, x + pad, y_land + pad)
+    )
+    cell.shapes(layers[L_VIA4]).insert(
+        kdb.Box(x - half, y_drop - half, x + half, y_drop + half)
+    )
+
+    # 3: the down-stack off the patch, in separate routing metal.
+    for via_layer in (L_VIA3, L_VIA2):
+        cell.shapes(layers[via_layer]).insert(
+            kdb.Box(x - half, y_drop - half, x + half, y_drop + half)
+        )
+    cell.shapes(layers[L_METAL3]).insert(patch)
     y_bot = trunk.center().y
     cell.shapes(layers[L_METAL2]).insert(
-        kdb.Box(x - pad, y_bot - pad, x + pad, y_top + pad)
+        kdb.Box(x - pad, min(y_bot, y_drop) - pad, x + pad, max(y_bot, y_drop) + pad)
     )
     cell.shapes(layers[L_VIA1]).insert(
-        kdb.Box(x - VIA_SIDE // 2, y_bot - VIA_SIDE // 2,
-                x + VIA_SIDE // 2, y_bot + VIA_SIDE // 2)
+        kdb.Box(x - half, y_bot - half, x + half, y_bot + half)
     )
 
 

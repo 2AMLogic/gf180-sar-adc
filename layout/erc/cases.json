@@ -33,6 +33,17 @@
         "evidence. NOTE that this makes README.md's old `no supply geometry",
         "above Metal1` finding false on purpose; the README says so.",
         "",
+        "WHAT ISSUE #1419 CHANGED HERE: `layout_sha256`, the substrate tie's",
+        "ten ring `well_boxes` in adc_block.supply-spec.json, and two figures",
+        "in the supply case's `erc_well_assertion_coverage`. The MiM bottom",
+        "plates are now contacted through Via4 (MIMTM.10), which grew the CDAC",
+        "row pitch 6.4 -> 8.6 um and the block 174.8 -> 210.46 um tall, so both",
+        "guard rings grew with it: drawn tap area 12081.728 -> 12181.576 um2",
+        "and the asserted share of the extent 73.7 -> 78.1 %. Every bar above",
+        "the notch floor moved up 35.66 um; re-derived from the ring's own",
+        "`Comp` footprint as before. `uncovered_tap_area_um2` is 0.0 again and",
+        "every other case reports what it reported on the old stream.",
+        "",
         "WHAT ISSUE #940 / DR-0050 CHANGED HERE: only `layout_sha256`, and that",
         "is the claim, in the same shape as #378's note above. The decode-bank",
         "T-gate PMOS fold (shared source/drain finger pairs) and the `vcm`",
@@ -90,7 +101,7 @@
     ],
     "layout": "layout/adc-top/adc_block.gds",
     "layout_top": "ADC_BLOCK",
-    "layout_sha256": "4dbbb57452f5e0acb1045527e75fd5d4da63457366596ce748d71f725a46ba2d",
+    "layout_sha256": "e028225309eb7b407afa40f3f8357879590fa3e477316a2d425ff1badc957958",
     "cases": [
         {
             "name": "adc_block.supply",
@@ -124,10 +135,10 @@
                     {
                         "id": "erc.missing_tie:[\"substrate_tie\"]",
                         "tap_layer": "22/0",
-                        "drawn_tap_area_um2": 12081.728,
+                        "drawn_tap_area_um2": 12181.576,
                         "uncovered_tap_area_um2": 0.0,
                         "uncovered_tap_fraction": 0.0,
-                        "extent_uncovered_fraction": 0.737345
+                        "extent_uncovered_fraction": 0.781143
                     }
                 ],
                 "erc_coverage_inapplicable_ids": []

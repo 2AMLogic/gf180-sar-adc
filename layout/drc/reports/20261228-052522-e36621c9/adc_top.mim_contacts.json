@@ -1,0 +1,14 @@
+{
+  "active_plates": 1024,
+  "active_plates_with_contact": 1024,
+  "active_plates_without_contact": 0,
+  "dummy_plates": 200,
+  "dummy_plates_with_cut": 0,
+  "exit_code": 0,
+  "fusetop_plates": 1224,
+  "shorted_top_and_bottom_metal5": 0,
+  "via3_on_bottom_metal": 0,
+  "via3_on_virtual_plate": 0,
+  "via4_contacts_outside_fusetop": 1024,
+  "violations": []
+}
