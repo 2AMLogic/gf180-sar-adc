@@ -34,10 +34,7 @@ runs:
         set -euo pipefail
         version='${{ inputs.version }}'
         sha256="$("${GITHUB_ACTION_PATH}/verify-release.sh" "${version}")"
-        {
-          echo "sha256=${sha256}"
-          echo "short=${sha256:0:12}"
-        } >> "$GITHUB_OUTPUT"
+        echo "sha256=${sha256}" >> "$GITHUB_OUTPUT"
         echo "ngspice-${version}.tar.gz SHA-256: ${sha256}"
 
     - name: Restore ngspice build
@@ -50,7 +47,7 @@ runs:
         # -v2 is this action's build recipe. v1 predates the digest check and
         # its entries were built from an unverified download; bump the suffix
         # again when the configure flags below change.
-        key: ngspice-${{ inputs.version }}-${{ runner.os }}-${{ runner.arch }}-${{ steps.digest.outputs.short }}-v2
+        key: ngspice-${{ inputs.version }}-${{ runner.os }}-${{ runner.arch }}-${{ steps.digest.outputs.sha256 }}-v2
 
     - name: Build ngspice from source
       if: steps.cache.outputs.cache-hit != 'true'

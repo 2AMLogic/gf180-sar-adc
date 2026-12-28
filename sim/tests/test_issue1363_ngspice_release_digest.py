@@ -90,9 +90,6 @@ class VerifyReleaseTests(unittest.TestCase):
                 self.assertNotEqual(code, 0, out)
                 self.assertIn("no SHA-256 is recorded for the ngspice 47", out)
                 self.assertIn("ngspice-47.tar.gz", out)
-        code, out = _run(SCRIPT, "47")
-        self.assertNotEqual(code, 0, out)
-        self.assertIn("ngspice 47", out)
 
     def test_errors_go_to_stderr_so_a_capture_cannot_swallow_them(self):
         # The action resolves the digest with sha256="$(verify-release.sh ...)"
@@ -142,8 +139,21 @@ class ActionWiringTests(unittest.TestCase):
             self.yml.index("name: Resolve the release tarball's SHA-256"),
             self.yml.index("name: Restore ngspice build"),
         )
-        cache = self._step("Restore ngspice build")
-        self.assertIn("steps.digest.outputs.short", cache)
+
+    def _restore_key(self, digest):
+        """The restore key as the runner would render it for `digest`."""
+        key = re.search(r"key:\s*(.+)", self._step("Restore ngspice build")).group(1)
+        return key.replace("${{ steps.digest.outputs.sha256 }}", digest)
+
+    def test_suffix_only_digest_edit_changes_the_restore_key(self):
+        # A populated key skips the build step, and with it the tarball check,
+        # so every character of the recorded digest has to reach the key.
+        self.assertIn('echo "sha256=${sha256}"', self.yml)
+        edited = NGSPICE_46_SHA256[:-1] + "0"
+        self.assertNotEqual(edited, NGSPICE_46_SHA256)
+        self.assertNotEqual(
+            self._restore_key(NGSPICE_46_SHA256), self._restore_key(edited)
+        )
 
     def test_cache_key_is_not_the_legacy_unverified_one(self):
         cache = self._step("Restore ngspice build")

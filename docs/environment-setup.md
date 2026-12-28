@@ -140,7 +140,7 @@ locally by `sim/tests/test_issue1363_ngspice_release_digest.py`.
    re-run `bash sim/selftest.sh`.
 
 No separate step is needed to invalidate the older build cache: the key is
-`ngspice-<major>-<os>-<arch>-<first 12 hex of the digest>-v2`, so it changes
+`ngspice-<major>-<os>-<arch>-<full SHA-256 digest>-v2`, so it changes
 with the version and with the digest. The first run after a bump is a cache
 miss that builds from the verified tarball, and the previous entry is never
 looked up again. A corrected digest for the *same* version moves the key the
