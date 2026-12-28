@@ -49,7 +49,7 @@ import klt_env  # noqa: E402
 
 GDS = "layout/adc-top/adc_block.gds"
 TOP = "ADC_BLOCK"
-CURATED_REPORT = "layout/drc/reports/20261224-034009-8379d190/adc_block.drc.json"
+CURATED_REPORTS = REPO / "layout/drc/reports"
 EXPECTED = HERE / "expected_rule_categories.txt"
 REPORTS = HERE / "reports"
 RECORDS = HERE / "records"
@@ -183,15 +183,23 @@ def per_rule(report: dict, origin: dict) -> dict:
     return out
 
 
+def curated_report(gds_sha256: str, root: Path = CURATED_REPORTS) -> Path:
+    """The newest curated adc_block report made from the GDS with this hash."""
+    for path in sorted(root.glob("*/adc_block.drc.json"), reverse=True):
+        made_from = json.loads(path.read_text()).get("provenance", {}).get("input", {})
+        if made_from.get("content_hash") == f"sha256:{gds_sha256}":
+            return path
+    raise Failure("no curated report was made from this GDS; run layout/drc/run_drc.py first")
+
+
 def run(klt: str, deck: Path, work: str) -> tuple[dict, dict]:
     gds = REPO / GDS
     report = native(klt, deck, GDS)
     origin = origins(gds)
     rules = per_rule(report, origin)
 
-    curated = json.loads((REPO / CURATED_REPORT).read_text())
-    require(curated["provenance"]["input"]["content_hash"] == f"sha256:{klt_env.sha256(gds)}",
-            "curated report was made from a different GDS")
+    curated_path = curated_report(klt_env.sha256(gds))
+    curated = json.loads(curated_path.read_text())
     ours = sorted(block_box(m, origin) for m in report["violations"] if m["rule"] == "SB.10")
     theirs = sorted(tuple(m["bbox"][k] for k in ("left", "bottom", "right", "top"))
                     for m in curated["violations"] if m["rule"] == "poly2.enclosing.sab.1")
@@ -222,7 +230,7 @@ def run(klt: str, deck: Path, work: str) -> tuple[dict, dict]:
         "violation_count": report["violation_count"],
         "rules": rules,
         "curated_comparison": {
-            "curated_report": CURATED_REPORT,
+            "curated_report": str(curated_path.relative_to(REPO)),
             "curated_markers": len(theirs),
             "native_sb10_markers": len(ours),
             "identical_boxes": ours == theirs,
@@ -244,6 +252,15 @@ def publishable(report: dict) -> bytes:
     text = json.dumps(report, indent=1) + "\n"
     text = text.replace(os.path.expanduser("~"), "$HOME")
     return gzip.compress(text.encode(), 9, mtime=0)
+
+
+def sb10_verdict(cmp_: dict) -> str:
+    if not cmp_["identical_boxes"]:
+        return "and the boxes differ."
+    if not cmp_["native_sb10_markers"]:
+        return "so neither deck reports the comparator resistor finding (#838) on this GDS."
+    return ("with identical boxes. The comparator resistor markers (#838) are confirmed, "
+            "but they are **not** the only finding.")
 
 
 def record_lines(rec_id: str, s: dict, issue: str | None) -> list[str]:
@@ -292,16 +309,12 @@ def record_lines(rec_id: str, s: dict, issue: str | None) -> list[str]:
         "",
         f"The curated report (`{cmp_['curated_report']}`) has {cmp_['curated_markers']} "
         f"`poly2.enclosing.sab.1` markers. The native deck reports "
-        f"{cmp_['native_sb10_markers']} `SB.10` markers, "
-        + ("with identical boxes. The comparator resistor markers (#838) are confirmed, "
-           "but they are **not** the only finding."
-           if cmp_["identical_boxes"] else "and the boxes differ."),
+        f"{cmp_['native_sb10_markers']} `SB.10` markers, " + sb10_verdict(cmp_),
         "",
-        "## Sharing one layout change with #838",
+        "## Layout follow-ups",
         "",
-        "- #1402 (MOSFET gate end cap and head): moves `comparator.gds` and `adc_block.gds`, "
-        "as #838 does. Candidate to share.",
-        "- #1404 (dummy `CAP_MK`): moves `adc_block.gds`. Candidate to share.",
+        "- #1402 (MOSFET gate end cap and head): moves `comparator.gds` and `adc_block.gds`.",
+        "- #1404 (dummy `CAP_MK`): moves `adc_block.gds`.",
         "- #1403 (unit cap area): needs a spec decision first. Do not wait for it.",
         "",
         "## Negative control",
