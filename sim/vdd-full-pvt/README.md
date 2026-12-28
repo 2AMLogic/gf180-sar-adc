@@ -343,11 +343,39 @@ pair was not re-simulated; issue #1433 then re-took the governing ideal-`V_cm`
 record on the current extraction ([`20261227-230925-d87a7b2`](../adc-inl-dnl/records/20261227-230925-d87a7b2.md),
 deck sha256 `0ecb3eec…`, extraction `20261227-181227-015a77f8`), which is
 what let this pair's preflight pass: `run_full_pvt.sh`'s `adc-inl-dnl-extracted`
-row now pins that record (as its `dr0014-sampling-extracted` row pins #1436's
-`20261227-221925-77e01c9`), so `PREFLIGHT_ONLY=1` passes on the committed deck
-again. Both arms ran from their own clean clone of `58677e0c` through the
-script itself, `--corners tt ss ff`, 27/27 PASS, Spot batch fleet (runner klt
-0.10.0 `[match]`, ngspice 47, open_pdks `f6eeac7`), no local grid.
+row now pins that record, so `PREFLIGHT_ONLY=1` passes for it on the committed
+deck again. (`dr0014-sampling-extracted` stays pinned to the published Gain
+error citation, `20261020-233008-0bf0747`, and fails its preflight until #886
+moves that citation.) Both arms ran from a clean clone of `58677e0c`,
+`--corners tt ss ff`, 27/27 PASS, Spot batch fleet (runner klt 0.10.0
+`[match]`, ngspice 47, open_pdks `f6eeac7`), no local grid. `58677e0c` is kept
+reachable as a merged parent in this repository's history.
+
+**How the committed records were produced.** Not by the wrapper: its blocking
+run is the partial attempt described below. Each arm was submitted and then
+collected with `run_corners.py`, using the arguments `run_full_pvt.sh`
+assembles (`fpvt_arm_args`):
+
+```bash
+# network arm only: generate the variant deck first
+python3 sim/vdd-drive-impedance/gen_vdd_variant.py \
+    --deck sim/adc-inl-dnl/testbench/tb_adc_inl_dnl_extracted.spice \
+    --z-ohm 3 --c-dec-nf 40 --corner-hz 1e6 \
+    --out sim/.work/vdd-full-pvt/variants/tb_adc-inl-dnl-extracted_vddnet.spice
+
+# DECK: that variant (network arm) or the committed deck (ideal arm).
+# PROV / NOTE: the record's own `Netlist provenance` field and its
+# `ISSUE #393` / `PAIRED IDEAL-V_DD CONTROL` note, verbatim.
+# OLD: 20261007-044830-800bf53 (network) or 20261007-044826-800bf53 (ideal).
+python3 sim/run_corners.py adc-inl-dnl --corners tt ss ff --backend batch \
+    --netlist "$DECK" --netlist-provenance "$PROV" --note "$NOTE" \
+    --supersedes "$OLD" --submit-only
+python3 sim/run_corners.py --collect <submission dir printed by the submit>
+```
+
+The script's `TIMEOUT`, `JOBS` and `NGSPICE_THREADS` arguments are not shown:
+they are host-side knobs, and their values for these submissions were not
+recorded separately.
 
 | arm | new record | supersedes | fleet jobs | wall |
 |---|---|---|---|---|
@@ -365,9 +393,9 @@ argv the script assembles, captured verbatim from that attempt's record. The
 two collects then reserved the *same* record id (`20261228-031735-58677e0`:
 one start second, one commit), so the first ideal collect was discarded and
 the ideal arm submitted once more for a distinct id. It is worth recording
-what that discarded control showed: 27/27 PASS, and it reproduced #1433's
-governing record on **0 of 85 × 27 differing cells** — the committed control
-below does the same.
+what that discarded control showed: 27/27 PASS, and it differed from #1433's
+governing record in **0 of 2,241 stored measurement cells** (83 × 27), as does
+the committed control below.
 
 **Paired same-commit difference** (`compare_vdd.py`, control
 `…034026…` → network `…031735…`): the V_DD network moves the governing
@@ -380,8 +408,7 @@ linearity figures by less than the printed precision of the row.
 
 The largest paired move over all 27 bounded `inl_*`/`dnl_*` measures is
 **0.002695 LSB** (`inl_t384_lsb`, `ff_125c_3.63v`), 282× inside its margin;
-next `inl_t640_lsb` 0.002405 LSB (342×) and `dnl_t128_t129_lsb` 0.000366 LSB
-(2169×). `gain_err_lsb` moves ≤ 9e-5 LSB and `vref_droop_mv` ≤ 3.4e-5 mV.
+next `inl_t640_lsb` 0.002405 LSB (342×) and `dnl_t767_t768_lsb` 0.000595 LSB. `gain_err_lsb` moves ≤ 9e-5 LSB and `vref_droop_mv` ≤ 3.4e-5 mV.
 `compare_vdd.py` reports **no measurement leaving its manifest bound under the
 network that the control leaves**. September's reading — the static-linearity
 row is insensitive to the external V_DD budget — holds on this netlist at the
@@ -394,8 +421,12 @@ every delta mixes layout, engine and PDK and is reported, not attributed):
 
 | arm | Sept worst \|INL\| → now | Sept worst \|DNL\| → now | largest per-corner move |
 |---|---|---|---|
-| ideal `…044826` → `…034026…` | 0.517545 → 0.256979 LSB (`inl_t768` → `inl_t255`, `ss_125c_2.97v`) −50.3 % | 0.681240 → 0.206147 LSB (`dnl_t767_t768` → `dnl_t128_t129`, same corner) −69.7 % | `inl_t768_lsb` 0.517545 → 0.0667082 at `ss_125c_2.97v` |
+| ideal `…044826` → `…034026…` | 0.517545 → 0.256979 LSB (`inl_t768` → `inl_t255`, `ss_125c_2.97v`) −50.3 % | 0.681240 → 0.206147 LSB (`dnl_t767_t768` → `dnl_t128_t129`, same corner) −69.7 % | `dnl_t767_t768_lsb` 0.681240 → 0.152897 at `ss_125c_2.97v` |
 | network `…044830` → `…031735…` | 0.517513 → 0.256954 LSB (same transitions, same corner) −50.4 % | 0.681199 → 0.206152 LSB (same) −69.7 % | `dnl_t767_t768_lsb` 0.681199 → 0.152916 at `ss_125c_2.97v` |
+
+At #1436's reporting tolerance (max(0.001 LSB, 1 % of the larger magnitude)),
+25 of the 27 terms moved in each arm; the per-term table and disposition are in
+[`sim/requalification-617-vdd-vcm-switching-fullpvt.md`](../requalification-617-vdd-vcm-switching-fullpvt.md#movement-beyond-the-reporting-tolerance-inl--dnl-september--current).
 
 The measures that set the row's worst figures moved *toward* zero by half or
 more, and the #1433 ideal re-take found the same direction on its own arm

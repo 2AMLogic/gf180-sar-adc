@@ -115,41 +115,107 @@ block PEX on the current GDS and refreshed the 7.analog citation), and the
 three #886 campaign re-takes this remainder waited on have minted fresh
 clean-tree governing records on the current extraction
 (`20261227-181227-015a77f8`): INL / DNL (#1433, PR #1444), Power (#1435, PR
-#1443) and DR-0014 sampling (#1436). That is what unblocked the preflight
+#1443) and DR-0014 sampling (#1436). That is what unblocked the INL / DNL preflight
 gate. Pinned PDK open_pdks `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`, fleet
 runner klt 0.10.0 `[match]` against submitting host `klt 0.10.14.dev1524`,
 ngspice 47, `KLT_SIM_BACKEND=batch`. No local grid anywhere in this pass.
 
 ## Tooling: the DECKS gate re-pinned
 
-`sim/vdd-full-pvt/run_full_pvt.sh`'s extracted rows pinned September records
-whose deck sha256 no longer matched the committed decks, so
-`PREFLIGHT_ONLY=1 ./sim/vdd-full-pvt/run_full_pvt.sh` refused every run on
-`main` (the same state #1435 fixed for `adc-power-extracted`). The
-`dr0014-sampling-extracted` row now pins `20261227-221925-77e01c9` and the
-`adc-inl-dnl-extracted` row pins `20261227-230925-d87a7b2`, the governing
-records #1436 and #1433 minted on exactly these bytes; preflight passes for
-those two rows and for `adc-power-extracted`. It still fails, by design, on
-`adc-enob-fft-extracted`: that row pins `20260923-111149-904af96` because no
-record on the current extraction exists for its deck (below). Because the
+`sim/vdd-full-pvt/run_full_pvt.sh`'s `adc-inl-dnl-extracted` row pinned a
+September record whose deck sha256 no longer matched the committed deck, so
+its preflight refused every run on `main` (the same state #1435 fixed for
+`adc-power-extracted`). That row now pins `20261227-230925-d87a7b2`, the
+governing record #1433 minted on exactly these bytes and the one
+`sim/characterization-summary.md` cites; preflight passes for it and for
+`adc-power-extracted`. Two extracted rows still fail, by design:
+
+- `dr0014-sampling-extracted` pins the published Gain error citation,
+  `20261020-233008-0bf0747`. #1436's newer `20261227-221925-77e01c9` ran the
+  current deck, but the summary does not cite it yet (#886), and the preflight
+  asserts reproduction of a published figure. Move the pin together with that
+  citation.
+- `adc-enob-fft-extracted` pins `20260923-111149-904af96` because no record on
+  the current extraction exists for its deck (below).
+
+Because the
 script is pinned by signoff item 9.analog, the edit was re-attested in the
 same PR (`klt signoff --attest 9`, the pinned grader in a throwaway venv, then
 `run_signoff.py --regen` with a new signoff record): signoff record
-`signoff/records/20261228-040708-58677e0c.md` (165/165 checks), no T1 row moved.
+`signoff/records/@@SIGNOFF@@.md` (165/165 checks), no T1 row moved.
 
 ## Re-qualified
 
 | experiment | new record(s) | supersedes | old-vs-new |
 |---|---|---|---|
-| vdd-full-pvt, adc-inl-dnl-extracted pair (the one arm #867 left this issue to run) | `sim/adc-inl-dnl/records/20261228-034026-58677e0.md` (ideal control) / `20261228-031735-58677e0.md` (V_DD network) | `20261007-044826-800bf53` / `20261007-044830-800bf53` | 27 + 27 points, both PASS at 27/27, both clean at `58677e0c`. Paired same-commit: worst \|INL\| 0.256979 → 0.256954 LSB, worst \|DNL\| 0.206147 → 0.206152 LSB (both `ss_125c_2.97v`); largest bounded paired move 0.002695 LSB (`inl_t384_lsb`, `ff_125c_3.63v`), 282× inside its margin; `compare_vdd.py` reports no measurement leaving its bound under the network. Against September (ngspice-46 / `c6d73a3`, so layout + engine + PDK mixed): network worst \|INL\| 0.517513 → 0.256954 (−50.4 %), \|DNL\| 0.681199 → 0.206152 (−69.7 %), same transitions and corner. The terms that set those worst figures moved toward zero by half or more; 9 of the 27 bounded measures moved slightly away from zero in both arms, largest `inl_t640_lsb` 0.1511 → 0.1786 LSB (+18 %, 5.6× inside its bound). The ideal control reproduces #1433's governing record on 0 of 85 × 27 cells. Full tables: `sim/vdd-full-pvt/README.md`, "Re-take on the current extraction: the INL / DNL pair" |
+| vdd-full-pvt, adc-inl-dnl-extracted pair (the one arm #867 left this issue to run) | `sim/adc-inl-dnl/records/20261228-034026-58677e0.md` (ideal control) / `20261228-031735-58677e0.md` (V_DD network) | `20261007-044826-800bf53` / `20261007-044830-800bf53` | 27 + 27 points, both PASS at 27/27, both clean at `58677e0c`. Paired same-commit: worst \|INL\| 0.256979 → 0.256954 LSB, worst \|DNL\| 0.206147 → 0.206152 LSB (both `ss_125c_2.97v`); largest bounded paired move 0.002695 LSB (`inl_t384_lsb`, `ff_125c_3.63v`), 282× inside its margin; `compare_vdd.py` reports no measurement leaving its bound under the network. Against September (ngspice-46 / `c6d73a3`, so layout + engine + PDK mixed): network worst \|INL\| 0.517513 → 0.256954 (−50.4 %), \|DNL\| 0.681199 → 0.206152 (−69.7 %), same transitions and corner. The terms that set those worst figures moved toward zero by half or more; 9 of the 27 bounded measures moved slightly away from zero in both arms, largest `inl_t640_lsb` 0.1511 → 0.1786 LSB (+18 %, 5.6× inside its bound). The ideal control differs from #1433's governing record in 0 of 2,241 stored measurement cells (83 columns × 27 corners). Old-vs-new movement against September and its disposition: "Movement beyond the reporting tolerance" below. Full tables: `sim/vdd-full-pvt/README.md`, "Re-take on the current extraction: the INL / DNL pair" |
 | vdd-full-pvt, adc-power-extracted pair | `20261227-221712-77e01c9` / `20261227-223639-77e01c9` | `20260923-102440-904af96` / `20261007-072514-800bf53` | not run here: already re-qualified by #1435 (PR #1443), both arms at `77e01c9`, 27/27 PASS. Power verdict PASS unchanged; governing figure 218.6 → 229.5 µW (ideal) / 286.7 µW (network); the mid-scale comparator-current excursions are stated there, not absorbed |
 | vdd-full-pvt, dr0014-sampling-extracted pair | `20261227-221925-77e01c9` / `20261227-223624-ee255f6` | `20261020-231428-0bf0747` / `20261020-235636-0bf0747` | not run here: already re-qualified by #1436, both arms on the current extraction, 27/27 PASS. Gain-error verdict unchanged; `sim/dr0014-sampling/investigations/20261227-issue-1436-extraction-refresh.md` |
 
 No metric left a ratified bound in any of the three pairs, so no follow-up
-decision record arises from this tranche. The two new INL / DNL records are
+decision record arises from this tranche.
+
+### Movement beyond the reporting tolerance (INL / DNL, September → current)
+
+**Tolerance.** The one sibling #1436 used
+(`sim/dr0014-sampling/requal_delta.py`): a term is *moved* when
+|new − old| > max(0.001 LSB, 1 % of the larger magnitude) at any corner. It is
+a reporting threshold, not a spec bound.
+
+**Moved: 25 of the 27 `inl_t*`/`dnl_*` terms, in both arms.** Only
+`inl_t1_lsb` and `inl_t1023_lsb` stay inside it. The full per-term table is
+[below](#per-term-movement-inl--dnl-september--current). The largest moves, all
+at `ss_125c_2.97v` in the ideal arm, are `dnl_t767_t768_lsb` 0.681240 →
+0.152897 LSB (0.528343), `inl_t768_lsb` 0.517545 → 0.066708 LSB (0.450837) and
+`dnl_t768_t769_lsb` −0.462025 → −0.012506 LSB (0.449519). Against the 0.5 LSB
+stretch target, each arm goes from one corner missing it (`ss_125c_2.97v`) to
+none.
+
+**Disposition (#617): accepted, no follow-up issue and no decision record.**
+Every term is inside the ratified < 1 LSB bound in both arms, the ratified
+verdict is unchanged, and the current figures are already the published ones
+(#1433). The movement is **not attributed**: the September baselines differ
+from these runs in layout (re-extracted since, #837 / #867), engine (ngspice-46
+→ 47) and PDK (`c6d73a3` → `f6eeac7`) at once. The two new INL / DNL records are
 excepted against their governing citations in
 `sim/tools/characterization_citation_exceptions.json` (paired V_DD-network
 arms, the same shape as the #1435 Power pair).
+
+### Per-term movement (INL / DNL, September → current)
+
+Each cell is at the corner of that term's largest |new − old|. Ideal arm:
+`20261007-044826-800bf53` → `20261228-034026-58677e0`. Network arm:
+`20261007-044830-800bf53` → `20261228-031735-58677e0`. All values in LSB.
+
+| term | ideal old → new | \|Δ\| | corner | moved | network old → new | \|Δ\| | corner | moved |
+|---|---|---|---|---|---|---|---|---|
+| `inl_t1_lsb` | 0.000000 → 0.000000 | 0.000000 | `tt_-40c_2.97v` | no | 0.000000 → 0.000000 | 0.000000 | `tt_-40c_2.97v` | no |
+| `inl_t2_lsb` | -0.044847 → -0.045968 | 0.001121 | `ff_-40c_3.30v` | yes | -0.044862 → -0.045974 | 0.001111 | `ff_-40c_3.30v` | yes |
+| `inl_t128_lsb` | -0.282174 → -0.238504 | 0.043670 | `ss_125c_2.97v` | yes | -0.282220 → -0.238482 | 0.043738 | `ss_125c_2.97v` | yes |
+| `inl_t129_lsb` | -0.031193 → 0.009028 | 0.040221 | `tt_-40c_3.30v` | yes | -0.031204 → 0.009090 | 0.040293 | `tt_-40c_3.30v` | yes |
+| `inl_t255_lsb` | -0.303182 → -0.256979 | 0.046203 | `ss_125c_2.97v` | yes | -0.303220 → -0.256954 | 0.046266 | `ss_125c_2.97v` | yes |
+| `inl_t256_lsb` | -0.054189 → -0.058990 | 0.004801 | `ff_125c_3.30v` | yes | -0.054200 → -0.058987 | 0.004787 | `ff_125c_3.30v` | yes |
+| `inl_t257_lsb` | -0.009280 → -0.013023 | 0.003742 | `ff_125c_3.63v` | yes | -0.009272 → -0.013012 | 0.003739 | `ff_125c_3.63v` | yes |
+| `inl_t384_lsb` | -0.288811 → -0.239704 | 0.049107 | `ss_125c_2.97v` | yes | -0.288840 → -0.239686 | 0.049154 | `ss_125c_2.97v` | yes |
+| `inl_t511_lsb` | -0.271988 → -0.224514 | 0.047474 | `ss_125c_2.97v` | yes | -0.272023 → -0.224501 | 0.047522 | `ss_125c_2.97v` | yes |
+| `inl_t512_lsb` | -0.021602 → -0.029261 | 0.007659 | `ff_27c_2.97v` | yes | -0.021433 → -0.029414 | 0.007981 | `ff_125c_3.30v` | yes |
+| `inl_t513_lsb` | 0.039138 → 0.031748 | 0.007390 | `ff_125c_3.63v` | yes | 0.039150 → 0.031754 | 0.007396 | `ff_125c_3.63v` | yes |
+| `inl_t640_lsb` | -0.082016 → -0.178637 | 0.096621 | `ss_125c_2.97v` | yes | -0.081997 → -0.178514 | 0.096517 | `ss_125c_2.97v` | yes |
+| `inl_t767_lsb` | -0.020154 → -0.112185 | 0.092031 | `ss_-40c_3.63v` | yes | -0.020186 → -0.112171 | 0.091985 | `ss_-40c_3.63v` | yes |
+| `inl_t768_lsb` | 0.517545 → 0.066708 | 0.450837 | `ss_125c_2.97v` | yes | 0.517513 → 0.066719 | 0.450794 | `ss_125c_2.97v` | yes |
+| `inl_t769_lsb` | 0.076351 → 0.050105 | 0.026245 | `ff_125c_3.63v` | yes | 0.076369 → 0.050094 | 0.026276 | `ff_125c_3.63v` | yes |
+| `inl_t896_lsb` | -0.508205 → -0.192506 | 0.315699 | `ss_125c_2.97v` | yes | -0.508218 → -0.192478 | 0.315740 | `ss_125c_2.97v` | yes |
+| `inl_t1022_lsb` | -0.205609 → -0.143953 | 0.061656 | `ss_125c_2.97v` | yes | -0.205614 → -0.143957 | 0.061657 | `ss_125c_2.97v` | yes |
+| `inl_t1023_lsb` | 0.000000 → 0.000000 | 0.000000 | `ff_125c_3.63v` | no | -0.000000 → 0.000000 | 0.000000 | `ss_-40c_3.63v` | no |
+| `dnl_t1_t2_lsb` | -0.046789 → -0.047904 | 0.001115 | `ff_-40c_3.30v` | yes | -0.046804 → -0.047909 | 0.001105 | `ff_-40c_3.30v` | yes |
+| `dnl_t128_t129_lsb` | 0.250211 → 0.206147 | 0.044064 | `ss_125c_2.97v` | yes | 0.250212 → 0.206152 | 0.044060 | `ss_125c_2.97v` | yes |
+| `dnl_t255_t256_lsb` | 0.252185 → 0.205125 | 0.047060 | `ss_125c_2.97v` | yes | 0.252196 → 0.205125 | 0.047071 | `ss_125c_2.97v` | yes |
+| `dnl_t256_t257_lsb` | 0.038233 → 0.039858 | 0.001625 | `tt_27c_3.63v` | yes | 0.035612 → 0.037120 | 0.001508 | `ss_-40c_3.63v` | yes |
+| `dnl_t511_t512_lsb` | 0.247704 → 0.200046 | 0.047658 | `ss_125c_2.97v` | yes | 0.247959 → 0.199524 | 0.048435 | `ss_125c_2.97v` | yes |
+| `dnl_t512_t513_lsb` | 0.056467 → 0.057977 | 0.001510 | `ff_27c_2.97v` | yes | 0.056473 → 0.057968 | 0.001495 | `ff_27c_2.97v` | yes |
+| `dnl_t767_t768_lsb` | 0.681240 → 0.152897 | 0.528343 | `ss_125c_2.97v` | yes | 0.681199 → 0.152916 | 0.528283 | `ss_125c_2.97v` | yes |
+| `dnl_t768_t769_lsb` | -0.462025 → -0.012506 | 0.449519 | `ss_125c_2.97v` | yes | -0.462010 → -0.012512 | 0.449498 | `ss_125c_2.97v` | yes |
+| `dnl_t1022_t1023_lsb` | 0.203653 → 0.142002 | 0.061651 | `ss_125c_2.97v` | yes | 0.203658 → 0.142006 | 0.061652 | `ss_125c_2.97v` | yes |
 
 ## Fleet-infrastructure trail (re-submitted, nothing partial recorded)
 
@@ -169,8 +235,8 @@ arms, the same shape as the #1435 Power pair).
   the ideal arm submitted once more (jobs `klt-sim-53204520170c` /
   `klt-sim-4dbc18bef7fe` / `klt-sim-c39fa3be52c3`). The discarded control
   (jobs `klt-sim-6debc24499a1` / `klt-sim-c2a373cfd03c` / `klt-sim-5e79f29c5598`,
-  27/27 PASS, 679 s) reproduced #1433's governing record exactly, as the
-  committed one does. Its 37 stored objects are orphaned in the artifact
+  27/27 PASS, 679 s) matched #1433's governing record in every stored
+  measurement cell, as the committed one does. Its 37 stored objects are orphaned in the artifact
   store, referenced by no committed manifest.
 
 ## Not re-qualified, with reason
@@ -183,7 +249,8 @@ arms, the same shape as the #1435 Power pair).
 
 ## Follow-up
 
-After #1434 mints the ENOB/SFDR governing record on the current extraction,
+When #886 moves the Gain error citation, re-pin the `dr0014-sampling-extracted`
+row with it. After #1434 mints the ENOB/SFDR governing record on the current extraction,
 re-pin `run_full_pvt.sh`'s `adc-enob-fft-extracted` row to it and run that
 pair (`TIMEOUT=14400`, per the README) superseding `20261007-072654` /
 `20261007-072721`; that is the last extracted pair of this campaign on an

@@ -92,9 +92,11 @@ ENOB/SFDR citation it is meant to be read against."
 #                                  systematic (its own testbench-extracted/
 #                                  manifest, not a --netlist on the schematic
 #                                  one; sim/characterize.sh does the same;
-#                                  pin moved to 20261227-221925-77e01c9 by
-#                                  #1436: the deck it hashes is the current
-#                                  extraction 20261227-181227-015a77f8)
+#                                  pin is the PUBLISHED Gain error citation,
+#                                  20261020-233008-0bf0747. #1436's newer
+#                                  20261227-221925-77e01c9 matches the current
+#                                  deck but is not cited yet (#886), so this
+#                                  row fails the preflight until it is)
 #   adc-inl-dnl                63  manifest default (cdac 7 x 3 T x 3 V)
 #   adc-inl-dnl-extracted      27  --corners tt ss ff -- GOVERNING, INL / DNL
 #                                  (pin moved to 20261227-230925-d87a7b2 by
@@ -108,7 +110,7 @@ ENOB/SFDR citation it is meant to be read against."
 #   adc-enob-fft-extracted      9  same -- GOVERNING, ENOB / SFDR
 DECKS=(
   "dr0014-sampling|dr0014-sampling|sim/dr0014-sampling/testbench/tb_dr0014_sampling.spice||"
-  "dr0014-sampling-extracted|sim/dr0014-sampling/testbench-extracted|sim/dr0014-sampling/testbench-extracted/tb_dr0014_sampling_extracted.spice||sim/dr0014-sampling/records/20261227-221925-77e01c9.md"
+  "dr0014-sampling-extracted|sim/dr0014-sampling/testbench-extracted|sim/dr0014-sampling/testbench-extracted/tb_dr0014_sampling_extracted.spice||sim/dr0014-sampling/records/20261020-233008-0bf0747.md"
   "adc-inl-dnl|adc-inl-dnl|sim/adc-inl-dnl/testbench/tb_adc_inl_dnl.spice||"
   "adc-inl-dnl-extracted|adc-inl-dnl|sim/adc-inl-dnl/testbench/tb_adc_inl_dnl_extracted.spice|--corners tt ss ff|sim/adc-inl-dnl/records/20261227-230925-d87a7b2.md"
   "adc-power|adc-power|sim/adc-power/testbench/tb_adc_power.spice|--corners tt ss ff|"
