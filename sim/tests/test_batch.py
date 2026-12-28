@@ -1363,6 +1363,27 @@ class DeckTransportTests(unittest.TestCase):
         self.assertNotIn("set num_threads", plain)
         self.assertIn("set num_threads=1", tuned)
 
+    def test_a_handed_save_list_composes_every_deck_from_it_without_a_derivation_per_deck(self):
+        """Issue #1451: ``save_measured`` alone derives the list once per
+        deck; with ``save_vectors`` handed in the decks are byte for byte the
+        same and the manifest is not scanned. ``[]`` -- the flag on a manifest
+        that reads no ``v(node)`` -- composes the unflagged decks, and a list
+        handed in without the flag is not read."""
+        derived = self._build(save_measured=True).decks
+        for deck in derived.values():
+            self.assertIn("  save v(out)", deck.splitlines())
+        with mock.patch.object(runner, "measured_vectors",
+                               side_effect=AssertionError("derived again")):
+            handed = self._build(save_measured=True, save_vectors=["v(out)"])
+            empty = self._build(save_measured=True, save_vectors=[])
+            unflagged = self._build(save_vectors=["v(out)"])
+        self.assertEqual(handed.decks, derived)
+        self.assertEqual(empty.decks, self._build().decks)
+        self.assertEqual(unflagged.decks, self._build().decks)
+        with mock.patch.object(runner, "measured_vectors", wraps=runner.measured_vectors) as scan:
+            self.assertEqual(self._build(save_measured=True).decks, derived)
+        self.assertEqual(scan.call_count, len(self.points), "the keyword default derives per deck")
+
     def test_every_input_the_deck_reads_is_staged_and_listed(self):
         build = self._build()
         staged = {name: path for name, path in build.staged.items()}
@@ -3157,6 +3178,11 @@ class _MockedCliTestCase(unittest.TestCase):
             + (["--quiet"] if quiet else []) + list(extra)
         )
 
+    def _edit_manifest(self, **changes):
+        """Rewrite the testbench's manifest with ``changes`` merged in."""
+        tb_json = self.experiment / "testbench" / "tb.json"
+        tb_json.write_text(json.dumps({**json.loads(tb_json.read_text()), **changes}))
+
     def _start_cli_patches(self, extra_patches=()):
         patches = [
             mock.patch.object(cli, "find_pdk", return_value=self.pdk),
@@ -3460,6 +3486,62 @@ class CliDeckTests(_MockedCliTestCase):
         self.assertEqual(code, cli.EXIT_ENVIRONMENT)
         cli.runner.run_grid.assert_not_called()
 
+    def _fleet_decks(self, seen):
+        """:meth:`_fleet`, keeping in ``seen`` the decks klt was handed."""
+        inner = self._fleet()
+
+        def submit(request_path, outdir, requested, klt_cmd="klt", pdk_root=None):
+            request = json.loads(request_path.read_text())
+            seen.update({d["id"]: (request_path.parent / d["deck"]).read_text()
+                         for d in request["decks"]})
+            return inner(request_path, outdir, requested, klt_cmd, pdk_root)
+
+        return submit
+
+    def test_the_save_list_is_derived_once_and_reaches_every_deck(self):
+        """Issue #1451: under ``--save-measured-vectors`` the manifest is
+        scanned once, in preflight, and that one list is composed into every
+        transported deck -- byte for byte what the per-deck derivation of a
+        direct ``build_deck_request`` call gives."""
+        seen = {}
+        with mock.patch.object(runner, "measured_vectors", wraps=runner.measured_vectors) as scan:
+            self.assertEqual(self._run(["--save-measured-vectors"], self._fleet_decks(seen)),
+                             cli.EXIT_OK)
+        self.assertEqual(scan.call_count, 1, "one derivation per invocation, not one per deck")
+        tb = testbench.load(self.experiment)
+        points = corners.build_grid(corners.resolve_corners(["tt", "ss"]), [27.0], [3.3])
+        self.assertEqual(sorted(seen), sorted(p.corner_id for p in points))
+        self.assertEqual(seen, batch.build_deck_request(
+            tb, self.pdk, points, timeout_s=cli.build_parser().parse_args(["x"]).timeout,
+            save_measured=True,
+        ).decks)
+        for deck in seen.values():
+            self.assertIn("  save v(out)", deck.splitlines())
+
+    def test_an_empty_save_list_composes_no_save_line_but_the_caveat_still_goes_by_the_flag(self):
+        """A deck request has no ``save_mode`` to key on, so deck transport's
+        runner caveat goes by the flag, as before: a skewed fleet runner
+        refuses a run that asked for the list -- also when the manifest's
+        list is empty, which composes no ``save`` line. Without the flag the
+        same skew is a caveat on the record, never a refusal."""
+        self._edit_manifest(measure={"n": "n"})
+        skewed = dict(FLEET_JOB, runner_compatibility="mismatch", runner_klt_version="0.5.0")
+        seen = {}
+        fleet = self._fleet_decks(seen)
+
+        def skew(request_path, outdir, requested, klt_cmd="klt", pdk_root=None):
+            report = fleet(request_path, outdir, requested, klt_cmd, pdk_root)
+            report["environment"]["remote"] = skewed
+            return report
+
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            self.assertEqual(self._run(["--save-measured-vectors"], skew), cli.EXIT_ENVIRONMENT)
+        self.assertIn("--save-measured-vectors", err.getvalue())
+        self.assertEqual(len(seen), 2)
+        for deck in seen.values():
+            self.assertNotIn("  save ", deck.splitlines())
+        self.assertEqual(self._run([], skew), cli.EXIT_OK)
+
     def test_mixed_fleet_engines_require_an_explicit_override_naming_the_corner(self):
         for second, found in (("42", "42"), (None, "unknown")):
             fleet = self._fleet(("46", second))
@@ -3701,6 +3783,108 @@ class CliDeckTests(_MockedCliTestCase):
         self._run(["--max-workers", "4", "--mem-per-worker-mb", "3072"], submit)
         self.assertEqual(seen["options"], {
             "timeout_s": self._args([]).timeout, "max_workers": 4, "mem_per_worker_mb": 3072.0})
+
+
+class CliSaveListTests(_MockedCliTestCase):
+    """``--save-measured-vectors`` through ``cli.run`` (issue #1451): the
+    list is derived once per invocation, in preflight, and every deck of the
+    local route is composed from it; the PDK, the pins and ngspice mocked."""
+
+    MANIFEST = {"analyses": ["op"], "measure": {"vout": "v(out)"},
+                "temperatures_c": [27], "supply_tolerance": 0.0, "corners": ["tt", "ss"]}
+
+    @staticmethod
+    def _ngspice_stand_in(**effect):
+        """A ``subprocess.run`` that intercepts ``ngspice -b`` alone with
+        ``effect`` (a mock's return value or side effect); every other child
+        -- the git calls the record's provenance makes -- runs for real."""
+        real_run = subprocess.run
+        intercepted = mock.Mock(**effect)
+
+        def run(cmd, *args, **kwargs):
+            if [str(a) for a in cmd][:1] == ["ngspice"]:
+                return intercepted(cmd, *args, **kwargs)
+            return real_run(cmd, *args, **kwargs)
+
+        return run
+
+    def _run_local(self, extra, stdout):
+        """``cli.run`` on the local route with the real ``run_grid`` and a
+        canned ngspice transcript. Returns ``(code, decks by corner id)``."""
+        real_grid = runner.run_grid
+        completed = subprocess.CompletedProcess(args=["ngspice"], returncode=0,
+                                                stdout=stdout, stderr="")
+        self._start_cli_patches([
+            mock.patch.object(cli.runner, "run_grid", wraps=real_grid),
+            mock.patch.object(runner.subprocess, "run",
+                              side_effect=self._ngspice_stand_in(return_value=completed)),
+            mock.patch.dict(cli.os.environ, {"KLT_SIM_BACKEND": ""}, clear=False),
+        ])
+        code = cli.run(self._args(["--backend", "local", "--allow-local-grid", *extra]))
+        return code, {path.stem: path.read_text()
+                      for path in (self.root / "work").rglob("*.spice")}
+
+    def _decks(self, tb, **kw):
+        points = corners.build_grid(corners.resolve_corners(["tt", "ss"]), [27.0], [3.3])
+        return {p.corner_id: runner.compose_deck(tb, self.pdk, p, **kw) for p in points}
+
+    def test_the_local_route_composes_every_deck_from_the_one_derived_list(self):
+        """One manifest scan for the grid, not one per point; each deck
+        ``ngspice -b`` read carries the list, byte for byte the deck the
+        per-point derivation gives."""
+        with mock.patch.object(runner, "measured_vectors", wraps=runner.measured_vectors) as scan:
+            code, decks = self._run_local(["--save-measured-vectors"], "m_vout = 1.0\n")
+        self.assertEqual(code, cli.EXIT_OK)
+        self.assertEqual(scan.call_count, 1, "one derivation per invocation, not one per point")
+        expected = self._decks(testbench.load(self.experiment), save_measured_only=True)
+        self.assertEqual(decks, expected)
+        self.assertIn("  save v(out)", decks["tt_27c_3.30v"].splitlines())
+
+    def test_an_empty_save_list_composes_the_unflagged_decks(self):
+        """The flag on a manifest that reads no ``v(node)`` is a validated
+        ``[]``: still one scan, and no deck changes."""
+        self._edit_manifest(measure={"vdd": "vdd_val"})
+        with mock.patch.object(runner, "measured_vectors", wraps=runner.measured_vectors) as scan:
+            code, decks = self._run_local(["--save-measured-vectors"], "m_vdd = 3.3\n")
+        self.assertEqual(code, cli.EXIT_OK)
+        self.assertEqual(scan.call_count, 1)
+        self.assertEqual(decks, self._decks(testbench.load(self.experiment)))
+        self.assertEqual(len(decks), 2)
+
+    def test_without_the_flag_the_manifest_is_never_scanned(self):
+        with mock.patch.object(runner, "measured_vectors",
+                               side_effect=AssertionError("scanned")) as scan:
+            code, decks = self._run_local([], "m_vout = 1.0\n")
+        self.assertEqual(code, cli.EXIT_OK)
+        scan.assert_not_called()
+        self.assertEqual(decks, self._decks(testbench.load(self.experiment)))
+
+    def test_an_unsupported_reference_is_refused_once_before_anything_launches_on_every_route(self):
+        """The preflight derivation is the only one: on a manifest the list
+        cannot express, every route exits 3 with the diagnostic -- before a
+        point runs, a request is staged or a deck is composed."""
+        self._edit_manifest(measure={"iq": "-i(v1)"})
+        self._start_cli_patches([
+            mock.patch.object(cli.batch_mod, "submit_set", side_effect=AssertionError("submitted")),
+            mock.patch.object(cli.batch_mod, "submit_decks", side_effect=AssertionError("submitted")),
+            mock.patch.object(runner.subprocess, "run",
+                              side_effect=self._ngspice_stand_in(side_effect=AssertionError("ran ngspice"))),
+        ])
+        for route, extra in (("local", ["--backend", "local", "--allow-local-grid"]),
+                             ("corner", ["--backend", "batch"]),
+                             ("decks", ["--backend", "batch"])):
+            with self.subTest(route=route):
+                if route == "decks":
+                    self._edit_manifest(klt_decks=True)
+                with mock.patch.object(runner, "measured_vectors",
+                                       wraps=runner.measured_vectors) as scan, \
+                        contextlib.redirect_stderr(io.StringIO()) as err:
+                    code = cli.run(self._args([*extra, "--save-measured-vectors"]))
+                self.assertEqual(code, cli.EXIT_ENVIRONMENT)
+                self.assertEqual(scan.call_count, 1, "the refusing derivation is the only one")
+                self.assertIn("error: --save-measured-vectors: measure expression references a "
+                              "vector the save list cannot cover: '-i(v1)'", err.getvalue())
+        self.assertEqual(list((self.root / "work").rglob("*.spice")), [])
 
 
 class CliPdkRootTests(_MockedCliTestCase):
@@ -4533,6 +4717,35 @@ class SubmitCollectTests(unittest.TestCase):
         return {f"{stem}{suffix}": (klt_dir / f"{stem}{suffix}").read_bytes()
                 for stem in self.STEMS for suffix in (".spice", ".json")}
 
+    def _count_derivations(self):
+        """Wrap the manifest scan behind ``--save-measured-vectors`` (issue
+        #1451) to count how many times an invocation derives the list."""
+        patch = mock.patch.object(runner, "measured_vectors", wraps=runner.measured_vectors)
+        scan = patch.start()
+        self.addCleanup(patch.stop)
+        return scan
+
+    def _skew_the_fleet(self, measurements):
+        """Every member's report: a fleet runner older than the client, with
+        ``measurements`` (name -> value) on each corner."""
+        def skewed(vdd):
+            def report(outdir):
+                report = fleet_report(outdir, vdd)(outdir)
+                report["environment"]["remote"] = {
+                    **report["environment"]["remote"],
+                    "runner_compatibility": "mismatch",
+                    "runner_klt_version": "0.5.0", "client_klt_version": "0.10.0",
+                }
+                for corner in report["corners"]:
+                    corner["measurements"] = [
+                        {"name": k, "value": v, "unit": None, "status": "pass", "margin": None}
+                        for k, v in measurements.items()
+                    ]
+                return report
+            return report
+        for stem, vdd in zip(self.STEMS, self.SUPPLIES, strict=True):
+            self.fleet.reports[f"{stem}.json"] = skewed(vdd)
+
     def _assert_collected_through(self, directory, jobs=3, since=0):
         """Every job was read, and every member attached, through ``directory``:
         its requests, and the ``-o`` the submit gave each member under it.
@@ -4668,11 +4881,15 @@ class SubmitCollectTests(unittest.TestCase):
         the same grid and flags, the bodies and requests a ``--submit-only``
         run leaves for a later ``--collect`` are byte for byte the ones a
         blocking run hands ``klt sim --batch-set``: the flags a submission
-        records are the flags its requests carry."""
+        records are the flags its requests carry. Issue #1451: each invocation
+        derives the save list once, in preflight, and stages every member from
+        that one list."""
         extra = ["--timeout", "900", "--ngspice-threads", "2", "--save-measured-vectors",
                  "--max-units-per-job", "4", "--max-concurrent-jobs", "2"]
+        scan = self._count_derivations()
         code, out, err = self._submit(extra=extra)
         self.assertEqual(code, cli.EXIT_OK, err)
+        self.assertEqual(scan.call_count, 1, "one derivation for the submit, not one per member")
         deferred = self._staged_bytes(self._submission_dir(out) / "klt")
         blocking = {}
 
@@ -4687,6 +4904,7 @@ class SubmitCollectTests(unittest.TestCase):
             code, _, err = self._main([str(self.experiment), "--quiet", "--subset-reason", "test",
                                        *extra])
         self.assertEqual(code, cli.EXIT_OK, err)
+        self.assertEqual(scan.call_count, 2, "one more derivation for the blocking run")
         self.assertEqual(deferred, blocking)
         # What was compared carries the flags, not the defaults.
         request = json.loads(deferred[f"{self.STEMS[0]}.json"])
@@ -4698,6 +4916,68 @@ class SubmitCollectTests(unittest.TestCase):
         body = deferred[f"{self.STEMS[0]}.spice"]
         self.assertIn(b".save v(out)", body)
         self.assertIn(b".param vdd_val=2.97", body)
+
+    def test_a_submit_and_its_collect_each_derive_the_save_list_once(self):
+        """Issue #1451: the submit validates the manifest and stages every
+        member from one list; the collect re-validates the manifest it
+        checked by digest and reads the digest-checked requests back,
+        rebuilding nothing -- so the pair scans twice, not once per member
+        and per pass, and the collected record is the ordinary one."""
+        scan = self._count_derivations()
+        code, out, err = self._submit(extra=["--save-measured-vectors"])
+        self.assertEqual(code, cli.EXIT_OK, err)
+        directory = self._submission_dir(out)
+        self.assertEqual(scan.call_count, 1)
+        klt = directory / "klt"
+        request = json.loads((klt / f"{self.STEMS[0]}.json").read_text())
+        self.assertEqual(request["options"]["save_mode"], "netlist")
+        self.assertIn(b".save v(out)", (klt / f"{self.STEMS[0]}.spice").read_bytes())
+        self.fleet.finish()
+        code, _, err = self._collect(directory)
+        self.assertEqual(code, cli.EXIT_OK, err)
+        self.assertEqual(scan.call_count, 2, "one more derivation, for the collect")
+        self.assertEqual(len(self.records), 1)
+        self.assertEqual(self.records[0]["grid"]["points_ok"], 6)
+
+    def test_a_skewed_runner_refuses_a_collected_record_whose_requests_carried_save_mode(self):
+        """The scalar route keys its runner caveat on whether the derived
+        list has entries: a request that carries ``save_mode`` makes a skewed
+        fleet runner a refusal -- the numbers would not be the ones asked
+        for -- and the collect, which reads those very requests, refuses too."""
+        self._skew_the_fleet({"vout": 1.0})
+        code, out, err = self._submit(extra=["--save-measured-vectors"])
+        self.assertEqual(code, cli.EXIT_OK, err)
+        self.fleet.finish()
+        code, _, err = self._collect(self._submission_dir(out))
+        self.assertEqual(code, cli.EXIT_ENVIRONMENT)
+        self.assertIn("--save-measured-vectors", err)
+        self.assertEqual(self.records, [])
+
+    def test_a_validated_empty_save_list_sets_no_save_mode_and_needs_no_honoured_option(self):
+        """The flag on a manifest that reads no ``v(node)`` derives ``[]``:
+        no request carries ``save_mode`` and no body a ``.save`` line, and
+        the same skew that refused a dependent run is only a caveat on the
+        record."""
+        tb_json = self.experiment / "testbench" / "tb.json"
+        tb_json.write_text(json.dumps({
+            **json.loads(tb_json.read_text()), "measure": {"vdd": "vdd_val"}}))
+        self._skew_the_fleet({"vdd": 3.3})
+        scan = self._count_derivations()
+        code, out, err = self._submit(extra=["--save-measured-vectors"])
+        self.assertEqual(code, cli.EXIT_OK, err)
+        self.assertEqual(scan.call_count, 1)
+        directory = self._submission_dir(out)
+        for stem in self.STEMS:
+            request = json.loads((directory / "klt" / f"{stem}.json").read_text())
+            self.assertNotIn("save_mode", request["options"])
+            self.assertNotIn(b".save ", (directory / "klt" / f"{stem}.spice").read_bytes())
+        self.fleet.finish()
+        code, _, err = self._collect(directory)
+        self.assertEqual(code, cli.EXIT_OK, err)
+        self.assertEqual(scan.call_count, 2)
+        [record] = self.records
+        self.assertEqual(record["grid"]["points_ok"], 6)
+        self.assertIn("numdgt", record["environment"]["execution"]["caveats"][0])
 
     def test_collect_from_a_fresh_invocation_writes_the_ordinary_record(self):
         code, out, _ = self._submit()
