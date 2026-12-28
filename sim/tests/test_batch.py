@@ -825,6 +825,73 @@ class RequestShapeTests(unittest.TestCase):
             with self.subTest(supply=member.supply_v):
                 self.assertEqual(member.request["batch"], block)
 
+    def test_pool_options_write_only_what_was_asked_for(self):
+        """Issue #1445: the pool bound is ``options.max_workers`` /
+        ``options.mem_per_worker_mb``, and neither key exists unless asked."""
+        self.assertIsNone(batch.pool_options())
+        self.assertEqual(batch.pool_options(max_workers=4), {"max_workers": 4})
+        self.assertEqual(batch.pool_options(mem_per_worker_mb=3072.0),
+                         {"mem_per_worker_mb": 3072.0})
+        self.assertEqual(batch.pool_options(max_workers=4, mem_per_worker_mb=3072.0),
+                         {"max_workers": 4, "mem_per_worker_mb": 3072.0})
+
+    def test_an_unset_pool_bound_leaves_the_request_unchanged(self):
+        """With the option unset the generated request is what it was before
+        issue #1445: no pool key anywhere, and the same document whether the
+        bound is omitted or passed as ``None``."""
+        base = self._request()
+        self.assertEqual(base["options"], {
+            "timeout_s": 900, "keep_artifacts": True, "ngspice_init": ["set numdgt=10"],
+        })
+        for text in (batch.request_text(base), *(batch.request_text(m.request) for m in self._set())):
+            self.assertNotIn("max_workers", text)
+            self.assertNotIn("mem_per_worker_mb", text)
+        self.assertEqual(self._request(pool=None), base)
+        self.assertEqual(self._request(pool=batch.pool_options()), base)
+        self.assertEqual(
+            [batch.request_text(m.request) for m in self._set(pool=None)],
+            [batch.request_text(m.request) for m in self._set()],
+        )
+
+    def test_the_pool_bound_reaches_every_member_of_the_supply_set(self):
+        """The bound is on each per-supply request -- the unit a
+        ``--batch-set`` member and a ``--submit-only`` launch both hand klt --
+        beside the options the harness always sets, never instead of them."""
+        pool = batch.pool_options(max_workers=4, mem_per_worker_mb=3072.0)
+        self.assertEqual(self._request(pool=pool)["options"], {
+            "timeout_s": 900, "keep_artifacts": True, "ngspice_init": ["set numdgt=10"],
+            "max_workers": 4, "mem_per_worker_mb": 3072.0,
+        })
+        for member in self._set(pool=pool):
+            with self.subTest(supply=member.supply_v):
+                self.assertEqual(member.request["options"]["max_workers"], 4)
+                self.assertEqual(member.request["options"]["mem_per_worker_mb"], 3072.0)
+                self.assertEqual(member.request["options"]["timeout_s"], 900)
+        self.assertEqual(self._request(num_threads=1, save_measured=True, pool=pool)["options"], {
+            "timeout_s": 900, "keep_artifacts": True,
+            "ngspice_init": ["set numdgt=10", "set num_threads=1"], "save_mode": "netlist",
+            "max_workers": 4, "mem_per_worker_mb": 3072.0,
+        })
+
+    def test_a_non_positive_or_non_integer_worker_count_is_refused(self):
+        """Refused by the harness, before a request is built or submitted: klt
+        refuses the same values, but only once ``klt sim`` is staging a job."""
+        for bad in (0, -1, 2.5, 4.0, "4", True):
+            with self.subTest(max_workers=bad), self.assertRaises(batch.BatchError) as refused:
+                batch.pool_options(max_workers=bad)
+            self.assertIn("options.max_workers must be a positive integer, got",
+                          str(refused.exception))
+        for bad in (0, -1, float("nan"), float("inf"), "3072", True):
+            with self.subTest(mem_per_worker_mb=bad), self.assertRaises(batch.BatchError) as refused:
+                batch.pool_options(mem_per_worker_mb=bad)
+            self.assertIn("options.mem_per_worker_mb must be a positive number, got",
+                          str(refused.exception))
+        # what klt accepts: a positive integer width, a positive finite footprint
+        self.assertEqual(batch.pool_options(max_workers=1, mem_per_worker_mb=0.5),
+                         {"max_workers": 1, "mem_per_worker_mb": 0.5})
+        self.assertEqual(batch.pool_options(max_workers=4, mem_per_worker_mb=3072),
+                         {"max_workers": 4, "mem_per_worker_mb": 3072})
+
     def test_body_carries_the_harness_params_and_the_fragment(self):
         body = batch.build_body(self.tb, self.pdk, save_vectors=["v(out)"])
         self.assertIn(".param vdd_nom=3.3", body)
@@ -1330,6 +1397,17 @@ class DeckTransportTests(unittest.TestCase):
             "--wait-for-capacity", str(batch.CAPACITY_WAIT_S), "--backend", "batch",
         ])
         self.assertEqual(json.loads(path.read_text())["batch"], {"max_units_per_job": 5})
+
+    def test_the_pool_bound_rides_in_the_deck_request_options(self):
+        """Issue #1445: klt applies ``options.max_workers`` /
+        ``options.mem_per_worker_mb`` to a deck list's pool too, so deck
+        transport carries the same bound; unset, ``options`` is unchanged."""
+        pool = batch.pool_options(max_workers=4, mem_per_worker_mb=3072.0)
+        request = self._build(pool=pool).request
+        self.assertEqual(request["options"], {
+            "timeout_s": 60, "max_workers": 4, "mem_per_worker_mb": 3072.0})
+        self.assertEqual(self._build(pool=None).request["options"], {"timeout_s": 60})
+        self.assertNotIn("max_workers", batch.request_text(self._build().request))
 
     def test_the_deck_launch_gets_the_selected_install_root_in_pdk_root(self):
         """Issue #1343: deck transport's ``klt sim`` child is told the install
@@ -3072,6 +3150,70 @@ class CliBatchTests(_MockedCliTestCase):
     def test_backend_flag_defaults_to_auto(self):
         self.assertEqual(cli.build_parser().parse_args(["x"]).backend, "auto")
         self.assertEqual(cli.build_parser().parse_args(["x"]).runner_version_check, "enforce")
+        self.assertIsNone(cli.build_parser().parse_args(["x"]).max_workers)
+        self.assertIsNone(cli.build_parser().parse_args(["x"]).mem_per_worker_mb)
+
+    def test_the_pool_bound_flags_reach_the_request_klt_is_handed(self):
+        """Issue #1445: ``--max-workers`` / ``--mem-per-worker-mb`` on a
+        blocking run land in ``options`` of the request ``klt sim`` receives."""
+        seen = {}
+
+        def fake_submit(members, request_dir, outdir, requested, klt_cmd="klt", max_in_flight=None, capacity_retries=0, pdk_root=None):
+            seen["options"] = json.loads((request_dir / members[0].request_name).read_text())["options"]
+            return [batch.SupplyOutcome(3.3, members[0].request_name, report={
+                "status": "not_checked",
+                "corners": [klt_corner(p, 27, 3.3, measurements={"vout": 1.0},
+                                       artifacts=make_artifacts(self.root, p)) for p in ("tt", "ss")],
+                "environment": {"engine_version": "46", "remote": {
+                    "provider": "aws-batch-fleet", "job_id": "j", "runner_compatibility": "match"}},
+                "provenance": {"klt_version": "0.6.0",
+                               "pdk": {"name": "gf180mcuD", "version": f"open_pdks {PINNED_PDK}"}},
+            })], {"schema_version": 1, "status": "pass", "requests": []}
+
+        code = self._run(["--max-workers", "4", "--mem-per-worker-mb", "3072"],
+                         {"KLT_SIM_BACKEND": "batch"}, fake_submit)
+        self.assertEqual(code, cli.EXIT_OK)
+        self.assertEqual(seen["options"], {
+            "timeout_s": cli.build_parser().parse_args(["x"]).timeout,
+            "keep_artifacts": True, "ngspice_init": ["set numdgt=10"],
+            "max_workers": 4, "mem_per_worker_mb": 3072.0})
+
+    def test_a_non_positive_worker_count_is_refused_before_anything_is_submitted(self):
+        """Issue #1445: refused on the klt route before klt is invoked, before
+        a record id is reserved -- the run has nothing to submit and nothing
+        to withdraw afterwards."""
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            for bad in ("0", "-1"):
+                with self.subTest(max_workers=bad):
+                    code = self._run(["--max-workers", bad], {"KLT_SIM_BACKEND": "batch"},
+                                     AssertionError("must not submit"))
+                    self.assertEqual(code, cli.EXIT_ENVIRONMENT)
+            code = self._run(["--mem-per-worker-mb", "0"], {"KLT_SIM_BACKEND": "batch"},
+                             AssertionError("must not submit"))
+            self.assertEqual(code, cli.EXIT_ENVIRONMENT)
+        printed = err.getvalue()
+        self.assertEqual(printed.count("must be a positive integer, got 0"), 1)
+        self.assertEqual(printed.count("must be a positive integer, got -1"), 1)
+        self.assertIn("options.mem_per_worker_mb must be a positive number, got 0.0", printed)
+        self.assertEqual(printed.count("nothing was launched, and no point was run on this host."), 3)
+        cli.batch_mod.submit_set.assert_not_called()
+        cli.runner.run_grid.assert_not_called()
+        self.assertFalse((self.root / "work").exists())  # no record id reserved
+
+    def test_a_non_integer_worker_count_is_refused_at_the_flag(self):
+        """``--max-workers`` is an integer flag: a fractional or non-numeric
+        value is argparse's refusal, before ``run`` is entered at all."""
+        for bad in ("2.5", "four", ""):
+            with self.subTest(max_workers=bad):
+                err = io.StringIO()
+                with contextlib.redirect_stderr(err), self.assertRaises(SystemExit) as stopped:
+                    self._run(["--max-workers", bad], {"KLT_SIM_BACKEND": "batch"},
+                              AssertionError("must not submit"))
+                self.assertEqual(stopped.exception.code, 2)
+                self.assertIn("--max-workers", err.getvalue())
+        cli.batch_mod.submit_set.assert_not_called()
+        self.assertFalse((self.root / "work").exists())
 
 
 class CliDeckTests(_MockedCliTestCase):
@@ -3338,6 +3480,21 @@ class CliDeckTests(_MockedCliTestCase):
 
         self._run(["--max-units-per-job", "5", "--max-concurrent-jobs", "2"], submit)
         self.assertEqual(seen["batch"], {"max_units_per_job": 5, "max_concurrent_jobs": 2})
+
+    def test_the_pool_bound_rides_in_the_deck_requests_options(self):
+        """Issue #1445: deck transport is bounded by the same flags, in the
+        request's ``options`` -- where klt reads a deck list's pool width."""
+        seen = {}
+
+        def submit(request_path, outdir, requested, klt_cmd="klt", pdk_root=None):
+            seen["options"] = json.loads(request_path.read_text()).get("options")
+            return deck_report([], engine_version="46")
+
+        self._run([], submit)
+        self.assertEqual(seen["options"], {"timeout_s": self._args([]).timeout})
+        self._run(["--max-workers", "4", "--mem-per-worker-mb", "3072"], submit)
+        self.assertEqual(seen["options"], {
+            "timeout_s": self._args([]).timeout, "max_workers": 4, "mem_per_worker_mb": 3072.0})
 
 
 class CliPdkRootTests(_MockedCliTestCase):
@@ -4379,7 +4536,51 @@ class SubmitCollectTests(unittest.TestCase):
         # the submit's launch time is part of the collected run's wall
         self.assertGreaterEqual(record["wall_seconds"], round(sub.submit_wall_s, 2))
 
-    def test_collect_replays_the_submitting_runs_flags(self):
+    def test_the_pool_bound_flags_reach_every_submitted_request(self):
+        """Issue #1445: a ``--submit-only`` run puts ``--max-workers`` /
+        ``--mem-per-worker-mb`` into every per-supply request it launches, and
+        records the flags in the submission a later ``--collect`` replays."""
+        code, out, err = self._submit(extra=["--max-workers", "4", "--mem-per-worker-mb", "3072"])
+        self.assertEqual(code, cli.EXIT_OK, err)
+        directory = self._submission_dir(out)
+        for stem in self.STEMS:
+            with self.subTest(stem=stem):
+                options = json.loads((directory / "klt" / f"{stem}.json").read_text())["options"]
+                self.assertEqual((options["max_workers"], options["mem_per_worker_mb"]), (4, 3072.0))
+                self.assertIn("ngspice_init", options)
+        sub = batch.load_submission(directory)
+        self.assertEqual((sub.args["max_workers"], sub.args["mem_per_worker_mb"]), (4, 3072.0))
+        self.assertEqual(len(self.fleet.argv_with("--submit-only")), 3)
+        self.fleet.finish()
+        self.assertEqual(self._collect(directory)[0], cli.EXIT_OK)
+        self.assertEqual(self.records[0]["grid"]["points_ok"], 6)
+
+    def test_a_submission_without_a_pool_bound_carries_none(self):
+        """The default: no pool key in any request, so the staged bytes are
+        what they were before issue #1445."""
+        code, out, err = self._submit()
+        self.assertEqual(code, cli.EXIT_OK, err)
+        directory = self._submission_dir(out)
+        for name, text in self._staged_bytes(directory / "klt").items():
+            with self.subTest(name=name):
+                self.assertNotIn(b"max_workers", text)
+                self.assertNotIn(b"mem_per_worker_mb", text)
+        self.assertIsNone(batch.load_submission(directory).args["max_workers"])
+
+    def test_a_non_positive_worker_count_launches_nothing(self):
+        """Issue #1445, on the deferred path: refused before the submission
+        document exists, so there is no job to cancel and nothing to collect."""
+        for flag, value in (("--max-workers", "0"), ("--max-workers", "-3"),
+                            ("--mem-per-worker-mb", "0")):
+            with self.subTest(flag=flag, value=value):
+                code, out, err = self._submit(extra=[flag, value])
+                self.assertEqual(code, cli.EXIT_ENVIRONMENT)
+                self.assertIn(f"options.{flag[2:].replace('-', '_')}", err)
+                self.assertIn("nothing was launched, and no point was run on this host.", err)
+                self.assertNotIn("submission: ", out)
+                self.assertEqual(self.fleet.launches, [])
+                self.assertEqual(self._record_files(), [])
+        self.assertFalse(self.work.exists())
         code, out, _ = self._submit(extra=["--supersedes", "20260101-000000-0000000",
                                            "--subset-reason", "why not", "--note", "n1",
                                            "--max-units-per-job", "5"])

@@ -56,6 +56,13 @@ Fidelity rules (the record must not get weaker)
   partial-output retention the local runner does; when no log artifact comes
   back, the message and log say ``no transcript retained`` instead of
   leaving a stub that reads as a transcript.
+* **A memory-heavy deck can bound the pool that runs it.** A batch job
+  without ``options.max_workers`` runs one ``ngspice -b`` per physical core,
+  and a deck of a few GB per process is OOM-killed on a 32 GiB instance
+  (issue #1445). ``--max-workers`` / ``--mem-per-worker-mb`` ride in every
+  request as ``options.max_workers`` / ``options.mem_per_worker_mb``
+  (:func:`pool_options`), trading wall time for completeness; unset, the
+  request carries neither and klt sizes the pool from the core count.
 * **No silent drift between the local deck and a ``klt_sim`` block.** The
   block duplicates ``analyses``/``measure`` in ``klt sim``'s own vocabulary,
   and an edit to either side alone would mint batch numbers the local runner
@@ -155,6 +162,56 @@ def batch_block(
     if max_concurrent_jobs is not None:
         block["max_concurrent_jobs"] = int(max_concurrent_jobs)
     return block or None
+
+
+def pool_options(
+    max_workers: int | None = None,
+    mem_per_worker_mb: float | None = None,
+) -> dict | None:
+    """The request's pool bound -- ``options.max_workers``,
+    ``options.mem_per_worker_mb`` or both -- or ``None`` when neither is set.
+
+    A batch job without a staged ``max_workers`` runs one ``ngspice -b`` per
+    physical core. A deck that peaks near a few GB per ``ngspice -b`` then runs
+    eight-wide on a 32 GiB instance and is OOM-killed (issue #1445): the
+    ``engine_killed`` units are lost, and whether the grid completes depends on
+    which instance type the fleet hands out. ``max_workers`` replaces the
+    core-derived width outright, trading wall time for completeness;
+    ``mem_per_worker_mb`` declares the per-worker footprint (MiB) and lets the
+    host that runs the pool lower the width to what its own memory holds. klt
+    forwards both unevaluated, so the job instance applies them to itself, and
+    reports what it did: ``environment.remote.requested_max_workers`` (from the
+    submitted options) and ``worker_max_workers`` (the width the worker ran).
+
+    Only the knobs that were asked for are written, so a request with neither
+    is byte for byte what it was before issue #1445 and klt resolves the width
+    from the instance's core count as before. Neither value changes a
+    measurement -- they are scheduling knobs, like ``--ngspice-threads``.
+
+    Raises :class:`BatchError` for a ``max_workers`` that is not a positive
+    integer or a ``mem_per_worker_mb`` that is not a positive finite number:
+    klt refuses both, but only once ``klt sim`` has been invoked.
+    """
+    pool: dict = {}
+    if max_workers is not None:
+        if isinstance(max_workers, bool) or not isinstance(max_workers, int) or max_workers < 1:
+            raise BatchError(
+                f"options.max_workers must be a positive integer, got {max_workers!r}"
+            )
+        pool["max_workers"] = max_workers
+    if mem_per_worker_mb is not None:
+        if (
+            isinstance(mem_per_worker_mb, bool)
+            or not isinstance(mem_per_worker_mb, (int, float))
+            or not math.isfinite(mem_per_worker_mb)
+            or mem_per_worker_mb <= 0
+        ):
+            raise BatchError(
+                "options.mem_per_worker_mb must be a positive number, got "
+                f"{mem_per_worker_mb!r}"
+            )
+        pool["mem_per_worker_mb"] = mem_per_worker_mb
+    return pool or None
 
 #: The supply ``.param`` the generated netlist body defines -- the same name
 #: ``compose_deck`` uses. It is a ``.param``, not a source, so ``klt sim``'s
@@ -756,6 +813,7 @@ def build_request(
     num_threads: int = 0,
     save_measured: bool = False,
     batch: dict | None = None,
+    pool: dict | None = None,
 ) -> dict:
     """The ``klt sim`` request document for one supply value of this grid.
 
@@ -767,6 +825,10 @@ def build_request(
     and thresholds at nominal (issue #505). klt's expansion order is
     irrelevant: results are matched back to points by value, see
     :func:`point_key`.
+
+    ``pool`` (:func:`pool_options`) is the worker-pool bound the job runs its
+    units under, merged into ``options`` after the keys the harness always
+    sets; ``None`` adds nothing.
     """
     measurements: list[dict] = []
     if plan.steps is None:
@@ -790,6 +852,8 @@ def build_request(
     options["ngspice_init"] = init
     if save_measured:
         options["save_mode"] = "netlist"
+    if pool:
+        options.update(pool)
     request: dict = {
         "netlist": netlist_name,
         "engine": "ngspice",
@@ -869,6 +933,7 @@ def build_supply_set(
     num_threads: int = 0,
     save_vectors: list[str] | None = None,
     batch: dict | None = None,
+    pool: dict | None = None,
 ) -> list[SupplyRequest]:
     """The grid as one ``klt sim`` request per supply value (issue #505).
 
@@ -891,6 +956,7 @@ def build_supply_set(
                 num_threads=num_threads,
                 save_measured=bool(save_vectors),
                 batch=batch,
+                pool=pool,
             ),
         ))
     return members
@@ -2333,6 +2399,7 @@ def build_deck_request(
     num_threads: int = 0,
     save_measured: bool = False,
     batch: dict | None = None,
+    pool: dict | None = None,
 ) -> DeckRequest:
     """One deck per PVT point: the local runner's own deck, run verbatim.
 
@@ -2343,6 +2410,10 @@ def build_deck_request(
     launcher's install, whose ``SOURCES`` revision the pin check has already
     verified, so the worker executes those bytes and not whatever PDK its
     image carries.
+
+    ``pool`` (:func:`pool_options`) bounds the list's worker pool the same
+    way it does a corner request's -- klt applies both options to a deck
+    list -- and ``None`` adds nothing.
     """
     staged: dict[str, Path] = {DECK_NETLIST_NAME: tb.netlist}
     staged.update(model_closure(pdk))
@@ -2360,6 +2431,9 @@ def build_deck_request(
         )
         for point in points
     }
+    options: dict = {"timeout_s": timeout_s}
+    if pool:
+        options.update(pool)
     request: dict = {
         "engine": "ngspice",
         # Selects the fleet image only: the model files it runs are the
@@ -2370,7 +2444,7 @@ def build_deck_request(
              "inputs": [dict(entry) for entry in inputs], "timeout_s": timeout_s}
             for point in points
         ],
-        "options": {"timeout_s": timeout_s},
+        "options": options,
     }
     if batch:
         request["batch"] = dict(batch)
