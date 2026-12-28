@@ -7,7 +7,7 @@ signoff --manifest`, with the grader's own output committed under
 [`reports/`](reports/) and re-derived by CI on every pull request.
 
 Current verdict — record <!-- signoff:current-record -->
-[`20261227-233247-8b1f4bc8`](records/20261227-233247-8b1f4bc8.md):
+[`20261227-235806-fe353011`](records/20261227-235806-fe353011.md):
 
 ```
 block: gf180-sar-adc  kind: mixed-signal
@@ -342,7 +342,7 @@ footnotes above). Each row's
 reasoning — and every coverage disclosure the checklist requires the
 *claimant* to make, which a `met` verdict does not discharge — is not
 in <!-- signoff:current-record -->
-[`records/20261227-233247-8b1f4bc8.md`](records/20261227-233247-8b1f4bc8.md)
+[`records/20261227-235806-fe353011.md`](records/20261227-235806-fe353011.md)
 alone. Each record's own title says what it re-pinned or re-pointed and
 whether it moved a row, and its `**Supersedes:**` line links its predecessor,
 so the chain behind the citation above is read by walking it backwards from
@@ -427,12 +427,20 @@ stays true whichever record the citation above names:
 - [`20261227-184923-0e323d01`](records/20261227-184923-0e323d01.md) — items 3/4/11 (analog) re-pointed at the
   issue #838 DRC, LVS and ERC records on the SAB-overhang stream.
   **3.analog moves `unmet` -> `met`: 20/22.**
+- [`20261227-230216-13e00697`](records/20261227-230216-13e00697.md) — item 8 re-pinned at the characterization
+  summary citing the re-run extracted switch R_on record (#1437); verdict
+  unchanged at 20/22, no row moved.
 - [`20261227-231719-77e01c96`](records/20261227-231719-77e01c96.md) — item 8 re-pinned on issue #1435's extracted
   Power re-take on the current extraction (governing citation `20261227-221712-77e01c9`,
   verdict unchanged at PASS) and item 9 re-attested over the moved `run_full_pvt.sh`
   pin; verdict unchanged at 20/22, no row moved.
+- [`20261227-232544-251c67e3`](records/20261227-232544-251c67e3.md) — item 8 re-pinned after review corrections to the
+  #1437 summary text (measured switch, delta bounds); verdict unchanged at
+  20/22, no row moved.
 - [`20261227-233247-8b1f4bc8`](records/20261227-233247-8b1f4bc8.md) — item 8 re-pinned after PR #1443's review qualified the Supply (V_DD) row's
   sensitivity wording; verdict unchanged at 20/22, no row moved.
+- [`20261227-235806-fe353011`](records/20261227-235806-fe353011.md) — item 8 re-pinned on the merge of `main` (#1437) into the #1435 branch;
+  verdict unchanged at 20/22, no row moved.
 
 ## What is here
 

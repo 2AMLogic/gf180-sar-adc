@@ -61,8 +61,15 @@
    "row": "Gain error, systematic",
    "mode": "extracted",
    "cited": "sim/dr0014-sampling/records/20261020-233008-0bf0747.md",
-   "newer": "sim/dr0014-sampling/records/20261020-235636-0bf0747.md",
-   "reason": "Issue #615 re-qualification of the V_DD PIN NETWORK arm (Z_vdd = 3 ohm, C_dec = 40 nF) under open_pdks f6eeac7: a different supply condition from the ideal island sources this row's ratified measurement uses, so it is not a replacement. See sim/requalification-595-dr0014-sampling.md."
+   "newer": "sim/dr0014-sampling/records/20261227-221925-77e01c9.md",
+   "reason": "Issue #1436 (part of #886) re-take of this row's extracted quantity, ideal-V_DD arm, on the current ADC_TOP extraction 20261227-181227-015a77f8: committed deck sha256 3fb220867a4a..., 27/27 PASS on the batch fleet, worst tp_inj_signal_dep_lsb 0.00106 LSB at ff_-40c_3.63v against 0.00098 LSB in the citation (about 470x inside the 0.5 LSB bound; every spec row PASS before and after). It measures the ratified condition this row cites, but repointing the citation needs the signoff re-attest of the summary hash (T1 item 8) that #886 owns, so the citation is retained as stated until then. Old-vs-new tables: sim/dr0014-sampling/investigations/20261227-issue-1436-extraction-refresh.md."
+  },
+  {
+   "row": "Gain error, systematic",
+   "mode": "extracted",
+   "cited": "sim/dr0014-sampling/records/20261020-233008-0bf0747.md",
+   "newer": "sim/dr0014-sampling/records/20261227-223624-ee255f6.md",
+   "reason": "Issue #1436 (part of #886) re-take of the V_DD PIN NETWORK arm (Z_vdd = 3 ohm, C_dec = 40 nF, R||L corner 1 MHz; the record's own Netlist provenance) on the current ADC_TOP extraction 20261227-181227-015a77f8: a different supply condition from the ideal island sources this row's ratified measurement uses, so it is not a replacement. 27/27 PASS on the batch fleet, worst tp_inj_signal_dep_lsb 0.00107 LSB at ff_-40c_3.63v; supersedes 20261020-235636-0bf0747. See sim/requalification-595-dr0014-sampling.md and sim/dr0014-sampling/investigations/20261227-issue-1436-extraction-refresh.md."
   },
   {
    "row": "Gain error, systematic",
