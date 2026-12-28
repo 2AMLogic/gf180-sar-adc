@@ -355,6 +355,84 @@ class ReceiptRecoveryTests(unittest.TestCase):
             b'.include "design.ngspice"\n.end\n').hexdigest())
 
 
+class CollectTests(unittest.TestCase):
+    """`collect` on one slot, with the fleet calls stubbed."""
+
+    CAP = {"name": "t115-tt--40c-2p97v", "proc": "tt", "temp_c": -40}
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        self.jobs, self.out = root / "jobs", root / "out"
+        self.jobs.mkdir()
+        self.envelope = self.jobs / f"{self.CAP['name']}.submit.json"
+        self.envelope.write_text('{"job_id": "klt-sim-first"}')
+        for patcher in (
+                mock.patch.multiple(SUBMIT, JOBS=self.jobs, PEND=root / "pending",
+                                    OUT=self.out, STALE=root / "stale"),
+                mock.patch.object(SUBMIT, "new_captures", return_value=[self.CAP])):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def run_collect(self):
+        text = io.StringIO()
+        with contextlib.redirect_stdout(text):
+            code = SUBMIT.collect()
+        return code, text.getvalue()
+
+    def attach_tree(self, *, log: bool):
+        corner = self.out / self.CAP["name"] / "tt_novdd_n40C"
+        corner.mkdir(parents=True, exist_ok=True)
+        (corner.parent / "report.json").write_text(
+            json.dumps({"environment": {"remote": {"job_id": "klt-sim-first"}}}))
+        if log:
+            (corner / "ngspice.log").write_text("log\n")
+
+    def test_overlapping_runs_replace_an_interrupted_job_once(self):
+        """A second run archives and re-launches while the first is polling."""
+        replacement = '{"job_id": "klt-sim-second"}'
+        polls = []
+
+        def status(name, job_id):
+            polls.append(job_id)
+            if len(polls) == 1:
+                self.run_collect()
+                self.envelope.write_text(replacement)
+            return {"state": "interrupted"}
+
+        with mock.patch.object(SUBMIT, "job_status", status):
+            self.run_collect()
+        self.assertEqual(self.envelope.read_text(), replacement)
+        archive = self.jobs / f"{self.CAP['name']}.submit.interrupted-klt-sim-first.json"
+        self.assertEqual(json.loads(archive.read_text())["job_id"], "klt-sim-first")
+
+    def test_a_cached_report_without_its_log_is_attached_again(self):
+        self.attach_tree(log=False)
+        for restored, code in ((False, 1), (True, 0)):
+            def attach(cmd, **_):
+                if restored:
+                    self.attach_tree(log=True)
+                return mock.Mock(stdout="", stderr="", returncode=0)
+
+            with self.subTest(restored=restored), \
+                    mock.patch.object(SUBMIT, "job_status", return_value={"state": "succeeded"}), \
+                    mock.patch.object(SUBMIT.subprocess, "run", side_effect=attach) as run:
+                got, text = self.run_collect()
+                self.assertEqual(run.call_count, 1)
+                self.assertEqual(got, code)
+                self.assertIn(f"collected {int(restored)}/1", text)
+
+    def test_an_unusable_receipt_is_an_error(self):
+        for receipt in ('{"job', "{}", "[]"):
+            with self.subTest(receipt=receipt), mock.patch.object(SUBMIT, "job_status") as poll:
+                self.envelope.write_text(receipt)
+                code, text = self.run_collect()
+                self.assertEqual(code, 1)
+                self.assertIn("unusable receipt", text)
+                poll.assert_not_called()
+
+
 class ReportIdentityTests(unittest.TestCase):
     NAME = "c1-tt--40c-2p97v"
 
@@ -456,8 +534,10 @@ class PartialResumeTests(unittest.TestCase):
         self.data = Path(tmp.name) / "data"
         self.work = Path(tmp.name) / "work"
         shutil.copytree(DATA, self.data, ignore=shutil.ignore_patterns("requests", "__pycache__", "logs"))
+        shutil.copyfile(COLLATE.MANIFEST, self.data / "manifest.json")
         for name, value in (("DATA", self.data), ("WORK", self.work), ("OUT", self.work / "out"),
-                            ("STORE935", self.work / "store935")):
+                            ("STORE935", self.work / "store935"),
+                            ("MANIFEST", self.data / "manifest.json")):
             patcher = mock.patch.object(COLLATE, name, value)
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -496,7 +576,15 @@ class PartialResumeTests(unittest.TestCase):
         """Where collate.py keeps the capture's raw log under the temp data tree."""
         return self.data / "logs" / cap["leg"] / f"{cap['corner_id']}.log"
 
-    def synthetic(self, name: str) -> dict:
+    def unpin(self, cap: dict) -> None:
+        """Drop the capture's log from the temp manifest: a first collection."""
+        path = self.data / "manifest.json"
+        manifest = json.loads(path.read_text())
+        manifest["entries"] = [e for e in manifest["entries"] if not e["name"].endswith(
+            f"/logs/{cap['leg']}/{cap['corner_id']}.log")]
+        path.write_text(json.dumps(manifest))
+
+    def synthetic(self, name: str, *, pinned: bool = False) -> dict:
         """A report and log for `name` from its receipt, with a synthetic
         sample train at the leg's bin."""
         sub = receipt_of(name)
@@ -522,6 +610,8 @@ class PartialResumeTests(unittest.TestCase):
             "corners": [{"corner_id": f"{proc}/novdd/{temp}C",
                          "status": "error", "measurements": [], "runtime_s": 1.0}],
         }
+        if not pinned:
+            self.unpin(cap)
         out = self.work / "out" / name
         log = self.attached_log(cap)
         log.parent.mkdir(parents=True)
@@ -569,6 +659,29 @@ class PartialResumeTests(unittest.TestCase):
                if (r["leg"], r["corner_id"]) != (row["leg"], row["corner_id"])]
         (self.data / "points.json").write_text(json.dumps(pts, indent=1) + "\n")
         return name
+
+    def test_rebuilt_point_conflicting_with_its_manifest_pin_writes_nothing(self):
+        name = self.pending_slot()
+        cap = self.synthetic(name, pinned=True)
+        for argv in ([], ["--store"]):
+            with self.subTest(argv=argv), mock.patch.object(COLLATE.subprocess, "run") as put:
+                before = self.snapshot()
+                with self.assertRaises(COLLATE.CollateError) as refusal, \
+                        contextlib.redirect_stdout(io.StringIO()):
+                    COLLATE.main(argv)
+                self.assertIn("the manifest pins", str(refusal.exception))
+                self.assertFalse(self.stored_log(cap).exists())
+                self.assertEqual(self.snapshot(), before)
+                put.assert_not_called()
+
+    def test_report_without_its_corner_log_is_refused(self):
+        cap = self.synthetic(self.pending_slot())
+        self.attached_log(cap).unlink()
+        before = self.snapshot()
+        with self.assertRaises(COLLATE.CollateError) as refusal:
+            self.collate()
+        self.assertIn("without its corner log", str(refusal.exception))
+        self.assertEqual(self.snapshot(), before)
 
     def test_store_refuses_a_local_log_that_is_not_the_published_one(self):
         cap = self.capture_of(self.published_new()[0])

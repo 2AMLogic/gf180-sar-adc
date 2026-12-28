@@ -49,7 +49,9 @@ hash of the slot's committed requests/<name>.json, its staged-deck digest
 of two slots, the report holds the slot's one corner, and the deck the runner
 staged is the slot's tone and supply. A slot with a published point keeps that
 point's job and log: a receipt naming another job, or a log with other bytes,
-is refused whether or not a report is on this host.
+is refused whether or not a report is on this host. A new point whose log
+digest differs from this grid's artifact-manifest pin is refused too, before
+anything is written, with or without `--store`.
 
 The submitted body's raw digest is bound by the submission itself (the
 receipt), because it depends on the submitting host's PDK path; captures.json
@@ -115,6 +117,9 @@ STORE935 = WORK / "store935"
 REF943 = DATA.parent / "20261123-issue-943-data"
 REF430 = DATA.parent / "20261105-issue-430-27pt-temperature-coverage-result.md"
 MANIFEST_935 = SIM.parent / "manifests" / "artifacts" / "adc-enob-fft-20261121-issue-935.manifest.json"
+#: Pins this grid's raw logs; a capture conflicting with its pin is refused.
+MANIFEST = SIM.parent / "manifests" / "artifacts" / "adc-enob-fft-20261221-issue-1348.manifest.json"
+LOG_PREFIX = "sim/adc-enob-fft/investigations/20261221-issue-1348-data/logs"
 #: Manifest name of #935's bin-125 logs, up to the corner id.
 LOGS_935 = "sim/adc-enob-fft/investigations/20261121-issue-935-data/logs/c1/"
 RAW_LOG_935 = "artifact store, manifest adc-enob-fft-20261121-issue-935"
@@ -258,7 +263,15 @@ def load_published() -> dict:
 def read_receipt(name: str):
     """jobs/<name>.submit.json, or None when the slot has no receipt."""
     path = DATA / "jobs" / f"{name}.submit.json"
-    return json.loads(path.read_text()) if path.exists() else None
+    if not path.exists():
+        return None
+    try:
+        receipt = json.loads(path.read_text())
+    except ValueError as exc:
+        raise CollateError(f"{name}: the receipt cannot be read ({exc})") from exc
+    if not isinstance(receipt, dict):
+        raise CollateError(f"{name}: the receipt is not a JSON object")
+    return receipt
 
 
 def staged_deck_sha(c: dict) -> str:
@@ -413,8 +426,11 @@ def new_rows(published: dict) -> tuple[list, list, list]:
             proc, _, tdir = cor["corner_id"].split("/")
             temp = int(tdir.replace("C", ""))
             cid = c["corner_id"]
-            src = next(OUT.joinpath(name).glob(
-                f"{proc}_novdd_{'n' if temp < 0 else ''}{abs(temp)}C/ngspice.log"))
+            src = (OUT / name / f"{proc}_novdd_{'n' if temp < 0 else ''}{abs(temp)}C"
+                   / "ngspice.log")
+            if not src.is_file():
+                raise CollateError(f"{name}: a report is collected without its corner log {src}; "
+                                   "run `submit_collect.py collect` to re-attach it")
             # Read once from the attach tree: these bytes are hashed, checked
             # against the published point and analysed, and they are what
             # main() writes to logs/ if the collation is accepted.
@@ -599,23 +615,39 @@ def fs(v):
     return "—" if v is None else f"{v:+.2f}"
 
 
+def manifest_pins() -> dict:
+    """`<leg>/<corner-id>.log` -> sha256 pinned by this grid's manifest."""
+    if not MANIFEST.exists():
+        return {}
+    return {e["name"][len(LOG_PREFIX) + 1:]: e["sha256"]
+            for e in json.loads(MANIFEST.read_text())["entries"]
+            if e["name"].startswith(LOG_PREFIX + "/")}
+
+
+def check_pins(rows: list) -> None:
+    """No new point may disagree with the manifest's pin of its log."""
+    pins = manifest_pins()
+    for row in rows:
+        if row["source"] != "new":
+            continue
+        rel = f"{row['leg']}/{row['corner_id']}.log"
+        if pins.get(rel) not in (None, row["log_sha256"]):
+            raise CollateError(f"{rel}: the manifest pins {pins[rel]}, the point is "
+                               f"{row['log_sha256']}; nothing was written")
+
+
 def store_logs(rows: list) -> int:
     """`klt artifact put` the raw logs of the accepted new captures only. Every
     one is checked against its point and any manifest pin before anything is
     uploaded; pinned entries are not put again."""
-    manifest = SIM.parent / "manifests" / "artifacts" / "adc-enob-fft-20261221-issue-1348.manifest.json"
-    prefix = "sim/adc-enob-fft/investigations/20261221-issue-1348-data/logs"
-    pins = ({e["name"]: e["sha256"] for e in json.loads(manifest.read_text())["entries"]}
-            if manifest.exists() else {})
+    pins = manifest_pins()
     todo, absent = [], []
     for row in rows:
         if row["source"] != "new":
             continue
         rel = f"{row['leg']}/{row['corner_id']}.log"
         path = DATA / "logs" / rel
-        pin = pins.get(f"{prefix}/{rel}")
-        if pin not in (None, row["log_sha256"]):
-            raise CollateError(f"{rel}: the manifest pins {pin}, the point is {row['log_sha256']}")
+        pin = pins.get(rel)
         if not path.exists():
             if pin is None:
                 absent.append(rel)
@@ -631,8 +663,8 @@ def store_logs(rows: list) -> int:
     if not todo:
         print("no logs to store")
         return 1 if absent else 0
-    cmd = ["klt", "artifact", "put", *map(str, todo), "--manifest", str(manifest),
-           "--name-prefix", prefix, "--name-root", str(DATA / "logs")]
+    cmd = ["klt", "artifact", "put", *map(str, todo), "--manifest", str(MANIFEST),
+           "--name-prefix", LOG_PREFIX, "--name-root", str(DATA / "logs")]
     proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
     print(proc.stdout[-2000:], proc.stderr[-2000:])
     return proc.returncode or (1 if absent else 0)
@@ -659,6 +691,7 @@ def main(argv: list | None = None) -> int:
     shared = {job: keys for job, keys in jobs.items() if len(keys) > 1}
     if shared:
         raise CollateError(f"one job would count for more than one capture: {shared}")
+    check_pins(rows)
 
     # ---- the 27-corner baseline table -----------------------------------
     by: dict = {}

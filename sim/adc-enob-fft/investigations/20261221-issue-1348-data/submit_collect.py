@@ -22,7 +22,8 @@ One request (one corner unit, N = 256) per job, timeout 3300 s, as #943:
             out/<name>/batch-receipt.json); add its "job_id" to the record if
             it exists, delete the record if it does not. Overlapping runs in one
             checkout are serialised per
-            request by a lock held from the envelope check to the write.
+            request by a lock held from the envelope check to the write; `collect`
+            takes the same lock to archive an interrupted job's envelope.
   collect  klt sim <request> --backend batch --attach <job_id>
             -o sim/.work/issue-1348/out/<name> --format json
             --attach waits for the job and never re-launches it. A job still
@@ -44,6 +45,7 @@ keeps one form so that every capture's closure reads alike.
 from __future__ import annotations
 
 import concurrent.futures
+import contextlib
 import fcntl
 import hashlib
 import json
@@ -106,10 +108,24 @@ def body_digests(req: pathlib.Path) -> tuple[str, str]:
 
 
 def _job_id(path: pathlib.Path) -> str | None:
+    """The job a receipt or pending record names; None when it names none or
+    cannot be read."""
     try:
-        return json.loads(path.read_text()).get("job_id")
+        record = json.loads(path.read_text())
     except (OSError, ValueError):
         return None
+    job = record.get("job_id") if isinstance(record, dict) else None
+    return job if isinstance(job, str) and job else None
+
+
+@contextlib.contextmanager
+def _slot_lock(name: str):
+    """Exclusive per-request lock, shared by `submit` and `collect`: whoever
+    holds it is the only one changing the slot's envelope."""
+    PEND.mkdir(parents=True, exist_ok=True)
+    with open(PEND / f"{name}.lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
 
 
 def _write_envelope(name: str, record: dict) -> None:
@@ -151,14 +167,14 @@ def _finish(name: str, payload_path: pathlib.Path) -> tuple[str, str, str]:
 def _submit_one(c: dict) -> tuple[str, str | None, str]:
     """`(name, job_id | None, message)` for one request's --submit-only."""
     name = c["name"]
-    PEND.mkdir(parents=True, exist_ok=True)
     # One run per slot from the envelope check to the envelope write: an
     # overlapping run waits here, then finds the envelope.
-    with open(PEND / f"{name}.lock", "w") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+    with _slot_lock(name):
         envp = JOBS / f"{name}.submit.json"
         if envp.exists():
-            return name, _job_id(envp), "already submitted"
+            job_id = _job_id(envp)
+            return name, job_id, ("already submitted" if job_id else
+                                  f"UNUSABLE RECEIPT: {envp} names no job or cannot be read")
         pend = PEND / f"{name}.json"
         if pend.exists():
             # An earlier run got as far as launching.
@@ -275,32 +291,55 @@ def _cached_report_job(name: str) -> str | None:
         return None
 
 
+def _corner_log(c: dict) -> pathlib.Path:
+    """The capture's one corner log in its attach tree."""
+    temp = c["temp_c"]
+    return (OUT / c["name"] / f"{c['proc']}_novdd_{'n' if temp < 0 else ''}{abs(temp)}C"
+            / "ngspice.log")
+
+
+def _collected(c: dict, job_id: str) -> bool:
+    """The attach tree holds `job_id`'s report and the corner log."""
+    return _cached_report_job(c["name"]) == job_id and _corner_log(c).is_file()
+
+
 def collect() -> int:
-    pending = []
+    pending, done = [], 0
     for c in new_captures():
         name = c["name"]
         envp = JOBS / f"{name}.submit.json"
-        if not envp.exists():
-            pending.append((name, "not-submitted"))
-            continue
-        job_id = _job_id(envp)
-        cached = _cached_report_job(name)
-        if cached == job_id:
-            continue
-        if cached is not None:
-            # A report of another job (this request's interrupted predecessor):
-            # keep it beside the tree and attach the envelope's job.
-            STALE.mkdir(parents=True, exist_ok=True)
-            aside = STALE / f"{name}-{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}"
-            (OUT / name).rename(aside)
-            print(f"{name}: cached report is job {cached}, envelope is {job_id} -> moved to {aside}")
+        with _slot_lock(name):
+            if not envp.exists():
+                pending.append((name, "not-submitted"))
+                continue
+            job_id = _job_id(envp)
+            if job_id is None:
+                pending.append((name, f"unusable receipt {envp}: it names no job or cannot be read"))
+                continue
+            if _collected(c, job_id):
+                done += 1
+                continue
+            cached = _cached_report_job(name)
+            if cached not in (None, job_id):
+                # A report of another job (this request's interrupted predecessor):
+                # keep it beside the tree and attach the envelope's job.
+                STALE.mkdir(parents=True, exist_ok=True)
+                aside = STALE / f"{name}-{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}"
+                (OUT / name).rename(aside)
+                print(f"{name}: cached report is job {cached}, envelope is {job_id} -> moved to {aside}")
         st = job_status(name, job_id)
         state = (st or {}).get("state") or (st or {}).get("status") or "unknown"
         if state == "interrupted":
             # Spot reclaimed the instance mid-run: klt does not re-launch a
             # job, so the request is submitted again as a new job. The old
             # envelope is kept beside the new one for the record.
-            envp.rename(JOBS / f"{name}.submit.interrupted-{job_id}.json")
+            with _slot_lock(name):
+                # The poll ran unlocked: an overlapping run may already have
+                # archived this job's envelope and launched its replacement.
+                if _job_id(envp) != job_id:
+                    pending.append((name, "receipt-changed"))
+                    continue
+                envp.rename(JOBS / f"{name}.submit.interrupted-{job_id}.json")
             print(f"{name}: {job_id} interrupted by Spot -> envelope archived, will re-submit")
             pending.append((name, "interrupted"))
             continue
@@ -311,13 +350,14 @@ def collect() -> int:
         cmd = ["klt", "sim", str(req), "--backend", "batch", "--attach", job_id,
                "-o", str(OUT / name), "--format", "json"]
         proc = subprocess.run(cmd, capture_output=True, text=True, check=False, env=klt_env())
-        ok = _cached_report_job(name) == job_id
-        print(f"{name}: {job_id} {state} -> attach {'ok' if ok else 'NO REPORT'} "
+        ok = _collected(c, job_id)
+        print(f"{name}: {job_id} {state} -> attach {'ok' if ok else 'INCOMPLETE (report or log missing)'} "
               f"(exit {proc.returncode})")
-        if not ok:
+        if ok:
+            done += 1
+        else:
             print((proc.stderr or proc.stdout or "").strip()[-600:])
             pending.append((name, f"attach-failed:{state}"))
-    done = sum(1 for c in new_captures() if (OUT / c["name"] / "report.json").exists())
     print(f"collected {done}/{len(new_captures())}; pending {len(pending)}")
     for name, why in pending:
         if why not in ("not-submitted", "running", "pending"):
