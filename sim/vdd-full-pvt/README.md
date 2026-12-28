@@ -315,6 +315,10 @@ reproduced on the new netlist. The mid-scale window does not:
   campaign has recorded on any deck (September Power pair: 2.555 µW). It is 16.8 µW under
   `p_cmp_f050_uw`'s 200 µW manifest ceiling — a bias-sanity check, not a spec
   row — and the remaining margin is 0.25× the move.
+- `ff_125c_3.30v` reads **117.34 → 100.35 µW** under the network
+  (`p_total` 201.663 → 184.669 µW, −16.994 µW; September ideal: 102.07). It
+  does not set either arm's maximum. The next-largest paired `p_total` move is
+  −2.720 µW (`tt_125c_3.63v`); every other corner is within 0.839 µW.
 
 **Result.** Worst `p_total` is **229.5 µW ideal / 286.7 µW network** (was
 218.6 / 218.6), margins **4.36× / 3.49×** against 1 mW and **2.18× / 1.74×**
@@ -324,8 +328,9 @@ bound under the network that the control leaves. The Power row's verdict is
 unchanged and its governing citation moves to `20261227-221712-77e01c9`. What
 changed is the *reading*: "the external budget is not what limits any ratified
 row" still holds for every deterministic term; the mid-scale comparator
-current at `tt_-40c_3.63v` differed between the arms, and whether the network
-caused that is not established. Neither excursion has been re-run and no open
+current differed between the arms at `tt_-40c_3.63v` (+68.6 µW) and
+`ff_125c_3.30v` (−17.0 µW), and whether the network caused either is not
+established. None of these observations has been re-run and no open
 issue tracks a repeat (#107, closed 2026-08-07, covered an earlier excursion
 of this class). No bound, budget or DR-0036 value moves.
 

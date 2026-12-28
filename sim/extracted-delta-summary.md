@@ -2199,6 +2199,11 @@ say "schematic" for the baseline side. Values in µW.)
   §4.14.3. Excluding that one corner the worst f050 is **221.039 µW**
   (`tt_125c_3.63v`, +1.1 % over the baseline's worst), and the row's binding
   corner `ff_125c_3.63v` reads **219.646 µW** (+0.47 %).
+- **A second, smaller mid-scale rise does not set the maximum.** At
+  `ff_125c_3.30v` `p_cmp_f050_uw` reads **117.341 µW** against 102.074 µW on
+  the baseline (96.24 … 97.06 µW in that corner's four other windows), and
+  `p_total_f050_uw` goes 185.605 → 201.663 µW (+16.058 µW). One run; not
+  re-run.
 - **This is the fourth occurrence of the #107 excursion class, and the first
   at `tt_-40c_3.30v`**; each of the three earlier ones (§7.2, §4.13.3, and the
   one §4.14.3 retired) failed to reproduce on the next run. Whether it
@@ -2232,7 +2237,7 @@ Before/after on the same arm, per-window worst over the shared 27 corners:
 | `p_total_f050_uw` | **218.554** (`ff_125c_3.63v`) | **286.672** (`tt_-40c_3.63v`) | **+31.17 %** |
 | `p_total_f075_uw` | 202.446 (`ff_125c_3.63v`) | 203.054 (`ff_125c_3.63v`) | +0.30 % |
 | `p_total_f100_uw` | 177.631 (`ff_125c_3.63v`) | 177.992 (`ff_125c_3.63v`) | +0.20 % |
-| `p_cmp_f050_uw` | 115.388 (`ff_125c_3.63v`) | **183.155** (`tt_-40c_3.63v`) | +58.6 % |
+| `p_cmp_f050_uw` | 115.388 (`ff_125c_3.63v`) | **183.155** (`tt_-40c_3.63v`) | +58.7 % |
 
 Paired same-commit difference, network minus ideal control
 (`sim/vdd-full-pvt/compare_vdd.py --experiment adc-power --ideal …221712… --vddnet …223639…`):
@@ -2257,8 +2262,8 @@ Paired same-commit difference, network minus ideal control
 - **The network arm shows a second excursion, at a different corner.** At
   `tt_-40c_3.63v` the ideal control reads `p_cmp_f050_uw` 114.583 µW and the
   network 183.155 µW (+68.57 µW; the baseline network arm read 110.664 there).
-  That is the paired move the whole grid carries, and it lands only in the
-  mid-scale window at the `tt / −40 °C` row — the same threshold-decision
+  That is the move that sets the network arm's maximum, in the mid-scale
+  window at the `tt / −40 °C` row — the same threshold-decision
   signature as §7.2. It is the largest paired move this campaign has recorded
   on any deck (September's Power pair: 2.555 µW, 1.2 % of the window). Its
   cause is not established: each arm has one observation of this
@@ -2266,6 +2271,13 @@ Paired same-commit difference, network minus ideal control
   corner (`c7i.4xlarge` ideal, `c6i.4xlarge` network; engine and model pins
   match). These runs cannot distinguish a repeatable supply response from run
   or worker sensitivity.
+- **The hot `ff` point moves the other way.** At `ff_125c_3.30v`
+  `p_cmp_f050_uw` reads 117.341 µW under the ideal supply and 100.352 µW
+  under the network (`p_total_f050_uw` 201.663 → 184.669 µW, −16.994 µW).
+  By absolute `p_total_f050_uw` difference the three largest paired moves are
+  +68.568 µW (`tt_-40c_3.63v`), −16.994 µW (`ff_125c_3.30v`) and −2.720 µW
+  (`tt_125c_3.63v`); every other corner is within 0.839 µW. One run per arm,
+  cause not established.
 - **Both bounded quantities stay inside.** `p_cmp_f050_uw` at 183.155 µW is
   16.8 µW under its 200 µW manifest ceiling — the remaining margin is 0.25×
   the paired move. An increase of that size (68.572 µW) would cross the ceiling
@@ -2279,9 +2291,10 @@ Paired same-commit difference, network minus ideal control
   control leaves**, so `compare_vdd.py`'s standing sentence holds — but the
   "nil sensitivity" reading the Supply row carries from September is **no
   longer the whole finding** on this netlist: the network is nil on every
-  deterministic term, while the mid-scale comparator current at one corner
-  differed between the arms, for a cause these runs do not establish. Whether
-  either excursion reproduces is unmeasured (one run each). No open issue
+  deterministic term, while the mid-scale comparator current differed between
+  the arms at `tt_-40c_3.63v` and, less and in the other direction, at
+  `ff_125c_3.30v`, for causes these runs do not establish. Whether any of
+  these observations reproduces is unmeasured (one run each). No open issue
   tracks a repeat; #107 (closed 2026-08-07) covered an earlier excursion of
   this class and is historical context only. Reported in the Supply row's (2b)
   paragraph; DR-0036's values and every ratified bound are unchanged.
