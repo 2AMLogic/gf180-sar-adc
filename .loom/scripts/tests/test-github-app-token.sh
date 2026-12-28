@@ -1114,6 +1114,138 @@ cached_case "cached-token never looks up an unknown installation" coldowner 1200
 unset -f curl github_app_jwt cached_case
 unset CURL_LOG
 
+# ============================================================================
+# The installation token reaches jq on stdin, never as an argument (#17969):
+# the jq sibling of the curl argv fix (#10463). The cache writer and the
+# get-token / cached-token success envelope used to pass it as `--arg token`,
+# where `ps` and /proc/<pid>/cmdline can read it. A jq wrapper on PATH
+# records every argument of every invocation, child shells included.
+# ============================================================================
+echo "Testing the token stays off jq argv (#17969)..."
+
+# argv_cli <out-file> <cli args...> -> runs the CLI as a child with the
+# recording jq on PATH, the curl stub logging every request and a fresh
+# recording; ARGV_INV then holds one line per jq invocation: "token" when
+# any of its arguments holds the probe token, else "clean", then the program.
+ARGV_JQ_REAL="$(type -P jq)"
+export ARGV_JQ_REAL ARGV_JQ_LOG="$WORK_DIR/argv-jq.log" ARGV_CURL_LOG="$WORK_DIR/argv-curl.log"
+export ARGV_TOKEN="ghs_argvprobe17969synthetic"
+export ARGV_INSTALL_BODY='{"id": 55}'
+export ARGV_MINT_BODY='{"token":"ghs_argvprobe17969synthetic","expires_at":"2099-01-01T00:00:00Z"}'
+ARGV_BIN="$WORK_DIR/argv-bin"
+mkdir -p "$ARGV_BIN"
+cat > "$ARGV_BIN/jq" <<'STUB'
+#!/usr/bin/env bash
+{
+  printf 'BEGIN\n'
+  printf 'ARG:%s\n' "$@"
+} >> "$ARGV_JQ_LOG"
+exec "$ARGV_JQ_REAL" "$@"
+STUB
+chmod +x "$ARGV_BIN/jq"
+curl() {
+    local url=""
+    echo call >> "$ARGV_CURL_LOG"
+    for _a in "$@"; do url="$_a"; done
+    case "$url" in
+        */installation) printf '%s\n%s' "$ARGV_INSTALL_BODY" '200' ;;
+        */access_tokens) printf '%s\n%s' "$ARGV_MINT_BODY" '200' ;;
+        *) printf '%s\n%s' '{}' '404' ;;
+    esac
+}
+github_app_jwt() { echo "fake.jwt.signature"; }
+export -f curl github_app_jwt
+export LOOM_GITHUB_APP_CACHE_DIR="$WORK_DIR/cache-argv"
+
+argv_cli() {
+    local out="$1"
+    shift
+    : > "$ARGV_JQ_LOG"
+    : > "$ARGV_CURL_LOG"
+    PATH="$ARGV_BIN:$PATH" LOOM_GITHUB_APP_ID=424242 LOOM_GITHUB_APP_KEY_PATH="$KEY_PATH" \
+        bash "$LIB_DIR/github-app-token.sh" "$@" > "$out"
+    ARGV_INV="$(awk -v tok="$ARGV_TOKEN" '
+        $0 == "BEGIN" { if (n++) print (dirty ? "token " : "clean ") prog; dirty = 0; prog = ""; next }
+        { dirty = dirty || index($0, tok); prog = substr($0, 5) }
+        END { if (n) print (dirty ? "token " : "clean ") prog }' "$ARGV_JQ_LOG")"
+}
+
+# argv_assert <label> [program-prefix] -> from the last recording: at least
+# one invocation (of that jq program, when one is named) and no argument of
+# those invocations carries the token. A leak names the programs that got it.
+argv_assert() {
+    local label="$1" prefix="${2:-}" inv leaks
+    inv="$ARGV_INV"
+    if [[ -n "$prefix" ]]; then
+        inv="$(grep -e "^clean $prefix" -e "^token $prefix" <<< "$ARGV_INV" || true)"
+    fi
+    leaks="$(sed -n 's/^token //p' <<< "$inv" | paste -sd '|' -)"
+    if [[ -n "$inv" && -z "$leaks" ]]; then
+        pass "$label: no jq argument carries the token ($(grep -c . <<< "$inv") invocation(s) inspected)"
+    else
+        fail "$label: the token reached jq's argv" "leaking programs: ${leaks:-none}; invocations: $(grep -c . <<< "$inv")"
+    fi
+}
+
+# argv_envelope <label> <cli stdout> -> one JSON line equal to the fixture.
+argv_envelope() {
+    local label="$1" out="$2"
+    if [[ "$out" != *$'\n'* ]] && jq -e '
+        . == {status:"ok", token: env.ARGV_TOKEN, installation_id:"55",
+              app_id:"424242", expires_at:"2099-01-01T00:00:00Z"}' <<< "$out" >/dev/null; then
+        pass "$label: one JSON line, envelope unchanged"
+    else
+        fail "$label: the success envelope changed or is not one line" "$out"
+    fi
+}
+
+# A forced mint: the cache write and the response, with the same token. Each
+# is asserted on its own so a regression in one names only that path.
+argv_cli "$WORK_DIR/argv-force.out" get-token --force argvowner/repo
+argv_assert "get-token --force, every jq call"
+argv_assert "get-token --force, cache write" '{token:'
+argv_assert "get-token --force, response" '{status:"ok"'
+argv_envelope "get-token --force" "$(cat "$WORK_DIR/argv-force.out")"
+
+argv_cache_file="$(_github_app_cache_path 55)"
+if [[ -s "$ARGV_CURL_LOG" ]] \
+    && jq -e '. == {token: env.ARGV_TOKEN, expires_at:"2099-01-01T00:00:00Z", installation_id:"55"}' \
+        "$argv_cache_file" >/dev/null; then
+    argv_perms=$(stat -c '%a' "$argv_cache_file" 2>/dev/null || stat -f '%Lp' "$argv_cache_file" 2>/dev/null)
+    if [[ "$argv_perms" == 600 ]] && ! compgen -G "$argv_cache_file.tmp.*" >/dev/null; then
+        pass "the cache keeps the exact token, installation_id and expires_at at 0600, no temp file left"
+    else
+        fail "the cache file must be 0600 with its temp file renamed over it" "perms=$argv_perms tmp=$(compgen -G "$argv_cache_file.tmp.*" | tr '\n' ' ')"
+    fi
+else
+    fail "the cache must hold the minted token, installation_id and expires_at" "$(cat "$argv_cache_file" 2>&1)"
+fi
+
+# Both cache hits: no request, the same token back, still in no argument.
+argv_cli "$WORK_DIR/argv-reuse.out" get-token argvowner/repo
+argv_assert "get-token cache hit, every jq call"
+argv_assert "get-token cache hit, response" '{status:"ok"'
+argv_envelope "get-token cache hit" "$(cat "$WORK_DIR/argv-reuse.out")"
+if [[ ! -s "$ARGV_CURL_LOG" ]]; then
+    pass "get-token reuses the cached token without an API request"
+else
+    fail "a fresh cached token must be reused without a request" "$(cat "$ARGV_CURL_LOG")"
+fi
+
+argv_cli "$WORK_DIR/argv-cached.out" cached-token argvowner/repo
+argv_assert "cached-token, every jq call"
+argv_assert "cached-token, response" '{status:"ok"'
+argv_envelope "cached-token" "$(cat "$WORK_DIR/argv-cached.out")"
+
+if [[ ! -s "$ARGV_CURL_LOG" ]]; then
+    pass "cached-token makes no API request"
+else
+    fail "cached-token must not reach the API" "$(cat "$ARGV_CURL_LOG")"
+fi
+
+unset -f curl github_app_jwt argv_cli argv_assert argv_envelope
+unset ARGV_JQ_REAL ARGV_JQ_LOG ARGV_CURL_LOG ARGV_TOKEN ARGV_INSTALL_BODY ARGV_MINT_BODY ARGV_INV
+
 # --- Summary ---
 echo ""
 echo "────────────────────────────────"

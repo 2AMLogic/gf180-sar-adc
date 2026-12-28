@@ -52,6 +52,9 @@
 #
 # - The private key is read only by `openssl` (as a `-sign` keyfile argument);
 #   this script never echoes, greps, or logs its contents.
+# - The JWT reaches `curl` through `--config` and the installation token
+#   reaches `jq` on stdin: neither is ever a process argument (#10463,
+#   #17969).
 # - Minted tokens are cached to disk at `0600` (owner read/write only),
 #   directory `0700`.
 # - No function in this file ever writes a token, JWT, or key material to
@@ -374,13 +377,15 @@ _github_app_installation_cache_path() {
 # atomically writes the token cache file at 0600. Uses a temp file + rename
 # (same pattern as every other Loom bookkeeping writer) so a concurrent
 # reader never observes a torn file.
+# The token reaches jq on stdin (`printf` is a builtin), never as an
+# argument, so no process's argv (/proc/<pid>/cmdline) carries it (#17969).
 _github_app_write_cache() {
   local installation_id="$1" token="$2" expires_at="$3"
   local path tmp
   path="$(_github_app_cache_path "$installation_id")"
   tmp="${path}.tmp.$$"
-  jq -cn --arg token "$token" --arg expires_at "$expires_at" --arg installation_id "$installation_id" \
-    '{token: $token, expires_at: $expires_at, installation_id: $installation_id}' > "$tmp"
+  printf '%s' "$token" | jq -Rsc --arg expires_at "$expires_at" --arg installation_id "$installation_id" \
+    '{token: ., expires_at: $expires_at, installation_id: $installation_id}' > "$tmp"
   chmod 600 "$tmp"
   mv "$tmp" "$path"
 }
@@ -742,9 +747,10 @@ if [[ "${BASH_SOURCE[0]:-$0}" == "${0}" ]]; then
         _gh_app_app_id="${_gh_app_rest%%$'\n'*}"
         _gh_app_expires_at="${_gh_app_rest#*$'\n'}"
         _gh_app_expires_at="${_gh_app_expires_at%$'\n'ok}"
-        jq -cn --arg token "$_gh_app_token" --arg installation_id "$_gh_app_installation_id" \
+        # The token reaches jq on stdin, never as an argument (#17969).
+        printf '%s' "$_gh_app_token" | jq -Rsc --arg installation_id "$_gh_app_installation_id" \
           --arg app_id "$_gh_app_app_id" --arg expires_at "$_gh_app_expires_at" \
-          '{status:"ok", token:$token, installation_id:$installation_id, app_id:$app_id, expires_at:$expires_at}'
+          '{status:"ok", token: ., installation_id:$installation_id, app_id:$app_id, expires_at:$expires_at}'
       else
         jq -cn --arg message "${_gh_app_out#err$'\n'}" '{status:"error", message:$message}'
       fi

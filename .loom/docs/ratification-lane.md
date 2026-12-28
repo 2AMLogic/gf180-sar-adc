@@ -578,6 +578,14 @@ runs its own lane and ledger, so each may hold the key with one session, and
 together they post one notice. The second query is grouped by host for that
 reason.
 
+A PR no row of the sheet is in scope for has a verdict of its own since
+#17857: a market [`not-applicable`](#a-market-not-applicable-17857), which
+the lane's contract offers from that release on. A reviewer who cannot write
+its row list still stops without a verdict line, and that stays `no_verdict`.
+Parse rules version 3 requires exactly two columns in the row list. It
+discards earlier attempt records and kept reviews, so the lane retries
+under the new contract.
+
 ### Missing-key retry (#14797)
 
 A key is **complete** for a head when a trusted comment (the same trust
@@ -1090,7 +1098,7 @@ Reviewed head: <40-hex head>
 
 | Field | What the lane writes |
 |-------|----------------------|
-| `verdict=` | The review's verdict token: `approve` / `request-changes` for `ee`; `competitive` / `adequate-for-catalog` / `uncompetitive` / `escalate` for `market`. Positive or negative, it is in the marker, so a reader learns the verdict from the marker itself and never from prose beside it. |
+| `verdict=` | The review's verdict token: `approve` / `request-changes` for `ee`; `competitive` / `adequate-for-catalog` / `uncompetitive` / `escalate` for `market`, and for `market` alone `not-applicable` ([below](#a-market-not-applicable-17857)). Positive or negative, it is in the marker, so a reader learns the verdict from the marker itself and never from prose beside it. |
 | `block=` | `owner/name#<pr>`, the PR under review. A marker naming another PR is no marker for this one. |
 | `sha=` | The head captured at selection, not re-read at post time, lowercase. A push mid-review leaves the new head without markers, so the PR is selected again. A kept review is the exception (#17855): it may be hours old, so the head is read once more right before it goes out, and a PR that has moved on gets nothing. |
 | `reviewer=` | The role run that applied the key, `ratification-ee` or `ratification-market`: the marker's provenance. |
@@ -1145,7 +1153,9 @@ worker path, account slot, model id or token count is posted.
 A marker is posted only when the review also carries an `**Overall verdict:**`
 line whose first token is one of the key's verdicts: `approve` /
 `request-changes` for `ee`; `competitive` / `adequate-for-catalog` /
-`uncompetitive` / `escalate` for `market`. The label may also be written
+`uncompetitive` / `escalate` / `not-applicable` for `market` — and, for a
+`not-applicable`, only when the review also carries its
+[row list](#a-market-not-applicable-17857). The label may also be written
 `**Overall verdict**:`, in any letter case, or unbolded (`Overall verdict:`)
 at the start of a line; beside a bold verdict line, an unbolded one whose
 first word is not a verdict word is a sentence and is not read. The first
@@ -1393,12 +1403,17 @@ Whether a PR is **ratified** at a head is two facts, both read off the PR's
 trusted markers at its **current head**:
 
 1. the ee key's effective marker carries `verdict=approve`;
-2. the market key's carries `competitive` or `adequate-for-catalog`.
+2. the market key's carries `competitive` or `adequate-for-catalog` — or
+   `not-applicable`, which clears the market key only beside that ee `approve`
+   and never beside an ee review that says `relax-after-fail`
+   ([below](#a-market-not-applicable-17857)).
 
 No operator sign-off is a gate fact (operator ruling 2026-12-03, #16708;
 #16711). The operator's control is the [post-merge veto](#the-post-merge-veto),
 not a review before the merge. `ratification-lane status` prints `GATE: PASS`
-when both keys approve, or `GATE: HOLD — waiting on: …` naming what is
+when both keys approve — or when the ee key approves and the market key says
+`not-applicable`, which it says in so many words — or `GATE: HOLD — waiting
+on: …` naming what is
 missing, with a non-approving verdict quoted. The status command is a report:
 it exits non-zero only when something could not be read. The Champion
 ratification hold reads the same gate
@@ -1430,6 +1445,82 @@ leaving it held for an operator who cannot release it
   besides the two keys, and the operator is no longer an approver (#16708);
   no enrolled repository (`2AMLogic/loom`, `loom-ui`, `gf180-cryo-char`)
   required it on `main`.
+
+### A market `not-applicable` (#17857)
+
+The market key may only score rows a buyer or a connected device could
+observe. A PR that changes none of them — internal implementation choices,
+verification methodology, a decision record's prose — has nothing for that
+key to score, and its rubric forbids scoring. Such a review stopped without a
+verdict line: `no_verdict`, a 24-hour hold, and the same answer on every
+rerun, so the PR could never pass the gate. The market key now has a word for
+it, **`not-applicable`** (approved by the operator on 2026-12-25).
+
+- **A market verdict only.** The word is in the market key's vocabulary and
+  nowhere else. An ee review that writes it is `verdict_invalid` (an unknown
+  token), and the ee contract does not offer it.
+- **When it may be used.** Only when every row the PR adds or changes is out
+  of scope. If any row is doubtful, the reviewer scores it as usual with one
+  of the four scored words. The lane's contract tells the market reviewer
+  this, so the word is offered only together with its conditions — from the
+  release that carries it, before the pinned instructions name the word.
+- **The row list.** The review must list every row the PR adds or changes,
+  each with the reason it is out of scope. The format is fixed, because the
+  lane checks it and the reviewer instructions will name it: under a line
+  reading `Out-of-scope rows` (a heading, a bold label or a bare line, with a
+  colon or without), a Markdown table with exactly two columns, `Row`
+  and `Why it is out of scope`. Include a header, a separator and one row for each
+  out-of-scope row — the row in the first cell, the reason in the second:
+
+  ```markdown
+  ### Out-of-scope rows
+
+  | Row | Why it is out of scope |
+  |---|---|
+  | <row the PR adds or changes> | <why a buyer or a connected device cannot observe it> |
+  ```
+
+  Outer table pipes are optional. A literal `\|` belongs to its cell, and
+  a repeated separator supplies no data row.
+  The lane reads the list from the review's own prose, never from a code
+  block or a quote, so a template echoed in a fence is no list. A cell that
+  is blank, an angle-bracket placeholder or a bare `n/a`, `-`, `tbd` is an
+  empty cell. A `not-applicable` review with no list, a table with no row
+  under its separator, or a row without a reason is `verdict_invalid`: no
+  marker, no notice, and the attempt counted like other malformed output. It
+  is never `no_verdict`, whose cause it was before the word existed: the
+  verdict line was written. The lane checks that rows and reasons are
+  present, not that the list is complete — whether it names *every* row the
+  PR touches is the operator's to read, on the posted review.
+- **At the gate.** The marker is posted like any other
+  (`verdict=not-applicable`) and completes the market key. The gate passes
+  with it **only beside an ee `approve` at the same head**: the word is no
+  approval, so it stands on the ee key's alone. The ee key missing, at an
+  older head, or requesting changes holds, naming both keys. And it **never
+  clears a relax-after-measured-FAIL finding.** When the ee marker's comment
+  says `relax-after-fail` — in any letter case, anywhere in its body, the
+  reading `scripts/ratify-key.sh release` applies in 2AMLogic/2am
+  (`ratification/protocol.md` §3) — the gate holds, and `ratification-lane
+  status` says that only a scored verdict clears it. For a multipart EE
+  review the lane records the full review's classification in the first
+  comment, including a finding that spans a part boundary. Each part of a
+  multipart review carries the SHA-256 of the full escaped review. The gate
+  checks the current trusted comments for each continuation from the marker
+  author at this head and verifies the reassembled text against that digest;
+  identical copies (a replayed post) count once. The gate requires a fresh EE
+  review if the old writer truncated it, a multipart review lacks the digest,
+  a part is missing, copies of a part differ, or an edit changes the digest.
+  The market review is read the same way: the gate holds unless its current,
+  verified text still carries the row list. (That §3 asks there for
+  `competitive` and Loom's gate also takes `adequate-for-catalog` is a
+  separate, existing gap, unchanged here.)
+- **Every reader.** The Champion hold reads the same gate, so its notice
+  shows `market=not-applicable` with `keys=pass` beside the ee approve, and
+  holds on it under a `relax-after-fail`. The review-thrash bound counts a
+  `not-applicable` as non-blocking: the market key raised no finding, so its
+  head is not one of the blocked heads.
+- **Outside this repository.** `scripts/ratify-key.sh` (`MARKET_VERDICTS`)
+  and the market-key instructions in 2AMLogic/2am do not know the word.
 
 ## The post-merge veto
 
