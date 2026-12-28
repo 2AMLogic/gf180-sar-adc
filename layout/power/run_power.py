@@ -509,18 +509,20 @@ def _island_values_present(geometry: dict, solved: dict) -> bool:
 
     A null `current_a` is what `klt power` reports across a zero-ohm edge,
     whose current the solve cannot determine; every other null means the
-    value was lost.
+    value was lost. A value is a finite JSON number: `false`, `NaN` and
+    `1e400` all parse, and a NaN delta vanishes inside `max`.
     """
-    if not solved["solved"]:
-        return True
 
     def number(value) -> bool:
-        return isinstance(value, (int, float))
+        return type(value) in (int, float) and abs(value) <= sys.float_info.max
 
     resistance = {e["id"]: e["resistance_ohm"] for e in geometry["edges"]}
+    if not all(map(number, resistance.values())):
+        return False
+    if not solved["solved"]:
+        return True
     return (
         number(solved["pad_current_a"])
-        and all(map(number, resistance.values()))
         and all(
             number(n[field])
             for n in solved["nodes"]

@@ -918,6 +918,16 @@ def check(root: str, verbose: bool = True) -> list:
     #    artifacts behind it still hash the same ---------------------------
     for _key, label, part_spec in _iter_citation_specs(declared):
         _check_envelope_and_artifacts(root, label, part_spec, fail, ok)
+        # The pins above name chosen fields. The grader reads the whole
+        # envelope (e.g. item 1's `provenance.input.paths[]`), so `--regen`
+        # records a digest of the bytes it graded.
+        path = os.path.join(root, part_spec["file"])
+        graded = part_spec.get("envelope_sha256")
+        if os.path.exists(path) and sha256(path) != graded:
+            fail(
+                f"{label}: {part_spec['file']} is not the envelope the committed "
+                f"report was graded from (recorded {graded!r}) -- re-run `--regen`"
+            )
 
     # 4. the committed report agrees with manifest + toolchain -----------
     report_spec = freshness["report"]
@@ -1469,6 +1479,10 @@ def regen(root: str, klt: str | None) -> int:
 
     # Taken after the attestation re-pin and before grading: the bytes graded.
     manifest_sha256 = sha256(os.path.join(root, MANIFEST_REL))
+    envelope_sha256 = {}
+    for entry in manifest_citations(load_json(root, MANIFEST_REL)).values():
+        for path, _pin in entry if isinstance(entry, list) else [entry]:
+            envelope_sha256[path] = sha256(os.path.join(root, path))
     report_json_text = run("json")
     report_text = _ANSI_RE.sub("", run("text"))
     report = json.loads(report_json_text)
@@ -1497,6 +1511,7 @@ def regen(root: str, klt: str | None) -> int:
         for part_spec, (path, pin) in pairs:
             part_spec["file"] = path
             part_spec["manifest_pins"] = pin
+            part_spec["envelope_sha256"] = envelope_sha256[path]
             envelope = load_json(root, path)
             part_spec["envelope_asserts"] = {
                 field: dotted(envelope, field)

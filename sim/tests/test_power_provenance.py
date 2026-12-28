@@ -113,6 +113,15 @@ class SolvedSampleTests(CommittedReportFixture):
                 if field == "voltage_v":
                     self.assertEqual(len(coverage(report)), 1)
 
+    def test_a_non_finite_or_boolean_sample_is_refused(self):
+        for value in (float("nan"), float("inf"), False, 10**400):
+            with self.subTest(value=str(value)[:8]):
+                report = copy.deepcopy(self.report)
+                nets = report["ir_drop_map"]["nets"]
+                nets[0]["islands"][0]["nodes"][0]["voltage_v"] = value
+                self.assertFalse(power.solved_covers_network(report))
+                self.assertIsNone(power.report_deltas(self.report, report))
+
     def test_a_null_current_across_a_zero_ohm_edge_is_accepted(self):
         report = copy.deepcopy(self.report)
         edge = report["networks"][0]["islands"][0]["edges"][0]

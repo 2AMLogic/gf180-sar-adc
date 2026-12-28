@@ -589,6 +589,10 @@ committed report agrees with the manifest and with the toolchain pin; and that
 every rendered row's status/reason is the one recorded beside it — a row
 flipping to `met` is as much a drift signal as one flipping to `unmet`.
 
+The manifest and every cited envelope must also hash to what `--regen` graded
+(`report.manifest_sha256`, and `envelope_sha256` on each citation). Any byte
+change to either needs a `--regen`.
+
 **Agreement with the manifest is row by row, not just block-level.** Each graded
 row in the committed report carries the `citation.file` and
 `citation.content_hash` the grader read at grading time, and `--check` asserts
@@ -743,7 +747,9 @@ Any change to what this block claims goes through the same four steps:
    on a scratch tree at `3ccb71af` under klt `0.7.1.dev1744+g44cc42323184`:
    one moved analog file, no bridge → 5 failures + 1 error, all six in that
    module; (c) exit 3 (`158/159`, only `cold_start` red); `--regen` exit 1.
-   The two places, which are what (b) edits:
+   The places (b) edits are the two below, plus `envelope_sha256` on every
+   citation whose envelope was rewritten by (a) or edited by (b): set it to the
+   sha256 of that file, or `check()` rejects the envelope as not the one graded.
 
    - `signoff/freshness.json`, `citations[<key>].artifacts[<path>]` under
      **every** attested key that pins the path — `9.analog`, and for a

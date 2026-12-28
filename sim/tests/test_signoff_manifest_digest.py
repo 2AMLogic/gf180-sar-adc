@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""`--check` ties the committed grade to the manifest `--regen` graded.
+"""`--check` ties the committed grade to what `--regen` graded: the manifest
+and every envelope it cites.
 
 A grading option such as `require_coverage_disclosure` changes the verdict
 without moving any citation, so only a digest of the manifest catches it.
@@ -38,6 +39,16 @@ class ManifestDigestTests(unittest.TestCase):
             failures = mod.check(tmp, verbose=False)
             self.assertEqual(len(failures), 1, failures)
             self.assertIn("is not the manifest", failures[0])
+
+    def test_dropping_an_item1_input_member_fails_check(self):
+        rel = mod.ITEM1_ATTESTATIONS["1.analog"][1]
+        with tempfile.TemporaryDirectory() as tmp:
+            mod._overlay(str(REPO), tmp)
+            mod._mutate_json(str(Path(tmp) / rel),
+                             lambda d: d["provenance"]["input"]["paths"].pop(0))
+            failures = mod.check(tmp, verbose=False)
+            self.assertEqual(len(failures), 1, failures)
+            self.assertIn("is not the envelope", failures[0])
 
 
 if __name__ == "__main__":
