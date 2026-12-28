@@ -7,7 +7,7 @@ signoff --manifest`, with the grader's own output committed under
 [`reports/`](reports/) and re-derived by CI on every pull request.
 
 Current verdict — record <!-- signoff:current-record -->
-[`20261227-235926-c7158678`](records/20261227-235926-c7158678.md):
+[`20261228-003345-5e908b5f`](records/20261228-003345-5e908b5f.md):
 
 ```
 block: gf180-sar-adc  kind: mixed-signal
@@ -350,7 +350,7 @@ footnotes above). Each row's
 reasoning — and every coverage disclosure the checklist requires the
 *claimant* to make, which a `met` verdict does not discharge — is not
 in <!-- signoff:current-record -->
-[`records/20261227-235926-c7158678.md`](records/20261227-235926-c7158678.md)
+[`records/20261228-003345-5e908b5f.md`](records/20261228-003345-5e908b5f.md)
 alone. Each record's own title says what it re-pinned or re-pointed and
 whether it moved a row, and its `**Supersedes:**` line links its predecessor,
 so the chain behind the citation above is read by walking it backwards from
@@ -457,6 +457,8 @@ stays true whichever record the citation above names:
 - [`20261227-235926-c7158678`](records/20261227-235926-c7158678.md) — re-grade of the merge of the #867
   branch with `main`: the #867 7.analog re-point together with the #1437
   item 8 re-pins. Verdict unchanged at 20/22, no row moved.
+- [`20261228-003345-5e908b5f`](records/20261228-003345-5e908b5f.md) — re-grade of the merge of `main` (#867) into the
+  #1435 branch (PR #1443); verdict unchanged at 20/22, no row moved.
 
 ## What is here
 
