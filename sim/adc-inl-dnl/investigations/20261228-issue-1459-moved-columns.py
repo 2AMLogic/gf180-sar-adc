@@ -24,6 +24,10 @@ PASS and inside-bounds from the records rather than from prose.
 table for any other pair of adc-inl-dnl records; the disposition note uses it
 for the pairs that change one factor between their baselines. Nothing is
 transcribed by hand. Stdlib only.
+
+Only complete comparisons are scored: a record with a non-numeric measurement
+cell (for example a corner that ended in ERROR), or two records whose corner or
+column sets differ, stop the script with a message naming what is missing.
 """
 
 import argparse
@@ -62,9 +66,26 @@ def family(col):
 
 def load(record_id):
     try:
-        return parse_record(RECORDS / f"{record_id}.md")
+        rows = parse_record(RECORDS / f"{record_id}.md")
     except (OSError, ValueError) as exc:
         sys.exit(f"{record_id}: {exc}")
+    bad = {c: n for c, r in rows.items()
+           if (n := sum(1 for k, v in r.items() if k != "pass/fail" and not isinstance(v, float)))}
+    if bad:
+        sys.exit(f"{record_id}: incomplete record, {sum(bad.values())} non-numeric measurement "
+                 f"cells at {len(bad)} of {len(rows)} corners: {', '.join(bad)}")
+    return rows
+
+
+def load_pair(old_id, new_id):
+    """Two records over the same corners and columns, or exit."""
+    old, new = load(old_id), load(new_id)
+    for what, a, b in (("corner", set(old), set(new)),
+                       ("column", {k for r in old.values() for k in r},
+                        {k for r in new.values() for k in r})):
+        if a != b:
+            sys.exit(f"{old_id} -> {new_id}: {what} sets differ: {', '.join(sorted(a ^ b))}")
+    return old, new
 
 
 def moved(old, new):
@@ -96,7 +117,7 @@ def moved(old, new):
 
 
 def table(title, old_id, new_id, only_moved=False):
-    old, new = load(old_id), load(new_id)
+    old, new = load_pair(old_id, new_id)
     corners, cols, rows = moved(old, new)
     print(f"### {title}")
     print()
@@ -160,7 +181,11 @@ def family_summary(title, pairs):
     tot = []
     for _, cols, rows in pairs:
         nm = sum(1 for c in cols if rows[c][0] > 1)
-        col, c, o, n = top_move(cols, rows)
+        top = top_move(cols, rows)
+        if top is None:
+            tot += [f"0 of {len(cols)}", "none", "—", "—", "—", "—"]
+            continue
+        col, c, o, n = top
         tot += [f"{nm} of {len(cols)}", f"{abs(n - o):.6g}", f"`{col}`", f"`{c}`",
                 f"{o:.6g}", f"{n:.6g}"]
     print("| **all columns** | " + " | ".join(tot) + " |")
@@ -243,25 +268,41 @@ def linearity_shape(ids, pairs):
               f"`{w2[2]}`) | {over05} of {len(rows)} | {over1} of {len(rows)} |")
     print()
     for arm, old_id, new_id in pairs:
-        old, new = load(old_id), load(new_id)
+        old, new = load_pair(old_id, new_id)
         _, cols, rows = moved(old, new)
-        lin = [c for c in cols if family(c) in ("inl_t*", "dnl_*")]
-        toward = [c for c in lin if max(abs(new[k][c]) for k in new) < max(abs(old[k][c]) for k in old)]
-        away = [c for c in lin if c not in toward]
 
         def worst_mag(rows_, col):
             k = max(rows_, key=lambda q: abs(rows_[q][col]))
             return abs(rows_[k][col]), k
 
-        big_away = (max(away, key=lambda c: worst_mag(new, c)[0]) if away else None)
+        def direction(col):
+            d = round(worst_mag(new, col)[0] - worst_mag(old, col)[0], 10)
+            return "smaller" if d < 0 else "larger" if d > 0 else "equal"
+
+        lin = [c for c in cols if family(c) in ("inl_t*", "dnl_*")]
+        split = {d: [c for c in lin if direction(c) == d] for d in ("smaller", "larger", "equal")}
+        away = split["larger"]
         detail = ""
-        if big_away:
+        if away:
+            big_away = max(away, key=lambda c: worst_mag(new, c)[0])
             (mo, co), (mn, cn) = worst_mag(old, big_away), worst_mag(new, big_away)
             detail = (f"; largest of those `{big_away}`: worst magnitude {mo:.6g} (`{co}`) -> "
                       f"{mn:.6g} (`{cn}`)")
-        print(f"- {arm} arm, {len(lin)} linearity columns: {len(toward)} have a smaller worst "
-              f"magnitude in `{new_id}` than in `{old_id}`, {len(away)} a larger one{detail}. "
-              "Away from zero: " + (", ".join(f"`{c}`" for c in away) or "none") + ".")
+        print(f"- {arm} arm, {len(lin)} linearity columns, worst magnitude in `{new_id}` "
+              f"against `{old_id}`: {len(split['smaller'])} smaller, {len(away)} larger"
+              f"{detail}, {len(split['equal'])} equal. Larger: "
+              + (", ".join(f"`{c}`" for c in away) or "none") + ". Equal: "
+              + (", ".join(f"`{c}`" for c in split["equal"]) or "none") + ".")
+        moved_cols = [c for c in cols if rows[c][0] > 1]
+        by_family = []
+        for flabel, _ in FAMILIES:
+            fam = [c for c in moved_cols if family(c) == flabel]
+            if fam:
+                n_larger = sum(1 for c in fam if direction(c) == "larger")
+                by_family.append(f"`{flabel}` {n_larger} of {len(fam)}")
+        total = sum(1 for c in moved_cols if direction(c) == "larger")
+        print(f"- {arm} arm, moved columns with a larger worst magnitude: {total} of "
+              f"{len(moved_cols)}" + (f" ({', '.join(by_family)})" if by_family else "") + ".")
     print()
 
 
@@ -288,7 +329,7 @@ def main():
     linearity_shape(ids, (("ideal", args.old_ideal, args.new_ideal),
                           ("V_DD network", args.old_vddnet, args.new_vddnet)))
     for label, old_id, new_id in args.lead:
-        old, new = load(old_id), load(new_id)
+        old, new = load_pair(old_id, new_id)
         corners, cols, rows = moved(old, new)
         print(f"### Lead: {label} (`{old_id}` -> `{new_id}`, {len(corners)} paired corners)")
         print()

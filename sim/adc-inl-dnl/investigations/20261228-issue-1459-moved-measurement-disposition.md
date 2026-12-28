@@ -25,9 +25,12 @@ their movement is **not attributed**. Between the September baseline and the
 the extracted deck was regenerated over new parasitics extractions between
 `800bf53` and `58677e0c` (extraction `20260923-094816-904af96` became
 `20261227-181227-015a77f8`), the engine went from ngspice 46 to 47, and the
-PDK from open_pdks `c6d73a3` to `f6eeac7`. No committed comparison changes
-only one of those factors on the extracted deck, so none can be named as the
-cause, and this note does not run one (see "Why not attributed here").
+PDK from open_pdks `c6d73a3` to `f6eeac7`. Committed comparisons isolate some
+factors over part of this (the layout between two later extractions; the engine
+and the PDK on the schematic deck, see the leads below), but none splits the
+full September → December movement on the extracted deck, so its cause is
+unresolved and this note does not run the comparison that would narrow it (see
+"Why not attributed here").
 
 The acceptance rests on what the four records themselves show, not on a
 cause:
@@ -37,15 +40,18 @@ cause:
   four records** (0 corners outside, re-read from the records).
 - The ratified verdict (< 1 LSB, untrimmed, full PVT) is unchanged in both
   arms. No spec bound, manifest bound or existing record is edited.
-- The movement is toward zero where it is largest: worst \|INL\| 0.517545 →
+- The worst linearity figures shrink: worst \|INL\| 0.517545 →
   0.256979 LSB and worst \|DNL\| 0.681240 → 0.206147 LSB in the ideal arm
   (0.517513 → 0.256954 / 0.681199 → 0.206152 under the network), all at
   `ss_125c_2.97v`, which was the one corner outside the 0.5 LSB stretch target
   in September and is inside it now (1 of 27 → 0 of 27, in both arms).
+- Not every column moved toward zero: **36 of the 58 moved columns have a
+  larger worst magnitude** in December, in both arms (all 18 `decerr_t*`
+  among them). The bounded ones remain inside their limits.
 - The 2026-12-28 ideal control reproduces the governing citation
-  `20261227-230925-d87a7b2` (deck `0ecb3eec…`, #1433) in **0 of 2,241 stored
-  measurement cells**, so the new figures are repeatable on the same
-  extraction.
+  `20261227-230925-d87a7b2` (deck `0ecb3eec…`, #1433): **0 of 2,241 stored
+  measurement cells differ** (pair E below), so the ideal arm's new figures are
+  repeatable on the same extraction.
 
 ## The two baselines
 
@@ -94,12 +100,18 @@ reproduces it from the merged records. The per-column table for every moved
 column is in the companion output, and the same per-term figures are in
 `sim/requalification-617-vdd-vcm-switching-fullpvt.md`.
 
-Direction: of the 27 linearity columns, 17 have a smaller worst magnitude in
-the new record than in the old one, in both arms. The 10 with a larger one
-are all small in magnitude (worst ≤ 0.18 LSB); the largest is `inl_t640_lsb`:
-worst magnitude 0.151067 (`ss_-40c_2.97v`) → 0.178637 (`ss_125c_2.97v`),
-+18 %, 5.6× inside its bound. (`inl_t1_lsb` counts among the 10 only through
-its 1e-16 rounding; it is the anchor at 0.)
+Direction, comparing each column's largest magnitude over the 27 corners
+(equal at 10 decimal places counts as equal), in both arms:
+
+- **All moved columns**: 36 of 58 are larger in December: `decerr_t*` 18 of 18,
+  `terr_t*` 8 of 14, `inl_t*` 6 of 16, `dnl_*` 3 of 9 and `vref_droop_mv`.
+  For example, the peak of `decerr_t1023_lsb` grows from 11.1949 to
+  11.5181 LSB.
+- **The 27 linearity columns**: 16 smaller, 9 larger, 2 equal (the endpoint
+  anchors `inl_t1_lsb` and `inl_t1023_lsb`). The 9 larger ones are small in
+  magnitude (worst ≤ 0.18 LSB); the largest is `inl_t640_lsb`: 0.151067
+  (`ss_-40c_2.97v`) → 0.178637 (`ss_125c_2.97v`) in the ideal arm, +18 %,
+  5.6× inside its bound.
 
 ## Verdicts and bounds
 
@@ -115,8 +127,10 @@ the new records, at the corner of each column's largest magnitude:
 | `dnl_t767_t768_lsb` (±1 LSB) | +0.68124, 0.3188 | +0.152897, 0.8471 | +0.681199, 0.3188 | +0.152916, 0.8471 |
 | `vref_droop_mv` (≤ 50 mV) | +0.635, 49.37 | +0.675937, 49.32 | +0.635, 49.37 | +0.675962, 49.32 |
 
-`vref_droop_mv` is the one moved column whose worst value grew (0.635 →
-0.676 mV), by 6 %, against a 50 mV bound.
+This table is a selection. `vref_droop_mv`'s worst value grows (0.635 →
+0.676 mV, +6 %) against a 50 mV bound, and it is not the only column that
+grows (see "Direction" above): `decerr_t1023_lsb` goes from 11.1949 to
+11.5181 LSB against its 45 LSB bound.
 
 ## What the committed records show about the cause (leads, not proof)
 
@@ -130,7 +144,8 @@ with the factor(s) that changed between its two records:
 | B. `20260923-071835-664c8dc` → `20261122-153841-58fdbe8` | schematic, V_cm network, `a56faec6…` → `b76e7c67…` (3 comment lines differ, `sim/vcm-full-pvt/README.md` pins table) | **engine + PDK**: `c6d73a3` / ngspice 46 → `f6eeac7` / ngspice 47 | 63 | 0.000241 LSB | 0 of 83 |
 | C. `20261007-044826-800bf53` → `20261123-071742-3703e3a` | extracted, plain deck (ideal V_cm, ideal V_DD), `5be8dedb…` → `f7c162d7…` | **layout + engine + PDK together**: 20260923 extraction / `c6d73a3` / 46 → the 2026-11-21 regeneration (`91b296ad`) / `f6eeac7` / 47 | 27 | 0.503 LSB | 43 of 83 |
 | D. `20261123-071742-3703e3a` → `20261227-230925-d87a7b2` | extracted, plain deck, `f7c162d7…` → `0ecb3eec…` | **layout only**: → extraction `20261227-181227-015a77f8`, `f6eeac7` / 47 unchanged | 27 | 0.0255 LSB | 54 of 83 |
-| E. `20261227-230925-d87a7b2` → `20261228-034026-58677e0` | extracted, plain deck, `0ecb3eec…` byte-identical | **nothing** (re-run at another commit, another fleet job) | 27 | 0 | 0 of 83 (0 of 2,241 cells differ) |
+| E. `20261227-230925-d87a7b2` → `20261228-034026-58677e0` | extracted, plain deck, `0ecb3eec…` byte-identical | **nothing** in deck, engine or PDK (re-run at another commit, another fleet job) | 27 | 0 | 0 of 83 (0 of 2,241 cells differ) |
+| F. `20260923-072117-664c8dc` → `20261105-065009-758b973` | schematic, plain deck, `881bdef3…` byte-identical | **PDK**, with execution also moved from local to fleet: `c6d73a3` → `f6eeac7`, ngspice 46 unchanged | 63 | 0.000001 LSB | 0 of 83 |
 
 C, D and E are one arm across the three steps: `20261007-044826-800bf53` is
 byte-identical (`5be8dedb…`) to the governing ideal-V_cm record
@@ -140,55 +155,60 @@ corner; they are not additive.
 
 What these do and do not license:
 
-- **A and B** show that on the *schematic* deck neither the engine alone (A)
-  nor engine and PDK together (B) moves any of the 83 columns beyond the
-  tolerance: the linearity terms move by at most 0.00021 LSB (A) and
-  0.000241 LSB (B), and the largest move of any column is 0.00135 LSB
-  (`decerr_t257_lsb`, a 1.5 LSB value, 0.09 %) in A and 0.0008 mV
-  (`vref_droop_mv`) in B. This is the lead
-  `sim/characterization-summary.md` (V_CM row) carries, now checked over all
-  83 columns. Its new side, `20261122-153841-58fdbe8`, was taken on a
-  **dirty tree** (`58fdbe8`) and says so; the old side is clean. It covers no
-  extracted deck: a PDK or engine effect that needs the extracted parasitics
-  would not appear in it.
+- **A, B and F** show that on the *schematic* deck the engine alone (A),
+  engine and PDK together (B) and the PDK change (F, which also moved from
+  local to fleet execution) move none of the 83 columns beyond the tolerance:
+  the linearity terms move by at most 0.00021 LSB (A), 0.000241 LSB (B) and
+  0.000001 LSB (F), and the largest move of any column is 0.00135 LSB
+  (`decerr_t257_lsb`, a 1.5 LSB value, 0.09 %) in A, 0.0008 mV
+  (`vref_droop_mv`) in B and 0.00084 mV (`vref_droop_mv`) in F. A and B are the
+  lead `sim/characterization-summary.md` (V_CM row) carries, now checked over
+  all 83 columns. B's new side, `20261122-153841-58fdbe8`, was taken on a
+  **dirty tree** (`58fdbe8`) and says so; its old side is clean. None of the
+  three covers an extracted deck: a PDK or engine effect that needs the
+  extracted parasitics would not appear in them.
 - **C** is where the linearity movement sits: the September → 2026-11-23 step
   moves the linearity terms by up to 0.503 LSB of the 0.528 LSB total, and in
   that step all three factors changed at once. It isolates nothing.
-- **D** is the one layout-only comparison on an extracted deck. It moves the
-  linearity terms by at most 0.0255 LSB, but `decerr_t*` by 0.322 LSB and
-  `vref_droop_mv` by 0.0547 mV: the non-linearity movement is not confined to
-  the three-factor step. It covers only the last regeneration (2026-11-21 →
-  2026-12-27), not the September → 2026-11 layout change.
+- **D** is the one layout-only comparison on an extracted deck, over one
+  interval. It moves the linearity terms by at most 0.0255 LSB, but `decerr_t*`
+  by 0.322 LSB and `vref_droop_mv` by 0.0547 mV: the non-linearity movement is
+  not confined to the three-factor step. It covers only the last regeneration
+  (2026-11-21 → 2026-12-27), not the September → 2026-11 layout change.
 - **E** is repeatability, not attribution (the issue says so).
-- The **V_DD-network arm has no intermediate record at all**: only the
-  September and 2026-12-28 pair exists, so nothing isolates any factor for
-  the arm that carries the DR-0036 budget.
+- The **V_DD-network arm has no intermediate record on the extracted deck**:
+  only the September and 2026-12-28 pair exists there, so nothing isolates any
+  factor for the arm that carries the DR-0036 budget. (A schematic record of
+  that arm, `20261117-024356-9318a2c`, has no September counterpart.)
 
-No pair isolates the PDK on any deck, and none isolates the engine on an
-extracted deck. Reading A and B as "the layout did it" would be an inference
-across decks, which is exactly what #1459's attribution bar ("a comparison
-that changes only that factor") excludes. The leads point there; they do not
-prove it.
+For the full September → December movement the cause remains unresolved. No
+pair isolates the engine on an extracted deck; the PDK is isolated only on the
+schematic deck (F), and the layout on the extracted deck only between the
+2026-11 and 2026-12 extractions (D). Reading A, B and F as "the layout did it"
+would be an inference across decks, which is exactly what #1459's attribution
+bar ("a comparison that changes only that factor") excludes. The leads point
+there; they do not prove it.
 
 ## Why not attributed here
 
-A single-factor attribution needs one run that does not exist: **the
-September deck `5be8dedb…` (and its V_DD variant `d60cd458…`) on open_pdks
-`f6eeac7` / ngspice 47**, at the 27 corners, on the batch fleet. Against
-`20261123-071742-3703e3a` (pair D's old side) it would split step C into
-"engine + PDK" and "layout", and against `20261228-034026-58677e0` it would
-give the network arm its first intermediate point. Even that run would not
-separate the engine from the PDK. Splitting those two would need the old PDK
-or the old engine on the fleet, and neither was checked to be available; the
-fleet ran ngspice 46 on `c6d73a3` in October and ngspice 47 on `f6eeac7` in
-December.
+Separating the layout from the toolchain over the full interval needs a
+comparison that does not exist: **the September deck `5be8dedb…` (and its V_DD
+variant `d60cd458…`) on open_pdks `f6eeac7` / ngspice 47**, at the 27 corners,
+on the batch fleet. In the ideal arm, comparing it with
+`20261007-044826-800bf53` gives "engine + PDK", and comparing it with
+`20261123-071742-3703e3a` or `20261228-034026-58677e0` gives the layout change
+alone up to that extraction. For the network arm the two comparisons are with
+`20261007-044830-800bf53` and `20261228-031735-58677e0`. Even that run would
+not separate the engine from the PDK on the extracted deck. Splitting those two
+would need the old PDK or the old engine on the fleet, and neither was checked
+to be available.
 
 It was not run for this note because (1) the September deck governs nothing
 now: the committed deck is `db6abd10…` (#1458), so a record minted on
 `5be8dedb…` would sit outside the governing chain, and the campaign's preflight
 gate exists to stop a run whose deck bytes match no governing record; (2) the
 answer changes no verdict: all four records PASS at 27/27, every limited
-column is inside its bound, and the move is toward zero, so the attribution
+column is inside its bound, and the worst linearity figures shrink, so the attribution
 would inform the margin's provenance, not pass or fail; and (3) #1458 has
 since re-extracted the deck, so the margin a split would explain is no longer
 the committed margin. If the margin by cause is wanted, that run is the one
@@ -197,11 +217,12 @@ to request, and its record must state the extraction
 
 ## Alternatives considered
 
-- **Attribute to the layout from pairs A and B.** Rejected: A and B are
-  schematic-deck comparisons; the issue's bar is a comparison that changes
-  only the claimed factor, and none does on the extracted deck or for the
-  network arm. Stating the inference as a cause would make the margin's
-  provenance look settled when it is not.
+- **Attribute to the layout from pairs A, B and F.** Rejected: they are
+  schematic-deck comparisons, and the issue's bar is a comparison that changes
+  only the claimed factor. On the extracted deck only D does, for one later
+  interval of the ideal arm; nothing does for the network arm. Stating the
+  inference as a cause would make the margin's provenance look settled when it
+  is not.
 - **Run the September deck on `f6eeac7` / 47 now.** Rejected for this issue,
   for the three reasons above; it is a campaign with its own records, not a
   note's side effect.
@@ -209,8 +230,8 @@ to request, and its record must state the extraction
   records.** Rejected: the September deck no longer exists in the tree, the
   2026-12-28 pair is the current evidence for the V_DD-network arm (its ideal
   control reproduces the governing citation cell for cell), and the September
-  figures are the worse of the two (one corner outside the 0.5 LSB stretch,
-  which the re-take clears).
+  worst linearity figures are the higher ones (one corner outside the 0.5 LSB
+  stretch, which the re-take clears).
 - **Leave the movement undispositioned.** Rejected: #617 requires a
   disposition through a follow-up issue or record, and an unattributed
   movement left open invites the next reader to re-run the September deck

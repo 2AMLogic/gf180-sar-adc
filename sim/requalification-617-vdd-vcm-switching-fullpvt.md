@@ -198,7 +198,8 @@ none.
 **Disposition (#617): accepted without attribution**, recorded in
 [`sim/adc-inl-dnl/investigations/20261228-issue-1459-moved-measurement-disposition.md`](adc-inl-dnl/investigations/20261228-issue-1459-moved-measurement-disposition.md)
 (#1459): layout, ngspice and open_pdks changed together between the two
-baselines, no committed comparison isolates one of them on the extracted deck,
+baselines, no committed comparison splits that full interval by factor on the
+extracted deck (partial isolations are listed in the note),
 and the 58 columns are accepted on the records' own verdicts. That note's
 companion script reproduces the two per-term tables below. Here,
 `tb.json` defines 83 measurements and limits 65 of them; all 65 are inside their

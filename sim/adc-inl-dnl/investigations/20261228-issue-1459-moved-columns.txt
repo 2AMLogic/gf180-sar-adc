@@ -3,6 +3,8 @@ python3 sim/adc-inl-dnl/investigations/20261228-issue-1459-moved-columns.py \
     --lead "engine + PDK, schematic V_cm-network arm: c6d73a3 / ngspice 46 -> f6eeac7 / ngspice 47, circuit byte-identical" 20260923-071835-664c8dc 20261122-153841-58fdbe8 \
     --lead "layout + engine + PDK, extracted ideal-V_cm arm: 20260923 extraction / c6d73a3 / ngspice 46 -> 2026-11 extraction / f6eeac7 / ngspice 47" 20261007-044826-800bf53 20261123-071742-3703e3a \
     --lead "layout only, extracted ideal-V_cm arm: 2026-11 extraction -> 20261227-181227-015a77f8, f6eeac7 / ngspice 47 unchanged" 20261123-071742-3703e3a 20261227-230925-d87a7b2 \
+    --lead "same deck 0ecb3eec re-run, extracted ideal-V_cm arm: d87a7b2 -> 58677e0c" 20261227-230925-d87a7b2 20261228-034026-58677e0 \
+    --lead "PDK (and local -> fleet execution), schematic ideal-V_cm arm: c6d73a3 -> f6eeac7, deck 881bdef3 and ngspice 46 unchanged" 20260923-072117-664c8dc 20261105-065009-758b973
 
 ### Verdicts and manifest bounds, re-read from the records
 
@@ -181,8 +183,10 @@ old `20261007-044830-800bf53`: 27 corners; new `20261228-031735-58677e0`: 27 cor
 | `20261228-034026-58677e0` | 0.256979 (`inl_t255_lsb`, `ss_125c_2.97v`) | 0.206147 (`dnl_t128_t129_lsb`, `ss_125c_2.97v`) | 0 of 27 | 0 of 27 |
 | `20261228-031735-58677e0` | 0.256954 (`inl_t255_lsb`, `ss_125c_2.97v`) | 0.206152 (`dnl_t128_t129_lsb`, `ss_125c_2.97v`) | 0 of 27 | 0 of 27 |
 
-- ideal arm, 27 linearity columns: 17 have a smaller worst magnitude in `20261228-034026-58677e0` than in `20261007-044826-800bf53`, 10 a larger one; largest of those `inl_t640_lsb`: worst magnitude 0.151067 (`ss_-40c_2.97v`) -> 0.178637 (`ss_125c_2.97v`). Away from zero: `inl_t1_lsb`, `inl_t2_lsb`, `inl_t129_lsb`, `inl_t256_lsb`, `inl_t257_lsb`, `inl_t512_lsb`, `inl_t640_lsb`, `dnl_t1_t2_lsb`, `dnl_t256_t257_lsb`, `dnl_t512_t513_lsb`.
-- V_DD network arm, 27 linearity columns: 17 have a smaller worst magnitude in `20261228-031735-58677e0` than in `20261007-044830-800bf53`, 10 a larger one; largest of those `inl_t640_lsb`: worst magnitude 0.151078 (`ss_-40c_2.97v`) -> 0.178514 (`ss_125c_2.97v`). Away from zero: `inl_t1_lsb`, `inl_t2_lsb`, `inl_t129_lsb`, `inl_t256_lsb`, `inl_t257_lsb`, `inl_t512_lsb`, `inl_t640_lsb`, `dnl_t1_t2_lsb`, `dnl_t256_t257_lsb`, `dnl_t512_t513_lsb`.
+- ideal arm, 27 linearity columns, worst magnitude in `20261228-034026-58677e0` against `20261007-044826-800bf53`: 16 smaller, 9 larger; largest of those `inl_t640_lsb`: worst magnitude 0.151067 (`ss_-40c_2.97v`) -> 0.178637 (`ss_125c_2.97v`), 2 equal. Larger: `inl_t2_lsb`, `inl_t129_lsb`, `inl_t256_lsb`, `inl_t257_lsb`, `inl_t512_lsb`, `inl_t640_lsb`, `dnl_t1_t2_lsb`, `dnl_t256_t257_lsb`, `dnl_t512_t513_lsb`. Equal: `inl_t1_lsb`, `inl_t1023_lsb`.
+- ideal arm, moved columns with a larger worst magnitude: 36 of 58 (`inl_t*` 6 of 16, `dnl_*` 3 of 9, `decerr_t*` 18 of 18, `terr_t*` 8 of 14, `vref_droop_mv` 1 of 1).
+- V_DD network arm, 27 linearity columns, worst magnitude in `20261228-031735-58677e0` against `20261007-044830-800bf53`: 16 smaller, 9 larger; largest of those `inl_t640_lsb`: worst magnitude 0.151078 (`ss_-40c_2.97v`) -> 0.178514 (`ss_125c_2.97v`), 2 equal. Larger: `inl_t2_lsb`, `inl_t129_lsb`, `inl_t256_lsb`, `inl_t257_lsb`, `inl_t512_lsb`, `inl_t640_lsb`, `dnl_t1_t2_lsb`, `dnl_t256_t257_lsb`, `dnl_t512_t513_lsb`. Equal: `inl_t1_lsb`, `inl_t1023_lsb`.
+- V_DD network arm, moved columns with a larger worst magnitude: 36 of 58 (`inl_t*` 6 of 16, `dnl_*` 3 of 9, `decerr_t*` 18 of 18, `terr_t*` 8 of 14, `vref_droop_mv` 1 of 1).
 
 ### Lead: engine only, schematic ideal-V_DD arm: ngspice 46 -> 47, deck 881bdef3 and open_pdks f6eeac7 unchanged (`20261105-065009-758b973` -> `20261117-023919-9318a2c`, 63 paired corners)
 
@@ -253,4 +257,18 @@ Largest \|new - old\| over all 83 columns: 1 (`code_t640` at `tt_125c_3.30v`, 64
 | `vref_droop_mv` | 1 | 0 | none | — | — | — | — |
 
 Largest \|new - old\| over all 83 columns: 0 (`terr_t1_lsb` at `tt_-40c_2.97v`, 1.01844 -> 1.01844); over the 27 linearity columns: 0 (`inl_t1_lsb`); 0 of 2241 cells differ at all.
+
+### Lead: PDK (and local -> fleet execution), schematic ideal-V_cm arm: c6d73a3 -> f6eeac7, deck 881bdef3 and ngspice 46 unchanged (`20260923-072117-664c8dc` -> `20261105-065009-758b973`, 63 paired corners)
+
+| family | columns | moved | largest \|new - old\| among moved | column | corner | old | new |
+|---|---:|---:|---:|---|---|---:|---:|
+| `inl_t*` | 18 | 0 | none | — | — | — | — |
+| `dnl_*` | 9 | 0 | none | — | — | — | — |
+| `decerr_t*` | 18 | 0 | none | — | — | — | — |
+| `terr_t*` | 18 | 0 | none | — | — | — | — |
+| `code_t*` | 18 | 0 | none | — | — | — | — |
+| `gain_err_lsb` | 1 | 0 | none | — | — | — | — |
+| `vref_droop_mv` | 1 | 0 | none | — | — | — | — |
+
+Largest \|new - old\| over all 83 columns: 0.000844 (`vref_droop_mv` at `tt_125c_3.63v`, 0.425 -> 0.425844); over the 27 linearity columns: 1e-06 (`inl_t128_lsb`); 1402 of 5229 cells differ at all.
 
