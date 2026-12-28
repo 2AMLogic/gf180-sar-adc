@@ -224,10 +224,11 @@ def build_parser() -> argparse.ArgumentParser:
         "deck -- an extracted transient peaking at a few GB per ngspice -- is "
         "OOM-killed (`engine_killed`) at that width on a ~32 GiB instance, and "
         "its units are lost; N=4 trades wall time for completeness. Scheduling "
-        "only: no measured value changes. The report's `environment.remote` "
-        "carries `requested_max_workers` (what this flag asked for) and "
-        "`worker_max_workers` (what the worker ran). Default: klt's "
-        "core-derived width. Refused on --backend remote and on a klt client "
+        "only: no measured value changes. A klt client newer than 0.10.0 may "
+        "report `requested_max_workers` and `worker_max_workers` under "
+        "`environment.remote`; 0.10.0 enforces the limit but reports neither. "
+        "Default: klt's core-derived width. Refused on --backend local and "
+        "remote (including when auto resolves to either) and on a klt client "
         "older than 0.10.0, which would not keep the limit.",
     )
     parser.add_argument(
@@ -980,6 +981,17 @@ def run(args: argparse.Namespace, submission: batch_mod.Submission | None = None
     except batch_mod.BatchError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return EXIT_ENVIRONMENT
+    # The pool bound is checked on every route, before klt is invoked, a record
+    # id is reserved or a point starts. A collect replays the flags of jobs
+    # already launched: nothing to gate there.
+    try:
+        pool = batch_mod.pool_options(args.max_workers, args.mem_per_worker_mb)
+        if pool and not collecting and route != "klt":
+            batch_mod.check_pool_support("local")
+    except batch_mod.BatchError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        print("nothing was launched, and no point was run on this host.", file=sys.stderr)
+        return EXIT_ENVIRONMENT
     plan = None
     decks = route == "klt" and tb.klt_decks
     if args.submit_only or collecting:
@@ -994,15 +1006,6 @@ def run(args: argparse.Namespace, submission: batch_mod.Submission | None = None
             print("nothing was launched, and no point was run on this host.", file=sys.stderr)
             return EXIT_ENVIRONMENT
     if route == "klt":
-        # The pool bound is refused here, before klt is invoked at all (klt
-        # would refuse it too, but only once a job is being staged), so a bad
-        # --max-workers costs neither a record id nor a fleet round trip.
-        try:
-            pool = batch_mod.pool_options(args.max_workers, args.mem_per_worker_mb)
-        except batch_mod.BatchError as exc:
-            print(f"error: {exc}", file=sys.stderr)
-            print("nothing was launched, and no point was run on this host.", file=sys.stderr)
-            return EXIT_ENVIRONMENT
         try:
             if decks:
                 # Deck transport runs the composed decks verbatim; nothing is
@@ -1023,7 +1026,6 @@ def run(args: argparse.Namespace, submission: batch_mod.Submission | None = None
                 file=sys.stderr,
             )
             return EXIT_ENVIRONMENT
-        # A collect replays the flags of jobs already launched: nothing to gate.
         if pool and not collecting:
             try:
                 batch_mod.check_pool_support(

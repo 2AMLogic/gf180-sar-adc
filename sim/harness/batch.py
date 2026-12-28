@@ -219,6 +219,11 @@ def pool_options(
 POOL_BOUND_MIN_KLT = (0, 10, 0)
 
 
+#: klt's own ``--version`` line. A wrapper may print other versions around it
+#: (an interpreter's, say), so no other dotted number counts.
+KLT_VERSION_LINE = re.compile(r"^klt (\d+)\.(\d+)\.(\d+)\S*$", re.MULTILINE)
+
+
 def client_version_text(argv: list[str]) -> str:
     """What ``klt --version`` printed, or ``""`` when it could not be run."""
     try:
@@ -232,20 +237,21 @@ def check_pool_support(backend: str, klt_cmd: str = KLT) -> None:
     """Refuse a fresh submission whose pool bound would be silently lost.
 
     Call only for a run that asks for a bound (:func:`pool_options`). Raises
-    :class:`BatchError` for any backend but ``batch`` -- klt's ``remote``
-    launcher replaces ``options.max_workers`` with its own wave capacity, or
-    removes it -- and for a client older than :data:`POOL_BOUND_MIN_KLT`, or
-    one whose ``--version`` cannot be read.
+    :class:`BatchError` for any backend but ``batch`` -- the local runner sizes
+    its pool from ``--jobs``, and klt's ``remote`` launcher replaces
+    ``options.max_workers`` with its own wave capacity, or removes it -- and for
+    a client older than :data:`POOL_BOUND_MIN_KLT`, or one whose ``--version``
+    does not hold exactly one ``klt X.Y.Z`` line.
     """
     if backend != "batch":
         raise BatchError(
             f"--max-workers / --mem-per-worker-mb need the batch backend, not {backend!r}: "
-            "klt's remote launcher does not keep the requested worker limit. Pass "
-            "--backend batch, or drop the flags."
+            "no other route keeps the requested worker limit. Pass --backend batch, "
+            "or drop the flags."
         )
     said = client_version_text(klt_available(klt_cmd))
-    found = re.search(r"\b(\d+)\.(\d+)\.(\d+)", said)
-    if found and tuple(map(int, found.groups())) >= POOL_BOUND_MIN_KLT:
+    found = KLT_VERSION_LINE.findall(said)
+    if len(found) == 1 and tuple(map(int, found[0])) >= POOL_BOUND_MIN_KLT:
         return
     want = ".".join(map(str, POOL_BOUND_MIN_KLT))
     raise BatchError(

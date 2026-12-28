@@ -3217,6 +3217,24 @@ class CliBatchTests(_MockedCliTestCase):
         cli.batch_mod.submit_set.assert_not_called()
         self.assertFalse((self.root / "work").exists())
 
+    def test_a_pool_bound_on_a_local_run_is_refused_before_any_point_starts(self):
+        """The local runner never reads the bound, so it is refused whether
+        ``local`` is named or ``auto`` resolves to it."""
+        for extra in (["--backend", "local"], []):
+            for flag in (["--max-workers", "1"], ["--max-workers", "0"],
+                         ["--mem-per-worker-mb", "3072"], ["--mem-per-worker-mb", "0"]):
+                with self.subTest(extra=extra, flag=flag):
+                    err = io.StringIO()
+                    with contextlib.redirect_stderr(err):
+                        code = self._run(extra + flag, {"KLT_SIM_BACKEND": ""},
+                                         AssertionError("must not submit"))
+                    self.assertEqual(code, cli.EXIT_ENVIRONMENT)
+                    self.assertIn("nothing was launched, and no point was run on this host.",
+                                  err.getvalue())
+        cli.runner.run_grid.assert_not_called()
+        cli.batch_mod.submit_set.assert_not_called()
+        self.assertFalse((self.root / "work").exists())
+
     def test_a_non_integer_worker_count_is_refused_at_the_flag(self):
         """``--max-workers`` is an integer flag: a fractional or non-numeric
         value is argparse's refusal, before ``run`` is entered at all."""
@@ -4611,6 +4629,18 @@ class SubmitCollectTests(unittest.TestCase):
                 self.assertEqual(self.fleet.launches, [])
                 self.assertEqual(self._record_files(), [])
         self.assertFalse(self.work.exists())
+
+    def test_only_klts_own_version_line_opens_the_bounded_submit(self):
+        for said in ("Python 3.12.3\nklt 0.9.2.dev111+g978f7464fae1", "Python 3.12.3",
+                     "klt 0.10.0\nklt 0.9.2"):
+            with self.subTest(said=said):
+                self.klt_version = said
+                code, _, err = self._submit(extra=["--max-workers", "4"])
+                self.assertEqual(code, cli.EXIT_ENVIRONMENT, err)
+                self.assertEqual(self.fleet.launches, [])
+        self.klt_version = "Python 3.12.3\nklt 0.10.0"
+        code, _, err = self._submit(extra=["--max-workers", "4"])
+        self.assertEqual(code, cli.EXIT_OK, err)
 
     def test_the_client_version_gates_neither_unbounded_runs_nor_collect(self):
         self.klt_version = "klt 0.9.2"

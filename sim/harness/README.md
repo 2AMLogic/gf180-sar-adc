@@ -625,30 +625,34 @@ Neither replaces a job ceiling or `--timeout`: a narrower pool runs the same
 units for the same per-unit budget, only fewer at once, so a split request
 still has to fit `--timeout x units + 120` (above).
 
-**Where the bound is refused.** Both flags are `batch` only. `--backend remote`
-(named, or resolved from `$KLT_SIM_BACKEND`) is refused before launch, because
-klt's remote launcher replaces `options.max_workers` with its own wave capacity
-or removes it. A fresh submission with either flag also needs a klt client of
-0.10.0 or newer (`klt --version` of the selected `--klt-cmd`): an older batch
+**Where the bound is refused.** Both flags are `batch` only. A run that resolves
+to `local` or `remote` (named, or through `auto` and `$KLT_SIM_BACKEND`) is
+refused before any point starts: the local runner sizes its pool from `--jobs`,
+and klt's remote launcher replaces `options.max_workers` with its own wave
+capacity or removes it. A fresh submission with either flag also needs a klt client of
+0.10.0 or newer (the one `klt X.Y.Z` line of the selected `--klt-cmd`'s
+`--version`; none or several is refused): an older batch
 client drops `options.max_workers` without a diagnostic. Use e.g. `--klt-cmd
 'uvx --from klayout-tools==0.10.0 klt'`. `--collect` and runs without the flags
 are not checked. The *runner* is not checked for `mem_per_worker_mb` either: with
 `--runner-version-check` relaxed, a runner older than 0.10.0 may ignore the
 memory cap, so pair it with `--max-workers`.
 
-**Reading what ran.** klt reports the pool in each job's `environment.remote`
-block. The Markdown record's *Executed via* line does **not** show the widths;
-read them from `<workdir>/klt/<stem>.report.json` (corner runs), or from the
-stored `klt-report.<stem>.json`. `requested_max_workers` is what the request
-asked for (`null` when unset) and `worker_max_workers` is the width the worker
-reported -- after the memory cap, when one was declared; `null` means the
-worker's report was never observed. With `--mem-per-worker-mb` set, the same
-block's `job_ceiling.instance_memory` records the client-side assessment (the
-demand, and which admitted instance types fit it). The worker's own
-`mem_per_worker_mb` and `memory_cap` figures are not lifted into the batch
-report: a `worker_max_workers` below `requested_max_workers` is the memory cap
-doing its job, not a refusal, and a lower width never changes a unit's budget or
-its result.
+**Reading what ran.** What you can read depends on the *client's* klt version.
+A 0.10.0 client enforces the bound, but its corner report carries neither width
+field, even when the worker reported one. The newer clients used here
+(0.10.14.dev) lift both into each job's `environment.remote` block. The Markdown
+record's *Executed via* line shows neither; read them from
+`<workdir>/klt/<stem>.report.json` (corner runs), or from the stored
+`klt-report.<stem>.json`. `requested_max_workers` is what the request asked for
+(`null` when unset) and `worker_max_workers` is the width the worker reported;
+`null` means the worker's report was never observed. With `--mem-per-worker-mb`
+set, the same block's `job_ceiling.instance_memory` records the client-side
+assessment (the demand, and which admitted instance types fit it). The worker's
+own `mem_per_worker_mb` and `memory_cap` figures are not lifted into the batch
+report, so a `worker_max_workers` below `requested_max_workers` does not say
+which cap lowered it: the memory cap and a `$KLT_SIM_MAX_WORKERS` set on the
+worker both do. A lower width never changes a unit's budget or its result.
 
 ```
 # The issue #1445 deck: 9 units whose ngspice each peaked near 4 GiB, 8-wide
@@ -677,12 +681,12 @@ request, `--no-write`; client klt 0.10.14.dev, runner klt 0.10.0,
 | `--max-workers 1` | `klt-sim-d034b8ca1ed8` | 1 | 1 |
 | `--max-workers 4 --mem-per-worker-mb 15360` | `klt-sim-bc8646eefdc9` | 4 | **3** |
 
-The second row is the memory cap doing its job on the runner: 4 x 15360 MiB
+The second row matches the memory cap acting on the runner: 4 x 15360 MiB
 is 60 GiB, the instance's `MemAvailable` less klt's 2 GiB headroom fits three,
-and the worker ran three. The same report's `job_ceiling.instance_memory`
+and the worker ran three (an inference: the report does not say which cap
+applied). The same report's `job_ceiling.instance_memory`
 records the client-side assessment (demand 61440 MiB, `fits: some` of the six
-types the fleet admitted at submit time) -- so runner 0.10.0 applies both
-options. Every measured value of the three OP points was identical across the
+types the fleet admitted at submit time). Every measured value of the three OP points was identical across the
 two runs: the pool width changed the schedule and nothing else.
 
 The cap only ever *lowers* a width, but never below one, and it is computed on
