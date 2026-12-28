@@ -105,3 +105,87 @@ source decks are re-qualified post-#837. Issue #617 stays open for that
 remainder; this section closes out items 1, 2 and the schematic half of
 item 3 of its revised scope.
 
+
+---
+
+# Re-run (2026-12-28, verified on `feature/issue-617` @ `58677e0c`)
+
+The #867 block is cleared (closed through #1440, which landed the 117-corner
+block PEX on the current GDS and refreshed the 7.analog citation), and the
+three #886 campaign re-takes this remainder waited on have minted fresh
+clean-tree governing records on the current extraction
+(`20261227-181227-015a77f8`): INL / DNL (#1433, PR #1444), Power (#1435, PR
+#1443) and DR-0014 sampling (#1436). That is what unblocked the preflight
+gate. Pinned PDK open_pdks `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`, fleet
+runner klt 0.10.0 `[match]` against submitting host `klt 0.10.14.dev1524`,
+ngspice 47, `KLT_SIM_BACKEND=batch`. No local grid anywhere in this pass.
+
+## Tooling: the DECKS gate re-pinned
+
+`sim/vdd-full-pvt/run_full_pvt.sh`'s extracted rows pinned September records
+whose deck sha256 no longer matched the committed decks, so
+`PREFLIGHT_ONLY=1 ./sim/vdd-full-pvt/run_full_pvt.sh` refused every run on
+`main` (the same state #1435 fixed for `adc-power-extracted`). The
+`dr0014-sampling-extracted` row now pins `20261227-221925-77e01c9` and the
+`adc-inl-dnl-extracted` row pins `20261227-230925-d87a7b2`, the governing
+records #1436 and #1433 minted on exactly these bytes; preflight passes for
+those two rows and for `adc-power-extracted`. It still fails, by design, on
+`adc-enob-fft-extracted`: that row pins `20260923-111149-904af96` because no
+record on the current extraction exists for its deck (below). Because the
+script is pinned by signoff item 9.analog, the edit was re-attested in the
+same PR (`klt signoff --attest 9`, the pinned grader in a throwaway venv, then
+`run_signoff.py --regen` with a new signoff record): signoff record
+`signoff/records/20261228-040708-58677e0c.md` (165/165 checks), no T1 row moved.
+
+## Re-qualified
+
+| experiment | new record(s) | supersedes | old-vs-new |
+|---|---|---|---|
+| vdd-full-pvt, adc-inl-dnl-extracted pair (the one arm #867 left this issue to run) | `sim/adc-inl-dnl/records/20261228-034026-58677e0.md` (ideal control) / `20261228-031735-58677e0.md` (V_DD network) | `20261007-044826-800bf53` / `20261007-044830-800bf53` | 27 + 27 points, both PASS at 27/27, both clean at `58677e0c`. Paired same-commit: worst \|INL\| 0.256979 → 0.256954 LSB, worst \|DNL\| 0.206147 → 0.206152 LSB (both `ss_125c_2.97v`); largest bounded paired move 0.002695 LSB (`inl_t384_lsb`, `ff_125c_3.63v`), 282× inside its margin; `compare_vdd.py` reports no measurement leaving its bound under the network. Against September (ngspice-46 / `c6d73a3`, so layout + engine + PDK mixed): network worst \|INL\| 0.517513 → 0.256954 (−50.4 %), \|DNL\| 0.681199 → 0.206152 (−69.7 %), same transitions and corner; every bounded measure moved toward zero. The ideal control reproduces #1433's governing record on 0 of 85 × 27 cells. Full tables: `sim/vdd-full-pvt/README.md`, "Re-take on the current extraction: the INL / DNL pair" |
+| vdd-full-pvt, adc-power-extracted pair | `20261227-221712-77e01c9` / `20261227-223639-77e01c9` | `20260923-102440-904af96` / `20261007-072514-800bf53` | not run here: already re-qualified by #1435 (PR #1443), both arms at `77e01c9`, 27/27 PASS. Power verdict PASS unchanged; governing figure 218.6 → 229.5 µW (ideal) / 286.7 µW (network); the mid-scale comparator-current excursions are stated there, not absorbed |
+| vdd-full-pvt, dr0014-sampling-extracted pair | `20261227-221925-77e01c9` / `20261227-223624-ee255f6` | `20261020-231428-0bf0747` / `20261020-235636-0bf0747` | not run here: already re-qualified by #1436, both arms on the current extraction, 27/27 PASS. Gain-error verdict unchanged; `sim/dr0014-sampling/investigations/20261227-issue-1436-extraction-refresh.md` |
+
+No metric left a ratified bound in any of the three pairs, so no follow-up
+decision record arises from this tranche. The two new INL / DNL records are
+excepted against their governing citations in
+`sim/tools/characterization_citation_exceptions.json` (paired V_DD-network
+arms, the same shape as the #1435 Power pair).
+
+## Fleet-infrastructure trail (re-submitted, nothing partial recorded)
+
+- First attempt, the blocking path through `run_full_pvt.sh` itself: 4 of 6
+  jobs launched; the 3.63 V member of each arm sat `pending` past the 600 s
+  launch window (`not_launched`) and `run_corners.py` minted two 18/27
+  `ERROR` records (`20261228-030142-58677e0`, `20261228-030143-58677e0`).
+  Never committed: a partial rail is not a grid. The two orphaned fleet jobs
+  were cancelled before the re-run (`klt-sim-1fd4656afd8f`, pending;
+  `klt-sim-dfd738510e2a`, just launched) -- infrastructure, not a result.
+- Re-submitted through the deferred `--submit-only` / `--collect` path (issue
+  #1373) with the argv the script assembles, its provenance and note strings
+  captured verbatim from that attempt's record; the script has no hook for
+  `--submit-only`, which is the gap #1435 hit too. All six jobs `done`.
+- The two collects reserved one record id between them (`20261228-031735-58677e0`:
+  one start second, one commit), so the first ideal collect was discarded and
+  the ideal arm submitted once more (jobs `klt-sim-53204520170c` /
+  `klt-sim-4dbc18bef7fe` / `klt-sim-c39fa3be52c3`). The discarded control
+  (jobs `klt-sim-6debc24499a1` / `klt-sim-c2a373cfd03c` / `klt-sim-5e79f29c5598`,
+  27/27 PASS, 679 s) reproduced #1433's governing record exactly, as the
+  committed one does. Its 37 stored objects are orphaned in the artifact
+  store, referenced by no committed manifest.
+
+## Not re-qualified, with reason
+
+| experiment | attempt | reason |
+|---|---|---|
+| vdd-full-pvt, adc-enob-fft-extracted pair (`20261007-072654/072721`) | `PREFLIGHT_ONLY=1 ./sim/vdd-full-pvt/run_full_pvt.sh adc-enob-fft-extracted`, 2026-12-28 | refused by the campaign's own preflight gate: the committed `tb_adc_enob_fft_extracted.spice` (sha256 `d9a196fa…`) has no governing record on the current extraction. The ENOB/SFDR campaign's own re-take is #1434 (open, part of #886); until it mints one, the ideal arm cannot "reproduce the citation" and the row stays pinned to `20260923-111149-904af96` on purpose. Re-run this pair after #1434 lands, superseding the two #393 records named here |
+| vcm-full-pvt | README check only, as in both sections above -- no run needed now | every pair this campaign ran already carries an `f6eeac7` record minted by another issue: `adc-inl-dnl` schematic `vcmnet` `20261122-153841-58fdbe8` and `adc-power` schematic `vcmnet` `20261122-065245-908b343` (#594), `dr0014-sampling` schematic `vcmnet` `20261020-235634-0bf0747` (#615), and the extracted INL / DNL pair `20261227-230925` / `20261227-230945-d87a7b2` on the current extraction (#1433). Its two never-run arms (`adc-power-extracted` and `adc-enob-fft` `vcmnet`) stay "wired, deferred" for the reasons its README already records; `PREFLIGHT_ONLY=1 ./sim/vcm-full-pvt/run_full_pvt.sh` passes. Nothing here depends on the old PDK |
+| vdd-drive-impedance | none | unchanged: `gen_vdd_variant.py` is a deck generator with no records. Exercised for real again here: it generated this tranche's V_DD-network deck (variant sha256 `b8f8ac33…`) |
+
+## Follow-up
+
+After #1434 mints the ENOB/SFDR governing record on the current extraction,
+re-pin `run_full_pvt.sh`'s `adc-enob-fft-extracted` row to it and run that
+pair (`TIMEOUT=14400`, per the README) superseding `20261007-072654` /
+`20261007-072721`; that is the last extracted pair of this campaign on an
+old-PDK record. This section closes out item 1 of the revised scope for the
+three decks whose re-takes have landed, and item 2 as a README check.
