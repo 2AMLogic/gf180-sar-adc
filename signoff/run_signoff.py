@@ -26,6 +26,12 @@ input the committed verdict rests on.
     in `signoff/freshness.json` -- so editing `layout/adc-top/adc_block.gds`
     without re-running DRC turns CI red on the next pull request, which is
     the whole point;
+  * for a citation that names an `input_artifact`, that the envelope's own
+    `provenance.input.content_hash` is still the hash of that committed
+    file -- the join between the two pins above, so an input that moved and
+    was re-pinned (by `--regen` or by hand) without re-running the flow
+    fails `--check` instead of passing with only the grader's
+    `input: CHANGED` disclosure on a `met` row (issue #867);
   * every file a `klt signoff --attest` envelope hashes in its own
     `attestation.checks[]` still hashes to what that envelope recorded.
     This is a DIFFERENT claim from the pin above: `--regen` rewrites the
@@ -132,6 +138,18 @@ RUN_SIGNOFF_REL = "signoff/run_signoff.py"
 #: file its inventory named, which is what `_stale_attestation_paths()`
 #: re-derives (issue #764).
 ATTEST_PRODUCER = "klt signoff --attest"
+
+#: The field an envelope carries about the input IT consumed -- the hash
+#: the manifest's `content_hash` is compared against for every anchored
+#: citation (see `mint_attestations`), and the one `klt signoff` re-hashes
+#: for the kinds whose input field it knows. A freshness citation may name
+#: the repo file that hash was computed over as `input_artifact`; `check()`
+#: then asserts the two still agree (issue #867).
+INPUT_HASH_FIELD = "provenance.input.content_hash"
+
+#: The layout item 7.analog's PEX read; `--selftest` requires that citation's
+#: stale-input failure by name.
+PEX_LAYOUT_REL = "layout/adc-top/adc_block.gds"
 
 #: T1 items 1 and 2 accept only an artifact-anchored `generic` envelope
 #: (klayout-tools#2718; item 1 only from `klt signoff --attest`, #2844), so
@@ -567,12 +585,13 @@ def _check_envelope_and_artifacts(root: str, label: str, spec: dict, fail, ok) -
             )
     ok(f"{label}: envelope fields match ({len(spec.get('envelope_asserts') or {})} pinned)")
 
+    digests = {}  # of the artifacts that exist; step 3b reuses them
     for artifact, expected_hash in (spec.get("artifacts") or {}).items():
         artifact_path = os.path.join(root, artifact)
         if not os.path.exists(artifact_path):
             fail(f"{label}: pinned artifact is missing: {artifact}")
             continue
-        actual_hash = sha256(artifact_path)
+        actual_hash = digests[artifact] = sha256(artifact_path)
         if actual_hash != expected_hash:
             fail(
                 f"{label}: {artifact} has changed since this evidence "
@@ -582,6 +601,42 @@ def _check_envelope_and_artifacts(root: str, label: str, spec: dict, fail, ok) -
             )
         else:
             ok(f"{label}: {artifact} unchanged")
+
+    # 3b. ...and the envelope's own statement about the input it consumed
+    #     still describes a pinned artifact. Steps 2 and 3 pin two things
+    #     side by side -- what the envelope SAYS it read and what the tree
+    #     IS -- and `--regen` refreshes both, so an input that moved and was
+    #     re-pinned without re-running the flow stayed green, with only the
+    #     grader's `input: CHANGED` disclosure on a `met` row (issue #867:
+    #     7.analog, GDS `e34ae69a` -> `4dbbb574`). `input_artifact` names
+    #     the repo file the hash was computed over; the file itself stays
+    #     under `artifacts`, so the same bytes get both checks.
+    input_artifact = spec.get("input_artifact")
+    if input_artifact is not None:
+        if input_artifact not in (spec.get("artifacts") or {}):
+            fail(
+                f"{label}: input_artifact {input_artifact} is not pinned "
+                "under artifacts -- it must be, so the same bytes get both "
+                "checks"
+            )
+        elif input_artifact in digests:  # else already reported as missing
+            try:
+                recorded = dotted(envelope, INPUT_HASH_FIELD)
+            except KeyError:
+                fail(f"{label}: {spec['file']} no longer carries `{INPUT_HASH_FIELD}`")
+            else:
+                current = digests[input_artifact]
+                if recorded != current:
+                    fail(
+                        f"{label}: {spec['file']} says it read {input_artifact} "
+                        f"at {recorded}, but the committed file hashes to "
+                        f"{current} -- the envelope is stale: its input moved "
+                        "and was re-pinned without re-running the flow that "
+                        f"produced {spec['file']}. Re-run that flow, then "
+                        "`signoff/run_signoff.py --regen`"
+                    )
+                else:
+                    ok(f"{label}: envelope input hash matches {input_artifact}")
 
     # 4. ...and, for an attested envelope, the hashes it records ITSELF.
     #    `artifacts` above is a pin `--regen` rewrites from the tree; these
@@ -1607,8 +1662,10 @@ def selftest(root: str) -> int:
 
     cases = []
 
-    def case(name, apply):
-        cases.append((name, apply))
+    def case(name, apply, expect=()):
+        """`expect`: message prefixes `--check` must ALL report. Without
+        them any failure counts as a catch."""
+        cases.append((name, apply, expect))
 
     case(
         "a cited artifact's bytes changed (the DRC/LVS-rot case)",
@@ -1678,7 +1735,8 @@ def selftest(root: str) -> int:
             "has no swappable pair. If that was deliberate, remove the "
             "control in the same change rather than leaving it vacuous."
         )
-    copied = ("file", "manifest_pins", "envelope_asserts", "artifacts")
+    swap_from, swap_to = f"{swap_item}.analog", f"{swap_item}.digital"
+    copied = ("file", "manifest_pins", "envelope_asserts", "artifacts", "input_artifact")
 
     def _repoint_case(number: str, note: str) -> None:
         swap_from, swap_to = f"{number}.analog", f"{number}.digital"
@@ -1690,21 +1748,27 @@ def selftest(root: str) -> int:
                     {swap_from: dict(doc["evidence"][swap_to])}
                 ),
             )
-            _mutate_json(
-                os.path.join(d, FRESHNESS_REL),
-                lambda doc: doc["citations"][swap_from].update(
-                    {k: dict(doc["citations"][swap_to][k])
-                     if isinstance(doc["citations"][swap_to][k], dict)
-                     else doc["citations"][swap_to][k]
-                     for k in copied}
-                ),
-            )
+
+            def _swap_declaration(doc):
+                source = doc["citations"][swap_to]
+                target = doc["citations"][swap_from]
+                for k in copied:
+                    # Absent on the source means absent on the target too: a
+                    # left-over `input_artifact` would fail for its own reason.
+                    target.pop(k, None)
+                    if k in source:
+                        target[k] = source[k]
+
+            _mutate_json(os.path.join(d, FRESHNESS_REL), _swap_declaration)
 
         case(
             f"an existing citation ({swap_from}{note}) re-pointed at the other "
             f"partition's envelope ({swap_to}), with freshness.json updated to "
             "match",
             apply,
+            # Required by name: only the report's own citation remembers what
+            # the row was graded on, so no other failure counts.
+            [f"row T1#{swap_from}: report was graded on "],
         )
 
     _repoint_case(swap_item, "")
@@ -1850,6 +1914,59 @@ def selftest(root: str) -> int:
             lambda d, _p=bench: _edit_and_repin(d, _p),
         )
 
+    # The same sequence on a citation's INPUT (issue #867): the artifact a
+    # klt envelope says it read moves, `--regen` refreshes the `artifacts`
+    # pins from the tree, and the envelope still describes the pre-edit
+    # bytes. Every pin agreed with itself, so `--check` stayed green while
+    # the grader printed `input: CHANGED` on a `met` row (7.analog, GDS
+    # `e34ae69a` -> `4dbbb574`). `input_artifact` is the join, and this is
+    # its control: the repin is literally what `regen()` does, and only the
+    # input-hash comparison can catch it. Attested citations are skipped --
+    # the case above already covers those, through a different comparison.
+    #
+    # One file is often the input of several citations, and other checks fail
+    # on the same edit, so "some failure" proves nothing about any one join:
+    # each declaring citation's own message is required.
+    def _stale_input(label, envelope_rel, target):
+        return f"{label}: {envelope_rel} says it read {target} at "
+
+    by_input_artifact: dict = {}
+    for _key, label, part in _iter_citation_specs(freshness["citations"]):
+        target = part.get("input_artifact")
+        if target and os.path.exists(os.path.join(root, part["file"])):
+            if not _is_attestation(load_json(root, part["file"])):
+                by_input_artifact.setdefault(target, []).append((label, part["file"]))
+    if not by_input_artifact:
+        raise ToolingError(
+            "no citation in signoff/freshness.json declares an "
+            "`input_artifact` -- this selftest's stale-input control has "
+            "nothing to tamper with. If that was deliberate, remove the "
+            "control in the same change rather than leaving it vacuous."
+        )
+    for target, citing in sorted(by_input_artifact.items()):
+        case(
+            f"the input behind {'/'.join(label for label, _ in citing)} "
+            f"({target}) was edited and `--regen`'d, leaving the envelope "
+            "describing the pre-edit bytes",
+            lambda d, _p=target: _edit_and_repin(d, _p),
+            [_stale_input(label, rel, target) for label, rel in citing],
+        )
+    # Named here, not derived from the declarations: deleting 7.analog's
+    # `input_artifact` would delete a derived control along with the join.
+    pex_rel = freshness["citations"]["7.analog"]["file"]
+    case(
+        f"item 7.analog's PEX envelope describes a stale {PEX_LAYOUT_REL} "
+        "whose pin was `--regen`'d",
+        lambda d: _edit_and_repin(d, PEX_LAYOUT_REL),
+        [_stale_input("item 7.analog", pex_rel, PEX_LAYOUT_REL)],
+    )
+    # A missing input must be a reported failure, not a traceback.
+    case(
+        f"a citation's input file was deleted ({PEX_LAYOUT_REL})",
+        lambda d: os.remove(os.path.join(d, PEX_LAYOUT_REL)),
+        [f"item 7.analog: pinned artifact is missing: {PEX_LAYOUT_REL}"],
+    )
+
     # Item 11's compound (list-shaped) citation control (issue #347). Every
     # tamper case above corrupts a single-artifact citation; none of them
     # exercises the list-decoding path `manifest_citations()`/`check()` gained
@@ -1966,12 +2083,15 @@ def selftest(root: str) -> int:
             failures.append("control: an untampered overlay must PASS --check, and did not")
         else:
             print("  [ok] control: untampered overlay passes --check")
-    for name, apply in cases:
+    for name, apply, expect in cases:
         with tempfile.TemporaryDirectory(prefix="signoff-selftest-case-") as sandbox:
             _overlay(root, sandbox)
             apply(sandbox)
-            if not check(sandbox, verbose=False):
+            found = check(sandbox, verbose=False)
+            unreported = [e for e in expect if not any(f.startswith(e) for f in found)]
+            if not found or unreported:
                 failures.append(f"NOT CAUGHT: {name}")
+                failures.extend(f"  missing: {e}..." for e in unreported)
             else:
                 print(f"  [ok] caught: {name}")
 

@@ -480,10 +480,18 @@ reports with the current sites and budget.
 
 ### The edge-pin stream under 0.10.0
 
-Record `records/20261224-131719-da2a7a0f.md` is the current one. It re-runs
+Record `records/20261224-131719-da2a7a0f.md` re-runs
 all 15 cases of the issue #1382 stream (`adc_block.gds` sha256
 `ce0a4a8d…`) under `klayout-tools==0.10.0`. Against the 0.6.0 record
 `20261224-034552-8379d190`, the largest absolute change in any solved field
+is 0 and no budget, EM or worst-site verdict moved.
+
+### The contacted-bottom-plate stream under 0.10.0
+
+Record `records/20261228-175034-c7b42b1a.md` is the current one. It re-runs
+all 15 cases of the issue #1419 stream (`adc_block.gds` sha256
+`42ee7a73…`) under `klayout-tools==0.10.0`. Against the 0.6.0 record
+`20261228-055324-8695734b`, the largest absolute change in any solved field
 is 0 and no budget, EM or worst-site verdict moved.
 
 ## What `klt power` did not report (and what was done about it)

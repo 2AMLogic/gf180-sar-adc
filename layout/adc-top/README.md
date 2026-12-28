@@ -87,7 +87,131 @@ two block streams moved).
 
 ## Results
 
-**Latest records (issue #1382, the edge pins, 2026-12-24 — `adc_top.gds`
+**Latest records (issue #1419, the MiM bottom-plate contact, 2026-12-28 —
+`adc_top.gds` `03aef61f…`, `adc_block.gds` `42ee7a73…`,
+`cells/adc_cdac_cell.gds` `d4b6fa1c…`; `comparator.gds` `ed0c62a7…` and the
+other four leaf cells byte-identical):** every bottom plate is now contacted
+through the Via4 on a 1.06 µm Metal4 landing tab, onto Metal5 and down to a
+separate Metal4 routing patch before the Via3 (`MIMTM.10` — see "The MiM
+stack"). The row pitch grew 6.4 → 8.6 µm; the arrays 216.4 × 114.0 →
+216.4 × 151.86 µm; `adc_block` 672.0 × 174.8 → 672.0 × 210.46 µm.
+
+These are PR #1458's re-mint of every stream-bound record on the corrected
+stream (the top-plate row straps centred on the plate, from that PR's
+review). The list first cited the intermediate `e36621c9` re-mint, which
+that PR superseded append-only; no headline result differs between the two.
+
+- DRC [`layout/drc/records/20261228-055112-8695734b.md`](../drc/records/20261228-055112-8695734b.md)
+  (klt 0.10.0): `adc_cdac_cell`, `adc_top` and `adc_block` are `clean`/`{}` —
+  `mim.space.1`, `mim.enclosing.via4.1`, `mim.enclosing.fusetop.1` and every
+  `metal*`/`via*` rule stay quiet on the landing tabs, the routing patches
+  and the Metal5 strips. The new `mim_contacts.py` check runs beside the
+  deck: **0 Via3 on any plate metal, 1024 Via4 contacts outside FuseTop, no
+  dummy with a cut** on all three streams (1 / 1 / 0 on the proof cell), and
+  a Via3 planted on a real plate's rim is reported. On the pre-#1419 stream
+  the same check counts 1024 / 0 / 0, the census the issue opened with.
+- Native DRC [`layout/drc/native/records/20261228-055132-8695734b.md`](../drc/native/records/20261228-055132-8695734b.md)
+  (gf180mcu.drc, open_pdks `f6eeac7d`, KLayout 0.30.12): **3802 markers in
+  the same 14 rules as the record before it, every rule's count and per-cell
+  split unchanged.** No new geometry violation is attributable to the
+  contact change; `MIMTM.2`, `.3`, `.5` and `.10` report nothing on the new
+  geometry (`.10` reported nothing on the old geometry too — it never saw
+  the Via3 it forbids, which is why `mim_contacts.py` exists). The unrelated
+  findings stay where they were: `MIMTM.8a` × 1224 (#1403), `MIMTM.7` × 200
+  (#1404), `PL.4_LV`/`DF.6_LV`/`PL.5a,b_LV` (#1402), the eight density rows.
+- LVS [`layout/lvs/records/20261228-055131-8695734b.md`](../lvs/records/20261228-055131-8695734b.md):
+  every case matches; `adc_top` 1392/156/64 and `adc_block` 1421/172/70
+  devices/nets/pins, as before — still 1024 `cap_mim_2f0_m4m5_noshield` per
+  block, each between its top-plate net and its weight's `bp` net. The
+  landing Via4 extracts as an ordinary via on both the pinned deck and the
+  PDK's own (`via4.not(fusetop)`), so no plate opened and none shorted.
+- ERC [`layout/erc/records/20261228-055314-8695734b.md`](../erc/records/20261228-055314-8695734b.md):
+  `erc_status: clean`, `gate_count` 142 as before; the substrate tie's ten
+  ring `well_boxes` were re-derived for the taller block and
+  `uncovered_tap_area_um2` is 0.0 again.
+- IR/EM [`layout/power/records/20261228-175034-c7b42b1a.md`](../power/records/20261228-175034-c7b42b1a.md)
+  (the klt 0.10.0 re-run of this stream, issue #652; no solved value moved):
+  every droop reproduced to the printed digit (`landed.ADC_BLOCK` 14.482 mV
+  nominal, `pessimistic.ADC_BLOCK` 28.780 mV, both at COMPARATOR, under
+  DR-0034's 33 mV) — the supply network is unchanged geometry.
+- Parasitics
+  [`layout/adc-top/parasitics/records/20261228-055304-8695734b.md`](parasitics/records/20261228-055304-8695734b.md)
+  — the **current extraction**. Against `20261227-181227-015a77f8`, the
+  pre-contact stream: `adc_top` total R +419 Ω (+0.3 %) and C +377 fF
+  (+5.6 %); `adc_block` the same deltas; `adc_tgate` unchanged, its
+  `adc_tgate.para.spice` byte-identical across both. Per net: `topp` +2.8 fF
+  and `topn` +2.8 fF of ground capacitance (+1.1 % each), the bottom-plate
+  nets about +0.33 fF per unit. **What has run on it: the block PEX below,
+  and nothing else.** The five extracted campaigns were re-run by
+  #1433–#1437 under [#886](https://github.com/2AMLogic/gf180-sar-adc/issues/886)
+  on `015a77f8`, the pre-contact stream, and PR #1458 only regenerated
+  their decks — the switch on-resistance deck changed in its `* Source:`
+  comment alone, so that campaign's record measures the leaf netlist this
+  extraction also produces. The exclusions, the verdict changes the re-runs
+  reported (ENOB fail → pass; SFDR still fail) and the open gap are listed
+  under "What this made stale" below and in
+  [`parasitics/README.md`](parasitics/README.md), "Reproduce".
+- Block PEX [`sim/adc-block-pex/records/20261228-055710-8695734b.md`](../../sim/adc-block-pex/records/20261228-055710-8695734b.md)
+  (117 PVT corners, batch fleet, 398 s): `status: pass`, 468/468 delta rows,
+  on `adc_block.gds` `42ee7a73…` — the committed bytes. `vres_diff` — the
+  DR-0014 residue after every bottom plate moves from V_in to V_cm, the row
+  the new contact's own parasitic lands on — spans −0.4903 … −0.4882 V
+  extracted against −0.4969 … −0.4962 V schematic, its delta 1.30–1.62 %
+  (1.29–1.60 % before the contact). The `vtop_cm` range moved from
+  1.48482 … 1.81519 V to 1.48483 … 1.81521 V and the minimum `dout_end` from
+  −40.851 to −52.506 µV; the shifts are small, and the decision checks still
+  pass at all 117 corners. Against the published limits: the top-plate (input) node gains
+  2.8 fF per side, 1.1 % of its ground capacitance; the settling and
+  input-drive rows are not re-measured here.
+- Signoff [`signoff/records/20261228-060204-8695734b.md`](../../signoff/records/20261228-060204-8695734b.md)
+  ([`signoff.txt`](../../signoff/reports/20261228-060204-8695734b/signoff.txt)):
+  **T1 20/22**, 1 not applicable — no row moved; items 2, 3, 4, 7, 9 and 11
+  re-run and re-pointed onto the records above. Item 9 re-attested (165/165)
+  after the extracted testbench decks were regenerated on the new PEX
+  netlist (`gen_extracted_*_tb.py`) — attested as files, not simulated. The
+  current signoff report is now #652's later
+  [`20261228-174950-c7b42b1a`](../../signoff/reports/20261228-174950-c7b42b1a/signoff.txt):
+  still T1 20/22, no row moved.
+- The LEF abstract of #1381, regenerated on this stream: `SIZE 672.0000 BY
+  210.4600`, byte-reproducible under `--check`.
+
+**Previous records (issue #838, the SB.10 SAB overhang, 2026-12-27 — `adc_top.gds`
+`10b537c1…` byte-identical, `comparator.gds` `ed0c62a7…`, `adc_block.gds`
+`4dbbb574…`):** the comparator's two load resistors now draw `SAB` as a solid
+plate overhanging the 150 µm × 1 µm body by 220 nm
+(`place._RES_SAB_OVERHANG`). Poly2 is the body plus the two terminal leads and
+nothing wider, so the only salicided Poly2 is the leads. The fold gap (600 nm)
+and resistor-column gap (550 nm) are unchanged.
+
+- DRC
+  [`layout/drc/records/20261227-180951-015a77f8.md`](../drc/records/20261227-180951-015a77f8.md)
+  (klt 0.10.0): **`comparator` and `adc_block` are `clean`/`{}`** — the 28
+  `poly2.enclosing.sab.1` (SB.10) markers are gone and no other rule fires.
+  T1 item 3 (analog) reads `met` for the first time since issue #652 opened it.
+- LVS
+  [`layout/lvs/records/20261227-181041-015a77f8.md`](../lvs/records/20261227-181041-015a77f8.md):
+  every case matches its expectation; both loads still extract as
+  `r=150000 L=150U W=1U` on the same GDS the DRC record calls clean.
+- ERC
+  [`layout/erc/records/20261227-181246-015a77f8.md`](../erc/records/20261227-181246-015a77f8.md):
+  `erc_status: clean`, `gate_count` 142 as before; the supply spec's
+  `well_boxes` were re-derived for the wider block.
+- IR/EM
+  [`layout/power/records/20261227-181416-54c6e60e.md`](../power/records/20261227-181416-54c6e60e.md):
+  COMPARATOR under the `ADC_BLOCK` landings reads 14.482 mV nominal and
+  28.780 mV pessimistic, against DR-0034's 33 mV.
+- Parasitics
+  [`layout/adc-top/parasitics/records/20261227-181227-015a77f8.md`](parasitics/records/20261227-181227-015a77f8.md):
+  `adc_block` total R +0.99 Ω and C +0.47 fF; `adc_top` and `adc_tgate`
+  unchanged. The extracted-campaign records under `sim/` predated it;
+  #1433–#1437 under #886
+  re-ran them on this extraction (`20261227-181227-015a77f8`) — see "What
+  this made stale".
+- Signoff
+  [`signoff/records/20261227-184923-0e323d01.md`](../../signoff/records/20261227-184923-0e323d01.md):
+  **T1 20/22**, 1 not applicable — 3.analog `unmet` → `met`.
+
+**Previous records (issue #1382, the edge pins, 2026-12-24 — `adc_top.gds`
 `10b537c1…`, `adc_block.gds` `ce0a4a8d…`; see "The interface as drawn"
 below):** the records that bind to the stream, each re-run under the pin
 it names.
@@ -117,18 +241,16 @@ it names.
   same 3634 R / 172 C elements on `adc_block`, total R +55.89 Ω and total C
   +24.31 fF (+0.35 %), all of it on the nine nets that were given an edge
   route.
-- ERC and IR/EM, re-run beside them (the IR/EM and signoff records listed
-  here are the current ones, re-minted under klt 0.10.0 on the same stream
-  by issue #652 with no solved value and no row moved):
+- ERC and IR/EM, re-run beside them:
   [`layout/erc/records/20261224-034448-8379d190.md`](../erc/records/20261224-034448-8379d190.md)
   (every expectation unchanged; the new `vdd`/`vss` labels on the pads
   change no finding) and
-  [`layout/power/records/20261224-131719-da2a7a0f.md`](../power/records/20261224-131719-da2a7a0f.md)
+  [`layout/power/records/20261224-034552-8379d190.md`](../power/records/20261224-034552-8379d190.md)
   (every existing droop figure unchanged to the printed digit; two new
   cases land the supply on the south-edge pads and pass DR-0034's 33 mV at
   both resistance corners).
 - T1 re-attested over all of it at 19/22 with no row moved:
-  [`signoff/records/20261224-205620-0e6f2062.md`](../../signoff/records/20261224-205620-0e6f2062.md).
+  [`signoff/records/20261224-034802-8379d190.md`](../../signoff/records/20261224-034802-8379d190.md).
 
 **Previous records (issue #652, the klt 0.10.0 pin, 2026-12-18 — no GDS
 changed: `adc_top.gds` `30a230b9…`, `adc_block.gds` `b70635c8…`, the
@@ -383,7 +505,9 @@ Everything below is in `adc_block.pins.json`, written by `gen_adc_top.py`
 and checked against the GDS by
 [`sim/tests/test_layout_edge_pins.py`](../../sim/tests/test_layout_edge_pins.py).
 Coordinates are µm in the GDS's own frame: the cell's bounding box is
-(−9.46, −14.22) to (662.245, 160.58), and it did not move.
+(−9.46, −14.22) to (662.245, 160.58), and #1382 did not move it. Issue
+#838's SAB overhang later moved the east edge to 662.54 (672.0 × 174.8 µm);
+`adc_block.pins.json` was regenerated with it.
 
 ### Pins on the boundary
 
@@ -429,7 +553,7 @@ resistance corner and 28.763 mV at the pessimistic corner, both at
 `COMPARATOR` and both under DR-0034's 33 mV, on a geometry where that same
 pessimistic corner exceeds the budget at three of the four sub-block
 landings
-([`layout/power/records/20261224-131719-da2a7a0f.md`](../power/records/20261224-131719-da2a7a0f.md)).
+([`layout/power/records/20261224-034552-8379d190.md`](../power/records/20261224-034552-8379d190.md)).
 `vss` is also on the guard ring, whose Metal1 annulus reaches within
 0.51 µm of the west, south and east (below the notch) boundaries, but the
 ring is a substrate tie with one Metal2 strap to the `vss` trunk: use the
@@ -473,7 +597,9 @@ follow-up, and the manifest says where each would fit.
 ### Area
 
 No bounding box moved. `area.json` is byte-identical to its pre-#1382
-self: `block_total` 117,414.034 µm² (0.117414 mm²), 671.705 × 174.8 µm,
+self: `block_total` 117,414.034 µm² (0.117414 mm²), 671.705 × 174.8 µm
+(issue #838 later moved it to 117,465.6 µm², 672.0 × 174.8 µm — see
+"Area, as drawn"),
 against the baseline of 117,414.034 µm², a change of **0**. The
 `< 0.1 mm²` row (DR-0006) stays failing at 1.17× and is not relaxed. What
 was added is inside the old outline: 31.0 µm² of Metal1 (the four trunk
@@ -482,26 +608,90 @@ block's bounding-box area, in space the block already occupied.
 
 ### What this made stale
 
-`sim/` records are append-only, so nothing was edited. This is the list for
-[#867](https://github.com/2AMLogic/gf180-sar-adc/issues/867)'s re-take,
-which this change joins rather than replaces:
+`sim/` records are append-only, so nothing was edited. When #1382 landed
+this was the list for
+[#867](https://github.com/2AMLogic/gf180-sar-adc/issues/867)'s re-take, and
+it read the campaign re-runs as #867's. They were not: **#867 re-ran the
+117-corner block PEX only; the five extracted campaigns were re-run by
+#1433–#1437, split out of
+[#886](https://github.com/2AMLogic/gf180-sar-adc/issues/886)** — on the
+2026-12-27 extraction `20261227-181227-015a77f8`, which predates the MiM
+contact change (#1419). The current extraction is
+[`parasitics/records/20261228-055304-8695734b.md`](parasitics/records/20261228-055304-8695734b.md);
+no extracted campaign has run on it, and PR #1458 regenerated the decks
+without adding a record for any of the five. Where each stands:
 
-- **The 117-corner block PEX behind T1 item 7**
-  (`signoff/evidence/adc-block-pex-20261119-090400-5d1b101d.pex-report.json`).
-  It already reported `input: CHANGED`, having run on the `e34ae69a…`
-  stream; this puts one more GDS between it and the tree. The row stays
-  `met` over the recorded evidence, and the signoff record says so.
-- **The extracted sim campaigns.** Their decks are regenerated from the new
-  parasitics record and attested as files: switch `R_on`, timing budget,
-  ENOB/FFT, INL/DNL, power, low-rate 8-bit and DR-0014 sampling. None was
-  re-simulated. What reaches those decks is the per-net accounting in
-  [`parasitics/README.md`](parasitics/README.md): about 2.5–2.8 fF and
-  6–8 Ω on each of `pinp`, `pinn`, `vcm` and `vref`, and about 4.2 fF and
-  9 Ω on each comparator pin. ENOB and SFDR are already below spec and can
-  move.
-- **Not stale:** `comparator.gds` and the five leaf cells are
-  byte-identical, so `comparator`'s own DRC and LVS results and
-  `sim/comparator-pex/` still describe the committed bytes.
+- **The 117-corner block PEX behind T1 item 7 — current.** Re-run on the
+  committed stream by PR #1458:
+  [`sim/adc-block-pex/records/20261228-055710-8695734b.md`](../../sim/adc-block-pex/records/20261228-055710-8695734b.md),
+  on `adc_block.gds` `42ee7a73…` (the committed bytes), 468/468 rows
+  passing; `7.analog` cites it in the current signoff report,
+  [`signoff/reports/20261228-074152-865e619b/signoff.txt`](../../signoff/reports/20261228-074152-865e619b/signoff.txt).
+  *Historical, oldest first, all retained append-only:* #867's re-take of this
+  grid on the edge-pin stream (`4dbbb574…`),
+  [`sim/adc-block-pex/records/20261227-225237-77e01c96.md`](../../sim/adc-block-pex/records/20261227-225237-77e01c96.md),
+  replaced the `20261119-090400-5d1b101d` envelope that reported
+  `input: CHANGED` from the `e34ae69a…` stream; the intermediate
+  [`20261228-051403-e36621c9`](../../sim/adc-block-pex/records/20261228-051403-e36621c9.md)
+  then superseded #867's record; and the strap-corrected
+  `20261228-055710-8695734b` above superseded the intermediate one. The
+  runner's klt pin moved to 0.10.0 with #867 (the fleet's runner image
+  refused the 0.9.0 client).
+- **The five extracted campaigns — re-run on `015a77f8` (#1433–#1437, under
+  #886), hence two extractions behind the committed layout (`015a77f8` →
+  `e36621c9` → `8695734b`).** Each governing
+  record cites `20261227-181227-015a77f8`: INL/DNL (#1433,
+  [`20261227-230925-d87a7b2`](../../sim/adc-inl-dnl/records/20261227-230925-d87a7b2.md),
+  [`20261227-230945-d87a7b2`](../../sim/adc-inl-dnl/records/20261227-230945-d87a7b2.md)),
+  ENOB/SFDR (#1434,
+  [`20261228-041442-a70a81e`](../../sim/adc-enob-fft/records/20261228-041442-a70a81e.md)),
+  power (#1435,
+  [`20261227-221712-77e01c9`](../../sim/adc-power/records/20261227-221712-77e01c9.md),
+  [`20261227-223639-77e01c9`](../../sim/adc-power/records/20261227-223639-77e01c9.md)),
+  DR-0014 sampling (#1436,
+  [`20261227-221925-77e01c9`](../../sim/dr0014-sampling/records/20261227-221925-77e01c9.md),
+  [`20261227-223624-ee255f6`](../../sim/dr0014-sampling/records/20261227-223624-ee255f6.md))
+  and switch `R_on` (#1437,
+  [`20261227-223059-2b3305a`](../../sim/device-switch-ron/records/20261227-223059-2b3305a.md)).
+  **Spec-row verdicts the re-runs reported, on that extraction:** ENOB
+  `> 9.0` moved **FAIL → PASS** on the governing extracted record — worst
+  composed 8.925 → 9.024 bits, 0 of 27 corners at or below 9.0, by a
+  0.024-bit margin that sits inside the capture's tone sensitivity (#1347) —
+  while **SFDR `≥ 62 dB` stayed FAIL** (60.44 dB worst, 3 of 27 corners
+  below 62 dB); #1434's before/after is
+  [`sim/adc-enob-fft/investigations/20261228-issue-1434-re-take-on-current-extraction.md`](../../sim/adc-enob-fft/investigations/20261228-issue-1434-re-take-on-current-extraction.md).
+  INL/DNL (#1433,
+  [`investigations/20261227-issue-1433-re-take-on-current-extraction.md`](../../sim/adc-inl-dnl/investigations/20261227-issue-1433-re-take-on-current-extraction.md))
+  and DR-0014 sampling (#1436,
+  [`investigations/20261227-issue-1436-extraction-refresh.md`](../../sim/dr0014-sampling/investigations/20261227-issue-1436-extraction-refresh.md))
+  moved no ratified verdict; power (#1435,
+  [`sim/vdd-full-pvt/README.md`](../../sim/vdd-full-pvt/README.md) "Re-take
+  on the current extraction") is 27/27 PASS in both arms; switch `R_on`'s
+  harness verdict moved FAIL → PASS on its supply-axis sanity witness only,
+  the row unchanged. **The switch on-resistance deck changed only in its
+  `* Source:` comment** between `015a77f8` and the current extraction —
+  `adc_tgate.para.spice` is byte-identical (`45e47eeb…`) across
+  `015a77f8`, `e36621c9` and `8695734b` — so #1437's record measures the
+  leaf netlist the current extraction also produces. The other four embed
+  `adc_top`, which the contact changed by +377 fF (+5.6 %) and +419 Ω they
+  never saw. (What #1382's own move added to those decks — about 2.5–2.8 fF
+  and 6–8 Ω on each of `pinp`, `pinn`, `vcm` and `vref`, about 4.2 fF and
+  9 Ω on each comparator pin — is in
+  [`parasitics/README.md`](parasitics/README.md).) **Whether any of these
+  figures reproduces on `8695734b` is unverified**; open layout issues
+  #1402, #1403 and #1404 may move the geometry again first.
+- **Excluded from the five — neither was re-run.** `sim/timing-budget-closure`
+  embeds no extracted core: its deck takes three post-layout scalars pinned
+  from 2026-08 records (`R_WORST_BIT_OHM`, `C_WORST_BIT_F`,
+  `T_COMP_REGEN_NS`), so no extraction here moves it. `sim/adc-low-rate-8bit`'s
+  extracted record, [`20261223-095250-b874f01`](../../sim/adc-low-rate-8bit/records/20261223-095250-b874f01.md),
+  predates the edge pins, #838 and the MiM change alike; PR #1458
+  regenerated its base deck and nothing re-ran.
+- **Not stale (for #1382):** `comparator.gds` and the five leaf cells were
+  byte-identical across it, so `comparator`'s own DRC and LVS results and
+  `sim/comparator-pex/` still describe the committed bytes. (#1419 has
+  since moved `cells/adc_cdac_cell.gds`; `comparator.gds` is still
+  `ed0c62a7…`.)
 
 ### The LEF abstract
 
@@ -623,20 +813,53 @@ from the DRM:
 | Drawn | Size | Rule |
 |---|---|---|
 | FuseTop (the device) | `cw` × `cl` = 4.0 µm | ratified `C_u`, `spec/cdac-sizing-memo.md` §4 / [DR-0019](../../spec/decision-records/DR-0019-cdac-unit-cap-resize-for-gain-error-margin.md) |
-| Metal4 (bottom plate) | plate + 0.6 µm each side | `MIMTM.3` = `mim.enclosing.fusetop.1` |
-| tiling pitch | plate + 2 × 0.6 + 1.2 = **6.4 µm** | + `MIMTM.1` = `mim.space.1` |
-| Via4 + Metal5 pad (device mode only) | 0.26 µm, ≥ 0.4 µm inside Metal4 | `MIMTM.2` = `mim.enclosing.via4.1` |
+| Metal4 (bottom plate) | plate + 0.6 µm left, right and top; a **1.06 µm landing tab** below | `MIMTM.3` = `mim.enclosing.fusetop.1`; the tab is `MIMTM.10(b)` — see below |
+| tiling pitch | X: plate + 2 × 0.6 + 1.2 = **6.4 µm**; Y: plate + 0.6 + 1.06 + 1.2 + 0.54 + 1.2 = **8.6 µm** | `MIMTM.1` = `mim.space.1`, plus the routing channel the down-stack needs |
+| Via4 + Metal5 pad on the plate centre (device mode only) | 0.26 µm, ≥ 0.4 µm inside Metal4 | `MIMTM.2` = `mim.enclosing.via4.1` |
+| Via4 + Metal5 pad on the landing tab (device mode only) | 0.26 µm, 0.4 µm below FuseTop, 0.4 µm above the tab's edge | `MIMTM.5`, `MIMTM.2` |
 
-All three MiM rules, plus Metal2/Metal3/Metal5 width and space, are checked
-by the pinned deck. `adc_cdac_cell`, `adc_top` and `adc_block` report
-**clean** against them — the first time a clean report over this block's
-capacitor geometry has meant anything at all.
+All three MiM rules the deck carries, plus Metal2/Metal3/Metal5 width and
+space, are checked by the pinned deck. `adc_cdac_cell`, `adc_top` and
+`adc_block` report **clean** against them — the first time a clean report
+over this block's capacitor geometry has meant anything at all.
+
+**The bottom plate is contacted through Via4, not Via3 (issue #1419).**
+gf180mcu's MiM option B rule `MIMTM.10` forbids any Via3 on the bottom
+plate — "can only be connected through the higher Via" — and scopes that
+to the *virtual* bottom plate, `FuseTop.sized(1.06 µm) & Metal4`. Until
+#1419 every one of the 1024 real units dropped its bottom plate through a
+Via3 in the 0.6 µm ring below FuseTop: outside FuseTop, where the native
+deck's `MIMTM.10` (`topmin1_via.and(topmin1_metal.and(fusetop))`) stops
+looking, but on the virtual plate, which the rule's text covers. Neither
+deck reported it — the native count was 0 and the curated deck has no
+`MIMTM.10` at all. The contact is now the Via4 on the 1.06 µm tab (0.4 µm
+clear of FuseTop, 0.4 µm inside the tab: `MIMTM.5` + `V4.1` + `MIMTM.2`
+is exactly 1.06 µm), up to a Metal5 pad and down to a **separate** Metal4
+routing patch 1.2 µm below the tab (`MIMTM.1`), and only then
+Via3/Via2/Via1 — the "separate routing metal" the rule permits. Since
+neither deck can see the defect, `layout/drc/mim_contacts.py` re-states
+the rule as geometry and `run_drc.py` runs it on all three streams beside
+the deck: zero Via3 on any plate metal, 1024 Via4 contacts outside
+FuseTop, no dummy with a cut, and a Via3 planted on a real plate's rim is
+reported. The PDK's own LVS deck and the pinned extraction both treat that
+Via4 as an ordinary via (`via4.not(fusetop)`), so the plate still extracts
+onto its net: `klt lvs` matches on all three streams with the device,
+net and pin counts unchanged.
 
 **The area cost is real and is the DRM's, not this layout's**: 6.4 µm is
-the tightest a 4.0 µm MiM unit can legally be tiled on gf180mcu (it was
-5.1136 µm at the pre-DR-0019 2.7136 µm plate). See
-"Area, as drawn" — the block no longer fits DR-0006's row, and that is
-recorded rather than dialled away.
+the tightest a 4.0 µm MiM unit can legally be tiled on gf180mcu in X (it
+was 5.1136 µm at the pre-DR-0019 2.7136 µm plate), and since #1419 the
+row pitch is 8.6 µm — the landing tab plus the 2.94 µm channel every row
+needs below it for its down-stack patches (`MIMTM.1`'s 1.2 µm on each side
+of the 0.54 µm patch). It was 6.4 µm square with the forbidden Via3. The
+two arrays grow 49,339 → 65,725 µm² (+33 %) and `adc_block` 117,466 →
+141,429 µm² (672.0 × 174.8 → 210.46 µm, +20 %). See "Area, as drawn" —
+the block was already outside DR-0006's row, and that is recorded rather
+than dialled away. A narrower patch (0.38 µm is the DRM's floor) would
+recover ~1 % of the block; a patch in a widened inter-column gap instead
+of a per-row channel would recover roughly half the growth but re-tiles
+the array's columns, and is left as a study, not smuggled into a contact
+fix.
 
 ### The CDAC plate interconnect, as drawn (issues #85 + #86)
 
@@ -651,11 +874,13 @@ geometry rather than 200 extracted devices on floating nets.
 
 **Part 1 (#85), inside each `ADC_CDAC_ARRAY_{P,N}` cell:** one full-width
 Metal1 "row trunk" per (row, weight-present-in-that-row), placed just below
-the row and marching downward by `TRUNK_PITCH`; one Via3/Via2/Via1 riser per
-real unit (`geometry.draw_mim_bottom_riser`) onto its own trunk; and one
-vertical Metal2 "spine" per weight in a dedicated inter-column gap, landing a
-Via1 on every row's trunk so the per-row segments merge into one array-wide
-net.
+the row's routing channel and marching downward by `TRUNK_PITCH`; one
+riser per real unit (`geometry.draw_mim_bottom_riser`) onto its own trunk —
+since #1419 a Via4 from the landing tab up to Metal5, down to a separate
+Metal4 patch in the channel below the row, then Via3/Via2/Via1 on
+Metal3/Metal2; and one vertical Metal2 "spine" per weight in a dedicated
+inter-column gap, landing a Via1 on every row's trunk so the per-row
+segments merge into one array-wide net.
 
 **Part 2 (#86), at the block level (`_route_cdac_plates`):** each spine now
 runs on down to the array cell's own bottom edge (`SPINE_EXIT_Y`), so all ten
@@ -704,7 +929,9 @@ direction.
 
 The same construction was already proven end to end at the leaf before it was
 replicated: `adc_cdac_cell` draws one unit cap with both plates wired — Via4 up
-to a Metal5 `top` pin, Via3/Via2/Via1 down onto the `bp` trunk — and
+to a Metal5 `top` pin; since #1419 the bottom plate through its landing tab's
+Via4 onto Metal5 and down a separate Metal4 patch / Via3/Via2/Via1 onto the
+`bp` trunk — and
 `klt extract` reports a `cap_mim_2f0_m4m5_noshield` between exactly those two
 nets (issue #70).
 
@@ -788,9 +1015,9 @@ placement is unchanged, only the claim about it.)*
 
 *Read the list below with the pin it was written under in mind.* At the
 0.10.0 pin (issue #652, "Results" above) the DRC bullets hold for `adc_top`
-and the five leaf cells; `comparator` and `adc_block` are **not** DRC-clean:
-each carries the 28 open SB.10 (`poly2.enclosing.sab.1`) markers that issue
-#838 owns. The resistance bullet is likewise out of date since issue #118
+and the five leaf cells; `comparator` and `adc_block` carried the 28 SB.10
+(`poly2.enclosing.sab.1`) markers from #652 until issue #838's 220 nm SAB
+overhang cleared them ("Results" above). The resistance bullet is likewise out of date since issue #118
 drew the resistor markers: both loads extract as `ppolyf_u_1k` devices and
 LVS compares their `R`.
 
@@ -880,7 +1107,13 @@ LVS compares their `R`.
 drawn WITH `SAB` (49/0) + `RES_MK` (110/5) + `Resistor` (62/0) markers
 (`lib/place.draw_poly_resistor`), so `klt extract`'s gf180mcu deck recognises
 each body as a real device (`klayout-tools#222`/`#299`) instead of an
-ordinary Poly2 conductor. `pop`/`pon` stay distinct nets in the full
+ordinary Poly2 conductor. **Since issue #838 `SAB` is wider than the body:** `RES_MK`/`Resistor` cover
+exactly the 150 µm × 1 µm serpentine, `SAB` is a solid plate overhanging it by
+`place._RES_SAB_OVERHANG` = 220 nm (the deck's `poly2.enclosing.sab.1`, DRM
+SB.10), and Poly2 is the body plus the two terminal leads. A Poly2 margin
+outside `SAB` would be salicided and would short the terminals around the
+body; `lib/place.draw_poly_resistor` asserts that only the leads are.
+`pop`/`pon` stay distinct nets in the full
 `comparator` cell too, and both resistors are genuinely LVS-checked, not
 just DRC-checked geometry.
 
@@ -1042,6 +1275,17 @@ electrically wrong:
    refuses to place a contact outside the trunk it is meant to land on.
 
 ## Area, as drawn
+
+**As of issue #1419** (the `MIMTM.10` contact): `area.json` reports the two
+CDAC arrays at **65,725.008 µm²** (216.4 × 151.86 µm each) and
+**`adc_block` at 141,429.12 µm² (672.0 × 210.46 µm)**, up from 49,339.2 and
+117,465.6 µm² (672.0 × 174.8). Every other row is unchanged. The growth is
+the row pitch, 6.4 → 8.6 µm, which is the landing tab (1.06 µm) plus the
+2.94 µm channel each row needs below it for its down-stack patches — all
+`MIMTM.1`, `MIMTM.5` and the 0.26 µm cut; see "The MiM stack". Against the
+published limits: the block was already outside DR-0006's `< 0.1 mm²` row
+and DR-0017's recovery target (below); this moves it 0.1175 → 0.1414 mm²
+and nothing in the spec rows that quote block area is re-ratified here.
 
 Supersedes [`../floorplan-matching-plan.md`](../floorplan-matching-plan.md)
 §4's planning tally, per that section's own instruction ("should be
@@ -1667,7 +1911,7 @@ that are now pads on the boundary are `Metal2`, and are marked so below.
 | File | What it is |
 |---|---|
 | `adc_block.socket.json` | the `klt.socket/1` descriptor: the outline (the GDS bounding box) and one pin entry per offered label, each carrying the LEF `DIRECTION`/`USE` the script assigns from the port's role in `design/` |
-| `adc_block.lef` | `klt lef-abstract`'s output for it at the 0.10.0 pin: `CLASS BLOCK`, `SIZE 671.7050 BY 174.8000`, 66 `PIN`s holding 77 `PORT`s (68 drawn `Metal1`, 9 drawn `Metal2`: the boundary pads), and `OBS` on Metal1–Metal5 |
+| `adc_block.lef` | `klt lef-abstract`'s output for it at the 0.10.0 pin: `CLASS BLOCK`, `SIZE 672.0000 BY 210.4600` (174.8 µm tall before issue #1419 grew the CDAC rows), 66 `PIN`s holding 77 `PORT`s (68 drawn `Metal1`, 9 drawn `Metal2`: the boundary pads), and `OBS` on Metal1–Metal5 |
 | `gen_adc_block_lef.py` | writes both from the GDS and `adc_block.ref.spice`, and writes nothing unless every check under "What was checked" passes. `--check` regenerates in a temporary directory and compares bytes; `--markdown` prints the pin table below |
 
 It refuses any `klt` but the pinned build and needs an interpreter with
@@ -1680,10 +1924,11 @@ uvx --from klayout-tools==0.10.0 --with klayout==0.30.13 python \
 
 ### Frame and outline
 
-* The outline is the GDS bounding box, (−9.46, −14.22) to (662.245,
-  160.58): 671.705 × 174.8 µm, the 0.117 mm² the records quote. The LEF's
-  (0, 0) **is** GDS (−9.46, −14.22): add (9.46, 14.22) to any coordinate
-  in the LEF, or in this section, to get the GDS one.
+* The outline is the GDS bounding box, (−9.46, −14.22) to (662.54,
+  196.24): 672.0 × 210.46 µm, the 0.141 mm² the records quote (issue #1419;
+  it was 174.8 µm tall before the MiM landing tab grew the CDAC rows). The
+  LEF's (0, 0) **is** GDS (−9.46, −14.22): add (9.46, 14.22) to any
+  coordinate in the LEF, or in this section, to get the GDS one.
 * **`FOREIGN ADC_BLOCK 0 0 ;` is wrong for this block at the 0.10.0 pin.**
   `klt lef-abstract` shifts every coordinate by the outline's lower-left
   corner but, at this pin, still writes `FOREIGN … 0 0`
@@ -1695,13 +1940,15 @@ uvx --from klayout-tools==0.10.0 --with klayout==0.30.13 python \
   `FOREIGN ADC_BLOCK -9.4600 -14.2200 ;`, which is what a later build
   writes for the same input. The next pin bump changes it here.
 * What the outline contains, in the LEF frame:
-  * the analog core and its `vss` guard ring, (0, 0)–(600.28, 174.8). The
-    ring is L-shaped: below y = 131.7 it runs the full 600.28 µm width;
+  * the analog core and its `vss` guard ring, (0, 0)–(600.28, 210.46). The
+    ring is L-shaped: below y = 131.7 it runs the full 601.16 µm width;
     above that the core ends at x = 450.3.
-  * the separately ringed **SAR-logic reserve**, (468.6, 131.7)–(671.705,
-    174.8): 203.1 × 43.1 µm holding two unlabelled `Metal1` rails and
-    nothing else. It is what makes the block 671.705 µm wide.
-  * **nothing** at x 600.28–671.705, y 0–131.7: 71.4 × 131.7 µm of outline
+  * the separately ringed **SAR-logic reserve**, (468.6, 167.36)–(672.0,
+    210.46): 203.4 × 43.1 µm holding two unlabelled `Metal1` rails and
+    nothing else. It is what makes the block 672.0 µm wide (its width
+    follows `full_ring.width() // 3`, so issue #838 took it 199.985 →
+    200.28 µm).
+  * **nothing** at x 601.16–672.0, y 0–167.36: 70.8 × 167.36 µm of outline
     with no drawn shape in it.
 
 ### Pins
@@ -1842,7 +2089,7 @@ north bank are open in 57 µm runs between the banks' risers.
 trunks, and the IR/EM flow lands it there in two cases: worst combined
 droop at any labelled site is 14.468 mV at the nominal resistance corner
 and 28.763 mV at the pessimistic one, both under DR-0034's 33 mV
-([`layout/power/records/20261224-131719-da2a7a0f.md`](../power/records/20261224-131719-da2a7a0f.md)).
+([`layout/power/records/20261224-034552-8379d190.md`](../power/records/20261224-034552-8379d190.md)).
 The `Metal1` rows below are the same two islands and are kept for a parent
 that would rather strap onto a rail.
 

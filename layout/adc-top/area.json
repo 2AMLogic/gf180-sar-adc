@@ -14,24 +14,24 @@
     "design/adc-top/adc_top.spice."
   ],
   "areas_um2": {
-    "analog_core_with_guard_ring": 94213.8128,
-    "block_total": 117414.034,
-    "cdac_array_per_side": 24669.600000000002,
-    "cdac_arrays_total": 49339.200000000004,
-    "comparator": 5453.389700000001,
+    "analog_core_with_guard_ring": 110352.93119999999,
+    "block_total": 141429.12,
+    "cdac_array_per_side": 32862.504,
+    "cdac_arrays_total": 65725.008,
+    "comparator": 5495.884900000001,
     "decode_bank_per_side": 11966.0142,
     "decode_banks_total": 23932.0284,
-    "sar_logic_reserved": 8679.198,
+    "sar_logic_reserved": 8691.824,
     "tp_switches": 1064.6232
   },
   "dimensions_um": {
     "block": [
-      671.705,
-      174.8
+      672.0,
+      210.46
     ],
     "cdac_array": [
       216.4,
-      114.0
+      151.86
     ],
     "decode_bank": [
       532.77,

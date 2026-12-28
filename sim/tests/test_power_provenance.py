@@ -176,7 +176,7 @@ class MainStampsNoStandInTests(CommittedReportFixture):
             seen.append(dict(report))
             return real_check(case, report, exit_code, spec, manifest, layout_sha, previous, **kw)
 
-        def replay(_klt, _layout, spec_path):
+        def replay(_klt, _layout, spec_path, *, want_text=True):
             name = Path(spec_path).name.removesuffix(".power-spec.json")
             with open(
                 self.report_dir / f"{name}.power.json", encoding="utf-8"
