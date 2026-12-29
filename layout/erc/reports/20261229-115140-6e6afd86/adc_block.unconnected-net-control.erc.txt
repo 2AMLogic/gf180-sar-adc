@@ -1,0 +1,1151 @@
+file: layout/adc-top/adc_block.gds
+spec: layout/erc/controls/adc_block.unconnected-net-control.json
+pdk: None
+deck: gf180mcu
+findings_only: False
+status: violations
+gate_role: Poly2
+gates: 142
+
+gate0 (gate0): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=12.8208 um^2  cumulative=12.8208 um^2  antenna_ratio=2.289429 (max=None) verdict=unchecked
+  Metal1: step=19.1668 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+
+gate1 (hi_256_p): gate_area=7.0 um^2 antenna_verdict=unchecked
+  Poly2: step=14.1194 um^2  cumulative=14.1194 um^2  antenna_ratio=2.017057 (max=None) verdict=unchecked
+  Metal1: step=8.4252 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+
+gate2 (gate2): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=14.8048 um^2  cumulative=14.8048 um^2  antenna_ratio=2.643714 (max=None) verdict=unchecked
+  Metal1: step=19.9862 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+
+gate3 (lo_256_p): gate_area=7.0 um^2 antenna_verdict=unchecked
+  Poly2: step=15.6074 um^2  cumulative=15.6074 um^2  antenna_ratio=2.229629 (max=None) verdict=unchecked
+  Metal1: step=8.4252 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+
+gate4 (gate4): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=16.7888 um^2  cumulative=16.7888 um^2  antenna_ratio=2.998 (max=None) verdict=unchecked
+  Metal1: step=20.8056 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+
+gate5 (gate5): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=12.8208 um^2  cumulative=12.8208 um^2  antenna_ratio=2.289429 (max=None) verdict=unchecked
+  Metal1: step=19.1668 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+
+gate6 (hi_128_p): gate_area=7.0 um^2 antenna_verdict=unchecked
+  Poly2: step=14.1194 um^2  cumulative=14.1194 um^2  antenna_ratio=2.017057 (max=None) verdict=unchecked
+  Metal1: step=8.4252 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+
+gate7 (gate7): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=14.8048 um^2  cumulative=14.8048 um^2  antenna_ratio=2.643714 (max=None) verdict=unchecked
+  Metal1: step=19.9862 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+
+gate8 (lo_128_p): gate_area=7.0 um^2 antenna_verdict=unchecked
+  Poly2: step=15.6074 um^2  cumulative=15.6074 um^2  antenna_ratio=2.229629 (max=None) verdict=unchecked
+  Metal1: step=8.4252 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+
+gate9 (gate9): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=16.7888 um^2  cumulative=16.7888 um^2  antenna_ratio=2.998 (max=None) verdict=unchecked
+  Metal1: step=20.8056 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+
+gate10 (gate10): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=12.8208 um^2  cumulative=12.8208 um^2  antenna_ratio=2.289429 (max=None) verdict=unchecked
+  Metal1: step=19.1668 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+
+gate11 (hi_64_p): gate_area=7.0 um^2 antenna_verdict=unchecked
+  Poly2: step=14.1194 um^2  cumulative=14.1194 um^2  antenna_ratio=2.017057 (max=None) verdict=unchecked
+  Metal1: step=8.4252 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+
+gate12 (gate12): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=14.8048 um^2  cumulative=14.8048 um^2  antenna_ratio=2.643714 (max=None) verdict=unchecked
+  Metal1: step=19.9862 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+
+gate13 (lo_64_p): gate_area=7.0 um^2 antenna_verdict=unchecked
+  Poly2: step=15.6074 um^2  cumulative=15.6074 um^2  antenna_ratio=2.229629 (max=None) verdict=unchecked
+  Metal1: step=8.4252 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+
+gate14 (gate14): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=16.7888 um^2  cumulative=16.7888 um^2  antenna_ratio=2.998 (max=None) verdict=unchecked
+  Metal1: step=20.8056 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+
+gate15 (gate15): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=12.8208 um^2  cumulative=12.8208 um^2  antenna_ratio=2.289429 (max=None) verdict=unchecked
+  Metal1: step=19.1668 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+
+gate16 (hi_32_p): gate_area=7.0 um^2 antenna_verdict=unchecked
+  Poly2: step=14.1194 um^2  cumulative=14.1194 um^2  antenna_ratio=2.017057 (max=None) verdict=unchecked
+  Metal1: step=8.4252 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+
+gate17 (gate17): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=14.8048 um^2  cumulative=14.8048 um^2  antenna_ratio=2.643714 (max=None) verdict=unchecked
+  Metal1: step=19.9862 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+
+gate18 (lo_32_p): gate_area=7.0 um^2 antenna_verdict=unchecked
+  Poly2: step=15.6074 um^2  cumulative=15.6074 um^2  antenna_ratio=2.229629 (max=None) verdict=unchecked
+  Metal1: step=8.4252 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+
+gate19 (gate19): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=16.7888 um^2  cumulative=16.7888 um^2  antenna_ratio=2.998 (max=None) verdict=unchecked
+  Metal1: step=20.8056 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+
+gate20 (gate20): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=12.8208 um^2  cumulative=12.8208 um^2  antenna_ratio=2.289429 (max=None) verdict=unchecked
+  Metal1: step=19.1668 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+
+gate21 (hi_16_p): gate_area=7.0 um^2 antenna_verdict=unchecked
+  Poly2: step=14.1194 um^2  cumulative=14.1194 um^2  antenna_ratio=2.017057 (max=None) verdict=unchecked
+  Metal1: step=8.4252 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+
+gate22 (gate22): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=14.8048 um^2  cumulative=14.8048 um^2  antenna_ratio=2.643714 (max=None) verdict=unchecked
+  Metal1: step=19.9862 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+
+gate23 (lo_16_p): gate_area=7.0 um^2 antenna_verdict=unchecked
+  Poly2: step=15.6074 um^2  cumulative=15.6074 um^2  antenna_ratio=2.229629 (max=None) verdict=unchecked
+  Metal1: step=8.4252 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+
+gate24 (gate24): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=16.7888 um^2  cumulative=16.7888 um^2  antenna_ratio=2.998 (max=None) verdict=unchecked
+  Metal1: step=20.8056 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+
+gate25 (gate25): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=12.8208 um^2  cumulative=12.8208 um^2  antenna_ratio=2.289429 (max=None) verdict=unchecked
+  Metal1: step=19.1668 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+
+gate26 (hi_8_p): gate_area=7.0 um^2 antenna_verdict=unchecked
+  Poly2: step=14.1194 um^2  cumulative=14.1194 um^2  antenna_ratio=2.017057 (max=None) verdict=unchecked
+  Metal1: step=8.4252 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+
+gate27 (gate27): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=14.8048 um^2  cumulative=14.8048 um^2  antenna_ratio=2.643714 (max=None) verdict=unchecked
+  Metal1: step=19.9862 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+
+gate28 (lo_8_p): gate_area=7.0 um^2 antenna_verdict=unchecked
+  Poly2: step=15.6074 um^2  cumulative=15.6074 um^2  antenna_ratio=2.229629 (max=None) verdict=unchecked
+  Metal1: step=8.4252 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+
+gate29 (gate29): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=16.7888 um^2  cumulative=16.7888 um^2  antenna_ratio=2.998 (max=None) verdict=unchecked
+  Metal1: step=20.8056 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+
+gate30 (gate30): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=12.8208 um^2  cumulative=12.8208 um^2  antenna_ratio=2.289429 (max=None) verdict=unchecked
+  Metal1: step=19.1668 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+
+gate31 (hi_4_p): gate_area=7.0 um^2 antenna_verdict=unchecked
+  Poly2: step=14.1194 um^2  cumulative=14.1194 um^2  antenna_ratio=2.017057 (max=None) verdict=unchecked
+  Metal1: step=8.4252 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+
+gate32 (gate32): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=14.8048 um^2  cumulative=14.8048 um^2  antenna_ratio=2.643714 (max=None) verdict=unchecked
+  Metal1: step=19.9862 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+
+gate33 (lo_4_p): gate_area=7.0 um^2 antenna_verdict=unchecked
+  Poly2: step=15.6074 um^2  cumulative=15.6074 um^2  antenna_ratio=2.229629 (max=None) verdict=unchecked
+  Metal1: step=8.4252 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+
+gate34 (gate34): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=16.7888 um^2  cumulative=16.7888 um^2  antenna_ratio=2.998 (max=None) verdict=unchecked
+  Metal1: step=20.8056 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+
+gate35 (gate35): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=12.8208 um^2  cumulative=12.8208 um^2  antenna_ratio=2.289429 (max=None) verdict=unchecked
+  Metal1: step=19.1668 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+
+gate36 (hi_2_p): gate_area=7.0 um^2 antenna_verdict=unchecked
+  Poly2: step=14.1194 um^2  cumulative=14.1194 um^2  antenna_ratio=2.017057 (max=None) verdict=unchecked
+  Metal1: step=8.4252 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+
+gate37 (gate37): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=14.8048 um^2  cumulative=14.8048 um^2  antenna_ratio=2.643714 (max=None) verdict=unchecked
+  Metal1: step=19.9862 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+
+gate38 (lo_2_p): gate_area=7.0 um^2 antenna_verdict=unchecked
+  Poly2: step=15.6074 um^2  cumulative=15.6074 um^2  antenna_ratio=2.229629 (max=None) verdict=unchecked
+  Metal1: step=8.4252 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+
+gate39 (gate39): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=16.7888 um^2  cumulative=16.7888 um^2  antenna_ratio=2.998 (max=None) verdict=unchecked
+  Metal1: step=20.8056 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+
+gate40 (gate40): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=12.8208 um^2  cumulative=12.8208 um^2  antenna_ratio=2.289429 (max=None) verdict=unchecked
+  Metal1: step=19.1668 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+
+gate41 (hi_1_p): gate_area=7.0 um^2 antenna_verdict=unchecked
+  Poly2: step=14.1194 um^2  cumulative=14.1194 um^2  antenna_ratio=2.017057 (max=None) verdict=unchecked
+  Metal1: step=8.4252 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+
+gate42 (gate42): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=14.8048 um^2  cumulative=14.8048 um^2  antenna_ratio=2.643714 (max=None) verdict=unchecked
+  Metal1: step=19.9862 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+
+gate43 (lo_1_p): gate_area=7.0 um^2 antenna_verdict=unchecked
+  Poly2: step=15.6074 um^2  cumulative=15.6074 um^2  antenna_ratio=2.229629 (max=None) verdict=unchecked
+  Metal1: step=8.4252 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+
+gate44 (gate44): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=16.7888 um^2  cumulative=16.7888 um^2  antenna_ratio=2.998 (max=None) verdict=unchecked
+  Metal1: step=20.8056 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+
+gate45 (sel_in): gate_area=126.0 um^2 antenna_verdict=unchecked
+  Poly2: step=210.7812 um^2  cumulative=210.7812 um^2  antenna_ratio=1.672867 (max=None) verdict=unchecked
+  Metal1: step=359.873 um^2  cumulative=570.6542 um^2  antenna_ratio=4.529002 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=570.6542 um^2  antenna_ratio=4.529002 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=570.6542 um^2  antenna_ratio=4.529002 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=570.6542 um^2  antenna_ratio=4.529002 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=570.6542 um^2  antenna_ratio=4.529002 (max=None) verdict=unchecked
+
+gate46 (gate46): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=10.8368 um^2  cumulative=10.8368 um^2  antenna_ratio=1.935143 (max=None) verdict=unchecked
+  Metal1: step=18.3474 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+
+gate47 (rel_256_p): gate_area=7.0 um^2 antenna_verdict=unchecked
+  Poly2: step=12.6314 um^2  cumulative=12.6314 um^2  antenna_ratio=1.804486 (max=None) verdict=unchecked
+  Metal1: step=8.4252 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+
+gate48 (gate48): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=10.8368 um^2  cumulative=10.8368 um^2  antenna_ratio=1.935143 (max=None) verdict=unchecked
+  Metal1: step=18.3474 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+
+gate49 (rel_128_p): gate_area=7.0 um^2 antenna_verdict=unchecked
+  Poly2: step=12.6314 um^2  cumulative=12.6314 um^2  antenna_ratio=1.804486 (max=None) verdict=unchecked
+  Metal1: step=8.4252 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+
+gate50 (gate50): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=10.8368 um^2  cumulative=10.8368 um^2  antenna_ratio=1.935143 (max=None) verdict=unchecked
+  Metal1: step=18.3474 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+
+gate51 (rel_64_p): gate_area=7.0 um^2 antenna_verdict=unchecked
+  Poly2: step=12.6314 um^2  cumulative=12.6314 um^2  antenna_ratio=1.804486 (max=None) verdict=unchecked
+  Metal1: step=8.4252 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+
+gate52 (gate52): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=10.8368 um^2  cumulative=10.8368 um^2  antenna_ratio=1.935143 (max=None) verdict=unchecked
+  Metal1: step=18.3474 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+
+gate53 (rel_32_p): gate_area=7.0 um^2 antenna_verdict=unchecked
+  Poly2: step=12.6314 um^2  cumulative=12.6314 um^2  antenna_ratio=1.804486 (max=None) verdict=unchecked
+  Metal1: step=8.4252 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+
+gate54 (gate54): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=10.8368 um^2  cumulative=10.8368 um^2  antenna_ratio=1.935143 (max=None) verdict=unchecked
+  Metal1: step=18.3474 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+
+gate55 (rel_16_p): gate_area=7.0 um^2 antenna_verdict=unchecked
+  Poly2: step=12.6314 um^2  cumulative=12.6314 um^2  antenna_ratio=1.804486 (max=None) verdict=unchecked
+  Metal1: step=8.4252 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+
+gate56 (gate56): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=10.8368 um^2  cumulative=10.8368 um^2  antenna_ratio=1.935143 (max=None) verdict=unchecked
+  Metal1: step=18.3474 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+
+gate57 (rel_8_p): gate_area=7.0 um^2 antenna_verdict=unchecked
+  Poly2: step=12.6314 um^2  cumulative=12.6314 um^2  antenna_ratio=1.804486 (max=None) verdict=unchecked
+  Metal1: step=8.4252 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+
+gate58 (gate58): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=10.8368 um^2  cumulative=10.8368 um^2  antenna_ratio=1.935143 (max=None) verdict=unchecked
+  Metal1: step=18.3474 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+
+gate59 (rel_4_p): gate_area=7.0 um^2 antenna_verdict=unchecked
+  Poly2: step=12.6314 um^2  cumulative=12.6314 um^2  antenna_ratio=1.804486 (max=None) verdict=unchecked
+  Metal1: step=8.4252 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+
+gate60 (gate60): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=10.8368 um^2  cumulative=10.8368 um^2  antenna_ratio=1.935143 (max=None) verdict=unchecked
+  Metal1: step=18.3474 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+
+gate61 (rel_2_p): gate_area=7.0 um^2 antenna_verdict=unchecked
+  Poly2: step=12.6314 um^2  cumulative=12.6314 um^2  antenna_ratio=1.804486 (max=None) verdict=unchecked
+  Metal1: step=8.4252 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+
+gate62 (gate62): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=10.8368 um^2  cumulative=10.8368 um^2  antenna_ratio=1.935143 (max=None) verdict=unchecked
+  Metal1: step=18.3474 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+
+gate63 (rel_1_p): gate_area=7.0 um^2 antenna_verdict=unchecked
+  Poly2: step=12.6314 um^2  cumulative=12.6314 um^2  antenna_ratio=1.804486 (max=None) verdict=unchecked
+  Metal1: step=8.4252 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+
+gate64 (gate64): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=10.8368 um^2  cumulative=10.8368 um^2  antenna_ratio=1.935143 (max=None) verdict=unchecked
+  Metal1: step=18.3474 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+
+gate65 (rel_256_n): gate_area=7.0 um^2 antenna_verdict=unchecked
+  Poly2: step=12.6314 um^2  cumulative=12.6314 um^2  antenna_ratio=1.804486 (max=None) verdict=unchecked
+  Metal1: step=8.4252 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+
+gate66 (gate66): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=12.8208 um^2  cumulative=12.8208 um^2  antenna_ratio=2.289429 (max=None) verdict=unchecked
+  Metal1: step=19.1668 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+
+gate67 (hi_256_n): gate_area=7.0 um^2 antenna_verdict=unchecked
+  Poly2: step=14.1194 um^2  cumulative=14.1194 um^2  antenna_ratio=2.017057 (max=None) verdict=unchecked
+  Metal1: step=8.4252 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+
+gate68 (gate68): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=14.8048 um^2  cumulative=14.8048 um^2  antenna_ratio=2.643714 (max=None) verdict=unchecked
+  Metal1: step=19.9862 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+
+gate69 (lo_256_n): gate_area=7.0 um^2 antenna_verdict=unchecked
+  Poly2: step=15.6074 um^2  cumulative=15.6074 um^2  antenna_ratio=2.229629 (max=None) verdict=unchecked
+  Metal1: step=8.4252 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+
+gate70 (gate70): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=16.7888 um^2  cumulative=16.7888 um^2  antenna_ratio=2.998 (max=None) verdict=unchecked
+  Metal1: step=20.8056 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+
+gate71 (gate71): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=10.8368 um^2  cumulative=10.8368 um^2  antenna_ratio=1.935143 (max=None) verdict=unchecked
+  Metal1: step=18.3474 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+
+gate72 (rel_128_n): gate_area=7.0 um^2 antenna_verdict=unchecked
+  Poly2: step=12.6314 um^2  cumulative=12.6314 um^2  antenna_ratio=1.804486 (max=None) verdict=unchecked
+  Metal1: step=8.4252 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+
+gate73 (gate73): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=12.8208 um^2  cumulative=12.8208 um^2  antenna_ratio=2.289429 (max=None) verdict=unchecked
+  Metal1: step=19.1668 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+
+gate74 (hi_128_n): gate_area=7.0 um^2 antenna_verdict=unchecked
+  Poly2: step=14.1194 um^2  cumulative=14.1194 um^2  antenna_ratio=2.017057 (max=None) verdict=unchecked
+  Metal1: step=8.4252 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+
+gate75 (gate75): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=14.8048 um^2  cumulative=14.8048 um^2  antenna_ratio=2.643714 (max=None) verdict=unchecked
+  Metal1: step=19.9862 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+
+gate76 (lo_128_n): gate_area=7.0 um^2 antenna_verdict=unchecked
+  Poly2: step=15.6074 um^2  cumulative=15.6074 um^2  antenna_ratio=2.229629 (max=None) verdict=unchecked
+  Metal1: step=8.4252 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+
+gate77 (gate77): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=16.7888 um^2  cumulative=16.7888 um^2  antenna_ratio=2.998 (max=None) verdict=unchecked
+  Metal1: step=20.8056 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+
+gate78 (gate78): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=10.8368 um^2  cumulative=10.8368 um^2  antenna_ratio=1.935143 (max=None) verdict=unchecked
+  Metal1: step=18.3474 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+
+gate79 (rel_64_n): gate_area=7.0 um^2 antenna_verdict=unchecked
+  Poly2: step=12.6314 um^2  cumulative=12.6314 um^2  antenna_ratio=1.804486 (max=None) verdict=unchecked
+  Metal1: step=8.4252 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+
+gate80 (gate80): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=12.8208 um^2  cumulative=12.8208 um^2  antenna_ratio=2.289429 (max=None) verdict=unchecked
+  Metal1: step=19.1668 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+
+gate81 (hi_64_n): gate_area=7.0 um^2 antenna_verdict=unchecked
+  Poly2: step=14.1194 um^2  cumulative=14.1194 um^2  antenna_ratio=2.017057 (max=None) verdict=unchecked
+  Metal1: step=8.4252 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+
+gate82 (gate82): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=14.8048 um^2  cumulative=14.8048 um^2  antenna_ratio=2.643714 (max=None) verdict=unchecked
+  Metal1: step=19.9862 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+
+gate83 (lo_64_n): gate_area=7.0 um^2 antenna_verdict=unchecked
+  Poly2: step=15.6074 um^2  cumulative=15.6074 um^2  antenna_ratio=2.229629 (max=None) verdict=unchecked
+  Metal1: step=8.4252 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+
+gate84 (gate84): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=16.7888 um^2  cumulative=16.7888 um^2  antenna_ratio=2.998 (max=None) verdict=unchecked
+  Metal1: step=20.8056 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+
+gate85 (gate85): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=10.8368 um^2  cumulative=10.8368 um^2  antenna_ratio=1.935143 (max=None) verdict=unchecked
+  Metal1: step=18.3474 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+
+gate86 (rel_32_n): gate_area=7.0 um^2 antenna_verdict=unchecked
+  Poly2: step=12.6314 um^2  cumulative=12.6314 um^2  antenna_ratio=1.804486 (max=None) verdict=unchecked
+  Metal1: step=8.4252 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+
+gate87 (gate87): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=12.8208 um^2  cumulative=12.8208 um^2  antenna_ratio=2.289429 (max=None) verdict=unchecked
+  Metal1: step=19.1668 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+
+gate88 (hi_32_n): gate_area=7.0 um^2 antenna_verdict=unchecked
+  Poly2: step=14.1194 um^2  cumulative=14.1194 um^2  antenna_ratio=2.017057 (max=None) verdict=unchecked
+  Metal1: step=8.4252 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+
+gate89 (gate89): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=14.8048 um^2  cumulative=14.8048 um^2  antenna_ratio=2.643714 (max=None) verdict=unchecked
+  Metal1: step=19.9862 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+
+gate90 (lo_32_n): gate_area=7.0 um^2 antenna_verdict=unchecked
+  Poly2: step=15.6074 um^2  cumulative=15.6074 um^2  antenna_ratio=2.229629 (max=None) verdict=unchecked
+  Metal1: step=8.4252 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+
+gate91 (gate91): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=16.7888 um^2  cumulative=16.7888 um^2  antenna_ratio=2.998 (max=None) verdict=unchecked
+  Metal1: step=20.8056 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+
+gate92 (gate92): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=10.8368 um^2  cumulative=10.8368 um^2  antenna_ratio=1.935143 (max=None) verdict=unchecked
+  Metal1: step=18.3474 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+
+gate93 (rel_16_n): gate_area=7.0 um^2 antenna_verdict=unchecked
+  Poly2: step=12.6314 um^2  cumulative=12.6314 um^2  antenna_ratio=1.804486 (max=None) verdict=unchecked
+  Metal1: step=8.4252 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+
+gate94 (gate94): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=12.8208 um^2  cumulative=12.8208 um^2  antenna_ratio=2.289429 (max=None) verdict=unchecked
+  Metal1: step=19.1668 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+
+gate95 (hi_16_n): gate_area=7.0 um^2 antenna_verdict=unchecked
+  Poly2: step=14.1194 um^2  cumulative=14.1194 um^2  antenna_ratio=2.017057 (max=None) verdict=unchecked
+  Metal1: step=8.4252 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+
+gate96 (gate96): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=14.8048 um^2  cumulative=14.8048 um^2  antenna_ratio=2.643714 (max=None) verdict=unchecked
+  Metal1: step=19.9862 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+
+gate97 (lo_16_n): gate_area=7.0 um^2 antenna_verdict=unchecked
+  Poly2: step=15.6074 um^2  cumulative=15.6074 um^2  antenna_ratio=2.229629 (max=None) verdict=unchecked
+  Metal1: step=8.4252 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+
+gate98 (gate98): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=16.7888 um^2  cumulative=16.7888 um^2  antenna_ratio=2.998 (max=None) verdict=unchecked
+  Metal1: step=20.8056 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+
+gate99 (gate99): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=10.8368 um^2  cumulative=10.8368 um^2  antenna_ratio=1.935143 (max=None) verdict=unchecked
+  Metal1: step=18.3474 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+
+gate100 (rel_8_n): gate_area=7.0 um^2 antenna_verdict=unchecked
+  Poly2: step=12.6314 um^2  cumulative=12.6314 um^2  antenna_ratio=1.804486 (max=None) verdict=unchecked
+  Metal1: step=8.4252 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+
+gate101 (gate101): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=12.8208 um^2  cumulative=12.8208 um^2  antenna_ratio=2.289429 (max=None) verdict=unchecked
+  Metal1: step=19.1668 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+
+gate102 (hi_8_n): gate_area=7.0 um^2 antenna_verdict=unchecked
+  Poly2: step=14.1194 um^2  cumulative=14.1194 um^2  antenna_ratio=2.017057 (max=None) verdict=unchecked
+  Metal1: step=8.4252 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+
+gate103 (gate103): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=14.8048 um^2  cumulative=14.8048 um^2  antenna_ratio=2.643714 (max=None) verdict=unchecked
+  Metal1: step=19.9862 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+
+gate104 (lo_8_n): gate_area=7.0 um^2 antenna_verdict=unchecked
+  Poly2: step=15.6074 um^2  cumulative=15.6074 um^2  antenna_ratio=2.229629 (max=None) verdict=unchecked
+  Metal1: step=8.4252 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+
+gate105 (gate105): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=16.7888 um^2  cumulative=16.7888 um^2  antenna_ratio=2.998 (max=None) verdict=unchecked
+  Metal1: step=20.8056 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+
+gate106 (topn): gate_area=40.0 um^2 antenna_verdict=unchecked
+  Poly2: step=46.196 um^2  cumulative=46.196 um^2  antenna_ratio=1.1549 (max=None) verdict=unchecked
+  Metal1: step=23.178 um^2  cumulative=69.374 um^2  antenna_ratio=1.73435 (max=None) verdict=unchecked
+  Metal2: step=12.5226 um^2  cumulative=81.8966 um^2  antenna_ratio=2.047415 (max=None) verdict=unchecked
+  Metal3: step=77.3901 um^2  cumulative=159.2867 um^2  antenna_ratio=3.982168 (max=None) verdict=unchecked
+  Metal4: step=0.2916 um^2  cumulative=159.5783 um^2  antenna_ratio=3.989457 (max=None) verdict=unchecked
+  Metal5: step=2807.0674 um^2  cumulative=2966.6457 um^2  antenna_ratio=74.166143 (max=None) verdict=unchecked
+
+gate107 (gate107): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=10.8368 um^2  cumulative=10.8368 um^2  antenna_ratio=1.935143 (max=None) verdict=unchecked
+  Metal1: step=18.3474 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+
+gate108 (rel_4_n): gate_area=7.0 um^2 antenna_verdict=unchecked
+  Poly2: step=12.6314 um^2  cumulative=12.6314 um^2  antenna_ratio=1.804486 (max=None) verdict=unchecked
+  Metal1: step=8.4252 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+
+gate109 (gate109): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=12.8208 um^2  cumulative=12.8208 um^2  antenna_ratio=2.289429 (max=None) verdict=unchecked
+  Metal1: step=19.1668 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+
+gate110 (hi_4_n): gate_area=7.0 um^2 antenna_verdict=unchecked
+  Poly2: step=14.1194 um^2  cumulative=14.1194 um^2  antenna_ratio=2.017057 (max=None) verdict=unchecked
+  Metal1: step=8.4252 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+
+gate111 (gate111): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=14.8048 um^2  cumulative=14.8048 um^2  antenna_ratio=2.643714 (max=None) verdict=unchecked
+  Metal1: step=19.9862 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+
+gate112 (lo_4_n): gate_area=7.0 um^2 antenna_verdict=unchecked
+  Poly2: step=15.6074 um^2  cumulative=15.6074 um^2  antenna_ratio=2.229629 (max=None) verdict=unchecked
+  Metal1: step=8.4252 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+
+gate113 (gate113): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=16.7888 um^2  cumulative=16.7888 um^2  antenna_ratio=2.998 (max=None) verdict=unchecked
+  Metal1: step=20.8056 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+
+gate114 (gate114): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=10.8368 um^2  cumulative=10.8368 um^2  antenna_ratio=1.935143 (max=None) verdict=unchecked
+  Metal1: step=18.3474 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+
+gate115 (rel_2_n): gate_area=7.0 um^2 antenna_verdict=unchecked
+  Poly2: step=12.6314 um^2  cumulative=12.6314 um^2  antenna_ratio=1.804486 (max=None) verdict=unchecked
+  Metal1: step=8.4252 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+
+gate116 (gate116): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=12.8208 um^2  cumulative=12.8208 um^2  antenna_ratio=2.289429 (max=None) verdict=unchecked
+  Metal1: step=19.1668 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+
+gate117 (hi_2_n): gate_area=7.0 um^2 antenna_verdict=unchecked
+  Poly2: step=14.1194 um^2  cumulative=14.1194 um^2  antenna_ratio=2.017057 (max=None) verdict=unchecked
+  Metal1: step=8.4252 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+
+gate118 (gate118): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=14.8048 um^2  cumulative=14.8048 um^2  antenna_ratio=2.643714 (max=None) verdict=unchecked
+  Metal1: step=19.9862 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+
+gate119 (lo_2_n): gate_area=7.0 um^2 antenna_verdict=unchecked
+  Poly2: step=15.6074 um^2  cumulative=15.6074 um^2  antenna_ratio=2.229629 (max=None) verdict=unchecked
+  Metal1: step=8.4252 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+
+gate120 (gate120): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=16.7888 um^2  cumulative=16.7888 um^2  antenna_ratio=2.998 (max=None) verdict=unchecked
+  Metal1: step=20.8056 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+
+gate121 (gate121): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=10.8368 um^2  cumulative=10.8368 um^2  antenna_ratio=1.935143 (max=None) verdict=unchecked
+  Metal1: step=18.3474 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=29.1842 um^2  antenna_ratio=5.211464 (max=None) verdict=unchecked
+
+gate122 (rel_1_n): gate_area=7.0 um^2 antenna_verdict=unchecked
+  Poly2: step=12.6314 um^2  cumulative=12.6314 um^2  antenna_ratio=1.804486 (max=None) verdict=unchecked
+  Metal1: step=8.4252 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=21.0566 um^2  antenna_ratio=3.008086 (max=None) verdict=unchecked
+
+gate123 (gate123): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=12.8208 um^2  cumulative=12.8208 um^2  antenna_ratio=2.289429 (max=None) verdict=unchecked
+  Metal1: step=19.1668 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=31.9876 um^2  antenna_ratio=5.712071 (max=None) verdict=unchecked
+
+gate124 (hi_1_n): gate_area=7.0 um^2 antenna_verdict=unchecked
+  Poly2: step=14.1194 um^2  cumulative=14.1194 um^2  antenna_ratio=2.017057 (max=None) verdict=unchecked
+  Metal1: step=8.4252 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=22.5446 um^2  antenna_ratio=3.220657 (max=None) verdict=unchecked
+
+gate125 (gate125): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=14.8048 um^2  cumulative=14.8048 um^2  antenna_ratio=2.643714 (max=None) verdict=unchecked
+  Metal1: step=19.9862 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=34.791 um^2  antenna_ratio=6.212679 (max=None) verdict=unchecked
+
+gate126 (lo_1_n): gate_area=7.0 um^2 antenna_verdict=unchecked
+  Poly2: step=15.6074 um^2  cumulative=15.6074 um^2  antenna_ratio=2.229629 (max=None) verdict=unchecked
+  Metal1: step=8.4252 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=24.0326 um^2  antenna_ratio=3.433229 (max=None) verdict=unchecked
+
+gate127 (gate127): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=16.7888 um^2  cumulative=16.7888 um^2  antenna_ratio=2.998 (max=None) verdict=unchecked
+  Metal1: step=20.8056 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=37.5944 um^2  antenna_ratio=6.713286 (max=None) verdict=unchecked
+
+gate128 (ibias): gate_area=80.0 um^2 antenna_verdict=unchecked
+  Poly2: step=87.808 um^2  cumulative=87.808 um^2  antenna_ratio=1.0976 (max=None) verdict=unchecked
+  Metal1: step=12.2242 um^2  cumulative=100.0322 um^2  antenna_ratio=1.250402 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=100.0322 um^2  antenna_ratio=1.250402 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=100.0322 um^2  antenna_ratio=1.250402 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=100.0322 um^2  antenna_ratio=1.250402 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=100.0322 um^2  antenna_ratio=1.250402 (max=None) verdict=unchecked
+
+gate129 (XCMP.pon): gate_area=4.0 um^2 antenna_verdict=unchecked
+  Poly2: step=8.805 um^2  cumulative=8.805 um^2  antenna_ratio=2.20125 (max=None) verdict=unchecked
+  Metal1: step=49.4314 um^2  cumulative=58.2364 um^2  antenna_ratio=14.5591 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=58.2364 um^2  antenna_ratio=14.5591 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=58.2364 um^2  antenna_ratio=14.5591 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=58.2364 um^2  antenna_ratio=14.5591 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=58.2364 um^2  antenna_ratio=14.5591 (max=None) verdict=unchecked
+
+gate130 (XCMP.pop): gate_area=4.0 um^2 antenna_verdict=unchecked
+  Poly2: step=8.061 um^2  cumulative=8.061 um^2  antenna_ratio=2.01525 (max=None) verdict=unchecked
+  Metal1: step=45.8988 um^2  cumulative=53.9598 um^2  antenna_ratio=13.48995 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=53.9598 um^2  antenna_ratio=13.48995 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=53.9598 um^2  antenna_ratio=13.48995 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=53.9598 um^2  antenna_ratio=13.48995 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=53.9598 um^2  antenna_ratio=13.48995 (max=None) verdict=unchecked
+
+gate131 (gate131): gate_area=9.8 um^2 antenna_verdict=unchecked
+  Poly2: step=19.2825 um^2  cumulative=19.2825 um^2  antenna_ratio=1.967602 (max=None) verdict=unchecked
+  Metal1: step=10.6284 um^2  cumulative=29.9109 um^2  antenna_ratio=3.052133 (max=None) verdict=unchecked
+  Metal2: step=32.5436 um^2  cumulative=62.4545 um^2  antenna_ratio=6.372908 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=62.4545 um^2  antenna_ratio=6.372908 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=62.4545 um^2  antenna_ratio=6.372908 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=62.4545 um^2  antenna_ratio=6.372908 (max=None) verdict=unchecked
+
+gate132 (gate132): gate_area=5.95 um^2 antenna_verdict=unchecked
+  Poly2: step=22.572 um^2  cumulative=22.572 um^2  antenna_ratio=3.793613 (max=None) verdict=unchecked
+  Metal1: step=20.8588 um^2  cumulative=43.4308 um^2  antenna_ratio=7.299294 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=43.4308 um^2  antenna_ratio=7.299294 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=43.4308 um^2  antenna_ratio=7.299294 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=43.4308 um^2  antenna_ratio=7.299294 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=43.4308 um^2  antenna_ratio=7.299294 (max=None) verdict=unchecked
+
+gate133 (gate133): gate_area=5.95 um^2 antenna_verdict=unchecked
+  Poly2: step=24.308 um^2  cumulative=24.308 um^2  antenna_ratio=4.085378 (max=None) verdict=unchecked
+  Metal1: step=17.9161 um^2  cumulative=42.2241 um^2  antenna_ratio=7.096487 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=42.2241 um^2  antenna_ratio=7.096487 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=42.2241 um^2  antenna_ratio=7.096487 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=42.2241 um^2  antenna_ratio=7.096487 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=42.2241 um^2  antenna_ratio=7.096487 (max=None) verdict=unchecked
+
+gate134 (gate134): gate_area=4.2 um^2 antenna_verdict=unchecked
+  Poly2: step=10.545 um^2  cumulative=10.545 um^2  antenna_ratio=2.510714 (max=None) verdict=unchecked
+  Metal1: step=14.0213 um^2  cumulative=24.5663 um^2  antenna_ratio=5.849119 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=24.5663 um^2  antenna_ratio=5.849119 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=24.5663 um^2  antenna_ratio=5.849119 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=24.5663 um^2  antenna_ratio=5.849119 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=24.5663 um^2  antenna_ratio=5.849119 (max=None) verdict=unchecked
+
+gate135 (gate135): gate_area=4.2 um^2 antenna_verdict=unchecked
+  Poly2: step=11.537 um^2  cumulative=11.537 um^2  antenna_ratio=2.746905 (max=None) verdict=unchecked
+  Metal1: step=6.7793 um^2  cumulative=18.3163 um^2  antenna_ratio=4.361024 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=18.3163 um^2  antenna_ratio=4.361024 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=18.3163 um^2  antenna_ratio=4.361024 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=18.3163 um^2  antenna_ratio=4.361024 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=18.3163 um^2  antenna_ratio=4.361024 (max=None) verdict=unchecked
+
+gate136 (gate136): gate_area=4.2 um^2 antenna_verdict=unchecked
+  Poly2: step=14.301 um^2  cumulative=14.301 um^2  antenna_ratio=3.405 (max=None) verdict=unchecked
+  Metal1: step=15.1501 um^2  cumulative=29.4511 um^2  antenna_ratio=7.012167 (max=None) verdict=unchecked
+  Metal2: step=31.874 um^2  cumulative=61.3251 um^2  antenna_ratio=14.601214 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=61.3251 um^2  antenna_ratio=14.601214 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=61.3251 um^2  antenna_ratio=14.601214 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=61.3251 um^2  antenna_ratio=14.601214 (max=None) verdict=unchecked
+
+gate137 (gate137): gate_area=4.2 um^2 antenna_verdict=unchecked
+  Poly2: step=15.541 um^2  cumulative=15.541 um^2  antenna_ratio=3.700238 (max=None) verdict=unchecked
+  Metal1: step=14.7965 um^2  cumulative=30.3375 um^2  antenna_ratio=7.223214 (max=None) verdict=unchecked
+  Metal2: step=31.5392 um^2  cumulative=61.8767 um^2  antenna_ratio=14.732548 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=61.8767 um^2  antenna_ratio=14.732548 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=61.8767 um^2  antenna_ratio=14.732548 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=61.8767 um^2  antenna_ratio=14.732548 (max=None) verdict=unchecked
+
+gate138 (gate138): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=9.2464 um^2  cumulative=9.2464 um^2  antenna_ratio=1.651143 (max=None) verdict=unchecked
+  Metal1: step=8.5486 um^2  cumulative=17.795 um^2  antenna_ratio=3.177679 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=17.795 um^2  antenna_ratio=3.177679 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=17.795 um^2  antenna_ratio=3.177679 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=17.795 um^2  antenna_ratio=3.177679 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=17.795 um^2  antenna_ratio=3.177679 (max=None) verdict=unchecked
+
+gate139 (topp): gate_area=40.0 um^2 antenna_verdict=unchecked
+  Poly2: step=45.948 um^2  cumulative=45.948 um^2  antenna_ratio=1.1487 (max=None) verdict=unchecked
+  Metal1: step=26.5304 um^2  cumulative=72.4784 um^2  antenna_ratio=1.81196 (max=None) verdict=unchecked
+  Metal2: step=8.5374 um^2  cumulative=81.0158 um^2  antenna_ratio=2.025395 (max=None) verdict=unchecked
+  Metal3: step=193.3119 um^2  cumulative=274.3277 um^2  antenna_ratio=6.858192 (max=None) verdict=unchecked
+  Metal4: step=0.2916 um^2  cumulative=274.6193 um^2  antenna_ratio=6.865483 (max=None) verdict=unchecked
+  Metal5: step=2802.0778 um^2  cumulative=3076.6971 um^2  antenna_ratio=76.917428 (max=None) verdict=unchecked
+
+gate140 (gate140): gate_area=5.6 um^2 antenna_verdict=unchecked
+  Poly2: step=9.2464 um^2  cumulative=9.2464 um^2  antenna_ratio=1.651143 (max=None) verdict=unchecked
+  Metal1: step=8.5486 um^2  cumulative=17.795 um^2  antenna_ratio=3.177679 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=17.795 um^2  antenna_ratio=3.177679 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=17.795 um^2  antenna_ratio=3.177679 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=17.795 um^2  antenna_ratio=3.177679 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=17.795 um^2  antenna_ratio=3.177679 (max=None) verdict=unchecked
+
+gate141 (tp_gn): gate_area=14.0 um^2 antenna_verdict=unchecked
+  Poly2: step=22.2868 um^2  cumulative=22.2868 um^2  antenna_ratio=1.591914 (max=None) verdict=unchecked
+  Metal1: step=7.055 um^2  cumulative=29.3418 um^2  antenna_ratio=2.095843 (max=None) verdict=unchecked
+  Metal2: step=0.0 um^2  cumulative=29.3418 um^2  antenna_ratio=2.095843 (max=None) verdict=unchecked
+  Metal3: step=0.0 um^2  cumulative=29.3418 um^2  antenna_ratio=2.095843 (max=None) verdict=unchecked
+  Metal4: step=0.0 um^2  cumulative=29.3418 um^2  antenna_ratio=2.095843 (max=None) verdict=unchecked
+  Metal5: step=0.0 um^2  cumulative=29.3418 um^2  antenna_ratio=2.095843 (max=None) verdict=unchecked
+
+erc_status: violations
+declared nets: 2
+  vdd_not_a_real_net: matched_islands=0 (expected 1, counted over islands carrying the label)
+  vss: matched_islands=1 (expected 1, counted over islands carrying the label)
+erc_findings: 1
+  [erc.unconnected_net] vdd_not_a_real_net: declared net 'vdd_not_a_real_net' matches no labelled geometry in this layout

@@ -99,8 +99,8 @@
         "parasitics": {
           "r_count": 3520,
           "c_count": 156,
-          "total_resistance_ohm": 135994.6762,
-          "total_capacitance_ff": 7059.8747
+          "total_resistance_ohm": 141279.0439,
+          "total_capacitance_ff": 7078.8998
         }
       }
     },
@@ -121,8 +121,8 @@
         "parasitics": {
           "r_count": 3634,
           "c_count": 172,
-          "total_resistance_ohm": 145530.2694,
-          "total_capacitance_ff": 7313.608961
+          "total_resistance_ohm": 151388.518,
+          "total_capacitance_ff": 7334.786399
         }
       }
     },
@@ -141,8 +141,8 @@
         "parasitics": {
           "r_count": 7,
           "c_count": 5,
-          "total_resistance_ohm": 722.3805,
-          "total_capacitance_ff": 13.607496
+          "total_resistance_ohm": 749.7133,
+          "total_capacitance_ff": 13.70383
         }
       }
     }
