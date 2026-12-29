@@ -85,7 +85,7 @@
   "blocks": {
     "adc_top": {
       "gds": "../adc_top.gds",
-      "gds_sha256": "03aef61fe761bff7c81c508f03da0e42b347229ae384a93812e5c5e2c1314729",
+      "gds_sha256": "03d8fcc8fe92a623e7976f35852412c6bee79f675493918e3f97bcb74e7bdf17",
       "top": "ADC_TOP",
       "expect": {
         "device_count": 1392,
@@ -106,7 +106,7 @@
     },
     "adc_block": {
       "gds": "../adc_block.gds",
-      "gds_sha256": "42ee7a736ae737ed0d8e9a9cc9a6913fab90341910d380b5ec427b67d1cb7c8f",
+      "gds_sha256": "159bbe37f20d4d331783a359dd8955a6f61f16144217d0d929099b736c5d7273",
       "top": "ADC_BLOCK",
       "expect": {
         "device_count": 1421,
@@ -128,7 +128,7 @@
     },
     "adc_tgate": {
       "gds": "../cells/adc_tgate.gds",
-      "gds_sha256": "36f7fdff96efe06aeaada795c1aefddb933a53397cf249479a43fec8955fc488",
+      "gds_sha256": "05c1b5553ea9258aa3046b4d2ae7f9af62eee68d8301fb659d22b21a6bbbf254",
       "top": "ADC_TGATE",
       "expect": {
         "device_count": 2,

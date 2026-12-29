@@ -281,7 +281,7 @@
     ],
     "layout": "layout/adc-top/adc_block.gds",
     "layout_top": "ADC_BLOCK",
-    "layout_sha256": "42ee7a736ae737ed0d8e9a9cc9a6913fab90341910d380b5ec427b67d1cb7c8f",
+    "layout_sha256": "159bbe37f20d4d331783a359dd8955a6f61f16144217d0d929099b736c5d7273",
     "base_spec": "adc_block.power-spec.json",
     "supply": {
         "pad_voltage_v": 3.3,
