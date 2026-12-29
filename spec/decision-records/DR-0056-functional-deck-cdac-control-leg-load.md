@@ -1,4 +1,4 @@
-# DR-0056: The gate-level functional deck loads every CDAC-array control leg with the extracted T-gate's gate — the four raw `nside_cells_df` overshoots were a zero-load witness amplifying a real driver coupling, and the raw 8.9–9.1 check is unchanged
+# DR-0056: The gate-level functional deck loads every CDAC-array `rel`/`hi`/`lo` control leg with the extracted T-gate's gate — the four raw `nside_cells_df` overshoots were a zero-load witness amplifying a real driver coupling, and the raw 8.9–9.1 check is unchanged
 
 - **Status**: proposed — approach selected by the design owner (operator
   ruling 2026-12-19 on #1319, `/fleet:decide` round `20261219-r44`, `r44-q01`);
@@ -60,8 +60,8 @@ that decision.
 **The deck's load model, and nothing else. No bound change, no controller
 change.**
 
-1. **The functional gate deck loads every CDAC-array control leg, on each
-   array side, as the bit cell does** (rel / hi / lo × 9 weights × p / n ×
+1. **The functional gate deck loads every CDAC-array `rel`/`hi`/`lo` control
+   leg, on each array side, as the bit cell does** (rel / hi / lo × 9 weights × p / n ×
    `se` / `df` = 108 legs): a local `adc_drv` inverter
    (`design/adc-top/adc_top.spice`, schematic level) and one extracted
    `ADC_TGATE`, `gn` on the leg's active-high select `<tag>_<leg>_<w><p|n>`
@@ -82,8 +82,11 @@ change.**
 2. **The leaf is pinned by content.** The inlined `.SUBCKT` block is that
    of `layout/adc-top/parasitics/reports/20261117-165510-3a3d361/adc_tgate.para.spice`
    (sha256 `44e9023872ae42b77b0139abdd4ce8fa46360015806a435fd56aa7fdeb6f9acf`),
-   byte-identical to the `20261121-133413-c352cac` leaf
-   `sim/device-switch-ron/testbench/tb_switch_ron_extracted.spice` inlines.
+   byte-identical to the leaf in
+   `layout/adc-top/parasitics/reports/20261121-133413-c352cac/adc_tgate.para.spice`.
+   (`sim/device-switch-ron/testbench/tb_switch_ron_extracted.spice` now
+   inlines a later, `20261228-055304-8695734b`, extraction and is not the
+   identity reference here.)
    It is inlined rather than included because the harness owns every
    `.include` of a committed fragment (`sim/harness/testbench.py`,
    `FORBIDDEN_DIRECTIVES`), and the generator refuses a leaf whose digest
@@ -120,9 +123,13 @@ change.**
    verdicts as written.
 6. **Stop condition (the owner's ruling):** the load is adopted to model
    what the select drivers see, not to hide an overshoot. If a raw
-   `nside_cells_df` excursion above 9.1 survives this load, the cause is in
-   the select driver; the work stops and returns to the design owner for a
-   driver-path decision rather than tuning the load model.
+   `nside_cells_df` excursion above 9.1 survives this load, the work stops
+   and returns to the design owner for a driver-path decision rather than
+   tuning the load model. Such an excursion would not by itself isolate the
+   cause in the select driver: the load parks both T-gate channels at
+   mid-rail, uses the unfolded leaf and omits select-routing RC, and each of
+   these can change the voltage step that coupled charge produces. The
+   physical cause stays open until it is discriminated.
 
 ## Alternatives considered
 
@@ -184,9 +191,14 @@ Decision 5). It does not yet describe the corrected deck.*
   parked rather than switched. This record is not evidence about silicon
   overshoot; that is the post-route record's claim.
 - **Cost.** The 45-point grid took 2649.78 s of harness wall against 1951.35 s; 401–652 s of ngspice per point, median 488 s (331–512 s, median 387 s unloaded), 22 871 s against 18 035 s summed — about a quarter more simulation time for 108 extra devices and their parasitics.
-- **`probe_code_readout.py --tgate-load`** keeps its E1 construction and
-  is now an A/B knob against an *unloaded* `--netlist` fragment: on the
-  committed deck it would add a second load. Its help text says so.
+- **`probe_code_readout.py --tgate-load` builds the corrected load, not
+  E1's.** E1 used 27 cross-wired T-gates and no inverters per selected loop;
+  the flag now emits 54 T-gates and 54 `adc_drv` inverters per selected loop,
+  as Decision 1. To reproduce E1, run the probe and deck as committed at
+  `09e0c207c2edf7f3695b0de78fe9c02b2cc54de0` (deck sha256 `f73d1220…`). On
+  the current tree the flag is an A/B knob against an *unloaded* `--netlist`
+  fragment; it refuses a deck that already carries the load's devices or
+  declares a subcircuit the load defines.
 - **#1320 is untouched.** The `ss_125c_2.97v` `err_se_min` / `err_df_min`
   failure is the expected-code reference's own instrument bias; whether it
   reads −1 or 0 here depends only on whether #1320's fix is in the tested
@@ -208,8 +220,9 @@ Decision 5). It does not yet describe the corrected deck.*
   `a9e8b4e7…` → `589add00…`).
 - `design/sar-logic/flow/gen_sar_ctrl_gates_tb.py` — emits the load
   (`functional_gates()`); every timing target byte-identical.
-- `design/sar-logic/flow/probe_code_readout.py` — `--tgate-load` help
-  **clarified (no construction change)**.
+- `design/sar-logic/flow/probe_code_readout.py` — `--tgate-load`
+  **construction changed** to the corrected load of Decision 1, with a
+  refusal for conflicting subcircuit definitions.
 - `sim/sar-logic-functional-gates/records/*` — `cc9f63b` and earlier
   **untouched**; `20261220-045145-1088783` is new and supersedes `cc9f63b`.
 - `spec/decision-records/DR-0048-nside-witness-above-rail-attribution.md`,

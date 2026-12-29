@@ -344,6 +344,28 @@ def _tgate_load_devices(tag: str) -> set[str]:
         for net in _tgate_nets(tag)}
 
 
+#: The probe's own name for its `adc_drv` copy. A deck may already declare
+#: an `adc_drv` (with any pin order), and ngspice keeps the first definition.
+TGATE_DRIVER = "tgload_adc_drv"
+
+
+def _tgate_driver_text() -> str:
+    """The design's `adc_drv` block, renamed to `TGATE_DRIVER`."""
+    head, *body = _driver_subckt_text().splitlines()
+    words = head.split()
+    words[1] = TGATE_DRIVER
+    tail = [f".ends {TGATE_DRIVER}" if l.lower().startswith(".ends") else l
+            for l in body]
+    return "\n".join([" ".join(words), *tail])
+
+
+def _subckt_names(text: str) -> set[str]:
+    """Every `.subckt` name `text` declares, lower-cased (ngspice folds
+    case)."""
+    return {m.lower() for m in
+            re.findall(r"(?im)^[ \t]*\.subckt[ \t]+(\S+)", text)}
+
+
 def _tgate_load(tag: str, para: Path) -> str:
     """The probe-only CDAC control-leg load for one loop's legs.
 
@@ -362,12 +384,13 @@ def _tgate_load(tag: str, para: Path) -> str:
         f"* one extracted ADC_TGATE per CDAC control leg ({tag} loop, 54 legs),",
         "* channels parked on a mid-rail vcm_tg the probe never switches.",
         f'.include "{para.resolve()}"',
-        *_driver_subckt_text().splitlines(),
+        *_tgate_driver_text().splitlines(),
         "vgcm vcm_tg 0 dc {vdd_val/2}",
         "vsubsrc vsubs 0 dc 0",
     ]
     for net in _tgate_nets(tag):
-        lines.append(f"Xdrv_{net} {net} {net}_gp vdd_gate 0 adc_drv")
+        lines.append(f"Xdrv_{net} {net} {net}_gp vdd_gate 0 "
+                     f"{TGATE_DRIVER}")
         lines.append(f"Xtg_{net} {net} {net}_gp vdd_gate vcm_tg vcm_tg vsubs "
                      f"ADC_TGATE")
     return "\n".join(lines) + "\n"
@@ -678,6 +701,18 @@ def main(argv: list[str] | None = None) -> int:
                 f"DR-0056) -- ngspice bails out on a duplicate device. "
                 f"Pass --netlist an UNLOADED deck (e.g. the one at "
                 f"c2fe001e)")
+        # ngspice keeps the FIRST definition of a redeclared subckt and
+        # only warns, so the load would run on the deck's model instead.
+        redefined = sorted(
+            _subckt_names(netlist_text)
+            & (_subckt_names(_tgate_driver_text())
+               | _subckt_names(tgate_para.read_text())))
+        if redefined:
+            raise SystemExit(
+                f"--tgate-load: {tb.netlist} already declares .subckt "
+                f"{', '.join(redefined)}, which the CDAC control-leg load "
+                f"defines itself -- ngspice would ignore the load's "
+                f"definition and report on the deck's")
         if not re.search(r"(?m)^\.global vdd_gate$", netlist_text):
             raise SystemExit(
                 "--tgate-load: this deck has no .global vdd_gate supply "

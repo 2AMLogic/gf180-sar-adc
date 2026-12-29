@@ -307,7 +307,7 @@ class TgateLoadTests(unittest.TestCase):
             self.assertEqual(
                 f[1:], [net, f"{net}_gp", "vdd_gate", "vcm_tg", "vcm_tg",
                         "vsubs", "ADC_TGATE"])
-            self.assertIn(f"Xdrv_{net} {net} {net}_gp vdd_gate 0 adc_drv", lines)
+            self.assertIn(f"Xdrv_{net} {net} {net}_gp vdd_gate 0 tgload_adc_drv", lines)
 
     def test_the_wiring_matches_the_integrated_design(self):
         design = (REPO / "design" / "adc-top" / "adc_top.spice").read_text()
@@ -426,6 +426,36 @@ class TgateLoadTests(unittest.TestCase):
             deck = _unloaded_functional_deck(Path(tmp) / "u.spice")
             deck.write_text(deck.read_text() + "vsubsrc vsubs 0 dc 0\n")
             self._assert_refused(deck)
+
+    def test_unloaded_deck_with_a_load_subckt_already_declared_is_refused(
+            self):
+        """ngspice ignores a redefinition with only a warning, so an earlier
+        declaration would silently stand in for the load's own model."""
+        for decl in (".subckt TGLOAD_adc_drv a y vdd vss",
+                     "  .SUBCKT Adc_Tgate gn gp vdd vin vout vsubs"):
+            with self.subTest(decl=decl), \
+                    tempfile.TemporaryDirectory() as tmp:
+                deck = _unloaded_functional_deck(Path(tmp) / "u.spice")
+                deck.write_text(f"{deck.read_text()}{decl}\n.ends\n")
+                with mock.patch("probe_common.subprocess.run") as run:
+                    with self.assertRaises(SystemExit) as ctx:
+                        self._run_with_tgate_load(deck)
+                self.assertIn("already declares .subckt",
+                              str(ctx.exception))
+                run.assert_not_called()
+
+    def test_deck_with_its_own_adc_drv_does_not_capture_the_load(self):
+        """A deck's `adc_drv` (here with another pin order) is accepted and
+        left alone: the load instantiates its privately named copy."""
+        with tempfile.TemporaryDirectory() as tmp:
+            deck = _unloaded_functional_deck(Path(tmp) / "u.spice")
+            deck.write_text(deck.read_text()
+                            + ".subckt adc_drv vdd vss a y\n.ends\n")
+            written = self._run_with_tgate_load(deck)["deck"]
+        self.assertIn("\n.subckt tgload_adc_drv a y vdd vss", written)
+        drivers = [l for l in written.splitlines() if l.startswith("Xdrv_")]
+        self.assertEqual({l.split()[-1] for l in drivers},
+                         {"tgload_adc_drv"})
 
     def test_xtg_named_cell_internal_is_not_a_load(self):
         """Device names inside a `.subckt` are scoped to it. An internal

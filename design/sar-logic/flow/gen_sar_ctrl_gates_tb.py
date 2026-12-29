@@ -266,6 +266,7 @@ already committed (`../flow/sar_ctrl/netlist/sar_ctrl.mcu7t5v0.synth.v`).
 from __future__ import annotations
 
 import argparse
+import hashlib
 import sys
 from pathlib import Path
 
@@ -278,7 +279,7 @@ from sim.harness.pdk import Pdk, PdkNotFound, find_pdk  # noqa: E402
 
 import gate_netlist_to_spice as g2s  # noqa: E402
 import gen_sar_logic as gen  # noqa: E402
-from flow_env import LIB_TAG, TOP, sha256  # noqa: E402
+from flow_env import LIB_TAG, TOP  # noqa: E402
 
 #: The chosen library, per ../rtl/README.md -- see module docstring.
 LIBRARY = "gf180mcu_fd_sc_mcu7t5v0"
@@ -440,7 +441,7 @@ def _tgate_subckt_text() -> str:
     up by the next regeneration (issue #1319).
     """
     raw = TGATE_LEAF.read_bytes()
-    digest = sha256(TGATE_LEAF)
+    digest = hashlib.sha256(raw).hexdigest()
     if digest != TGATE_LEAF_SHA256:
         raise GateTbError(
             f"{TGATE_LEAF} sha256 {digest} is not the pinned leaf "
