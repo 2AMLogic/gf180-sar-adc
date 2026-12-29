@@ -112,14 +112,15 @@ change.**
    `20261220-045145-1088783` ran an earlier load that wired one T-gate
    between the p-side and n-side selects (54 instances, no inverters), found
    by the EE-key review of PR #1337. It is not evidence for the load in
-   item 1. Three of the four corners have been replayed on
-   the corrected deck, and all three are inside the bound
+   item 1. All four corners have been replayed on the corrected deck, and
+   each replay window's raw maximum is inside the bound
    (`ss_-40c_2.97v` 9.02849, `ss_-40c_3.30v` 9.02751, `sf_125c_2.97v`
-   9.02426; see the replay investigation's correction section).
-   `ss_27c_3.63v`, the only one of the four at the 3.63 V rail and peaking
-   near 33 µs, has not been replayed. **The 45-point grid on the corrected
-   deck has not been run**: a batch submission on 2026-12-29 launched no job
-   before the step's time limit. `cc9f63b` keeps its text and
+   9.02426, each to 2.6 µs; `ss_27c_3.63v` 9.02303, to 33.5 µs; see the
+   replay investigation's correction section). The check scores 1.5–64.5 µs,
+   so these are not corner passes.
+   **The 45-point grid on the corrected
+   deck has not been run**: two batch submissions on 2026-12-29 did not get
+   the grid launched within the step's time limit. `cc9f63b` keeps its text and
    verdicts as written.
 6. **Stop condition (the owner's ruling):** the load is adopted to model
    what the select drivers see, not to hide an overshoot. If a raw
@@ -135,8 +136,8 @@ change.**
 
 - **Change the select drivers (`driver-change`).** Not chosen by the design
   owner: it changes the circuit and re-opens timing, function and one-hot
-  behaviour, to answer an excursion that the extracted load already brings
-  inside the bound without touching silicon. It stays the option the stop
+  behaviour, to answer an excursion that the extracted load brings inside the
+  bound in the four replay windows, without touching silicon. It stays the option the stop
   condition in Decision 6 routes to.
 - **A thresholded boolean one-hot witness alone.** Rejected: it diagnoses
   the hazard family the check was derived for, but under the ratified

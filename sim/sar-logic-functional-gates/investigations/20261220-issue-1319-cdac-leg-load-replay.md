@@ -375,5 +375,42 @@ Same replay script, one point per invocation, corrected deck:
 
 All three are inside 8.9–9.1, with nine n-side legs asserted and no weight
 with both legs above VDD/2 on any printed row; `df_err` and `se_err` read 0.
-`ss_27c_3.63v` had not finished when this was written. The 45-point grid on
-the corrected deck has not been run.
+`ss_27c_3.63v` had not finished when those three rows were written. It is
+reported below. The 45-point grid on the corrected deck has not been run.
+
+### `ss_27c_3.63v`, corrected deck (2026-12-29)
+
+Local single-corner run of the same script (ngspice-47p1), head `069ed08d`,
+deck sha256 `f8cff014…`, `--until 33.5u`. Raw maximum **9.02303** at
+33.0007809710 µs (unloaded 9.14065, cross-wired load 9.03905). On every
+printed row within ±0.4 ns, nine legs are asserted and no weight has both
+above VDD/2; at the peak they are `hi` for weights 128, 64, 32, 16, 8, 4, 1
+and `lo` for 256 and 2.
+
+```
+peak 9.02303274 at 33.0007809710 us
+sum with each leg capped at VDD on the peak sample: 9.00233407
+rounded 33.0008 us, interpolated raw sum 8.99860
+weight   hi@peak(V)   lo@peak(V)   hi_max(V)   lo_max(V)   hi@rounded(V)   lo@rounded(V)
+   256    0.0032110    3.6300094   0.0134608   3.6300094       0.0042935       3.6299984
+   128    3.6362110   -0.0000004   3.6362110   0.0000021       3.6229434      -0.0000001
+    64    3.6362109   -0.0000004   3.6362109   0.0000021       3.6229432      -0.0000001
+    32    3.6362109   -0.0000004   3.6362109   0.0000021       3.6229430      -0.0000001
+    16    3.6362108   -0.0000004   3.6362108   0.0000021       3.6229427      -0.0000001
+     8    3.6362108   -0.0000004   3.6362108   0.0000021       3.6229424      -0.0000001
+     4    3.6587131   -0.0000000   3.6587131   0.0000021       3.6467158       0.0000002
+     2    0.0052637    3.6300115   0.0139642   3.6300115       0.0061825       3.6299965
+     1    3.6453478   -0.0000000   3.6453478   0.0000021       3.6330202       0.0000002
+time(us)       raw sum      asserted legs   weights with both above VDD/2
+33.0004564380   8.99998415            9   none
+33.0006114300   8.99904109            9   none
+33.0007809710   9.02303274            9   none
+33.0009611540   8.79169151            9   none
+33.0011307220   8.02216716            9   none
+df_err over the scored portion: 0 to 0
+se_err over the scored portion: 0 to 0
+```
+
+These four maxima cover the replay windows only (up to 2.6 µs, or 33.5 µs for
+`ss_27c_3.63v`). The check scores 1.5–64.5 µs, so none of them is a corner
+pass.
