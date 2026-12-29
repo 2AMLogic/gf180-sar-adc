@@ -413,10 +413,16 @@ if [ "$rc" -ne 0 ]; then
   echo "KEEP <path>: unverifiable: git status failed ($wt_status)"   # UNKNOWN
 elif [ -n "$wt_status" ]; then
   echo "SKIP <path>: uncommitted changes — resolve before removing"
+elif [ -e "<path>/.claude/handoff.md" ] || [ -L "<path>/.claude/handoff.md" ]; then
+  echo "KEEP <path>: pending handoff note (.claude/handoff.md)"
 else
   git worktree remove <path>          # no --force; only remove clean worktrees
 fi
 ```
+
+A pending handoff note is checked separately because it is gitignored, so
+`git status` does not list it and `git worktree remove` would delete the only
+copy. Keep that worktree until a new session has consumed the note.
 
 If the operator wants to retry past a submodule problem, `git status
 --porcelain --ignore-submodules=all` may be offered in the report as an

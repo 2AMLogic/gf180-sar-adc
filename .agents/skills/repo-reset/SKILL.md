@@ -19,15 +19,16 @@ metadata:
 The end-of-task ritual: review and prune stale git state, sync with the
 remote, and land back on the default branch with a clean working tree. The
 reversible steps (fetch, land on the default branch) run by default; nothing
-irreversible — dropping a stash, deleting a branch or worktree — ever happens
-without an explicit opt-in and the permanent-loss check.
+irreversible — dropping a stash or removing a worktree — ever happens
+without an explicit opt-in and the permanent-loss check. No local branch is
+deleted.
 
 ## Usage
 
 ```
 /repo-reset                    # Run the reversible baseline steps; keep all stashes, land on default
 /repo-reset --ask              # Confirm each step before acting
-/repo-reset --prune            # Also delete confirmed-safe branches/worktrees (after the loss check)
+/repo-reset --prune            # Also remove confirmed-safe worktrees (after the loss check); safe branches are deferred, not deleted
 ```
 
 ## Two halves
@@ -270,22 +271,21 @@ or **keep**. Never auto-drop, regardless of flags.
 ### 3. Branch & worktree review
 
 Run the full [[branches]] classification (PROTECTED / merged-PR / closed-issue
-/ orphaned-automation / UNKNOWN, plus stale worktrees). With `--prune`, delete
-the SAFE TO DELETE category after presenting it; otherwise ask. Either way,
-[[branches]]' **permanent-loss check** applies — a branch whose *content* is
-found nowhere else, or a worktree with uncommitted changes, is never removed
-automatically, so nothing here can permanently destroy work.
+/ orphaned-automation / UNKNOWN, plus stale worktrees), then take its final
+result. **Delete no local branch**, with or without `--prune`, and not after a
+confirmation either: [[branches]] reports every branch that passed the loss
+check as KEEP, deferred to an exclusive maintenance window, because a
+concurrent checkout cannot be locked out. Deletion is left to the operator in
+that window. With `--prune`, remove the stale worktrees [[branches]] step 5
+clears; otherwise ask. Either way, [[branches]]' **permanent-loss check**
+applies — a worktree with uncommitted changes or a pending handoff note
+(`.claude/handoff.md`) is never removed automatically.
 
 Carry [[branches]]' per-branch **tag** through into the report below: it names
 which check cleared each branch, so "landed (squash)" stays visibly distinct
-from "no unique commits" and from work kept because it exists nowhere else. Two
-consequences worth stating plainly, both from [[branches]] step 5:
-
-- On a squash-merging repo `git branch -d` refuses every landed branch, so the
-  deletion of a `landed (...)` branch legitimately uses `-D`.
-- Never reach for `-D` to work around a refusal that step 5 did **not** already
-  clear — `-D` deletes unmerged work just as readily, and a `unique work` or
-  `unverifiable` tag means the refusal was right.
+from "no unique commits" and from work kept because it exists nowhere else. For
+each deferred branch also carry its reviewed commit and delete flag (`-d` or
+`-D`), which the operator needs in the maintenance window.
 
 ### 4. Sync with remote
 
@@ -319,20 +319,20 @@ RESET COMPLETE
 Branch:    main (up to date with origin/main)
 Tree:      clean
 Stashes:   1 kept (stash@{0}: "wip: quantizer experiment", 3 days old)
-Branches:  4 deleted, 2 UNKNOWN kept
-             fix/123-parser-crash — landed (squash), merged PR #150 (2026-06-28)
-             fix/88-null-deref — landed (squash), content-verified (merge-tree)
-             feature/issue-77 — landed (squash), patch-id equivalent (git cherry)
-             wt/agent-3 — no unique commits
+Branches:  0 deleted, 4 deferred to an exclusive maintenance window, 2 UNKNOWN kept
+             fix/123-parser-crash — KEEP (deferred): landed (squash), merged PR #150 (2026-06-28); 1a2b3c4, -D
+             fix/88-null-deref — KEEP (deferred): landed (squash), content-verified (merge-tree); 5d6e7f8, -D
+             feature/issue-77 — KEEP (deferred): landed (squash), patch-id equivalent (git cherry); 9a0b1c2, -D
+             wt/agent-3 — KEEP (deferred): no unique commits; 3d4e5f6, -d
              experiment-a — KEPT: unique work: 3 commits found nowhere else
              spike/cache — KEPT: unverifiable: forge lookup failed (rate limited)
 Worktrees: 1 removed (../repo-wt-fix123)
 ```
 
 List anything intentionally left behind so nothing is silently forgotten. A
-deleted branch with no tag, or a bare `N deleted` count, is a reporting bug: the
-tag is how an operator confirms after the fact that squash-landed work — not
-unique work — is what went away.
+deferred branch with no tag, or a bare count, is a reporting bug: the tag is how
+an operator confirms that squash-landed work — not unique work — is what they
+are about to delete.
 
 ## Related
 

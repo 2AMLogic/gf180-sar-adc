@@ -77,8 +77,9 @@ Structure it like this:
 
 General repository hygiene and environment tools. Commands **apply their
 safe, reversible fixes by default** and report each change; add `--ask`
-to review and confirm first. Irreversible removals (branches, worktrees,
-stashes, untracked files) always need an explicit opt-in.
+to review and confirm first. Irreversible removals (worktrees,
+stashes, untracked files) always need an explicit opt-in. Local branches are
+not deleted: safe ones are reported for an exclusive maintenance window.
 
 ### Everyday
 | Command | When to reach for it |
@@ -124,7 +125,8 @@ their frontmatter descriptions.
   at the end of a work session
 - Most commands take an optional path to limit scope. Safe fixes apply by
   default; add `--ask` to review first, or `--prune` to also remove
-  confirmed-safe branches/worktrees (after a permanent-loss check)
+  confirmed-safe worktrees (after a permanent-loss check); safe local branches
+  are reported as deferred, not deleted
 - Full details per command: `/repo:help <command>` (`/repo-help <command>` in
   Antigravity CLI), or open the file listed for that verb in step 1
 - Updating: `/repo:update-tools` for installed tool packages (source:
