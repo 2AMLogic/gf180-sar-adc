@@ -79,9 +79,12 @@ B's mid-node parasitic having no model. The area ranking does not depend on
 the open routing: B's two arrays before any Via4 allowance (≈ 125,400 µm²)
 already exceed A's with it (≈ 69,800 µm²), so A's routing would have to add
 ≈ 55,600 µm² more than B's to reverse it. Neither design meets the area row.
-A bridge array is **not excluded** by a first-order matching screen
-(Alternatives considered), so this record does not show that the growth in
-area, ENOB and SFDR misses under A is unavoidable. For V_CM (published: `≥ 40 nF`, `≤ 220 Ω`), DR-0026's
+A 6 + 3 bridge array at the 5 µm plate **fails** the gain-mismatch screen
+(≈ 1.08 LSB against `≤ 0.5 LSB`). Resized to pass it, the coarse plates are
+at least 10.78 µm on a side and the coarse bank alone is ≈ 15.2 pF per side,
+about half of A, not an eighth. A bridge at that size is **not excluded** and
+not designed (Alternatives considered), so this record does not show that the
+growth in area, ENOB and SFDR misses under A is unavoidable. For V_CM (published: `≥ 40 nF`, `≤ 220 Ω`), DR-0026's
 sizing assumption, that both whole arrays release in one clock and load
 `V_cm` with their full capacitance, calculates ≈ 67 nF and ≈ 125 Ω with the
 extracted bottom-plate capacitance. **That is arithmetic on an assumption, not
@@ -125,9 +128,12 @@ documented fallback on the condition stated under Alternatives considered.
 
 This is a proposed spec change, flagged for **EE review** (the Input and V_CM
 drive figures and the dynamic-row consequence under Consequences) and **market
-review** (on the estimates above, the input source-impedance ceiling at 100 pF
-drops by more than 10 %, and the `V_cm` network a user must supply is not yet
-known). The drive figures concerned are published ones (DR-0013 and DR-0026
+review**. The supported reduction in the input source-impedance ceiling at
+100 pF is **at least 8.2 %** (`250 Ω` → at most 229.6 Ω, intrinsic corner
+capacitance). A reduction above 10 % (≈ 11 %, cap near 222 Ω) is
+**exploratory**: one corner, bench not committed, and no drive requirement
+follows from it without committed full-block PVT evidence. The `V_cm` network
+a user must supply is also not yet known. The drive figures concerned are published ones (DR-0013 and DR-0026
 are themselves `proposed`); they are requirements on the user, not the block's
 own target. The block's measured FAILs on area, ENOB and SFDR would be
 carried and widened.
@@ -354,7 +360,7 @@ contacts, and 32 for B (16 for switched and termination contacts, 16 for the
 midpoints). It covers the first landing only. The Metal5 jumper out of the
 plate has to share that layer with the top-plate mesh and come back down
 clear of every virtual plate. None of that is drawn or routed, so **both
-footprints are open and the allowance is a lower estimate.**
+footprints are open and the allowance is a candidate estimate.**
 
 | | as built (`area.json`) | A | B |
 |---|---|---|---|
@@ -363,7 +369,7 @@ footprints are open and the allowance is a lower estimate.**
 | `ADC_TOP` with allowance | 114,196.8 µm² (no allowance) | ≈ 144,900 µm² (rebuild 139,501.9 without) | ≈ 236,300 µm² |
 | `ADC_BLOCK` with allowance | 117,414.034 µm² = 0.117 mm² (no allowance) | ≈ 152,100 µm² = **0.152 mm²** (+30 %; rebuild 0.146 without) | ≈ 248,100 µm² = **0.248 mm²** (+111 %) |
 | vs ratified `< 0.1 mm²` (DR-0006) | 117 %, FAIL | ≥ 152 %, FAIL | ≥ 248 %, FAIL |
-| vs proposed `< 0.16 mm²` (DR-0024) | 73 %, on non-compliant routing | ≈ 95 % on the lower estimate; **open** | **≈ 155 %, outside** |
+| vs proposed `< 0.16 mm²` (DR-0024) | 73 %, on non-compliant routing | ≈ 95 % on the candidate estimate; **open** | **≈ 155 %, outside** |
 
 A's rebuild (snippet 3) is built in memory with three geometry overrides for
 the plate and `SOUTH_CMPCLK_PITCHES = -7`. The committed value (3) is tuned to
@@ -821,7 +827,7 @@ print(f"SFDR A {56.41-19.00*d:.2f} dB ENOB {8.507-2.421*d:.3f}; B {59.75+f*(59.1
 
 - **B — a series pair of 5 × 5 µm plates per unit (the fallback).** Not
   adopted, on three grounds. (1) *Area*: twice the as-built block at
-  ≈ 0.248 mm² with the Via4-landing allowance (a lower estimate), outside DR-0024's proposed `< 0.16 mm²` and 2.4× the
+  ≈ 0.248 mm² with the Via4-landing allowance (a candidate estimate), outside DR-0024's proposed `< 0.16 mm²` and 2.4× the
   ratified row; a new area record would have to precede any layout work.
   (2) *Its matching claim rests on a quantity with no model*: the mid
   node's parasitic `C_m`. The sensitivity table above shows the gain-error
@@ -845,34 +851,59 @@ print(f"SFDR A {56.41-19.00*d:.2f} dB ENOB {8.507-2.421*d:.3f}; B {59.75+f*(59.1
   stated rather than left implicit: if the EE and market review judges the
   drive figures in Decision, the settling and acquisition shortfalls
   of A (with B's own acquisition shown to meet ½ LSB), or the dynamic-row loss under Consequences, to be worth
-  ≈ +0.096 mm² of block area (both on the lower estimate), B replaces A — and only after `C_m` is
+  ≈ +0.096 mm² of block area (both candidate estimates), B replaces A — and only after `C_m` is
   characterized from an extracted test structure.
 - **A bridge / coupling-capacitor array** (two sub-DACs joined by a
   `2^k/(2^k − 1)·C` coupling capacitor, `k` the LSB sub-DAC bits). **Screened
-  to first order only; not excluded, and not designed.** With the nine
+  to first order only: fails at the 5 µm plate; a larger-plate version is not
+  excluded, and neither is designed.** With the nine
   switched bits split `m + k`, the MSB sub-DAC has `2^m − 1` switched units of
   `2^k` LSB each, so the major-carry DNL from unit mismatch alone is
   `σ = 2^k·√(2^m − 1)·σ_u` (the memo's `22.61·σ_u` at `k = 0`). At the 5 µm
   plate (`σ_u = 0.400 %`, same assumed `A_C`):
 
-  | split `m + k` | switched units per side, MSB / LSB | MSB sub-DAC, nominal | DNL 3σ (row `< 1 LSB`) |
-  |---|---|---|---|
-  | 5 + 4 | 31 / 15 | ≈ 1.7 pF | 1.07 LSB, **misses** |
-  | 6 + 3 | 63 / 7 | ≈ 3.4 pF | 0.76 LSB, inside |
+  | split `m + k` | switched units per side, MSB / LSB | MSB sub-DAC, nominal | DNL 3σ (row `< 1 LSB`) | gain 3σ, coarse units only (row `≤ 0.5 LSB`) |
+  |---|---|---|---|---|
+  | 5 + 4 | 31 / 15 | ≈ 1.7 pF | 1.07 LSB, **misses** | 1.51 LSB, **misses** |
+  | 6 + 3 | 63 / 7 | ≈ 3.4 pF | 0.76 LSB, inside | 1.08 LSB, **misses** |
+
+  The gain column is the total-capacitance metric A and B are scored on
+  (sizing memo §3.6): each coarse unit carries `2^k` LSB and both sides add
+  independently, `3σ = 3·2^k·√(2·(2^m − 1))·σ_u`. It takes the fine bank and
+  coupling capacitor as perfect and leaves out the terminators, so it is a
+  floor. No other gain observable has been derived for a split topology.
 
   ```python
-  for m, k in ((9, 0), (5, 4), (6, 3)): print(m, k, 3 * 2**k * (2**m - 1)**0.5 * 0.004)
+  for m, k in ((9, 0), (5, 4), (6, 3)):  # DNL 3σ, then gain 3σ
+      print(m, k, 3 * 2**k * (2**m - 1)**0.5 * 0.004, 3 * 2**k * (2 * (2**m - 1))**0.5 * 0.004)
+  s = 2.0 / (100 * 0.5 / (3 * 8 * 126**0.5))       # µm, 6 + 3 gain floor
+  C = 1.99 * s * s + 0.9532 * s                    # fF per coarse unit
+  print(s, C, 63 * C / 1000, 63 * C * 60.0219 / 54.516 / 1000)
   ```
 
-  5 + 4 would need `σ_u ≤ 0.374 %` (a plate of about 5.35 µm). The screen
-  omits the coupling capacitor's mismatch, the parasitic on the internal LSB
-  node (a systematic error at each sub-array carry), INL, gain error,
-  switching sequence, layout and area, so it is not a pass. It does show that
-  a capacitance roughly an eighth of A's is not ruled out by unit matching,
-  which could relieve the area, drive, settling and dynamic rows together.
-  Adopting it re-opens DR-0011 and DR-0014. **That study is owed before A is
-  ratified**, or ratification has to accept that A's wider misses may be
-  avoidable.
+  **6 + 3 at a gain-qualified size.** The same Pelgrom law needs
+  `σ_u ≤ 0.186 %`, a coarse plate of side **at least 10.78 µm**
+  (≈ 241.5 fF). The fine bank and coupling capacitor can only raise that.
+
+  - *Input load*: the 63 coarse units are ≈ 15.2 pF per side nominal, 16.8 pF
+    at the corner; an ideal bridge and equal-size fine bank add about one
+    coarse unit. Intrinsic arithmetic at 100 pF then allows roughly 256 Ω,
+    little above the published 250 Ω and with no parasitics: near B
+    (15.366 pF), and not shown to pass.
+  - *Area*: 64 coarse tiles per side (63 + terminator) at a 13.18 µm pitch
+    are ≈ 22,200 µm² for both sides, against ≈ 56,100 µm² for A's two array
+    cores; with a one-tile ring, ≈ 34,700 against ≈ 67,000 µm². This is tile
+    arithmetic on the coarse bank only: no fine bank, coupling capacitor,
+    routing or `MIMTM.10` landing, and no block figure.
+
+  The omissions that remain are the coupling capacitor's mismatch, the
+  parasitic on the internal LSB node (a systematic error at each sub-array
+  carry), INL, the switching sequence and layout, so this is not a pass. A
+  bridge at about half of A's capacitance is not ruled out by this screen and
+  could relieve the area, drive, settling and dynamic rows, by less than the
+  eighth-size array would have. Adopting it re-opens DR-0011 and DR-0014.
+  **That study is owed before A is ratified**, or ratification has to accept
+  that A's wider misses may be avoidable.
 - **A shared Metal4 bottom plate under two FuseTops** (`MIMTM.11` permits
   it for common nodes). If the shared plate is the switched node, the two
   capacitors are in parallel and `C_u` doubles. If it floats and the two
@@ -963,7 +994,7 @@ print(f"SFDR A {56.41-19.00*d:.2f} dB ENOB {8.507-2.421*d:.3f}; B {59.75+f*(59.1
    (carry-over transition, corner, 100 pF) and 0.741 LSB (1 nF) at the
    sampling edge. The 1 MS/s rate is the target, not a demonstrated
    property of the resized array; 2 MS/s is unresolved.
-4. **Area grows to at least ≈ 0.152 mm²** (+30 %, candidate rebuild plus
+4. **Area grows to ≈ 0.152 mm²** (+30 %, a candidate estimate: rebuild plus
    the Via4-landing allowance). Further outside the ratified `< 0.1 mm²`;
    whether it stays inside DR-0024's proposed `< 0.16 mm²` is open until the
    compliant contact is routed, and if it does not, a new area record is
@@ -1073,7 +1104,7 @@ Numbering differs from the table above.
 
 | finding | state after this revision |
 |---|---|
-| F1, bridge array or loss bound | **open**: unit-matching screen added; no design, extraction or loss bound |
+| F1, bridge array or loss bound | **open**: 6 + 3 at 5 µm fails the gain screen; a gain-sized bridge (≥ 10.78 µm) is not designed or extracted; no loss bound |
 | F2, A over B | basis stated (area ranking and B's unmodeled node, not performance); no routed footprints |
 | F3, drive figures from an uncommitted probe | **open**: probe labelled exploratory, the row movement rests on intrinsic arithmetic; no `sim/` record or full-block PVT |
 | F4, figures taken from review comments | removed from the argument and marked unevaluated; the transients are still owed |
@@ -1109,7 +1140,7 @@ Numbering differs from the table above.
   model A is at 4.16 MHz (1 nF) and 3.72 MHz (221.9 Ω, 100 pF). Which of the
   two the row guarantees must be stated at ratification.
 - `README.md#target-specification` — Area row — no target change proposed.
-  A's figure would be at least ≈ 0.152 mm² on implementation; the ratified
+  A's candidate estimate is ≈ 0.152 mm²; the ratified
   `< 0.1 mm²` stays FAIL, and whether DR-0024's proposed `< 0.16 mm²` holds is
   open until the `MIMTM.10` contact is routed.
 - `README.md#target-specification` — ENOB, SFDR, INL/DNL, Power,
@@ -1222,3 +1253,10 @@ Numbering differs from the table above.
 - 2026-12-29 — revised in PR #1416: bridge array screened for unit matching,
   basis for A over B stated, uncommitted and review-comment figures no longer
   relied on. No new extraction or simulation.
+- 2026-12-29 — at `73245a46`, EE key: request changes; market key: escalate;
+  Judge: changes requested (bridge fails the gain-mismatch screen; drive
+  reduction above 10 % stated as if supported).
+- 2026-12-29 — revised in PR #1416: bridge gain screen and gain-qualified
+  size added, supported drive reduction stated as at least 8.2 %, resized area
+  labelled a candidate estimate throughout. No new extraction or simulation;
+  the resized-evidence items and the market escalation stay open.
