@@ -376,6 +376,13 @@ job, returned five `timeout` units that are not counted as valid draws. It is ne
 will not run them (klayout-tools#11689): after its gate, the next session reruns that one slice explicitly with the identical
 seeds listed in the note. The corner cannot be complete, and no 1 % comparison is made for it, until those reruns are in.
 
+*(2026-12-28, pass 13: [`campaigns/20261228-183000-resume13-655.md`](campaigns/20261228-183000-resume13-655.md).)* The owed
+§6.6 rerun of `ss_v2.97_tm40` mc140–mc144 has run: all five pass under their original ngspice seeds (a control draw
+reproduced exactly). The recoveries are **provisional**: the archives do not verify every executed model file, so the failure
+is expected but not shown to be transient, and that corner gets no spread or yield verdict until it is. With 110 further draws
+on ranks 13–24 the population stands at **6,360 of 22,050** raw measurements (6,355 other draws plus the five provisional
+replacements), 0 of 45 corners complete, no grade, no verdict. The next resume input is the 12 `reports/` maps of that note.
+
 Two shards lost all five units to the 600 s kill on single instances (`ss_v3.63_tm40` shard 0 on
 `i-0f59de265f06c8378`, `sf_v3.63_tp27` shard 5 on `i-0e0e6199139d7608f`, 613 s each). A two-draw probe of
 the first corner at a 1,700 s budget ran in 313 s and 297 s, so the corner is not slow; both members were
@@ -714,6 +721,7 @@ needed N. Fix the stopping rule in advance.
 | `testbench/record_writer.py`, `testbench/fixtures/` | append-only record writer and its dry-run fixture (qualification, not a claim) |
 | `testbench/sample_size.py` | the section 6 sample-size tables and the Claim B yield plan `claim_b_plan(N)` |
 | `testbench/analyze_campaign.py` | #655 campaign grader: `screen` (ranking, `r_max`, decision N, run order), `decide` (6.6 checks, both normality gates, DR-0038 grading, block verdict), `record` (append-only screening-stage record) |
+| `testbench/merge_rerun.py` | 6.6: ties single-unit identical-seed reruns to their original draws (deck and audited-closure comparison, all `--expect` draws required; recoveries are provisional and give their corner no verdict) and writes the `decide --rerun-dir` input |
 | `testbench/request_decision_<point>.json` (45) | decision-stage requests at the 6.3 reference with the screening-fixed N and fresh seeds (not run by the generator) |
 | `yield-evidence/` | Claim B (raw absolute-offset yield) sample set, spec limits and `klt yield` report, separate from the option 1 verdict |
 | `corners/20261009-042900-2a4b3fac/` | klt reports (`*-report.json`), per-draw decks (`*/*/corner.cir`), refusal evidence, `pilot-summary.json`, `submit-attempts.log` |

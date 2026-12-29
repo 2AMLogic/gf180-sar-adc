@@ -7,7 +7,7 @@ signoff --manifest`, with the grader's own output committed under
 [`reports/`](reports/) and re-derived by CI on every pull request.
 
 Current verdict — record <!-- signoff:current-record -->
-[`20261228-185755-d15e38a2`](records/20261228-185755-d15e38a2.md):
+[`20261229-051933-1435c1a0`](records/20261229-051933-1435c1a0.md):
 
 ```
 block: gf180-sar-adc  kind: mixed-signal
@@ -350,7 +350,7 @@ footnotes above). Each row's
 reasoning — and every coverage disclosure the checklist requires the
 *claimant* to make, which a `met` verdict does not discharge — is not
 in <!-- signoff:current-record -->
-[`records/20261228-185755-d15e38a2.md`](records/20261228-185755-d15e38a2.md)
+[`records/20261229-051933-1435c1a0.md`](records/20261229-051933-1435c1a0.md)
 alone. Each record's own title says what it re-pinned or re-pointed and
 whether it moved a row, and its `**Supersedes:**` line links its predecessor,
 so the chain behind the citation above is read by walking it backwards from
@@ -514,6 +514,14 @@ stays true whichever record the citation above names:
   the #1363 branch (PR #1428); verdict unchanged at 20/22, no row moved.
 - [`20261228-185755-d15e38a2`](records/20261228-185755-d15e38a2.md) — item 10 re-attested over the full-digest cache key
   wording in `docs/environment-setup.md` (PR #1428 review); verdict unchanged at 20/22, no row moved.
+- [`20261229-031255-c8f16e80`](records/20261229-031255-c8f16e80.md) — item 9 re-attested over the offset-MC single-unit rerun tooling
+  (PR #1467); verdict unchanged at 20/22, no row moved.
+- [`20261229-034003-170981c8`](records/20261229-034003-170981c8.md) — item 9 re-attested over the rerun-merge closure and completeness checks
+  (PR #1467); verdict unchanged at 20/22, no row moved.
+- [`20261229-042114-45de44f5`](records/20261229-042114-45de44f5.md) — item 9 re-attested over the provisional rerun recoveries, after merging `main`
+  (PR #1467); verdict unchanged at 20/22, no row moved.
+- [`20261229-051933-1435c1a0`](records/20261229-051933-1435c1a0.md) — item 9 re-attested over the provisional-rerun yield withholding
+  (PR #1467); verdict unchanged at 20/22, no row moved.
 
 ## What is here
 
