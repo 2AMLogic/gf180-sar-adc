@@ -45,7 +45,7 @@ That plate is DR-0019's, sized into a window `spec/cdac-sizing-memo.md`
 (`σ_u ≤ 0.5208 %`, `s ≥ 3.840 µm`) and DR-0013's drive contract above
 (`C_in ≤ 20 pF`, `s ≤ 4.1975 µm`). The DRM floor sits **above that
 window's ceiling**: a 25.0 µm² plate is 54.5 fF by the measured density
-law, and 512 per side total 27.9 pF at nominal density. No single-plate unit
+law, and the intrinsic side total of 512 is 27.9 pF at nominal density. No single-plate unit
 satisfies both the DRM and the published Input row. Either a published
 drive figure moves, or the unit stops being a single plate. Issue #1403
 records (2026-12-26, auto-selected) that this is a study: compare (1) a direct unit of at
@@ -58,8 +58,9 @@ It changes no layout and no generated artifact.
 
 **Recommend design A (proposed): the CDAC unit becomes one 5.0 × 5.0 µm
 FuseTop plate — `C_u = 54.516 fF` nominal (60.0219 fF at the measured
-`mim_ss_125c_3.30v` corner), `σ_u = 0.400 %`, side total `C_side` 27.912 pF
-nominal / 30.731 pF at the corner. The published Input drive limit must
+`mim_ss_125c_3.30v` corner), `σ_u = 0.400 %` (conditional on the assumed
+`A_C = 2.0 %·µm`; no foundry value or Monte Carlo), intrinsic side total
+`C_side` 27.912 pF nominal / 30.731 pF at the corner. The published Input drive limit must
 tighten, the V_CM limits are open, and this record proposes no replacement
 figure for either.**
 The 30.731 pF is the intrinsic MiM capacitance, not the load. On a connected
@@ -151,7 +152,9 @@ same ratio is applied to the 4 µm and series-pair units. Two different
 intrinsic totals follow. The **intrinsic array load** is the 511 switched units; the terminator
 `Xterm` stays between the top plate and `V_cm`
 (`design/adc-top/adc_top.spice`) and draws no input charge in track mode.
-The **side total** is 512 units and is what `V_cm` releases.
+The **side total** is the intrinsic MiM sum of all 512 units. It is not the load
+on `V_cm` at release: the top plate floats then, and the release-phase probe on
+A reads 6.44 pF (9.77 pF with a stiff substrate return; V_CM load by phase).
 
 | nominal / corner, per side | as built | A | B |
 |---|---|---|---|
@@ -521,7 +524,7 @@ loading `V_cm` in one release clock) and are comparisons under that assumption,
 including every V_CM "pass" or "over" in this record. They also omit
 parasitics. The nine switched bottom-plate nets are
 released with the plates; adding their ≈ 2.05 pF of extracted capacitance to
-substrate to A's 30.731 pF side total gives ≈ 67 nF and ≈ 125 Ω (≈ 63 Ω at
+substrate to A's 30.731 pF intrinsic side total gives ≈ 67 nF and ≈ 125 Ω (≈ 63 Ω at
 2 MS/s). That is an estimate, without junction capacitance, not a transient.
 
 At this corner the budget calculation puts the as-built array past both
@@ -1015,24 +1018,25 @@ fresh import) and other pitch-dependent geometry, `C_UNIT_FF` 35.6528 → 54.516
 `area_feasibility.py`'s as-drawn baseline (2714 nm, which no longer
 builds).
 
-## Review findings still open (keys at `e025b354`)
+## Review findings still open (keys at `74b9ad1d`)
 
-Nothing below is waived and no target is changed. F1–F5 need layout or
-simulation work that this repository can host but this text-only record does
-not contain.
+Nothing below is waived and no target is changed. EE F1–F6 are blocking for the
+EE key and none is closed here: each needs layout, simulation or a qualified
+coefficient that this text-only record does not contain.
 
 | finding | target | what is known | what closes it |
 |---|---|---|---|
-| EE F1, area | `< 0.1 mm²` | A **misses**: 0.146479 mm² candidate rebuild before any Via4 landing, ≈ 0.152 mm² with the allowance. No overrun is proposed for acceptance. | route the `MIMTM.10` contact (#1419), measure the block, justify any overrun independently |
-| EE F2, market F1, ENOB and SFDR | `> 9.0` bits, `≥ 62 dB` | **Both miss** already at 4 µm (8.734 bits, 57.96 dB in the README, unfolded; 8.925, 60.28 folded, dirty tree). A projects to ≈ 8.06 bits, ≈ 52.9 dB, an extrapolation. No loss is accepted. | resized clean extraction across the corners, and closure or an independently bounded loss |
-| EE F3, market F2 and F3, input | ½ LSB; `≥ 5.3 MHz`; 100 pF and 1 nF endpoints | A **misses** on the model: 7.04 LSB (100 pF, 250 Ω), 0.741 LSB (1 nF, 25 Ω), 3.72 / 4.16 MHz (221.9 Ω / 25 Ω). Pin load 34.54 / 35.17 pF, one corner. | both endpoints and input modes on the resized extraction, with carry-over charge; 2 MS/s separately |
-| EE F4, rate | ½ LSB at the strobe | Ideal clamps pass by 0.23 ns on a proxy `R_on`; release switches included **miss** (1.06 LSB). The folded leg is unmeasured. | measure `adc_tgate_f`; verify the residue with resized mesh and switch drivers |
-| EE F5, market F4, V_CM, V_REF, supply | V_CM budget 1.61 mV; V_REF and supply rows | One reviewer probe (not re-run) **misses**: 2.76 mV. V_REF at the strobe and resized `vddd` current are open. | committed phase-resolved transients, both input modes, 1 MS/s; 2 MS/s separately |
-| market F1, competitiveness | named public parts | Not established. A buyer-side judgment that no run here supplies; it stays with `loom:operator`. | operator decision, on resized results |
+| EE F1, market F1, area | `< 0.1 mm²` | A **misses**: 0.146479 mm² candidate rebuild before any Via4 landing, ≈ 0.152 mm² with the allowance. No overrun is proposed for acceptance. | route the `MIMTM.10` contact (#1419), measure the compliant block, then meet the limit or justify an overrun independently |
+| EE F2, market F1, ENOB and SFDR | `> 9.0` bits, `≥ 62 dB` | **Both miss** already at 4 µm (8.734 bits, 57.96 dB in the README, unfolded; 8.925, 60.28 folded, dirty tree). A projects to ≈ 8.06 bits, ≈ 52.9 dB, an extrapolation. No loss is accepted. | resized clean extraction across the corners at both input frequencies, and closure or an independently bounded loss for each |
+| EE F3, market F2 and F3, input | ½ LSB; `≥ 5.3 MHz`; 100 pF and 1 nF endpoints | A **misses** on the model: 7.04 LSB (100 pF, 250 Ω), 0.741 LSB (1 nF, 25 Ω). Together: pin load 34.54 / 35.17 pF (one corner), and source to sampled charge 3.72 / 4.16 MHz (221.9 Ω / 25 Ω, lumped model). | both endpoints and input modes on the resized extraction, with previous-conversion charge; source limits that pass; 2 MS/s separately |
+| EE F4, market F2, rate | ½ LSB at the strobe | Ideal clamps pass by 0.23 ns on a proxy `R_on`; release switches included **miss** (1.06 LSB). The folded leg is unmeasured, and no ratified line states the `cmpclk` edge. | measure `adc_tgate_f`; specify the external `cmpclk` edge; verify the residue there on the resized mesh |
+| EE F5, market F4, V_CM, V_REF, supply | V_CM budget 1.61 mV; V_REF and supply rows | One reviewer probe (not re-run) **misses**: 2.76 mV. V_REF at the strobe and resized `vddd` current are open. | committed phase-resolved transients on the chosen network, both input modes, each claimed rate |
+| EE F6, gain error from mismatch | `≤ 0.5 LSB`, 3σ | 0.384 LSB is **conditional** on the assumed `A_C = 2.0 %·µm` (`σ_u = 0.400 %`), not an achieved margin. | qualify the coefficient, then run the resized mismatch Monte Carlo |
 | market F5, gain, linearity, power | each gain row `≤ 0.5 LSB`; INL/DNL `< 1 LSB`; `< 1 mW` | The mismatch and systematic gain rows add. No combined figure for A, and no resized INL/DNL or power result. | resized corner results with the qualified networks |
+| market F1 and F6, competitiveness | named public parts; a comparable macro footprint | Not established, and this record names no comparable macro. It stays with `loom:operator`. | operator decision, on routed area and resized results |
 
-EE F6 (source of the comparator edge) and F7 (noise variance against RMS) are
-answered in the text under Settling and timing and Consequences.
+EE F7 (advisory, the `512 C_u` total) is answered in the text: it is labelled
+intrinsic and is no longer called the `V_cm` release load.
 
 ## Spec lines affected
 
@@ -1165,3 +1169,9 @@ answered in the text under Settling and timing and Consequences.
   edge source stated, bandwidth observable defined, noise wording corrected,
   open findings and their measured misses tabulated. No new extraction or
   simulation.
+- 2026-12-29 — at `74b9ad1d`, EE key: request changes; market key: escalate;
+  Judge: approved.
+- 2026-12-29 — revised in PR #1416 under a second one-cycle Doctor grant: the
+  512-unit total labelled intrinsic, `σ_u` marked conditional on the assumed
+  `A_C`, and the open-findings table re-keyed. No new extraction or simulation;
+  EE F1–F6 and the market escalation stay open.
