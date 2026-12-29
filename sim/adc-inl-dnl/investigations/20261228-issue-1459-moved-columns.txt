@@ -1,0 +1,289 @@
+python3 sim/adc-inl-dnl/investigations/20261228-issue-1459-moved-columns.py \
+    --lead "engine only, schematic ideal-V_DD arm: ngspice 46 -> 47, deck 881bdef3 and open_pdks f6eeac7 unchanged" 20261105-065009-758b973 20261117-023919-9318a2c \
+    --lead "engine + PDK + local -> fleet execution, schematic V_cm-network arm: c6d73a3 / ngspice 46 -> f6eeac7 / ngspice 47, circuit byte-identical" 20260923-071835-664c8dc 20261122-153841-58fdbe8 \
+    --lead "layout + extractor + engine + PDK + local -> fleet execution, extracted ideal-V_cm arm: 20260923 extraction / klt 0.5.0 / c6d73a3 / ngspice 46 -> 2026-11 extraction / klt 0.6.0 / f6eeac7 / ngspice 47" 20261007-044826-800bf53 20261123-071742-3703e3a \
+    --lead "layout + extractor, extracted ideal-V_cm arm: 2026-11 extraction / klt 0.6.0 -> 20261227-181227-015a77f8 / klt 0.10.0, f6eeac7 / ngspice 47 unchanged" 20261123-071742-3703e3a 20261227-230925-d87a7b2 \
+    --lead "same deck 0ecb3eec re-run, extracted ideal-V_cm arm: d87a7b2 -> 58677e0c" 20261227-230925-d87a7b2 20261228-034026-58677e0 \
+    --lead "PDK + local -> fleet execution, schematic ideal-V_cm arm: c6d73a3 -> f6eeac7, deck 881bdef3 and ngspice 46 unchanged" 20260923-072117-664c8dc 20261105-065009-758b973 \
+    --lead "local -> fleet execution, extracted ideal-V_cm arm: deck 5be8dedb, ngspice 46 and open_pdks c6d73a3 unchanged" 20261007-044826-800bf53 20261015-000027-74685b3
+
+### Verdicts and manifest bounds, re-read from the records
+
+manifest `sim/adc-inl-dnl/testbench/tb.json`: 83 measurements, 65 with a limit
+
+| record | corners | verdicts | limited columns | corners outside a limit |
+|---|---:|---|---:|---:|
+| `20261007-044826-800bf53` | 27 | PASS | 65 | 0 |
+| `20261007-044830-800bf53` | 27 | PASS | 65 | 0 |
+| `20261228-034026-58677e0` | 27 | PASS | 65 | 0 |
+| `20261228-031735-58677e0` | 27 | PASS | 65 | 0 |
+
+- `inl_t255_lsb` (bound -1.0 … 1.0): `20261007-044826-800bf53` -0.303182 (`ss_125c_2.97v`), 0.6968 from its bound; `20261007-044830-800bf53` -0.30322 (`ss_125c_2.97v`), 0.6968 from its bound; `20261228-034026-58677e0` -0.256979 (`ss_125c_2.97v`), 0.743 from its bound; `20261228-031735-58677e0` -0.256954 (`ss_125c_2.97v`), 0.743 from its bound
+- `inl_t768_lsb` (bound -1.0 … 1.0): `20261007-044826-800bf53` +0.517545 (`ss_125c_2.97v`), 0.4825 from its bound; `20261007-044830-800bf53` +0.517513 (`ss_125c_2.97v`), 0.4825 from its bound; `20261228-034026-58677e0` +0.0667082 (`ss_125c_2.97v`), 0.9333 from its bound; `20261228-031735-58677e0` +0.066719 (`ss_125c_2.97v`), 0.9333 from its bound
+- `inl_t896_lsb` (bound -1.0 … 1.0): `20261007-044826-800bf53` -0.508205 (`ss_125c_2.97v`), 0.4918 from its bound; `20261007-044830-800bf53` -0.508218 (`ss_125c_2.97v`), 0.4918 from its bound; `20261228-034026-58677e0` -0.192506 (`ss_125c_2.97v`), 0.8075 from its bound; `20261228-031735-58677e0` -0.192478 (`ss_125c_2.97v`), 0.8075 from its bound
+- `dnl_t767_t768_lsb` (bound -1.0 … 1.0): `20261007-044826-800bf53` +0.68124 (`ss_125c_2.97v`), 0.3188 from its bound; `20261007-044830-800bf53` +0.681199 (`ss_125c_2.97v`), 0.3188 from its bound; `20261228-034026-58677e0` +0.152897 (`ss_125c_2.97v`), 0.8471 from its bound; `20261228-031735-58677e0` +0.152916 (`ss_125c_2.97v`), 0.8471 from its bound
+- `dnl_t128_t129_lsb` (bound -1.0 … 1.0): `20261007-044826-800bf53` +0.250211 (`ss_125c_2.97v`), 0.7498 from its bound; `20261007-044830-800bf53` +0.250212 (`ss_125c_2.97v`), 0.7498 from its bound; `20261228-034026-58677e0` +0.206147 (`ss_125c_2.97v`), 0.7939 from its bound; `20261228-031735-58677e0` +0.206152 (`ss_125c_2.97v`), 0.7938 from its bound
+- `vref_droop_mv` (bound — … 50.0): `20261007-044826-800bf53` +0.635 (`ss_125c_3.63v`), 49.37 from its bound; `20261007-044830-800bf53` +0.635 (`ss_125c_3.63v`), 49.37 from its bound; `20261228-034026-58677e0` +0.675937 (`ss_125c_3.63v`), 49.32 from its bound; `20261228-031735-58677e0` +0.675962 (`ss_125c_3.63v`), 49.32 from its bound
+
+## Largest move per family, September -> 2026-12-28, both arms
+
+### ideal arm: `20261007-044826-800bf53` -> `20261228-034026-58677e0`
+
+old `20261007-044826-800bf53`: 27 corners; new `20261228-034026-58677e0`: 27 corners; paired 27
+
+| column | family | old | new | \|new - old\| | corner | moved |
+|---|---|---:|---:|---:|---|---|
+| `decerr_t1_lsb` | `decerr_t*` | 11.9709 | 12.2762 | 0.3053 | `ff_-40c_2.97v` | yes |
+| `decerr_t2_lsb` | `decerr_t*` | 11.9433 | 12.248 | 0.3047 | `ff_-40c_2.97v` | yes |
+| `terr_t128_lsb` | `terr_t*` | 0.486778 | 0.531755 | 0.044977 | `ss_125c_2.97v` | yes |
+| `decerr_t128_lsb` | `decerr_t*` | 8.56761 | 8.81225 | 0.24464 | `ff_27c_2.97v` | yes |
+| `terr_t129_lsb` | `terr_t*` | 0.735662 | 0.778959 | 0.043297 | `tt_-40c_3.30v` | yes |
+| `decerr_t129_lsb` | `decerr_t*` | 8.64209 | 8.8765 | 0.23441 | `ff_27c_2.97v` | yes |
+| `terr_t255_lsb` | `terr_t*` | 0.217347 | 0.265457 | 0.04811 | `ss_125c_2.97v` | yes |
+| `decerr_t255_lsb` | `decerr_t*` | 5.52331 | 5.70079 | 0.17748 | `ff_125c_2.97v` | yes |
+| `decerr_t256_lsb` | `decerr_t*` | 5.55977 | 5.7253 | 0.16553 | `ff_125c_3.30v` | yes |
+| `decerr_t257_lsb` | `decerr_t*` | 5.53766 | 5.70267 | 0.16501 | `ff_125c_3.30v` | yes |
+| `terr_t384_lsb` | `terr_t*` | -0.0206179 | 0.0310061 | 0.051624 | `ss_125c_2.97v` | yes |
+| `decerr_t384_lsb` | `decerr_t*` | 2.40065 | 2.50891 | 0.10826 | `ss_27c_2.97v` | yes |
+| `terr_t511_lsb` | `terr_t*` | -0.252218 | -0.201627 | 0.050591 | `ss_125c_2.97v` | yes |
+| `decerr_t511_lsb` | `decerr_t*` | 5.10476 | 5.25861 | 0.15385 | `ff_-40c_3.63v` | yes |
+| `terr_t512_lsb` | `terr_t*` | -0.00201191 | 0.000950199 | 0.00296211 | `ff_-40c_2.97v` | yes |
+| `decerr_t512_lsb` | `decerr_t*` | 4.9997 | 4.71448 | 0.28522 | `ss_125c_2.97v` | yes |
+| `terr_t513_lsb` | `terr_t*` | 0.0564459 | 0.0593938 | 0.0029479 | `ff_27c_3.63v` | yes |
+| `decerr_t513_lsb` | `decerr_t*` | 4.99721 | 4.71258 | 0.28463 | `ss_125c_2.97v` | yes |
+| `terr_t640_lsb` | `terr_t*` | -0.314582 | -0.407476 | 0.092894 | `ss_125c_2.97v` | yes |
+| `decerr_t640_lsb` | `decerr_t*` | 2.89204 | 2.96437 | 0.07233 | `ff_-40c_3.63v` | yes |
+| `terr_t767_lsb` | `terr_t*` | -0.495565 | -0.584512 | 0.088947 | `ss_-40c_3.63v` | yes |
+| `decerr_t767_lsb` | `decerr_t*` | 5.57999 | 5.73073 | 0.15074 | `ff_-40c_3.63v` | yes |
+| `terr_t768_lsb` | `terr_t*` | 0.0345993 | -0.411905 | 0.446504 | `ss_125c_2.97v` | yes |
+| `decerr_t768_lsb` | `decerr_t*` | 5.51055 | 5.67281 | 0.16226 | `ff_-40c_3.63v` | yes |
+| `terr_t769_lsb` | `terr_t*` | -0.405881 | -0.419495 | 0.013614 | `ff_125c_3.63v` | yes |
+| `decerr_t769_lsb` | `decerr_t*` | 5.53179 | 5.6947 | 0.16291 | `ff_-40c_3.63v` | yes |
+| `terr_t896_lsb` | `terr_t*` | -1.24153 | -0.920894 | 0.320636 | `ss_125c_2.97v` | yes |
+| `decerr_t896_lsb` | `decerr_t*` | 8.33996 | 8.57218 | 0.23222 | `ff_-40c_3.63v` | yes |
+| `terr_t1022_lsb` | `terr_t*` | -1.1854 | -1.11821 | 0.06719 | `ss_125c_2.97v` | yes |
+| `decerr_t1022_lsb` | `decerr_t*` | 11.0893 | 11.4021 | 0.3128 | `ff_-40c_3.63v` | yes |
+| `terr_t1023_lsb` | `terr_t*` | -0.979312 | -0.963294 | 0.016018 | `ff_125c_3.63v` | yes |
+| `decerr_t1023_lsb` | `decerr_t*` | 11.1549 | 11.4797 | 0.3248 | `ff_-40c_2.97v` | yes |
+| `inl_t2_lsb` | `inl_t*` | -0.0448469 | -0.0459683 | 0.0011214 | `ff_-40c_3.30v` | yes |
+| `inl_t128_lsb` | `inl_t*` | -0.282174 | -0.238504 | 0.04367 | `ss_125c_2.97v` | yes |
+| `inl_t129_lsb` | `inl_t*` | -0.0311935 | 0.00902776 | 0.0402213 | `tt_-40c_3.30v` | yes |
+| `inl_t255_lsb` | `inl_t*` | -0.303182 | -0.256979 | 0.046203 | `ss_125c_2.97v` | yes |
+| `inl_t256_lsb` | `inl_t*` | -0.054189 | -0.0589903 | 0.0048013 | `ff_125c_3.30v` | yes |
+| `inl_t257_lsb` | `inl_t*` | -0.00928022 | -0.0130226 | 0.00374238 | `ff_125c_3.63v` | yes |
+| `inl_t384_lsb` | `inl_t*` | -0.288811 | -0.239704 | 0.049107 | `ss_125c_2.97v` | yes |
+| `inl_t511_lsb` | `inl_t*` | -0.271988 | -0.224514 | 0.047474 | `ss_125c_2.97v` | yes |
+| `inl_t512_lsb` | `inl_t*` | -0.0216021 | -0.0292615 | 0.0076594 | `ff_27c_2.97v` | yes |
+| `inl_t513_lsb` | `inl_t*` | 0.0391384 | 0.031748 | 0.0073904 | `ff_125c_3.63v` | yes |
+| `inl_t640_lsb` | `inl_t*` | -0.0820161 | -0.178637 | 0.0966209 | `ss_125c_2.97v` | yes |
+| `inl_t767_lsb` | `inl_t*` | -0.0201545 | -0.112185 | 0.0920305 | `ss_-40c_3.63v` | yes |
+| `inl_t768_lsb` | `inl_t*` | 0.517545 | 0.0667082 | 0.450837 | `ss_125c_2.97v` | yes |
+| `inl_t769_lsb` | `inl_t*` | 0.0763507 | 0.0501055 | 0.0262452 | `ff_125c_3.63v` | yes |
+| `inl_t896_lsb` | `inl_t*` | -0.508205 | -0.192506 | 0.315699 | `ss_125c_2.97v` | yes |
+| `inl_t1022_lsb` | `inl_t*` | -0.205609 | -0.143953 | 0.061656 | `ss_125c_2.97v` | yes |
+| `dnl_t1_t2_lsb` | `dnl_*` | -0.046789 | -0.0479041 | 0.0011151 | `ff_-40c_3.30v` | yes |
+| `dnl_t128_t129_lsb` | `dnl_*` | 0.250211 | 0.206147 | 0.044064 | `ss_125c_2.97v` | yes |
+| `dnl_t255_t256_lsb` | `dnl_*` | 0.252185 | 0.205125 | 0.04706 | `ss_125c_2.97v` | yes |
+| `dnl_t256_t257_lsb` | `dnl_*` | 0.0382331 | 0.0398581 | 0.001625 | `tt_27c_3.63v` | yes |
+| `dnl_t511_t512_lsb` | `dnl_*` | 0.247704 | 0.200046 | 0.047658 | `ss_125c_2.97v` | yes |
+| `dnl_t512_t513_lsb` | `dnl_*` | 0.0564665 | 0.0579768 | 0.0015103 | `ff_27c_2.97v` | yes |
+| `dnl_t767_t768_lsb` | `dnl_*` | 0.68124 | 0.152897 | 0.528343 | `ss_125c_2.97v` | yes |
+| `dnl_t768_t769_lsb` | `dnl_*` | -0.462025 | -0.0125064 | 0.449519 | `ss_125c_2.97v` | yes |
+| `dnl_t1022_t1023_lsb` | `dnl_*` | 0.203653 | 0.142002 | 0.061651 | `ss_125c_2.97v` | yes |
+| `vref_droop_mv` | `vref_droop_mv` | 0.602 | 0.549735 | 0.052265 | `ff_125c_3.63v` | yes |
+
+58 of 83 columns moved beyond the tolerance (max(0.001, 0.01 x larger magnitude)) in this arm.
+
+### V_DD network arm: `20261007-044830-800bf53` -> `20261228-031735-58677e0`
+
+old `20261007-044830-800bf53`: 27 corners; new `20261228-031735-58677e0`: 27 corners; paired 27
+
+| column | family | old | new | \|new - old\| | corner | moved |
+|---|---|---:|---:|---:|---|---|
+| `decerr_t1_lsb` | `decerr_t*` | 11.9712 | 12.2762 | 0.305 | `ff_-40c_2.97v` | yes |
+| `decerr_t2_lsb` | `decerr_t*` | 11.9438 | 12.248 | 0.3042 | `ff_-40c_2.97v` | yes |
+| `terr_t128_lsb` | `terr_t*` | 0.486783 | 0.531753 | 0.04497 | `ss_125c_2.97v` | yes |
+| `decerr_t128_lsb` | `decerr_t*` | 8.56767 | 8.81219 | 0.24452 | `ff_27c_2.97v` | yes |
+| `terr_t129_lsb` | `terr_t*` | 0.735656 | 0.778982 | 0.043326 | `tt_-40c_3.30v` | yes |
+| `decerr_t129_lsb` | `decerr_t*` | 8.64213 | 8.8767 | 0.23457 | `ff_27c_2.97v` | yes |
+| `terr_t255_lsb` | `terr_t*` | 0.217353 | 0.265462 | 0.048109 | `ss_125c_2.97v` | yes |
+| `decerr_t255_lsb` | `decerr_t*` | 5.52331 | 5.70079 | 0.17748 | `ff_125c_2.97v` | yes |
+| `decerr_t256_lsb` | `decerr_t*` | 5.55961 | 5.7253 | 0.16569 | `ff_125c_3.30v` | yes |
+| `decerr_t257_lsb` | `decerr_t*` | 5.53764 | 5.70262 | 0.16498 | `ff_125c_3.30v` | yes |
+| `terr_t384_lsb` | `terr_t*` | -0.0206104 | 0.031008 | 0.0516184 | `ss_125c_2.97v` | yes |
+| `decerr_t384_lsb` | `decerr_t*` | 2.40066 | 2.50891 | 0.10825 | `ss_27c_2.97v` | yes |
+| `terr_t511_lsb` | `terr_t*` | -0.252223 | -0.201626 | 0.050597 | `ss_125c_2.97v` | yes |
+| `decerr_t511_lsb` | `decerr_t*` | 5.10471 | 5.25851 | 0.1538 | `ff_-40c_3.63v` | yes |
+| `terr_t512_lsb` | `terr_t*` | -0.00201135 | 0.000952383 | 0.00296373 | `ff_-40c_2.97v` | yes |
+| `decerr_t512_lsb` | `decerr_t*` | 4.99938 | 4.71465 | 0.28473 | `ss_125c_2.97v` | yes |
+| `terr_t513_lsb` | `terr_t*` | 0.0564469 | 0.0593993 | 0.0029524 | `ff_27c_3.63v` | yes |
+| `decerr_t513_lsb` | `decerr_t*` | 4.9971 | 4.71204 | 0.28506 | `ss_125c_2.97v` | yes |
+| `terr_t640_lsb` | `terr_t*` | -0.314541 | -0.407361 | 0.09282 | `ss_125c_2.97v` | yes |
+| `decerr_t640_lsb` | `decerr_t*` | 2.892 | 2.96429 | 0.07229 | `ff_-40c_3.63v` | yes |
+| `terr_t767_lsb` | `terr_t*` | -0.495581 | -0.58449 | 0.088909 | `ss_-40c_3.63v` | yes |
+| `decerr_t767_lsb` | `decerr_t*` | 5.57995 | 5.73064 | 0.15069 | `ff_-40c_3.63v` | yes |
+| `terr_t768_lsb` | `terr_t*` | 0.0345831 | -0.411899 | 0.446482 | `ss_125c_2.97v` | yes |
+| `decerr_t768_lsb` | `decerr_t*` | 5.5105 | 5.67279 | 0.16229 | `ff_-40c_3.63v` | yes |
+| `terr_t769_lsb` | `terr_t*` | -0.405885 | -0.41951 | 0.013625 | `ff_125c_3.63v` | yes |
+| `decerr_t769_lsb` | `decerr_t*` | 5.53173 | 5.69468 | 0.16295 | `ff_-40c_3.63v` | yes |
+| `terr_t896_lsb` | `terr_t*` | -1.24154 | -0.920866 | 0.320674 | `ss_125c_2.97v` | yes |
+| `decerr_t896_lsb` | `decerr_t*` | 8.33992 | 8.57209 | 0.23217 | `ff_-40c_3.63v` | yes |
+| `terr_t1022_lsb` | `terr_t*` | -1.18541 | -1.11821 | 0.0672 | `ss_125c_2.97v` | yes |
+| `decerr_t1022_lsb` | `decerr_t*` | 11.0893 | 11.402 | 0.3127 | `ff_-40c_3.63v` | yes |
+| `terr_t1023_lsb` | `terr_t*` | -0.979342 | -0.963296 | 0.016046 | `ff_125c_3.63v` | yes |
+| `decerr_t1023_lsb` | `decerr_t*` | 11.1549 | 11.4797 | 0.3248 | `ff_-40c_2.97v` | yes |
+| `inl_t2_lsb` | `inl_t*` | -0.0448622 | -0.0459735 | 0.0011113 | `ff_-40c_3.30v` | yes |
+| `inl_t128_lsb` | `inl_t*` | -0.28222 | -0.238482 | 0.043738 | `ss_125c_2.97v` | yes |
+| `inl_t129_lsb` | `inl_t*` | -0.0312036 | 0.00908962 | 0.0402932 | `tt_-40c_3.30v` | yes |
+| `inl_t255_lsb` | `inl_t*` | -0.30322 | -0.256954 | 0.046266 | `ss_125c_2.97v` | yes |
+| `inl_t256_lsb` | `inl_t*` | -0.0541997 | -0.0589872 | 0.0047875 | `ff_125c_3.30v` | yes |
+| `inl_t257_lsb` | `inl_t*` | -0.00927213 | -0.0130116 | 0.00373947 | `ff_125c_3.63v` | yes |
+| `inl_t384_lsb` | `inl_t*` | -0.28884 | -0.239686 | 0.049154 | `ss_125c_2.97v` | yes |
+| `inl_t511_lsb` | `inl_t*` | -0.272023 | -0.224501 | 0.047522 | `ss_125c_2.97v` | yes |
+| `inl_t512_lsb` | `inl_t*` | -0.0214325 | -0.029414 | 0.0079815 | `ff_125c_3.30v` | yes |
+| `inl_t513_lsb` | `inl_t*` | 0.0391502 | 0.0317545 | 0.0073957 | `ff_125c_3.63v` | yes |
+| `inl_t640_lsb` | `inl_t*` | -0.0819972 | -0.178514 | 0.0965168 | `ss_125c_2.97v` | yes |
+| `inl_t767_lsb` | `inl_t*` | -0.0201864 | -0.112171 | 0.0919846 | `ss_-40c_3.63v` | yes |
+| `inl_t768_lsb` | `inl_t*` | 0.517513 | 0.066719 | 0.450794 | `ss_125c_2.97v` | yes |
+| `inl_t769_lsb` | `inl_t*` | 0.0763694 | 0.0500936 | 0.0262758 | `ff_125c_3.63v` | yes |
+| `inl_t896_lsb` | `inl_t*` | -0.508218 | -0.192478 | 0.31574 | `ss_125c_2.97v` | yes |
+| `inl_t1022_lsb` | `inl_t*` | -0.205614 | -0.143957 | 0.061657 | `ss_125c_2.97v` | yes |
+| `dnl_t1_t2_lsb` | `dnl_*` | -0.0468043 | -0.0479093 | 0.001105 | `ff_-40c_3.30v` | yes |
+| `dnl_t128_t129_lsb` | `dnl_*` | 0.250212 | 0.206152 | 0.04406 | `ss_125c_2.97v` | yes |
+| `dnl_t255_t256_lsb` | `dnl_*` | 0.252196 | 0.205125 | 0.047071 | `ss_125c_2.97v` | yes |
+| `dnl_t256_t257_lsb` | `dnl_*` | 0.0356121 | 0.0371199 | 0.0015078 | `ss_-40c_3.63v` | yes |
+| `dnl_t511_t512_lsb` | `dnl_*` | 0.247959 | 0.199524 | 0.048435 | `ss_125c_2.97v` | yes |
+| `dnl_t512_t513_lsb` | `dnl_*` | 0.0564731 | 0.0579685 | 0.0014954 | `ff_27c_2.97v` | yes |
+| `dnl_t767_t768_lsb` | `dnl_*` | 0.681199 | 0.152916 | 0.528283 | `ss_125c_2.97v` | yes |
+| `dnl_t768_t769_lsb` | `dnl_*` | -0.46201 | -0.0125121 | 0.449498 | `ss_125c_2.97v` | yes |
+| `dnl_t1022_t1023_lsb` | `dnl_*` | 0.203658 | 0.142006 | 0.061652 | `ss_125c_2.97v` | yes |
+| `vref_droop_mv` | `vref_droop_mv` | 0.602 | 0.549769 | 0.052231 | `ff_125c_3.63v` | yes |
+
+58 of 83 columns moved beyond the tolerance (max(0.001, 0.01 x larger magnitude)) in this arm.
+
+### Per family
+
+| family | ideal: moved | largest \|new - old\| among moved | column | corner | old | new | V_DD network: moved | largest \|new - old\| among moved | column | corner | old | new |
+|---|---|---:|---|---|---:|---:|---|---:|---|---|---:|---:|
+| `inl_t*` | 16 of 18 | 0.450837 | `inl_t768_lsb` | `ss_125c_2.97v` | 0.517545 | 0.0667082 | 16 of 18 | 0.450794 | `inl_t768_lsb` | `ss_125c_2.97v` | 0.517513 | 0.066719 |
+| `dnl_*` | 9 of 9 | 0.528343 | `dnl_t767_t768_lsb` | `ss_125c_2.97v` | 0.68124 | 0.152897 | 9 of 9 | 0.528283 | `dnl_t767_t768_lsb` | `ss_125c_2.97v` | 0.681199 | 0.152916 |
+| `decerr_t*` | 18 of 18 | 0.3248 | `decerr_t1023_lsb` | `ff_-40c_2.97v` | 11.1549 | 11.4797 | 18 of 18 | 0.3248 | `decerr_t1023_lsb` | `ff_-40c_2.97v` | 11.1549 | 11.4797 |
+| `terr_t*` | 14 of 18 | 0.446504 | `terr_t768_lsb` | `ss_125c_2.97v` | 0.0345993 | -0.411905 | 14 of 18 | 0.446482 | `terr_t768_lsb` | `ss_125c_2.97v` | 0.0345831 | -0.411899 |
+| `code_t*` | 0 of 18 | none | — | — | — | — | 0 of 18 | none | — | — | — | — |
+| `gain_err_lsb` | 0 of 1 | none | — | — | — | — | 0 of 1 | none | — | — | — | — |
+| `vref_droop_mv` | 1 of 1 | 0.052265 | `vref_droop_mv` | `ff_125c_3.63v` | 0.602 | 0.549735 | 1 of 1 | 0.052231 | `vref_droop_mv` | `ff_125c_3.63v` | 0.602 | 0.549769 |
+| `other` | — | — | — | — | — | — | — | — | — | — | — | — |
+| **all columns** | 58 of 83 | 0.528343 | `dnl_t767_t768_lsb` | `ss_125c_2.97v` | 0.68124 | 0.152897 | 58 of 83 | 0.528283 | `dnl_t767_t768_lsb` | `ss_125c_2.97v` | 0.681199 | 0.152916 |
+
+### Linearity terms: worst magnitudes, and direction of the move
+
+| record | worst \|INL\| (column, corner) | worst \|DNL\| (column, corner) | corners with any \|INL\| or \|DNL\| > 0.5 LSB | > 1 LSB |
+|---|---|---|---:|---:|
+| `20261007-044826-800bf53` | 0.517545 (`inl_t768_lsb`, `ss_125c_2.97v`) | 0.68124 (`dnl_t767_t768_lsb`, `ss_125c_2.97v`) | 1 of 27 | 0 of 27 |
+| `20261007-044830-800bf53` | 0.517513 (`inl_t768_lsb`, `ss_125c_2.97v`) | 0.681199 (`dnl_t767_t768_lsb`, `ss_125c_2.97v`) | 1 of 27 | 0 of 27 |
+| `20261228-034026-58677e0` | 0.256979 (`inl_t255_lsb`, `ss_125c_2.97v`) | 0.206147 (`dnl_t128_t129_lsb`, `ss_125c_2.97v`) | 0 of 27 | 0 of 27 |
+| `20261228-031735-58677e0` | 0.256954 (`inl_t255_lsb`, `ss_125c_2.97v`) | 0.206152 (`dnl_t128_t129_lsb`, `ss_125c_2.97v`) | 0 of 27 | 0 of 27 |
+
+- ideal arm, 27 linearity columns, worst magnitude in `20261228-034026-58677e0` against `20261007-044826-800bf53`: 16 smaller, 9 larger; largest of those `inl_t640_lsb`: worst magnitude 0.151067 (`ss_-40c_2.97v`) -> 0.178637 (`ss_125c_2.97v`), 2 equal. Larger: `inl_t2_lsb`, `inl_t129_lsb`, `inl_t256_lsb`, `inl_t257_lsb`, `inl_t512_lsb`, `inl_t640_lsb`, `dnl_t1_t2_lsb`, `dnl_t256_t257_lsb`, `dnl_t512_t513_lsb`. Equal: `inl_t1_lsb`, `inl_t1023_lsb`.
+- ideal arm, moved columns with a larger worst magnitude: 36 of 58 (`inl_t*` 6 of 16, `dnl_*` 3 of 9, `decerr_t*` 18 of 18, `terr_t*` 8 of 14, `vref_droop_mv` 1 of 1).
+- V_DD network arm, 27 linearity columns, worst magnitude in `20261228-031735-58677e0` against `20261007-044830-800bf53`: 16 smaller, 9 larger; largest of those `inl_t640_lsb`: worst magnitude 0.151078 (`ss_-40c_2.97v`) -> 0.178514 (`ss_125c_2.97v`), 2 equal. Larger: `inl_t2_lsb`, `inl_t129_lsb`, `inl_t256_lsb`, `inl_t257_lsb`, `inl_t512_lsb`, `inl_t640_lsb`, `dnl_t1_t2_lsb`, `dnl_t256_t257_lsb`, `dnl_t512_t513_lsb`. Equal: `inl_t1_lsb`, `inl_t1023_lsb`.
+- V_DD network arm, moved columns with a larger worst magnitude: 36 of 58 (`inl_t*` 6 of 16, `dnl_*` 3 of 9, `decerr_t*` 18 of 18, `terr_t*` 8 of 14, `vref_droop_mv` 1 of 1).
+
+### Lead: engine only, schematic ideal-V_DD arm: ngspice 46 -> 47, deck 881bdef3 and open_pdks f6eeac7 unchanged (`20261105-065009-758b973` -> `20261117-023919-9318a2c`, 63 paired corners)
+
+| family | columns | moved | largest \|new - old\| among moved | column | corner | old | new |
+|---|---:|---:|---:|---|---|---:|---:|
+| `inl_t*` | 18 | 0 | none | — | — | — | — |
+| `dnl_*` | 9 | 0 | none | — | — | — | — |
+| `decerr_t*` | 18 | 0 | none | — | — | — | — |
+| `terr_t*` | 18 | 0 | none | — | — | — | — |
+| `code_t*` | 18 | 0 | none | — | — | — | — |
+| `gain_err_lsb` | 1 | 0 | none | — | — | — | — |
+| `vref_droop_mv` | 1 | 0 | none | — | — | — | — |
+
+Largest \|new - old\| over all 83 columns: 0.00135 (`decerr_t257_lsb` at `cap_ss_-40c_3.63v`, 1.54319 -> 1.54184); over the 27 linearity columns: 0.00021 (`inl_t257_lsb`); 1194 of 5229 cells differ at all.
+
+### Lead: engine + PDK + local -> fleet execution, schematic V_cm-network arm: c6d73a3 / ngspice 46 -> f6eeac7 / ngspice 47, circuit byte-identical (`20260923-071835-664c8dc` -> `20261122-153841-58fdbe8`, 63 paired corners)
+
+| family | columns | moved | largest \|new - old\| among moved | column | corner | old | new |
+|---|---:|---:|---:|---|---|---:|---:|
+| `inl_t*` | 18 | 0 | none | — | — | — | — |
+| `dnl_*` | 9 | 0 | none | — | — | — | — |
+| `decerr_t*` | 18 | 0 | none | — | — | — | — |
+| `terr_t*` | 18 | 0 | none | — | — | — | — |
+| `code_t*` | 18 | 0 | none | — | — | — | — |
+| `gain_err_lsb` | 1 | 0 | none | — | — | — | — |
+| `vref_droop_mv` | 1 | 0 | none | — | — | — | — |
+
+Largest \|new - old\| over all 83 columns: 0.000804 (`vref_droop_mv` at `cap_ff_-40c_3.30v`, 0.351 -> 0.350196); over the 27 linearity columns: 0.000241 (`dnl_t1022_t1023_lsb`); 1580 of 5229 cells differ at all.
+
+### Lead: layout + extractor + engine + PDK + local -> fleet execution, extracted ideal-V_cm arm: 20260923 extraction / klt 0.5.0 / c6d73a3 / ngspice 46 -> 2026-11 extraction / klt 0.6.0 / f6eeac7 / ngspice 47 (`20261007-044826-800bf53` -> `20261123-071742-3703e3a`, 27 paired corners)
+
+| family | columns | moved | largest \|new - old\| among moved | column | corner | old | new |
+|---|---:|---:|---:|---|---|---:|---:|
+| `inl_t*` | 18 | 15 | 0.434152 | `inl_t768_lsb` | `ss_125c_2.97v` | 0.517545 | 0.0833928 |
+| `dnl_*` | 9 | 8 | 0.502804 | `dnl_t767_t768_lsb` | `ss_125c_2.97v` | 0.68124 | 0.178436 |
+| `decerr_t*` | 18 | 5 | 0.40032 | `decerr_t512_lsb` | `ss_125c_2.97v` | 4.9997 | 4.59938 |
+| `terr_t*` | 18 | 14 | 0.430309 | `terr_t768_lsb` | `ss_125c_2.97v` | 0.0345993 | -0.39571 |
+| `code_t*` | 18 | 0 | none | — | — | — | — |
+| `gain_err_lsb` | 1 | 0 | none | — | — | — | — |
+| `vref_droop_mv` | 1 | 1 | 0.051205 | `vref_droop_mv` | `ff_125c_3.63v` | 0.602 | 0.550795 |
+
+Largest \|new - old\| over all 83 columns: 2 (`code_t767` at `tt_125c_2.97v`, 768 -> 766); over the 27 linearity columns: 0.503 (`dnl_t767_t768_lsb`); 1754 of 2241 cells differ at all.
+
+### Lead: layout + extractor, extracted ideal-V_cm arm: 2026-11 extraction / klt 0.6.0 -> 20261227-181227-015a77f8 / klt 0.10.0, f6eeac7 / ngspice 47 unchanged (`20261123-071742-3703e3a` -> `20261227-230925-d87a7b2`, 27 paired corners)
+
+| family | columns | moved | largest \|new - old\| among moved | column | corner | old | new |
+|---|---:|---:|---:|---|---|---:|---:|
+| `inl_t*` | 18 | 16 | 0.0166846 | `inl_t768_lsb` | `ss_125c_2.97v` | 0.0833928 | 0.0667082 |
+| `dnl_*` | 9 | 9 | 0.025539 | `dnl_t767_t768_lsb` | `ss_125c_2.97v` | 0.178436 | 0.152897 |
+| `decerr_t*` | 18 | 18 | 0.322 | `decerr_t1023_lsb` | `ff_-40c_2.97v` | 11.1577 | 11.4797 |
+| `terr_t*` | 18 | 10 | 0.016973 | `terr_t896_lsb` | `ss_125c_2.97v` | -0.937867 | -0.920894 |
+| `code_t*` | 18 | 0 | none | — | — | — | — |
+| `gain_err_lsb` | 1 | 0 | none | — | — | — | — |
+| `vref_droop_mv` | 1 | 1 | 0.054692 | `vref_droop_mv` | `tt_125c_3.63v` | 0.636387 | 0.581695 |
+
+Largest \|new - old\| over all 83 columns: 1 (`code_t640` at `tt_125c_3.30v`, 640 -> 639); over the 27 linearity columns: 0.0255 (`dnl_t767_t768_lsb`); 1720 of 2241 cells differ at all.
+
+### Lead: same deck 0ecb3eec re-run, extracted ideal-V_cm arm: d87a7b2 -> 58677e0c (`20261227-230925-d87a7b2` -> `20261228-034026-58677e0`, 27 paired corners)
+
+| family | columns | moved | largest \|new - old\| among moved | column | corner | old | new |
+|---|---:|---:|---:|---|---|---:|---:|
+| `inl_t*` | 18 | 0 | none | — | — | — | — |
+| `dnl_*` | 9 | 0 | none | — | — | — | — |
+| `decerr_t*` | 18 | 0 | none | — | — | — | — |
+| `terr_t*` | 18 | 0 | none | — | — | — | — |
+| `code_t*` | 18 | 0 | none | — | — | — | — |
+| `gain_err_lsb` | 1 | 0 | none | — | — | — | — |
+| `vref_droop_mv` | 1 | 0 | none | — | — | — | — |
+
+Largest \|new - old\| over all 83 columns: 0 (`terr_t1_lsb` at `tt_-40c_2.97v`, 1.01844 -> 1.01844); over the 27 linearity columns: 0 (`inl_t1_lsb`); 0 of 2241 cells differ at all.
+
+### Lead: PDK + local -> fleet execution, schematic ideal-V_cm arm: c6d73a3 -> f6eeac7, deck 881bdef3 and ngspice 46 unchanged (`20260923-072117-664c8dc` -> `20261105-065009-758b973`, 63 paired corners)
+
+| family | columns | moved | largest \|new - old\| among moved | column | corner | old | new |
+|---|---:|---:|---:|---|---|---:|---:|
+| `inl_t*` | 18 | 0 | none | — | — | — | — |
+| `dnl_*` | 9 | 0 | none | — | — | — | — |
+| `decerr_t*` | 18 | 0 | none | — | — | — | — |
+| `terr_t*` | 18 | 0 | none | — | — | — | — |
+| `code_t*` | 18 | 0 | none | — | — | — | — |
+| `gain_err_lsb` | 1 | 0 | none | — | — | — | — |
+| `vref_droop_mv` | 1 | 0 | none | — | — | — | — |
+
+Largest \|new - old\| over all 83 columns: 0.000844 (`vref_droop_mv` at `tt_125c_3.63v`, 0.425 -> 0.425844); over the 27 linearity columns: 1e-06 (`inl_t128_lsb`); 1402 of 5229 cells differ at all.
+
+### Lead: local -> fleet execution, extracted ideal-V_cm arm: deck 5be8dedb, ngspice 46 and open_pdks c6d73a3 unchanged (`20261007-044826-800bf53` -> `20261015-000027-74685b3`, 27 paired corners)
+
+| family | columns | moved | largest \|new - old\| among moved | column | corner | old | new |
+|---|---:|---:|---:|---|---|---:|---:|
+| `inl_t*` | 18 | 0 | none | — | — | — | — |
+| `dnl_*` | 9 | 0 | none | — | — | — | — |
+| `decerr_t*` | 18 | 0 | none | — | — | — | — |
+| `terr_t*` | 18 | 0 | none | — | — | — | — |
+| `code_t*` | 18 | 0 | none | — | — | — | — |
+| `gain_err_lsb` | 1 | 0 | none | — | — | — | — |
+| `vref_droop_mv` | 1 | 0 | none | — | — | — | — |
+
+Largest \|new - old\| over all 83 columns: 0.000732 (`vref_droop_mv` at `ff_27c_3.30v`, 0.539 -> 0.538268); over the 27 linearity columns: 5.9e-06 (`dnl_t512_t513_lsb`); 921 of 2241 cells differ at all.
+

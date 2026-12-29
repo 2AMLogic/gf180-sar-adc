@@ -31,14 +31,14 @@
         "role": "hygiene",
         "path": "README.md",
         "passed": true,
-        "content_hash": "sha256:8f5f02a25654bce814d912c2a2f8d6c514b67f19c96d48f9e00d775dd48406a1"
+        "content_hash": "sha256:a2c0fb8d510a6b817a938b709e8b16f25026320d1d09eb5634daddbe0d4cba32"
       },
       {
         "check": "present",
         "role": "hygiene",
         "path": "docs/environment-setup.md",
         "passed": true,
-        "content_hash": "sha256:e8448897b38057359f699a2f34940f0a21c8b7edc0cb34296d7be8341596c51b"
+        "content_hash": "sha256:4a2b63b97bc41e4c24f5a746969de67e6cf99cce92df8d641a7f5e04972b0c7a"
       },
       {
         "check": "present",

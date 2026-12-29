@@ -1,0 +1,417 @@
+{
+  "gds": "layout/adc-top/adc_block.gds",
+  "gds_sha256": "ce0a4a8d9cc71a601097ca1d9adc9c1bd5f187c94176156ad71c2193e8fe3388",
+  "open_pdks": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+  "klt": "0.10.0",
+  "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
+  "klayout": "0.30.12",
+  "deck_file_hash": "sha256:e7c7d2597890cfcb4cf0e5312f5652051a119fb3e1cc1772a6e5c04594bc65d8",
+  "deck_files_sha256": {
+    "README.md": "97e3001a5856ad2054c035660aa972198976bc6c785d0aa5c9bde8af962b2297",
+    "connectivity.rb": "26d72515c85eac67e158d169b839e7f22c9f672ea38089e3499d067e8c55d045",
+    "generic_layers.rb": "f479825c3b9593c3018e4760d1bcfc690ba47ccbb7b4f8cb6dbdba8f2d6f2ad1",
+    "gf180mcu.drc": "e7c7d2597890cfcb4cf0e5312f5652051a119fb3e1cc1772a6e5c04594bc65d8",
+    "helper.rb": "3e8dc681ec13ea95b09b47e9579e70f3a666be5bbcdc6b17cff5b93cbb6522dd",
+    "options.rb": "4f18b50fda76df03f7aef2fa121ce33dd16d654cf1e37e0c2ef2ae58ec99c24f",
+    "rule_decks/antenna.rb": "c825524a8764244c7bf2462aae16b01d8559402a1b365fbfc33c24388531c889",
+    "rule_decks/comp.rb": "97030747eb619ac41c0294e389a5576a3a109ab007c9c60779b65ff9397ea232",
+    "rule_decks/contact.rb": "1b2a96860b3e88e6767ac91c940b66e66a64f9dfbf36a2f3dec351feea02d344",
+    "rule_decks/cup.rb": "6dba4c9ee5555424e04b25b0125ea2ee769ac52afbf4e23eb090d741e0800273",
+    "rule_decks/density.rb": "5934a174799e2c143934e156e6561f9a414f795d3ccf368e10b3b6eed9b41ec2",
+    "rule_decks/dnwell.rb": "6fd0cbc16f96eaab5c71ae75e92f94a32f2b9ae0967c99891a8375d80c66809c",
+    "rule_decks/drc_bjt.rb": "9f1b5ca6e8123b04c353b52f3ac25b8a8f3e6782a22ea5bab7996976ce61711a",
+    "rule_decks/dualgate.rb": "6b316840af37314ab4a04b5a09bb8fec8ccf7ac09f17dd38fecee9a2e9ac17b0",
+    "rule_decks/dummy_comp.rb": "d136958819e741127b4d9ad9972e37df6597005bd161a0ea44aa054cab4e8771",
+    "rule_decks/dummy_exclude.rb": "5d28ca707b6f6a652632b4fd3a097d1b2c2eb95c423c2836d21a3fa7f7720d8e",
+    "rule_decks/dummy_metal.rb": "6239ec9ddb96a6c5f6a5238b3b0b75bda2e7ca7596a93c258561ff0f17fc9ea3",
+    "rule_decks/dummy_poly2.rb": "63ab114f3be999f76a6f2f20d3d4cfc25fe9353c4726a9c860e2e70bbbd6d244",
+    "rule_decks/efuse.rb": "8688f3952f9b3cb3dfd5a32f61c517af9e87391a75acd320d42b199eed8d52b2",
+    "rule_decks/esd.rb": "ed986bc7bf91c90b17a4b969b3861c9cb84100314392fbea4e0147a7c37fa0e8",
+    "rule_decks/geom.rb": "928ecc923ca17857c50dec19eab74e88d2e922dcbcb7ce95b505e62cadf6957b",
+    "rule_decks/guard_ring.rb": "20c8ec2b1d843c299e78a98111dfa46556fbe7e016023a6d2a0cf44bd99ce001",
+    "rule_decks/hres.rb": "eaed4ddef8806d65425512a409a2f7dcdcbe2325a10e797a3cadcecdf9fedd4e",
+    "rule_decks/ldnmos.rb": "f026a12c91807f846a0ad0da2966c2f7a4da8c1188fd58f5136aaf884ad19ca4",
+    "rule_decks/ldpmos.rb": "fb7da8183d20f72969e514ab8108d2f319bd3d57d1557bcda78ea38c863b3edb",
+    "rule_decks/lres.rb": "53dd5a9f68a45e0ea7f90862da7fb43c4f37fae9dd6e72d87b9c99bb7c8337ac",
+    "rule_decks/lvpwell.rb": "4251253299cdc1aa472ff683325e5b1f8eca2afdc05805dabfab31bd07667877",
+    "rule_decks/lvs_bjt.rb": "58bec979196b5b47e391550d1a10b5d54806d261fad0da1edea387b61c2c0688",
+    "rule_decks/mcell.rb": "9ae547d7ab9390e72bcd2db73e74a3a3415ae0b24d995311213e1900bb1716c9",
+    "rule_decks/metal.rb": "d8ba81b38adc8258c867c87a11a653640ad62b78ea61e7de3729b57bea2aee1e",
+    "rule_decks/metaltop.rb": "03cf4113d294a9e8d445cee4a01ce60db055dd93a1cb41b1ac704675f26c7da3",
+    "rule_decks/metaltop_30k.rb": "87d519bea0754a5436398af87650eec7e080cf900e4f89c54fbbe1ff220fbbfb",
+    "rule_decks/mim_a.rb": "e712155c89e0e55f1441e4588b9ff61d15d467a0136fa9b9f13e67c83ddbb40a",
+    "rule_decks/mim_b.rb": "79ac589f69f3a983e253e6c6e15df52180b2b9bf1d760aeb033312c45f1b1dc4",
+    "rule_decks/mslot.rb": "e13b27c8dbff98162a96a0f2483ab25f41666d8757ccfbb2ca72d9d85766bbce",
+    "rule_decks/nat.rb": "1af61b1c2ec2f91470001ab9fdb0dd6ff86cc513d06008cfd897e4124170440c",
+    "rule_decks/nplus.rb": "e848b12c408a32acb5aafbcd605f4d6a13f3efc496a18f2045f17bbd5aa91514",
+    "rule_decks/nwell.rb": "fe65056bf6179fe43f6f4f2923f3966d03a1231ab310ff6c175c07080d9290ae",
+    "rule_decks/otp_mk.rb": "41e33d7ce9796602c154edc903db259f46a11c61df16039a8fe713751a87b9c7",
+    "rule_decks/poly2.rb": "98872935f83315cce2b59539594aee401f7f1e12e23ad7940cdb8d455cde3891",
+    "rule_decks/pplus.rb": "0cb0ea019125c68bf514c1c3a2c79ff87c87e8d740b695066bad6955e4444f7c",
+    "rule_decks/pres.rb": "4a2d2806dad4e876f3629283caba67be8c3f00af10b2db36c6329dfb9bf37ff8",
+    "rule_decks/sab.rb": "b2bb0b46c9188fae59a44c7cda468db8f16b16b1b77cad309d429241ea5c2d36",
+    "rule_decks/sram_3p3.rb": "cf4535d0577df23780c487715fb2779f518d0fb93535c0ce95b898d6fadadde1",
+    "rule_decks/sram_5p0.rb": "c6a8f80947b071fc15e3ed98261d37c5debc73ac9d2d65012b31da9d3d731e7c",
+    "rule_decks/via.rb": "d48ead7abee03dec2bf9eb0abbf343c407dc4f1fc2e71b30878d38639ecaf5bf",
+    "rule_decks/ymtp_mk.rb": "ca5956582c8639bcf0c4a1f76d7bfd4eaaa91c5c221592051f3a83ad3b264836",
+    "rule_framework.rb": "2a6c37c4151adfd3288fec0e7ff4d17feb79ac653e586b152f0bb7d6ddceb31b"
+  },
+  "deck_options": {
+    "variant": "gf180mcuD",
+    "metal_top": "11K",
+    "metal_level": "5LM",
+    "mim_option": "B",
+    "decks": "all",
+    "run_mode": "deep",
+    "threads": "2",
+    "topcell": "ADC_BLOCK"
+  },
+  "rule_categories": 771,
+  "violation_count": 3830,
+  "rules": {
+    "DCF.1b": {
+      "count": 1,
+      "class": "whole-die density",
+      "reason": "COMP coverage below the die-level minimum; judged over the extent of the layout handed to the deck; this block carries no dummy fill and is not a die",
+      "follow_up": "-",
+      "cells": {
+        "ADC_BLOCK": 1
+      },
+      "first_marker_um": [
+        -9.46,
+        -14.22,
+        662.245,
+        160.58
+      ],
+      "extent_um": [
+        -9.46,
+        -14.22,
+        662.245,
+        160.58
+      ]
+    },
+    "DF.6_LV": {
+      "count": 395,
+      "class": "real defect",
+      "reason": "COMP does not extend past the Poly2 edge; the same flush edge as PL.4_LV",
+      "follow_up": "#1402",
+      "cells": {
+        "ADC_DECODE_BANK_N": 180,
+        "ADC_DECODE_BANK_P": 180,
+        "ADC_TOP_SW": 8,
+        "COMPARATOR": 27
+      },
+      "first_marker_um": [
+        0.86,
+        4.0,
+        1.69,
+        4.0
+      ],
+      "extent_um": [
+        0.86,
+        4.0,
+        573.02,
+        85.58
+      ]
+    },
+    "M1.4": {
+      "count": 1,
+      "class": "whole-die density",
+      "reason": "Metal1 coverage below the die-level minimum; judged over the extent of the layout handed to the deck; this block carries no dummy fill and is not a die",
+      "follow_up": "-",
+      "cells": {
+        "ADC_BLOCK": 1
+      },
+      "first_marker_um": [
+        -9.46,
+        -14.22,
+        662.245,
+        160.58
+      ],
+      "extent_um": [
+        -9.46,
+        -14.22,
+        662.245,
+        160.58
+      ]
+    },
+    "M2.4": {
+      "count": 1,
+      "class": "whole-die density",
+      "reason": "Metal2 coverage below the die-level minimum; judged over the extent of the layout handed to the deck; this block carries no dummy fill and is not a die",
+      "follow_up": "-",
+      "cells": {
+        "ADC_BLOCK": 1
+      },
+      "first_marker_um": [
+        -9.46,
+        -14.22,
+        662.245,
+        160.58
+      ],
+      "extent_um": [
+        -9.46,
+        -14.22,
+        662.245,
+        160.58
+      ]
+    },
+    "M3.4": {
+      "count": 1,
+      "class": "whole-die density",
+      "reason": "Metal3 coverage below the die-level minimum; judged over the extent of the layout handed to the deck; this block carries no dummy fill and is not a die",
+      "follow_up": "-",
+      "cells": {
+        "ADC_BLOCK": 1
+      },
+      "first_marker_um": [
+        -9.46,
+        -14.22,
+        662.245,
+        160.58
+      ],
+      "extent_um": [
+        -9.46,
+        -14.22,
+        662.245,
+        160.58
+      ]
+    },
+    "M4.4": {
+      "count": 1,
+      "class": "whole-die density",
+      "reason": "Metal4 coverage below the die-level minimum; judged over the extent of the layout handed to the deck; this block carries no dummy fill and is not a die",
+      "follow_up": "-",
+      "cells": {
+        "ADC_BLOCK": 1
+      },
+      "first_marker_um": [
+        -9.46,
+        -14.22,
+        662.245,
+        160.58
+      ],
+      "extent_um": [
+        -9.46,
+        -14.22,
+        662.245,
+        160.58
+      ]
+    },
+    "M5.4": {
+      "count": 1,
+      "class": "whole-die density",
+      "reason": "Metal5 coverage below the die-level minimum; judged over the extent of the layout handed to the deck; this block carries no dummy fill and is not a die",
+      "follow_up": "-",
+      "cells": {
+        "ADC_BLOCK": 1
+      },
+      "first_marker_um": [
+        -9.46,
+        -14.22,
+        662.245,
+        160.58
+      ],
+      "extent_um": [
+        -9.46,
+        -14.22,
+        662.245,
+        160.58
+      ]
+    },
+    "MIMTM.7": {
+      "count": 200,
+      "class": "real defect",
+      "reason": "the 100 dummy plates per CDAC array are drawn without CAP_MK",
+      "follow_up": "#1404",
+      "cells": {
+        "ADC_CDAC_ARRAY_N": 100,
+        "ADC_CDAC_ARRAY_P": 100
+      },
+      "first_marker_um": [
+        -5.8,
+        44.12,
+        -1.8,
+        48.12
+      ],
+      "extent_um": [
+        -5.8,
+        44.12,
+        430.8,
+        156.92
+      ]
+    },
+    "MIMTM.8a": {
+      "count": 1224,
+      "class": "real defect",
+      "reason": "every FuseTop plate is 4.0 x 4.0 um = 16 um2; minimum is 25 um2. Set by DR-0019, so needs a spec decision",
+      "follow_up": "#1403",
+      "cells": {
+        "ADC_CDAC_ARRAY_N": 612,
+        "ADC_CDAC_ARRAY_P": 612
+      },
+      "first_marker_um": [
+        -5.8,
+        44.12,
+        -1.8,
+        48.12
+      ],
+      "extent_um": [
+        -5.8,
+        44.12,
+        430.8,
+        156.92
+      ]
+    },
+    "MT.3": {
+      "count": 1,
+      "class": "whole-die density",
+      "reason": "MetalTop coverage below the die-level minimum; judged over the extent of the layout handed to the deck; this block carries no dummy fill and is not a die",
+      "follow_up": "-",
+      "cells": {
+        "ADC_BLOCK": 1
+      },
+      "first_marker_um": [
+        -9.46,
+        -14.22,
+        662.245,
+        160.58
+      ],
+      "extent_um": [
+        -9.46,
+        -14.22,
+        662.245,
+        160.58
+      ]
+    },
+    "PL.4_LV": {
+      "count": 395,
+      "class": "real defect",
+      "reason": "no Poly2 end cap (0 um, needs 0.22): draw_mosfet ends the gate stripe flush with the active's top edge",
+      "follow_up": "#1402",
+      "cells": {
+        "ADC_DECODE_BANK_N": 180,
+        "ADC_DECODE_BANK_P": 180,
+        "ADC_TOP_SW": 8,
+        "COMPARATOR": 27
+      },
+      "first_marker_um": [
+        0.88,
+        4.0,
+        1.67,
+        4.0
+      ],
+      "extent_um": [
+        0.88,
+        4.0,
+        573.0,
+        85.58
+      ]
+    },
+    "PL.5a_LV": {
+      "count": 790,
+      "class": "real defect",
+      "reason": "field Poly2 to COMP 0 um (needs 0.1): draw_mosfet's gate head (field poly) abuts the active's bottom edge, two places per device",
+      "follow_up": "#1402",
+      "cells": {
+        "ADC_DECODE_BANK_N": 360,
+        "ADC_DECODE_BANK_P": 360,
+        "ADC_TOP_SW": 16,
+        "COMPARATOR": 54
+      },
+      "first_marker_um": [
+        0.7,
+        0.0,
+        1.2,
+        0.0
+      ],
+      "extent_um": [
+        0.7,
+        0.0,
+        573.18,
+        49.92
+      ]
+    },
+    "PL.5b_LV": {
+      "count": 790,
+      "class": "real defect",
+      "reason": "same edges as PL.5a_LV, related-COMP form of the rule",
+      "follow_up": "#1402",
+      "cells": {
+        "ADC_DECODE_BANK_N": 360,
+        "ADC_DECODE_BANK_P": 360,
+        "ADC_TOP_SW": 16,
+        "COMPARATOR": 54
+      },
+      "first_marker_um": [
+        0.7,
+        0.0,
+        1.2,
+        0.0
+      ],
+      "extent_um": [
+        0.7,
+        0.0,
+        573.18,
+        49.92
+      ]
+    },
+    "PL.8": {
+      "count": 1,
+      "class": "whole-die density",
+      "reason": "Poly2 coverage below the die-level minimum; judged over the extent of the layout handed to the deck; this block carries no dummy fill and is not a die",
+      "follow_up": "-",
+      "cells": {
+        "ADC_BLOCK": 1
+      },
+      "first_marker_um": [
+        -9.46,
+        -14.22,
+        662.245,
+        160.58
+      ],
+      "extent_um": [
+        -9.46,
+        -14.22,
+        662.245,
+        160.58
+      ]
+    },
+    "SB.10": {
+      "count": 28,
+      "class": "real defect",
+      "reason": "comparator load resistors: SAB coincides with the Poly2 body",
+      "follow_up": "#838",
+      "cells": {
+        "COMPARATOR": 28
+      },
+      "first_marker_um": [
+        574.78,
+        46.06,
+        574.78,
+        83.33
+      ],
+      "extent_um": [
+        574.78,
+        46.06,
+        586.93,
+        83.33
+      ]
+    }
+  },
+  "curated_comparison": {
+    "curated_report": "layout/drc/reports/20261224-034009-8379d190/adc_block.drc.json",
+    "curated_markers": 28,
+    "native_sb10_markers": 28,
+    "identical_boxes": true
+  },
+  "negative_control": {
+    "planted_rule": "CO.6a",
+    "native_delta": {
+      "CO.6a": 1
+    },
+    "curated_rule_counts": {
+      "poly2.enclosing.sab.1": 28
+    }
+  }
+}

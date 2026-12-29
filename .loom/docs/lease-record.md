@@ -876,6 +876,11 @@ only when an App-authored record like this names its session and runtime.
   `branch_creation` activity record, so a rebase or amend counts. An attended
   Doctor that pushes under a person's login (not the writer App) sees its own
   pushes as foreign; it runs with `LOOM_DOCTOR_PUSH_WINDOW_MINUTES=0`.
+  In a private-clone seat the guard uses the writer slug the host proved
+  against the exact token passed to the job (`LOOM_DISPATCHED_WRITER_SLUG`,
+  #17921). This identifies pushes only in the dispatched clone and its linked
+  worktrees. Without that proof the guard stands down on every recent push,
+  including one attributed to a locally configured writer.
   These are evidence beyond the PR's own lease list,
   so an unreadable closing-issue list or activity read proceeds. A fork head
   is not checked. A re-attach to the claimant's own live lease skips the
@@ -998,6 +1003,32 @@ only when an App-authored record like this names its session and runtime.
   immediately. Other live leases and any Judge no-verdict hold still apply. A
   Judge's or a Doctor's release may also write a no-change record, and apply
   the per-head bound's hold (both below).
+- **A Champion merge lease records its step's outcome (#12616, #17033).** A
+  `champion_merge` step's `release` may pass `--outcome <word>` and, for a
+  `requeued` / `skipped` stop, `--reason <gate>`; its released marker carries
+  them (`… step=champion_merge outcome=skipped reason=guard_refused -->`). A
+  merge records only its identity; a release passed no outcome records
+  `outcome=none`. The step engine pre-claims that lease for the session, and a
+  session can end without releasing it — believing the lease is not its own,
+  or dying on its release. The daemon's `reap` then records what the step
+  itself wrote: it reads the terminal `CHAMPION-STEP` line of the completed
+  reply in that dispatch and hands the word and gate to `lease pr reap`
+  (`--outcome`, `--gate`), and every such reaped record names why the daemon
+  released it, `reaped=<reason>` (`exited`, `timeout`, `cancelled`,
+  `launch_rejected`, `provider_exhausted`, `rate_limited`,
+  `sandbox_unavailable` or `seat_busy`). A step that wrote no line leaves
+  `outcome=none reaped=<reason>`. The visible comment also gives the outcome,
+  any stop reason and the reason for the reap. If the step supplied no outcome,
+  the comment says so. Only the matching PR and sweep receive the step's outcome.
+  Current Codex launches use the adapter's stdout capture. Compatibility
+  text launches require completion evidence in the same dispatch. When
+  the daemon reports a sandbox failure alongside a completed reply, the
+  reap reason and the step's reported gate both appear on the lease.
+  A failed release leaves the lease on the daemon's list so it can retry the
+  forge update when the step ends.
+  Readers of the identity read the first three tokens only, and nothing
+  parses these fields back off the forge: the step's journal is the
+  telemetry source, and a reap journals nothing.
 - **`check`** prints `PR_LEASE_STATE=free|held-self|held-peer|unknown|deferred`:
   the PR-phase shape of #11118's `claim_state(item)`.
   This read-only command exits 0 for `free`, `held-self` or `deferred`, 4 for

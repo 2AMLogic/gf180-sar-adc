@@ -98,22 +98,30 @@ WEIGHT_ORDER = [256, 128, 64, 32, 16, 8, 4, 2, 1]
 #: footprint, which `geometry.draw_mim_cap` derives from it. DR-0019 resized
 #: it from 17.24 fF / 2714 nm to close the gain-error matching gap.
 UNIT_CAP_NM = 4000
-#: Tiling pitch, **derived** from the two MiM rules the pinned deck checks
-#: rather than chosen: the drawn footprint is the plate plus
-#: `mim.enclosing.fusetop.1`'s 0.6 um Metal4 ring on every side (`MIMTM.3`),
-#: and adjacent footprints must clear `mim.space.1`'s 1.2 um (`MIMTM.1`).
-#: 4.0 + 2 x 0.6 + 1.2 = 6.4 um. This was 5.114 um at DR-0019's superseded
-#: 2.7136 um plate, and 3.914 um before issue #70 -- that oldest construction
-#: took the plate as the *Metal4* size and shrank FuseTop inside it, which
-#: drew neither the ratified device nor a legal stack. Both steps grew the
-#: array, and both are the DRM's numbers applied to a ratified plate size,
-#: not choices this layout makes.
-UNIT_PITCH, _UNIT_PITCH_Y = geo.mim_pitch(UNIT_CAP_NM, UNIT_CAP_NM)
-assert UNIT_PITCH == _UNIT_PITCH_Y == 6400, (
-    f"unit pitch drifted to {UNIT_PITCH} x {_UNIT_PITCH_Y} nm"
-)
-#: Bottom-plate-to-bottom-plate gap between adjacent units (`mim.space.1`).
+#: Tiling pitch, **derived** from the MiM rules the pinned deck checks and
+#: the DRM rules it does not, rather than chosen. X: the drawn footprint is
+#: the plate plus `mim.enclosing.fusetop.1`'s 0.6 um Metal4 ring on either
+#: side (`MIMTM.3`), and adjacent footprints must clear `mim.space.1`'s
+#: 1.2 um (`MIMTM.1`): 4.0 + 2 x 0.6 + 1.2 = 6.4 um. Y: the footprint also
+#: carries the 1.06 um bottom-plate landing tab `MIMTM.10(b)` needs for
+#: its Via4 (issue #1419), and below it every row needs a routing channel
+#: for its units' down-stack patches -- `MIMTM.1`'s 1.2 um, the 0.54 um
+#: patch, 1.2 um again -- so 4.0 + 0.6 + 1.06 + 1.2 + 0.54 + 1.2 = 8.6 um.
+#: It was 6.4 um square with the Via3-in-the-ring contact that `MIMTM.10`
+#: forbids, 5.114 um at DR-0019's superseded 2.7136 um plate, and 3.914 um
+#: before issue #70 -- that oldest construction took the plate as the
+#: *Metal4* size and shrank FuseTop inside it, which drew neither the
+#: ratified device nor a legal stack. Every step is a DRM number applied to
+#: a ratified plate size, not a choice this layout makes.
+UNIT_PITCH, UNIT_PITCH_Y = geo.mim_pitch(UNIT_CAP_NM, UNIT_CAP_NM)
+assert UNIT_PITCH == 6400, f"unit pitch drifted to {UNIT_PITCH} nm in X"
+assert UNIT_PITCH_Y == 8600, f"unit row pitch drifted to {UNIT_PITCH_Y} nm in Y"
+#: Bottom-plate-to-bottom-plate gap between adjacent units in a row
+#: (`mim.space.1`).
 UNIT_CAP_GAP = geo.MIM_M4_SPACE
+#: Row-to-row channel below each row's landing tabs: `mim.space.1`, the
+#: down-stack's Metal4 patch, `mim.space.1` (`geo.MIM_DROP_CHANNEL`).
+UNIT_ROW_GAP = geo.MIM_DROP_CHANNEL
 
 #: The tiled array's shape, per side: 32 x 16 = 512 unit positions.
 ARRAY_COLS = 32
@@ -126,11 +134,12 @@ ARRAY_ROWS = 16
 #: >= `metal2.width.1` (280 nm). Verified by `klt drc` against the pinned deck.
 SPINE_W = geo.VIA_SIDE + 2 * geo.VIA_METAL_MARGIN
 #: Y of the shallowest ("track 0") row trunk, as a drop below a row's own
-#: footprint bottom (`r * UNIT_PITCH`): 100 nm into the inter-row gap below the
-#: row, because `geometry.draw_mim_bottom_riser` wires DOWN from the cap's
-#: Metal4 bottom ring (`r*UNIT_PITCH + MIM_M4_ENCLOSURE//2`) and requires the
-#: trunk to sit at/below that ring. Deeper tracks step down by `geo.TRUNK_PITCH`.
-TRUNK_TRACK0_DROP = 100
+#: footprint bottom (`r * UNIT_PITCH_Y`): 100 nm below the channel's
+#: down-stack patches, because `geometry.draw_mim_bottom_riser` lands each
+#: unit's Via3 on a Metal4 patch `geo.MIM_DROP_DEPTH` below the landing tab
+#: and its Metal2 strip is shortest when the trunk sits under that patch.
+#: Deeper tracks step down by `geo.TRUNK_PITCH`.
+TRUNK_TRACK0_DROP = geo.MIM_DROP_DEPTH + 100 + geo.TRUNK_H // 2
 #: Column index of the inter-column gap each weight's spine occupies, spread
 #: every third column so no two spines share or neighbour a gap. Ten weights
 #: (nine `WEIGHT_ORDER` + `term`), gaps after columns 1, 4, ... 28 -- all
@@ -148,7 +157,7 @@ SPINE_GAP_BASE = 1
 #: block-level route below into a straight Metal2 drop at a known Y instead of
 #: ten special cases, and costs no area: the spine sits in an inter-column gap
 #: it already occupies, and the array cell's bounding box is the dummy ring's.
-SPINE_EXIT_Y = -UNIT_PITCH
+SPINE_EXIT_Y = -UNIT_PITCH_Y
 
 # --- block-level plate routing (issue #86, Part 2 of #81) ------------------ #
 #: Width of a top-level Metal2/Metal3 route. Same via-landing-pad width the
@@ -335,8 +344,9 @@ def centroid_tiling(
        sits wherever that pair landed and its individual displacement is not
        bounded by half a pitch. For the array this file actually builds
        (32 x 16, `WEIGHT_ORDER` plus `term`) the shared pair is `(30, 7)` /
-       `(1, 8)`: each odd group sits (14.5, 0.5) pitches -- (74.2, 2.6) um
-       at `UNIT_PITCH` -- off the array centre, in opposite directions.
+       `(1, 8)`: each odd group sits (14.5, 0.5) pitches -- (92.8, 4.3) um
+       at `UNIT_PITCH` / `UNIT_PITCH_Y` -- off the array centre, in opposite
+       directions.
        `sim/tests/test_layout_centroid_tiling.py` asserts both halves of
        this (combined centroid exact, individual offsets as measured), so
        neither can drift without a test failing.
@@ -443,14 +453,17 @@ def draw_cdac_array(
     banks -- that is #86):
 
     1. **Row trunks (Metal1).** For each row, one full-width Metal1 bar per
-       weight PRESENT in that row, placed just below the row and marching
-       downward by `geo.TRUNK_PITCH` (a row uses at most six -- asserted -- of
-       the ten weights, so the stack stays shallow and clears the row below).
-       Metal1 does not interact with Metal4/FuseTop, so a trunk freely spans
-       the full array width and runs under the row below's inert caps.
-    2. **Per-unit risers.** `geo.draw_mim_bottom_riser` (unchanged) drops each
-       real unit's Metal4 bottom plate onto its own (row, weight) trunk on
-       Metal3/Metal2 with a Via3/Via2/Via1 stack.
+       weight PRESENT in that row, placed just below the row's routing
+       channel and marching downward by `geo.TRUNK_PITCH` (a row uses at
+       most six -- asserted -- of the ten weights, so the stack stays shallow
+       and clears the row below). Metal1 does not interact with Metal4/
+       FuseTop, so a trunk freely spans the full array width and runs under
+       the row below's inert caps.
+    2. **Per-unit risers.** `geo.draw_mim_bottom_riser` drops each real
+       unit's Metal4 bottom plate onto its own (row, weight) trunk: through
+       the landing tab's Via4 onto Metal5, down to a routing Metal4 patch in
+       the channel below the row (`MIMTM.10` -- no Via3 may touch the
+       plate, issue #1419), then Via3/Via2/Via1 on Metal3/Metal2.
     3. **Per-weight spines (Metal2).** One vertical Metal2 spine per weight, in
        a dedicated inter-column gap, landing a Via1 on every row's trunk for
        that weight -- which merges the per-row segments into ONE array-wide net
@@ -475,23 +488,25 @@ def draw_cdac_array(
     plates: list[kdb.Box] = []
     for (c, r), _group in sorted(assignment.items()):
         cap = geo.draw_mim_cap(
-            cell, layers, c * UNIT_PITCH, r * UNIT_PITCH,
+            cell, layers, c * UNIT_PITCH, r * UNIT_PITCH_Y,
             UNIT_CAP_NM, UNIT_CAP_NM, device=True,
         )
         caps[(c, r)] = cap
         plates.append(cap.plate)
 
     # Full dummy ring: one extra tile all the way round, identical drawn
-    # geometry (same MiM stack, same size), electrically floating -- so an
-    # edge unit sees the same local etch/stress environment as an interior
-    # one (`layout/floorplan-matching-plan.md` Sec 1.3). Kept `device=False`:
-    # unmarked, no Via4, no bottom-plate riser, so it is inert and unconnected.
+    # geometry (same MiM stack, same size, same landing tab), electrically
+    # floating -- so an edge unit sees the same local etch/stress
+    # environment as an interior one
+    # (`layout/floorplan-matching-plan.md` Sec 1.3). Kept `device=False`:
+    # unmarked, no Via4, no bottom-plate riser, so it is inert and
+    # unconnected.
     for c in range(-1, ARRAY_COLS + 1):
         for r in range(-1, ARRAY_ROWS + 1):
             if 0 <= c < ARRAY_COLS and 0 <= r < ARRAY_ROWS:
                 continue
             geo.draw_mim_cap(
-                cell, layers, c * UNIT_PITCH, r * UNIT_PITCH,
+                cell, layers, c * UNIT_PITCH, r * UNIT_PITCH_Y,
                 UNIT_CAP_NM, UNIT_CAP_NM,
             )
 
@@ -499,7 +514,7 @@ def draw_cdac_array(
     metal1 = layers[geo.L_METAL1]
     metal2 = layers[geo.L_METAL2]
     via1 = layers[geo.L_VIA1]
-    foot_w = geo.mim_footprint(UNIT_CAP_NM, UNIT_CAP_NM)[0]
+    foot_w, _foot_h = geo.mim_footprint(UNIT_CAP_NM, UNIT_CAP_NM)
     trunk_x0 = 0
     trunk_x1 = (ARRAY_COLS - 1) * UNIT_PITCH + foot_w
 
@@ -514,7 +529,7 @@ def draw_cdac_array(
             f"row {r} has {len(present)} weights; trunk stack budget is 6"
         )
         for track, g in enumerate(present):
-            ty = r * UNIT_PITCH - TRUNK_TRACK0_DROP - track * geo.TRUNK_PITCH
+            ty = r * UNIT_PITCH_Y - TRUNK_TRACK0_DROP - track * geo.TRUNK_PITCH
             trunks[(r, g)] = kdb.Box(
                 trunk_x0, ty - geo.TRUNK_H // 2, trunk_x1, ty + geo.TRUNK_H // 2
             )
@@ -561,18 +576,25 @@ def draw_cdac_array(
     x_lo = min(p.left for p in plates)
     x_hi = max(p.right for p in plates)
     for r in range(ARRAY_ROWS):
-        y = r * UNIT_PITCH + geo.MIM_M4_ENCLOSURE + UNIT_CAP_NM // 2
-        cell.shapes(metal5).insert(
-            kdb.Box(x_lo, y - strap // 2, x_hi, y + strap // 2)
-        )
+        # On the plate centre, where `draw_mim_cap` puts the top-plate Via4:
+        # the plate starts one landing tab above the unit's own origin.
+        y = r * UNIT_PITCH_Y + geo.MIM_M4_LANDING + UNIT_CAP_NM // 2
+        row_strap = kdb.Box(x_lo, y - strap // 2, x_hi, y + strap // 2)
+        # Same-layer overlap alone merges, so neither DRC nor LVS notices a
+        # strap that only clips a unit's Via4 pad (PR #1458 review).
+        for (c, row), cap in caps.items():
+            assert row != r or (
+                row_strap.bottom <= cap.top_pad.bottom
+                and cap.top_pad.top <= row_strap.top
+            ), f"row {r} strap {row_strap} does not enclose unit {c}'s pad {cap.top_pad}"
+        cell.shapes(metal5).insert(row_strap)
     x_centre = top_plate_exit_x()
     cell.shapes(metal5).insert(
         kdb.Box(
             x_centre - strap,
             -UNIT_CAP_GAP,
             x_centre + strap,
-            (ARRAY_ROWS - 1) * UNIT_PITCH + 2 * geo.MIM_M4_ENCLOSURE
-            + UNIT_CAP_NM + UNIT_CAP_GAP,
+            (ARRAY_ROWS - 1) * UNIT_PITCH_Y + _foot_h + UNIT_ROW_GAP,
         )
     )
     return cell, assignment, spines

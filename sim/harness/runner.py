@@ -231,7 +231,8 @@ class DeckRefs:
 
 def compose_deck(tb: Testbench, pdk: Pdk, point: PvtPoint,
                  num_threads: int = 0, save_measured_only: bool = False,
-                 refs: DeckRefs | None = None) -> str:
+                 refs: DeckRefs | None = None,
+                 save_vectors: list[str] | None = None) -> str:
     """Build the complete, self-contained ngspice deck for one PVT point.
 
     ``num_threads`` (0 = leave ngspice's default alone) emits ``set
@@ -258,6 +259,16 @@ def compose_deck(tb: Testbench, pdk: Pdk, point: PvtPoint,
     that manifest's ratified 8.5 us run, on a 15.7 GB host. With the save
     list the same point holds a flat ~167 MB and runs ~1.3x faster (708 s ->
     549 s to an identical 0.25 us truncation), for identical ``meas`` output.
+
+    ``save_vectors`` is that list already derived and validated
+    (:func:`measured_vectors`). A caller composing many decks off one
+    manifest -- the CLI, under ``--save-measured-vectors`` -- derives it
+    once before any point runs and hands every deck the same ordered list
+    instead of scanning the manifest again per deck (issue #1451).
+    ``None`` (the default) derives it here, so a direct call still gets it
+    from the manifest; ``[]`` is a *validated* empty list, distinct from the
+    flag being off, and emits no ``save`` line exactly as a derived empty
+    one does. It is read only under ``save_measured_only``.
 
     ``refs`` spells the three file references the deck reads (see
     :class:`DeckRefs`); the circuit, the PVT header and the control block are
@@ -316,7 +327,7 @@ def compose_deck(tb: Testbench, pdk: Pdk, point: PvtPoint,
     if num_threads:
         lines.append(f"set num_threads={num_threads}")
     if save_measured_only:
-        vectors = measured_vectors(tb)
+        vectors = measured_vectors(tb) if save_vectors is None else save_vectors
         if vectors:
             lines.append("  save " + " ".join(vectors))
     probes = 0
@@ -597,6 +608,7 @@ def run_point(
     log_dir: Path | None = None,
     num_threads: int = 0,
     save_measured_only: bool = False,
+    save_vectors: list[str] | None = None,
 ) -> PointResult:
     """Simulate one PVT point. Never raises for simulation failure.
 
@@ -605,6 +617,10 @@ def run_point(
     ``<corner-id>.log``; that is the ``sim/<slug>/corners/<record-id>/``
     directory from ``sim/README.md``. It defaults to ``workdir`` so a
     throwaway run does not touch the evidence tree.
+
+    ``save_vectors`` is the save list :func:`compose_deck` emits under
+    ``save_measured_only`` -- the one derived for the whole grid, so a
+    caller that holds it does not have every point derive it again.
     """
     workdir.mkdir(parents=True, exist_ok=True)
     log_dir = workdir if log_dir is None else log_dir
@@ -613,7 +629,7 @@ def run_point(
     log_path = log_dir / f"{point.corner_id}.log"
     deck_path.write_text(compose_deck(
         tb, pdk, point, num_threads=num_threads,
-        save_measured_only=save_measured_only,
+        save_measured_only=save_measured_only, save_vectors=save_vectors,
     ))
 
     started = time.monotonic()
@@ -772,8 +788,14 @@ def run_grid(
     log_dir: Path | None = None,
     num_threads: int = 0,
     save_measured_only: bool = False,
+    save_vectors: list[str] | None = None,
 ) -> list[PointResult]:
-    """Run every PVT point; results come back in grid order regardless of jobs."""
+    """Run every PVT point; results come back in grid order regardless of jobs.
+
+    ``save_vectors`` is the save list every point's deck is composed with
+    under ``save_measured_only`` (:func:`compose_deck`) -- one derivation
+    for the grid, not one manifest scan per point.
+    """
     results: list[PointResult | None] = [None] * len(points)
 
     def _one(index_point):
@@ -781,6 +803,7 @@ def run_grid(
         result = run_point(
             tb, pdk, point, workdir, timeout_s=timeout_s, log_dir=log_dir,
             num_threads=num_threads, save_measured_only=save_measured_only,
+            save_vectors=save_vectors,
         )
         results[index] = result
         if on_result is not None:

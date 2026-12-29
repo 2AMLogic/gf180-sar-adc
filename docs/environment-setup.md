@@ -95,6 +95,60 @@ the same class of signal a bespoke check would add, unlike an unpinned
 The pin is recorded so it stays machine-readable and in sync with this table,
 not because a runtime check is needed on top of Python's own failure mode.
 
+### The ngspice release tarball's SHA-256 (CI source build)
+
+The CI build does not trust its download. `setup-ngspice` fetches
+`ngspice-<major>.tar.gz` from upstream's `old-releases/` folder and, since
+issue #1363, verifies it against a digest recorded **before** anything is
+unpacked or compiled, because that binary produces every nightly simulation
+result and is cached for every later job.
+
+| Release | Size | SHA-256 |
+|---|---|---|
+| `ngspice-46.tar.gz` | 10,504,768 bytes | `a0d1699af1940b06649276dcd6ff5a566c8c0cad01b2f7b5e99dedbb4d64c19b` |
+
+The digest is cross-checked against two independent sources: the MacPorts
+[`science/ngspice` Portfile for 46 at `5242d77a`](https://github.com/macports/macports-ports/blob/5242d77a265d4e484251998c03117f4c9ae2ba6d/science/ngspice/Portfile#L26-L28)
+lists the same SHA-256 and size, and a fresh download from the action's URL
+matched it (measured 2026-12-26 and 2026-12-27; it unpacks to `ngspice-46/`).
+
+**Where it lives, and why not in `sim/toolchain.json`.** The digest is in
+[`SHA256SUMS`](../.github/actions/setup-ngspice/SHA256SUMS), beside the action,
+in `sha256sum`'s own format — one line per release the action builds. It is
+deliberately **not** a key in `sim/toolchain.json`: every public key there is
+printed as a satisfied runtime pin in each simulation record
+(`sim/harness/report.py`), and a run on a locally installed ngspice 47 would
+then claim to have satisfied the version-46 tarball's digest, which is false
+provenance. The digest belongs to the CI source build; the floor
+(`ngspice_min_major`) belongs to the local engine.
+
+**How it is checked.** [`verify-release.sh`](../.github/actions/setup-ngspice/verify-release.sh)
+is the one verification path. The action runs it once *before* the cache
+restore, to resolve the digest into the cache key — so a version with no
+recorded digest fails there, naming the version, before any download — and
+once on the downloaded file, before `tar`. A mismatch fails the step naming
+both the recorded and the downloaded digest. Both failures are exercised
+locally by `sim/tests/test_issue1363_ngspice_release_digest.py`.
+
+**On a pin bump** (say `ngspice_min_major` 46 → 47), in the same change:
+
+1. Download the new tarball and cross-check its digest against a second
+   source (the MacPorts Portfile for that version), as was done for 46.
+2. Add one line to `SHA256SUMS`: `<sha256>␣␣ngspice-47.tar.gz`. The action
+   refuses to build a version that has no line.
+3. Bump `ngspice_min_major` in `sim/toolchain.json` and the table above, and
+   re-run `bash sim/selftest.sh`.
+
+No separate step is needed to invalidate the older build cache: the key is
+`ngspice-<major>-<os>-<arch>-<full SHA-256 digest>-v2`, so it changes
+with the version and with the digest. The first run after a bump is a cache
+miss that builds from the verified tarball, and the previous entry is never
+looked up again. A corrected digest for the *same* version moves the key the
+same way, so a build from the old bytes cannot be reused. The `-v2` suffix is
+the build recipe itself (configure flags): entries under `-v1` predate the
+check and were built from unverified downloads, which is why the suffix moved
+when the check was added; bump it again if the recipe changes.
+
 ## 2. Build xschem from source
 
 `xschem` has **no Homebrew formula** on macOS (`brew search xschem` / `brew

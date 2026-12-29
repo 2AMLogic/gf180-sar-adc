@@ -1,7 +1,8 @@
-# Stage D pre-launch record (issue #303), 2026-12-25
+# Stage D pre-launch record (issue #303), 2026-12-25 and 2026-12-26
 
 **Stage D was not launched.** No job was submitted, nothing was simulated and
-nothing was spent. Both of the approved single attempts are unused.
+nothing was spent, in three sessions. Both of the approved single attempts are
+unused.
 
 Plan: [`../20261020-issue-584-bad-loop-abort-diagnosis-and-pilot-plan.md`](../20261020-issue-584-bad-loop-abort-diagnosis-and-pilot-plan.md) §6.
 
@@ -17,7 +18,11 @@ Plan: [`../20261020-issue-584-bad-loop-abort-diagnosis-and-pilot-plan.md`](../20
 | `runner-image-recheck-20261225T220600Z.json` | the image identity re-read at 22:05 UTC (`prelaunch-recheck.sh`) |
 | `fleet-status-20261225T214712Z.json`, `fleet-status-20261225T220431Z.json` | two raw `batch-fleet-provision.sh status --json` readings, each hold named |
 | `prelaunch-recheck.sh` | step 1 of "Launching later", as a script |
-| `launch-stage-d.sh` | steps 3 to 5 of "Launching later" and the §6.2 `--batch-set` command, as a script |
+| `launch-stage-d.sh` | steps 3 to 5 of "Launching later" and the §6.2 `--batch-set` command, as a script; since 2026-12-26 it checks which `design.ngspice` the job would carry (below) |
+| `test-launch-stage-d.sh` | offline regression test for `launch-stage-d.sh`: local bare repositories and a stand-in `klt`, no submit |
+| `runner-image-recheck-20261226T054410Z.json` | the image identity re-read at 05:44 UTC on 2026-12-26 (third session) |
+| `fleet-status-20261226T054458Z.json`, `fleet-status-20261226T054811Z.json` | two raw `status --json` readings from the third session |
+| `capacity-readings.txt`, third section | 05:58 to 06:43 UTC on 2026-12-26 |
 
 Receipt 1 is `sim/adc-enob-fft/investigations/20261221-issue-1347-data/points.json`,
 receipt 2 is 2AMLogic/2am#10048, receipt 4 is the 2026-10-29 approval on #303.
@@ -55,35 +60,135 @@ the fleet read again from this worker. No job was submitted.
   or less, which narrows the second to the 16-vCPU types; 160 admits both on
   the full pool. No reading was at or below 176.
 - **So no submit.** §6.4 makes a capacity refusal a hard stop that is reported
-  and not retried. A no-wait submit here would have been refused and would
-  have ended the approval without a job. 2AMLogic/2am#10334 tracks the stale
-  holds and the counted evaluation holds; 2AMLogic/klayout-tools#11274 tracks
-  that the members of one `--batch-set` count each other's hold.
+  and not retried. A no-wait submit here risked a refusal that would have ended
+  the approval without a job. 2AMLogic/2am#10334 tracks the stale holds and the
+  counted evaluation holds; 2AMLogic/klayout-tools#11274 tracks that the members
+  of one `--batch-set` count each other's hold.
+
+## Why it was not submitted a third time, 05:45 to 06:43 UTC on 2026-12-26
+
+2AMLogic/2am#10334 was closed by 2AMLogic/2am#10346 (merged 05:23 UTC) and
+#303 was promoted again. The receipts were checked once more and the fleet was
+read 59 times, every 36 to 57 s. No job was submitted; both single attempts
+are still unused.
+
+- **Receipts still on file.** The image is unchanged at 05:44 UTC: the S3
+  pointer and the launch template's v16 default both read
+  `ami-001472b34c8e75632`, klt `0.10.0`, open_pdks `f6eeac7d…`
+  (`runner-image-recheck-20261226T054410Z.json`). The §6.2 script reproduces
+  `a6df36bd…` and `4b18935b…`; with client `0.10.13.dev94` both `--dry-run`
+  outputs equal the committed ones except the client version string.
+- **Three `request-` holds of ended jobs still count 96 vCPU.**
+  `klt-sim-462908d2e9bc` (gate armed, job status unknown, written 2026-12-25
+  02:06 UTC), `klt-sim-6fae6101b8f5` (armed, done, 13:23 UTC) and
+  `klt-sim-afdb52ff84a3` (failed, 21:51 UTC) were in all 59 readings. The first
+  two are the holds 2AMLogic/2am#10309 asked an operator to release by hand;
+  2AMLogic/2am#10329 only made `reconcile` name them, and nothing releases an
+  armed hold otherwise. 2AMLogic/2am#10366 tracks their release.
+- **The queue behind them never cleared.** `capacity-readings.txt`, third
+  section: 1 to 7 instances (16 to 112 vCPU in use), `in use + request holds`
+  between 128 and 256, and 1 to 17 dated holds of other launches in every
+  reading. The screening rule for submitting (step 2 below) is that sum plus
+  32 vCPU per dated hold at 176 or less; its least reading was 224, at
+  06:12:13 UTC. Nineteen readings had the sum at 160 or less, room for the pair
+  if nothing had been waiting, and each had 2 to 15 dated holds ahead of it.
+  Room that appeared was taken within a minute (06:01:40 UTC: 1 instance,
+  16 vCPU in use, three new requests and eight waiting holds).
+- **What the readings do and do not show.** Every reading missed the screening
+  rule, which counts each dated hold as if it will take 32 vCPU. That is the
+  worst case, not an admission result. A launcher preflight re-reads those holds
+  and drops the ones released while it waits: at 05:59:52 UTC the sum was 144
+  and all 14 dated holds were waiting. Nothing was submitted, so how they would
+  have resolved for this pair is not known.
+- **So no submit.** §6.4 makes a capacity refusal a hard stop that is
+  reported, not retried. The risk was that one or both members would be refused,
+  ending the approval without the A/B pair.
+- **A second defect, found and fixed before any launch.** This worker has a
+  legacy `~/.volare`, so the job would have carried the older tree's
+  `design.ngspice` (`091cb530…`, the include the #582 jobs carried) while the
+  models came from the pinned tree. The previous `launch-stage-d.sh` only
+  supplied the path when it was absent. It now also checks what will ship, and
+  refuses any other file (step 3 below).
 
 ## Launching later
 
+Run steps 1 and 3 from this directory. The image receipt and the run directory
+are separate paths: the launch script refuses a `<run-dir>` that already exists.
+
 1. Re-check the image:
-   `bash prelaunch-recheck.sh <run-dir>/runner-image-recheck.json`. Exit 0 means
+   `bash prelaunch-recheck.sh runner-image-recheck-<UTC>.json`. Exit 0 means
    it is still `ami-001472b34c8e75632` with klt `0.10.0`. Any other exit, stop
    and report: receipts 1 and 2 do not carry over.
 2. Read the fleet: `batch-fleet-provision.sh status --json --profile batch-runner-submit`
-   (2am checkout). Submit only when running vCPU plus every hold that is not a
-   dated hold still being evaluated is 176 or less. The reading takes 13 to 23 s
-   and another launch's evaluation hold lives 3 to 50 s, so it shows whether
-   the fleet has room, not the instant to fire.
-3. Launch: `bash launch-stage-d.sh <run-dir>`. It exports `PDK_ROOT` as the
-   pinned open_pdks tree, requires a `0.10.x` klt client, and runs the §6.2
-   `--batch-set` command with `--max-in-flight 2 --capacity-retries 0`. It
-   refuses to start once a `run-*` directory here has started a launch.
+   (2am checkout). As a conservative screening rule, not a prediction of
+   admission, submit only when `in_use + request holds + 32 × dated holds`
+   is 176 or less. With the 2am#10346 launcher (2am `9b79b0db2` or later) a
+   launch counts, at dispatch, the running vCPU and every `request-` hold, with
+   its own 32 vCPU on top, and no unmarked dated hold; before that, at its
+   preflight, it waits up to 20 s for the dated holds ahead of it and then
+   counts each one still undecided at 32 vCPU. klt runs the two members of one
+   `--batch-set` at the same time, so each also counts the other's hold. At 160
+   or less with no dated hold both jobs take the full pool; at 176 the second is
+   narrowed to the 16-vCPU types. A `request-` hold whose gate is `armed` stays
+   counted until released by hand (`batch-fleet.md`, "Finding an old request
+   hold"), so three such holds take 96 of the 224 for as long as they stand.
+   The reading takes 15 to 35 s and room that appears is taken within a minute,
+   so it shows whether the fleet has room, not the instant to fire.
+3. Launch: `bash launch-stage-d.sh run-<UTC>`, a directory not yet there. It exports `PDK_ROOT` as the
+   pinned open_pdks tree, requires a `0.10.x` klt client, checks which
+   `design.ngspice` the job would carry (below), and runs the §6.2 `--batch-set`
+   command with `--max-in-flight 2 --capacity-retries 0`. It refuses to start
+   once a `run-*` directory here has started a launch, or once
+   `refs/claims/issue-303-stage-d` exists in
+   `https://github.com/2AMLogic/gf180-sar-adc.git`. It creates that ref with
+   a push that fails if the ref exists, so one caller wins across all workers
+   and checkouts. The ref is removed if the script stops before submitting and
+   kept once it submits, so a second worker refuses even if the first is lost
+   before it publishes its run directory. The ref is made, read and removed at
+   that URL, not at the checkout's `origin`; a git configuration that rewrites
+   it for fetch or push refuses, without printing the rewrite's destination.
+  The two requests and the netlist body must hash to the §6.2 values. A killed
+  script can leave the ref behind:
+   establish that no job was submitted before removing it. It also requires
+   `KLT_BATCH_PROVISION_SCRIPT` to name an executable tracked in a checkout
+   with no uncommitted change beside it, gives klt that path, and requires
+   `launch-environment.txt` (with the provisioner's path, checkout revision and
+   sha256) to be written in full and both batch logs to be open before the
+   attempt counts as started. `test-launch-stage-d.sh` exercises these refusals
+   with local repositories and a stand-in for klt.
 
-Step 3's `.volare` shim: the netlist's `.include` of
-`/home/ubuntu/.volare/gf180mcuD/libs.tech/ngspice/design.ngspice` does not
-resolve on a host without that store, so the script symlinks that one path to
-the pinned tree's `design.ngspice` (sha256 begins `7e222f05`) while klt runs
-and removes it on exit. klt's netlist stager (`sim_staging.stage_netlist`,
-called directly, no submit) ships the file with the job and rewrites the
-include to `"design.ngspice"`, so the runner does not need the host path.
-`--dry-run` does not list it in `staged_files`.
+Step 3's `.volare` include. The netlist body's `.include` of
+`/home/ubuntu/.volare/gf180mcuD/libs.tech/ngspice/design.ngspice` is copied by
+klt's netlist stager (`sim_staging.stage_netlist`) from the submitting host
+into the job, and rewritten there to `.include "design.ngspice"`. So the runner
+reads whatever file that path holds on the launching host, whatever `PDK_ROOT`
+says, and `--dry-run` does not show it: `staged_files` is empty
+(2AMLogic/klayout-tools#11335). The script checks the sha256 of that path
+against the pinned file (`7e222f05…`) before anything is submitted and writes
+it to `launch-environment.txt`:
+
+- The path is absent (a worker without `~/.volare`): the script links it to the
+  pinned tree while klt runs and removes the link on exit.
+- The path holds the pinned file: nothing is changed.
+- The path holds any other file: the script refuses. That is a worker with a
+  legacy `~/.volare`, where the link points at the older `c6d73a35…` tree and
+  the file is `091cb530…`, the include the #582 jobs carried. The link is
+  shared by every job on the host, so the script does not repoint it. Launch
+  from another worker.
+
+Checked on 2026-12-26 on a worker with the legacy link, with the stager called
+directly and no submit: it ships `091cb530…`.
+
+After collection, read `environment.netlist_closure[]` in each member's
+report: the `scope: "external"` entry is the shipped include, and its sha256
+must be `7e222f05…`, the pinned file. The three #582 reports carry
+`091cb530…` there, so #582 ran with the legacy file. The two spell the same
+parameters with the same values (`sw_stat_global=0`, `sw_stat_mismatch=0`,
+`mc_skew=3`, `res_mc_skew=3`, `cap_mc_skew=3`, `fnoicor=0`): the legacy file
+writes `.param` over `+` continuation lines, the pinned file one
+`.param name=value` per line, and the rest of the diff is comment whitespace.
+A Stage D report should still name it when it compares its abort time with
+#582's.
 
 klt does not create the `--report-out` directory; the script creates `<run-dir>`
 first.

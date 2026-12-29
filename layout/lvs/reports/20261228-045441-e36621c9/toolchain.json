@@ -1,0 +1,14 @@
+{
+  "klt_version": "klt 0.10.0",
+  "klt_path": "/tmp/loom-1419/venv/bin/klt",
+  "klt_required_commands": [
+    "drc",
+    "extract",
+    "lvs"
+  ],
+  "klayout_package": "0.30.14",
+  "python": "3.14.9",
+  "platform": "Linux x86_64",
+  "repo_git_sha": "e36621c9a27f6e14b3246894004260a513caafb9",
+  "repo_dirty": true
+}

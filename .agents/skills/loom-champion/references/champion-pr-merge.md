@@ -24,11 +24,11 @@ This file contains PR auto-merge instructions for the Champion role. **Read this
 - [Held-PR Health Pass (#6720)](champion-pr-merge-part7.md#held-pr-health-pass-6720)
 - [Held-PR Census (report every pass, #6720)](champion-pr-merge-part8.md#held-pr-census-report-every-pass-6720)
 - [Auto-Merge Workflow](champion-pr-merge-part8.md#auto-merge-workflow)
-- [PR Rejection Workflow](champion-pr-merge-part12.md#pr-rejection-workflow)
-- [Capped-PR Recovery Pass (`loom:blocked` + `loom:changes-requested`)](champion-pr-merge-part12.md#capped-pr-recovery-pass-loomblocked--loomchanges-requested)
-- [PR Auto-Merge Batch Processing](champion-pr-merge-part13.md#pr-auto-merge-batch-processing)
-- [Error Handling](champion-pr-merge-part13.md#error-handling)
-- [Return to Main Champion File](champion-pr-merge-part13.md#return-to-main-champion-file)
+- [PR Rejection Workflow](champion-pr-merge-part11.md#pr-rejection-workflow)
+- [Capped-PR Recovery Pass (`loom:blocked` + `loom:changes-requested`)](champion-pr-merge-part11.md#capped-pr-recovery-pass-loomblocked--loomchanges-requested)
+- [PR Auto-Merge Batch Processing](champion-pr-merge-part11.md#pr-auto-merge-batch-processing)
+- [Error Handling](champion-pr-merge-part12.md#error-handling)
+- [Return to Main Champion File](champion-pr-merge-part12.md#return-to-main-champion-file)
 <!-- toc:end -->
 
 
@@ -36,23 +36,28 @@ This file contains PR auto-merge instructions for the Champion role. **Read this
 
 | Part | File | Sections |
 |---|---|---|
-| 1 of 13 | [`champion-pr-merge.md`](./champion-pr-merge.md) | Overview; ⚠️ `--body @path` Does NOT Expand — It Posts the Literal String; Cached forge reads (`gh-cached`, #4667) |
-| 2 of 13 | [`champion-pr-merge-part2.md`](./champion-pr-merge-part2.md) | (continuation) |
-| 3 of 13 | [`champion-pr-merge-part3.md`](./champion-pr-merge-part3.md) | Resync waiver for the kept-set hold (#13096) |
-| 4 of 13 | [`champion-pr-merge-part4.md`](./champion-pr-merge-part4.md) | (continuation) |
-| 5 of 13 | [`champion-pr-merge-part5.md`](./champion-pr-merge-part5.md) | (continuation) |
-| 6 of 13 | [`champion-pr-merge-part6.md`](./champion-pr-merge-part6.md) | `critical-files`: Critical File Exclusion Check; `ratification`: Ratification Hold (#12992); `mergeable`: Merge Conflict Check |
-| 7 of 13 | [`champion-pr-merge-part7.md`](./champion-pr-merge-part7.md) | Held-PR Health Pass (#6720); When this pass runs; What runs, and what does not |
-| 8 of 13 | [`champion-pr-merge-part8.md`](./champion-pr-merge-part8.md) | Held-PR Census (report every pass, #6720); Per-PR Digest (durable across passes, #6851); Auto-Merge Workflow |
-| 9 of 13 | [`champion-pr-merge-part9.md`](./champion-pr-merge-part9.md) | Step 2: Add Pre-Merge Comment; Step 3: Merge the PR; Step 3.5: Rebase conflicting Dependabot siblings (#12948) |
-| 10 of 13 | [`champion-pr-merge-part10.md`](./champion-pr-merge-part10.md) | Step 4: Issue closure is the daemon's; Champion only reads (#14905) |
-| 11 of 13 | [`champion-pr-merge-part11.md`](./champion-pr-merge-part11.md) | Step 5: Unblock Dependent Issues; Step 5.5: Create Follow-on Issues |
-| 12 of 13 | [`champion-pr-merge-part12.md`](./champion-pr-merge-part12.md) | PR Rejection Workflow; Transient failures — keep `loom:pr`, retry next tick; Stale PR (recency check failed), hold-plus-feedback or unheld — comment once, route to Doctor |
-| 13 of 13 | [`champion-pr-merge-part13.md`](./champion-pr-merge-part13.md) | PR Auto-Merge Batch Processing; Error Handling; Exception: exit codes 3-7 — not merged, re-queue, not a failure (#5579, #8896, #10256) |
+| 1 of 12 | [`champion-pr-merge.md`](./champion-pr-merge.md) | Overview; ⚠️ `--body @path` Does NOT Expand — It Posts the Literal String; Cached forge reads (`gh-cached`, #4667) |
+| 2 of 12 | [`champion-pr-merge-part2.md`](./champion-pr-merge-part2.md) | (continuation) |
+| 3 of 12 | [`champion-pr-merge-part3.md`](./champion-pr-merge-part3.md) | Resync waiver for the kept-set hold (#13096) |
+| 4 of 12 | [`champion-pr-merge-part4.md`](./champion-pr-merge-part4.md) | (continuation) |
+| 5 of 12 | [`champion-pr-merge-part5.md`](./champion-pr-merge-part5.md) | (continuation) |
+| 6 of 12 | [`champion-pr-merge-part6.md`](./champion-pr-merge-part6.md) | `critical-files`: Critical File Exclusion Check; `ratification`: Ratification Hold (#12992); `mergeable`: Merge Conflict Check |
+| 7 of 12 | [`champion-pr-merge-part7.md`](./champion-pr-merge-part7.md) | Held-PR Health Pass (#6720); When this pass runs; What runs, and what does not |
+| 8 of 12 | [`champion-pr-merge-part8.md`](./champion-pr-merge-part8.md) | Held-PR Census (report every pass, #6720); Per-PR Digest (durable across passes, #6851); Auto-Merge Workflow |
+| 9 of 12 | [`champion-pr-merge-part9.md`](./champion-pr-merge-part9.md) | Step 2: Add Pre-Merge Comment; Step 3: Merge the PR; Step 3.5: Rebase conflicting Dependabot siblings (#12948) |
+| 10 of 12 | [`champion-pr-merge-part10.md`](./champion-pr-merge-part10.md) | Step 5: Unblock Dependent Issues; Step 5.5: Create Follow-on Issues |
+| 11 of 12 | [`champion-pr-merge-part11.md`](./champion-pr-merge-part11.md) | PR Rejection Workflow; Transient failures — keep `loom:pr`, retry next tick; Stale PR (recency check failed), hold-plus-feedback or unheld — comment once, route to Doctor |
+| 12 of 12 | [`champion-pr-merge-part12.md`](./champion-pr-merge-part12.md) | Error Handling; Exception: exit codes 3-7 — not merged, re-queue, not a failure (#5579, #8896, #10256); Return to Main Champion File |
 
 ## Overview
 
 Auto-merge Judge-approved PRs that are safe, routine, and low-risk.
+
+Why these rules read as they do — the incidents, the rejected alternatives and
+the trade-offs behind them — is history, not instruction:
+workspace `.loom/docs/champion-pr-merge-rationale.md`
+(source: `defaults/docs/champion-pr-merge-rationale.md`). Load it only when
+asked why a rule exists; nothing in it modifies a rule here.
 
 ---
 
@@ -300,13 +305,9 @@ approval on Champion's own hold is retired with the hold kept (#15867, below).
 
 ### Part 1c: Stacked on another open PR, any branch name (#15970)
 
-Part 1's `stacked-on-loom-branch` arm knows a stack only by a Loom branch
-name. An attended session stacks on any name (`feat/cryo-a` → `feat/cryo-b`
-→ …), and those members fell through to the criteria below: held one per
-member with a release that could land nothing, or merged into their parent's
-branch. The resolver closes that. Run it after Part 1's repairs and before
-Part 2 — a member's approval is not what decides anything here, so a stale
-one is left for the pass after its root lands.
+Run it after Part 1's repairs and before Part 2 — a member's approval is not
+what decides anything here, so a stale one is left for the pass after its root
+lands.
 
 ```bash
 champion_stack_root_notice "$PR_NUMBER"
@@ -326,23 +327,15 @@ esac
 # no-stack, or a legacy daemon without the verb: on to Part 2.
 ```
 
-What this replaces, and why it is not a hold: `--release-hold` on a member
-whose parent is an unmerged draft merges nothing (GitHub refuses a draft, and
-the member's base is not the default branch), so the three holds the
-2026-11-29 incident produced were three operator items nobody could use. The
-root notice names the one PR that matters and hands it to Guide; it adds no
-label to any member, so nothing new reaches the operator from a stack.
-
 ### Part 2: Stale approval — the verdict predates the current head (#5686)
 
 Part 1 catches a **contradictory** verdict. This part catches an
 **out-of-date** one, which is the more dangerous failure: `loom:pr` means
-"*this tree* is approved", but before #5686 the label survived any change to
-the head SHA. A PR that was approved, then rebased or force-pushed, kept its
-approval — and Champion would happily auto-merge a tree **no Judge ever
-reviewed**. Nothing in the 6 criteria below catches this: `updatedAt` and CI
-status re-evaluate against the *new* head, but the *approval* is never
-re-checked against it.
+"*this tree* is approved", and an approval that survived a rebase or
+force-push would let Champion auto-merge a tree **no Judge ever reviewed**.
+Nothing in the 6 criteria below catches this: `updatedAt` and CI status
+re-evaluate against the *new* head, but the *approval* is never re-checked
+against it.
 
 Judge now stamps every verdict comment with `<!-- loom:verdict-sha sha=<head>
 verdict=approved|changes-requested -->` (see `judge.md` → "Verdict SHA
@@ -379,25 +372,22 @@ eligible: exit 12 means do not merge, cleared or not.
 PR whose branch was refreshed after the hold — `state=champion-hold`, so
 `loom:pr` + `loom:blocked` and nothing else parked, a trusted
 `champion:hold-state head=<sha>` record standing, and the approval's verdict-sha
-naming a head that is gone — used to deadlock here: STALE, clear suppressed, so
-Judge never saw the new head, this pass never reached the hold's own re-record
-at the new head (#14833), and `merge-pr.sh --release-hold` refused forever on
-the head mismatch. The guard now retires that approval exactly as on an unheld
-PR — auto-merge disarmed, `loom:pr` swapped for `loom:review-requested`, the
-old/new SHA comment posted, with a note that the hold stays — and never writes
-`loom:blocked`. `CLEARED=1` in its output tells that from a suppressed clear;
-`continue` to the next PR either way. Judge's `pr-queue` serves a
-`loom:review-requested` + `loom:blocked` PR with a standing hold marker
-(#11861) and reviews the new head with the hold on; once Judge approves, the PR
-is `loom:pr` + `loom:blocked` at the new head, the guard answers `0`, and this
-pass reaches `merge-risk` / `critical-files`, whose release paths record the
-hold at that head or release it — the step `merge-pr.sh --release-hold` was
-waiting for. In between, do not re-add `loom:pr`, strip `loom:blocked`, or read
-the swap as a foreign park: the operator's standing decision is kept, and only
-an approval no tree can answer for is retired. Every other parked shape —
-another actor's `loom:blocked`, a person's `loom:operator` / `loom:frozen`
-beside it, a held rejection (Doctor's round trip), an approval with no marker
-(#9258) — is still suppressed exactly as before.
+naming a head that is gone — has that approval retired exactly as on an unheld
+PR: auto-merge disarmed, `loom:pr` swapped for `loom:review-requested`, the
+old/new SHA comment posted, with a note that the hold stays, and no
+`loom:blocked` written. `CLEARED=1` in its output tells that from a suppressed
+clear; `continue` to the next PR either way. In between, do not re-add
+`loom:pr`, strip `loom:blocked`, or read the swap as a foreign park: the
+operator's standing decision is kept, and only an approval no tree can answer
+for is retired. Judge's `pr-queue` serves a `loom:review-requested` +
+`loom:blocked` PR with a standing hold marker (#11861) and reviews the new head
+with the hold on; once Judge approves, the PR is `loom:pr` + `loom:blocked` at
+the new head, the guard answers `0`, and this pass reaches `merge-risk` /
+`critical-files`, whose release paths record the hold at that head or release
+it. Every other parked shape — another actor's `loom:blocked`, a person's
+`loom:operator` / `loom:frozen` beside it, a held rejection (Doctor's round
+trip), an approval with no marker (#9258) — is still suppressed exactly as
+before.
 
 ---
 
@@ -439,31 +429,55 @@ the `judge-approval` criterion refuses a file older than 30 minutes. The merge i
 re-checks with single targeted reads (Step 3's hold classify and
 `--expected-head`, and `gh pr checks`).
 
+Run the definition and call below in the same shell. `read_pr_facts` returns a
+nonzero status and prints a skip reason if cleanup, setup or a read fails.
+Only run the remaining criteria after exit 0. For a standalone tool call,
+inspect its exit status. When running the criteria in the same shell, replace
+the final call with `read_pr_facts || exit 1` for a single PR, or
+`read_pr_facts || continue` inside the batch's PR loop. In either case, record
+the skipped PR in the pass summary. A single-PR step finishes with
+`outcome=skipped reason=facts_unread` and its normal lease release.
+
 ```bash
 PR_NUMBER=<number>
 # Pin and facts files live under a per-repo dir in `/tmp`, never under `.git`: a guard that
 # refuses writes into the main checkout's `.git` (Repo Skills') would otherwise end the
 # step `guard_refused` (#13200). The dir is computed in its own plain assignment and
 # the PR number is written out as digits in the written/removed paths below.
-CHAMPION_KEY=$(git rev-parse --path-format=absolute --git-common-dir | sha256sum | cut -c1-12)
-mkdir -p -m 700 /tmp/loom-champion "/tmp/loom-champion/$CHAMPION_KEY"
-rm -f "/tmp/loom-champion/$CHAMPION_KEY/facts-pr-<number>.json"
-# gh's `--json` shape, so every reader below is unchanged. Comments: TRUSTED
-# authors only (#9548). Any failed read -> skip the PR this pass.
-P=$(gh api "repos/{owner}/{repo}/pulls/$PR_NUMBER") &&
-K=$(gh api --paginate "repos/{owner}/{repo}/pulls/$PR_NUMBER/commits?per_page=100") &&
-C=$(loom-daemon forge trusted-comments --fetch "$PR_NUMBER" --gh-shape) &&
-printf '%s\n' "$P" "$K" "$C" | jq -s '.[0] as $p | {labels: [$p.labels[] | {name}], headRefOid: $p.head.sha,
-  mergeable: (if $p.mergeable == true then "MERGEABLE" elif $p.mergeable == false then "CONFLICTING" else "UNKNOWN" end),
-  createdAt: $p.created_at, updatedAt: $p.updated_at, additions: $p.additions, deletions: $p.deletions,
-  commits: [.[1:-1][][] | {oid: .sha, committedDate: .commit.committer.date}], comments: .[-1]}' > "/tmp/loom-champion/$CHAMPION_KEY/facts-pr-<number>.json" \
-  || { rm -f "/tmp/loom-champion/$CHAMPION_KEY/facts-pr-<number>.json"; echo "SKIP #$PR_NUMBER: PR facts unread (or comments unauthenticated) — no merge, no comment"; continue; }  # single-PR step: outcome=skipped reason=facts_unread
+# Remove existing files and dangling symlinks with `rm --`. Codex's command
+# review can refuse force-style `rm` (#17033).
+read_pr_facts() {
+  local P K C CHAMPION_GIT_DIR
+  CHAMPION_GIT_DIR=$(git rev-parse --path-format=absolute --git-common-dir) && [ -n "$CHAMPION_GIT_DIR" ] || { echo "SKIP #$PR_NUMBER: repository lookup failed"; return 1; }
+  CHAMPION_KEY=$(printf '%s\n' "$CHAMPION_GIT_DIR" | { sha256sum 2>/dev/null || shasum -a 256; } | cut -c1-12); [ -n "$CHAMPION_KEY" ] || { echo "SKIP #$PR_NUMBER: PR facts key unavailable"; return 1; }
+  mkdir -p -m 700 /tmp/loom-champion "/tmp/loom-champion/$CHAMPION_KEY" || { echo "SKIP #$PR_NUMBER: PR facts directory unavailable"; return 1; }
+  if [ -e "/tmp/loom-champion/$CHAMPION_KEY/facts-pr-<number>.json" ] || [ -L "/tmp/loom-champion/$CHAMPION_KEY/facts-pr-<number>.json" ]; then
+    rm -- "/tmp/loom-champion/$CHAMPION_KEY/facts-pr-<number>.json" || { echo "SKIP #$PR_NUMBER: stale PR facts could not be removed"; return 1; }
+  fi
+  # gh's `--json` shape, so every reader below is unchanged. Comments: TRUSTED
+  # authors only (#9548). Any failed read -> skip the PR this pass.
+  P=$(gh api "repos/{owner}/{repo}/pulls/$PR_NUMBER") &&
+  K=$(gh api --paginate "repos/{owner}/{repo}/pulls/$PR_NUMBER/commits?per_page=100") &&
+  C=$(loom-daemon forge trusted-comments --fetch "$PR_NUMBER" --gh-shape) &&
+  printf '%s\n' "$P" "$K" "$C" | jq -s '.[0] as $p | {labels: [$p.labels[] | {name}], headRefOid: $p.head.sha,
+    mergeable: (if $p.mergeable == true then "MERGEABLE" elif $p.mergeable == false then "CONFLICTING" else "UNKNOWN" end),
+    createdAt: $p.created_at, updatedAt: $p.updated_at, additions: $p.additions, deletions: $p.deletions,
+    commits: [.[1:-1][][] | {oid: .sha, committedDate: .commit.committer.date}], comments: .[-1]}' > "/tmp/loom-champion/$CHAMPION_KEY/facts-pr-<number>.json" \
+    || {
+      if [ -e "/tmp/loom-champion/$CHAMPION_KEY/facts-pr-<number>.json" ] || [ -L "/tmp/loom-champion/$CHAMPION_KEY/facts-pr-<number>.json" ]; then
+        rm -- "/tmp/loom-champion/$CHAMPION_KEY/facts-pr-<number>.json" || true
+      fi
+      echo "SKIP #$PR_NUMBER: PR facts unread (or comments unauthenticated) — no merge, no comment"
+      return 1
+    }
+}
+read_pr_facts
 ```
 
 The other blocks re-derive the path with the same `PR_FACTS=` line, because
 shell variables do not survive between tool calls. After the PR's last step
 (merged, held, rejected or skipped), remove it with
-`rm -f "/tmp/loom-champion/$CHAMPION_KEY/facts-pr-<number>.json"` (`CHAMPION_KEY` as defined above).
+`if [ -e "/tmp/loom-champion/$CHAMPION_KEY/facts-pr-<number>.json" ] || [ -L "/tmp/loom-champion/$CHAMPION_KEY/facts-pr-<number>.json" ]; then rm -- "/tmp/loom-champion/$CHAMPION_KEY/facts-pr-<number>.json"; fi` (`CHAMPION_KEY` as defined above).
 
 ### `judge-approval`: Label Check
 - [ ] PR has `loom:pr` label (Judge approval)
@@ -473,7 +487,7 @@ shell variables do not survive between tool calls. After the PR's last step
 ```bash
 # Labels from "0. PR facts" (this pass's live read, never "$GH_READ"): all 6
 # safety criteria are merge-gating (see "Cached forge reads").
-CHAMPION_KEY=$(git rev-parse --path-format=absolute --git-common-dir | sha256sum | cut -c1-12)
+CHAMPION_KEY=$(git rev-parse --path-format=absolute --git-common-dir | { sha256sum 2>/dev/null || shasum -a 256; } | cut -c1-12)
 PR_FACTS="/tmp/loom-champion/$CHAMPION_KEY/facts-pr-<number>.json"
 if [ -z "$(find "$PR_FACTS" -mmin -30 2>/dev/null)" ]; then
   echo "FAIL: no PR facts from this pass — run \"0. PR facts\" first"
@@ -528,7 +542,7 @@ gh api "repos/{owner}/{repo}/pulls/$PR_NUMBER/files" --paginate --jq '.[] | "\(.
 gh pr diff "$PR_NUMBER"
 
 # The Judge's verdict comment (how deeply was this verified?), from "0. PR facts"
-CHAMPION_KEY=$(git rev-parse --path-format=absolute --git-common-dir | sha256sum | cut -c1-12)
+CHAMPION_KEY=$(git rev-parse --path-format=absolute --git-common-dir | { sha256sum 2>/dev/null || shasum -a 256; } | cut -c1-12)
 jq -r '.comments[] | select(.body | test("Judge"; "i")) | .body' "/tmp/loom-champion/$CHAMPION_KEY/facts-pr-$PR_NUMBER.json"
 ```
 
@@ -539,23 +553,18 @@ WORK_PLAN.md, README.md}` (three root-level filenames, matched exactly —
 never a substring or nested path, so `docs/README.md` and
 `mcp-loom/README.md` do NOT qualify) **and the PR has no closing-issue
 reference** (#14182: `docs_only_fast_path_closing_check` in the sibling's code block
-must return `ELIGIBLE` — it fails closed on any closing reference and
-on a failed read, because a docs-only diff that auto-closes an issue on
-merge is not a docs-only change) **and any change to WORK_PLAN.md's
-`guide:plan-body` region carries the machine-rendered `written` receipt**
+must return `ELIGIBLE` — it fails closed on any closing reference and on a
+failed read) **and any change to WORK_PLAN.md's `guide:plan-body` region carries the machine-rendered `written` receipt**
 (#15220: `docs_only_fast_path_plan_check` in the sibling's code block must
-return `ELIGIBLE` — it fails closed on a stamp-only region edit, free prose
-in place of the `WORK_PLAN check:` receipt line, a wrong or missing
-render-hash, and any failed read, because nothing mechanical stands behind
-a hand-written region), the `merge-risk` criterion is satisfied without
-judging the axes at all: there is no "load-bearing hunk" to name, blast
-radius is provably confined to non-executing docs, and `git revert -m 1
-<merge-sha>` undoes it. This is a shortcut on **this criterion
-only** — it never substitutes for, and is always subordinate to, the
-sticky-hold precheck (a prior hold on this PR, for whatever reason, is never
-bypassed by this fast path) and the `judge-approval`, `critical-files`, `mergeable`, `recency` and `ci-green` criteria, all of which still
-run normally.
-
+return `ELIGIBLE` — it fails closed on a stamp-only region edit, free prose in
+place of the `WORK_PLAN check:` receipt line, a wrong or missing render-hash,
+and any failed read), the `merge-risk` criterion is satisfied without judging
+the axes at all: there is no "load-bearing hunk" to name. This is a shortcut on
+**this criterion only** — it never substitutes for, and is always subordinate
+to, the sticky-hold precheck (a prior hold on this PR, for whatever reason, is
+never bypassed by this fast path) and the `judge-approval`, `critical-files`,
+`mergeable`, `recency` and `ci-green` criteria, all of which still run
+normally.
 **Never trust a marker, label, or the PR body's stated intent — including
 Judge's own `<!-- loom:docs-fast-path-evaluation -->` comment.** Always
 re-derive the file list yourself, in this pass, from the paginated files API
@@ -614,20 +623,18 @@ sticky-hold precheck) and before judging the four axes below. It is a
 **second, narrower** mechanical shortcut for this criterion: an operator can
 declare a standing authorization for a specific merge-risk **class** (e.g.
 "guard-hook edits, given Judge approval and green CI") once, instead of
-every future PR in that class going through the four-axis judgment. This is
+every future PR in that class going through the four-axis judgment. It is
 orthogonal to two other mechanisms and must not be folded into either:
 
-- `loom:auto-merge-ok` (documented above) is a **per-PR** override applied
-  *after* a hold already exists on *that* PR. A standing authorization
-  instead prevents a hold from ever being written for a PR that matches an
-  authorized class in the first place — it has nothing to say about a PR
-  outside every declared class.
-- The docs-only fast path above is a different, always-safe, hardcoded
-  allowlist (`WORK_LOG.md`/`WORK_PLAN.md`/`README.md`) for the one class
-  that is safe for every repo. A standing authorization is operator-declared
-  per repo and can name genuinely risky-looking files (e.g. guard hooks)
-  that this repo's operator has decided are safe *given stated conditions*.
-
+- `loom:auto-merge-ok` is a **per-PR** override applied *after* a hold already
+  exists on *that* PR. A standing authorization instead prevents a hold from
+  ever being written for a PR that matches an authorized class; it has nothing
+  to say about a PR outside every declared class.
+- The docs-only fast path is a hardcoded, always-safe allowlist
+  (`WORK_LOG.md`/`WORK_PLAN.md`/`README.md`) for the one class that is safe
+  for every repo. A standing authorization is operator-declared per repo and
+  can name genuinely risky-looking files that this repo's operator has decided
+  are safe *given stated conditions*.
 **Config** (optional; absent entirely by default). `champion.standingAuthorizations`,
 an array of classes, read from the **resolved effective config**
 (`loom-daemon config get champion.standingAuthorizations --json`, #12591), so a
@@ -638,25 +645,3 @@ committed file is read directly. In a private-clone seat (`LOOM_PRIVATE_WORKSPAC
 counts (`"tier": "dispatcher"`). Without it the set is **unresolved**: no class
 waives a criterion in this run, the committed file is not read, the loader prints
 why, and a hold records no `auth=` digest:
-
-```json
-{
-  "champion": {
-    "standingAuthorizations": [
-      {
-        "id": "guard-hooks",
-        "description": "Guard hook script changes, given Judge approval and green CI",
-        "filePatterns": [
-          ".loom/hooks/guard-*.sh",
-          "defaults/hooks/guard-*.sh"
-        ],
-        "conditions": ["judgeApproval", "greenCi"]
-      }
-    ]
-  }
-}
-```
-
-**No `champion.standingAuthorizations` key, an empty array, or a missing
-`.loom/config.json`** — this whole section is a no-op and the `merge-risk` criterion's
-behavior is byte-for-byte unchanged from before #6850.

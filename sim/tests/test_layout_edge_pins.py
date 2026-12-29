@@ -134,8 +134,10 @@ class PinManifest(unittest.TestCase):
     def test_no_other_edge_carries_a_pin_and_the_outline_is_unchanged(self):
         edges = {p["edge"] for p in self.manifest["pins"]}
         self.assertEqual(edges, {"west", "south", "interior"})
-        # The pre-#1382 outline: the outline did not move (issue #1382's area row).
-        self.assertEqual(self.manifest["outline_um"], [-9.46, -14.22, 662.245, 160.58])
+        # The outline did not move at #1382 (its area row); it moved 662.245 ->
+        # 662.54 at issue #838, whose comparator load-resistor SAB overhang widened the
+        # block's east side by 0.295 um.
+        self.assertEqual(self.manifest["outline_um"], [-9.46, -14.22, 662.54, 196.24])
 
     def test_pads_do_not_touch_each_other(self):
         pads = [p for p in self.manifest["pins"] if p["edge"] != "interior"]
@@ -195,11 +197,14 @@ class PinManifest(unittest.TestCase):
         self.assertEqual(stranded, [], f"interior pins with no clear south column: {stranded}")
 
     def test_added_metal_is_inside_the_outline_so_the_area_row_does_not_move(self):
-        # Every pad is flush with the old boundary, so the area tally is the
-        # pre-#1382 one to the last digit (issue #1382's area criterion).
+        # Every pad is flush with the boundary, so #1382 left the area tally
+        # where it found it; issue #838's SAB overhang moved it to the comparator's new
+        # width (117,414.034 -> 117,465.6 um^2, 671.705 -> 672.0 um); issue #1419's
+        # MiM landing tab then grew the height (117,465.6 -> 141,429.12 um^2, 174.8 ->
+        # 210.46 um).
         areas = json.loads((ADC_TOP / "area.json").read_text(encoding="utf-8"))
-        self.assertEqual(areas["areas_um2"]["block_total"], 117414.034)
-        self.assertEqual(areas["dimensions_um"]["block"], [671.705, 174.8])
+        self.assertEqual(areas["areas_um2"]["block_total"], 141429.12)
+        self.assertEqual(areas["dimensions_um"]["block"], [672.0, 210.46])
         self.assertEqual(self.manifest["cell"], "ADC_BLOCK")
         added = self.manifest["added_metal_um2"]
         self.assertGreater(added["Metal1"], 0.0)

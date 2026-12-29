@@ -8,6 +8,7 @@ and the grouped chi-square of DR-0051. Stdlib only; no ngspice, klt or network.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import random
@@ -22,6 +23,7 @@ sys.path.insert(0, str(TB))
 
 import analyze_campaign as C  # noqa: E402
 import gen_pilot as G  # noqa: E402
+import merge_rerun as M  # noqa: E402
 import record_writer as W  # noqa: E402
 import sample_size as S  # noqa: E402
 
@@ -361,6 +363,100 @@ class Decision(unittest.TestCase):
         # no rerun report: both stay failed and are reported
         self.assertEqual(len(C.apply_rerun(pop, None)["rerun"]["deterministic"]), 2)
 
+    def test_single_unit_reruns_are_tied_to_their_original_draws(self):
+        """A rerun sent as its own n = 1 request carries sample_index 0 and a fresh mismatch_seed."""
+        vals = normal_values(490, sd=1.2, seed=1)
+        failed = [140, 141, 142, 143, 144]
+        for i in failed:
+            vals[i] = None
+        prim = make_report("tt_v3.30_tp27", vals, 3.3, 21)
+        pop = C.corner_population(prim, ("tt", 3.3, 27))
+        zero = "0" * 64                                                 # make_report's recorded hashes
+
+        def runner(job, **extra):
+            return {"job_id": job, "runner_compatibility": "match", "runner_models_lib_sha256": zero,
+                    "models_lib_comparison": {"status": "match"}, "runner_netlist_closure": [{"sha256": zero}],
+                    "worker_environment": {"pdk_stamp_comparison": {"status": "match"},
+                                           "pdk": {"stamp_sha256": zero, "stamp_scope": "executed", "models_staged": False},
+                                           "simulator": {"binary_sha256": zero}}} | extra
+
+        prim["environment"]["remote"] = {"fleet": [None, runner("orig", corner_ids=[c["corner_id"] for c in prim["corners"]])]}
+
+        def deck(label, seed, load="1p"):
+            return f"* t\n.param mc_sample_index={label}\n.param mc_mismatch_seed={label + 7}\n.options seed={seed}\nC1 a 0 {load}\n"
+
+        with tempfile.TemporaryDirectory() as tmp:
+            units, root = Path(tmp) / "units", Path(tmp) / "reruns"
+            for i in failed + [145]:
+                seed = prim["corners"][i]["monte_carlo"]["seed"]
+                up_at = 20 if i != 145 else math.floor((vals[i] + 6.0) / 0.5)
+                rr = make_report("tt_v3.30_tp27", [0.0], 3.3, 21)
+                rr["corners"] = [corner(0, up_at, seed, 5000 + i, 3.3)]
+                rr["environment"]["remote"] = runner(f"rerun{i}")
+                for path, text in ((units / f"c_mc{i}" / "corner.cir", deck(i, seed)),
+                                   (root / f"rerun_tt_v3.30_tp27_mc{i}" / "c_mc0" / "corner.cir", deck(0, seed)),
+                                   (root / f"rerun_tt_v3.30_tp27_mc{i}" / "report.json", json.dumps(rr))):
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_text(text)
+
+            audited = {"engine_version": "47", "models_lib_sha256": zero, "netlist_closure": {}}
+
+            def run():
+                return M.merge("tt_v3.30_tp27", prim, units, root, set(failed), {145}, audited)
+
+            merged = run()
+            out = C.apply_rerun(pop, merged)
+            self.assertEqual([t["sample_index"] for t in out["rerun"]["transient"]], failed)
+            self.assertEqual((out["rerun"]["deterministic"], out["n_valid"], len(merged["corners"])), ([], 490, 5))
+            self.assertEqual(out["rerun"]["transient"][0]["rerun_identity"]["monte_carlo"]["mismatch_seed"], 5140)
+            self.assertEqual(out["draws"][145], pop["draws"][145])          # the control replaces nothing
+            # negative controls: a rerun under another model library, netlist or engine is not identical
+            path = root / "rerun_tt_v3.30_tp27_mc140" / "report.json"
+            good = path.read_text()
+            for key, value in (("models_lib_sha256", "1" * 64), ("engine_version", "46"),
+                               ("netlist_closure", [{"path": "a.spice", "sha256": zero}])):
+                bad = json.loads(good)
+                bad["environment"][key] = value
+                path.write_text(json.dumps(bad))
+                with self.assertRaisesRegex(ValueError, f"{key} is not the audited one"):
+                    run()
+            path.write_text(good)
+            # the producing shard of a sharded original must agree with the rerun about the models
+            shard = prim["environment"]["remote"]["fleet"][1]
+            kept = json.loads(json.dumps(shard))
+            for key, value, message in (
+                    ("runner_models_lib_sha256", "1" * 64, "original shard orig: runner_models_lib_sha256"),
+                    ("models_lib_comparison", {"status": "mismatch"}, "original shard orig: models_lib_comparison"),
+                    ("runner_netlist_closure", [{"sha256": "1" * 64}], "differ from the original shard"),
+                    ("corner_ids", [], "expected one producing shard")):
+                shard[key] = value
+                with self.assertRaisesRegex(ValueError, message):
+                    run()
+                shard.update(kept)
+            # provisional recoveries are counted as draws but give the corner no verdict
+            self.assertTrue(all(t["rerun_identity"]["provisional"] == M.PROVISIONAL for t in out["rerun"]["transient"]))
+            graded = C.grade_decision(out, 490, True, "grouped")
+            self.assertEqual(graded["verdict"], "ungraded")
+            self.assertIn("rerun result(s) provisional", graded["reason"])
+            # the unpatched default refuses the fixture: the pin is what the command line enforces
+            with self.assertRaisesRegex(ValueError, "not the audited one"):
+                M.merge("tt_v3.30_tp27", prim, units, root, set(failed), {145})
+            # SPICE names are case-insensitive: an upper-case reference still consumes the label
+            used = "R1 a 0 {MC_SAMPLE_INDEX}\n"
+            with self.assertRaisesRegex(ValueError, "consumes an mc_"):
+                M.deck_seed(deck(1, 9) + used, deck(0, 9) + used, "d")
+            # a withheld recovery is missing evidence, never a deterministic failure
+            held = root / "rerun_tt_v3.30_tp27_mc142"
+            held.rename(Path(tmp) / "held")
+            with self.assertRaisesRegex(ValueError, "still needed.*mc142"):
+                run()
+            (Path(tmp) / "held").rename(held)
+            # negative control: a rerun deck that differs in the circuit is not an identical rerun
+            seed = prim["corners"][142]["monte_carlo"]["seed"]
+            (root / "rerun_tt_v3.30_tp27_mc142" / "c_mc0" / "corner.cir").write_text(deck(0, seed, load="2p"))
+            with self.assertRaisesRegex(ValueError, "decks differ"):
+                run()
+
     def test_censored_draw_is_imputed_at_its_range_edge_for_claim_a(self):
         vals = normal_values(150, sd=1.2, seed=1)
         prim = make_report("tt_v3.30_tp27", vals, 3.3, 21)
@@ -383,6 +479,14 @@ class Decision(unittest.TestCase):
         g = C.grade_decision(self.pop(normal_values(150, sd=1.2, seed=1), "ff_v3.63_tm40", vref=3.3, seed=5), 150, True, "grouped")
         self.assertEqual((g["vref_v"], g["point"]["vdd_v"]), (3.3, 3.63))
         self.assertAlmostEqual(g["lsb_mv"], LSB33, places=6)
+
+
+class AuditedRerunClosure(unittest.TestCase):
+    def test_the_repository_netlists_are_the_audited_ones_and_read_no_label(self):
+        for name, digest in M.AUDITED["netlist_closure"].items():
+            data = (TB.parents[2] / name).read_bytes()
+            self.assertEqual(hashlib.sha256(data).hexdigest(), digest, name)
+            self.assertIsNone(M.REFERENCE.search(data.decode()), name)
 
 
 class BlockVerdict(unittest.TestCase):
@@ -460,7 +564,7 @@ class EndToEnd(unittest.TestCase):
             self.assertAlmostEqual(bonf["normality_alpha"], 0.05 / 45)
             rows = csvp.read_text().splitlines()
             self.assertEqual(len(rows) - 1, 45 * n)
-            self.assertEqual(len(rows[0].split(",")), 15)
+            self.assertEqual(len(rows[0].split(",")), 16)
             # the screening-stage record: compact .md + full .json, writer rules enforced, append-only
             stage = root / "stage"
             old_n = G.DEC_N
@@ -657,6 +761,55 @@ class ClaimBYield(unittest.TestCase):
             self.assertEqual(sum(len(m["samples"]) + m.get("failed_unmeasurable", 0) + m["errored"] for m in doc["measurements"]), 45 * n)
             B.build(csvp, dout, bundle)                                 # idempotent
             self.assertEqual(json.loads((bundle / "mc-samples.json").read_text()), doc)
+
+    def test_provisional_rerun_withholds_the_corner_s_spread_and_yield_verdicts(self):
+        """Passed or failed, a provisional 6.6 rerun leaves its corner without either verdict."""
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("ye655p", TB.parent / "yield-evidence" / "build_yield_evidence.py")
+        B = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(B)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            names = [G.point_name(p, v, t) for p, v, t in G.screen_points()[:2]]
+            for i, n in enumerate(names):
+                d = root / "screen" / f"request_screen_{n}"
+                d.mkdir(parents=True)
+                (d / "report.json").write_text(json.dumps(make_report(n, normal_values(30, sd=1.2, seed=i), C.parse_point(n)[1], G.point_seed(n))))
+            out = root / "screen.json"
+            C.main(["screen", "--reports-dir", str(root / "screen"), "--out", str(out)])
+            screen = json.loads(out.read_text())
+            n, (bad, clean) = screen["decision_n"], screen["decision_order"]
+            reports = {}
+            for i, name in enumerate((bad, clean)):
+                vref = G.decision_supplies(C.parse_point(name)[1])["Vref"][0]
+                vals = normal_values(n, sd=0.8, seed=500 + i)
+                if name == bad:
+                    vals[140] = None
+                reports[name] = make_report(name, vals, vref, G.point_seed(name, G.DEC_BASE_SEED))
+                d = root / "dec" / f"request_decision_{name}"
+                d.mkdir(parents=True)
+                (d / "report.json").write_text(json.dumps(reports[name]))
+            old = reports[bad]["corners"][140]
+            vref = G.decision_supplies(C.parse_point(bad)[1])["Vref"][0]
+            for outcome, up_at in (("transient", 20), ("deterministic", NU - 1)):
+                new = corner(140, up_at, old["monte_carlo"]["seed"], old["monte_carlo"]["mismatch_seed"], vref)
+                new["rerun_identity"] = {"provisional": M.PROVISIONAL}
+                d = root / outcome / f"request_decision_{bad}"
+                d.mkdir(parents=True)
+                (d / "report.json").write_text(json.dumps({"corners": [new]}))
+                dout, csvp, bundle = root / f"{outcome}.json", root / f"{outcome}.csv", root / f"bundle-{outcome}"
+                C.main(["decide", "--screen", str(out), "--reports-dir", str(root / "dec"), "--rerun-dir", str(root / outcome),
+                        "--out", str(dout), "--draws-csv", str(csvp), "--normality", "grouped"])
+                dec = json.loads(dout.read_text())
+                self.assertEqual([t["sample_index"] for t in dec["populations"][0]["rerun"][outcome]], [140])
+                self.assertEqual(dec["corners"][0]["verdict"], "ungraded", outcome)
+                self.assertIn("provisional", dec["corners"][0]["reason"])
+                B.build(csvp, dout, bundle)
+                doc = json.loads((bundle / "mc-samples.json").read_text())
+                lim = json.loads((bundle / "spec-limits.json").read_text())
+                self.assertEqual([m["source_corners"] for m in doc["measurements"]], [[clean]])
+                self.assertEqual(list(lim["measurements"]), [f"offset_abs_{clean}_lsb"])
+                self.assertIn(f"{bad} (draws 140)", lim["limit_source"])
 
     def test_incomplete_decision_run_emits_only_the_corners_with_reports(self):
         """`decide` grades only the corners that have a report; the builder iterated every name in

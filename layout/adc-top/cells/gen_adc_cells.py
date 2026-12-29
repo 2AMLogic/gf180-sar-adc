@@ -208,8 +208,10 @@ def build(spec: dict, subckts: dict) -> tuple[object, dict]:
         )
         # Both plates wired, which is what makes the drawn stack a checkable
         # device rather than decoration: the top plate up through Via4 to a
-        # Metal5 pin, the bottom plate down through Via3/Via2/Via1 onto the
-        # `bp` trunk the four decode T-gates already share.
+        # Metal5 pin, the bottom plate through its landing tab's Via4 onto
+        # Metal5 and down a separate Metal4 patch / Via3/Via2/Via1 onto the
+        # `bp` trunk the four decode T-gates already share (MIMTM.10,
+        # issue #1419).
         top_net, bottom_net = caps[0].nets[0], caps[0].nets[1]
         geo.label_metal5(top, layers, cap.top_pad, top_net)
         geo.draw_mim_bottom_riser(top, layers, cap, block.trunks[bottom_net])

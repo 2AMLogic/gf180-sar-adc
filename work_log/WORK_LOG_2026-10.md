@@ -2,6 +2,19 @@
 
 Sections moved byte-for-byte from [WORK_LOG.md](../WORK_LOG.md) by `loom-daemon work-docs archive`.
 
+### 2026-10-28
+
+- **PR #663**: refactor(flow): route synth_sar_ctrl klt calls through run_klt_json
+- **PR #661**: refactor(flow): route sar_ctrl klt calls through run_klt_json
+- **PR #657**: sim: add post-resize klt yield evidence for INL/DNL 3σ row
+- **Issue #656** (closed): INL/DNL 3σ Monte Carlo klt yield evidence for T1 item 6 (split from #654)
+
+### 2026-10-27
+
+- **PR #649**: refactor: share liberty_path and working_tree_dirty via flow_env
+- **PR #648**: feat(signoff): cite multi-corner STA and cocotb suite as 5.digital
+- **Issue #646** (closed): Consolidate duplicated liberty_path/working_tree_dirty helpers into flow_env.py
+- **Issue #642** (closed): T1 item 5 (corner verification, digital): one multi-corner klt sta citation and a klt functional-verification envelope for sar_ctrl
 ### 2026-10-23
 
 - **PR #637**: feat(sim): store new run evidence in the artifact store, commit manifests
