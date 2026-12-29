@@ -254,7 +254,22 @@ SD_EXT = 1100  # source/drain active extension beyond the gate edge, each side
 GATE_TO_SD_CONTACT_GAP = 650  # gate edge -> near edge of the S/D contact band (and its Metal1 pad)
 SD_CONTACT_THICKNESS = 260  # S/D contact band thickness along the channel-length axis (the band the CO.1 array tiles; it still sizes the Metal1 pad)
 SD_CONTACT_Y_MARGIN = 150  # inset from the active island's Y edges to the S/D contact
-GATE_HEAD_H = 600  # poly2 head height below the active island
+GATE_HEAD_H = 600  # active island's bottom edge -> gate head's bottom edge
+#: `PL.4_LV`: Poly2 extends at least 0.22 um beyond COMP (gate end cap). Drawn
+#: with 10 nm of headroom, which also stops short of a well tap's `Nplus`
+#: (240 nm above the tallest PMOS active). Neither this nor the next rule is in
+#: the curated `klt drc` deck (issue #1402); `assert_gate_geometry()` is the
+#: guard.
+GATE_END_CAP = 230
+#: `PL.5a_LV`/`PL.5b_LV`: field Poly2 to COMP at least 0.1 um. The gate head's
+#: top edge sits this far below the active island, again with headroom. The
+#: head's bottom edge (`GATE_HEAD_H`) does not move, so the risers and routing
+#: channel below it are unaffected.
+GATE_HEAD_GAP = 150
+_PL4_END_CAP_MIN = 220
+_PL5_POLY_COMP_SPACE_MIN = 100
+assert GATE_END_CAP >= _PL4_END_CAP_MIN, "gate end cap violates PL.4"
+assert GATE_HEAD_GAP >= _PL5_POLY_COMP_SPACE_MIN, "gate head violates PL.5a/PL.5b"
 GATE_HEAD_MARGIN = 300  # poly2 head overhang beyond the gate stripe, each side
 METAL_PAD_MARGIN = 60  # metal1 pad overhang beyond its contact band, each side
 #: Gap between adjacent device columns' active islands. This is the single
@@ -718,6 +733,50 @@ def assert_contacts_exact(layout: kdb.Layout) -> None:
                 )
 
 
+def assert_gate_geometry(layout: kdb.Layout) -> None:
+    """Assert every MOSFET gate in `layout` has its Poly2 end caps and no
+    Poly2 edge runs closer to COMP than `PL.5a/b` allows.
+
+    The curated `klt drc` deck reports neither (issue #1402), so this is
+    called beside `assert_on_grid()` before every committed
+    `layout.write(...)`. A gate is `Poly2 AND COMP`; current flows along X
+    everywhere in this library, so the end caps are the `PL.4` rectangles
+    above and below it (below, the stripe running into the head covers it).
+    """
+    comp_i = layout.find_layer(L_COMP)
+    poly_i = layout.find_layer(L_POLY2)
+    if comp_i is None or poly_i is None:
+        return
+    for top in layout.top_cells():
+        comp = kdb.Region(top.begin_shapes_rec(comp_i)).merged()
+        poly = kdb.Region(top.begin_shapes_rec(poly_i)).merged()
+        caps = kdb.Region()
+        for gate in (poly & comp).each():
+            box = gate.bbox()
+            for y0, y1 in (
+                (box.top, box.top + _PL4_END_CAP_MIN),
+                (box.bottom - _PL4_END_CAP_MIN, box.bottom),
+            ):
+                caps.insert(kdb.Box(box.left, y0, box.right, y1))
+        missing = caps.merged() - poly
+        if not missing.is_empty():
+            raise AssertionError(
+                f"cell {top.name}: gate Poly2 end cap shorter than "
+                f"{_PL4_END_CAP_MIN} nm (PL.4) at {missing.bbox()}"
+            )
+        # Poly2 edges outside COMP against COMP edges outside Poly2, so the
+        # crossing that forms a gate is not itself a spacing hit.
+        close = (poly.edges() - comp).separation_check(
+            comp.edges() - poly, _PL5_POLY_COMP_SPACE_MIN, False, kdb.Region.Euclidian
+        )
+        if close.count():
+            raise AssertionError(
+                f"cell {top.name}: {close.count()} field-Poly2 edge pair(s) within "
+                f"{_PL5_POLY_COMP_SPACE_MIN} nm of COMP (PL.5a/PL.5b), first "
+                f"{next(iter(close.each()))}"
+            )
+
+
 def make_layout() -> tuple[kdb.Layout, dict[tuple[int, int], int]]:
     """A fresh `Layout` at this module's `DBU_UM`, with every layer above
     registered and named. Returns `(layout, layer_index_by_spec)`."""
@@ -792,9 +851,12 @@ def draw_mosfet(
 
     gate_x0 = x0 + SD_EXT
     gate_x1 = gate_x0 + l
-    cell.shapes(poly2).insert(kdb.Box(gate_x0, y0, gate_x1, y0 + w))
+    # The stripe runs from the head, across the active, to the end cap.
+    head_y1 = y0 - GATE_HEAD_GAP
+    cell.shapes(poly2).insert(
+        kdb.Box(gate_x0, head_y1, gate_x1, y0 + w + GATE_END_CAP)
+    )
 
-    head_y1 = y0
     head_y0 = y0 - GATE_HEAD_H
     cell.shapes(poly2).insert(
         kdb.Box(gate_x0 - GATE_HEAD_MARGIN, head_y0, gate_x1 + GATE_HEAD_MARGIN, head_y1)
