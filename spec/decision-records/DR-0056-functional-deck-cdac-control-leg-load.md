@@ -1,4 +1,4 @@
-# DR-0056: The gate-level functional deck loads every CDAC-array `rel`/`hi`/`lo` control leg with the extracted T-gate's gate — the four raw `nside_cells_df` overshoots were a zero-load witness amplifying a real driver coupling, and the raw 8.9–9.1 check is unchanged
+# DR-0056: The gate-level functional deck loads every CDAC-array `rel`/`hi`/`lo` control leg with the extracted T-gate's gate — the four raw `nside_cells_df` overshoots shrink when the legs are loaded, the source of the positive charge is not identified, and the raw 8.9–9.1 check is unchanged
 
 - **Status**: proposed — approach selected by the design owner (operator
   ruling 2026-12-19 on #1319, `/fleet:decide` round `20261219-r44`, `r44-q01`);
@@ -42,9 +42,16 @@ pattern is intact; the raw voltage sum is over the bound only because the
 rising drivers sit above the supply rail (worst leg 3.4855 V on a 3.30 V
 rail at `ss_-40c_3.30v`).
 
-DR-0048 derived the mechanism on the earlier deck: gate-drain overlap
-capacitance inside the driver couples its own input edge onto its output,
-and the deck amplifies it about fourfold because the select legs drive
+DR-0048 (proposed) attributed the excursion, on the earlier deck, to
+gate-drain overlap capacitance inside the driver coupling its input edge
+onto its output. This record does not rely on that path, and its
+measurements do not establish it: at the worst leg the driver is a NOR
+whose input `q3` falls as its output rises, and direct feedthrough across
+the `q3`-output overlap would pull the output down. **The source of the
+positive charge is open**; identifying it needs signed node and current
+traces. (The comments in the generated deck and `tb.json` still repeat
+DR-0048's attribution.) What is measured is a dependence on load: the
+select legs drive
 *nothing physical* — `bdftopn` / `bdfnside` / `bdfconf` read them inside
 B-source expressions, which sense voltage with infinite impedance. The real
 bit cell (`design/cdac/cdac_array.sch`) loads every control leg with one
@@ -130,7 +137,7 @@ change.**
    tuning the load model. Such an excursion would not by itself isolate the
    cause in the select driver: the load parks both T-gate channels at
    mid-rail, uses the unfolded leaf and omits select-routing RC, and each of
-   these can change the voltage step that coupled charge produces. The
+   these can change the measured excursion. The
    physical cause stays open until it is discriminated.
 
 ## Alternatives considered
@@ -141,8 +148,9 @@ change.**
   bound in the four replay windows, without touching silicon. It stays the option the stop
   condition in Decision 6 routes to.
 - **A thresholded boolean one-hot witness alone.** Rejected: it diagnoses
-  the hazard family the check was derived for, but under the ratified
-  scoring rule (DR-0027, DR-0054) the raw sum is the check, and a parallel
+  the hazard family the check was derived for, but the existing
+  executable check (the bound of DR-0027, the deck of DR-0054, both
+  `proposed`) scores the raw sum, and a parallel
   count leaves the four raw failures in place.
 - **Move the ceiling** (to 9.2 or the measured cold envelope). Rejected:
   relaxing a ratified bound to pass a result (CLAUDE.md), and the cold
@@ -159,9 +167,11 @@ change.**
 
 ## Consequences
 
-*Every measured figure in this section, and the "Spec lines affected"
-hashes and instance count, was taken on the earlier cross-wired load (see
-Decision 5). It does not yet describe the corrected deck.*
+*The overshoot, full-grid, `err_*`, earlier-records, residual and cost
+figures below (the first four bullets and **Cost**) were taken on the
+earlier cross-wired load (see Decision 5) and do not describe the corrected
+deck. The `--tgate-load` bullet and "Spec lines affected" describe the
+current tree.*
 
 - **The four overshoots clear on the loaded deck, at the same instants.**
   The four-corner select replay
@@ -176,7 +186,7 @@ Decision 5). It does not yet describe the corrected deck.*
   #910's E1 re-verification (9.04625, worst leg 3.35159 V) to five
   significant figures.
 - **Full grid, record `20261220-045145-1088783` (earlier cross-wired load, not evidence for item 1):** 45 of 45 points completed, 44 PASS / 1 FAIL; the record's overall verdict is FAIL for that one point, against the baseline's 40 PASS / 5 FAIL..
-  `nside_cells_df` is inside 8.9–9.1 at all 45 points, spanning 9.00017 (`fs_125c_3.30v`) to 9.04803 (`ss_-40c_2.97v`, the grid maximum) against 9.0054–9.16026 unloaded: `ss_-40c_2.97v` 9.16026 → 9.04803, `ss_-40c_3.30v` 9.15974 → 9.04625, `ss_27c_3.63v` 9.14065 → 9.03905, `sf_125c_2.97v` 9.12987 → 9.04016, each reproducing its local replay to six significant figures. Every other previously passing check still passes: `code_*` and `conv_period_ns` are identical at all 45 points; `nside_cells_se` moves −0.014 … +0.006 (0.0287–0.0579 against a 0.1 bound); `sw_conflict_se` rises +1.76 … +2.47 at every point to 9.24–12.86 against its 15 budget (86 % used at `fs_-40c_2.97v`, 69 % unloaded) because the loaded legs change more slowly and the one-hot gap DR-0027 budgets is sampled wider; `sw_conflict_df` moves −2.42 … +2.71 to 9.65–13.33 against 20; `acq_window_ns`, `iso_gap_ns` and `iso_gap_df_ns` move by at most 0.017 ns; `iso_skew_ns` reads +0.0005 … +0.0017 against ±0.01.
+  `nside_cells_df` is inside 8.9–9.1 at all 45 points, spanning 9.00017 (`fs_125c_3.30v`) to 9.04803 (`ss_-40c_2.97v`, the grid maximum) against 9.0054–9.16026 unloaded: `ss_-40c_2.97v` 9.16026 → 9.04803, `ss_-40c_3.30v` 9.15974 → 9.04625, `ss_27c_3.63v` 9.14065 → 9.03905, `sf_125c_2.97v` 9.12987 → 9.04016, each reproducing its local replay to six significant figures. Every other previously passing check still passes: `code_*` and `conv_period_ns` are identical at all 45 points; `nside_cells_se` moves −0.014 … +0.006 (0.0287–0.0579 against a 0.1 bound); `sw_conflict_se` rises +1.76 … +2.47 at every point to 9.24–12.86 against its 15 budget (86 % used at `fs_-40c_2.97v`, 69 % unloaded) consistent with a one-hot gap (DR-0027's budget) sampled wider on slower edges, though threshold-crossing times were not measured; `sw_conflict_df` moves −2.42 … +2.71 to 9.65–13.33 against 20; `acq_window_ns`, `iso_gap_ns` and `iso_gap_df_ns` move by at most 0.017 ns; `iso_skew_ns` reads +0.0005 … +0.0017 against ±0.01.
 - **`err_*` against the baseline:** identical corner by corner. `err_se_max` and `err_df_max` are 0 everywhere in both records; `err_se_min` and `err_df_min` are 0 at 44 points in both and −1 at `ss_125c_2.97v` in both. Every baseline zero stays zero.
 - **What earlier records mean.** The deck's bytes changed (sha256
   `3a386afe…` → `9d823880…`), so every record of this experiment through

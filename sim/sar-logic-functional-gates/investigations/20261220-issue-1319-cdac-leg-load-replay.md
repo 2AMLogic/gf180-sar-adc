@@ -168,10 +168,11 @@ ss_27c_3.63v
 
 The accepted timepoints are the trial-boundary rows, and in both arms the
 rows after the peak catch the legs falling toward the next trial's pattern.
-The loaded legs fall more slowly (the gate capacitance holds them), so the
-same rows read 8.65 and 7.13 where the baseline reads 6.82 and 2.26. In the
+At the same row positions the
+loaded arm's rows read 8.65 and 7.13 where the baseline reads 6.82 and 2.26. In the
 loaded arm nine legs are still above VDD/2 on those rows; it is the same
-one-hot pattern mid-transition, never two legs of one weight. The two arms
+one-hot pattern, never two legs of one weight. Threshold-crossing times were
+not measured, so this is not a measured change in falling-edge delay. The two arms
 have slightly different accepted-timepoint sequences, so rows are compared
 by position in the window, not as matched instants.
 
@@ -187,11 +188,11 @@ for the 33.5 µs probe in the baseline; 46–84 s and 607 s loaded.
 
 ## Part B — the 45-point grid, `cc9f63b` against `20261220-045145-1088783`
 
-20261220-045145-1088783 is the full grid on the loaded deck, submitted as one
-point per instance with `--wait-for-capacity 600`. It supersedes `cc9f63b`.
-
-20261220-045145-1088783 is the full grid on the loaded deck, submitted as one
-point per instance with `--wait-for-capacity 600`. It supersedes `cc9f63b`.
+20261220-045145-1088783 is the full grid on the cross-wired load (see the
+correction below), submitted as one point per instance with
+`--wait-for-capacity 600`. It was launched with `--supersedes` on `cc9f63b`;
+**that supersession is withdrawn** (the record says so itself), and this
+comparison is history only.
 
     python3 sim/run_corners.py sar-logic-functional-gates --backend batch \
         --timeout 2400 --max-units-per-job 1 --max-in-flight 3 \
@@ -248,8 +249,9 @@ bounds:
 | `iso_gap_df_ns` | 31.3 … 75 | 53.2943 … 73.3329 | 53.2841 … 73.349 | −0.011 … +0.016 |
 | `iso_skew_ns` | ±0.01 | −0.00168 … +0.00046 | +0.00054 … +0.00174 | +0.00009 … +0.0029 |
 
-`sw_conflict_se` rises at every point (the loaded legs change more slowly,
-so the De Morgan-folded one-hot gap DR-0027 budgets is sampled wider); its
+`sw_conflict_se` rises at every point (consistent with slower edges sampling
+the De Morgan-folded one-hot gap DR-0027 budgets wider; threshold-crossing
+times were not measured); its
 grid maximum 12.858 at `fs_-40c_2.97v` uses 86 % of the 15 budget, against
 69 % unloaded. `sw_conflict_df` moves both ways and peaks at 13.3267
 (`fs_27c_2.97v`), 67 % of 20. The acquisition window and isolation gap are
@@ -377,6 +379,20 @@ All three are inside 8.9–9.1, with nine n-side legs asserted and no weight
 with both legs above VDD/2 on any printed row; `df_err` and `se_err` read 0.
 `ss_27c_3.63v` had not finished when those three rows were written. It is
 reported below. The 45-point grid on the corrected deck has not been run.
+
+#### Which leg asserted at each weight (three 2.6 µs replays)
+
+Re-run 2026-12-29 on head `9bb5bacf`, deck sha256 `c854b16c…` (differs from
+`f8cff014…` only in comment lines), ngspice-47; the three maxima reproduce
+the table above (9.02848943, 9.02750802, 9.02426021). Each row of the table
+below is the set of weights whose n-side `hi` or `lo` leg is above VDD/2.
+The set is the same on all five accepted rows within ±0.4 ns at that corner.
+
+| Corner | `hi` above VDD/2 | `lo` above VDD/2 | Accepted rows | Weights with both |
+|---|---|---|---:|---|
+| `ss_-40c_2.97v` | 256, 128, 64, 32, 16, 4, 1 | 8, 2 | 5 | none |
+| `ss_-40c_3.30v` | 256, 128, 64, 32, 16, 4, 1 | 8, 2 | 5 | none |
+| `sf_125c_2.97v` | 256, 128, 64, 32, 16, 4, 1 | 8, 2 | 5 | none |
 
 ### `ss_27c_3.63v`, corrected deck (2026-12-29)
 
