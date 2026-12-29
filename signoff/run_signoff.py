@@ -946,6 +946,15 @@ def check(root: str, verbose: bool = True) -> list:
 
     # 4. the committed report agrees with manifest + toolchain -----------
     report_spec = freshness["report"]
+    # Step 6 checks `record_id`; the two paths read below must be that
+    # record's own, or a current-looking id can front another record's report.
+    for field, name in (("json", "signoff.json"), ("text", "signoff.txt")):
+        want = f"{REPORTS_REL}/{report_spec.get('record_id')}/{name}"
+        if report_spec[field] != want:
+            fail(
+                f"{FRESHNESS_REL}: report.{field} is {report_spec[field]!r}, "
+                f"not record_id's own report {want!r}"
+            )
     report_path = os.path.join(root, report_spec["json"])
     if not os.path.exists(report_path):
         fail(f"committed report is missing: {report_spec['json']}")
@@ -2095,6 +2104,27 @@ def selftest(root: str) -> int:
         lambda d, _s=stale_record: _mutate_json(
             os.path.join(d, FRESHNESS_REL),
             lambda doc: doc["report"].update({"record_id": _s}),
+        ),
+    )
+
+    # A record id that does not own the report being verified. The READMEs
+    # move with it, so only the path binding can see the mismatch.
+    def _rename_record(d):
+        _mutate_json(
+            os.path.join(d, FRESHNESS_REL),
+            lambda doc: doc["report"].update({"record_id": stale_record}),
+        )
+        for rel in README_CURRENT_RECORD_FILES:
+            _rewrite_readme(
+                d, rel, lambda text: text.replace(current_record, stale_record)
+            )
+
+    case(
+        f"record_id and README pointers moved to {stale_record}, report paths "
+        f"left under {current_record}",
+        _rename_record,
+        expect=tuple(
+            f"{FRESHNESS_REL}: report.{field} is " for field in ("json", "text")
         ),
     )
 

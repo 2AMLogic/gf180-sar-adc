@@ -456,6 +456,9 @@ stays true whichever record the citation above names:
 - [`20261226-000140-41b901c3`](records/20261226-000140-41b901c3.md) — item 10
   re-attested after merging `main` into issue #1360's shared-setup-actions
   change; verdict unchanged at 19/22, no row moved.
+- [`20261227-161222-9ad0fc97`](records/20261227-161222-9ad0fc97.md) — item 10
+  re-attested over issue #1363's `docs/environment-setup.md` edit (the ngspice
+  tarball digest); verdict unchanged at 19/22, no row moved.
 - [`20261227-184923-0e323d01`](records/20261227-184923-0e323d01.md) — items 3/4/11 (analog) re-pointed at the
   issue #838 DRC, LVS and ERC records on the SAB-overhang stream.
   **3.analog moves `unmet` -> `met`: 20/22.**
@@ -531,9 +534,21 @@ stays true whichever record the citation above names:
 - [`20261228-080448-b311fca1`](records/20261228-080448-b311fca1.md) — item 9 re-attested (165/165) over the one-FFT-per-corner change to
   `compose_enob_by_corner.py` (#1455), report output byte-identical; verdict
   unchanged at 20/22, no row moved.
+- [`20261228-174806-f3e034a8`](records/20261228-174806-f3e034a8.md) — item 10 re-attested after merging `main` into
+  the #1363 branch (PR #1428); verdict unchanged at 20/22, no row moved.
 - [`20261228-174950-c7b42b1a`](records/20261228-174950-c7b42b1a.md) — merge of `main` into the #652
   branch (PR #1385): items 1, 2 and 10 re-minted and re-graded under the 0.10.0
   grader; verdict unchanged at 20/22, no row's status or reason moved.
+- [`20261228-185755-d15e38a2`](records/20261228-185755-d15e38a2.md) — item 10 re-attested over the full-digest cache key
+  wording in `docs/environment-setup.md` (PR #1428 review); verdict unchanged at 20/22, no row moved.
+- [`20261229-031255-c8f16e80`](records/20261229-031255-c8f16e80.md) — item 9 re-attested over the offset-MC single-unit rerun tooling
+  (PR #1467); verdict unchanged at 20/22, no row moved.
+- [`20261229-034003-170981c8`](records/20261229-034003-170981c8.md) — item 9 re-attested over the rerun-merge closure and completeness checks
+  (PR #1467); verdict unchanged at 20/22, no row moved.
+- [`20261229-042114-45de44f5`](records/20261229-042114-45de44f5.md) — item 9 re-attested over the provisional rerun recoveries, after merging `main`
+  (PR #1467); verdict unchanged at 20/22, no row moved.
+- [`20261229-051933-1435c1a0`](records/20261229-051933-1435c1a0.md) — item 9 re-attested over the provisional-rerun yield withholding
+  (PR #1467); verdict unchanged at 20/22, no row moved.
 
 ## What is here
 
@@ -687,9 +702,10 @@ Any change to what this block claims goes through the same four steps:
    ```bash
    (
    set -e
-   # Every moved attested file, item 9 and item 10 alike, one argument per
-   # file -- but only if an analog item-9 file moved (the bridge, see below).
-   # Otherwise leave this empty: `set --`.
+   # Every moved file the analog item-9 inventory names (and the inventory
+   # itself, if it moved), one argument per file: the bridge, see below.
+   # If none did, leave this empty: `set --`. Pins behind digital 9 and item
+   # 10 need no argument; (b) re-reads them after (a) re-attests them.
    set -- 'path/to/moved/file'
 
    # A failure before (c) succeeds puts these files back as they were.
@@ -706,8 +722,8 @@ Any change to what this block claims goes through the same four steps:
    klt signoff --attest 10 --inventory signoff/repo-hygiene-inventory.json \
      --format json -o signoff/repo-hygiene.envelope.json
 
-   # (b) The bridge, then each attested envelope's digest and asserted
-   #     fields (a re-attest can change its check count).
+   # (b) The bridge, then each attested citation's artifact pins, envelope
+   #     digest and asserted fields (a re-attest can change its check count).
    python3 - "$@" <<'EOF'
    import hashlib, json, pathlib, sys
    sha = lambda p: "sha256:" + hashlib.sha256(pathlib.Path(p).read_bytes()).hexdigest()
@@ -728,6 +744,10 @@ Any change to what this block claims goes through the same four steps:
        envelope.write_text(json.dumps(env, indent=2) + "\n")
    for key in keys:
        cite = fresh["citations"][key]
+       # (a) re-attested these three, and cold_start reads their pins.
+       # Analog 9's own pins move only for the files named above.
+       if key != "9.analog":
+           cite["artifacts"] = {p: sha(p) for p in cite.get("artifacts", {})}
        cite["envelope_sha256"] = sha(cite["file"])
        doc = json.loads(pathlib.Path(cite["file"]).read_text())
        for field in cite["envelope_asserts"]:

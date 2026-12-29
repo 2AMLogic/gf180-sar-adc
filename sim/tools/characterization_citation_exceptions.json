@@ -322,6 +322,20 @@
    "cited": "sim/adc-inl-dnl/records/20261227-230925-d87a7b2.md",
    "newer": "sim/adc-inl-dnl/records/20261228-034026-58677e0.md",
    "reason": "Issue #617 PAIRED IDEAL-V_DD CONTROL for the V_DD PIN NETWORK arm (commit 58677e0c): the same ideal-V_cm deck bytes as this control citation (sha256 0ecb3eec), re-taken at the network arm's commit. It differs from this record in 0 of 2,241 stored measurement cells (83 x 27) and is not a replacement -- this row's control citation stays issue #1433's. Supersedes 20261007-044826-800bf53."
+  },
+  {
+     "row": "ENOB @ Nyquist",
+     "mode": "extracted",
+     "cited": "sim/adc-enob-fft/records/20261228-041442-a70a81e.md",
+     "newer": "sim/adc-enob-fft/records/20261229-122211-a70a81e.md",
+     "reason": "Issue #617 ideal-V_DD arm of the vdd-full-pvt ENOB/SFDR pair: same deck (sha256 d9a196fa) re-taken on the campaign's 125 C subset, 9 of this citation's 27 points, with all 675 numeric cells on those points equal. It reproduces rather than replaces the citation; its V_DD PIN NETWORK arm has not run."
+  },
+  {
+     "row": "SFDR @ Nyquist",
+     "mode": "extracted",
+     "cited": "sim/adc-enob-fft/records/20261228-041442-a70a81e.md",
+     "newer": "sim/adc-enob-fft/records/20261229-122211-a70a81e.md",
+     "reason": "Issue #617 ideal-V_DD arm of the vdd-full-pvt ENOB/SFDR pair: same deck (sha256 d9a196fa) re-taken on the campaign's 125 C subset, 9 of this citation's 27 points, with all 675 numeric cells on those points equal. It reproduces rather than replaces the citation; its V_DD PIN NETWORK arm has not run."
   }
  ]
 }

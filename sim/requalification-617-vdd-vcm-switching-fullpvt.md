@@ -351,3 +351,68 @@ README), superseding `20261007-072654` / `20261007-072721`. This section closes
 out item 1 of the revised scope for the INL / DNL, Power and DR-0014 sampling
 re-takes as of extraction `20261227-181227-015a77f8`, and item 2 as a README
 check.
+
+## Re-run (2026-12-29): `adc-enob-fft` extracted, ideal arm only
+
+**The V_DD pair is still not complete.** The ideal-supply arm ran; the
+V_DD-network arm was refused fleet capacity and minted no record.
+
+**Extraction measured:** `20261227-181227-015a77f8`, deck sha256 `d9a196fa…`,
+the deck of the published citation `20261228-041442-a70a81e`. **It is not
+current:** #1458 has since changed the committed deck (`4b2d461e…`).
+
+| arm | record | fleet jobs | outcome |
+|---|---|---|---|
+| ideal | `20261229-122211-a70a81e` (supersedes `20261007-072654-800bf53`) | `klt-sim-c3fafd735d5e`, `klt-sim-f0674a5f3365`, `klt-sim-0a701038147f` | 9/9 points, PASS (capture validity), open_pdks `f6eeac7`, batch fleet |
+| V_DD network | none; `20261007-072721-800bf53` is **not** superseded | cancelled unfinished | `batch_no_capacity` / `batch_concurrency_cap`; the three supplies never ran together to completion |
+
+No point ran on the dispatch host. How it was run: a clean clone at
+`a70a81e05044108305e3ec361c1fa74b6435f4a2` (on `main`), with an untracked copy
+of `run_full_pvt.sh` whose `adc-enob-fft-extracted` row named
+`20261228-041442-a70a81e` as its governing record and added
+`--backend batch --capacity-retries 8`; `TIMEOUT=14400`. The committed script
+is unchanged. The new record's note calls it a paired control: **its pair does
+not exist yet.**
+
+### Ideal arm against the governing record
+
+The grid is the campaign's 125 °C subset, 9 of the governing record's 27
+points. On those 9 points all 675 numeric cells of the two result tables are
+equal, and `sim/tools/fft_record_delta.py` shows no ENOB or SFDR move. No
+mismatch. The other 18 points were not re-run.
+
+### Old against new, ideal arm, 125 °C
+
+`analyze_fft.py --sigma-extra-lsb 0.0488`. Old is `20261007-072654-800bf53`
+(open_pdks `c6d73a3`, extraction of `20260923-111149-904af96`).
+
+| corner | ENOB composed, bits, old → new | SFDR, dB, old → new |
+|---|---|---|
+| `tt_125c_2.97v` | 9.118 → 9.453 | 62.58 → 64.40 |
+| `tt_125c_3.30v` | 9.227 → 9.490 | 62.82 → 65.69 |
+| `tt_125c_3.63v` | 8.855 → 9.597 | 61.47 → 64.52 |
+| `ss_125c_2.97v` | 8.969 → 9.213 | 61.09 → 61.27 |
+| `ss_125c_3.30v` | 9.172 → 9.358 | 62.96 → 63.32 |
+| `ss_125c_3.63v` | 9.125 → 9.413 | 64.08 → 65.56 |
+| `ff_125c_2.97v` | 9.247 → 9.451 | 60.41 → 66.89 |
+| `ff_125c_3.30v` | 9.281 → 9.234 | 63.64 → 64.55 |
+| `ff_125c_3.63v` | 9.247 → 9.124 | 60.48 → 63.48 |
+
+- Worst composed ENOB: 8.855 → 9.124 bits; points at or below 9.0: 2 → 0 of 9.
+- Worst SFDR: 60.41 → 61.27 dB; points below 62 dB: 4 → 1 of 9. **The SFDR row
+  still fails** (`ss_125c_2.97v`).
+
+The PDK and the extraction both changed between the two records, so these moves
+are not attributed to either. The new values equal the already published
+citation at every shared point, so no new moved-metric follow-up is filed.
+
+### Arm against arm
+
+Not available: there is no V_DD-network record on `f6eeac7`. The old pair's
+"identical" result is not carried over to this PDK or extraction.
+
+### What is left under #617
+
+Run the V_DD-network arm from `a70a81e0` on deck `d9a196fa…` (or, if a newer
+governing ENOB / SFDR record exists by then, both arms on its deck),
+superseding `20261007-072721-800bf53`.

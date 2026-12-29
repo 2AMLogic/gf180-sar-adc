@@ -34,7 +34,8 @@ mod = load_module("run_signoff_reattest_under_test",
 ANALOG = "signoff/testbench-inventory.analog.envelope.json"
 
 # Stands in for `klt signoff --attest N --inventory I ... -o OUT`. For analog
-# item 9 it plays cold_start: every recorded envelope digest must be current.
+# item 9 it plays cold_start: every recorded envelope digest and artifact pin of
+# the attested citations must be current.
 STUB_KLT = """#!/usr/bin/env python3
 import hashlib, json, os, pathlib, sys
 if "testbench-inventory.analog.json" in " ".join(sys.argv):
@@ -44,6 +45,10 @@ if "testbench-inventory.analog.json" in " ".join(sys.argv):
         data = pathlib.Path(cite["file"]).read_bytes()
         if "sha256:" + hashlib.sha256(data).hexdigest() != cite["envelope_sha256"]:
             sys.exit("stale envelope digest: " + key)
+        for path, pin in cite.get("artifacts", {}).items():
+            data = pathlib.Path(path).read_bytes()
+            if "sha256:" + hashlib.sha256(data).hexdigest() != pin:
+                sys.exit("stale artifact pin: " + key + " " + path)
     sys.exit(int(os.environ["STUB_EXIT"]))
 out = pathlib.Path(sys.argv[sys.argv.index("-o") + 1])
 out.write_text(out.read_text() + "\\n")
@@ -67,7 +72,7 @@ def pinned_klt() -> str | None:
 
 
 class ReattestProcedureTests(unittest.TestCase):
-    def _run(self, exit_status: int):
+    def _run(self, exit_status: int, item10_only: bool = False):
         tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, tmp)
         mod._overlay(str(REPO), str(tmp))
@@ -75,6 +80,11 @@ class ReattestProcedureTests(unittest.TestCase):
         moved = next(c["path"] for c in json.loads(
             (tmp / ANALOG).read_text())["attestation"]["checks"]
             if c.get("path") in fresh["citations"]["9.analog"]["artifacts"])
+        if item10_only:
+            moved = "docs/environment-setup.md"
+            for key in ("10.analog", "10.digital"):
+                self.assertIn(moved, fresh["citations"][key]["artifacts"])
+            self.assertNotIn(moved, fresh["citations"]["9.analog"]["artifacts"])
         with open(tmp / moved, "a", encoding="utf-8") as fh:
             fh.write("\n# moved\n")
         (tmp / mod.RUN_SIGNOFF_REL).write_text(
@@ -85,7 +95,9 @@ class ReattestProcedureTests(unittest.TestCase):
         stub.chmod(0o755)
         script = published_block()
         self.assertIn("set -- 'path/to/moved/file'", script)
-        script = script.replace("'path/to/moved/file'", f"'{moved}'")
+        # An item-10-only change names no file, as the block instructs.
+        script = script.replace("'path/to/moved/file'",
+                                "" if item10_only else f"'{moved}'")
         watched = [tmp / mod.FRESHNESS_REL, *tmp.glob("signoff/*.envelope.json")]
         before = {p: p.read_bytes() for p in watched}
         proc = subprocess.run(
@@ -102,6 +114,11 @@ class ReattestProcedureTests(unittest.TestCase):
 
     def test_digests_are_current_at_cold_start_and_regen_runs(self):
         tmp, proc, _before = self._run(0)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertTrue((tmp / "regen-ran").exists())
+
+    def test_item10_only_change_refreshes_artifact_pins_unaided(self):
+        tmp, proc, _before = self._run(0, item10_only=True)
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertTrue((tmp / "regen-ran").exists())
 
