@@ -764,16 +764,19 @@ def assert_gate_geometry(layout: kdb.Layout) -> None:
                 f"cell {top.name}: gate Poly2 end cap shorter than "
                 f"{_PL4_END_CAP_MIN} nm (PL.4) at {missing.bbox()}"
             )
-        # Poly2 edges outside COMP against COMP edges outside Poly2, so the
-        # crossing that forms a gate is not itself a spacing hit.
-        close = (poly.edges() - comp).separation_check(
-            comp.edges() - poly, _PL5_POLY_COMP_SPACE_MIN, False, kdb.Region.Euclidian
-        )
-        if close.count():
+        # Region-based, not edge-based, so that Poly2 ABUTTING a COMP edge
+        # counts. The only Poly2 allowed in the ring around COMP is a gate
+        # stripe continuing out of its own gate.
+        ring = comp.sized(_PL5_POLY_COMP_SPACE_MIN - 1) - comp
+        stripes = kdb.Region()
+        for gate in (poly & comp).each():
+            box = gate.bbox()
+            stripes.insert(box.enlarged(0, _PL5_POLY_COMP_SPACE_MIN))
+        close = (ring & poly) - stripes.merged()
+        if not close.is_empty():
             raise AssertionError(
-                f"cell {top.name}: {close.count()} field-Poly2 edge pair(s) within "
-                f"{_PL5_POLY_COMP_SPACE_MIN} nm of COMP (PL.5a/PL.5b), first "
-                f"{next(iter(close.each()))}"
+                f"cell {top.name}: field Poly2 within {_PL5_POLY_COMP_SPACE_MIN} nm "
+                f"of COMP (PL.5a/PL.5b) at {close.bbox()}"
             )
 
 
