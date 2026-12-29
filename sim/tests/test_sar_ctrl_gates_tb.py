@@ -1108,8 +1108,8 @@ class CdacLegLoadTests(unittest.TestCase):
 
     The deck's select legs drive nothing physical -- the behavioural CDAC
     reads them inside B-source expressions, which sense voltage with
-    infinite impedance -- so a few fF of gate-drain coupling charge put the
-    rising drivers tenths of a volt above the rail, and `nside_cells_df`'s
+    infinite impedance -- and the rising drivers peaked tenths of a volt
+    above the rail (source of the charge open, DR-0056), so `nside_cells_df`'s
     raw sum overshot 9.1 at four slow-NMOS points (record `cc9f63b`). The
     real bit cell loads each leg with one `ADC_TGATE`; DR-0048 measured the
     same excursion falling to 9.0463 into that load (E1's cross-wired

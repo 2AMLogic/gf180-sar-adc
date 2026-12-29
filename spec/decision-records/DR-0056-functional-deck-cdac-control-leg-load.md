@@ -49,13 +49,15 @@ measurements do not establish it: at the worst leg the driver is a NOR
 whose input `q3` falls as its output rises, and direct feedthrough across
 the `q3`-output overlap would pull the output down. **The source of the
 positive charge is open**; identifying it needs signed node and current
-traces. (The comments in the generated deck and `tb.json` still repeat
-DR-0048's attribution.) What is measured is a dependence on load: the
+traces. What is measured is a dependence on load: the
 select legs drive
 *nothing physical* — `bdftopn` / `bdfnside` / `bdfconf` read them inside
 B-source expressions, which sense voltage with infinite impedance. The real
 bit cell (`design/cdac/cdac_array.sch`) loads every control leg with one
-transmission gate. Issue #910's E1 arm hung that extracted cell on all 27
+transmission gate (`adc_cdac_cell` in `design/adc-top/adc_top.spice` is the
+implemented topology). Issue #910's E1 arm hung that extracted cell,
+cross-wired (27 T-gates shared between the two array sides, no inverters;
+not the load this record adopts), on all 27
 legs and measured the same excursion fall to 9.0463, inside the bound
 (`sim/sar-logic-functional-gates/investigations/20261118-issue-910-above-rail-ringing.md`
 §5; committed as `probe_code_readout.py --tgate-load` by #913). DR-0048
@@ -223,8 +225,8 @@ current tree.*
 - `sim/sar-logic-functional-gates/testbench/tb_sar_logic_functional_gates.spice`
   — **new** control-leg load section (108 `ADC_TGATE` instances, 108
   `adc_drv` inverters, the leaf subckt, two tie sources); every other line
-  unchanged. sha256 `3a386afe…` → `c854b16c…`. The select replays of
-  Decision 5 ran at `f8cff014…`, which differs from `c854b16c…` only in
+  unchanged. sha256 `3a386afe…` → `2e008ecb…`. The select replays of
+  Decision 5 ran at `f8cff014…`, which differs from `2e008ecb…` only in
   comment lines. (The earlier cross-wired load, 54 `ADC_TGATE`, was
   `9d823880…`; it is not this deck.)
 - `sim/sar-logic-functional-gates/testbench/tb.json` — `netlist_provenance`,

@@ -1211,10 +1211,11 @@ bdferr df_err 0 V = min(v(df_drdy),v(df_drdyg))>vth ? v(df_code)-v(df_exp) : 0
 * puts on it: the local adc_drv inverter's input and the NMOS gate of
 * its own T-gate. The inverter output drives that T-gate's PMOS gate.
 * Without a load a leg drives only B-source expressions (infinite
-* impedance), and its driver's gate-drain coupling puts a rising leg
-* tenths of a volt above the rail: nside_cells_df's raw sum
-* overshot 9.1 at four slow-NMOS points (record
-* 20261210-110820-cc9f63b). The 8.9-9.1 bound, the 1.5 us window and
+* impedance), and a rising leg peaks tenths of a volt above the
+* rail: nside_cells_df's raw sum overshot 9.1 at four slow-NMOS
+* points (record 20261210-110820-cc9f63b). The peak falls when the
+* legs are loaded; the source of the positive charge is open
+* (DR-0056). The 8.9-9.1 bound, the 1.5 us window and
 * the raw sum are unchanged; the load is the whole change
 * (issue #1319, DR-0056).
 * Leaf: layout/adc-top/parasitics/reports/20261117-165510-3a3d361/adc_tgate.para.spice

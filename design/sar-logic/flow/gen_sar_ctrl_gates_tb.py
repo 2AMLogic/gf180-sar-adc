@@ -188,13 +188,14 @@ slower than a single loop's own per-ns cost
 The FUNCTIONAL deck's select legs drive nothing physical: the behavioural
 CDAC reads them inside B-source expressions, which sense voltage with
 infinite impedance, so each leg's only load is its driver's own parasitics.
-Into that near-zero load the driver's gate-drain coupling puts a rising
-leg tenths of a volt above the rail, and `nside_cells_df` -- the raw
-18-leg voltage sum DR-0027 bounds at 8.9-9.1 -- overshot 9.1 at four
+Into that near-zero load a rising leg peaks tenths of a volt above the
+rail, and `nside_cells_df` -- the raw 18-leg voltage sum DR-0027 bounds at
+8.9-9.1 -- overshot 9.1 at four
 slow-NMOS points of record `20261210-110820-cc9f63b` (9.1299-9.1603) with
 the boolean one-hot pattern intact at every peak. The real bit cell
 (`design/cdac/cdac_array.sch`) loads every control leg with one
-transmission gate; DR-0048 measured the same excursion at 9.0463 into that
+transmission gate. The peak falls when the legs are loaded; the source of
+the positive charge is open (DR-0056 Context). DR-0048 measured the same excursion at 9.0463 into that
 load (issue #910's E1). E1's load was 27 cross-wired T-gates and no inverters
 per selected loop; today's `probe_code_readout.py --tgate-load` builds the
 corrected load below instead. To reproduce E1, run the probe and deck as
@@ -514,10 +515,11 @@ def _tgate_load_lines() -> list[str]:
     a("* puts on it: the local adc_drv inverter's input and the NMOS gate of")
     a("* its own T-gate. The inverter output drives that T-gate's PMOS gate.")
     a("* Without a load a leg drives only B-source expressions (infinite")
-    a("* impedance), and its driver's gate-drain coupling puts a rising leg")
-    a("* tenths of a volt above the rail: nside_cells_df's raw sum")
-    a("* overshot 9.1 at four slow-NMOS points (record")
-    a("* 20261210-110820-cc9f63b). The 8.9-9.1 bound, the 1.5 us window and")
+    a("* impedance), and a rising leg peaks tenths of a volt above the")
+    a("* rail: nside_cells_df's raw sum overshot 9.1 at four slow-NMOS")
+    a("* points (record 20261210-110820-cc9f63b). The peak falls when the")
+    a("* legs are loaded; the source of the positive charge is open")
+    a("* (DR-0056). The 8.9-9.1 bound, the 1.5 us window and")
     a("* the raw sum are unchanged; the load is the whole change")
     a("* (issue #1319, DR-0056).")
     a(f"* Leaf: {TGATE_LEAF.relative_to(REPO)}")
