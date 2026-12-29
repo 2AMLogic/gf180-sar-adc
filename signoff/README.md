@@ -7,7 +7,7 @@ signoff --manifest`, with the grader's own output committed under
 [`reports/`](reports/) and re-derived by CI on every pull request.
 
 Current verdict — record <!-- signoff:current-record -->
-[`20261229-051933-1435c1a0`](records/20261229-051933-1435c1a0.md):
+[`20261229-204950-99b08d72`](records/20261229-204950-99b08d72.md):
 
 ```
 block: gf180-sar-adc  kind: mixed-signal
@@ -144,8 +144,15 @@ T1: 20/22 items met, 1 not applicable
     `LICENSE`, the CI workflow, `sim/README.md` and
     `docs/environment-setup.md` exist, and four hermetic commands the CI
     workflow also runs exit 0 (harness unit tests, compileall, markdown
-    links, characterization citations). It does not attest that a CI run
-    is green, and `run_signoff.py --check` is excluded because it
+    links, characterization citations). The repo-root `README.md` is listed
+    **presence-only** (klayout-tools#5615, issue #652): it carries the
+    `signoff:current-record` pointer that `--regen` re-points after the
+    record id exists, and the 0.10.0 grader re-hashes every hash an
+    attestation records (klayout-tools#4197), so a content hash for it
+    would be `stale_evidence` after the very re-grade that cites it. Its
+    links are still checked by the markdown-links command, its pointer by
+    `run_signoff.py --check`. It does not attest that a CI run is
+    green, and `run_signoff.py --check` is excluded because it
     re-derives this very envelope.
 
 [^drcdig]: **`met` as of issue #1305; read the deck's scope before reading the
@@ -350,7 +357,7 @@ footnotes above). Each row's
 reasoning — and every coverage disclosure the checklist requires the
 *claimant* to make, which a `met` verdict does not discharge — is not
 in <!-- signoff:current-record -->
-[`records/20261229-051933-1435c1a0.md`](records/20261229-051933-1435c1a0.md)
+[`records/20261229-204950-99b08d72.md`](records/20261229-204950-99b08d72.md)
 alone. Each record's own title says what it re-pinned or re-pointed and
 whether it moved a row, and its `**Supersedes:**` line links its predecessor,
 so the chain behind the citation above is read by walking it backwards from
@@ -419,6 +426,14 @@ stays true whichever record the citation above names:
 - [`20261218-232129-9005d927`](records/20261218-232129-9005d927.md) — merge
   re-grade of #652's DRC/LVS re-point with main's item 11 (analog) ERC
   re-point (#1327); verdict unchanged at 19/22, no row moved.
+- [`20261224-001359-4c09d014`](records/20261224-001359-4c09d014.md) — grader
+  pin moved from the 0.7.1 development commit to the published
+  `klayout-tools==0.10.0` (#652, its last increment); verdict unchanged at
+  19/22, no row's status or reason moved. Items 1 and 2 re-minted and item 10
+  re-attested under the release; the item-10 inventory now lists the
+  repo-root `README.md` presence-only. The record carries the grade the
+  *unchanged* manifest read first (15/22, four rows `unmet` on envelope
+  shape) and the `spec_rows` partition-qualification probe (#3773).
 - [`20261224-034802-8379d190`](records/20261224-034802-8379d190.md) —
   items 3/4/11 (analog) re-pointed at the issue #1382 DRC, LVS and ERC
   records on the edge-pin stream; item 9 (analog) re-attested over six
@@ -429,6 +444,15 @@ stays true whichever record the citation above names:
   unchanged at 19/22, no row moved.
 - [`20261224-131719-2089d8e6`](records/20261224-131719-2089d8e6.md) — merge
   re-grade of the two records above; verdict unchanged at 19/22, no row moved.
+- [`20261224-131813-da2a7a0f`](records/20261224-131813-da2a7a0f.md) — merge
+  re-grade of the two records above under the 0.10.0 grader; verdict unchanged
+  at 19/22, no row's status or reason moved.
+- [`20261224-205620-0e6f2062`](records/20261224-205620-0e6f2062.md) — re-grade that records the graded
+  `spec_rows` for `--check` and corrects the previous record's item 3 citation
+  comparison; verdict unchanged at 19/22, no row's status or reason moved.
+- [`20261225-142029-003c438a`](records/20261225-142029-003c438a.md) — merge
+  re-grade that records the graded manifest's digest for `--check`; verdict
+  unchanged at 19/22, no row's status or reason moved.
 - [`20261226-000140-41b901c3`](records/20261226-000140-41b901c3.md) — item 10
   re-attested after merging `main` into issue #1360's shared-setup-actions
   change; verdict unchanged at 19/22, no row moved.
@@ -512,6 +536,9 @@ stays true whichever record the citation above names:
   unchanged at 20/22, no row moved.
 - [`20261228-174806-f3e034a8`](records/20261228-174806-f3e034a8.md) — item 10 re-attested after merging `main` into
   the #1363 branch (PR #1428); verdict unchanged at 20/22, no row moved.
+- [`20261228-174950-c7b42b1a`](records/20261228-174950-c7b42b1a.md) — merge of `main` into the #652
+  branch (PR #1385): items 1, 2 and 10 re-minted and re-graded under the 0.10.0
+  grader; verdict unchanged at 20/22, no row's status or reason moved.
 - [`20261228-185755-d15e38a2`](records/20261228-185755-d15e38a2.md) — item 10 re-attested over the full-digest cache key
   wording in `docs/environment-setup.md` (PR #1428 review); verdict unchanged at 20/22, no row moved.
 - [`20261229-031255-c8f16e80`](records/20261229-031255-c8f16e80.md) — item 9 re-attested over the offset-MC single-unit rerun tooling
@@ -522,13 +549,16 @@ stays true whichever record the citation above names:
   (PR #1467); verdict unchanged at 20/22, no row moved.
 - [`20261229-051933-1435c1a0`](records/20261229-051933-1435c1a0.md) — item 9 re-attested over the provisional-rerun yield withholding
   (PR #1467); verdict unchanged at 20/22, no row moved.
+- [`20261229-204950-99b08d72`](records/20261229-204950-99b08d72.md) — merge of `main` into the #652
+  branch (PR #1385): items 1, 2 and 10 re-minted and re-graded under the 0.10.0
+  grader; verdict unchanged at 20/22, no row's status or reason moved.
 
 ## What is here
 
 | File | What it is |
 |---|---|
 | `gf180-sar-adc.manifest.json` | **The block manifest.** `block`, `kind`, and one evidence citation per T1 item that has one. This is the file the fleet roll-up (2AMLogic/2am#956) reads. |
-| `toolchain.json` | The pinned `klt` build that grades it — an exact commit, plus the grading-ruleset id and the checklist-document hash it graded against. |
+| `toolchain.json` | The pinned `klt` build that grades it — an exact release (`klayout-tools==0.10.0`), plus the grading-ruleset id and the checklist-document hash it graded against. |
 | `freshness.json` | Repo-side pins: for every citation, the artifacts whose bytes it depends on, the envelope fields that must not move, and the row verdict it produced. Machine-written by `--regen`. |
 | `run_signoff.py` | `--regen` (mint a report with the pinned `klt`), `--check` (re-derive it with stdlib only — what CI runs, and which also checks the repo-root `README.md`'s current-record pointer), `--selftest` (negative control: tampered-input cases). |
 | `evidence/` | **The one exception to "this directory stores no evidence of its own."** T1 item 8 names no `klt` verb, so no verb's output can satisfy it; the grader ingests it through a hand-written *generic evidence envelope*, and item 8 is the only item that accepts one. Two live here, one per partition, both wrapping `sim/characterization-summary.md`. Since #562 the directory also holds the two documents behind 6.digital's `not_applicable` — [`evidence/README.md`](evidence/README.md). |
@@ -538,9 +568,12 @@ stays true whichever record the citation above names:
 ## Reproducing the verdict
 
 ```bash
-# The grader is pinned to a commit, not a release -- see toolchain.json's
-# _comment for why a released wheel cannot render item 11 at all.
-pip install 'git+https://github.com/2AMLogic/klayout-tools@44cc42323184a2f3a440b89789bf174488a6b1e4'
+# The grader is the published 0.10.0 wheel (issue #652). It carries
+# `klt signoff --attest` (#2844), item 6's `not_applicable` (#2865) and the
+# per-file attestation re-hash (#4197). toolchain.json also pins the
+# grading-ruleset id and the checklist-document hash the committed report
+# was graded under; a released wheel is not interchangeable across those.
+pip install 'klayout-tools==0.10.0' 'klayout==0.30.13'
 
 klt signoff --manifest signoff/gf180-sar-adc.manifest.json --format json   # from the repo root
 python3 signoff/run_signoff.py --check                                     # no klt needed
@@ -574,6 +607,10 @@ committed report agrees with the manifest and with the toolchain pin; and that
 every rendered row's status/reason is the one recorded beside it — a row
 flipping to `met` is as much a drift signal as one flipping to `unmet`.
 
+The manifest and every cited envelope must also hash to what `--regen` graded
+(`report.manifest_sha256`, and `envelope_sha256` on each citation). Any byte
+change to either needs a `--regen`.
+
 **Agreement with the manifest is row by row, not just block-level.** Each graded
 row in the committed report carries the `citation.file` and
 `citation.content_hash` the grader read at grading time, and `--check` asserts
@@ -582,15 +619,14 @@ citation and updating `freshness.json` to match — the one hand-edit the
 manifest's `_comment` warns against — therefore fails, instead of leaving a
 verdict on file that was graded on a file the manifest no longer cites. On a
 per-partition manifest that check is what stops the *digital* partition's DRC
-envelope from standing as the *analog* partition's evidence. A row it cannot
-reach this way is one the grader renders with `citation: null`. Until #428
-`7.analog` was one, because its errored `klt pex` run left no citation. It now
-renders a citation and is compared like every other row. `11.analog`'s
-grader (`_grade_power_delivery`) only builds a `citation` on the `met` path,
-so an `unmet` compound row renders `citation: null` however many parts were
-cited. Such a gap must be declared in `freshness.json`
-(`report_citation_note`), and `--check` fails any cited item that renders no
-citation and has no such note.
+envelope from standing as the *analog* partition's evidence. A `met` row names
+what was read in `citation`; a failed row renders `citation: null` and names it
+under `detail.cited_evidence`, which `--check` compares the same way
+(`3.analog` today). A row it cannot fully reach is one that names no file in
+either place, or a failed multi-part row, which names only one part (that part
+must still be one the manifest cites). Such a gap must be declared in
+`freshness.json` (`report_citation_note`), and `--check` fails any such cited
+item that has no note.
 
 For **four** citations the repo-side check is strictly *stronger* than the
 grader's — each one a case where `klt signoff` reports
@@ -626,7 +662,10 @@ tagged — in either file, per `run_signoff.py`'s `README_CURRENT_RECORD_FILES`
 — with a line-ending `<!-- signoff:current-record -->` HTML comment, which a
 reader never sees, names `freshness.json`'s `report.record_id`, the record
 whose report the checks above just re-derived, **and** that no other record's
-`Supersedes:` line claims to replace it. The second half catches the inverse
+`**Supersedes:**` header claims to replace it. That header is read to the next
+blank line or `**` header, and every `records/` sibling it links counts as
+superseded, so a merge record names both parents there and nothing it merely
+compares against. The second half catches the inverse
 mistake: a
 `--regen` whose record was written but whose pins were never refreshed would
 otherwise leave these files and `freshness.json` agreeing on the same stale
@@ -664,43 +703,79 @@ Any change to what this block claims goes through the same four steps:
    after a hand bridge, `--regen` last.
 
    ```bash
+   (
+   set -e
+   # Every moved file the analog item-9 inventory names (and the inventory
+   # itself, if it moved), one argument per file: the bridge, see below.
+   # If none did, leave this empty: `set --`. Pins behind digital 9 and item
+   # 10 need no argument; (b) re-reads them after (a) re-attests them.
+   set -- 'path/to/moved/file'
+
+   # A failure before (c) succeeds puts these files back as they were.
+   backup=$(mktemp -d)
+   cp signoff/freshness.json signoff/*.envelope.json "$backup"/
+   trap 'cp "$backup"/* signoff/' EXIT
+
    # (a) Not cyclic. Digital 9's cold_start is `gen_sar_logic.py --check`
    #     and item 10's unit-test audit runs `-p test_harness.py`; neither
    #     runs the citation-structure tests, so these re-attest directly.
-   #     Skip any whose files did not move.
+   #     Delete either command if none of its files moved.
    klt signoff --attest 9 --inventory signoff/testbench-inventory.digital.json \
      --format json -o signoff/testbench-inventory.digital.envelope.json
    klt signoff --attest 10 --inventory signoff/repo-hygiene-inventory.json \
      --format json -o signoff/repo-hygiene.envelope.json
 
-   # (b) ONLY when an analog item-9 file moved -- the bridge, see below.
-   #     Pass EVERY moved attested file, item 9 and item 10 alike.
-   python3 - <moved path>... <<'EOF'
+   # (b) The bridge, then each attested citation's artifact pins, envelope
+   #     digest and asserted fields (a re-attest can change its check count).
+   python3 - "$@" <<'EOF'
    import hashlib, json, pathlib, sys
    sha = lambda p: "sha256:" + hashlib.sha256(pathlib.Path(p).read_bytes()).hexdigest()
    fresh = json.loads(pathlib.Path("signoff/freshness.json").read_text())
+   keys = ("9.analog", "9.digital", "10.analog", "10.digital")
    envelope = pathlib.Path(fresh["citations"]["9.analog"]["file"])
    env = json.loads(envelope.read_text())
    for p in sys.argv[1:]:
        h = sha(p)
-       for key in ("9.analog", "9.digital", "10.analog", "10.digital"):
+       for key in keys:
            pins = fresh["citations"][key].get("artifacts", {})
            if p in pins:
                pins[p] = h
        for check in env["attestation"]["checks"]:
            if check.get("path") == p:
                check["content_hash"] = h
+   if sys.argv[1:]:
+       envelope.write_text(json.dumps(env, indent=2) + "\n")
+   for key in keys:
+       cite = fresh["citations"][key]
+       # (a) re-attested these three, and cold_start reads their pins.
+       # Analog 9's own pins move only for the files named above.
+       if key != "9.analog":
+           cite["artifacts"] = {p: sha(p) for p in cite.get("artifacts", {})}
+       cite["envelope_sha256"] = sha(cite["file"])
+       doc = json.loads(pathlib.Path(cite["file"]).read_text())
+       for field in cite["envelope_asserts"]:
+           value = doc
+           for part in field.split("."):
+               value = value[part]
+           cite["envelope_asserts"][field] = value
    pathlib.Path("signoff/freshness.json").write_text(json.dumps(fresh, indent=2) + "\n")
-   envelope.write_text(json.dumps(env, indent=2) + "\n")
    EOF
 
    # (c) Analog 9's cold_start is the whole sim/tests suite; it can pass only
    #     once (a) and (b) have made the tree self-consistent.
    klt signoff --attest 9 --inventory signoff/testbench-inventory.analog.json \
      --format json -o signoff/testbench-inventory.analog.envelope.json
+   trap - EXIT
 
    python3 signoff/run_signoff.py --regen          # last
+   )
    ```
+
+   **Stop on a failed attestation.** The subshell exits at the first failed
+   command, so `--regen` runs only after all three attestations exit 0. A
+   failure before then restores `freshness.json` and the item 9/10 envelopes,
+   so no hand-edited envelope is left to grade and the committed grade stands.
+   Fix what failed and re-run the whole block.
 
    Forgetting the hand step is no longer silent (#764): `--check` re-hashes
    every path an attested envelope records in its own `attestation.checks[]`
@@ -712,7 +787,11 @@ Any change to what this block claims goes through the same four steps:
    `README.md` is exempt from that comparison and from `freshness.json`'s
    `artifacts` pins alike, because step 4 below re-points its
    current-record citation *after* every regen — its recorded hash is meant
-   to lag.
+   to lag. Since issue #652 the item-10 inventory lists it
+   **presence-only** (klayout-tools#5615), so the envelope no longer records
+   a hash for it and there is nothing to lag: the 0.10.0 grader re-hashes
+   every hash an attestation records (klayout-tools#4197), which would have
+   graded the row `stale_evidence` after every regen.
 
    **Why analog 9 needs the bridge (issue #1181).** Its `cold_start` is
    `python3 -m unittest discover -s sim/tests -t sim/tests`, and six tests in
@@ -725,7 +804,9 @@ Any change to what this block claims goes through the same four steps:
    on a scratch tree at `3ccb71af` under klt `0.7.1.dev1744+g44cc42323184`:
    one moved analog file, no bridge → 5 failures + 1 error, all six in that
    module; (c) exit 3 (`158/159`, only `cold_start` red); `--regen` exit 1.
-   The two places, which are what (b) edits:
+   The places (b) edits are the two below, plus, on every attested citation,
+   `envelope_sha256` and `envelope_asserts`: both must describe the envelope as
+   (a) or (b) left it, or `check()` rejects it.
 
    - `signoff/freshness.json`, `citations[<key>].artifacts[<path>]` under
      **every** attested key that pins the path — `9.analog`, and for a

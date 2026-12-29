@@ -18,15 +18,15 @@
     "                    i.e. what `klt signoff` itself checks. `null` is",
     "                    allowed only with a `manifest_pin_note` saying why.",
     "    report_citation_note",
-    "                    required ONLY for a citation whose report row renders",
-    "                    no `citation` object (item 11's compound row while it",
-    "                    grades `unmet` -- until #428 also item 7's errored run;",
-    "                    `_grade_power_delivery` only ever builds a `citation`",
-    "                    on the `met` path). `--check` asserts every other",
-    "                    citation's file and pin against the grader's own",
-    "                    record of what it read, so a re-pointed citation",
-    "                    cannot pass without `--regen`; a row the comparison",
-    "                    cannot reach must say so here rather than be skipped",
+    "                    required ONLY for a citation whose report row names",
+    "                    no single file it read: no `citation` and no",
+    "                    `detail.cited_evidence` (where a failed row records",
+    "                    it), or a failed multi-part row, which names one part",
+    "                    only. `--check` asserts every other citation's file and",
+    "                    pin against the grader's own record of what it read, so",
+    "                    a re-pointed citation cannot pass without `--regen`; a",
+    "                    row the comparison cannot reach must say so here rather",
+    "                    than be skipped",
     "                    in silence.",
     "    envelope_asserts  fields inside the cited envelope that must still read",
     "                    exactly as they did when the report was minted --",
@@ -75,7 +75,9 @@
     "                    signoff.json (the artifact of record) and",
     "                    `text_sha256` for signoff.txt (what a reviewer reads",
     "                    as a diff). Both are `--regen` output; neither is",
-    "                    hand-edited."
+    "                    hand-edited. `manifest_sha256` is the digest of",
+    "                    the manifest as graded; `--check` fails if the",
+    "                    committed manifest no longer has it."
   ],
   "citations": {
     "3.analog": {
@@ -91,6 +93,7 @@
       ],
       "file": "layout/drc/reports/20261228-055112-8695734b/adc_block.drc.json",
       "manifest_pins": "sha256:42ee7a736ae737ed0d8e9a9cc9a6913fab90341910d380b5ec427b67d1cb7c8f",
+      "envelope_sha256": "sha256:dd4e1789ebb664fac42a4db295c993f137950d54fcc36db80c6a1c8194988283",
       "manifest_pin_note": null,
       "note": [
         "ISSUE #838 (2026-12-27) RE-POINTED THIS CITATION AND THE ROW MOVED:",
@@ -160,6 +163,7 @@
     "3.digital": {
       "file": "design/sar-logic/flow/sar_ctrl/reports/20261208-210523-7c1e260f.mcu7t5v0.pnr_drc.json",
       "manifest_pins": "sha256:6463fa6be608980981e6d4a0ca1391106f0022d0bea36a9f0d7e26a59d6bc168",
+      "envelope_sha256": "sha256:4ff4bbec8034a600fc455d8010ebefeb83fcd74f3ddb840e869c35ebcef21dfb",
       "manifest_pin_note": null,
       "note": [
         "T1 item 3 (DRC clean), DIGITAL partition (issue #1305): the P&R run's own `klt drc --deck gf180mcu` report on the",
@@ -187,6 +191,7 @@
     "4.analog": {
       "file": "layout/lvs/reports/20261228-055131-8695734b/adc_block.lvs.json",
       "manifest_pins": "sha256:1f547f8e587bb9dee1e65dcce5b4a76517174ff794ae6342cd14215e7ffc56af",
+      "envelope_sha256": "sha256:664e87a5cb4af39f93efe7b476650f88c13a2f19f871fc6d1d66a96a27eb96e8",
       "manifest_pin_note": null,
       "note": [
         "ISSUE #838 (2026-12-27) RE-POINTED THIS CITATION TO THE klt 0.10.0 LVS",
@@ -278,6 +283,7 @@
     "4.digital": {
       "file": "layout/lvs/sar_ctrl/reports/20261208-210607-7c1e260f/gatelevel.lvs.json",
       "manifest_pins": "sha256:2cba396e204479c3402a461514a9ac39e47503fa13e64297532ca86bd23d8692",
+      "envelope_sha256": "sha256:b27c0801f6b2dafd5605b59b1ebee8f11901ed55f6ad13ea8efb99dd359762fe",
       "manifest_pin_note": null,
       "note": [
         "T1 item 4 (LVS clean), DIGITAL partition (issue #559; re-pinned at #754 and at #1305): the routed SAR_CTRL macro's gate-level LVS,",
@@ -329,6 +335,7 @@
           "role": "sta",
           "file": "design/sar-logic/flow/sar_ctrl/reports/20261208-210631-7c1e260f.mcu7t5v0.sta_postroute_multicorner.sta_response.json",
           "manifest_pins": "sha256:7887ab644bcac4ebe81d544ca7831f64d0e510ee7e98fb0603bd5d9adb73c772",
+          "envelope_sha256": "sha256:74d5fd28b4c81844fd84ccbdcc0ef46c266341db8b4cc0bbd2e8de9041f546dc",
           "manifest_pin_note": null,
           "note": [
             "Multi-corner post-route STA (re-pinned at #1305 to the 15 um tap-pitch re-route's DEF; record",
@@ -354,6 +361,7 @@
           "role": "functional-verification",
           "file": "design/sar-logic/tb/reports/20261027-011423-812549af/fv_response.json",
           "manifest_pins": null,
+          "envelope_sha256": "sha256:bc29e6b94c5dccd795384cbf9095cd129a1ddc2c0f4fd3494c09224d484c8b2d",
           "manifest_pin_note": "A `klt functional-verification` envelope carries no `provenance` block by design (klt signoff: pinning a content_hash on it grades unverifiable_provenance). Its bytes are pinned here instead, via `artifacts`/`envelope_asserts`; --check fails if the RTL, bench, request or results.xml change.",
           "note": [
             "`klt functional-verification` envelope for the sar_ctrl cocotb suite; the RTL, bench, request and cocotb results.xml it derives from are pinned below."
@@ -468,6 +476,7 @@
           "role": "erc",
           "file": "layout/erc/reports/20261228-055314-8695734b/adc_block.supply.erc.json",
           "manifest_pins": "sha256:42ee7a736ae737ed0d8e9a9cc9a6913fab90341910d380b5ec427b67d1cb7c8f",
+          "envelope_sha256": "sha256:e7729f4f1a3cab209cfd4fd278962553df4715871255519d814e1c711bf8c7bd",
           "manifest_pin_note": null,
           "note": [
             "Issue #1327 declares the substrate tie in the same supply spec, as",
@@ -523,6 +532,7 @@
           "role": "lvs",
           "file": "layout/lvs/reports/20261228-055131-8695734b/adc_block.lvs.json",
           "manifest_pins": "sha256:1f547f8e587bb9dee1e65dcce5b4a76517174ff794ae6342cd14215e7ffc56af",
+          "envelope_sha256": "sha256:664e87a5cb4af39f93efe7b476650f88c13a2f19f871fc6d1d66a96a27eb96e8",
           "manifest_pin_note": null,
           "note": [
             "Issue #652 re-pointed this part at the same klt 0.10.0 LVS report",
@@ -576,6 +586,7 @@
           "role": "erc",
           "file": "layout/erc/sar_ctrl/reports/20261208-211853-6772bace/sar_ctrl.supply.erc.json",
           "manifest_pins": "sha256:6463fa6be608980981e6d4a0ca1391106f0022d0bea36a9f0d7e26a59d6bc168",
+          "envelope_sha256": "sha256:f39f15161170985540cb6594622ec112ea2346d38879419983c31b49fb47394c",
           "manifest_pin_note": null,
           "note": [
             "`klt erc` supply run on layout/adc-top/sar_ctrl/sar_ctrl.gds (the 15 um tap-pitch re-route, issue #1305) with",
@@ -599,6 +610,7 @@
           "role": "lvs",
           "file": "layout/lvs/sar_ctrl/reports/20261208-210607-7c1e260f/gatelevel.lvs.json",
           "manifest_pins": "sha256:2cba396e204479c3402a461514a9ac39e47503fa13e64297532ca86bd23d8692",
+          "envelope_sha256": "sha256:b27c0801f6b2dafd5605b59b1ebee8f11901ed55f6ad13ea8efb99dd359762fe",
           "manifest_pin_note": null,
           "note": [
             "The same gate-level LVS report 4.digital grades (re-pinned at #1305); item 11 requires",
@@ -626,6 +638,7 @@
           "role": "pnr",
           "file": "design/sar-logic/flow/sar_ctrl/reports/20261208-210523-7c1e260f.mcu7t5v0.pnr_response.json",
           "manifest_pins": "sha256:69d5e68d54947621d734c75a17e23d20905a869fee5c41d0967a34776bacad2a",
+          "envelope_sha256": "sha256:71fa143ca5ab92fa153e446db54ee905ec20538c0ac97b2d5620d102254efb7d",
           "manifest_pin_note": null,
           "note": [
             "P&R response carrying the PDN (#485, #519; re-pinned at #1305). Its provenance.input hash is the pre-P&R source netlist,",
@@ -649,6 +662,7 @@
     "6.analog": {
       "file": "sim/mc-cdac-mismatch/yield-evidence-177/klt-yield-report.json",
       "manifest_pins": "sha256:019b8a7d3fae5317073cc2b62ed9b1900c3ba320c5c2a560626d59f462881794",
+      "envelope_sha256": "sha256:b5645a6c978eaca5ea4b8eda9bffa92f95823dfc17ee19f4758fbe36f49e609a",
       "manifest_pin_note": null,
       "note": [
         "T1 item 6 (statistical claims carry Monte Carlo evidence), ANALOG",
@@ -707,6 +721,7 @@
           "role": "spec projection",
           "file": "signoff/evidence/digital-partition-spec.json",
           "manifest_pins": "sha256:931a8cbff4a7dfdf2abd161b402bb6fc6e672e682e0ee37ece5fd1b9e19fb614",
+          "envelope_sha256": "sha256:931a8cbff4a7dfdf2abd161b402bb6fc6e672e682e0ee37ece5fd1b9e19fb614",
           "envelope_asserts": {
             "status": "ratified",
             "partition": "digital"
@@ -719,6 +734,7 @@
           "role": "statement",
           "file": "signoff/evidence/digital-partition-na-statement.json",
           "manifest_pins": "sha256:1193b87085339e345a856272658def8a9d20f945f1eaef01f8cefa1f83a4a668",
+          "envelope_sha256": "sha256:1193b87085339e345a856272658def8a9d20f945f1eaef01f8cefa1f83a4a668",
           "envelope_asserts": {},
           "artifacts": {
             "design/sar-logic/flow/sar_ctrl/records/20260915-093934-7ab8971.mcu7t5v0.sta_postroute.md": "sha256:4993b6ca2bbf53e307e9dcd273befb790c8df0d67c4053e924a32ae48709cfbe"
@@ -729,6 +745,7 @@
     "7.analog": {
       "file": "signoff/evidence/adc-block-pex-20261228-055710-8695734b.pex-report.json",
       "manifest_pins": "sha256:42ee7a736ae737ed0d8e9a9cc9a6913fab90341910d380b5ec427b67d1cb7c8f",
+      "envelope_sha256": "sha256:4663020f5f52553ff1161d6ca90ccc9ec41120569f14046d967182a59bf241ce",
       "manifest_pin_note": null,
       "note": [
         "T1 item 7 (post-layout verification), analog partition. Re-pointed at",
@@ -817,6 +834,7 @@
       ],
       "file": "design/sar-logic/tb/reports/20261208-213541-55b4d70e/fv_response.ss_125C_3v00.json",
       "manifest_pins": "sha256:b2882ee60c54197277fed3f33cc7bdd63be6767fbbf2ffd2f62d0394aae5b5d1",
+      "envelope_sha256": "sha256:59f1d70a0cba379fae33e055357873a142c84c83d090311b87db62bb655857c9",
       "manifest_pin_note": "The manifest content_hash is the response's own provenance.input.content_hash (the source-role hash over the PDK cell models + the routed netlist the run simulated), the same binding klt signoff verifies at grade time; provenance.sdf_sha256 below pins the exact SDF bytes.",
       "envelope_asserts": {
         "status": "pass",
@@ -858,6 +876,7 @@
     "8.analog": {
       "file": "signoff/evidence/characterization-summary.analog.json",
       "manifest_pins": "sha256:7841926f5642eed6074b3334dfda4f0d62ba952ffc83a07dea98c9bae263ec66",
+      "envelope_sha256": "sha256:15abcc54431002dfc1a7a77c2cd2edf1e60957c68f343991d98a318e13937838",
       "manifest_pin_note": null,
       "note": [
         "T1 item 8 (Characterization report), ANALOG partition. Issue #339.",
@@ -911,6 +930,7 @@
     "8.digital": {
       "file": "signoff/evidence/characterization-summary.digital.json",
       "manifest_pins": "sha256:7841926f5642eed6074b3334dfda4f0d62ba952ffc83a07dea98c9bae263ec66",
+      "envelope_sha256": "sha256:4c6c5efdda1aa20f88a790d9d09139899c510127f872b2f49ea18b6150b53f5c",
       "manifest_pin_note": null,
       "note": [
         "T1 item 8 (Characterization report), DIGITAL partition. Issue #339.",
@@ -962,6 +982,7 @@
     "9.analog": {
       "file": "signoff/testbench-inventory.analog.envelope.json",
       "manifest_pins": "sha256:b4f938b1f500c409878de8282a6d99c9d86016bb51093a23b9c8cc8ed64ad44f",
+      "envelope_sha256": "sha256:77ebf181917c8f9ab8d8f8e5d652545980f6d2c95d6de1cf9397cef568db97b0",
       "manifest_pin_note": null,
       "note": [
         "T1 item 9 (Testbenches shipped), ANALOG partition. Issue #561.",
@@ -1155,6 +1176,7 @@
     "9.digital": {
       "file": "signoff/testbench-inventory.digital.envelope.json",
       "manifest_pins": "sha256:0484b267561f2609e639540dda7c72d7b0a3f6db2e46f83d5743bdf36e85d958",
+      "envelope_sha256": "sha256:8ad2fe1c326ef1f80b0b755c5035616bf2aa6c2e56f44f6029e78bf1f074d1b8",
       "manifest_pin_note": null,
       "note": [
         "T1 item 9 (Testbenches shipped), DIGITAL partition. Issue #561.",
@@ -1197,14 +1219,15 @@
     },
     "10.analog": {
       "file": "signoff/repo-hygiene.envelope.json",
-      "manifest_pins": "sha256:f9f9c49e450d934c94b9ae8a6e3b9abbffb3d4fd2e3a8a864513b6d9675b9b0d",
+      "manifest_pins": "sha256:68e92c6767a41cc04a30a43bcb360f3a744dcdd91325aa246a5873e4a50d384d",
+      "envelope_sha256": "sha256:f71faa5216476735c63802de7f705ad87aa38e2f32e48e7797a468a42e4b07c6",
       "manifest_pin_note": null,
       "note": [
         "T1 item 10 (Repo hygiene), ANALOG partition. Issue #561.",
         "",
         "Both partitions cite the one shared hygiene envelope (the repo is one repo); like 8.analog/8.digital they are two keys because the manifest keys every citation per partition.",
         "REPO-SIDE DRIFT COVERAGE: --check re-hashes the inventory and the hygiene files that do not carry the current-record pointer. The inventory's command checks (harness unit tests, compileall, markdown links, characterization citations) are commands the CI workflow also runs on every pull request, so their outcome is gated there. run_signoff.py --check and every check that reads the committed verdict are deliberately NOT among them (circular).",
-        "README.md and signoff/README.md are NOT hash-pinned in `artifacts`: README.md (inventoried; the envelope records its hash at mint) and signoff/README.md carry the `signoff:current-record` pointer that every `--regen` re-points AFTER the record id exists, so pinning them would make each regen invalidate its own item-10 citation. They are covered by CI's README status-table, current-record pointer and link checks. Re-run `klt signoff --attest 10 ... -o` after a README edit to refresh the envelope's recorded hash; no pin moves."
+        "README.md and signoff/README.md are NOT hash-pinned in `artifacts`: they carry the `signoff:current-record` pointer that every `--regen` re-points AFTER the record id exists, so pinning them would make each regen invalidate its own item-10 citation. They are covered by CI's README status-table, current-record pointer and link checks. Since issue #652 the inventory lists README.md presence-only (klayout-tools#5615), so the envelope records no hash for it either: the 0.10.0 grader re-hashes every hash an attestation records (klayout-tools#4197), and a README.md hash would read `stale_evidence` after every regen. `klt signoff --attest 10 ... -o` still needs re-running whenever any OTHER inventoried file moves."
       ],
       "envelope_asserts": {
         "kind": "generic",
@@ -1214,26 +1237,27 @@
         "attestation.producer": "klt signoff --attest",
         "attestation.check_count": 9,
         "attestation.passed_count": 9,
-        "provenance.input.content_hash": "sha256:f9f9c49e450d934c94b9ae8a6e3b9abbffb3d4fd2e3a8a864513b6d9675b9b0d"
+        "provenance.input.content_hash": "sha256:68e92c6767a41cc04a30a43bcb360f3a744dcdd91325aa246a5873e4a50d384d"
       },
       "artifacts": {
         "LICENSE": "sha256:15d2f103b1977f0f7406dbb20944453b53acb5f40966bf4aa5262a972f90d25b",
         ".github/workflows/ci.yml": "sha256:cd7fd8f0c8ea2268c089b50a0b2ca7716efd78eaf8f3c8e86f1cf2060ff09075",
         "sim/README.md": "sha256:088cda189908aa45b74617fff6e63a1b8fde565dd8d254c229f7049de30b3bdd",
-        "docs/environment-setup.md": "sha256:4a2b63b97bc41e4c24f5a746969de67e6cf99cce92df8d641a7f5e04972b0c7a",
-        "signoff/repo-hygiene-inventory.json": "sha256:f9f9c49e450d934c94b9ae8a6e3b9abbffb3d4fd2e3a8a864513b6d9675b9b0d"
+        "docs/environment-setup.md": "sha256:6b0788fadb0c5b75781e904f521020bd0b5f1a343874a4d2ab83194f92127f41",
+        "signoff/repo-hygiene-inventory.json": "sha256:68e92c6767a41cc04a30a43bcb360f3a744dcdd91325aa246a5873e4a50d384d"
       }
     },
     "10.digital": {
       "file": "signoff/repo-hygiene.envelope.json",
-      "manifest_pins": "sha256:f9f9c49e450d934c94b9ae8a6e3b9abbffb3d4fd2e3a8a864513b6d9675b9b0d",
+      "manifest_pins": "sha256:68e92c6767a41cc04a30a43bcb360f3a744dcdd91325aa246a5873e4a50d384d",
+      "envelope_sha256": "sha256:f71faa5216476735c63802de7f705ad87aa38e2f32e48e7797a468a42e4b07c6",
       "manifest_pin_note": null,
       "note": [
         "T1 item 10 (Repo hygiene), DIGITAL partition. Issue #561.",
         "",
         "Both partitions cite the one shared hygiene envelope (the repo is one repo); like 8.analog/8.digital they are two keys because the manifest keys every citation per partition.",
         "REPO-SIDE DRIFT COVERAGE: --check re-hashes the inventory and the hygiene files that do not carry the current-record pointer. The inventory's command checks (harness unit tests, compileall, markdown links, characterization citations) are commands the CI workflow also runs on every pull request, so their outcome is gated there. run_signoff.py --check and every check that reads the committed verdict are deliberately NOT among them (circular).",
-        "README.md and signoff/README.md are NOT hash-pinned in `artifacts`: README.md (inventoried; the envelope records its hash at mint) and signoff/README.md carry the `signoff:current-record` pointer that every `--regen` re-points AFTER the record id exists, so pinning them would make each regen invalidate its own item-10 citation. They are covered by CI's README status-table, current-record pointer and link checks. Re-run `klt signoff --attest 10 ... -o` after a README edit to refresh the envelope's recorded hash; no pin moves."
+        "README.md and signoff/README.md are NOT hash-pinned in `artifacts`: they carry the `signoff:current-record` pointer that every `--regen` re-points AFTER the record id exists, so pinning them would make each regen invalidate its own item-10 citation. They are covered by CI's README status-table, current-record pointer and link checks. Since issue #652 the inventory lists README.md presence-only (klayout-tools#5615), so the envelope records no hash for it either: the 0.10.0 grader re-hashes every hash an attestation records (klayout-tools#4197), and a README.md hash would read `stale_evidence` after every regen. `klt signoff --attest 10 ... -o` still needs re-running whenever any OTHER inventoried file moves."
       ],
       "envelope_asserts": {
         "kind": "generic",
@@ -1243,19 +1267,20 @@
         "attestation.producer": "klt signoff --attest",
         "attestation.check_count": 9,
         "attestation.passed_count": 9,
-        "provenance.input.content_hash": "sha256:f9f9c49e450d934c94b9ae8a6e3b9abbffb3d4fd2e3a8a864513b6d9675b9b0d"
+        "provenance.input.content_hash": "sha256:68e92c6767a41cc04a30a43bcb360f3a744dcdd91325aa246a5873e4a50d384d"
       },
       "artifacts": {
         "LICENSE": "sha256:15d2f103b1977f0f7406dbb20944453b53acb5f40966bf4aa5262a972f90d25b",
         ".github/workflows/ci.yml": "sha256:cd7fd8f0c8ea2268c089b50a0b2ca7716efd78eaf8f3c8e86f1cf2060ff09075",
         "sim/README.md": "sha256:088cda189908aa45b74617fff6e63a1b8fde565dd8d254c229f7049de30b3bdd",
-        "docs/environment-setup.md": "sha256:4a2b63b97bc41e4c24f5a746969de67e6cf99cce92df8d641a7f5e04972b0c7a",
-        "signoff/repo-hygiene-inventory.json": "sha256:f9f9c49e450d934c94b9ae8a6e3b9abbffb3d4fd2e3a8a864513b6d9675b9b0d"
+        "docs/environment-setup.md": "sha256:6b0788fadb0c5b75781e904f521020bd0b5f1a343874a4d2ab83194f92127f41",
+        "signoff/repo-hygiene-inventory.json": "sha256:68e92c6767a41cc04a30a43bcb360f3a744dcdd91325aa246a5873e4a50d384d"
       }
     },
     "1.analog": {
       "file": "signoff/design-source/design-source.analog.json",
-      "manifest_pins": "sha256:9244f71b30da1543c98686ed1daf617d3bf1cd9ac3d05fb60a047e567eb5c593",
+      "manifest_pins": "sha256:b12703c7b4e68dcf9ba25d715ca3cbec6253b9e67d997c6425b9ec06c5ba852f",
+      "envelope_sha256": "sha256:3aa04bfc1b73bb526c2fa9c3506e8e8c24a90312a582327d6f167eb479fded34",
       "manifest_pin_note": null,
       "note": [
         "T1 item 1 (Design sources), ANALOG partition (issue #560). Produced by",
@@ -1272,7 +1297,7 @@
         "attestation.producer": "klt signoff --attest",
         "attestation.check_count": 9,
         "attestation.passed_count": 9,
-        "provenance.input.content_hash": "sha256:9244f71b30da1543c98686ed1daf617d3bf1cd9ac3d05fb60a047e567eb5c593"
+        "provenance.input.content_hash": "sha256:b12703c7b4e68dcf9ba25d715ca3cbec6253b9e67d997c6425b9ec06c5ba852f"
       },
       "artifacts": {
         "design/adc-top/adc_top.spice": "sha256:3715b712694b03f444fbb4e9ea786dc324b00ff27ed02587e376d65594677364",
@@ -1287,7 +1312,8 @@
     },
     "1.digital": {
       "file": "signoff/design-source/design-source.digital.json",
-      "manifest_pins": "sha256:f760e57c45eac02ecca11cf80f81c778c63438214eb72c7f22eccbd709ec9da9",
+      "manifest_pins": "sha256:e52c7837ea950b7707be7f204c4663df031cc2b32b147347dbf72eeeb4c85152",
+      "envelope_sha256": "sha256:53d9879d8ed7120b4b475879743d7308fc2ef87b89bd98cdacbb64a6cff7f19d",
       "manifest_pin_note": null,
       "note": [
         "T1 item 1 (Design sources), DIGITAL partition (issue #560). Same shape as",
@@ -1303,7 +1329,7 @@
         "attestation.producer": "klt signoff --attest",
         "attestation.check_count": 9,
         "attestation.passed_count": 9,
-        "provenance.input.content_hash": "sha256:f760e57c45eac02ecca11cf80f81c778c63438214eb72c7f22eccbd709ec9da9"
+        "provenance.input.content_hash": "sha256:e52c7837ea950b7707be7f204c4663df031cc2b32b147347dbf72eeeb4c85152"
       },
       "artifacts": {
         "design/sar-logic/flow/sar_ctrl/netlist/sar_ctrl.mcu7t5v0.synth.v": "sha256:69d5e68d54947621d734c75a17e23d20905a869fee5c41d0967a34776bacad2a",
@@ -1318,6 +1344,7 @@
     "2.analog": {
       "file": "signoff/layout/layout.analog.json",
       "manifest_pins": "sha256:42ee7a736ae737ed0d8e9a9cc9a6913fab90341910d380b5ec427b67d1cb7c8f",
+      "envelope_sha256": "sha256:c63422f2f8dfdbb4a6ef054406f1bea8032cc3cc8c980830c78210454c8ef3eb",
       "manifest_pin_note": null,
       "note": [
         "RE-MINTED AT ISSUE #838 (2026-12-27): `--regen` re-ran gen_adc_top.py on",
@@ -1346,6 +1373,7 @@
     "2.digital": {
       "file": "signoff/layout/layout.digital.json",
       "manifest_pins": "sha256:6463fa6be608980981e6d4a0ca1391106f0022d0bea36a9f0d7e26a59d6bc168",
+      "envelope_sha256": "sha256:815d9c19c91c1b6d0ae1a54a521a0a8da11c8c1685259f3f54546331ed5be919",
       "manifest_pin_note": null,
       "note": [
         "T1 item 2 (Layout), DIGITAL partition (issue #560): the routed",
@@ -1468,15 +1496,16 @@
     }
   },
   "report": {
-    "record_id": "20261229-051933-1435c1a0",
-    "json": "signoff/reports/20261229-051933-1435c1a0/signoff.json",
-    "text": "signoff/reports/20261229-051933-1435c1a0/signoff.txt",
-    "sha256": "sha256:376a808ef1ed320263eea9675d3443002dace63690515381f8d5e99deb1e9a4f",
-    "text_sha256": "sha256:3c00206a9f3f86d392770739644905f2548182938ffbad6a49c0bfe6f0651808",
+    "record_id": "20261229-204950-99b08d72",
+    "json": "signoff/reports/20261229-204950-99b08d72/signoff.json",
+    "text": "signoff/reports/20261229-204950-99b08d72/signoff.txt",
+    "sha256": "sha256:59ff10f746097b31d8b9c17d9473321a9cdfe087025286c51f11a7d7f7a8d083",
+    "text_sha256": "sha256:bc423a976f7679f74d55d4dff05db8742f7fa165095dad8de06799807cc3a79c",
     "tier": null,
     "t1_item_count": 22,
     "t1_met_count": 20,
     "t1_not_applicable_count": 1,
-    "graded_by": "0.7.1.dev1744+g44cc42323184"
+    "graded_by": "0.10.0",
+    "manifest_sha256": "sha256:961177c63219d4a35dbb444add8505e2ca1d3d0199775d86adf9968c6e4e3fa0"
   }
 }

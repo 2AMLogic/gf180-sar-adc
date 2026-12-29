@@ -129,7 +129,8 @@ that PR superseded append-only; no headline result differs between the two.
   `erc_status: clean`, `gate_count` 142 as before; the substrate tie's ten
   ring `well_boxes` were re-derived for the taller block and
   `uncovered_tap_area_um2` is 0.0 again.
-- IR/EM [`layout/power/records/20261228-055324-8695734b.md`](../power/records/20261228-055324-8695734b.md):
+- IR/EM [`layout/power/records/20261228-175034-c7b42b1a.md`](../power/records/20261228-175034-c7b42b1a.md)
+  (the klt 0.10.0 re-run of this stream, issue #652; no solved value moved):
   every droop reproduced to the printed digit (`landed.ADC_BLOCK` 14.482 mV
   nominal, `pessimistic.ADC_BLOCK` 28.780 mV, both at COMPARATOR, under
   DR-0034's 33 mV) — the supply network is unchanged geometry.
@@ -168,8 +169,8 @@ that PR superseded append-only; no headline result differs between the two.
   re-run and re-pointed onto the records above. Item 9 re-attested (165/165)
   after the extracted testbench decks were regenerated on the new PEX
   netlist (`gen_extracted_*_tb.py`) — attested as files, not simulated. The
-  current signoff report is now #617's later
-  [`20261228-074152-865e619b`](../../signoff/reports/20261228-074152-865e619b/signoff.txt):
+  current signoff report is now #652's later
+  [`20261228-174950-c7b42b1a`](../../signoff/reports/20261228-174950-c7b42b1a/signoff.txt):
   still T1 20/22, no row moved.
 - The LEF abstract of #1381, regenerated on this stream: `SIZE 672.0000 BY
   210.4600`, byte-reproducible under `--check`.

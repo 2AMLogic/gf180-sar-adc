@@ -139,6 +139,11 @@ RUN_SIGNOFF_REL = "signoff/run_signoff.py"
 #: re-derives (issue #764).
 ATTEST_PRODUCER = "klt signoff --attest"
 
+#: Per-check fields `klt signoff --attest` prints but never writes to an `-o`
+#: envelope (klayout-tools `signoff_attest_live`): they are host- and
+#: run-dependent, so they must not reach committed evidence.
+ATTEST_LIVE_FIELDS = ("output_tail", "duration_s", "hint")
+
 #: The field an envelope carries about the input IT consumed -- the hash
 #: the manifest's `content_hash` is compared against for every anchored
 #: citation (see `mint_attestations`), and the one `klt signoff` re-hashes
@@ -243,12 +248,17 @@ _RECORD_ID_RE = re.compile(r"\d{8}-\d{6}-[0-9a-f]{7,40}")
 #: A `records/<record-id>.md` link target, as `signoff/README.md` writes it.
 _RECORD_CITATION_RE = re.compile(r"records/(\d{8}-\d{6}-[0-9a-f]{7,40})\.md")
 
-#: A record's `**Supersedes:**` header line. Anchored at line start so the
-#: prose `**Supersedes**.` every record closes with (no colon, no link) is
-#: not mistaken for a claim about the chain.
+#: A record's `**Supersedes:**` header paragraph: that line and those wrapped
+#: under it, up to a blank line or the next `**` header. A merge record names
+#: both parents there, so reading only the first link leaves the second one
+#: looking current. Anchored at line start so the prose `**Supersedes**.`
+#: every record closes with (no colon) is not mistaken for a claim.
 _SUPERSEDES_RE = re.compile(
-    r"^\*\*Supersedes:\*\*\s*\[`(\d{8}-\d{6}-[0-9a-f]{7,40})`\]", re.MULTILINE
+    r"^\*\*Supersedes:\*\*.*(?:\n(?!\*\*|\s*$).*)*", re.MULTILINE
 )
+
+#: A link to a sibling record inside that paragraph.
+_SUPERSEDED_LINK_RE = re.compile(r"\[`(\d{8}-\d{6}-[0-9a-f]{7,40})`\]\(\1\.md\)")
 
 
 # --------------------------------------------------------------------------
@@ -264,7 +274,7 @@ def sha256(path: str) -> str:
 def record_successors(root: str) -> dict:
     """`{superseded record id: [ids of the records that supersede it]}`.
 
-    Read from the `**Supersedes:**` header line of every
+    Read from the `**Supersedes:**` header paragraph of every
     `signoff/records/<record-id>.md`. A record absent from this mapping is a
     TIP of the chain: nothing on file claims to replace it. `records/` is
     append-only, so this is the only place the ordering is written down --
@@ -279,8 +289,13 @@ def record_successors(root: str) -> dict:
             continue
         with open(os.path.join(records_dir, name), encoding="utf-8") as fh:
             text = fh.read()
-        for match in _SUPERSEDES_RE.finditer(text):
-            out.setdefault(match.group(1), []).append(name[: -len(".md")])
+        superseded = {
+            rid
+            for header in _SUPERSEDES_RE.findall(text)
+            for rid in _SUPERSEDED_LINK_RE.findall(header)
+        }
+        for rid in superseded:
+            out.setdefault(rid, []).append(name[: -len(".md")])
     return out
 
 
@@ -487,6 +502,9 @@ def _attested_hashes(envelope: dict) -> list:
     pin it under `artifacts` for exactly that reason (see the `10.analog`
     note there). Re-hashing it would make the check below fail on an
     untouched tree. Step 6 of `check()` is what keeps that file honest.
+    Since issue #652 the inventory lists that file presence-only
+    (klayout-tools#5615), so a freshly attested envelope records no hash
+    for it at all; the skip stays as the guard for any envelope that does.
     """
     out = []
     for entry in envelope["attestation"].get("checks") or []:
@@ -915,9 +933,28 @@ def check(root: str, verbose: bool = True) -> list:
     #    artifacts behind it still hash the same ---------------------------
     for _key, label, part_spec in _iter_citation_specs(declared):
         _check_envelope_and_artifacts(root, label, part_spec, fail, ok)
+        # The pins above name chosen fields. The grader reads the whole
+        # envelope (e.g. item 1's `provenance.input.paths[]`), so `--regen`
+        # records a digest of the bytes it graded.
+        path = os.path.join(root, part_spec["file"])
+        graded = part_spec.get("envelope_sha256")
+        if os.path.exists(path) and sha256(path) != graded:
+            fail(
+                f"{label}: {part_spec['file']} is not the envelope the committed "
+                f"report was graded from (recorded {graded!r}) -- re-run `--regen`"
+            )
 
     # 4. the committed report agrees with manifest + toolchain -----------
     report_spec = freshness["report"]
+    # Step 6 checks `record_id`; the two paths read below must be that
+    # record's own, or a current-looking id can front another record's report.
+    for field, name in (("json", "signoff.json"), ("text", "signoff.txt")):
+        want = f"{REPORTS_REL}/{report_spec.get('record_id')}/{name}"
+        if report_spec[field] != want:
+            fail(
+                f"{FRESHNESS_REL}: report.{field} is {report_spec[field]!r}, "
+                f"not record_id's own report {want!r}"
+            )
     report_path = os.path.join(root, report_spec["json"])
     if not os.path.exists(report_path):
         fail(f"committed report is missing: {report_spec['json']}")
@@ -977,6 +1014,15 @@ def check(root: str, verbose: bool = True) -> list:
         want = report_spec.get(field, 0 if field == "t1_not_applicable_count" else None)
         if got != want:
             fail(f"report {field} is {got!r}, freshness records {want!r}")
+    # Top-level manifest keys (`spec_rows`, `require_coverage_disclosure`, ...)
+    # change how rows are graded but leave no trace in the citations step 4b
+    # compares, so `--regen` records a digest of the manifest it graded.
+    graded_manifest = report_spec.get("manifest_sha256")
+    if sha256(os.path.join(root, MANIFEST_REL)) != graded_manifest:
+        fail(
+            f"{MANIFEST_REL} is not the manifest the committed report was "
+            f"graded from (recorded {graded_manifest!r}) -- re-run `--regen`"
+        )
     ok(
         f"report: {report_spec['t1_met_count']}/{report_spec['t1_item_count']} "
         f"T1 rows met ({report_spec.get('t1_not_applicable_count', 0)} not "
@@ -1014,10 +1060,25 @@ def check(root: str, verbose: bool = True) -> list:
                 "file": na["spec"]["file"],
                 "parts": [na["spec"], na["statement"]],
             }
-        if not cit or not cit.get("file"):
-            continue
         row = row_key(item)
         key = row.split("#", 1)[1] if "#" in row else row
+        if not cit:
+            # A failed row renders `citation: null` but names the envelope it
+            # read under `detail.cited_evidence`.
+            cit = (item.get("detail") or {}).get("cited_evidence")
+            if cit and isinstance(cites.get(key), list):
+                # One failing member of several: it must still be one the
+                # manifest names, but it cannot speak for the others, so the
+                # row stays uncomparable (declared below).
+                if (cit.get("file"), cit.get("content_hash")) not in cites[key]:
+                    fail(
+                        f"row {row}: report failed on {cit.get('file')}, which "
+                        "the manifest no longer cites at that pin -- a citation "
+                        "was re-pointed without `--regen`"
+                    )
+                continue
+        if not cit or not cit.get("file"):
+            continue
         graded.add(key)
         if key not in cites:
             fail(
@@ -1058,11 +1119,9 @@ def check(root: str, verbose: bool = True) -> list:
         if _check_report_citation_part(f"row {row}", cit, want_file, want_pin, fail):
             ok(f"row {row}: report and manifest cite the same {want_file}")
 
-    # A manifest citation whose row renders NO citation cannot be compared
-    # this way. Item 7 is the live case: the grader renders
-    # `unmet`/`check_failed` with `citation: null`, so the report never
-    # records which file it read, and re-pointing that citation is invisible
-    # here. The hole is real, so it is declared rather than skipped in
+    # A manifest citation whose row names no file it read (no `citation`, no
+    # `detail.cited_evidence`), or only one member of a multi-part citation,
+    # cannot be compared this way: re-pointing it is invisible here. The hole is real, so it is declared rather than skipped in
     # silence -- same discipline as `manifest_pin_note` above.
     for key in sorted(set(cites) - graded):
         if not (declared.get(key) or {}).get("report_citation_note"):
@@ -1136,8 +1195,8 @@ def resolve_klt(root: str, klt: str | None) -> str:
         ),
         toolchain_path="signoff/toolchain.json",
         hint=(
-            "A released wheel is NOT interchangeable here -- see that file's "
-            "_comment on why the item-11 row needs this commit."
+            "See that file's _comment: the pin is checked against the grading "
+            "ruleset and the checklist hash as well as the version."
         ),
     )
     return found
@@ -1180,8 +1239,14 @@ def _attest_item1(root: str, klt_bin: str, key: str) -> list:
         env={**os.environ, "NO_COLOR": "1"},
     )
     if proc.returncode == 3:
-        # Nothing is written on a failed attestation; keep its record.
+        # Nothing is written on a failed attestation; keep its record, minus
+        # what klt adds to stdout only (timings, captured output, the
+        # suggested manifest entry).
         doc = json.loads(proc.stdout)
+        doc.pop("manifest_entry", None)
+        for check in doc["attestation"]["checks"]:
+            for field in ATTEST_LIVE_FIELDS:
+                check.pop(field, None)
         _write_json(root, envelope, doc)
         return [
             check.get("target") or check.get("path")
@@ -1442,6 +1507,12 @@ def regen(root: str, klt: str | None) -> int:
             )
         return proc.stdout
 
+    # Taken after the attestation re-pin and before grading: the bytes graded.
+    manifest_sha256 = sha256(os.path.join(root, MANIFEST_REL))
+    envelope_sha256 = {}
+    for entry in manifest_citations(load_json(root, MANIFEST_REL)).values():
+        for path, _pin in entry if isinstance(entry, list) else [entry]:
+            envelope_sha256[path] = sha256(os.path.join(root, path))
     report_json_text = run("json")
     report_text = _ANSI_RE.sub("", run("text"))
     report = json.loads(report_json_text)
@@ -1470,6 +1541,7 @@ def regen(root: str, klt: str | None) -> int:
         for part_spec, (path, pin) in pairs:
             part_spec["file"] = path
             part_spec["manifest_pins"] = pin
+            part_spec["envelope_sha256"] = envelope_sha256[path]
             envelope = load_json(root, path)
             part_spec["envelope_asserts"] = {
                 field: dotted(envelope, field)
@@ -1494,6 +1566,7 @@ def regen(root: str, klt: str | None) -> int:
         "t1_met_count": report.get("t1_met_count"),
         "t1_not_applicable_count": report.get("t1_not_applicable_count", 0),
         "graded_by": report.get("build", {}).get("version"),
+        "manifest_sha256": manifest_sha256,
     }
     _write_json(root, FRESHNESS_REL, freshness)
 
@@ -1678,15 +1751,18 @@ def selftest(root: str) -> int:
     # the row was actually graded on. Deliberately distinct from the case
     # above, which is a citation-SET mismatch rather than a same-item swap.
     #
-    # The pair is chosen, not hard-coded: `--check` catches the swap through
-    # the REPORT's own row citation, and an `unmet` row renders none, so a
-    # swap whose source row is `unmet` cannot be caught and the control would
-    # pass vacuously (3.analog went `unmet` at issue #652). Take the first
-    # item whose analog and digital rows BOTH render a citation.
+    # The pairs are chosen, not hard-coded: `--check` catches the swap through
+    # what the REPORT says the source row read -- `citation` on a `met` row,
+    # `detail.cited_evidence` on a failed one (3.analog, issue #652).
+    items = load_json(root, freshness["report"]["json"]).get("items", [])
     rendered = {
+        row_key(item) for item in items if (item.get("citation") or {}).get("file")
+    }
+    failed_rows = {
         row_key(item)
-        for item in load_json(root, freshness["report"]["json"]).get("items", [])
-        if (item.get("citation") or {}).get("file")
+        for item in items
+        if not item.get("citation")
+        and ((item.get("detail") or {}).get("cited_evidence") or {}).get("file")
     }
 
     def _swappable(number: str) -> bool:
@@ -1704,37 +1780,56 @@ def selftest(root: str) -> int:
             "has no swappable pair. If that was deliberate, remove the "
             "control in the same change rather than leaving it vacuous."
         )
-    swap_from, swap_to = f"{swap_item}.analog", f"{swap_item}.digital"
     copied = ("file", "manifest_pins", "envelope_asserts", "artifacts", "input_artifact")
 
-    def _repoint_citation(d):
-        _mutate_json(
-            os.path.join(d, MANIFEST_REL),
-            lambda doc: doc["evidence"].update(
-                {swap_from: dict(doc["evidence"][swap_to])}
-            ),
+    def _repoint_case(number: str, note: str) -> None:
+        swap_from, swap_to = f"{number}.analog", f"{number}.digital"
+
+        def apply(d):
+            _mutate_json(
+                os.path.join(d, MANIFEST_REL),
+                lambda doc: doc["evidence"].update(
+                    {swap_from: dict(doc["evidence"][swap_to])}
+                ),
+            )
+
+            def _swap_declaration(doc):
+                source = doc["citations"][swap_to]
+                target = doc["citations"][swap_from]
+                for k in copied:
+                    # Absent on the source means absent on the target too: a
+                    # left-over `input_artifact` would fail for its own reason.
+                    target.pop(k, None)
+                    if k in source:
+                        target[k] = source[k]
+
+            _mutate_json(os.path.join(d, FRESHNESS_REL), _swap_declaration)
+
+        case(
+            f"an existing citation ({swap_from}{note}) re-pointed at the other "
+            f"partition's envelope ({swap_to}), with freshness.json updated to "
+            "match",
+            apply,
+            # Required by name: only the report's own citation remembers what
+            # the row was graded on, so no other failure counts.
+            [f"row T1#{swap_from}: report was graded on "],
         )
-        def _swap_declaration(doc):
-            source = doc["citations"][swap_to]
-            target = doc["citations"][swap_from]
-            for k in copied:
-                # Absent on the source means absent on the target too: a
-                # left-over `input_artifact` would fail for its own reason.
-                target.pop(k, None)
-                if k in source:
-                    target[k] = source[k]
 
-        _mutate_json(os.path.join(d, FRESHNESS_REL), _swap_declaration)
-
-    case(
-        f"an existing citation ({swap_from}) re-pointed at the other "
-        f"partition's envelope ({swap_to}), with freshness.json updated to "
-        "match",
-        _repoint_citation,
-        # Required by name: only the report's own citation remembers what the
-        # row was graded on, so no other failure counts.
-        [f"row T1#{swap_from}: report was graded on "],
+    _repoint_case(swap_item, "")
+    failed_item = next(
+        (
+            n for n in ("3", "4", "1", "2", "5")
+            if f"T1#{n}.analog" in failed_rows
+            and all(
+                "artifacts" in freshness["citations"][f"{n}.{part}"]
+                for part in ("analog", "digital")
+            )
+        ),
+        None,
     )
+    # No failed row is a legitimate state of the block, not a lost control.
+    if failed_item is not None:
+        _repoint_case(failed_item, ", a failed row")
     # Issue #560: the item-1 attestation pins every file its inventory lists.
     # An edit to an inventoried source, or to the inventory itself (dropping a
     # declared freshness check to make a row pass), must turn --check red.
@@ -2010,6 +2105,43 @@ def selftest(root: str) -> int:
             os.path.join(d, FRESHNESS_REL),
             lambda doc: doc["report"].update({"record_id": _s}),
         ),
+    )
+
+    # A record id that does not own the report being verified. The READMEs
+    # move with it, so only the path binding can see the mismatch.
+    def _rename_record(d):
+        _mutate_json(
+            os.path.join(d, FRESHNESS_REL),
+            lambda doc: doc["report"].update({"record_id": stale_record}),
+        )
+        for rel in README_CURRENT_RECORD_FILES:
+            _rewrite_readme(
+                d, rel, lambda text: text.replace(current_record, stale_record)
+            )
+
+    case(
+        f"record_id and README pointers moved to {stale_record}, report paths "
+        f"left under {current_record}",
+        _rename_record,
+        expect=tuple(
+            f"{FRESHNESS_REL}: report.{field} is " for field in ("json", "text")
+        ),
+    )
+
+    # Grading options change the verdict without moving a citation.
+    case(
+        "a grading option added to the manifest after the report was graded",
+        lambda d: _mutate_json(
+            os.path.join(d, MANIFEST_REL),
+            lambda doc: doc.update(
+                {
+                    "require_coverage_disclosure": not doc.get(
+                        "require_coverage_disclosure", False
+                    )
+                }
+            ),
+        ),
+        expect=(f"{MANIFEST_REL} is not the manifest",),
     )
 
     failures = []
