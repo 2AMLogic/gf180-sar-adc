@@ -1,7 +1,7 @@
 # Stage D pre-launch record (issue #303), 2026-12-25 and 2026-12-26
 
 **Stage D was not launched.** No job was submitted, nothing was simulated and
-nothing was spent, in three sessions. Both of the approved single attempts are
+nothing was spent, in four sessions. Both of the approved single attempts are
 unused.
 
 Plan: [`../20261020-issue-584-bad-loop-abort-diagnosis-and-pilot-plan.md`](../20261020-issue-584-bad-loop-abort-diagnosis-and-pilot-plan.md) §6.
@@ -109,6 +109,31 @@ are still unused.
   models came from the pinned tree. The previous `launch-stage-d.sh` only
   supplied the path when it was absent. It now also checks what will ship, and
   refuses any other file (step 3 below).
+
+## Why it was not submitted a fourth time, 06:47 to 08:31 UTC on 2026-12-29
+
+From `loom-crew-11`, after the 2026-12-29 promotion (shared limit raised from
+224 to 1,024 vCPU). Files: `runner-image-recheck-20261229T064710Z.json` and
+`…T083003Z.json`, `fleet-status-20261229T064922Z.json`,
+`capacity-readings-20261229.txt`, `watch-and-launch.sh`.
+
+- **Receipts still on file.** The image read unchanged at both ends of the
+  session (`ami-001472b34c8e75632`, klt `0.10.0`, open_pdks `f6eeac7d…`). The
+  request and netlist hashes match §6.2.
+- **Dry run with this worker's client** (`0.10.15.dev961+ged0128f4ade4`). This
+  worker has no `~/.volare`, so a dry run of the committed requests fails on the
+  `design.ngspice` include. A scratch copy with only that include line pointed
+  at the pinned tree passed for both requests. `launch-stage-d.sh` creates the
+  link itself for a real launch. `test-launch-stage-d.sh` passed.
+- **No room.** `watch-and-launch.sh` took 69 read-only `admission` readings
+  from 06:51 to 08:31 UTC. All 69 were `capacity_refused`. The shared vCPU room
+  read from -1488 to -16 (two jobs need +64). The instance cap had room for two
+  in 25 readings, never together with vCPU room.
+- **What this does and does not show.** `admission` counts every unconfirmed
+  launch hold in full, so it can refuse where a real launch, which waits for
+  those holds to resolve, would be admitted. Whether a submit would have been
+  refused is not known. §6.4 allows one attempt with no wait, so none was made.
+- **The launch branch of `watch-and-launch.sh` has never run.**
 
 ## Launching later
 

@@ -1,0 +1,716 @@
+{
+  "instances": [
+    {
+      "id": "i-0eee93da17817db56",
+      "type": "c7i.4xlarge",
+      "az": "us-east-1b",
+      "state": "running",
+      "lifecycle": "spot",
+      "launch_time": "2026-12-29T05:46:42+00:00",
+      "job_id": "droop29-v3-s04",
+      "image_profile": "private"
+    },
+    {
+      "id": "i-0cba274dd286cd80e",
+      "type": "c7i.4xlarge",
+      "az": "us-east-1b",
+      "state": "running",
+      "lifecycle": "spot",
+      "launch_time": "2026-12-29T05:14:15+00:00",
+      "job_id": "d36-mc-s16",
+      "image_profile": "private"
+    },
+    {
+      "id": "i-0187a5fdd8ea01c45",
+      "type": "c6i.4xlarge",
+      "az": "us-east-1b",
+      "state": "running",
+      "lifecycle": "spot",
+      "launch_time": "2026-12-29T06:11:33+00:00",
+      "job_id": "droop29-v3c-s00",
+      "image_profile": "private"
+    },
+    {
+      "id": "i-03f2638fe14745ccf",
+      "type": "c6i.4xlarge",
+      "az": "us-east-1b",
+      "state": "running",
+      "lifecycle": "spot",
+      "launch_time": "2026-12-29T05:35:14+00:00",
+      "job_id": "d36-grid-s04",
+      "image_profile": "private"
+    },
+    {
+      "id": "i-0a83b08b74b58eb8c",
+      "type": "c7i.4xlarge",
+      "az": "us-east-1b",
+      "state": "running",
+      "lifecycle": "spot",
+      "launch_time": "2026-12-29T05:22:11+00:00",
+      "job_id": "d36-mc-s08",
+      "image_profile": "private"
+    },
+    {
+      "id": "i-07644dccf10d31de3",
+      "type": "c6i.4xlarge",
+      "az": "us-east-1b",
+      "state": "running",
+      "lifecycle": "spot",
+      "launch_time": "2026-12-29T05:25:48+00:00",
+      "job_id": "d36-step-s04",
+      "image_profile": "private"
+    },
+    {
+      "id": "i-08cf4d6b5698e6f3c",
+      "type": "c6i.4xlarge",
+      "az": "us-east-1b",
+      "state": "running",
+      "lifecycle": "spot",
+      "launch_time": "2026-12-29T06:20:30+00:00",
+      "job_id": "droop29-v3-s09",
+      "image_profile": "private"
+    },
+    {
+      "id": "i-0c539a6d29900627d",
+      "type": "c6i.4xlarge",
+      "az": "us-east-1b",
+      "state": "running",
+      "lifecycle": "spot",
+      "launch_time": "2026-12-29T05:47:04+00:00",
+      "job_id": "d36-grid-s13",
+      "image_profile": "private"
+    },
+    {
+      "id": "i-07c4b2d080fb95c57",
+      "type": "c7i.4xlarge",
+      "az": "us-east-1b",
+      "state": "running",
+      "lifecycle": "spot",
+      "launch_time": "2026-12-29T06:01:59+00:00",
+      "job_id": "droop29-v3-s06",
+      "image_profile": "private"
+    },
+    {
+      "id": "i-017383417e01fa3dd",
+      "type": "c6i.4xlarge",
+      "az": "us-east-1b",
+      "state": "running",
+      "lifecycle": "spot",
+      "launch_time": "2026-12-29T06:07:53+00:00",
+      "job_id": "rs-20261229T055846Z-s00",
+      "image_profile": "private"
+    },
+    {
+      "id": "i-09771d3f36df1f0fc",
+      "type": "c6i.4xlarge",
+      "az": "us-east-1b",
+      "state": "running",
+      "lifecycle": "spot",
+      "launch_time": "2026-12-29T05:16:28+00:00",
+      "job_id": "d36-misc-s02",
+      "image_profile": "private"
+    },
+    {
+      "id": "i-0ba68a80cc4497a40",
+      "type": "c6i.4xlarge",
+      "az": "us-east-1b",
+      "state": "running",
+      "lifecycle": "spot",
+      "launch_time": "2026-12-29T06:47:05+00:00",
+      "job_id": "klt-sim-814966d96ebc",
+      "image_profile": "cmos5l"
+    },
+    {
+      "id": "i-0e74cf6e1f6461322",
+      "type": "c7i.4xlarge",
+      "az": "us-east-1b",
+      "state": "running",
+      "lifecycle": "spot",
+      "launch_time": "2026-12-29T06:48:29+00:00",
+      "job_id": "klt-sim-a480165c8da2",
+      "image_profile": "sim"
+    },
+    {
+      "id": "i-02d84253acfe274b7",
+      "type": "c6i.4xlarge",
+      "az": "us-east-1b",
+      "state": "running",
+      "lifecycle": "spot",
+      "launch_time": "2026-12-29T06:48:34+00:00",
+      "job_id": "rs-smoke-selftest-20261229T064519Z-s00",
+      "image_profile": "private"
+    },
+    {
+      "id": "i-037925c64a5b440d5",
+      "type": "c6i.4xlarge",
+      "az": "us-east-1b",
+      "state": "running",
+      "lifecycle": "spot",
+      "launch_time": "2026-12-29T06:42:43+00:00",
+      "job_id": "klt-sim-e3564cbd4b4d",
+      "image_profile": "cmos5l"
+    },
+    {
+      "id": "i-05e9ae81e0c09492b",
+      "type": "c7i.4xlarge",
+      "az": "us-east-1b",
+      "state": "running",
+      "lifecycle": "spot",
+      "launch_time": "2026-12-29T06:46:40+00:00",
+      "job_id": "klt-sim-ca5cda894caa",
+      "image_profile": "cmos5l"
+    },
+    {
+      "id": "i-0378879927fd562c5",
+      "type": "c7i.4xlarge",
+      "az": "us-east-1b",
+      "state": "running",
+      "lifecycle": "spot",
+      "launch_time": "2026-12-29T04:51:39+00:00",
+      "job_id": "rs-20261229T044303Z-s00",
+      "image_profile": "private"
+    },
+    {
+      "id": "i-02bdc6658a8b4ae92",
+      "type": "c7i.4xlarge",
+      "az": "us-east-1b",
+      "state": "running",
+      "lifecycle": "spot",
+      "launch_time": "2026-12-29T05:10:57+00:00",
+      "job_id": "rs-20261229T050609Z-s00",
+      "image_profile": "private"
+    },
+    {
+      "id": "i-056f6c0a1a0f7e4ff",
+      "type": "c6i.4xlarge",
+      "az": "us-east-1b",
+      "state": "running",
+      "lifecycle": "spot",
+      "launch_time": "2026-12-29T05:13:27+00:00",
+      "job_id": "d36-mc-s12",
+      "image_profile": "private"
+    },
+    {
+      "id": "i-0d2098961632a8ed1",
+      "type": "c6i.4xlarge",
+      "az": "us-east-1b",
+      "state": "running",
+      "lifecycle": "spot",
+      "launch_time": "2026-12-29T06:37:14+00:00",
+      "job_id": "klt-sim-b0f5fbb3119b",
+      "image_profile": "sim"
+    },
+    {
+      "id": "i-059ad75705a8fef4b",
+      "type": "c6i.4xlarge",
+      "az": "us-east-1b",
+      "state": "running",
+      "lifecycle": "spot",
+      "launch_time": "2026-12-29T05:17:46+00:00",
+      "job_id": "d36-misc-s09",
+      "image_profile": "private"
+    },
+    {
+      "id": "i-00b93d1ac37d7f209",
+      "type": "c6i.4xlarge",
+      "az": "us-east-1b",
+      "state": "running",
+      "lifecycle": "spot",
+      "launch_time": "2026-12-29T05:56:13+00:00",
+      "job_id": "droop29-v3-s05",
+      "image_profile": "private"
+    },
+    {
+      "id": "i-089fcf7d08cbb707d",
+      "type": "c7i.4xlarge",
+      "az": "us-east-1b",
+      "state": "running",
+      "lifecycle": "spot",
+      "launch_time": "2026-12-29T05:16:33+00:00",
+      "job_id": "d36-misc-s03",
+      "image_profile": "private"
+    },
+    {
+      "id": "i-06843d142649a6ef5",
+      "type": "c7i.4xlarge",
+      "az": "us-east-1b",
+      "state": "running",
+      "lifecycle": "spot",
+      "launch_time": "2026-12-29T05:29:52+00:00",
+      "job_id": "d36-step-s05",
+      "image_profile": "private"
+    },
+    {
+      "id": "i-03737eb80cdfe1707",
+      "type": "c7i.4xlarge",
+      "az": "us-east-1b",
+      "state": "running",
+      "lifecycle": "spot",
+      "launch_time": "2026-12-29T06:36:58+00:00",
+      "job_id": "rs-20261229T062639Z-s00",
+      "image_profile": "private"
+    },
+    {
+      "id": "i-0e9bdf736578ab88f",
+      "type": "c6i.4xlarge",
+      "az": "us-east-1b",
+      "state": "running",
+      "lifecycle": "spot",
+      "launch_time": "2026-12-29T05:46:19+00:00",
+      "job_id": "d36-grid-s08",
+      "image_profile": "private"
+    },
+    {
+      "id": "i-0eaa6664d05fc5d62",
+      "type": "c6i.4xlarge",
+      "az": "us-east-1b",
+      "state": "running",
+      "lifecycle": "spot",
+      "launch_time": "2026-12-29T05:55:19+00:00",
+      "job_id": "d36-mc-s11",
+      "image_profile": "private"
+    },
+    {
+      "id": "i-0c9c69f9cb8a1e5e3",
+      "type": "c7i.4xlarge",
+      "az": "us-east-1b",
+      "state": "running",
+      "lifecycle": "spot",
+      "launch_time": "2026-12-29T06:48:20+00:00",
+      "job_id": "klt-sim-ceed1856b7ba",
+      "image_profile": "sim"
+    },
+    {
+      "id": "i-03cf82e7b6def3cac",
+      "type": "c7i.4xlarge",
+      "az": "us-east-1b",
+      "state": "running",
+      "lifecycle": "spot",
+      "launch_time": "2026-12-29T05:07:07+00:00",
+      "job_id": "d36-misc-s00",
+      "image_profile": "private"
+    },
+    {
+      "id": "i-08b8285f40b693bb8",
+      "type": "m6i.8xlarge",
+      "az": "us-east-1d",
+      "state": "running",
+      "lifecycle": "spot",
+      "launch_time": "2026-12-29T03:42:20+00:00",
+      "job_id": "rs-20261229T024223Z-5f0261bd-s00",
+      "image_profile": "heavylong"
+    },
+    {
+      "id": "i-083632c1724c04ae2",
+      "type": "m6i.4xlarge",
+      "az": "us-east-1d",
+      "state": "running",
+      "lifecycle": "spot",
+      "launch_time": "2026-12-29T06:24:49+00:00",
+      "job_id": "klt-sim-dad7002eaddd",
+      "image_profile": "simlong"
+    },
+    {
+      "id": "i-03f4d4676025268c3",
+      "type": "m6i.4xlarge",
+      "az": "us-east-1d",
+      "state": "running",
+      "lifecycle": "spot",
+      "launch_time": "2026-12-29T06:48:28+00:00",
+      "job_id": "klt-sim-34605c626832",
+      "image_profile": "simlong"
+    },
+    {
+      "id": "i-04b73379ee44e67da",
+      "type": "m6i.4xlarge",
+      "az": "us-east-1d",
+      "state": "running",
+      "lifecycle": "spot",
+      "launch_time": "2026-12-29T06:19:25+00:00",
+      "job_id": "rs-20261229T061539Z-2f175b7b-s00",
+      "image_profile": "lean"
+    }
+  ],
+  "instance_count": 33,
+  "instance_cap": 64,
+  "vcpus_in_use": 544,
+  "vcpu_budget": 1024,
+  "vcpus_reserved": 1184,
+  "reservation_count": 37,
+  "oldest_reservation_at": "2026-12-29T01:20:14Z",
+  "vcpus_waiting": 768,
+  "waiting_launch_count": 24,
+  "reservations": [
+    {
+      "id": "2026-12-29T06:41:38Z.40526232075728179",
+      "kind": "dated",
+      "vcpu": 32,
+      "written_at": "2026-12-29T06:41:45Z",
+      "job_id": "klt-sim-5e318a61b321",
+      "waiting": false,
+      "job_state": null,
+      "gate": null
+    },
+    {
+      "id": "2026-12-29T06:44:08Z.34038973128320356",
+      "kind": "dated",
+      "vcpu": 32,
+      "written_at": "2026-12-29T06:44:13Z",
+      "job_id": "klt-sim-ecad5e1b0cb3",
+      "waiting": false,
+      "job_state": null,
+      "gate": null
+    },
+    {
+      "id": "2026-12-29T06:46:36Z.00355861590832353",
+      "kind": "dated",
+      "vcpu": 32,
+      "written_at": "2026-12-29T06:46:45Z",
+      "job_id": "klt-sim-2c709d08c85d",
+      "waiting": true,
+      "job_state": null,
+      "gate": null
+    },
+    {
+      "id": "2026-12-29T06:46:40Z.0034078140162773",
+      "kind": "dated",
+      "vcpu": 32,
+      "written_at": "2026-12-29T06:46:48Z",
+      "job_id": "klt-sim-eb6b19670efb",
+      "waiting": true,
+      "job_state": null,
+      "gate": null
+    },
+    {
+      "id": "2026-12-29T06:46:42Z.2250615118913499",
+      "kind": "dated",
+      "vcpu": 32,
+      "written_at": "2026-12-29T06:46:45Z",
+      "job_id": "klt-sim-cf6f11bf1705",
+      "waiting": false,
+      "job_state": null,
+      "gate": null
+    },
+    {
+      "id": "2026-12-29T06:46:55Z.0611629609225412",
+      "kind": "dated",
+      "vcpu": 32,
+      "written_at": "2026-12-29T06:46:57Z",
+      "job_id": "droop29-v3-s11",
+      "waiting": false,
+      "job_state": null,
+      "gate": null
+    },
+    {
+      "id": "2026-12-29T06:46:58Z.016300627679195",
+      "kind": "dated",
+      "vcpu": 32,
+      "written_at": "2026-12-29T06:47:01Z",
+      "job_id": "klt-sim-8a35bd6ebc93",
+      "waiting": true,
+      "job_state": null,
+      "gate": null
+    },
+    {
+      "id": "2026-12-29T06:46:59Z.3269759934012270",
+      "kind": "dated",
+      "vcpu": 32,
+      "written_at": "2026-12-29T06:47:02Z",
+      "job_id": "klt-sim-9d3fa57fd0c7",
+      "waiting": true,
+      "job_state": null,
+      "gate": null
+    },
+    {
+      "id": "2026-12-29T06:47:01Z.32696321828022575",
+      "kind": "dated",
+      "vcpu": 32,
+      "written_at": "2026-12-29T06:47:04Z",
+      "job_id": "klt-sim-0b7ce67525ab",
+      "waiting": true,
+      "job_state": null,
+      "gate": null
+    },
+    {
+      "id": "2026-12-29T06:47:04Z.26558066362431",
+      "kind": "dated",
+      "vcpu": 32,
+      "written_at": "2026-12-29T06:47:06Z",
+      "job_id": "klt-sim-fc725f0e5b5f",
+      "waiting": true,
+      "job_state": null,
+      "gate": null
+    },
+    {
+      "id": "2026-12-29T06:47:04Z.29562271253930978",
+      "kind": "dated",
+      "vcpu": 32,
+      "written_at": "2026-12-29T06:47:07Z",
+      "job_id": "klt-sim-d05043d75133",
+      "waiting": true,
+      "job_state": null,
+      "gate": null
+    },
+    {
+      "id": "2026-12-29T06:47:05Z.29562282878011392",
+      "kind": "dated",
+      "vcpu": 32,
+      "written_at": "2026-12-29T06:47:08Z",
+      "job_id": "klt-sim-3687b1caca3d",
+      "waiting": true,
+      "job_state": null,
+      "gate": null
+    },
+    {
+      "id": "2026-12-29T06:47:07Z.26703281701926865",
+      "kind": "dated",
+      "vcpu": 32,
+      "written_at": "2026-12-29T06:47:09Z",
+      "job_id": "klt-sim-7ab3ac0e00c5",
+      "waiting": true,
+      "job_state": null,
+      "gate": null
+    },
+    {
+      "id": "2026-12-29T06:47:15Z.2974227264584858",
+      "kind": "dated",
+      "vcpu": 32,
+      "written_at": "2026-12-29T06:47:19Z",
+      "job_id": "rs-20261229T064614Z-76fc722f-s00",
+      "waiting": true,
+      "job_state": null,
+      "gate": null
+    },
+    {
+      "id": "2026-12-29T06:47:23Z.0993250319731",
+      "kind": "dated",
+      "vcpu": 32,
+      "written_at": "2026-12-29T06:47:25Z",
+      "job_id": "rs-smoke-run-20261229T064519Z-s00",
+      "waiting": true,
+      "job_state": null,
+      "gate": null
+    },
+    {
+      "id": "2026-12-29T06:47:33Z.01792942444321641",
+      "kind": "dated",
+      "vcpu": 32,
+      "written_at": "2026-12-29T06:47:35Z",
+      "job_id": "klt-sim-33fc79c4fd6e",
+      "waiting": true,
+      "job_state": null,
+      "gate": null
+    },
+    {
+      "id": "2026-12-29T06:47:34Z.01885461580020060",
+      "kind": "dated",
+      "vcpu": 32,
+      "written_at": "2026-12-29T06:47:37Z",
+      "job_id": "klt-sim-8cf35ff1cf20",
+      "waiting": true,
+      "job_state": null,
+      "gate": null
+    },
+    {
+      "id": "2026-12-29T06:47:35Z.01792992893432534",
+      "kind": "dated",
+      "vcpu": 32,
+      "written_at": "2026-12-29T06:47:36Z",
+      "job_id": "klt-sim-e9268708fdd4",
+      "waiting": true,
+      "job_state": null,
+      "gate": null
+    },
+    {
+      "id": "2026-12-29T06:47:45Z.23063041561023038",
+      "kind": "dated",
+      "vcpu": 32,
+      "written_at": "2026-12-29T06:47:48Z",
+      "job_id": "klt-sim-5fe18caa8aa8",
+      "waiting": true,
+      "job_state": null,
+      "gate": null
+    },
+    {
+      "id": "2026-12-29T06:47:50Z.2718456323436377",
+      "kind": "dated",
+      "vcpu": 32,
+      "written_at": "2026-12-29T06:47:52Z",
+      "job_id": "klt-sim-b800ad6c0056",
+      "waiting": true,
+      "job_state": null,
+      "gate": null
+    },
+    {
+      "id": "2026-12-29T06:47:52Z.0841373868215579",
+      "kind": "dated",
+      "vcpu": 32,
+      "written_at": "2026-12-29T06:47:57Z",
+      "job_id": "rs-ldo67s-ref-dip10us-s00",
+      "waiting": true,
+      "job_state": null,
+      "gate": null
+    },
+    {
+      "id": "2026-12-29T06:47:56Z.39884611942226751",
+      "kind": "dated",
+      "vcpu": 32,
+      "written_at": "2026-12-29T06:48:00Z",
+      "job_id": "rs-20261229T062639Z-s01",
+      "waiting": true,
+      "job_state": null,
+      "gate": null
+    },
+    {
+      "id": "2026-12-29T06:48:01Z.300842125528431",
+      "kind": "dated",
+      "vcpu": 32,
+      "written_at": "2026-12-29T06:48:03Z",
+      "job_id": "klt-sim-ba33b6e0bbb1",
+      "waiting": true,
+      "job_state": null,
+      "gate": null
+    },
+    {
+      "id": "2026-12-29T06:48:02Z.38411612037512156",
+      "kind": "dated",
+      "vcpu": 32,
+      "written_at": "2026-12-29T06:48:04Z",
+      "job_id": "klt-sim-3f9dcad2bdf8",
+      "waiting": true,
+      "job_state": null,
+      "gate": null
+    },
+    {
+      "id": "2026-12-29T06:48:06Z.0855673138298560",
+      "kind": "dated",
+      "vcpu": 32,
+      "written_at": "2026-12-29T06:48:13Z",
+      "job_id": "rs-ldo67s-ramp-s00",
+      "waiting": true,
+      "job_state": null,
+      "gate": null
+    },
+    {
+      "id": "2026-12-29T06:48:07Z.0742454951814393",
+      "kind": "dated",
+      "vcpu": 32,
+      "written_at": "2026-12-29T06:48:09Z",
+      "job_id": "droop29-v3d-s00",
+      "waiting": true,
+      "job_state": null,
+      "gate": null
+    },
+    {
+      "id": "2026-12-29T06:48:27Z.08459851861527606",
+      "kind": "dated",
+      "vcpu": 32,
+      "written_at": "2026-12-29T06:48:32Z",
+      "job_id": "rs-ldo67s-collapse-s00",
+      "waiting": true,
+      "job_state": null,
+      "gate": null
+    },
+    {
+      "id": "2026-12-29T06:48:31Z.3306847590912604",
+      "kind": "dated",
+      "vcpu": 32,
+      "written_at": "2026-12-29T06:48:35Z",
+      "job_id": "klt-sim-4c92fa4a8adf",
+      "waiting": true,
+      "job_state": null,
+      "gate": null
+    },
+    {
+      "id": "request-2026-12-29T01:20:06Z.3649655214328481",
+      "kind": "request",
+      "vcpu": 32,
+      "written_at": "2026-12-29T01:20:14Z",
+      "job_id": "klt-sim-0a246afd7dba",
+      "waiting": false,
+      "job_state": "interrupted",
+      "gate": "armed"
+    },
+    {
+      "id": "request-2026-12-29T04:07:55Z.12372191295532126",
+      "kind": "request",
+      "vcpu": 32,
+      "written_at": "2026-12-29T04:08:07Z",
+      "job_id": "klt-sim-d69c3f6c4459",
+      "waiting": false,
+      "job_state": "done",
+      "gate": "armed"
+    },
+    {
+      "id": "request-2026-12-29T04:55:33Z.00985281435728537",
+      "kind": "request",
+      "vcpu": 32,
+      "written_at": "2026-12-29T04:55:36Z",
+      "job_id": "klt-sim-ea0787d06bec",
+      "waiting": false,
+      "job_state": "done",
+      "gate": "armed"
+    },
+    {
+      "id": "request-2026-12-29T06:46:11Z.30684342074629846",
+      "kind": "request",
+      "vcpu": 32,
+      "written_at": "2026-12-29T06:46:25Z",
+      "job_id": "klt-sim-ceed1856b7ba",
+      "waiting": false,
+      "job_state": "running",
+      "gate": null
+    },
+    {
+      "id": "request-2026-12-29T06:46:14Z.3870000953726395",
+      "kind": "request",
+      "vcpu": 32,
+      "written_at": "2026-12-29T06:46:32Z",
+      "job_id": "klt-sim-732cb2f59989",
+      "waiting": false,
+      "job_state": "unknown",
+      "gate": null
+    },
+    {
+      "id": "request-2026-12-29T06:46:25Z.31766513065114849",
+      "kind": "request",
+      "vcpu": 32,
+      "written_at": "2026-12-29T06:46:38Z",
+      "job_id": "klt-sim-a480165c8da2",
+      "waiting": false,
+      "job_state": "unknown",
+      "gate": null
+    },
+    {
+      "id": "request-2026-12-29T06:47:24Z.06922501884723553",
+      "kind": "request",
+      "vcpu": 32,
+      "written_at": "2026-12-29T06:47:36Z",
+      "job_id": "klt-sim-34605c626832",
+      "waiting": false,
+      "job_state": "running",
+      "gate": null
+    },
+    {
+      "id": "request-2026-12-29T06:47:33Z.4011142188131970",
+      "kind": "request",
+      "vcpu": 32,
+      "written_at": "2026-12-29T06:47:50Z",
+      "job_id": "klt-sim-de02f346de1c",
+      "waiting": false,
+      "job_state": "unknown",
+      "gate": null
+    },
+    {
+      "id": "request-2026-12-29T06:47:56Z.0993526167521660",
+      "kind": "request",
+      "vcpu": 32,
+      "written_at": "2026-12-29T06:48:01Z",
+      "job_id": "rs-smoke-selftest-20261229T064519Z-s00",
+      "waiting": false,
+      "job_state": "unknown",
+      "gate": null
+    }
+  ],
+  "observed_at": "2026-12-29T06:49:22Z"
+}
