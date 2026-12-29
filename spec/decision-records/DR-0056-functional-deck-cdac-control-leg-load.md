@@ -49,10 +49,13 @@ measurements do not establish it: at the worst leg the driver is a NOR
 whose input `q3` falls as its output rises, and direct feedthrough across
 the `q3`-output overlap would pull the output down. **The source of the
 positive charge is open**; identifying it needs signed node and current
-traces. What is measured is a dependence on load: the
-select legs drive
-*nothing physical* — `bdftopn` / `bdfnside` / `bdfconf` read them inside
-B-source expressions, which sense voltage with infinite impedance. The real
+traces. What is measured is a dependence on load. The
+select legs carry *no external CDAC load*: outside the controller only
+`bdftopn` / `bdfnside` / `bdfconf` read them, inside B-source expressions,
+which sense voltage with infinite impedance. Some legs already have
+physical load from fan-out inside the controller: each of the nine p-side
+`sel_hi_n` nets also drives one gate input (`X_096_` drives `sel_hi_n_4p`
+into `X_127_`), and `sel_in_n` drives 18 release-decode gate inputs. The real
 bit cell (`design/cdac/cdac_array.sch`) loads every control leg with one
 transmission gate (`adc_cdac_cell` in `design/adc-top/adc_top.spice` is the
 implemented topology). Issue #910's E1 arm hung that extracted cell,
@@ -155,7 +158,7 @@ change.**
   `proposed`) scores the raw sum, and a parallel
   count leaves the four raw failures in place.
 - **Move the ceiling** (to 9.2 or the measured cold envelope). Rejected:
-  relaxing a ratified bound to pass a result (CLAUDE.md), and the cold
+  relaxing the existing executable ceiling to pass a result (CLAUDE.md), and the cold
   envelope is set by the zero-load witness, a deck-model quantity.
 - **Load the `df` loop only.** Rejected: both loops drive the same array
   legs with the same cells; a one-loop load would leave the `se` loop's
@@ -188,15 +191,19 @@ current tree.*
   #910's E1 re-verification (9.04625, worst leg 3.35159 V) to five
   significant figures.
 - **Full grid, record `20261220-045145-1088783` (earlier cross-wired load, not evidence for item 1):** 45 of 45 points completed, 44 PASS / 1 FAIL; the record's overall verdict is FAIL for that one point, against the baseline's 40 PASS / 5 FAIL..
-  `nside_cells_df` is inside 8.9–9.1 at all 45 points, spanning 9.00017 (`fs_125c_3.30v`) to 9.04803 (`ss_-40c_2.97v`, the grid maximum) against 9.0054–9.16026 unloaded: `ss_-40c_2.97v` 9.16026 → 9.04803, `ss_-40c_3.30v` 9.15974 → 9.04625, `ss_27c_3.63v` 9.14065 → 9.03905, `sf_125c_2.97v` 9.12987 → 9.04016, each reproducing its local replay to six significant figures. Every other previously passing check still passes: `code_*` and `conv_period_ns` are identical at all 45 points; `nside_cells_se` moves −0.014 … +0.006 (0.0287–0.0579 against a 0.1 bound); `sw_conflict_se` rises +1.76 … +2.47 at every point to 9.24–12.86 against its 15 budget (86 % used at `fs_-40c_2.97v`, 69 % unloaded) consistent with a one-hot gap (DR-0027's budget) sampled wider on slower edges, though threshold-crossing times were not measured; `sw_conflict_df` moves −2.42 … +2.71 to 9.65–13.33 against 20; `acq_window_ns`, `iso_gap_ns` and `iso_gap_df_ns` move by at most 0.017 ns; `iso_skew_ns` reads +0.0005 … +0.0017 against ±0.01.
+  `nside_cells_df` is inside 8.9–9.1 at all 45 points, spanning 9.00017 (`fs_125c_3.30v`) to 9.04803 (`ss_-40c_2.97v`, the grid maximum) against 9.0054–9.16026 unloaded: `ss_-40c_2.97v` 9.16026 → 9.04803, `ss_-40c_3.30v` 9.15974 → 9.04625, `ss_27c_3.63v` 9.14065 → 9.03905, `sf_125c_2.97v` 9.12987 → 9.04016, each reproducing its local replay to six significant figures. Every other previously passing check still passes: `code_*` and `conv_period_ns` are identical at all 45 points; `nside_cells_se` moves −0.014 … +0.006 (0.0287–0.0579 against a 0.1 bound); `sw_conflict_se` rises +1.76 … +2.47 at every point to 9.24–12.86 against its 15 budget (86 % used at `fs_-40c_2.97v`, 69 % unloaded) a one-hot gap (DR-0027's budget) sampled wider on slower edges is an untested hypothesis, since threshold-crossing times were not measured; `sw_conflict_df` moves −2.42 … +2.71 to 9.65–13.33 against 20; `acq_window_ns`, `iso_gap_ns` and `iso_gap_df_ns` move by at most 0.017 ns; `iso_skew_ns` reads +0.0005 … +0.0017 against ±0.01.
 - **`err_*` against the baseline:** identical corner by corner. `err_se_max` and `err_df_max` are 0 everywhere in both records; `err_se_min` and `err_df_min` are 0 at 44 points in both and −1 at `ss_125c_2.97v` in both. Every baseline zero stays zero.
-- **What earlier records mean.** The deck's bytes changed (sha256
-  `3a386afe…` → `9d823880…`), so every record of this experiment through
-  `cc9f63b` is evidence for the unloaded instrument. They are not edited.
-  Their `nside_cells_df` FAIL rows measured what the simulator was asked to
-  solve — a leg driving no load — and are not decode failures of the
-  controller (DR-0048's attribution; the one-hot pattern is intact at each
-  recorded peak).
+- **What earlier records mean.** Every record of this experiment through
+  `cc9f63b` is evidence for an unloaded instrument, with the deck digest,
+  measurement windows and disposition that record states. They are not
+  edited. The four-peak diagnosis applies to `20261210-110820-cc9f63b`
+  (deck sha256 `3a386afe…`) only: its four `nside_cells_df` FAIL rows
+  measured legs with no external CDAC load and are not decode failures of
+  the controller (DR-0048's attribution; the one-hot pattern is intact at
+  each of those peaks). Earlier records ran other decks (for example
+  `20261116-012005-d0b5171`, `f73d1220…`, whose two largest peaks fall in
+  the first conversion after power-up, DR-0046), and this record does not
+  re-diagnose them.
 - **A residual stays, stated.** Into the real load the rising legs still
   cross the rail at the peak sample (the worst leg, `sel_hi_n_4n`, by 46.4, 51.6, 48.6 and 40.2 mV at the four replayed corners), the family every corner
   already carried at nominal temperature inside the bound. The load
@@ -225,8 +232,8 @@ current tree.*
 - `sim/sar-logic-functional-gates/testbench/tb_sar_logic_functional_gates.spice`
   — **new** control-leg load section (108 `ADC_TGATE` instances, 108
   `adc_drv` inverters, the leaf subckt, two tie sources); every other line
-  unchanged. sha256 `3a386afe…` → `2e008ecb…`. The select replays of
-  Decision 5 ran at `f8cff014…`, which differs from `2e008ecb…` only in
+  unchanged. sha256 `3a386afe…` → `086b8919…`. The select replays of
+  Decision 5 ran at `f8cff014…`, which differs from `086b8919…` only in
   comment lines. (The earlier cross-wired load, 54 `ADC_TGATE`, was
   `9d823880…`; it is not this deck.)
 - `sim/sar-logic-functional-gates/testbench/tb.json` — `netlist_provenance`,
@@ -234,7 +241,7 @@ current tree.*
   value change)**: the deck names its load and the check states that the
   bound, window and raw sum are unchanged. `analyses`, every bound, the
   corner set and the `tran` line are byte-identical (manifest sha256
-  `a9e8b4e7…` → `92f81082…`).
+  `a9e8b4e7…` → `83adeb9a…`).
 - `design/sar-logic/flow/gen_sar_ctrl_gates_tb.py` — emits the load
   (`functional_gates()`); every timing target byte-identical.
 - `design/sar-logic/flow/probe_code_readout.py` — `--tgate-load`

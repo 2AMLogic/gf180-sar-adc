@@ -185,10 +185,11 @@ slower than a single loop's own per-ns cost
 
 ## CDAC control-leg load (issue #1319)
 
-The FUNCTIONAL deck's select legs drive nothing physical: the behavioural
-CDAC reads them inside B-source expressions, which sense voltage with
-infinite impedance, so each leg's only load is its driver's own parasitics.
-Into that near-zero load a rising leg peaks tenths of a volt above the
+The FUNCTIONAL deck's select legs carry no external CDAC load: the
+behavioural CDAC reads them inside B-source expressions, which sense voltage
+with infinite impedance. The controller's own fan-out is already there (each
+p-side `sel_hi_n` also drives one gate input, `sel_in_n` 18 release-decode
+inputs). Without the CDAC load a rising leg peaks tenths of a volt above the
 rail, and `nside_cells_df` -- the raw 18-leg voltage sum DR-0027 bounds at
 8.9-9.1 -- overshot 9.1 at four
 slow-NMOS points of record `20261210-110820-cc9f63b` (9.1299-9.1603) with
@@ -514,9 +515,12 @@ def _tgate_load_lines() -> list[str]:
     a("* drives what one design/adc-top/adc_top.spice adc_cdac_cell leg")
     a("* puts on it: the local adc_drv inverter's input and the NMOS gate of")
     a("* its own T-gate. The inverter output drives that T-gate's PMOS gate.")
-    a("* Without a load a leg drives only B-source expressions (infinite")
-    a("* impedance), and a rising leg peaks tenths of a volt above the")
-    a("* rail: nside_cells_df's raw sum overshot 9.1 at four slow-NMOS")
+    a("* Outside the controller a leg otherwise drives only B-source")
+    a("* expressions (infinite impedance), so it has no external CDAC load.")
+    a("* Controller fan-out is there already (each p-side sel_hi_n also")
+    a("* drives one gate input, sel_in_n 18). Without the CDAC load a")
+    a("* rising leg peaks tenths of a volt above the rail:")
+    a("* nside_cells_df's raw sum overshot 9.1 at four slow-NMOS")
     a("* points (record 20261210-110820-cc9f63b). The peak falls when the")
     a("* legs are loaded; the source of the positive charge is open")
     a("* (DR-0056). The 8.9-9.1 bound, the 1.5 us window and")

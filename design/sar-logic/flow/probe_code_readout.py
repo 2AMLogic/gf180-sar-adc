@@ -165,7 +165,11 @@ from harness import corners as C  # noqa: E402
 from harness import pdk as P  # noqa: E402
 from harness import runner as R  # noqa: E402
 from harness import testbench as T  # noqa: E402
-from gen_sar_ctrl_gates_tb import _driver_subckt_text  # noqa: E402
+from gen_sar_ctrl_gates_tb import (  # noqa: E402
+    TGATE_MODEL,
+    TGATE_PINS,
+    _driver_subckt_text,
+)
 from probe_common import (  # noqa: E402  (issue #973: shared probe harness)
     _LOOP_BANNER_RE,
     add_pvt_args,
@@ -366,6 +370,27 @@ def _subckt_names(text: str) -> set[str]:
             re.findall(r"(?im)^[ \t]*\.subckt[ \t]+(\S+)", text)}
 
 
+def _check_tgate_leaf(para: Path) -> None:
+    """Refuse a `--tgate-load` file whose leaf this flag cannot wire.
+
+    Instances are wired positionally, so `para` must declare `TGATE_MODEL`
+    exactly once with the generator's `TGATE_PINS` in order. The pin COUNT
+    is not enough: another six-pin switch subckt runs to completion with its
+    terminals on the wrong rails.
+    """
+    text = re.sub(r"\n[ \t]*\+", " ", para.read_text())  # join continuations
+    declared = [
+        words[2:] for words in
+        (line.lower().split() for line in text.splitlines())
+        if words[:2] == [".subckt", TGATE_MODEL.lower()]
+    ]
+    if declared != [list(TGATE_PINS)]:
+        raise SystemExit(
+            f"--tgate-load: {para} must declare .subckt {TGATE_MODEL} exactly "
+            f"once, with pins {' '.join(TGATE_PINS)}; found "
+            f"{[' '.join(d) for d in declared] or 'no declaration'}")
+
+
 def _tgate_load(tag: str, para: Path) -> str:
     """The probe-only CDAC control-leg load for one loop's legs.
 
@@ -379,6 +404,7 @@ def _tgate_load(tag: str, para: Path) -> str:
     THROWAWAY deck only -- the committed testbench, the manifest and every
     bound are untouched.
     """
+    _check_tgate_leaf(para)
     lines = [
         "* --tgate-load (issue #913, this run only): one local adc_drv and",
         f"* one extracted ADC_TGATE per CDAC control leg ({tag} loop, 54 legs),",
@@ -391,8 +417,10 @@ def _tgate_load(tag: str, para: Path) -> str:
     for net in _tgate_nets(tag):
         lines.append(f"Xdrv_{net} {net} {net}_gp vdd_gate 0 "
                      f"{TGATE_DRIVER}")
-        lines.append(f"Xtg_{net} {net} {net}_gp vdd_gate vcm_tg vcm_tg vsubs "
-                     f"ADC_TGATE")
+        nets = {"gn": net, "gp": f"{net}_gp", "vdd": "vdd_gate",
+                "vin": "vcm_tg", "vout": "vcm_tg", "vsubs": "vsubs"}
+        lines.append(f"Xtg_{net} " + " ".join(nets[p] for p in TGATE_PINS)
+                     + f" {TGATE_MODEL}")
     return "\n".join(lines) + "\n"
 
 

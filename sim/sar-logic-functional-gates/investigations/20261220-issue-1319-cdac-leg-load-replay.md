@@ -181,7 +181,10 @@ every number in part B of `20261210-issue-854-full-grid-residue.md` — the
 four maxima, the four peak times, the capped sums (9.005510, 9.006413,
 9.006361, 9.007615), nine asserted legs at each peak and 5 rows per window
 with no overlap. The loaded arm changes the leg voltages and the raw sum at
-every row and changes none of the one-hot facts.
+every row. The two arms share these observations: one asserted leg per weight
+at each peak, and no weight with both legs asserted on any sampled row. The
+number of asserted legs on the later rows differs (at the last sample of
+`ss_-40c_2.97v`, two unloaded and nine loaded).
 
 Cost, four probes concurrent per arm: 39–55 s per 2.6 µs probe and 458 s
 for the 33.5 µs probe in the baseline; 46–84 s and 607 s loaded.
@@ -223,8 +226,10 @@ significant figures. Over the grid `nside_cells_df` spans 9.00017
 (`fs_125c_3.30v`) to 9.04803 (`ss_-40c_2.97v`), against 9.0054 to 9.16026
 unloaded: 41 of the 45 maxima fall, by up to 0.113 (the four former
 failures) and typically 0.00–0.06, and four rise by at most 0.013
-(`tt_125c_3.63v` 9.0054 → 9.0188) because the slower leg edges put the
-peak on a different accepted row.
+(`tt_125c_3.63v` 9.0054 → 9.0188). These are observed changes in the raw
+maximum; their cause was not isolated. Slower leg edges and different
+accepted-timepoint sequences are hypotheses that would need time-aligned
+waveforms or a timestep-convergence check.
 
 `err_*` against the baseline, corner by corner: identical at all 45 points.
 `err_se_max` and `err_df_max` are 0 everywhere in both records; `err_se_min`
@@ -249,14 +254,17 @@ bounds:
 | `iso_gap_df_ns` | 31.3 … 75 | 53.2943 … 73.3329 | 53.2841 … 73.349 | −0.011 … +0.016 |
 | `iso_skew_ns` | ±0.01 | −0.00168 … +0.00046 | +0.00054 … +0.00174 | +0.00009 … +0.0029 |
 
-`sw_conflict_se` rises at every point (consistent with slower edges sampling
+`sw_conflict_se` rises at every point (one hypothesis is that slower edges sample
 the De Morgan-folded one-hot gap DR-0027 budgets wider; threshold-crossing
 times were not measured); its
 grid maximum 12.858 at `fs_-40c_2.97v` uses 86 % of the 15 budget, against
 69 % unloaded. `sw_conflict_df` moves both ways and peaks at 13.3267
 (`fs_27c_2.97v`), 67 % of 20. The acquisition window and isolation gap are
-measured on `samp_tp_n` and `sel_in_n`, which the load does not touch; their
-moves are accepted-timepoint effects.
+measured on `samp_tp_n` and `sel_in_n`, which carry none of the added load.
+The loaded release-decode cells couple capacitively back to `sel_in_n`, and
+the accepted-timepoint sequences also differ; which of these moves the times
+was not isolated (hypotheses, pending time-aligned waveforms or a
+timestep-convergence check).
 
 Cost: 2649.78 s of harness wall against 1951.35 s; 401–652 s of ngspice per
 point, median 488 s (baseline 331–512 s, median 387 s), 22 871 s summed

@@ -347,6 +347,36 @@ class TgateLoadTests(unittest.TestCase):
             "the include must name the leaf the flag was given, resolved "
             "against the CWD the probe was invoked from")
 
+    def test_leaf_with_another_interface_is_refused_before_ngspice_runs(self):
+        """Instances are wired positionally: a six-pin leaf in another order
+        would simulate to completion with its terminals on the wrong rails."""
+        good = ".SUBCKT ADC_TGATE gn gp vdd vin vout vsubs\n.ENDS\n"
+        cases = {
+            "same pin count": ".subckt ADC_TGATE gn gp vin vout vsubs vnw\n"
+                              ".ends\n",
+            "continued line": ".subckt adc_tgate gn gp vin\n"
+                              "+ vout vsubs vnw\n.ends\n",
+            "other name": good.replace("ADC_TGATE", "OTHER"),
+            "declared twice": good + good,
+        }
+        for label, leaf in cases.items():
+            with self.subTest(label), tempfile.TemporaryDirectory() as tmp:
+                para = Path(tmp) / "leaf.spice"
+                para.write_text(leaf)
+                deck = _unloaded_functional_deck(Path(tmp) / "u.spice")
+                with mock.patch.object(probe.R, "compose_deck",
+                                       return_value=self.CANNED), \
+                     mock.patch.object(probe.R, "NGSPICE", "ngspice"), \
+                     mock.patch.object(probe.P, "find_pdk",
+                                       return_value=object()), \
+                     mock.patch("probe_common.subprocess.run") as run:
+                    with self.assertRaises(SystemExit) as ctx:
+                        probe.main(["sar-logic-functional-gates", "--tag",
+                                    "df", "--netlist", str(deck),
+                                    "--tgate-load", str(para)])
+                self.assertIn("exactly once, with pins", str(ctx.exception))
+                run.assert_not_called()
+
     def test_flag_is_rejected_for_a_missing_file(self):
         with self.assertRaises(SystemExit):
             probe.main(["sar-logic-functional-gates",
