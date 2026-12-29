@@ -356,7 +356,7 @@ class TgateLoadTests(unittest.TestCase):
         """The committed functional deck carries the load since DR-0056;
         appending it again duplicates `vgcm` and bails ngspice out with
         no measurements. The probe must refuse and say what to pass."""
-        with mock.patch.object(probe.subprocess, "run") as run:
+        with mock.patch("probe_common.subprocess.run") as run:
             with self.assertRaises(SystemExit) as ctx:
                 probe.main(["sar-logic-functional-gates", "--tag", "df",
                             "--tgate-load", str(PARA_SPICE)])
@@ -392,14 +392,14 @@ class TgateLoadTests(unittest.TestCase):
                                return_value=self.CANNED), \
              mock.patch.object(probe.R, "NGSPICE", "ngspice"), \
              mock.patch.object(probe.P, "find_pdk", return_value=object()), \
-             mock.patch.object(probe.subprocess, "run", fake_run):
+             mock.patch("probe_common.subprocess.run", fake_run):
             probe.main(["sar-logic-functional-gates", "--tag", "df",
                         "--netlist", str(deck),
                         "--tgate-load", str(PARA_SPICE)])
         return written
 
     def _assert_refused(self, deck: Path):
-        with mock.patch.object(probe.subprocess, "run") as run:
+        with mock.patch("probe_common.subprocess.run") as run:
             with self.assertRaises(SystemExit) as ctx:
                 self._run_with_tgate_load(deck)
         self.assertIn("already carries", str(ctx.exception))
