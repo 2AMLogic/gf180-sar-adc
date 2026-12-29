@@ -9,8 +9,57 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 
 ## Entries
 
+### 2026-12-29
+
+- **PR #1428**: ci: verify the ngspice release tarball's SHA-256 before building it
+- **Issue #1363** (closed): Verify the ngspice release tarball's SHA-256 before building it in CI
+
+### 2026-12-28
+
+- **PR #1466**: refactor(drc): build the MiM contact check and its control from one command
+- **PR #1465**: docs(adc-offset-mc): decision stage pass 12 -- 385 raw draws on ranks 13-24, first failed shard (klayout-tools#11689), transient snapshot loss re-read clean (#655)
+- **PR #1463**: evidence(sim): disposition the moved INL / DNL columns, accepted without attribution (#1459)
+- **PR #1461**: docs(layout): disclose which extraction each post-layout sim result was measured on (#886)
+- **PR #1462**: refactor(sim,adc-enob-fft): compute one FFT per corner in the ENOB noise report (#1455)
+- **PR #1460**: refactor(sim): derive the save-vector list once per invocation and hand it to every deck
+- **PR #1454**: sim(adc-inl-dnl): re-run the extracted INL/DNL V_DD-network pair on the current extraction; re-pin the vdd-full-pvt gate (#617)
+- **PR #1458**: fix(layout): contact every MiM bottom plate through Via4 (MIMTM.10), not Via3
+- **PR #1456**: docs(adc-offset-mc): decision stage pass 11 -- 340 raw draws on ranks 13-24, host client dev1524 refuses the maps as dev1254 did (#655)
+- **PR #1457**: evidence(sim,adc-enob-fft): re-run the extracted ENOB/SFDR campaign on the current extraction (#1434)
+- **PR #1356**: feat(sim): complete the 27-corner two-tone 1x extracted baseline
+- **PR #1453**: test(sim): skip the explicit-clock ngspice control below the pinned ngspice floor (#1452)
+- **PR #1405**: feat(drc): run the PDK's native gf180mcu.drc on adc_block and classify every firing rule
+- **PR #1449**: refactor(sim): read each transported deck transcript once for attestation and scoring
+- **PR #1450**: refactor(harness): resolve the scalar measurement plan once, copy it per supply (#1447)
+- **PR #1448**: docs(adc-offset-mc): decision stage pass 10 -- 360 raw draws on ranks 13-24, host client refuses every stored map after #11270 (#655)
+- **PR #1446**: sim(harness): bound the batch worker pool with --max-workers / --mem-per-worker-mb
+- **PR #1443**: sim(adc-power): re-run the extracted power campaign on the current extraction (#1435)
+- **PR #1444**: evidence(sim,adc-inl-dnl): re-run the extracted INL/DNL campaign on the current extraction (#1433)
+- **PR #1440**: signoff: re-take the 117-corner block PEX on 4dbbb574, re-point 7.analog, join input hashes in --check (#867)
+- **Issue #1464** (closed): Share MiM checker invocation between DRC cells and the planted Via3 control
+- **Issue #1459** (closed): Disposition the INL / DNL measurements that moved between the September and 2026-12-28 V_DD-network re-takes (follow-up to #617)
+- **Issue #886** (closed): docs(layout): disclose extracted campaign coverage after the MiM contact change
+- **Issue #1455** (closed): Compute one FFT per corner in the ENOB noise report
+- **Issue #1451** (closed): Reuse the validated save-vector list across a simulation grid
+- **Issue #1419** (closed): layout: MiM bottom plates are contacted by Via3 (MIMTM.10 requires Via4); native deck does not flag it
+- **Issue #1434** (closed): sim(adc-enob-fft): re-run the extracted ENOB/SFDR campaign on the current extraction (part of #886)
+- **Issue #1348** (closed): Complete the 1× extracted FFT baseline at both tones for the remaining 23 corners
+- **Issue #1452** (closed): test_sar_ctrl_gates_tb ExplicitClock regression test fails under ngspice-42 instead of skipping
+- **Issue #1396** (closed): Run the PDK's native DRC deck on adc_block before the comparator resistor fix is drawn
+- **Issue #1438** (closed): Read each transported deck transcript once for attestation and scoring
+- **Issue #1447** (closed): Reuse the validated scalar measurement plan across supply requests
+- **Issue #1445** (closed): sim(harness): batch fleet OOM-kills memory-heavy extracted decks at core-derived pool width and orphans jobs past the capacity window (blocks #1434/#1433/#1435)
+- **Issue #1435** (closed): sim(adc-power): re-run the extracted power campaign on the current extraction (part of #886)
+- **Issue #1433** (closed): sim(adc-inl-dnl): re-run the extracted INL/DNL campaign on the current extraction (part of #886)
+- **Issue #867** (closed): Re-take the 117-corner block PEX and re-point T1 item 7 (analog), which reports input: CHANGED
+
 ### 2026-12-27
 
+- **PR #1441**: sim(device-switch-ron): re-run the extracted switch R_on campaign on the current extraction (45/45)
+- **PR #1442**: sim(dr0014-sampling): re-run the extracted sampling campaign on extraction 20261227-181227-015a77f8 (#1436)
+- **PR #1439**: docs(adc-offset-mc): decision stage pass 9 -- 495 raw draws on ranks 13-24, pass-8 map request identity corrected (#655)
+- **Issue #1437** (closed): sim(device-switch-ron): re-run the extracted switch R_on campaign on the current extraction (part of #886)
+- **Issue #1436** (closed): sim(dr0014-sampling): re-run the extracted sampling campaign on the current extraction (part of #886)
 - **PR #1431**: docs(adc-offset-mc): decision stage pass 8 -- 105 raw draws on ranks 13-24; pass-7 maps refused by klt 0.10 (#8390)
 - **PR #1430**: fix(layout): clear SB.10 on the comparator load resistors with the 220 nm Poly2 halo
 - **Issue #838** (closed): layout: clear SB.10 on the comparator load resistors with the fixed extraction deck
@@ -737,16 +786,3 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 - **Issue #669** (closed): layout: quantify the CDAC array edge-margin area against its matching role
 - **Issue #668** (closed): layout: fold the decode banks to recover their non-drawn bbox area
 
-### 2026-10-28
-
-- **PR #663**: refactor(flow): route synth_sar_ctrl klt calls through run_klt_json
-- **PR #661**: refactor(flow): route sar_ctrl klt calls through run_klt_json
-- **PR #657**: sim: add post-resize klt yield evidence for INL/DNL 3σ row
-- **Issue #656** (closed): INL/DNL 3σ Monte Carlo klt yield evidence for T1 item 6 (split from #654)
-
-### 2026-10-27
-
-- **PR #649**: refactor: share liberty_path and working_tree_dirty via flow_env
-- **PR #648**: feat(signoff): cite multi-corner STA and cocotb suite as 5.digital
-- **Issue #646** (closed): Consolidate duplicated liberty_path/working_tree_dirty helpers into flow_env.py
-- **Issue #642** (closed): T1 item 5 (corner verification, digital): one multi-corner klt sta citation and a klt functional-verification envelope for sar_ctrl
