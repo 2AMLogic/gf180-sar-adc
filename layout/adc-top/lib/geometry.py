@@ -764,15 +764,20 @@ def assert_gate_geometry(layout: kdb.Layout) -> None:
                 f"cell {top.name}: gate Poly2 end cap shorter than "
                 f"{_PL4_END_CAP_MIN} nm (PL.4) at {missing.bbox()}"
             )
-        # Region-based, not edge-based, so that Poly2 ABUTTING a COMP edge
-        # counts. The only Poly2 allowed in the ring around COMP is a gate
-        # stripe continuing out of its own gate.
-        ring = comp.sized(_PL5_POLY_COMP_SPACE_MIN - 1) - comp
+        # Field Poly2 is all of it but the gate stripes continuing out of
+        # their own gates. The space is Euclidean, as the native deck
+        # measures it, so a diagonal neighbour is judged by its corner
+        # distance. `interacting` adds the abutting case, which the
+        # separation check does not report.
         stripes = kdb.Region()
         for gate in (poly & comp).each():
             box = gate.bbox()
             stripes.insert(box.enlarged(0, _PL5_POLY_COMP_SPACE_MIN))
-        close = (ring & poly) - stripes.merged()
+        field = poly - stripes.merged()
+        close = field.interacting(comp)
+        close += field.separation_check(
+            comp, _PL5_POLY_COMP_SPACE_MIN, False, kdb.Region.Euclidian
+        ).polygons()
         if not close.is_empty():
             raise AssertionError(
                 f"cell {top.name}: field Poly2 within {_PL5_POLY_COMP_SPACE_MIN} nm "
