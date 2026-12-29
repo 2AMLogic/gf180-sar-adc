@@ -63,12 +63,25 @@ FuseTop plate — `C_u = 54.516 fF` nominal (60.0219 fF at the measured
 `C_side` 27.912 pF nominal / 30.731 pF at the corner. The published Input drive limit must
 tighten, the V_CM limits are open, and this record proposes no replacement
 figure for either.**
-The 30.731 pF is the intrinsic MiM capacitance, not the load. On a connected
-extraction of A's `ADC_TOP` the track-mode pin load is **34.54 pF
-single-ended and 35.17 pF per positive input differential** at the corner
-(Track-mode pin load, under Estimates). Input at `C_pin = 100 pF` must
-therefore be below ≈ 222 Ω (published: `≤ 250 Ω`); an earlier `≤ 225 Ω` study
-value is **withdrawn**. For V_CM (published: `≥ 40 nF`, `≤ 220 Ω`), DR-0026's
+The 30.731 pF is the intrinsic MiM capacitance, not the load. That Input at
+`C_pin = 100 pF` cannot stay at the published `≤ 250 Ω` follows from the
+committed corner capacitance alone: intrinsic arithmetic already caps `R` at
+229.6 Ω, and parasitics only lower the cap. How far below is **not
+established**. An exploratory, single-corner, analog-core probe with no
+committed bench or `sim/` record reads 34.54 / 35.17 pF (single-ended /
+differential) and a cap near 222 Ω; these are not evidence for a spec figure
+(Track-mode pin load, under Estimates). An earlier `≤ 225 Ω` study value is
+**withdrawn**.
+
+**What the preference for A over B rests on.** Not performance: B is better on
+settling, acquisition, drive and the dynamic rows. It rests on area and on
+B's mid-node parasitic having no model. The area ranking does not depend on
+the open routing: B's two arrays before any Via4 allowance (≈ 125,400 µm²)
+already exceed A's with it (≈ 69,800 µm²), so A's routing would have to add
+≈ 55,600 µm² more than B's to reverse it. Neither design meets the area row.
+A bridge array is **not excluded** by a first-order matching screen
+(Alternatives considered), so this record does not show that the growth in
+area, ENOB and SFDR misses under A is unavoidable. For V_CM (published: `≥ 40 nF`, `≤ 220 Ω`), DR-0026's
 sizing assumption, that both whole arrays release in one clock and load
 `V_cm` with their full capacitance, calculates ≈ 67 nF and ≈ 125 Ω with the
 extracted bottom-plate capacitance. **That is arithmetic on an assumption, not
@@ -90,7 +103,8 @@ at the sampling edge (B misses too, by much less), and the bit trial settles
 with only 0.23 ns of corner margin when the other bottom plates are ideal
 clamps and misses when their release switches are included. At the
 1 nF / 25 Ω input endpoint A also leaves 0.741 LSB at the sampling edge, and
-its end-to-end track bandwidth is below 5.3 MHz (Acquisition). Both designs
+its end-to-end track bandwidth is below 5.3 MHz on this record's own lumped
+model (snippet under Estimates). Both designs
 also need a compliant bottom-plate contact that no footprint here has drawn
 (`MIMTM.10`, under Area). The switch
 resistance behind both is a proxy measured on a different gate geometry;
@@ -293,10 +307,8 @@ pin) are:
 | 221.9 Ω, 100 pF | 4.65 / 5.77 | **3.72** / 5.29 | 5.19 / 6.04 |
 | 250 Ω, 100 pF | 4.27 / 5.11 | **3.46** / 4.66 | 4.74 / 5.37 |
 
-The PR #1416 review at `57652f2d` solved the extracted core at 25 Ω / 1 nF
-(not re-run here) and reports 5.363 MHz as built and 4.607 MHz on A, source
-to sampled charge, and 4.014 MHz on A at 221.9 Ω / 100 pF. The two models
-differ in their values and agree that A is below 5.3 MHz end to end.
+The bandwidth of the extracted core is **unevaluated**: no bench for it is
+committed. The figures above are from the lumped model only.
 
 The published `≥ 5.3 MHz` is derived as `1/(2π·30 ns)`: the single external
 pole of `R_source` with a lumped `C_pin + C_in`. It guarantees that budget
@@ -569,16 +581,11 @@ To repeat it, use the pin-load probe's deck with `vdd`, `vref` at 3.3 V,
 `-imag(i(Vvcm))/(2π·10 kHz)`. For the tied row, replace the `pinn` source with
 `Vsense pinn vcm 0`.
 
-The PR #1416 review at `561f45d1` also ran a single-ended transient with the
-published 25 Ω / 1 nF input and 220 Ω (with 2.188 µH) / 40 nF V_CM networks
-(not re-run here). It reports 4.63 pC transferred in the first release clock,
-100.45 pC in magnitude in the following acquisition, and V_CM at 1.65276 V
-during acquisition, a 2.76 mV excursion against the 1.61 mV budget. So the
-demand is in acquisition more than in release. These are two phases of the
-analog core at one corner, not a conversion-accuracy result. On that probe the
-published V_CM network **misses** the 1.61 mV budget (2.76 mV), and nothing
-here confirms that ≈ 67 nF / ≈ 125 Ω would meet it. No runnable transient is
-committed, and the other input mode has none.
+The charge each phase draws through a real network, and the resulting `V_cm`
+excursion against the 1.61 mV budget, are **unevaluated**: no transient is
+committed for either input mode. The AC loads above are exploratory (no
+committed bench), and nothing here shows that ≈ 67 nF / ≈ 125 Ω, or the
+published network, meets the budget.
 
 The peak current is not scaled with `C_u`: `vddd` powers the switch
 drivers, while the plates are charged from the analog rails, which
@@ -841,13 +848,31 @@ print(f"SFDR A {56.41-19.00*d:.2f} dB ENOB {8.507-2.421*d:.3f}; B {59.75+f*(59.1
   ≈ +0.096 mm² of block area (both on the lower estimate), B replaces A — and only after `C_m` is
   characterized from an extracted test structure.
 - **A bridge / coupling-capacitor array** (two sub-DACs joined by a
-  `2^k/(2^k − 1)·C` coupling capacitor: ≈ 49 unit plates per side instead
-  of 512, `C_in ≈ 2.7 pF`). Not chosen: it re-opens DR-0011 and DR-0014 —
-  a new internal floating node, a new switching sequence, and a fractional
-  coupling capacitor whose mismatch lands as an INL/DNL step at the
-  sub-array carry. That is a topology decision, not the plate decision
-  this record exists to make; it is the direction a later `C_in`-limited
-  design would take.
+  `2^k/(2^k − 1)·C` coupling capacitor, `k` the LSB sub-DAC bits). **Screened
+  to first order only; not excluded, and not designed.** With the nine
+  switched bits split `m + k`, the MSB sub-DAC has `2^m − 1` switched units of
+  `2^k` LSB each, so the major-carry DNL from unit mismatch alone is
+  `σ = 2^k·√(2^m − 1)·σ_u` (the memo's `22.61·σ_u` at `k = 0`). At the 5 µm
+  plate (`σ_u = 0.400 %`, same assumed `A_C`):
+
+  | split `m + k` | switched units per side, MSB / LSB | MSB sub-DAC, nominal | DNL 3σ (row `< 1 LSB`) |
+  |---|---|---|---|
+  | 5 + 4 | 31 / 15 | ≈ 1.7 pF | 1.07 LSB, **misses** |
+  | 6 + 3 | 63 / 7 | ≈ 3.4 pF | 0.76 LSB, inside |
+
+  ```python
+  for m, k in ((9, 0), (5, 4), (6, 3)): print(m, k, 3 * 2**k * (2**m - 1)**0.5 * 0.004)
+  ```
+
+  5 + 4 would need `σ_u ≤ 0.374 %` (a plate of about 5.35 µm). The screen
+  omits the coupling capacitor's mismatch, the parasitic on the internal LSB
+  node (a systematic error at each sub-array carry), INL, gain error,
+  switching sequence, layout and area, so it is not a pass. It does show that
+  a capacitance roughly an eighth of A's is not ruled out by unit matching,
+  which could relieve the area, drive, settling and dynamic rows together.
+  Adopting it re-opens DR-0011 and DR-0014. **That study is owed before A is
+  ratified**, or ratification has to accept that A's wider misses may be
+  avoidable.
 - **A shared Metal4 bottom plate under two FuseTops** (`MIMTM.11` permits
   it for common nodes). If the shared plate is the switched node, the two
   capacitors are in parallel and `C_u` doubles. If it floats and the two
@@ -879,6 +904,10 @@ print(f"SFDR A {56.41-19.00*d:.2f} dB ENOB {8.507-2.421*d:.3f}; B {59.75+f*(59.1
   At 5.000 µm the plate is exactly 25.000 µm² and the deck's
   `with_area(nil, 25.um)` does not fire at equality (four-plate probe, snippet
   under Estimates).
+- **Sibling precedent.** `sky130-sar-adc` DR-019 also resized a CDAC plate
+  for process legality, but by +0.126 % (as the EE review reports it). Here the
+  forced step is 25.0 / 16.0 in plate area, so the argument that rounding up
+  costs nothing does not carry over.
 - **Waive `MIMTM.8a`.** Outside this study by the study's recorded scope: a DRM
   minimum area, not waived without written foundry support; the dummy
   plates fire it as well as the real ones.
@@ -911,7 +940,7 @@ print(f"SFDR A {56.41-19.00*d:.2f} dB ENOB {8.507-2.421*d:.3f}; B {59.75+f*(59.1
 **What A costs — stated, not absorbed**
 
 1. **Published drive figures are affected (EE and market review).**
-   Input at `C_pin = 100 pF`: `≤ 250 Ω` → below ≈ 222 Ω, figure open (the
+   Input at `C_pin = 100 pF`: `≤ 250 Ω` → at most the intrinsic cap of 229.6 Ω, figure open (the
    1 nF / ≤ 25 Ω pair stays inside 30 ns in the probe, but still leaves
    0.741 LSB at the sampling edge and 4.16 MHz end to end on the lumped model). V_CM (`≥ 40 nF`,
    `≤ 220 Ω`): open. DR-0026's whole-array assumption calculates ≈ 67 nF /
@@ -1030,7 +1059,7 @@ coefficient that this text-only record does not contain.
 | EE F2, market F1, ENOB and SFDR | `> 9.0` bits, `≥ 62 dB` | **Both miss** already at 4 µm (8.734 bits, 57.96 dB in the README, unfolded; 8.925, 60.28 folded, dirty tree). A projects to ≈ 8.06 bits, ≈ 52.9 dB, an extrapolation. No loss is accepted. | resized clean extraction across the corners at both input frequencies, and closure or an independently bounded loss for each |
 | EE F3, market F2 and F3, input | ½ LSB; `≥ 5.3 MHz`; 100 pF and 1 nF endpoints | A **misses** on the model: 7.04 LSB (100 pF, 250 Ω), 0.741 LSB (1 nF, 25 Ω). Together: pin load 34.54 / 35.17 pF (one corner), and source to sampled charge 3.72 / 4.16 MHz (221.9 Ω / 25 Ω, lumped model). | both endpoints and input modes on the resized extraction, with previous-conversion charge; source limits that pass; 2 MS/s separately |
 | EE F4, market F2, rate | ½ LSB at the strobe | Ideal clamps pass by 0.23 ns on a proxy `R_on`; release switches included **miss** (1.06 LSB). The folded leg is unmeasured, and no ratified line states the `cmpclk` edge. | measure `adc_tgate_f`; specify the external `cmpclk` edge; verify the residue there on the resized mesh |
-| EE F5, market F4, V_CM, V_REF, supply | V_CM budget 1.61 mV; V_REF and supply rows | One reviewer probe (not re-run) **misses**: 2.76 mV. V_REF at the strobe and resized `vddd` current are open. | committed phase-resolved transients on the chosen network, both input modes, each claimed rate |
+| EE F5, market F4, V_CM, V_REF, supply | V_CM budget 1.61 mV; V_REF and supply rows | The `V_cm` excursion is unevaluated (no committed transient). V_REF at the strobe and resized `vddd` current are open. | committed phase-resolved transients on the chosen network, both input modes, each claimed rate |
 | EE F6, gain error from mismatch | `≤ 0.5 LSB`, 3σ | 0.384 LSB is **conditional** on the assumed `A_C = 2.0 %·µm` (`σ_u = 0.400 %`), not an achieved margin. | qualify the coefficient, then run the resized mismatch Monte Carlo |
 | market F5, gain, linearity, power | each gain row `≤ 0.5 LSB`; INL/DNL `< 1 LSB`; `< 1 mW` | The mismatch and systematic gain rows add. No combined figure for A, and no resized INL/DNL or power result. | resized corner results with the qualified networks |
 | market F1 and F6, competitiveness | named public parts; a comparable macro footprint | Not established, and this record names no comparable macro. It stays with `loom:operator`. | operator decision, on routed area and resized results |
@@ -1038,10 +1067,22 @@ coefficient that this text-only record does not contain.
 EE F7 (advisory, the `512 C_u` total) is answered in the text: it is labelled
 intrinsic and is no longer called the `V_cm` release load.
 
+### EE key at `0761d76c`
+
+Numbering differs from the table above.
+
+| finding | state after this revision |
+|---|---|
+| F1, bridge array or loss bound | **open**: unit-matching screen added; no design, extraction or loss bound |
+| F2, A over B | basis stated (area ranking and B's unmodeled node, not performance); no routed footprints |
+| F3, drive figures from an uncommitted probe | **open**: probe labelled exploratory, the row movement rests on intrinsic arithmetic; no `sim/` record or full-block PVT |
+| F4, figures taken from review comments | removed from the argument and marked unevaluated; the transients are still owed |
+
 ## Spec lines affected
 
 - `README.md#target-specification` — Input row — changed (`≤ 250 Ω` at
-  `C_pin = 100 pF` must tighten to below ≈ 222 Ω; replacement figure open).
+  `C_pin = 100 pF` must tighten, to no more than the intrinsic cap of
+  229.6 Ω; replacement figure open).
   The 30 ns budget, the 1 nF / ≤ 25 Ω pair and the 100 pF–1 nF range are
   not changed by this record, but A's acquisition at 1 nF / 25 Ω misses ½ LSB,
   so that endpoint is not qualified. **Applied on ratification, with the implementation that draws the
@@ -1059,7 +1100,9 @@ intrinsic and is no longer called the `V_cm` release load.
   `18.219 pF` → `27.858 pF` nominal,
   `30.671 pF` at the corner, per side. The
   track-mode pin load is larger: 34.54 / 35.17 pF at the corner,
-  single-ended / differential, on the analog core). Its `R_on` range is the nine-leg bank measurement (see
+  single-ended / differential, on the analog core; exploratory). The same
+  probe reads 23.78 / 24.32 pF as built, so the published `18.254 pF` is not
+  the pin load even at 4 µm; word the row accordingly at ratification. Its `R_on` range is the nine-leg bank measurement (see
   Acquisition) and is re-measured with the implementation. Its 5.3 MHz is the
   external-pole bound derived from the unchanged 30 ns budget
   (`1/(2π·30 ns)`), not a source-to-sampled-charge response: on the lumped
@@ -1175,3 +1218,7 @@ intrinsic and is no longer called the `V_cm` release load.
   512-unit total labelled intrinsic, `σ_u` marked conditional on the assumed
   `A_C`, and the open-findings table re-keyed. No new extraction or simulation;
   EE F1–F6 and the market escalation stay open.
+- 2026-12-29 — at `0761d76c`, EE key: request changes; market key: escalate.
+- 2026-12-29 — revised in PR #1416: bridge array screened for unit matching,
+  basis for A over B stated, uncommitted and review-comment figures no longer
+  relied on. No new extraction or simulation.
