@@ -201,7 +201,7 @@ def census(layout: kdb.Layout, cell_name: str | None = None) -> dict:
     if not dummy_cuts.is_empty():
         out["dummy_plates_with_cut"] = metal4.interacting(dummy_cuts).count()
         out["violations"].append(
-            f"{dummy_cuts.count()} cut(s) on a dummy (unmarked) plate's Metal4 "
+            f"{dummy_cuts.count()} cut(s) on a dummy (no MIM_L_MK) plate's Metal4 "
             f"at {dummy_cuts[0].bbox()}"
         )
     return out

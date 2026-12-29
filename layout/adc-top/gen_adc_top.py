@@ -30,7 +30,8 @@ input sampling switch. Concretely, drawn:
   plates wired -- the within-array per-weight interconnect (issue #85) and
   the block-level route out to the decode banks, the `vcm` terminating tie
   and `topp`/`topn` (issue #86, `_route_cdac_plates`) -- so `klt lvs`
-  compares all 1024 of them. The dummy ring stays unmarked and inert.
+  compares all 1024 of them. The dummy ring carries `CAP_MK` (`MIMTM.7`) but no
+  `MIM_L_MK`, so it is not a device and stays inert.
 * **The bottom-plate decode switches and their local drivers** -- 288
   transistors (9 weighted positions x 16 devices x 2 sides, DR-0014's
   fourth one-hot leg to `V_in` included), in two banks, one per array side,
@@ -499,8 +500,8 @@ def draw_cdac_array(
     # floating -- so an edge unit sees the same local etch/stress
     # environment as an interior one
     # (`layout/floorplan-matching-plan.md` Sec 1.3). Kept `device=False`:
-    # unmarked, no Via4, no bottom-plate riser, so it is inert and
-    # unconnected.
+    # `CAP_MK` only (`MIMTM.7`, issue #1404), no `MIM_L_MK`, no Via4, no
+    # bottom-plate riser, so it is not a device and is unconnected.
     for c in range(-1, ARRAY_COLS + 1):
         for r in range(-1, ARRAY_ROWS + 1):
             if 0 <= c < ARRAY_COLS and 0 <= r < ARRAY_ROWS:

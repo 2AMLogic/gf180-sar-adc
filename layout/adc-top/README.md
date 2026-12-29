@@ -867,9 +867,10 @@ Landed in two parts under issue #81, and now complete. Every one of the
 (`CAP_MK`/`MIM_L_MK` + Via4) with **both** plates wired to the net
 `design/adc-top/adc_top.spice` names, so `klt extract` reports 1024
 `cap_mim_2f0_m4m5_noshield` devices in each block and `klt lvs` matches them.
-The 200 dummy-ring tiles per block stay unmarked and inert — same drawn MiM
-stack, no markers, no Via4, no riser — which is what makes them edge-matching
-geometry rather than 200 extracted devices on floating nets.
+The 200 dummy-ring tiles per block are not devices and stay inert — same drawn
+MiM stack with `CAP_MK` (every FuseTop needs it, `MIMTM.7`, issue #1404), no
+`MIM_L_MK`, no Via4, no riser — which is what makes them edge-matching geometry
+rather than 200 extracted devices on floating nets.
 
 **Part 1 (#85), inside each `ADC_CDAC_ARRAY_{P,N}` cell:** one full-width
 Metal1 "row trunk" per (row, weight-present-in-that-row), placed just below

@@ -2026,9 +2026,10 @@ def draw_mim_cap(
       plate's Via4 needs under `MIMTM.10(b)` (issue #1419; see the
       constant). A rule each, so the footprint is derived rather than
       chosen;
-    * with `device=True`, **CAP_MK** (117/5) and **MIM_L_MK** (117/10) over
-      the plate, plus a **Via4** on the plate centre and a **Metal5** landing
-      pad over it.
+    * **CAP_MK** (117/5) over the plate, always: every FuseTop must be
+      enclosed by it (`MIMTM.7`), device or dummy (issue #1404);
+    * with `device=True`, **MIM_L_MK** (117/10) over the plate, plus a
+      **Via4** on the plate centre and a **Metal5** landing pad over it.
 
     `device=True` is what makes `klt extract` recognise the stack as a
     `cap_mim_2f0_m4m5_noshield` device rather than inert geometry: the
@@ -2043,8 +2044,9 @@ def draw_mim_cap(
     `metals[3] <-> metals[4]` via to the extraction deck unless it belongs to
     a *recognised* capacitor (upstream klayout-tools#368 excludes exactly
     that overlap), so a Via4 on an unmarked stack would short the bottom
-    plate to the top-plate metal. The dummy ring draws the same Metal4 tab
-    as a real unit so an edge unit sees the same geometry, and nothing else.
+    plate to the top-plate metal. The dummy ring draws the same Metal4 tab,
+    FuseTop and CAP_MK as a real unit so an edge unit sees the same
+    geometry, and nothing else: without MIM_L_MK it is not a device.
     """
     if cw <= 0 or cl <= 0:
         raise ValueError(f"MiM plate must be positive, got {cw} x {cl}")
@@ -2059,10 +2061,10 @@ def draw_mim_cap(
     )
     cell.shapes(layers[L_METAL4]).insert(bottom)
     cell.shapes(layers[L_FUSETOP]).insert(plate)
+    cell.shapes(layers[L_CAP_MK]).insert(plate)
     if not device:
         return MimCap(plate=plate, bottom=bottom, top_via=None, top_pad=None)
 
-    cell.shapes(layers[L_CAP_MK]).insert(plate)
     cell.shapes(layers[L_MIM_L_MK]).insert(plate)
     via_half = VIA_SIDE // 2
     if min(cw, cl) < VIA_SIDE + 2 * VIA_METAL_MARGIN:
