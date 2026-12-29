@@ -24,7 +24,7 @@
         "role": "testbench",
         "path": "sim/sar-logic-functional-gates/testbench/tb.json",
         "passed": true,
-        "content_hash": "sha256:83adeb9ab70a5570a1137b05e5b37f0bceb22f59a6b208373c42a44d32df93ba"
+        "content_hash": "sha256:f1c3fdcf41849f781385124d3047d21b9dd4a224482bb095bb7c338eb24f14a4"
       },
       {
         "check": "present",
