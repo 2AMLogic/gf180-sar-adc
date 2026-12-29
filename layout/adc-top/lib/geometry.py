@@ -746,7 +746,9 @@ def assert_gate_geometry(layout: kdb.Layout) -> None:
     comp_i = layout.find_layer(L_COMP)
     poly_i = layout.find_layer(L_POLY2)
     if comp_i is None or poly_i is None:
-        return
+        # `make_layout()` registers both, so this is a renamed layer spec or a
+        # foreign layout: fail closed rather than check nothing.
+        raise AssertionError("gate guard: COMP or Poly2 layer is not registered")
     for top in layout.top_cells():
         comp = kdb.Region(top.begin_shapes_rec(comp_i)).merged()
         poly = kdb.Region(top.begin_shapes_rec(poly_i)).merged()
