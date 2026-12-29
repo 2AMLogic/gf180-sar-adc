@@ -220,7 +220,9 @@ current tree.*
   `09e0c207c2edf7f3695b0de78fe9c02b2cc54de0` (deck sha256 `f73d1220…`). On
   the current tree the flag is an A/B knob against an *unloaded* `--netlist`
   fragment; it refuses a deck that already carries the load's devices or
-  declares a subcircuit the load defines.
+  declares a subcircuit the load defines. It accepts only the leaf of
+  Decision 2, by sha256, and keeps the load's own nodes inside a probe-only
+  subcircuit.
 - **#1320 is untouched.** The `ss_125c_2.97v` `err_se_min` / `err_df_min`
   failure is the expected-code reference's own instrument bias; whether it
   reads −1 or 0 here depends only on whether #1320's fix is in the tested

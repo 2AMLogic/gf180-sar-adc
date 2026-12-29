@@ -305,9 +305,10 @@ class TgateLoadTests(unittest.TestCase):
         for f in self._instances("df"):
             net = f[0][len("Xtg_"):]
             self.assertEqual(
-                f[1:], [net, f"{net}_gp", "vdd_gate", "vcm_tg", "vcm_tg",
-                        "vsubs", "ADC_TGATE"])
-            self.assertIn(f"Xdrv_{net} {net} {net}_gp vdd_gate 0 tgload_adc_drv", lines)
+                f[1:], [net, f"tgload_gp_{net}", "vdd_gate", "tgload_vcm",
+                        "tgload_vcm", "tgload_vsubs", "ADC_TGATE"])
+            self.assertIn(f"Xdrv_{net} {net} tgload_gp_{net} vdd_gate 0 "
+                          "tgload_adc_drv", lines)
 
     def test_the_wiring_matches_the_integrated_design(self):
         design = (REPO / "design" / "adc-top" / "adc_top.spice").read_text()
@@ -324,8 +325,8 @@ class TgateLoadTests(unittest.TestCase):
         differing in any one of which could land the other side of the
         8.9-9.1 bound (issue #913's 'why it matters')."""
         text = probe._tgate_load("df", PARA_SPICE)
-        self.assertIn("vgcm vcm_tg 0 dc {vdd_val/2}", text)
-        self.assertIn("vsubsrc vsubs 0 dc 0", text)
+        self.assertIn("vgcm tgload_vcm 0 dc {vdd_val/2}", text)
+        self.assertIn("vsubsrc tgload_vsubs 0 dc 0", text)
         deck = FUNC_DECK.read_text()
         self.assertRegex(
             deck, r"(?m)^\.global vdd_gate$",
@@ -338,110 +339,55 @@ class TgateLoadTests(unittest.TestCase):
             "vdd_gate is where the legs' driver is powered, not a "
             "probe preference")
 
-    def test_the_leaf_is_inlined_without_its_global_substrate(self):
-        """The extracted file's `.GLOBAL vsubs` would short a cell's local
-        `vsubs` to ground; the substrate is grounded through the pin."""
+    def test_load_internals_are_private_to_one_subcircuit(self):
+        """Only the leg nets cross the wrapper's boundary, so a deck card
+        cannot drive an inverter output or a tied rail, and the leaf's
+        `.GLOBAL vsubs` / `.include`s never reach the composed deck."""
         lines = probe._tgate_load("df", PARA_SPICE).splitlines()
-        self.assertIn(f"* leaf: {PARA_SPICE.resolve()}", lines)
-        self.assertIn(".SUBCKT ADC_TGATE gn gp vdd vin vout vsubs", lines)
+        nets = " ".join(probe._tgate_nets("df"))
+        start = lines.index(f".subckt tgload {nets}")
+        end = lines.index(".ends tgload")
+        self.assertEqual(lines[end + 1:], [f"Xtgload_df {nets} tgload"])
+        inside = lines[start + 1:end]
+        self.assertEqual(
+            len([l for l in inside if l.startswith(("Xtg_", "Xdrv_"))]), 108)
         self.assertEqual(
             [l for l in lines
              if l.lstrip().lower().startswith((".global", ".include"))], [])
 
-    def test_leaf_global_and_end_cards_are_dropped_with_continuations(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            para = Path(tmp) / "leaf.spice"
-            para.write_text(".GLOBAL vsubs\n+ other\n.param k=1\n"
-                            ".ends\n.end\n")
-            self.assertEqual(probe._tgate_leaf_text(para),
-                             [".param k=1", ".ends"])
-
-    def test_a_parameter_name_is_not_an_occupied_node(self):
-        for card in (".param vsubs=0.5", ".param a=1\n+ vsubs=0.5",
-                     "rmon mon 0 {vsubs*1k}"):
-            with self.subTest(card=card):
-                self.assertNotIn("vsubs", probe._top_level_tokens(card))
-        for card in ("vx vsubs 0 1", "bx a 0 v={v(vsubs)}",
-                     "r1 a\n+ vsubs 1k"):
-            with self.subTest(card=card):
-                self.assertIn("vsubs", probe._top_level_tokens(card))
-
-    def test_unspaced_inline_comments_add_no_leaf_pins(self):
-        for mark in ("$", "//"):
-            with self.subTest(mark=mark), \
-                    tempfile.TemporaryDirectory() as tmp:
-                para = Path(tmp) / "leaf.spice"
-                para.write_text(".subckt ADC_TGATE gn gp vdd vin vout vsubs "
-                                f"{mark}comment\n.ends\n")
-                probe._check_tgate_leaf(para)
-
-    def test_leaf_with_another_interface_is_refused_before_ngspice_runs(self):
-        """Instances are wired positionally: a six-pin leaf in another order
-        would simulate to completion with its terminals on the wrong rails."""
-        good = ".SUBCKT ADC_TGATE gn gp vdd vin vout vsubs\n.ENDS\n"
+    def test_any_other_leaf_content_is_refused_before_ngspice_runs(self):
+        """A reordered pin list, a child cell relying on `.GLOBAL vsubs` or
+        a relative `.include` would all simulate a circuit other than the
+        selected one, so only the pinned content is accepted."""
+        text = PARA_SPICE.read_text()
         cases = {
-            "same pin count": ".subckt ADC_TGATE gn gp vin vout vsubs vnw\n"
-                              ".ends\n",
-            "continued line": ".subckt adc_tgate gn gp vin\n"
-                              "+ vout vsubs vnw\n.ends\n",
-            "other name": good.replace("ADC_TGATE", "OTHER"),
-            "declared twice": good + good,
+            "reordered pins": text.replace("gn gp vdd vin vout vsubs",
+                                           "gn gp vin vout vsubs vdd"),
+            "relative include": text.replace(".ENDS",
+                                             ".include devices.inc\n.ENDS"),
+            "child cell": text + ".subckt switch_core gn\n.ends\n",
         }
         for label, leaf in cases.items():
             with self.subTest(label), tempfile.TemporaryDirectory() as tmp:
                 para = Path(tmp) / "leaf.spice"
                 para.write_text(leaf)
                 deck = _unloaded_functional_deck(Path(tmp) / "u.spice")
-                with mock.patch.object(probe.R, "compose_deck",
-                                       return_value=self.CANNED), \
-                     mock.patch.object(probe.R, "NGSPICE", "ngspice"), \
-                     mock.patch.object(probe.P, "find_pdk",
-                                       return_value=object()), \
-                     mock.patch("probe_common.subprocess.run") as run:
+                with mock.patch("probe_common.subprocess.run") as run:
                     with self.assertRaises(SystemExit) as ctx:
-                        probe.main(["sar-logic-functional-gates", "--tag",
-                                    "df", "--netlist", str(deck),
-                                    "--tgate-load", str(para)])
-                self.assertIn("exactly once, with pins", str(ctx.exception))
+                        self._run_with_tgate_load(deck, para)
+                self.assertIn("is not the pinned", str(ctx.exception))
                 run.assert_not_called()
 
-    def test_annotated_or_parameterized_leaf_is_accepted(self):
-        """Inline comments and subckt parameters are not pins."""
-        head = ".SUBCKT ADC_TGATE gn gp vdd vin vout vsubs"
-        text = PARA_SPICE.read_text()
-        self.assertIn(head, text)
-        for suffix in (" ; channel terminals parked", " $ note",
-                       " // note", " params: wn=10u", " wn = 10u",
-                       "\n* note\n+ params: wn=10u"):
-            with self.subTest(suffix), tempfile.TemporaryDirectory() as tmp:
-                para = Path(tmp) / "leaf.spice"
-                para.write_text(text.replace(head, head + suffix))
-                probe._check_tgate_leaf(para)
-
-    def test_deck_already_using_a_load_node_is_refused(self):
-        """A source under another device name would otherwise drive the
-        PMOS gate, or a tied rail, with no complaint from ngspice."""
-        for card in ("Bref df_sel_hi_n_4n_gp 0 V = 0",
-                     "bref ref 0 v = v(DF_SEL_HI_N_4N_GP)",
-                     "Bref ref\n+ df_rel_n_256p_gp V = 0",
-                     "Vx vcm_tg 0 dc 1", "R1 vsubs 0 1k",
-                     ".global df_sel_lo_n_1n_gp"):
+    def test_deck_naming_the_leg_loads_node_names_is_accepted(self):
+        """The load's nodes are private: a parameter or a source that
+        happens to use a similar name neither collides with nor drives it."""
+        for card in (".param vsubs=0.5\nBmonitor mon 0 V = vsubs",
+                     "Bref df_sel_hi_n_4n_gp 0 V = 0",
+                     "Vx vcm_tg 0 dc 1", ".global vsubs"):
             with self.subTest(card), tempfile.TemporaryDirectory() as tmp:
                 deck = _unloaded_functional_deck(Path(tmp) / "u.spice")
                 deck.write_text(f"{deck.read_text()}{card}\n")
-                with mock.patch("probe_common.subprocess.run") as run:
-                    with self.assertRaises(SystemExit) as ctx:
-                        self._run_with_tgate_load(deck)
-                self.assertIn("already uses node", str(ctx.exception))
-                run.assert_not_called()
-
-    def test_load_node_names_in_comments_or_cell_scope_are_accepted(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            deck = _unloaded_functional_deck(Path(tmp) / "u.spice")
-            deck.write_text(deck.read_text()
-                            + "* vsubs\nR9 a9 0 1 ; vcm_tg\n"
-                            + ".subckt c9 a\nR1 a vsubs 1\n.ends\n")
-            self._run_with_tgate_load(deck)
+                self._run_with_tgate_load(deck)
 
     def test_flag_is_rejected_for_a_missing_file(self):
         with self.assertRaises(SystemExit):
@@ -474,7 +420,8 @@ class TgateLoadTests(unittest.TestCase):
               '.include "tb.spice"\n'
               ".control\n  tran 1n 1u 0 1n\n.endc\n.end\n")
 
-    def _run_with_tgate_load(self, deck: Path) -> dict[str, str]:
+    def _run_with_tgate_load(self, deck: Path,
+                             para: Path = PARA_SPICE) -> dict[str, str]:
         """Drive `probe.main --netlist <deck> --tgate-load` with ngspice and
         the PDK mocked; returns the deck handed to ngspice. A refusal
         propagates as SystemExit before any ngspice call."""
@@ -491,7 +438,7 @@ class TgateLoadTests(unittest.TestCase):
              mock.patch("probe_common.subprocess.run", fake_run):
             probe.main(["sar-logic-functional-gates", "--tag", "df",
                         "--netlist", str(deck),
-                        "--tgate-load", str(PARA_SPICE)])
+                        "--tgate-load", str(para)])
         return written
 
     def _assert_refused(self, deck: Path):
