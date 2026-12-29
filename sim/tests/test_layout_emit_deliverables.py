@@ -5,7 +5,8 @@ gen_adc_top.py` and both `candidates/` generators.
 Why this file exists. The parse / build / assert / write sequence for the
 `adc_top` and `adc_block` deliverables was copied into three scripts and the
 copies drifted: the acquisition-leg candidate shipped without
-`geo.assert_on_grid` and `geo.assert_contacts_exact`, and the bank-fold
+`geo.assert_on_grid`, `geo.assert_contacts_exact` and
+`geo.assert_gate_geometry`, and the bank-fold
 candidate wrote `area.json` twice, once per stream. `gen_adc_top.
 emit_deliverables` is now the only copy. This module pins that
 
@@ -155,6 +156,7 @@ class EmitDeliverables(unittest.TestCase):
             mock.patch.object(
                 gen_top.geo, "assert_contacts_exact", contacts or record("contacts")
             ),
+            mock.patch.object(gen_top.geo, "assert_gate_geometry", record("gates")),
             mock.patch.object(gen_top.geo, "save_options", lambda: "SAVE_OPTIONS"),
         ]
         for patch in patches:
@@ -186,11 +188,13 @@ class EmitDeliverables(unittest.TestCase):
                 "build:ADC_TOP",
                 "on_grid:0",
                 "contacts:0",
+                "gates:0",
                 "write",
                 "write_reference",
                 "build:ADC_BLOCK",
                 "on_grid:1",
                 "contacts:1",
+                "gates:1",
                 "write",
                 "write_reference",
             ],

@@ -87,7 +87,39 @@ two block streams moved).
 
 ## Results
 
-**Latest records (issue #1419, the MiM bottom-plate contact, 2026-12-28 —
+**Latest records (issue #1402, the gate end cap and head space, 2026-12-29 —
+`adc_block.gds` `159bbe37…`, `adc_top.gds` `03d8fcc8…`, `comparator.gds`
+`7d247b78…`, all five leaf cells moved too):** `draw_mosfet` now extends each
+gate stripe 0.23 µm above COMP (`PL.4_LV` needs 0.22) and stops the gate head
+0.15 µm below it (`PL.5a/b_LV` need 0.1). The head's bottom edge, the risers
+and every metal shape are where they were, so the as-drawn area is unchanged
+(`ADC_BLOCK` 141429.12 µm² before and after; it still misses DR-0006's
+`< 0.1 mm²` row). The curated deck reports neither rule, so
+`assert_gate_geometry()` runs at every generator write site and
+`sim/tests/test_gate_geometry.py` carries its negative controls.
+
+- DRC [`layout/drc/records/20261229-113630-3ca3a37e.md`](../drc/records/20261229-113630-3ca3a37e.md):
+  every cell and both blocks `clean`.
+- Native DRC [`layout/drc/native/records/20261229-115036-6e6afd86.md`](../drc/native/records/20261229-115036-6e6afd86.md):
+  `adc_block` 3802 → 1432 markers; `DF.6_LV`, `PL.4_LV`, `PL.5a_LV` and
+  `PL.5b_LV` are 0 and no rule newly fires. What remains is `MIMTM.8a`
+  (#1403), `MIMTM.7` (#1404) and the eight density rows, so this is still not
+  a native-deck pass. The other seven streams were run by hand with the same
+  deck options and also report 0 for those four rules (no record is committed
+  for those runs).
+- LVS [`layout/lvs/records/20261229-113821-3ca3a37e.md`](../lvs/records/20261229-113821-3ca3a37e.md):
+  every case matches, and every committed extracted `.spice` is
+  byte-identical, so no device's W or L moved.
+- ERC [`layout/erc/records/20261229-115140-6e6afd86.md`](../erc/records/20261229-115140-6e6afd86.md),
+  the re-generated [`well-tap-audit.json`](../erc/well-tap-audit.json) and
+  IR/EM [`layout/power/records/20261229-115147-6e6afd86.md`](../power/records/20261229-115147-6e6afd86.md):
+  every asserted expectation holds.
+- Parasitics
+  [`parasitics/records/20261229-120021-6e6afd86.md`](parasitics/records/20261229-120021-6e6afd86.md):
+  effect and re-simulation scope in
+  [`parasitics/README.md`](parasitics/README.md).
+
+**Previous records (issue #1419, the MiM bottom-plate contact, 2026-12-28 —
 `adc_top.gds` `03aef61f…`, `adc_block.gds` `42ee7a73…`,
 `cells/adc_cdac_cell.gds` `d4b6fa1c…`; `comparator.gds` `ed0c62a7…` and the
 other four leaf cells byte-identical):** every bottom plate is now contacted

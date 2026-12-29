@@ -14,6 +14,37 @@ first-order lumped RC the schematic-equivalent LVS extraction deliberately
 omits.
 
 ## Reproduce
+> **⚠️ UPDATE 2026-12-29 (issue #1402, the gate end cap and head space).**
+> The current extraction is
+> [`records/20261229-120021-6e6afd86.md`](records/20261229-120021-6e6afd86.md)
+> (`cells.json` pins `adc_top` `03d8fcc8…` / `adc_block` `159bbe37…` /
+> `adc_tgate` `05c1b555…`). It supersedes the 2026-12-28 extraction named in
+> the banner below. Device, net, R and C counts are unchanged, and so are
+> every device's W and L.
+>
+> | block | total R, Ω | total C, fF |
+> |---|---:|---:|
+> | `adc_top` | 135994.68 → 141279.04 (+3.89 %) | 7059.87 → 7078.90 (+0.27 %) |
+> | `adc_block` | 145530.27 → 151388.52 (+4.03 %) | 7313.61 → 7334.79 (+0.29 %) |
+> | `adc_tgate` | 722.38 → 749.71 (+3.78 %) | 13.61 → 13.70 (+0.71 %) |
+>
+> **All of it is Poly2.** Summed per layer, R and C on every metal level are
+> unchanged. The largest per-net move is `sel_in`: 3617 → 4438 Ω and 125.8 →
+> 128.7 fF. `tp_gn` goes 325 → 416 Ω. `topp`/`topn` in `adc_block` go
+> 486/460 → 521/496 Ω (the comparator's input gates), with +0.14 fF each.
+> `vdd`, `vss`, `vcm`, `vref`, `pinp` and `pinn` do not move. The model puts
+> a net's whole resistance in series, dead-end end-cap stubs included, so the
+> R figures lean high; `sel_in`'s lumped R·C is about 0.57 ns (0.45 ns
+> before), against a 62.5 ns clock period.
+>
+> **Re-simulation.** The block PEX behind T1 item 7 was re-taken on this
+> stream (see the signoff record). The extracted `adc_top` campaigns in the
+> table below were **not** re-run: they were already one stream behind, and
+> whether any of their figures reproduces on this one is unverified. The one
+> to watch is ENOB, whose 0.024-bit margin is small. `sel_in` and `tp_gn`
+> set switch timing, so the size of this change is not by itself evidence
+> that no verdict moves.
+
 > **⚠️ UPDATE 2026-12-28 (issue #886 — which extraction each post-layout
 > `sim/` result was measured on, after the MiM contact change). Read this
 > before citing a post-layout number.** The current extraction is
