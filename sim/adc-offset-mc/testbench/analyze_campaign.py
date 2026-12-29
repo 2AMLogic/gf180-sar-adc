@@ -383,6 +383,10 @@ def grade_decision(pop: dict, expected_n: int | None, runner_ok: bool, mode: str
         problems.append("per-sample seeds not distinct (a duplicated draw is not an independent sample)")
     if not runner_ok:
         problems.append("fleet runner/client klt mismatch (README 6.7 item 2)")
+    provisional = [t["sample_index"] for t in pop.get("rerun", {}).get("transient", [])
+                   if t.get("rerun_identity", {}).get("provisional")]
+    if provisional:
+        problems.append(f"{len(provisional)} 6.6 recovery(ies) provisional, executed models unverified: draws {provisional}")
     if pop["failure_rate"] is not None and pop["failure_rate"] > W.FAILURE_RATE_LIMIT:
         problems.append(f"failure rate {pop['failure_rate']:.2%} exceeds {W.FAILURE_RATE_LIMIT:.0%} (6.6: no verdict)")
     if n >= 2 and pop["stats"].get("distinct_values", 0) == 1:

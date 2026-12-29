@@ -371,6 +371,16 @@ class Decision(unittest.TestCase):
             vals[i] = None
         prim = make_report("tt_v3.30_tp27", vals, 3.3, 21)
         pop = C.corner_population(prim, ("tt", 3.3, 27))
+        zero = "0" * 64                                                 # make_report's recorded hashes
+
+        def runner(job, **extra):
+            return {"job_id": job, "runner_compatibility": "match", "runner_models_lib_sha256": zero,
+                    "models_lib_comparison": {"status": "match"}, "runner_netlist_closure": [{"sha256": zero}],
+                    "worker_environment": {"pdk_stamp_comparison": {"status": "match"},
+                                           "pdk": {"stamp_sha256": zero, "stamp_scope": "executed", "models_staged": False},
+                                           "simulator": {"binary_sha256": zero}}} | extra
+
+        prim["environment"]["remote"] = {"fleet": [None, runner("orig", corner_ids=[c["corner_id"] for c in prim["corners"]])]}
 
         def deck(label, seed, load="1p"):
             return f"* t\n.param mc_sample_index={label}\n.param mc_mismatch_seed={label + 7}\n.options seed={seed}\nC1 a 0 {load}\n"
@@ -382,13 +392,13 @@ class Decision(unittest.TestCase):
                 up_at = 20 if i != 145 else math.floor((vals[i] + 6.0) / 0.5)
                 rr = make_report("tt_v3.30_tp27", [0.0], 3.3, 21)
                 rr["corners"] = [corner(0, up_at, seed, 5000 + i, 3.3)]
+                rr["environment"]["remote"] = runner(f"rerun{i}")
                 for path, text in ((units / f"c_mc{i}" / "corner.cir", deck(i, seed)),
                                    (root / f"rerun_tt_v3.30_tp27_mc{i}" / "c_mc0" / "corner.cir", deck(0, seed)),
                                    (root / f"rerun_tt_v3.30_tp27_mc{i}" / "report.json", json.dumps(rr))):
                     path.parent.mkdir(parents=True, exist_ok=True)
                     path.write_text(text)
 
-            zero = "0" * 64                                             # make_report's recorded hashes
             audited = {"engine_version": "47", "models_lib_sha256": zero, "netlist_closure": {}}
 
             def run():
@@ -411,6 +421,23 @@ class Decision(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, f"{key} is not the audited one"):
                     run()
             path.write_text(good)
+            # the producing shard of a sharded original must agree with the rerun about the models
+            shard = prim["environment"]["remote"]["fleet"][1]
+            kept = json.loads(json.dumps(shard))
+            for key, value, message in (
+                    ("runner_models_lib_sha256", "1" * 64, "original shard orig: runner_models_lib_sha256"),
+                    ("models_lib_comparison", {"status": "mismatch"}, "original shard orig: models_lib_comparison"),
+                    ("runner_netlist_closure", [{"sha256": "1" * 64}], "differ from the original shard"),
+                    ("corner_ids", [], "expected one producing shard")):
+                shard[key] = value
+                with self.assertRaisesRegex(ValueError, message):
+                    run()
+                shard.update(kept)
+            # provisional recoveries are counted as draws but give the corner no verdict
+            self.assertTrue(all(t["rerun_identity"]["provisional"] == M.PROVISIONAL for t in out["rerun"]["transient"]))
+            graded = C.grade_decision(out, 490, True, "grouped")
+            self.assertEqual(graded["verdict"], "ungraded")
+            self.assertIn("recovery(ies) provisional", graded["reason"])
             # the unpatched default refuses the fixture: the pin is what the command line enforces
             with self.assertRaisesRegex(ValueError, "not the audited one"):
                 M.merge("tt_v3.30_tp27", prim, units, root, set(failed), {145})

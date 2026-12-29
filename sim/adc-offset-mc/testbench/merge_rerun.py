@@ -14,8 +14,11 @@ directories (`*_mc<i>/corner.cir`); `--rerun-root` holds `rerun_<point>_mc<i>/{r
 *_mc0/corner.cir}`. A rerun is tied to draw i only if the two decks differ in nothing but the
 `.param mc_*` labels, which nothing else in the deck references, and carry one equal
 `.options seed`. Equal deck text does not fix what `.lib`/`.include` load, so both reports must
-also record the audited closure (`AUDITED`: model library, netlists, engine), in which nothing
-reads an `mc_*` label. `--expect` names the failed draws to replace: each must be present, and no
+also record the audited closure (`AUDITED`: top-level model library, netlists, engine), in which
+nothing reads an `mc_*` label, and the original draw's own producing shard must report the same
+runner model evidence as its rerun. Neither archive hashes the model files the library includes
+(e.g. `sm141064_mim.spice`), so every recovery is written PROVISIONAL (`PROVISIONAL`) and the
+reducer gives its corner no verdict. `--expect` names the failed draws to replace: each must be present, and no
 other. `--control` draws were already valid: each must reproduce exactly and is not written out.
 Standard library only; any mismatch is an error, never a skip.
 """
@@ -36,8 +39,9 @@ LABEL = re.compile(r"^\.param (mc_(?:sample_index|process_seed|mismatch_seed))=\
 REFERENCE = re.compile(r"mc_(sample_index|process_seed|mismatch_seed)", re.I)
 
 # The closure of the #655 decision stage, audited for `mc_*` references (none, in any case): the two
-# repository netlists, and the gf180mcuD model library `sm141064.ngspice` of open_pdks f6eeac7d, whose
-# `.lib` includes name only its byte-identical copy `sm141064.spice`. A new hash needs a new audit.
+# repository netlists, and the gf180mcuD model library `sm141064.ngspice` of open_pdks f6eeac7d. The
+# library hash covers that top-level file only, not the files its `.lib` sections include, hence
+# `PROVISIONAL`. A new hash needs a new audit.
 AUDITED = {
     "engine_version": "47",
     "models_lib_sha256": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
@@ -48,6 +52,40 @@ AUDITED = {
             "91c044dc66ce3e2fc3913abe634349e69a5838226a4f2691de81ae7ab5fcbaf0",
     },
 }
+
+
+PROVISIONAL = ("executed PDK files not verified: the runs record the top-level model library hash and the runner's "
+               "PDK install stamp, not the bytes of the model files the library includes")
+
+
+def runner_evidence(remote: dict, audited: dict, what: str) -> dict:
+    """What one fleet job (an original shard or a rerun) reports about the models it executed."""
+    env = remote.get("worker_environment") or {}
+    pdk, simulator = env.get("pdk") or {}, env.get("simulator") or {}
+    for key, value, wanted in (
+            ("runner_compatibility", remote.get("runner_compatibility"), "match"),
+            ("runner_models_lib_sha256", remote.get("runner_models_lib_sha256"), audited["models_lib_sha256"]),
+            ("models_lib_comparison", (remote.get("models_lib_comparison") or {}).get("status"), "match"),
+            ("pdk_stamp_comparison", (env.get("pdk_stamp_comparison") or {}).get("status"), "match"),
+            ("pdk stamp_scope", pdk.get("stamp_scope"), "executed"),
+            ("pdk models_staged", pdk.get("models_staged"), False)):
+        if value != wanted:
+            raise ValueError(f"{what}: {key} is {value!r}, not {wanted!r}")
+    evidence = {"pdk_stamp_sha256": pdk.get("stamp_sha256"), "ngspice_binary_sha256": simulator.get("binary_sha256"),
+                "runner_netlist_closure": sorted(c.get("sha256") or "" for c in remote.get("runner_netlist_closure") or [])}
+    absent = [k for k, v in evidence.items() if not v]
+    if absent:
+        raise ValueError(f"{what}: the runner does not report {absent}")
+    return evidence
+
+
+def producing_shard(report: dict, corner_id: str, what: str) -> dict:
+    """The one fleet entry of a sharded report that ran `corner_id`."""
+    fleet = ((report.get("environment") or {}).get("remote") or {}).get("fleet") or []
+    found = [s for s in fleet if s and corner_id in (s.get("corner_ids") or [])]
+    if len(found) != 1:
+        raise ValueError(f"{what}: expected one producing shard for {corner_id}, found {len(found)}")
+    return found[0]
 
 
 def check_closure(report: dict, audited: dict, what: str) -> None:
@@ -103,8 +141,12 @@ def merge(point: str, original: dict, original_units: Path, rerun_root: Path, ex
         check_closure(report, audited, f"{what} rerun report")
         new, old = report["corners"][0], by_index[i]
         remote = report.get("environment", {}).get("remote") or {}
-        if remote.get("runner_compatibility") != "match":
-            raise ValueError(f"{what}: rerun runner_compatibility is {remote.get('runner_compatibility')}")
+        shard = producing_shard(original, old.get("corner_id"), what)
+        produced = runner_evidence(shard, audited, f"{what} original shard {shard.get('job_id')}")
+        reran = runner_evidence(remote, audited, f"{what} rerun")
+        differs = [k for k in produced if produced[k] != reran[k]]
+        if differs:
+            raise ValueError(f"{what}: the rerun's {differs} differ from the original shard's")
         for key in ("process", "supply_v", "temperature_c"):
             if new.get(key) != old.get(key):
                 raise ValueError(f"{what}: {key} differs from the original draw")
@@ -122,7 +164,8 @@ def merge(point: str, original: dict, original_units: Path, rerun_root: Path, ex
             raise ValueError(f"{what}: the original draw is already valid; only failed draws are rerun")
         corners.append(new | {"corner_id": old.get("corner_id"), "monte_carlo": old["monte_carlo"],
                               "rerun_identity": {"monte_carlo": new["monte_carlo"], "job_id": remote.get("job_id"),
-                                                 "corner_id": new.get("corner_id")}})
+                                                 "corner_id": new.get("corner_id"), "original_job_id": shard.get("job_id"),
+                                                 "provisional": PROVISIONAL}})
     if seen_controls != controls:
         raise ValueError(f"{point}: control draw(s) {sorted(controls - seen_controls)} not found under {rerun_root}")
     found = [c["monte_carlo"]["sample_index"] for c in corners]

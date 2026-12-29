@@ -432,6 +432,9 @@ stays true whichever record the citation above names:
 - [`20261226-000140-41b901c3`](records/20261226-000140-41b901c3.md) — item 10
   re-attested after merging `main` into issue #1360's shared-setup-actions
   change; verdict unchanged at 19/22, no row moved.
+- [`20261227-161222-9ad0fc97`](records/20261227-161222-9ad0fc97.md) — item 10
+  re-attested over issue #1363's `docs/environment-setup.md` edit (the ngspice
+  tarball digest); verdict unchanged at 19/22, no row moved.
 - [`20261227-184923-0e323d01`](records/20261227-184923-0e323d01.md) — items 3/4/11 (analog) re-pointed at the
   issue #838 DRC, LVS and ERC records on the SAB-overhang stream.
   **3.analog moves `unmet` -> `met`: 20/22.**
@@ -507,6 +510,10 @@ stays true whichever record the citation above names:
 - [`20261228-080448-b311fca1`](records/20261228-080448-b311fca1.md) — item 9 re-attested (165/165) over the one-FFT-per-corner change to
   `compose_enob_by_corner.py` (#1455), report output byte-identical; verdict
   unchanged at 20/22, no row moved.
+- [`20261228-174806-f3e034a8`](records/20261228-174806-f3e034a8.md) — item 10 re-attested after merging `main` into
+  the #1363 branch (PR #1428); verdict unchanged at 20/22, no row moved.
+- [`20261228-185755-d15e38a2`](records/20261228-185755-d15e38a2.md) — item 10 re-attested over the full-digest cache key
+  wording in `docs/environment-setup.md` (PR #1428 review); verdict unchanged at 20/22, no row moved.
 - [`20261229-031255-c8f16e80`](records/20261229-031255-c8f16e80.md) — item 9 re-attested over the offset-MC single-unit rerun tooling
   (PR #1467); verdict unchanged at 20/22, no row moved.
 - [`20261229-034003-170981c8`](records/20261229-034003-170981c8.md) — item 9 re-attested over the rerun-merge closure and completeness checks

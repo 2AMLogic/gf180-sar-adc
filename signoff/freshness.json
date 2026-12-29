@@ -961,7 +961,7 @@
     },
     "9.analog": {
       "file": "signoff/testbench-inventory.analog.envelope.json",
-      "manifest_pins": "sha256:b4f938b1f500c409878de8282a6d99c9d86016bb51093a23b9c8cc8ed64ad44f",
+      "manifest_pins": "sha256:16b47b59f9b23a680f57dccb63852e51c90c46100388283ec29d961cf3493872",
       "manifest_pin_note": null,
       "note": [
         "T1 item 9 (Testbenches shipped), ANALOG partition. Issue #561.",
@@ -975,12 +975,12 @@
         "t1_item": 9,
         "source": "signoff/testbench-inventory.analog.json",
         "attestation.producer": "klt signoff --attest",
-        "attestation.check_count": 172,
-        "attestation.passed_count": 172,
-        "provenance.input.content_hash": "sha256:b4f938b1f500c409878de8282a6d99c9d86016bb51093a23b9c8cc8ed64ad44f"
+        "attestation.check_count": 165,
+        "attestation.passed_count": 165,
+        "provenance.input.content_hash": "sha256:16b47b59f9b23a680f57dccb63852e51c90c46100388283ec29d961cf3493872"
       },
       "artifacts": {
-        "signoff/testbench-inventory.analog.json": "sha256:b4f938b1f500c409878de8282a6d99c9d86016bb51093a23b9c8cc8ed64ad44f",
+        "signoff/testbench-inventory.analog.json": "sha256:16b47b59f9b23a680f57dccb63852e51c90c46100388283ec29d961cf3493872",
         "sim/acq-leg-width-sweep/analyze_width_sweep.py": "sha256:a2675bab61f653c1bb05a664b74faab4bba773fa44c16b5404a78f1e5ec99881",
         "sim/acq-leg-width-sweep/run_sweep.sh": "sha256:a99cf016f10b81bdbadfcdabd18365d5749434738882dfbd92de2d13c6c34f4f",
         "sim/acq-leg-width-sweep/testbench/tb.json": "sha256:bf9ce5af2ea561aea38e3db14c407dd570650e43d641a3896ed73c70e4ab4713",
@@ -995,7 +995,7 @@
         "sim/adc-inl-dnl/testbench/tb.json": "sha256:24043c607f2ee998783d6483d8c5e25f1e65318c706279ad343193648ebc6332",
         "sim/adc-inl-dnl/testbench/tb_adc_inl_dnl.spice": "sha256:93735f7f04788222e19c7c0f513c744d0b7d890ea865cbb4fa0b49ae86c400cd",
         "sim/adc-inl-dnl/testbench/tb_adc_inl_dnl_extracted.spice": "sha256:db6abd104686095a3d77c14371fbbc51b445292c211693335b541f9fa6e1d620",
-        "sim/adc-offset-mc/testbench/analyze_campaign.py": "sha256:c79d12eae9c308d5d250ce1edad36c64678aafb2f83ededf28645d999f51c2de",
+        "sim/adc-offset-mc/testbench/analyze_campaign.py": "sha256:bf8a69ae423638b5a627eb62f61c8fa3a333f478d768a6510b3c532204d6a1ca",
         "sim/adc-offset-mc/testbench/analyze_pilot.py": "sha256:e30748cbccda8e6b2816dbe811b571ee50d530e6b3b2d7ee3ca5164177c1b73a",
         "sim/adc-offset-mc/testbench/gen_pilot.py": "sha256:2d7729ffa441f325747306b7ffef7b08345115d2fa1b81a43061726124e3d64f",
         "sim/adc-offset-mc/testbench/record_writer.py": "sha256:444d840fad6468ebbfe54225409e749cbaa1cf75c885307c61779c691361cadc",
@@ -1142,14 +1142,7 @@
         "sim/adc-low-rate-8bit/run_sweep.sh": "sha256:4fedf1fae29d692ffb80b8c9c874161b54a6939804dea926db252b6bbb761533",
         "sim/adc-low-rate-8bit/testbench/tb.json": "sha256:c30f4612dff6627205ee9d036cf81e4e863bb25a6d59caf81dddcdc4416bc415",
         "sim/adc-low-rate-8bit/testbench/tb_adc_low_rate_8bit.spice": "sha256:e5306f87cfcc09bde87d1eb4925d6a19879235ddf8b3fcaa252add97815e2fee",
-        "sim/adc-low-rate-8bit/testbench/tb_adc_low_rate_8bit_extracted.spice": "sha256:e831b7d2e20b4d2efaef565f086290d844256f99b94a8a02822e074a26b7d586",
-        "sim/adc-offset-mc/testbench/merge_rerun.py": "sha256:d8f911272c2f815410b0e0b73d2c32c928434bef1ed1208e378e65bae31c9b7b",
-        "sim/adc-offset-mc/testbench/rerun_ss_v2.97_tm40_mc140.json": "sha256:f254c1b6835fef15aa3096e9602ca7df3b41111a852b1d9fdd597efc96c26c4b",
-        "sim/adc-offset-mc/testbench/rerun_ss_v2.97_tm40_mc141.json": "sha256:3ef06fd8123dc443b6c67484c641cb3e43f47863fdcb2f152cd790b3a27ac153",
-        "sim/adc-offset-mc/testbench/rerun_ss_v2.97_tm40_mc142.json": "sha256:2ce477c2d551f6c17efe633d7ae9ee7637bfbbf49404502bac612df78dfb40db",
-        "sim/adc-offset-mc/testbench/rerun_ss_v2.97_tm40_mc143.json": "sha256:3ea61096301b77af3c4d0d7ce745a225c5e628b7ef61427bfc8047e03953c494",
-        "sim/adc-offset-mc/testbench/rerun_ss_v2.97_tm40_mc144.json": "sha256:0797a6aa96b462d599aa2f0311c3810a8f32d0f5323e6db191c6c9569e18867e",
-        "sim/adc-offset-mc/testbench/rerun_ss_v2.97_tm40_mc145.json": "sha256:f72d147254a7403a3e6100afef65d4757af273aae14222c6a7200691251b7127"
+        "sim/adc-low-rate-8bit/testbench/tb_adc_low_rate_8bit_extracted.spice": "sha256:e831b7d2e20b4d2efaef565f086290d844256f99b94a8a02822e074a26b7d586"
       }
     },
     "9.digital": {
@@ -1220,7 +1213,7 @@
         "LICENSE": "sha256:15d2f103b1977f0f7406dbb20944453b53acb5f40966bf4aa5262a972f90d25b",
         ".github/workflows/ci.yml": "sha256:cd7fd8f0c8ea2268c089b50a0b2ca7716efd78eaf8f3c8e86f1cf2060ff09075",
         "sim/README.md": "sha256:088cda189908aa45b74617fff6e63a1b8fde565dd8d254c229f7049de30b3bdd",
-        "docs/environment-setup.md": "sha256:e8448897b38057359f699a2f34940f0a21c8b7edc0cb34296d7be8341596c51b",
+        "docs/environment-setup.md": "sha256:4a2b63b97bc41e4c24f5a746969de67e6cf99cce92df8d641a7f5e04972b0c7a",
         "signoff/repo-hygiene-inventory.json": "sha256:f9f9c49e450d934c94b9ae8a6e3b9abbffb3d4fd2e3a8a864513b6d9675b9b0d"
       }
     },
@@ -1249,7 +1242,7 @@
         "LICENSE": "sha256:15d2f103b1977f0f7406dbb20944453b53acb5f40966bf4aa5262a972f90d25b",
         ".github/workflows/ci.yml": "sha256:cd7fd8f0c8ea2268c089b50a0b2ca7716efd78eaf8f3c8e86f1cf2060ff09075",
         "sim/README.md": "sha256:088cda189908aa45b74617fff6e63a1b8fde565dd8d254c229f7049de30b3bdd",
-        "docs/environment-setup.md": "sha256:e8448897b38057359f699a2f34940f0a21c8b7edc0cb34296d7be8341596c51b",
+        "docs/environment-setup.md": "sha256:4a2b63b97bc41e4c24f5a746969de67e6cf99cce92df8d641a7f5e04972b0c7a",
         "signoff/repo-hygiene-inventory.json": "sha256:f9f9c49e450d934c94b9ae8a6e3b9abbffb3d4fd2e3a8a864513b6d9675b9b0d"
       }
     },
@@ -1468,11 +1461,11 @@
     }
   },
   "report": {
-    "record_id": "20261229-034003-170981c8",
-    "json": "signoff/reports/20261229-034003-170981c8/signoff.json",
-    "text": "signoff/reports/20261229-034003-170981c8/signoff.txt",
-    "sha256": "sha256:376a808ef1ed320263eea9675d3443002dace63690515381f8d5e99deb1e9a4f",
-    "text_sha256": "sha256:3c00206a9f3f86d392770739644905f2548182938ffbad6a49c0bfe6f0651808",
+    "record_id": "20261228-185755-d15e38a2",
+    "json": "signoff/reports/20261228-185755-d15e38a2/signoff.json",
+    "text": "signoff/reports/20261228-185755-d15e38a2/signoff.txt",
+    "sha256": "sha256:79cfa6cde690e7a5cc024b6d0589740327a3522a597cbe3e280124c94f1edf98",
+    "text_sha256": "sha256:8ec67176e73acfdf11a171c0d5fe90f067ab2d851571c828812b573c41630cc7",
     "tier": null,
     "t1_item_count": 22,
     "t1_met_count": 20,
