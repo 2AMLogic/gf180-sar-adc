@@ -3,14 +3,14 @@
   "kind": "generic",
   "status": "pass",
   "t1_item": 9,
-  "summary": "T1 item 9 (Testbenches shipped): 165/165 attestation checks passed (klt signoff --attest)",
+  "summary": "T1 item 9 (Testbenches shipped): 172/172 attestation checks passed (klt signoff --attest)",
   "source": "signoff/testbench-inventory.analog.json",
   "attestation": {
     "producer": "klt signoff --attest",
     "inventory_schema_version": 1,
     "hash_algorithm": "sha256-raw-bytes",
-    "check_count": 165,
-    "passed_count": 165,
+    "check_count": 172,
+    "passed_count": 172,
     "checks": [
       {
         "check": "present",
@@ -157,7 +157,7 @@
         "role": "testbench",
         "path": "sim/adc-offset-mc/testbench/analyze_campaign.py",
         "passed": true,
-        "content_hash": "sha256:bf8a69ae423638b5a627eb62f61c8fa3a333f478d768a6510b3c532204d6a1ca"
+        "content_hash": "sha256:c79d12eae9c308d5d250ce1edad36c64678aafb2f83ededf28645d999f51c2de"
       },
       {
         "check": "present",
@@ -172,6 +172,13 @@
         "path": "sim/adc-offset-mc/testbench/gen_pilot.py",
         "passed": true,
         "content_hash": "sha256:2d7729ffa441f325747306b7ffef7b08345115d2fa1b81a43061726124e3d64f"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/adc-offset-mc/testbench/merge_rerun.py",
+        "passed": true,
+        "content_hash": "sha256:0283369333a2a8a268cba816fd76b6f91f9429b1e88ed621e2bb2057984ca188"
       },
       {
         "check": "present",
@@ -550,6 +557,48 @@
         "path": "sim/adc-offset-mc/testbench/request_screen_tt_v3.63_tp27.json",
         "passed": true,
         "content_hash": "sha256:20250b7e4cf7b9b22ca780c554cfe0bcbbf51c6a8222a82bf06cf1d336fede62"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/adc-offset-mc/testbench/rerun_ss_v2.97_tm40_mc140.json",
+        "passed": true,
+        "content_hash": "sha256:f254c1b6835fef15aa3096e9602ca7df3b41111a852b1d9fdd597efc96c26c4b"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/adc-offset-mc/testbench/rerun_ss_v2.97_tm40_mc141.json",
+        "passed": true,
+        "content_hash": "sha256:3ef06fd8123dc443b6c67484c641cb3e43f47863fdcb2f152cd790b3a27ac153"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/adc-offset-mc/testbench/rerun_ss_v2.97_tm40_mc142.json",
+        "passed": true,
+        "content_hash": "sha256:2ce477c2d551f6c17efe633d7ae9ee7637bfbbf49404502bac612df78dfb40db"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/adc-offset-mc/testbench/rerun_ss_v2.97_tm40_mc143.json",
+        "passed": true,
+        "content_hash": "sha256:3ea61096301b77af3c4d0d7ce745a225c5e628b7ef61427bfc8047e03953c494"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/adc-offset-mc/testbench/rerun_ss_v2.97_tm40_mc144.json",
+        "passed": true,
+        "content_hash": "sha256:0797a6aa96b462d599aa2f0311c3810a8f32d0f5323e6db191c6c9569e18867e"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/adc-offset-mc/testbench/rerun_ss_v2.97_tm40_mc145.json",
+        "passed": true,
+        "content_hash": "sha256:f72d147254a7403a3e6100afef65d4757af273aae14222c6a7200691251b7127"
       },
       {
         "check": "present",
@@ -1195,7 +1244,7 @@
         "path": "signoff/testbench-inventory.analog.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:16b47b59f9b23a680f57dccb63852e51c90c46100388283ec29d961cf3493872"
+      "content_hash": "sha256:b4f938b1f500c409878de8282a6d99c9d86016bb51093a23b9c8cc8ed64ad44f"
     }
   }
 }
