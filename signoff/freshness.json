@@ -982,7 +982,7 @@
     "9.analog": {
       "file": "signoff/testbench-inventory.analog.envelope.json",
       "manifest_pins": "sha256:b4f938b1f500c409878de8282a6d99c9d86016bb51093a23b9c8cc8ed64ad44f",
-      "envelope_sha256": "sha256:43ea2a16272b741175ac31d3743fbee40fc9fccf2fea6f046488df35e24b91e7",
+      "envelope_sha256": "sha256:77ebf181917c8f9ab8d8f8e5d652545980f6d2c95d6de1cf9397cef568db97b0",
       "manifest_pin_note": null,
       "note": [
         "T1 item 9 (Testbenches shipped), ANALOG partition. Issue #561.",
@@ -1220,7 +1220,7 @@
     "10.analog": {
       "file": "signoff/repo-hygiene.envelope.json",
       "manifest_pins": "sha256:68e92c6767a41cc04a30a43bcb360f3a744dcdd91325aa246a5873e4a50d384d",
-      "envelope_sha256": "sha256:6e9c66a6b0429d511b21371bd5cf4c625cea14a3edf249df7e44b6e6550e64a3",
+      "envelope_sha256": "sha256:f71faa5216476735c63802de7f705ad87aa38e2f32e48e7797a468a42e4b07c6",
       "manifest_pin_note": null,
       "note": [
         "T1 item 10 (Repo hygiene), ANALOG partition. Issue #561.",
@@ -1243,14 +1243,14 @@
         "LICENSE": "sha256:15d2f103b1977f0f7406dbb20944453b53acb5f40966bf4aa5262a972f90d25b",
         ".github/workflows/ci.yml": "sha256:cd7fd8f0c8ea2268c089b50a0b2ca7716efd78eaf8f3c8e86f1cf2060ff09075",
         "sim/README.md": "sha256:088cda189908aa45b74617fff6e63a1b8fde565dd8d254c229f7049de30b3bdd",
-        "docs/environment-setup.md": "sha256:17d01316fcaa2770b9e40271886beb9589efd7188cadd4278782b67bbd7d1aa0",
+        "docs/environment-setup.md": "sha256:6b0788fadb0c5b75781e904f521020bd0b5f1a343874a4d2ab83194f92127f41",
         "signoff/repo-hygiene-inventory.json": "sha256:68e92c6767a41cc04a30a43bcb360f3a744dcdd91325aa246a5873e4a50d384d"
       }
     },
     "10.digital": {
       "file": "signoff/repo-hygiene.envelope.json",
       "manifest_pins": "sha256:68e92c6767a41cc04a30a43bcb360f3a744dcdd91325aa246a5873e4a50d384d",
-      "envelope_sha256": "sha256:6e9c66a6b0429d511b21371bd5cf4c625cea14a3edf249df7e44b6e6550e64a3",
+      "envelope_sha256": "sha256:f71faa5216476735c63802de7f705ad87aa38e2f32e48e7797a468a42e4b07c6",
       "manifest_pin_note": null,
       "note": [
         "T1 item 10 (Repo hygiene), DIGITAL partition. Issue #561.",
@@ -1273,7 +1273,7 @@
         "LICENSE": "sha256:15d2f103b1977f0f7406dbb20944453b53acb5f40966bf4aa5262a972f90d25b",
         ".github/workflows/ci.yml": "sha256:cd7fd8f0c8ea2268c089b50a0b2ca7716efd78eaf8f3c8e86f1cf2060ff09075",
         "sim/README.md": "sha256:088cda189908aa45b74617fff6e63a1b8fde565dd8d254c229f7049de30b3bdd",
-        "docs/environment-setup.md": "sha256:17d01316fcaa2770b9e40271886beb9589efd7188cadd4278782b67bbd7d1aa0",
+        "docs/environment-setup.md": "sha256:6b0788fadb0c5b75781e904f521020bd0b5f1a343874a4d2ab83194f92127f41",
         "signoff/repo-hygiene-inventory.json": "sha256:68e92c6767a41cc04a30a43bcb360f3a744dcdd91325aa246a5873e4a50d384d"
       }
     },
@@ -1496,16 +1496,16 @@
     }
   },
   "report": {
-    "record_id": "20261228-174950-c7b42b1a",
-    "json": "signoff/reports/20261228-174950-c7b42b1a/signoff.json",
-    "text": "signoff/reports/20261228-174950-c7b42b1a/signoff.txt",
-    "sha256": "sha256:bada6902081748dc0854e7de04649d23eb7ece306e7b4f002bcb5e76b220aee2",
-    "text_sha256": "sha256:8b397f44e2c9c763ad3ac77854f5a408ef03c226fd0e4fc3607992801cff3138",
+    "record_id": "20261229-204950-99b08d72",
+    "json": "signoff/reports/20261229-204950-99b08d72/signoff.json",
+    "text": "signoff/reports/20261229-204950-99b08d72/signoff.txt",
+    "sha256": "sha256:59ff10f746097b31d8b9c17d9473321a9cdfe087025286c51f11a7d7f7a8d083",
+    "text_sha256": "sha256:bc423a976f7679f74d55d4dff05db8742f7fa165095dad8de06799807cc3a79c",
     "tier": null,
     "t1_item_count": 22,
     "t1_met_count": 20,
     "t1_not_applicable_count": 1,
     "graded_by": "0.10.0",
-    "manifest_sha256": "sha256:23efedbd96a6ae2339dd88b8462cf64cc637d2312859a8b15b584323dcb76ab7"
+    "manifest_sha256": "sha256:961177c63219d4a35dbb444add8505e2ca1d3d0199775d86adf9968c6e4e3fa0"
   }
 }

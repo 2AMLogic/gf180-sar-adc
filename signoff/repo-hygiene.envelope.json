@@ -38,7 +38,7 @@
         "role": "hygiene",
         "path": "docs/environment-setup.md",
         "passed": true,
-        "content_hash": "sha256:17d01316fcaa2770b9e40271886beb9589efd7188cadd4278782b67bbd7d1aa0"
+        "content_hash": "sha256:6b0788fadb0c5b75781e904f521020bd0b5f1a343874a4d2ab83194f92127f41"
       },
       {
         "check": "present",
