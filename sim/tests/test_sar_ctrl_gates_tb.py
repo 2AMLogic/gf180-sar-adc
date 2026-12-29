@@ -1067,7 +1067,7 @@ class PowerUpWindowContractTests(unittest.TestCase):
                 self.assertEqual(a[name], b[name])
 
 
-#: Issue #1319 / DR-0055: the extracted CDAC T-gate leaf whose gate
+#: Issue #1319 / DR-0056: the extracted CDAC T-gate leaf whose gate
 #: capacitance loads the functional gate deck's control legs -- the same
 #: leaf `probe_code_readout.py --tgate-load` names (issue #913) and the one
 #: DR-0048's E1 measurement rests on. Restated here rather than imported

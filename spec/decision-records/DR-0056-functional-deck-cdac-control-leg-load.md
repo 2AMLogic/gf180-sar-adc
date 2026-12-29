@@ -92,6 +92,27 @@ change.**
    see it with no external CDAC load (it still drives its controller
    fan-out, 18 release-decode inputs among it), and their results say
    nothing about its loaded edge. `nside_cells_*` does not sum it.
+   *Why it is left out:* the load's scope is that of the excursion this
+   record answers. `rel` / `hi` / `lo` are the legs that issue #910's E1 arm
+   loaded, and `nside_cells_*`, the check the ruling
+   is about, does not read `gn_in`. This is a choice of scope, not a finding
+   that the leg's load does not matter.
+   *Direction of the bias on the one-hot gap, inferred from the netlist and
+   not measured:* each `rel_n_<w><side>` is a `nor2_1` or `aoi21_1` output
+   with `sel_in_n` as an input. Loading `sel_in_n` would slow its fall and
+   so overlap more of it with the `rel` leg's rise, which would shorten the
+   gap. Leaving it unloaded is therefore expected to read `sw_conflict_*`
+   pessimistically (higher). No arm with `gn_in` loaded has been run, and
+   no direction is claimed for `iso_*`.
+   **No single-factor arm.** The load adds three things at once: the
+   inverter's input capacitance, the T-gate's gate capacitance, and T-gate
+   channels parked at mid-rail. None has been varied on its own on this
+   deck. They are adopted together because together they are what the
+   implemented bit cell puts on a leg, so this record does not select among
+   them or tune any of them. The cost is that no change in a check can be
+   attributed to one of the three. This record claims no such attribution,
+   and issue #1471's acceptance criteria (the grid) do not include these
+   arms.
 2. **The leaf is pinned by content.** The inlined `.SUBCKT` block is that
    of `layout/adc-top/parasitics/reports/20261117-165510-3a3d361/adc_tgate.para.spice`
    (sha256 `44e9023872ae42b77b0139abdd4ce8fa46360015806a435fd56aa7fdeb6f9acf`),
@@ -136,7 +157,7 @@ change.**
    the grid launched within the step's time limit, and a third the same day was
    cancelled with its first shard still unlaunched. Issue #1471 tracks the grid.
    `cc9f63b` keeps its text and verdicts as written.
-6. **Stop condition (the owner's ruling):** the load is adopted to model
+6. **Stop condition.** *The owner's ruling:* the load is adopted to model
    what the select drivers see, not to hide an overshoot. If a raw
    `nside_cells_df` excursion above 9.1 survives this load, the work stops
    and returns to the design owner for a driver-path decision rather than
@@ -145,6 +166,19 @@ change.**
    mid-rail, uses the unfolded leaf and omits select-routing RC, and each of
    these can change the measured excursion. The
    physical cause stays open until it is discriminated.
+   *Added in review of PR #1337, before any grid of the corrected deck (not
+   part of the ruling):* the same stop applies to every check the load can
+   move. That is any check, at any point, that passed on
+   `20261210-110820-cc9f63b` and fails on this deck, and it names
+   [DR-0027](DR-0027-gate-decode-one-hot-hazard-budget.md)'s budgets:
+   `sw_conflict_se` above 15, `sw_conflict_df` above 20 (and
+   `nside_cells_se` above 0.1). The work then returns to the design owner;
+   neither the load model nor a budget or bound is tuned to pass. The risk
+   is concrete for `sw_conflict_*`: the `rel` legs are now loaded while
+   `sel_in_n`, which feeds the gates that drive them, is not, and on the
+   earlier cross-wired load `sw_conflict_se` already reached 12.86 of 15
+   (Consequences). Neither budget has been measured over the grid on this
+   deck.
 
 ## Alternatives considered
 
