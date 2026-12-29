@@ -89,8 +89,9 @@ change.**
    (`gn_in` / `gn_rel` / `gn_hi` / `gn_lo`); this load covers the last three.
    The `gn_in` select (`se|df_sel_in_n` in the deck) carries no inverter and
    no T-gate. `sw_conflict_*` and `iso_*` read that select, so those checks
-   see it driving no load, and their results say nothing about its loaded
-   edge. `nside_cells_*` does not sum it.
+   see it with no external CDAC load (it still drives its controller
+   fan-out, 18 release-decode inputs among it), and their results say
+   nothing about its loaded edge. `nside_cells_*` does not sum it.
 2. **The leaf is pinned by content.** The inlined `.SUBCKT` block is that
    of `layout/adc-top/parasitics/reports/20261117-165510-3a3d361/adc_tgate.para.spice`
    (sha256 `44e9023872ae42b77b0139abdd4ce8fa46360015806a435fd56aa7fdeb6f9acf`),

@@ -377,6 +377,44 @@ class TgateLoadTests(unittest.TestCase):
                 self.assertIn("exactly once, with pins", str(ctx.exception))
                 run.assert_not_called()
 
+    def test_annotated_or_parameterized_leaf_is_accepted(self):
+        """Inline comments and subckt parameters are not pins."""
+        head = ".SUBCKT ADC_TGATE gn gp vdd vin vout vsubs"
+        text = PARA_SPICE.read_text()
+        self.assertIn(head, text)
+        for suffix in (" ; channel terminals parked", " $ note",
+                       " // note", " params: wn=10u", " wn = 10u",
+                       "\n* note\n+ params: wn=10u"):
+            with self.subTest(suffix), tempfile.TemporaryDirectory() as tmp:
+                para = Path(tmp) / "leaf.spice"
+                para.write_text(text.replace(head, head + suffix))
+                probe._check_tgate_leaf(para)
+
+    def test_deck_already_using_a_load_node_is_refused(self):
+        """A source under another device name would otherwise drive the
+        PMOS gate, or a tied rail, with no complaint from ngspice."""
+        for card in ("Bref df_sel_hi_n_4n_gp 0 V = 0",
+                     "bref ref 0 v = v(DF_SEL_HI_N_4N_GP)",
+                     "Bref ref\n+ df_rel_n_256p_gp V = 0",
+                     "Vx vcm_tg 0 dc 1", "R1 vsubs 0 1k",
+                     ".global df_sel_lo_n_1n_gp"):
+            with self.subTest(card), tempfile.TemporaryDirectory() as tmp:
+                deck = _unloaded_functional_deck(Path(tmp) / "u.spice")
+                deck.write_text(f"{deck.read_text()}{card}\n")
+                with mock.patch("probe_common.subprocess.run") as run:
+                    with self.assertRaises(SystemExit) as ctx:
+                        self._run_with_tgate_load(deck)
+                self.assertIn("already uses node", str(ctx.exception))
+                run.assert_not_called()
+
+    def test_load_node_names_in_comments_or_cell_scope_are_accepted(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            deck = _unloaded_functional_deck(Path(tmp) / "u.spice")
+            deck.write_text(deck.read_text()
+                            + "* vsubs\nR9 a9 0 1 ; vcm_tg\n"
+                            + ".subckt c9 a\nR1 a vsubs 1\n.ends\n")
+            self._run_with_tgate_load(deck)
+
     def test_flag_is_rejected_for_a_missing_file(self):
         with self.assertRaises(SystemExit):
             probe.main(["sar-logic-functional-gates",

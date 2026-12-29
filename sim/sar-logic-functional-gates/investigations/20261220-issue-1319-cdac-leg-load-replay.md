@@ -259,7 +259,7 @@ the De Morgan-folded one-hot gap DR-0027 budgets wider; threshold-crossing
 times were not measured); its
 grid maximum 12.858 at `fs_-40c_2.97v` uses 86 % of the 15 budget, against
 69 % unloaded. `sw_conflict_df` moves both ways and peaks at 13.3267
-(`fs_27c_2.97v`), 67 % of 20. The acquisition window and isolation gap are
+(`fs_-40c_2.97v`), 67 % of 20. The acquisition window and isolation gap are
 measured on `samp_tp_n` and `sel_in_n`, which carry none of the added load.
 The loaded release-decode cells couple capacitively back to `sel_in_n`, and
 the accepted-timepoint sequences also differ; which of these moves the times

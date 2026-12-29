@@ -324,20 +324,47 @@ def _top_level_devices(text: str) -> set[str]:
     whitespace is insignificant to ngspice, `*` lines are comments and `+`
     lines continue the previous card, so none of those start a device.
     """
-    names: set[str] = set()
+    return {line.split(None, 1)[0].lower()
+            for line in _top_level_lines(text)
+            if line[0] not in ".+"}
+
+
+def _strip_inline_comment(line: str) -> str:
+    """`line` without ngspice's inline comment (`;`, or a spaced `$`/`//`)."""
+    return re.split(r";|(?:^|\s)(?:\$|//)(?=\s|$)", line, maxsplit=1)[0]
+
+
+def _top_level_lines(text: str) -> list[str]:
+    """The stripped, comment-free lines of `text` outside every `.subckt`
+    (`.subckt`/`.ends` cards excluded; `+` continuations kept)."""
+    lines: list[str] = []
     depth = 0
     for raw in text.splitlines():
-        line = raw.strip()
-        if not line or line[0] in "*+;":
+        line = _strip_inline_comment(raw).strip()
+        if not line or line[0] == "*":
             continue
         word = line.split(None, 1)[0].lower()
         if word == ".subckt":
             depth += 1
         elif word == ".ends":
             depth = max(depth - 1, 0)
-        elif depth == 0 and word[0] != ".":
-            names.add(word)
-    return names
+        elif depth == 0:
+            lines.append(line)
+    return lines
+
+
+def _tgate_private_nodes(tag: str) -> set[str]:
+    """Every node `_tgate_load` creates for itself (lower-cased): the two
+    tied rails and each local inverter's output."""
+    return {"vcm_tg", "vsubs"} | {
+        f"{net}_gp".lower() for net in _tgate_nets(tag)}
+
+
+def _top_level_tokens(text: str) -> set[str]:
+    """Every lower-cased word on a top-level card, which covers each node a
+    device, a `v(...)` expression or a `.global` can reach from there."""
+    return {word for line in _top_level_lines(text)
+            for word in re.findall(r"\w+", line.lower())}
 
 
 def _tgate_load_devices(tag: str) -> set[str]:
@@ -378,12 +405,19 @@ def _check_tgate_leaf(para: Path) -> None:
     is not enough: another six-pin switch subckt runs to completion with its
     terminals on the wrong rails.
     """
-    text = re.sub(r"\n[ \t]*\+", " ", para.read_text())  # join continuations
-    declared = [
-        words[2:] for words in
-        (line.lower().split() for line in text.splitlines())
-        if words[:2] == [".subckt", TGATE_MODEL.lower()]
-    ]
+    cards = "\n".join(
+        _strip_inline_comment(line) for line in para.read_text().splitlines()
+        if not line.lstrip().startswith("*"))
+    cards = re.sub(r"\n[ \t]*\+", " ", cards)  # join continuations
+    declared = []
+    for line in cards.lower().splitlines():
+        words = re.sub(r"\s*=\s*", "=", line).split()
+        if words[:2] != [".subckt", TGATE_MODEL.lower()]:
+            continue
+        # Positional pins end where the parameter list starts.
+        end = next((i for i, w in enumerate(words)
+                    if w == "params:" or "=" in w), len(words))
+        declared.append(words[2:end])
     if declared != [list(TGATE_PINS)]:
         raise SystemExit(
             f"--tgate-load: {para} must declare .subckt {TGATE_MODEL} exactly "
@@ -729,6 +763,15 @@ def main(argv: list[str] | None = None) -> int:
                 f"DR-0056) -- ngspice bails out on a duplicate device. "
                 f"Pass --netlist an UNLOADED deck (e.g. the one at "
                 f"c2fe001e)")
+        # A source on one of the load's nodes, under any device name,
+        # would drive or tie the load without ngspice objecting.
+        occupied = sorted(_top_level_tokens(netlist_text)
+                          & _tgate_private_nodes(tag))
+        if occupied:
+            raise SystemExit(
+                f"--tgate-load: {tb.netlist} already uses node(s) the CDAC "
+                f"control-leg load keeps for itself ({len(occupied)}, "
+                f"first: {occupied[0]}) -- rename them in the deck")
         # ngspice keeps the FIRST definition of a redeclared subckt and
         # only warns, so the load would run on the deck's model instead.
         redefined = sorted(
