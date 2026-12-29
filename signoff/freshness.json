@@ -1166,10 +1166,10 @@
         "provenance.input.content_hash": "sha256:0484b267561f2609e639540dda7c72d7b0a3f6db2e46f83d5743bdf36e85d958"
       },
       "artifacts": {
-        "design/sar-logic/flow/gen_sar_ctrl_gates_tb.py": "sha256:1a3f33218c62831b637dc91554a2c9762e36739b1d8f09cc1ab9bab0aa76cb12",
+        "design/sar-logic/flow/gen_sar_ctrl_gates_tb.py": "sha256:b416f942de9e7a1bc85fe63784c638dccb5d0ef0bf3443250feb38b45592f1af",
         "signoff/testbench-inventory.digital.json": "sha256:0484b267561f2609e639540dda7c72d7b0a3f6db2e46f83d5743bdf36e85d958",
-        "sim/sar-logic-functional-gates/testbench/tb.json": "sha256:a9e8b4e764f8c6cc7d210d89557c29155e4ed6c424dbc4811d4b5cbfddba94a9",
-        "sim/sar-logic-functional-gates/testbench/tb_sar_logic_functional_gates.spice": "sha256:3a386afecccf3c537f18bfff5e6681341ceeac3d4ff1e24fbd66a2bc2a1a914c",
+        "sim/sar-logic-functional-gates/testbench/tb.json": "sha256:7cc9f25f38b29007fed7f6fb4efae9beb334b2ab2d3be394e712e354b59c624a",
+        "sim/sar-logic-functional-gates/testbench/tb_sar_logic_functional_gates.spice": "sha256:f8cff014e299e940e300f3506fdcd7b2bba4aef4bcec7464a799f06262727749",
         "sim/sar-logic-functional/testbench/tb.json": "sha256:e0ca7bbf7adff92b387c5860cf8623aab440497e8cc39069a0b7e200b944a800",
         "sim/sar-logic-functional/testbench/tb_sar_logic_functional.spice": "sha256:6f8e94c8246da70bdf10008cc92f76cbf788794da7883f11cd16eca594ea718c",
         "sim/sar-logic-timing-gates-bad/testbench/tb.json": "sha256:9a0de0f31187429e970127eebc023f78be0f67175b3a698601437f54e8e7bf36",
@@ -1461,9 +1461,9 @@
     }
   },
   "report": {
-    "record_id": "20261228-083545-95e07563",
-    "json": "signoff/reports/20261228-083545-95e07563/signoff.json",
-    "text": "signoff/reports/20261228-083545-95e07563/signoff.txt",
+    "record_id": "20261229-031429-8d5a1203",
+    "json": "signoff/reports/20261229-031429-8d5a1203/signoff.json",
+    "text": "signoff/reports/20261229-031429-8d5a1203/signoff.txt",
     "sha256": "sha256:79cfa6cde690e7a5cc024b6d0589740327a3522a597cbe3e280124c94f1edf98",
     "text_sha256": "sha256:8ec67176e73acfdf11a171c0d5fe90f067ab2d851571c828812b573c41630cc7",
     "tier": null,

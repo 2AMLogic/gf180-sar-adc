@@ -73,6 +73,12 @@ change.**
    one section; `sim/tests/test_sar_ctrl_gates_tb.py::CdacLegLoadTests`
    pins the counts, the wiring, the terminations and the section's
    isolation from the rest of the deck.
+   **Not loaded: the fourth leg.** `adc_cdac_cell` has four control legs
+   (`gn_in` / `gn_rel` / `gn_hi` / `gn_lo`); this load covers the last three.
+   The `gn_in` select (`se|df_sel_in_n` in the deck) carries no inverter and
+   no T-gate. `sw_conflict_*` and `iso_*` read that select, so those checks
+   see it driving no load, and their results say nothing about its loaded
+   edge. `nside_cells_*` does not sum it.
 2. **The leaf is pinned by content.** The inlined `.SUBCKT` block is that
    of `layout/adc-top/parasitics/reports/20261117-165510-3a3d361/adc_tgate.para.spice`
    (sha256 `44e9023872ae42b77b0139abdd4ce8fa46360015806a435fd56aa7fdeb6f9acf`),
@@ -82,6 +88,13 @@ change.**
    `.include` of a committed fragment (`sim/harness/testbench.py`,
    `FORBIDDEN_DIRECTIVES`), and the generator refuses a leaf whose digest
    or pin order differs from the pinned ones.
+   The leaf (nfet 10 µm, one pfet 20 µm, unshared source/drain) is the
+   unfolded `adc_tgate`; the bit cell is ratified as the folded
+   `adc_tgate_f` ([DR-0050](DR-0050-decode-bank-tgate-pmos-shared-sd-fold.md):
+   nfet 10 µm, two 10 µm pfet fingers). Total gate width is the same. The
+   fold changes source/drain diffusion, which in this deck sits on the
+   parked `vcm_tg` node. No folded leaf was extracted for this deck, so the
+   difference in gate load between the two layouts is not measured.
 3. **The raw sum stays the pass/fail measure.** `meas tran nside_df MAX
    v(df_nside) FROM=1.5u` and the `nside_cells_df` check at 8.9–9.1 are
    byte-identical; above-rail samples stay in the measurement, and no
@@ -96,9 +109,14 @@ change.**
    `20261220-045145-1088783` ran an earlier load that wired one T-gate
    between the p-side and n-side selects (54 instances, no inverters), found
    by the EE-key review of PR #1337. It is not evidence for the load in
-   item 1. The four-corner replay on the corrected deck is inside the bound
-   (see the replay investigation's correction section); **the 45-point grid
-   on the corrected deck has not been run.** `cc9f63b` keeps its text and
+   item 1. Three of the four corners have been replayed on
+   the corrected deck, and all three are inside the bound
+   (`ss_-40c_2.97v` 9.02849, `ss_-40c_3.30v` 9.02751, `sf_125c_2.97v`
+   9.02426; see the replay investigation's correction section).
+   `ss_27c_3.63v`, the only one of the four at the 3.63 V rail and peaking
+   near 33 µs, has not been replayed. **The 45-point grid on the corrected
+   deck has not been run**: a batch submission on 2026-12-29 launched no job
+   before the step's time limit. `cc9f63b` keeps its text and
    verdicts as written.
 6. **Stop condition (the owner's ruling):** the load is adopted to model
    what the select drivers see, not to hide an overshoot. If a raw
