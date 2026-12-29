@@ -1103,7 +1103,7 @@ def _loaded_instances(deck: str) -> dict[str, list[str]]:
 
 
 class CdacLegLoadTests(unittest.TestCase):
-    """Issue #1319, DR-0055: the FUNCTIONAL gate deck loads every
+    """Issue #1319, DR-0056: the FUNCTIONAL gate deck loads every
     CDAC-array control leg with the extracted T-gate's gate.
 
     The deck's select legs drive nothing physical -- the behavioural CDAC
@@ -1112,7 +1112,9 @@ class CdacLegLoadTests(unittest.TestCase):
     rising drivers tenths of a volt above the rail, and `nside_cells_df`'s
     raw sum overshot 9.1 at four slow-NMOS points (record `cc9f63b`). The
     real bit cell loads each leg with one `ADC_TGATE`; DR-0048 measured the
-    same excursion falling to 9.0463 into that load. The design owner put
+    same excursion falling to 9.0463 into that load (E1's cross-wired
+    construction, reproducible at commit `09e0c207`, not with today's
+    `--tgate-load`). The design owner put
     that load in the deck (operator ruling 2026-12-19) rather than move the
     bound or the driver. These tests pin what the change may and may not
     touch, on committed text and without a PDK:

@@ -195,8 +195,10 @@ slow-NMOS points of record `20261210-110820-cc9f63b` (9.1299-9.1603) with
 the boolean one-hot pattern intact at every peak. The real bit cell
 (`design/cdac/cdac_array.sch`) loads every control leg with one
 transmission gate; DR-0048 measured the same excursion at 9.0463 into that
-load (issue #910's E1, re-runnable as `probe_code_readout.py
---tgate-load`).
+load (issue #910's E1). E1's load was 27 cross-wired T-gates and no inverters
+per selected loop; today's `probe_code_readout.py --tgate-load` builds the
+corrected load below instead. To reproduce E1, run the probe and deck as
+committed at `09e0c207c2edf7f3695b0de78fe9c02b2cc54de0` (DR-0056).
 
 `functional_gates()` therefore emits, per CDAC-array control leg and array
 side of each loop (rel/hi/lo x 9 weights x p/n x `se`/`df`), one local
@@ -506,7 +508,8 @@ def _tgate_load_lines() -> list[str]:
             "vsubs": TGATE_SUBS_NET}
     L: list[str] = []
     a = L.append
-    a("* Every CDAC-array control leg of both loops, on each array side,")
+    a("* Every CDAC-array rel/hi/lo control leg of both loops, on each array")
+    a("* side (the bit cell's fourth leg, gn_in, is NOT loaded here),")
     a("* drives what one design/adc-top/adc_top.spice adc_cdac_cell leg")
     a("* puts on it: the local adc_drv inverter's input and the NMOS gate of")
     a("* its own T-gate. The inverter output drives that T-gate's PMOS gate.")

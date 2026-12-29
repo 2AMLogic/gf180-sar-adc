@@ -211,15 +211,18 @@ Decision 5). It does not yet describe the corrected deck.*
 - `README.md#target-specification` — **none changed**. No row is added,
   widened, relaxed or removed.
 - `sim/sar-logic-functional-gates/testbench/tb_sar_logic_functional_gates.spice`
-  — **new** control-leg load section (54 `ADC_TGATE` instances, the leaf
-  subckt, two tie sources); every other line unchanged. sha256
-  `3a386afe…` → `9d823880…`.
+  — **new** control-leg load section (108 `ADC_TGATE` instances, 108
+  `adc_drv` inverters, the leaf subckt, two tie sources); every other line
+  unchanged. sha256 `3a386afe…` → `c854b16c…`. The select replays of
+  Decision 5 ran at `f8cff014…`, which differs from `c854b16c…` only in
+  comment lines. (The earlier cross-wired load, 54 `ADC_TGATE`, was
+  `9d823880…`; it is not this deck.)
 - `sim/sar-logic-functional-gates/testbench/tb.json` — `netlist_provenance`,
   `checks.nside_cells_df.description`, `evidence.notes` — **clarified (no
   value change)**: the deck names its load and the check states that the
   bound, window and raw sum are unchanged. `analyses`, every bound, the
   corner set and the `tran` line are byte-identical (manifest sha256
-  `a9e8b4e7…` → `589add00…`).
+  `a9e8b4e7…` → `92f81082…`).
 - `design/sar-logic/flow/gen_sar_ctrl_gates_tb.py` — emits the load
   (`functional_gates()`); every timing target byte-identical.
 - `design/sar-logic/flow/probe_code_readout.py` — `--tgate-load`
