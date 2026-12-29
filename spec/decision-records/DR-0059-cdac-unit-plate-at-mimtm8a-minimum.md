@@ -299,9 +299,15 @@ The published `≥ 5.3 MHz` is derived as `1/(2π·30 ns)`: the single external
 pole of `R_source` with a lumped `C_pin + C_in`. It guarantees that budget
 pole only, **not** the source-to-sampled-charge response, which adds the
 switch resistances. The Input structure row words it as a T/H bandwidth, so
-ratification has to say which is meant. Read end to end, A fails it at both
-endpoints (and this lumped model puts the as-built array and some B cases
-below it too).
+ratification has to say which is meant.
+
+**Observable used here:** the −3 dB frequency from the source, ahead of
+`R_source`, to the sampled charge, with `C_pin` at the pin. It is the stricter
+of the two readings and does not re-word or lower the row. Against `≥ 5.3 MHz`
+A's calculated values are **4.16 MHz** (25 Ω, 1 nF) and **3.72 MHz** (221.9 Ω,
+100 pF): a miss at both endpoints (this lumped model puts the as-built array
+and some B cases below it too). Neither endpoint is qualified on a resized
+extraction.
 
 Three resistances are kept apart here. The README's `R_on` 21.3–60.0 Ω
 (Input structure row, re-pointed by DR-0016) is the **bank**: nine parallel
@@ -375,7 +381,20 @@ Monte Carlo has been run on either, so they are not achieved margin.
 The comparator is strobed **31.25 ns** into each 62.5 ns bit cycle
 (`CMP_STROBE_NS`; `vcmpclk` in
 `sim/adc-enob-fft/testbench/tb_adc_enob_fft_extracted.spice`), so that,
-not the whole cycle, is the CDAC's settling window.
+not the whole cycle, is the settling window this record evaluates.
+
+**That edge is a bench choice, not something the assembled block generates.**
+`cmpclk` is an external pin of `ADC_BLOCK` (`layout/adc-top/gen_adc_top.py`),
+`design/sar-logic/rtl/sar_ctrl.v` has no strobe output, and
+`CMP_STROBE_NS = CLK_PERIOD_NS / 2` in `design/adc-top/gen_adc_top.py` is the
+half-cycle split the benches drive. `spec/timing-budget-memo.md` §3.0 says the
+controller has no mid-cycle strobe and budgets settling, regeneration and logic
+against the whole 62.5 ns cycle. The two describe different things: the
+controller's one clock edge per trial, and the comparator clock its integrator
+supplies. No ratified line states a `cmpclk` timing. This record keeps the
+31.25 ns window of the extracted benches, whose results the README rows cite,
+and does not lengthen it to make A pass. The implementation must state the
+`cmpclk` timing it requires and reconcile §3.0.
 
 **`R_on = 647.278 Ω` is a proxy, not a measurement of the folded leg.** It is
 the worst in-path value of
@@ -413,7 +432,7 @@ is a measured margin.
 
 After the strobe, regeneration (0.86 ns) and ≈ 6 ns of logic
 (`spec/timing-budget-memo.md` §3.1) fit the second half-cycle at 1 MS/s.
-**On the proxy resistance, A meets ½ LSB at the implemented edge only with
+**On the proxy resistance, A meets ½ LSB at the bench edge only with
 ideal clamps, by 0.23 ns at the corner, and misses it with the release
 switches included**, even at nominal capacitance. Neither case carries switch-drive delay or mesh RC. A
 settling check on the resized extraction is what closes or confirms this.
@@ -553,8 +572,10 @@ published 25 Ω / 1 nF input and 220 Ω (with 2.188 µH) / 40 nF V_CM networks
 100.45 pC in magnitude in the following acquisition, and V_CM at 1.65276 V
 during acquisition, a 2.76 mV excursion against the 1.61 mV budget. So the
 demand is in acquisition more than in release. These are two phases of the
-analog core at one corner, not a conversion-accuracy result: they neither
-confirm ≈ 67 nF / ≈ 125 Ω nor show that the published network suffices.
+analog core at one corner, not a conversion-accuracy result. On that probe the
+published V_CM network **misses** the 1.61 mV budget (2.76 mV), and nothing
+here confirms that ≈ 67 nF / ≈ 125 Ω would meet it. No runnable transient is
+committed, and the other input mode has none.
 
 The peak current is not scaled with `C_u`: `vddd` powers the switch
 drivers, while the plates are charged from the analog rails, which
@@ -875,8 +896,9 @@ print(f"SFDR A {56.41-19.00*d:.2f} dB ENOB {8.507-2.421*d:.3f}; B {59.75+f*(59.1
   error 3.13σ → an estimated 3.9σ, and the largest `A_C` the gain row tolerates rises
   from 2.08 to 2.60 %·µm — the exposure to the `A_C` placeholder halves in
   the direction that matters.
-- kT/C, the sampled-node `C_par` divider and the systematic charge-injection
-  gain term all improve (∝ 1/`C_in`).
+- kT/C noise variance (∝ 1/`C_in`; RMS voltage ∝ 1/√`C_in`, × 0.81), the
+  sampled-node `C_par` divider and the systematic charge-injection gain term
+  (both ∝ 1/`C_in` to first order) all improve.
 - No new node or device type: the plate constant moves 4000 → 5000 nm (with
   the pitch-dependent edits listed under Coordination and implementation
   pointers), and the tiling, centroid assignment, LVS recognition and dummy
@@ -993,6 +1015,25 @@ fresh import) and other pitch-dependent geometry, `C_UNIT_FF` 35.6528 → 54.516
 `area_feasibility.py`'s as-drawn baseline (2714 nm, which no longer
 builds).
 
+## Review findings still open (keys at `e025b354`)
+
+Nothing below is waived and no target is changed. F1–F5 need layout or
+simulation work that this repository can host but this text-only record does
+not contain.
+
+| finding | target | what is known | what closes it |
+|---|---|---|---|
+| EE F1, area | `< 0.1 mm²` | A **misses**: 0.146479 mm² candidate rebuild before any Via4 landing, ≈ 0.152 mm² with the allowance. No overrun is proposed for acceptance. | route the `MIMTM.10` contact (#1419), measure the block, justify any overrun independently |
+| EE F2, market F1, ENOB and SFDR | `> 9.0` bits, `≥ 62 dB` | **Both miss** already at 4 µm (8.734 bits, 57.96 dB in the README, unfolded; 8.925, 60.28 folded, dirty tree). A projects to ≈ 8.06 bits, ≈ 52.9 dB, an extrapolation. No loss is accepted. | resized clean extraction across the corners, and closure or an independently bounded loss |
+| EE F3, market F2 and F3, input | ½ LSB; `≥ 5.3 MHz`; 100 pF and 1 nF endpoints | A **misses** on the model: 7.04 LSB (100 pF, 250 Ω), 0.741 LSB (1 nF, 25 Ω), 3.72 / 4.16 MHz (221.9 Ω / 25 Ω). Pin load 34.54 / 35.17 pF, one corner. | both endpoints and input modes on the resized extraction, with carry-over charge; 2 MS/s separately |
+| EE F4, rate | ½ LSB at the strobe | Ideal clamps pass by 0.23 ns on a proxy `R_on`; release switches included **miss** (1.06 LSB). The folded leg is unmeasured. | measure `adc_tgate_f`; verify the residue with resized mesh and switch drivers |
+| EE F5, market F4, V_CM, V_REF, supply | V_CM budget 1.61 mV; V_REF and supply rows | One reviewer probe (not re-run) **misses**: 2.76 mV. V_REF at the strobe and resized `vddd` current are open. | committed phase-resolved transients, both input modes, 1 MS/s; 2 MS/s separately |
+| market F1, competitiveness | named public parts | Not established. A buyer-side judgment that no run here supplies; it stays with `loom:operator`. | operator decision, on resized results |
+| market F5, gain, linearity, power | each gain row `≤ 0.5 LSB`; INL/DNL `< 1 LSB`; `< 1 mW` | The mismatch and systematic gain rows add. No combined figure for A, and no resized INL/DNL or power result. | resized corner results with the qualified networks |
+
+EE F6 (source of the comparator edge) and F7 (noise variance against RMS) are
+answered in the text under Settling and timing and Consequences.
+
 ## Spec lines affected
 
 - `README.md#target-specification` — Input row — changed (`≤ 250 Ω` at
@@ -1036,7 +1077,8 @@ builds).
 - `spec/timing-budget-memo.md` §3.1 — `T_CDAC_settle` — flagged (no target
   change): re-derived at 54.516 fF with the proxy `R_on` it is
   28.2 ns nominal / 31.0 ns corner for the 256-LSB trial with ideal clamps,
-  against the 31.25 ns comparator strobe.
+  against the 31.25 ns comparator strobe. §3.0's whole-cycle budget and that
+  bench strobe are to be reconciled with the implementation.
 - `spec/decision-records/DR-0019-cdac-unit-cap-resize-for-gain-error-margin.md`
   — Status / Superseded by — changed (`proposed` → `superseded-by
   DR-0059` / `DR-0059`) **at ratification, not by this proposed record**.
@@ -1117,3 +1159,9 @@ builds).
   acquisition residuals and corner labels stated. The EE requests for bounds on
   area, ENOB and SFDR losses and resized evidence, and the market escalation,
   stay open.
+- 2026-12-26 — at `e025b354`, EE key: request changes; market key: escalate;
+  Judge: approved.
+- 2026-12-29 — revised in PR #1416 under a one-cycle Doctor grant: comparator
+  edge source stated, bandwidth observable defined, noise wording corrected,
+  open findings and their measured misses tabulated. No new extraction or
+  simulation.
