@@ -87,7 +87,34 @@ two block streams moved).
 
 ## Results
 
-**Latest records (issue #1419, the MiM bottom-plate contact, 2026-12-28 —
+**Latest records (issue #1404, `CAP_MK` on the CDAC dummy plates, 2026-12-29 —
+`adc_top.gds` `ef731681…`, `adc_block.gds` `cd1021c1…`; `comparator.gds` and
+the leaf cells byte-identical):** the 200 dummy-ring plates per block now carry
+`CAP_MK` (`MIMTM.7`) and still carry no `MIM_L_MK`, so they are not devices.
+The XOR of each new stream against its predecessor is 200 `CAP_MK` shapes and
+nothing else.
+
+- DRC [`layout/drc/records/20261229-074657-953df49b.md`](../drc/records/20261229-074657-953df49b.md)
+  (klt 0.10.0): every block and cell `clean`/`{}`, `mim_contacts.py` census
+  unchanged.
+- Native DRC [`layout/drc/native/records/20261229-074931-953df49b.md`](../drc/native/records/20261229-074931-953df49b.md):
+  3802 → **3602 markers**, `MIMTM.7` 200 → 0, every other count unchanged and
+  no new rule firing. Still open: `MIMTM.8a` × 1224 (#1403), `PL.4_LV`/
+  `DF.6_LV`/`PL.5a,b_LV` (#1402), the density rows.
+- LVS [`layout/lvs/records/20261229-074754-953df49b.md`](../lvs/records/20261229-074754-953df49b.md):
+  every case matches; device and net counts unchanged (`adc_top` 1392/156,
+  `adc_block` 1421/172).
+- ERC [`layout/erc/records/20261229-075004-953df49b.md`](../erc/records/20261229-075004-953df49b.md)
+  and IR/EM [`layout/power/records/20261229-075242-953df49b.md`](../power/records/20261229-075242-953df49b.md):
+  results unchanged.
+- Parasitics [`layout/adc-top/parasitics/records/20261229-075240-953df49b.md`](parasitics/records/20261229-075240-953df49b.md):
+  the **current extraction**. All three `.para.spice` netlists are
+  byte-identical to `20261228-055304-8695734b`, so what the notes below say
+  about which campaigns have run on that extraction holds for this one.
+- Block PEX and signoff: **not yet re-run on this stream** (the batch fleet
+  had no capacity on 2026-12-29). The ones listed below are on `42ee7a73…`.
+
+**Previous records (issue #1419, the MiM bottom-plate contact, 2026-12-28 —
 `adc_top.gds` `03aef61f…`, `adc_block.gds` `42ee7a73…`,
 `cells/adc_cdac_cell.gds` `d4b6fa1c…`; `comparator.gds` `ed0c62a7…` and the
 other four leaf cells byte-identical):** every bottom plate is now contacted
