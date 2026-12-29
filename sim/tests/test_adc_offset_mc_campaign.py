@@ -437,7 +437,7 @@ class Decision(unittest.TestCase):
             self.assertTrue(all(t["rerun_identity"]["provisional"] == M.PROVISIONAL for t in out["rerun"]["transient"]))
             graded = C.grade_decision(out, 490, True, "grouped")
             self.assertEqual(graded["verdict"], "ungraded")
-            self.assertIn("recovery(ies) provisional", graded["reason"])
+            self.assertIn("rerun result(s) provisional", graded["reason"])
             # the unpatched default refuses the fixture: the pin is what the command line enforces
             with self.assertRaisesRegex(ValueError, "not the audited one"):
                 M.merge("tt_v3.30_tp27", prim, units, root, set(failed), {145})
@@ -564,7 +564,7 @@ class EndToEnd(unittest.TestCase):
             self.assertAlmostEqual(bonf["normality_alpha"], 0.05 / 45)
             rows = csvp.read_text().splitlines()
             self.assertEqual(len(rows) - 1, 45 * n)
-            self.assertEqual(len(rows[0].split(",")), 15)
+            self.assertEqual(len(rows[0].split(",")), 16)
             # the screening-stage record: compact .md + full .json, writer rules enforced, append-only
             stage = root / "stage"
             old_n = G.DEC_N
@@ -761,6 +761,55 @@ class ClaimBYield(unittest.TestCase):
             self.assertEqual(sum(len(m["samples"]) + m.get("failed_unmeasurable", 0) + m["errored"] for m in doc["measurements"]), 45 * n)
             B.build(csvp, dout, bundle)                                 # idempotent
             self.assertEqual(json.loads((bundle / "mc-samples.json").read_text()), doc)
+
+    def test_provisional_rerun_withholds_the_corner_s_spread_and_yield_verdicts(self):
+        """Passed or failed, a provisional 6.6 rerun leaves its corner without either verdict."""
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("ye655p", TB.parent / "yield-evidence" / "build_yield_evidence.py")
+        B = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(B)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            names = [G.point_name(p, v, t) for p, v, t in G.screen_points()[:2]]
+            for i, n in enumerate(names):
+                d = root / "screen" / f"request_screen_{n}"
+                d.mkdir(parents=True)
+                (d / "report.json").write_text(json.dumps(make_report(n, normal_values(30, sd=1.2, seed=i), C.parse_point(n)[1], G.point_seed(n))))
+            out = root / "screen.json"
+            C.main(["screen", "--reports-dir", str(root / "screen"), "--out", str(out)])
+            screen = json.loads(out.read_text())
+            n, (bad, clean) = screen["decision_n"], screen["decision_order"]
+            reports = {}
+            for i, name in enumerate((bad, clean)):
+                vref = G.decision_supplies(C.parse_point(name)[1])["Vref"][0]
+                vals = normal_values(n, sd=0.8, seed=500 + i)
+                if name == bad:
+                    vals[140] = None
+                reports[name] = make_report(name, vals, vref, G.point_seed(name, G.DEC_BASE_SEED))
+                d = root / "dec" / f"request_decision_{name}"
+                d.mkdir(parents=True)
+                (d / "report.json").write_text(json.dumps(reports[name]))
+            old = reports[bad]["corners"][140]
+            vref = G.decision_supplies(C.parse_point(bad)[1])["Vref"][0]
+            for outcome, up_at in (("transient", 20), ("deterministic", NU - 1)):
+                new = corner(140, up_at, old["monte_carlo"]["seed"], old["monte_carlo"]["mismatch_seed"], vref)
+                new["rerun_identity"] = {"provisional": M.PROVISIONAL}
+                d = root / outcome / f"request_decision_{bad}"
+                d.mkdir(parents=True)
+                (d / "report.json").write_text(json.dumps({"corners": [new]}))
+                dout, csvp, bundle = root / f"{outcome}.json", root / f"{outcome}.csv", root / f"bundle-{outcome}"
+                C.main(["decide", "--screen", str(out), "--reports-dir", str(root / "dec"), "--rerun-dir", str(root / outcome),
+                        "--out", str(dout), "--draws-csv", str(csvp), "--normality", "grouped"])
+                dec = json.loads(dout.read_text())
+                self.assertEqual([t["sample_index"] for t in dec["populations"][0]["rerun"][outcome]], [140])
+                self.assertEqual(dec["corners"][0]["verdict"], "ungraded", outcome)
+                self.assertIn("provisional", dec["corners"][0]["reason"])
+                B.build(csvp, dout, bundle)
+                doc = json.loads((bundle / "mc-samples.json").read_text())
+                lim = json.loads((bundle / "spec-limits.json").read_text())
+                self.assertEqual([m["source_corners"] for m in doc["measurements"]], [[clean]])
+                self.assertEqual(list(lim["measurements"]), [f"offset_abs_{clean}_lsb"])
+                self.assertIn(f"{bad} (draws 140)", lim["limit_source"])
 
     def test_incomplete_decision_run_emits_only_the_corners_with_reports(self):
         """`decide` grades only the corners that have a report; the builder iterated every name in

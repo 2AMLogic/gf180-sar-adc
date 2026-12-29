@@ -8,10 +8,14 @@ This is a pure reformatting step -- it invents no numbers. It reads two committe
 same `analyze_campaign.py decide` run:
 
   - `draws-decision.csv` (`--draws-csv`): one row per decision draw -- corner, V_REF, seed,
-    mismatch seed, ascending threshold, failure, censoring side, rerun flag;
+    mismatch seed, ascending threshold, failure, censoring side, rerun and provisional flags;
   - `decision.json` (`--out`): the grader's per-corner summary (valid / failed / censored counts).
 
-and emits, per PVT corner, one measurement `offset_abs_<point>_lsb`:
+A corner with any `provisional` draw (a 6.6 rerun, passed or failed, whose executed models are
+unverified) is withheld: no samples and no limits, so no yield verdict; `limit_source` names it.
+The other corners are emitted as usual.
+
+and emits, per other PVT corner, one measurement `offset_abs_<point>_lsb`:
 
   - `samples`: the valid draws' ascending thresholds in that corner's OWN LSB (V_REF / 1024 at its
     6.3 decision reference), so the 2 LSB limit is the same number everywhere;
@@ -70,11 +74,13 @@ LIMIT_SOURCE = (
 
 def read_draws(path: Path) -> dict[str, dict]:
     """Per corner: valid samples in LSB, and the klt yield count categories."""
-    by: dict[str, dict] = defaultdict(lambda: {"samples_mv": [], "errored": 0, "failed_unmeasurable": 0, "vref": None})
+    by: dict[str, dict] = defaultdict(lambda: {"samples_mv": [], "errored": 0, "failed_unmeasurable": 0, "vref": None, "provisional": []})
     with open(path, newline="") as f:
         for row in csv.DictReader(f):
             c = by[row["point"]]
             c["vref"] = float(row["vref_v"])
+            if row["provisional"] == "True":
+                c["provisional"].append(int(row["sample_index"]))
             if row["failure"] in ("", "None"):
                 c["samples_mv"].append(float(row["vos_mv"]))
             elif row["failure"].startswith("missing"):
@@ -90,10 +96,13 @@ def build(draws_csv: Path, decision_json: Path, out_dir: Path) -> dict:
     plan = claim_b_plan(n)
     by = read_draws(draws_csv)
     missing = {g["point"]["name"]: g["n_valid"] + g["n_failed"] for g in decision["corners"]}
-    measurements, limits = [], {}
+    measurements, limits, withheld = [], {}, []
     for g in decision["corners"]:                       # the graded corners only: one still on the fleet has no V_REF
         name = g["point"]["name"]
         c = by[name]
+        if c["provisional"]:
+            withheld.append(f"{name} (draws {', '.join(map(str, c['provisional']))})")
+            continue
         lsb_mv = c["vref"] / 1024 * 1e3
         c["errored"] += max(n - missing.get(name, n), 0)   # draws the fleet never returned
         lim = BOUND_LSB - STEP_MV / 2 / lsb_mv
@@ -110,11 +119,18 @@ def build(draws_csv: Path, decision_json: Path, out_dir: Path) -> dict:
         entry["source_corners"] = [name]
         measurements.append(entry)
         limits[mname] = {"min": -lim, "max": lim, "target_yield": plan["target_yield"]}
+    limit_source = LIMIT_SOURCE
+    if withheld:
+        note = "Withheld, no yield verdict: provisional 6.6 rerun results at " + "; ".join(withheld)
+        if not measurements:
+            raise ValueError(f"nothing to emit. {note}")
+        limit_source += f". {note}"
+        print(f"  {note}")
     out_dir.mkdir(parents=True, exist_ok=True)
     inputs = [draws_csv.resolve(), decision_json.resolve()]
     rel_to = TB.parent if all(i.is_relative_to(TB.parent.resolve()) for i in inputs) else Path(os.path.commonpath(inputs))
     ye.write_bundle(out_dir, measurements, limits, inputs, rel_to=rel_to,
-                    limit_source=LIMIT_SOURCE, target_ci_halfwidth=plan["target_ci_halfwidth"])
+                    limit_source=limit_source, target_ci_halfwidth=plan["target_ci_halfwidth"])
     print(f"  {len(measurements)} corners x N={n}; target_yield {plan['target_yield']} at CI half-width "
           f"{plan['target_ci_halfwidth']} ({plan['rule']})")
     return plan

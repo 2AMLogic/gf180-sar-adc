@@ -377,9 +377,11 @@ will not run them (klayout-tools#11689): after its gate, the next session reruns
 seeds listed in the note. The corner cannot be complete, and no 1 % comparison is made for it, until those reruns are in.
 
 *(2026-12-28, pass 13: [`campaigns/20261228-183000-resume13-655.md`](campaigns/20261228-183000-resume13-655.md).)* The owed
-§6.6 rerun of `ss_v2.97_tm40` mc140–mc144 is **done**: all five pass under their original ngspice seeds (a control draw
-reproduced exactly), so the failure was transient. With 110 further draws on ranks 13–24 the population stands at **6,360 of
-22,050**, 0 of 45 corners complete, no grade, no verdict. The next resume input is the 12 `reports/` maps of that note.
+§6.6 rerun of `ss_v2.97_tm40` mc140–mc144 has run: all five pass under their original ngspice seeds (a control draw
+reproduced exactly). The recoveries are **provisional**: the archives do not verify every executed model file, so the failure
+is expected but not shown to be transient, and that corner gets no spread or yield verdict until it is. With 110 further draws
+on ranks 13–24 the population stands at **6,360 of 22,050** raw measurements (6,355 other draws plus the five provisional
+replacements), 0 of 45 corners complete, no grade, no verdict. The next resume input is the 12 `reports/` maps of that note.
 
 Two shards lost all five units to the 600 s kill on single instances (`ss_v3.63_tm40` shard 0 on
 `i-0f59de265f06c8378`, `sf_v3.63_tp27` shard 5 on `i-0e0e6199139d7608f`, 613 s each). A two-draw probe of

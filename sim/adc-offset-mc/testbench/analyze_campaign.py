@@ -335,7 +335,8 @@ def normality_gate(xs: list[float], mode: str = "protocol", alpha: float = ALPHA
 def apply_rerun(pop: dict, rerun_report: dict | None) -> dict:
     """README 6.6: a failed draw is rerun once with the identical seed. A rerun that reads a valid threshold
     was a transient infrastructure failure and its value is used; one that fails again is a deterministic
-    circuit failure -- excluded from the sigma estimate, reported with its seed, an exceedance for Claim B."""
+    circuit failure -- excluded from the sigma estimate, reported with its seed, an exceedance for Claim B.
+    Either outcome keeps the rerun's `rerun_identity`, including a `provisional` mark."""
     out = json.loads(json.dumps(pop))
     out["rerun"] = {"applied": rerun_report is not None, "transient": [], "deterministic": []}
     if not pop["failed"]:
@@ -349,14 +350,14 @@ def apply_rerun(pop: dict, rerun_report: dict | None) -> dict:
             by_seed[s["seed"]] = s
     for f in pop["failed"]:
         r = by_seed.get(f["seed"])
+        tied = {"rerun_identity": identity[f["seed"]]} if f["seed"] in identity else {}
         if r is not None and r["seed"] == f["seed"] and r["mismatch_seed"] == f["mismatch_seed"] and r["vos_v"] is not None:
             out["rerun"]["transient"].append({"sample_index": f["sample_index"], "seed": f["seed"], "first_failure": f["reason"],
-                                              "vos_mv": r["vos_v"] * 1e3}
-                                             | ({"rerun_identity": identity[f["seed"]]} if f["seed"] in identity else {}))
+                                              "vos_mv": r["vos_v"] * 1e3} | tied)
             out["draws"][f["sample_index"]].update(vos_mv=r["vos_v"] * 1e3, status=r["klt_status"],
                                                    failure=None, vos_down_mv=r["vos_down_v"] * 1e3, hysteresis_mv=r["hysteresis_v"] * 1e3)
         else:
-            out["rerun"]["deterministic"].append(f | {"rerun_failure": r["failure"] if r is not None else "not in the rerun report"})
+            out["rerun"]["deterministic"].append(f | {"rerun_failure": r["failure"] if r is not None else "not in the rerun report"} | tied)
     det = {d["seed"] for d in out["rerun"]["deterministic"]}
     out["failed"] = [f for f in out["failed"] if f["seed"] in det]
     out["n_failed"] = len(out["failed"])
@@ -366,6 +367,13 @@ def apply_rerun(pop: dict, rerun_report: dict | None) -> dict:
     out["stats"] = A.stats([v * 1e-3 for v in vals_mv])
     out["lag1_autocorrelation"] = W.lag1_autocorrelation(vals_mv)
     return out
+
+
+def provisional_draws(pop: dict) -> list[int]:
+    """Sample indices whose 6.6 rerun, passed or failed, is marked `provisional`."""
+    rerun = pop.get("rerun", {})
+    return sorted(t["sample_index"] for t in rerun.get("transient", []) + rerun.get("deterministic", [])
+                  if t.get("rerun_identity", {}).get("provisional"))
 
 
 def grade_decision(pop: dict, expected_n: int | None, runner_ok: bool, mode: str = "protocol", alpha: float = ALPHA) -> dict:
@@ -383,10 +391,9 @@ def grade_decision(pop: dict, expected_n: int | None, runner_ok: bool, mode: str
         problems.append("per-sample seeds not distinct (a duplicated draw is not an independent sample)")
     if not runner_ok:
         problems.append("fleet runner/client klt mismatch (README 6.7 item 2)")
-    provisional = [t["sample_index"] for t in pop.get("rerun", {}).get("transient", [])
-                   if t.get("rerun_identity", {}).get("provisional")]
+    provisional = provisional_draws(pop)
     if provisional:
-        problems.append(f"{len(provisional)} 6.6 recovery(ies) provisional, executed models unverified: draws {provisional}")
+        problems.append(f"{len(provisional)} 6.6 rerun result(s) provisional, executed models unverified: draws {provisional}")
     if pop["failure_rate"] is not None and pop["failure_rate"] > W.FAILURE_RATE_LIMIT:
         problems.append(f"failure rate {pop['failure_rate']:.2%} exceeds {W.FAILURE_RATE_LIMIT:.0%} (6.6: no verdict)")
     if n >= 2 and pop["stats"].get("distinct_values", 0) == 1:
@@ -525,14 +532,16 @@ def run_decide(args) -> int:
         with open(args.draws_csv, "w", newline="") as f:
             w = csv.writer(f)
             w.writerow(["point", "process", "vdd_v", "vref_v", "temperature_c", "sample_index", "seed", "mismatch_seed",
-                        "vos_mv", "vos_down_mv", "hysteresis_mv", "klt_status", "failure", "censored_side", "rerun"])
+                        "vos_mv", "vos_down_mv", "hysteresis_mv", "klt_status", "failure", "censored_side", "rerun", "provisional"])
             for p in pops:
                 transient = {d["sample_index"] for d in p["rerun"]["transient"]}
+                provisional = set(provisional_draws(p))
                 for d in p["draws"]:
                     side = next((x["censored_side"] for x in p["failed"] if x["seed"] == d["seed"]), None)
                     w.writerow([p["point"]["name"], p["point"]["process"], p["point"]["vdd_v"], p["vref_v"], p["point"]["temperature_c"],
                                 d["sample_index"], d["seed"], d["mismatch_seed"], d["vos_mv"], d["vos_down_mv"], d["hysteresis_mv"],
-                                d["status"], d["failure"], side, d["sample_index"] in transient])
+                                d["status"], d["failure"], side, d["sample_index"] in transient,
+                                d["sample_index"] in provisional])
     b = res["block"]
     print(f"graded {b['n_graded']}/45 corners; block verdict: {b['verdict'].upper()}; largest valid bound "
           f"{b['largest_valid_bound_lsb'] if b['largest_valid_bound_lsb'] is None else round(b['largest_valid_bound_lsb'], 4)} LSB at {b['largest_valid_bound_corner']}")
