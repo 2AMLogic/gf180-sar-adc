@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "status": "submitted",
+  "job_id": "klt-sim-e77d9aebb42c",
+  "bucket": "2am-batch-jobs-221082181346",
+  "region": "us-east-1",
+  "jobs_prefix": "jobs",
+  "job_uri": "s3://2am-batch-jobs-221082181346/jobs/klt-sim-e77d9aebb42c",
+  "launched_at": "2026-12-22T09:47:00Z",
+  "request_sha256": "4a6b25c7370345693c4d8977d7065bf607fd014dbd882ade66a4fe79f437fc5a",
+  "unit_count": 1,
+  "job_ceiling": {
+    "basis": "conservative_serial_bound",
+    "unit_count": 1,
+    "job_unit_count": 1,
+    "per_unit_timeout_s": 3300,
+    "overhead_s": 120.0,
+    "job_bound_s": 3420.0,
+    "max_job_seconds": 3600.0,
+    "max_job_seconds_source": "fleet_config",
+    "exceeds_ceiling": false,
+    "check": "warn",
+    "max_units_per_job": 1,
+    "recommended_hosts": 1,
+    "image_profile": "sim"
+  },
+  "body_sha256": "55ceb7f3d2708a090d6d0624d120782f5e8df58100be6d1ebb3164f4c9d9c693"
+}

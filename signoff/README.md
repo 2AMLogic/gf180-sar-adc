@@ -7,7 +7,7 @@ signoff --manifest`, with the grader's own output committed under
 [`reports/`](reports/) and re-derived by CI on every pull request.
 
 Current verdict — record <!-- signoff:current-record -->
-[`20261222-101445-82d38928`](records/20261222-101445-82d38928.md):
+[`20261228-083545-95e07563`](records/20261228-083545-95e07563.md):
 
 ```
 block: gf180-sar-adc  kind: mixed-signal
@@ -19,7 +19,7 @@ T1: 20/22 items met, 1 not applicable
 |---|---|---|---|
 | 1 | Design sources | **met** [^item1] | **met** [^item1] |
 | 2 | Layout | **met** [^item2] | **met** [^item2] |
-| 3 | DRC clean | **met** | **met** [^drcdig] |
+| 3 | DRC clean | **met** [^drcanalog] | **met** [^drcdig] |
 | 4 | LVS clean | **met** | **met** [^lvsdig] |
 | 5 | Full corner verification vs a ratified spec | `no_evidence` | **met** [^item5dig] |
 | 6 | Statistical claims carry Monte Carlo evidence | **met** | **`not_applicable`** [^item6] |
@@ -173,6 +173,17 @@ T1: 20/22 items met, 1 not applicable
     (`nplus.space.pcomp.1`, `pplus.enclosing.comp.1`; #520), another rule
     family under another deck.
 
+[^drcanalog]: **`met` as of issue #838.** The citation is the pinned `klt`
+    0.10.0 deck's own `klt drc` report on the committed
+    `layout/adc-top/adc_block.gds`,
+    [`layout/drc/reports/20261227-180951-015a77f8/adc_block.drc.json`](../layout/drc/reports/20261227-180951-015a77f8/adc_block.drc.json):
+    `status: clean`, no markers. The 28 `poly2.enclosing.sab.1` (DRM SB.10)
+    markers that held this row `unmet` since issue #652 are cleared by a
+    220 nm SAB overhang on the comparator's two poly load resistors. The `met`
+    says what that curated deck checks, not what the full DRM requires; the
+    report's `coverage` block, which item 3 requires be quoted, lists the rules
+    checked, inapplicable and unmodelled.
+
 [^lvsdig]: **`met` as of issue #559; re-pinned at #754 and #1305.** The citation is the
     routed `sar_ctrl` macro's gate-level LVS,
     [`layout/lvs/sar_ctrl/reports/20261208-210607-7c1e260f/gatelevel.lvs.json`](../layout/lvs/sar_ctrl/reports/20261208-210607-7c1e260f/gatelevel.lvs.json)
@@ -243,17 +254,23 @@ T1: 20/22 items met, 1 not applicable
     nine-mutant RTL record).
 
 [^item7]: **`met` as of issue #428, across the committed 117-point grid as
-    of issue #439. Read the scope before reading the tick.** The citation is a
-    block-scoped `klt pex` run (released klt 0.7.0) of the whole `ADC_BLOCK`
-    against the current GDS:
-    [`sim/adc-block-pex/records/20261015-071816-0dacd542.md`](../sim/adc-block-pex/records/20261015-071816-0dacd542.md).
+    of issue #439, re-taken on the current stream at issue #867. Read the
+    scope before reading the tick.** The citation is a block-scoped `klt pex`
+    run (released klt 0.10.0, the runner's pin) of the whole `ADC_BLOCK`
+    against the committed GDS:
+    [`sim/adc-block-pex/records/20261227-225237-77e01c96.md`](../sim/adc-block-pex/records/20261227-225237-77e01c96.md).
     It ran the full committed request on the Spot batch fleet, with 468/468
     delta rows passing over 117 corners (`CORNER_SETS['full']` × V_dd
-    {2.97, 3.3, 3.63} V × {−40, 27, 125} C). `freshness.json` pins
-    `corner_count: 117`. Until #439 the row rested on one PVT point,
+    {2.97, 3.3, 3.63} V × {−40, 27, 125} C), `body_bias` biased.
+    `freshness.json` pins `corner_count: 117`, and its `input_artifact`
+    makes `--check` assert the envelope's input hash against the committed
+    GDS (the grader reports `input_verified: null` on this row — see
+    "strictly stronger" below). Until #867 the row rested on the
+    `20261119-090400-5d1b101d` envelope, which had printed `input: CHANGED`
+    on every re-grade since the GDS moved; until #439 on one PVT point,
     [`20261008-185501-c618a90d`](../sim/adc-block-pex/records/20261008-185501-c618a90d.md)
     (tt / 3.3 V / 27 C), because the fleet runner then ran klt 0.5.0 and
-    refused 0.7.0 clients. The corner coverage is now met, but the row is
+    refused 0.7.0 clients. The corner coverage is met, but the row is
     still narrower than the item's text, like 6.analog. The testbench is one
     sample/redistribute/decide sequence, not the spec suite: the spec-row
     post-layout evidence is still the five extracted campaigns, which item 7
@@ -261,9 +278,11 @@ T1: 20/22 items met, 1 not applicable
     `klt pex --pins`/`--deck-option` plus a pin-matched schematic `ADC_BLOCK`;
     #1030's closure added diagnostics only. Full reasoning:
     [`records/20261008-185541-ad38795c.md`](records/20261008-185541-ad38795c.md)
-    (the #428 move) and
+    (the #428 move),
     [`records/20261015-222800-a90cb5ba.md`](records/20261015-222800-a90cb5ba.md)
-    (the #439 grid re-point, including the batch probe).
+    (the #439 grid re-point, including the batch probe) and
+    [`records/20261227-225418-77e01c96.md`](records/20261227-225418-77e01c96.md)
+    (the #867 re-take: before/after against the 2026-11-19 envelope).
 
 [^item1]: **`met` as of issue #560 -- read what the inventories cover.** Each
     partition cites the envelope `klt signoff --attest 1 --inventory
@@ -300,8 +319,10 @@ T1: 20/22 items met, 1 not applicable
     grader**: its output depends on the pinned Yosys/OpenROAD/PDK build, so
     the row rests on the pinned hash and the committed flow, not on a
     reproduction the grader makes. (The generator was re-run at #1305, on the
-    Spot fleet's heavy image, and its output is the committed stream; two
-    jobs on two instance types produced the same bytes.) Item 2 says
+    Spot fleet's heavy image, and its output is the committed stream. Only
+    that job's receipt is committed; a second job reported with the same
+    hashes, on the same instance type, has none, so no independent
+    reproduction is claimed.) Item 2 says
     nothing about DRC or LVS cleanliness; items 3 and 4 grade that.
 
 [^item8]: **Read this before reading item 8 as good news.** It means *an
@@ -329,7 +350,7 @@ footnotes above). Each row's
 reasoning — and every coverage disclosure the checklist requires the
 *claimant* to make, which a `met` verdict does not discharge — is not
 in <!-- signoff:current-record -->
-[`records/20261222-101445-82d38928.md`](records/20261222-101445-82d38928.md)
+[`records/20261228-083545-95e07563.md`](records/20261228-083545-95e07563.md)
 alone. Each record's own title says what it re-pinned or re-pointed and
 whether it moved a row, and its `**Supersedes:**` line links its predecessor,
 so the chain behind the citation above is read by walking it backwards from
@@ -391,11 +412,101 @@ stays true whichever record the citation above names:
   asserted `well_boxes` (#1327). The row stayed `met`; the record carries
   the asserted-region disclosure that the item-11 footnote above
   summarises.
-- [`20261220-055243-90d95f4d`](records/20261220-055243-90d95f4d.md) — item 9 (digital) re-attested on the
-  generator and functional deck that load the CDAC control legs with the
-  extracted T-gate (#1319). No row moved.
-- [`20261222-101445-82d38928`](records/20261222-101445-82d38928.md) — item 9 (digital) re-attested on the
-  per-array-side CDAC leg load (#1319). No simulation claim.
+- [`20261218-225358-39959be2`](records/20261218-225358-39959be2.md) — item 3
+  (analog), item 4 (analog) and item 11's LVS part re-pointed at the klt
+  0.10.0 DRC and LVS runs on the unchanged GDS (#652); 3.analog moves
+  `met` -> `unmet` on the 28 open SB.10 markers of #838.
+- [`20261218-232129-9005d927`](records/20261218-232129-9005d927.md) — merge
+  re-grade of #652's DRC/LVS re-point with main's item 11 (analog) ERC
+  re-point (#1327); verdict unchanged at 19/22, no row moved.
+- [`20261224-034802-8379d190`](records/20261224-034802-8379d190.md) —
+  items 3/4/11 (analog) re-pointed at the issue #1382 DRC, LVS and ERC
+  records on the edge-pin stream; item 9 (analog) re-attested over six
+  regenerated extracted decks. Verdict unchanged at 19/22, no row moved;
+  item 7's `input: CHANGED` now covers one more moved GDS.
+- [`20261224-040408-3ca366e8`](records/20261224-040408-3ca366e8.md) —
+  item 10 re-attested over issue #1387's `ci.yml` inventory comment; verdict
+  unchanged at 19/22, no row moved.
+- [`20261224-131719-2089d8e6`](records/20261224-131719-2089d8e6.md) — merge
+  re-grade of the two records above; verdict unchanged at 19/22, no row moved.
+- [`20261226-000140-41b901c3`](records/20261226-000140-41b901c3.md) — item 10
+  re-attested after merging `main` into issue #1360's shared-setup-actions
+  change; verdict unchanged at 19/22, no row moved.
+- [`20261227-184923-0e323d01`](records/20261227-184923-0e323d01.md) — items 3/4/11 (analog) re-pointed at the
+  issue #838 DRC, LVS and ERC records on the SAB-overhang stream.
+  **3.analog moves `unmet` -> `met`: 20/22.**
+- [`20261227-225418-77e01c96`](records/20261227-225418-77e01c96.md) — 7.analog
+  re-pointed at the #867 re-take of the 117-corner block PEX on the
+  committed GDS (`input: CHANGED` cleared), the PEX runner's klt pin moved
+  to 0.10.0, and `--check` gained the `input_artifact` input-hash join.
+  Verdict unchanged at 20/22, no row moved.
+- [`20261227-234103-9d357784`](records/20261227-234103-9d357784.md) — item 8
+  re-pinned over issue #1433's extracted INL/DNL re-takes on the current
+  extraction (both arms 27/27, clean tree); verdict unchanged at 20/22, no
+  row moved.
+- [`20261227-230216-13e00697`](records/20261227-230216-13e00697.md) — item 8 re-pinned at the characterization
+  summary citing the re-run extracted switch R_on record (#1437); verdict
+  unchanged at 20/22, no row moved.
+- [`20261227-231719-77e01c96`](records/20261227-231719-77e01c96.md) — item 8 re-pinned on issue #1435's extracted
+  Power re-take on the current extraction (governing citation `20261227-221712-77e01c9`,
+  verdict unchanged at PASS) and item 9 re-attested over the moved `run_full_pvt.sh`
+  pin; verdict unchanged at 20/22, no row moved.
+- [`20261227-232544-251c67e3`](records/20261227-232544-251c67e3.md) — item 8 re-pinned after review corrections to the
+  #1437 summary text (measured switch, delta bounds); verdict unchanged at
+  20/22, no row moved.
+- [`20261227-233247-8b1f4bc8`](records/20261227-233247-8b1f4bc8.md) — item 8 re-pinned after PR #1443's review qualified the Supply (V_DD) row's
+  sensitivity wording; verdict unchanged at 20/22, no row moved.
+- [`20261227-235806-fe353011`](records/20261227-235806-fe353011.md) — item 8 re-pinned on the merge of `main` (#1437) into the #1435 branch;
+  verdict unchanged at 20/22, no row moved.
+- [`20261227-235926-c7158678`](records/20261227-235926-c7158678.md) — re-grade of the merge of the #867
+  branch with `main`: the #867 7.analog re-point together with the #1437
+  item 8 re-pins. Verdict unchanged at 20/22, no row moved.
+- [`20261228-003345-5e908b5f`](records/20261228-003345-5e908b5f.md) — re-grade of the merge of `main` (#867) into the
+  #1435 branch (PR #1443); verdict unchanged at 20/22, no row moved.
+- [`20261227-235931-c4cfd018`](records/20261227-235931-c4cfd018.md) — item 8 re-graded over the summary that
+  carries both #1433 and #1437 after merging them; verdict unchanged at 20/22,
+  no row moved.
+- [`20261228-001633-81ccffbe`](records/20261228-001633-81ccffbe.md) — re-grade of the #1433
+  branch merged with `main`'s #867 7.analog re-point; verdict unchanged at
+  20/22, no row moved.
+- [`20261228-003534-ffd6ebe7`](records/20261228-003534-ffd6ebe7.md) — re-grade of the merge of `main` (#1433) into the
+  #1435 branch (PR #1443): item 8 re-pinned on the summary carrying both;
+  verdict unchanged at 20/22, no row moved.
+- [`20261228-004832-8d1d3cff`](records/20261228-004832-8d1d3cff.md) — item 8 re-pinned after PR #1443's review
+  corrected the mid-scale excursion text; verdict unchanged at 20/22, no row
+  moved.
+- [`20261228-010634-87ba3ab1`](records/20261228-010634-87ba3ab1.md) — item 8 re-pinned after PR #1443's second review
+  qualified the one-corner claim (`ff_125c_3.30v` also moved); verdict
+  unchanged at 20/22, no row moved.
+- [`20261228-040708-58677e0c`](records/20261228-040708-58677e0c.md) — item 9 re-attested on the re-pinned
+  `run_full_pvt.sh` for the #617 INL / DNL V_DD-network re-take; verdict
+  unchanged at 20/22, no row moved.
+- [`20261228-050208-a70a81e0`](records/20261228-050208-a70a81e0.md) — item 8 re-pinned on the summary carrying the #1434 ENOB / SFDR re-take
+  (ENOB @ Nyquist FAIL -> PASS on the governing extracted record, by 0.024 bits; SFDR still FAIL);
+  verdict unchanged at 20/22, no T1 row moved.
+- [`20261228-051142-00213da4`](records/20261228-051142-00213da4.md) — item 9 re-attested after #617 review
+  restored the sampling preflight pin to its published citation; verdict
+  unchanged at 20/22, no row moved.
+- [`20261228-055938-6df20491`](records/20261228-055938-6df20491.md) — re-graded after merging `main` (#1434) into the
+  #617 branch; report bytes identical to `20261228-050208-a70a81e0`, no row moved.
+- [`20261228-053528-e36621c9`](records/20261228-053528-e36621c9.md) — MiM bottom plates contacted through Via4 (#1419): items 2, 3,
+  4, 7, 9 and 11 re-run and re-pointed onto the new stream; verdict unchanged
+  at 20/22, no row moved.
+- [`20261228-060204-8695734b`](records/20261228-060204-8695734b.md) — the same items re-run after the CDAC top-plate row straps were
+  re-centred on the plates (PR #1458 review); verdict unchanged at 20/22, no row moved.
+- [`20261228-062918-826740e4`](records/20261228-062918-826740e4.md) — item 9 re-attested after merging `main` (#1458) into the
+  #617 branch; verdict unchanged at 20/22, no row moved.
+- [`20261228-074152-865e619b`](records/20261228-074152-865e619b.md) — item 9 re-attested over comment corrections in `run_full_pvt.sh`
+  (PR #1454 review); verdict unchanged at 20/22, no row moved.
+- [`20261228-083545-95e07563`](records/20261228-083545-95e07563.md) — item 9 re-attested after merging `main` (#1454) into the
+  #1455 branch; verdict unchanged at 20/22, no row moved.
+- [`20261228-062918-826740e4`](records/20261228-062918-826740e4.md) — item 9 re-attested after merging `main` (#1458) into the
+  #617 branch; verdict unchanged at 20/22, no row moved.
+- [`20261228-074152-865e619b`](records/20261228-074152-865e619b.md) — item 9 re-attested over comment corrections in `run_full_pvt.sh`
+  (PR #1454 review); verdict unchanged at 20/22, no row moved.
+- [`20261228-080448-b311fca1`](records/20261228-080448-b311fca1.md) — item 9 re-attested (165/165) over the one-FFT-per-corner change to
+  `compose_enob_by_corner.py` (#1455), report output byte-identical; verdict
+  unchanged at 20/22, no row moved.
 
 ## What is here
 
@@ -436,7 +547,13 @@ exactly the failure the manifest exists to end.
 `--check` re-derives, with nothing but CPython: that every cited envelope still
 says what the report says it said; that every repo artifact behind a citation
 still hashes to its pin (**edit `layout/adc-top/adc_block.gds` without re-running
-DRC and the next pull request goes red**); that both committed renderings of the
+DRC and the next pull request goes red**); that, for a citation naming an
+`input_artifact`, the envelope's own `provenance.input.content_hash` is still
+that committed file's hash — the join the two pins before it lacked, because
+`--regen` re-pins `artifacts` from the tree (until #867 an input that moved
+without its flow being re-run left every pin agreeing with itself, and 7.analog
+read `met` over a stale envelope with only the grader's `input: CHANGED`
+disclosure); that both committed renderings of the
 report (`signoff.json` and `signoff.txt`) hash to what `--regen` wrote; that the
 committed report agrees with the manifest and with the toolchain pin; and that
 every rendered row's status/reason is the one recorded beside it — a row
@@ -460,7 +577,7 @@ cited. Such a gap must be declared in `freshness.json`
 (`report_citation_note`), and `--check` fails any cited item that renders no
 citation and has no such note.
 
-For **three** citations the repo-side check is strictly *stronger* than the
+For **four** citations the repo-side check is strictly *stronger* than the
 grader's — each one a case where `klt signoff` reports
 `input: not re-hashed` and `--check` re-hashes the committed artifact anyway:
 
@@ -468,6 +585,12 @@ grader's — each one a case where `klt signoff` reports
   the Spot batch job that produced it (a `repo-script` working tree that no
   longer exists), which does not exist anywhere in this repo. `--check` hashes
   the committed macro GDS and compares.
+- **`7.analog`** — the grader re-hashes the `klt pex` envelope's layout and it
+  matches, but folds that `True` into `input_verified: null` because the
+  four schematic-side inputs the runner staged in scratch are
+  `unverifiable` (klayout-tools#11577), and renders `not re-hashed`. The
+  citation's `input_artifact` makes `--check` assert the envelope's input
+  hash against the committed GDS directly.
 - **`8.analog` / `8.digital`** — a `generic` envelope's author chooses their
   own field names, so the grader cannot know which key names the input and
   reports `input_verified: null` by construction (klayout-tools#2196's table

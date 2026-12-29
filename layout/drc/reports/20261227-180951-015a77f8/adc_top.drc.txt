@@ -1,0 +1,7 @@
+file: layout/adc-top/adc_top.gds
+deck: gf180mcu
+dbu_um: 0.001
+status: clean
+violations: 0
+unchecked layers in stream: 2
+warning: 210 foundry rule(s) not enforced by this deck: CO.6a, CO.6b, DF.15a_MV, DF.15b_MV, DF.16_MV, DF.17_MV, DF.19_MV, DF.1b_MV, ... (202 more) (see coverage.unmodeled_rules)

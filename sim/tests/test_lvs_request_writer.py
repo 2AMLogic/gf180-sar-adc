@@ -174,6 +174,46 @@ class WriteLvsRequest(unittest.TestCase):
         )
         self.assertEqual(comment, COMMENT)
 
+    def test_layout_deck_is_written_into_the_layout_block_only(self):
+        # Issue #652: `klt extract` writes a drawn poly resistor as an `X`
+        # card that `klt lvs` can only recover as a device when the request
+        # names the deck the netlist was extracted with. The key belongs to
+        # the LAYOUT side -- a reference of plain `R`/`M`/`C` cards has none.
+        path = self._path("layout/adc-top/comparator.lvs.json")
+        nl.write_lvs_request(
+            str(path),
+            "COMPARATOR",
+            "comparator",
+            COMMENT,
+            root=str(self.root),
+            layout_deck=nl.EXTRACT_DECK,
+        )
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual(
+            doc["layout"],
+            {"netlist": "comparator.spice", "top": "COMPARATOR", "deck": "gf180mcu"},
+        )
+        self.assertEqual(
+            doc["reference"],
+            {"netlist": "comparator.ref.spice", "top": "COMPARATOR"},
+        )
+        self.assertEqual(chk.find_violations(self.root, [str(path.relative_to(self.root))]), [])
+
+    def test_no_layout_deck_leaves_the_byte_contract_untouched(self):
+        # The default must stay byte-identical to what every resistor-free
+        # request documents: a netlist without an `X` device card needs no
+        # deck, and adding the key to those would churn committed requests.
+        path = self._path("layout/adc-top/cells/adc_drv.lvs.json")
+        nl.write_lvs_request(
+            str(path),
+            "ADC_DRV",
+            "adc_drv",
+            COMMENT,
+            root=str(self.root),
+            layout_deck=None,
+        )
+        self.assertEqual(path.read_bytes(), GOLDEN)
+
 
 class _FakeLayout:
     """Stands in for the KLayout `Layout` `gen_comparator.write_outputs`
@@ -243,12 +283,44 @@ class GeneratorsShareTheRequestWriter(unittest.TestCase):
                 "adc_top": gen_top.CELL_NAME,
                 "adc_block": gen_top.BLOCK_CELL_NAME,
             }[stem]
-            gen_top.write_request(str(path), cell_name, stem)
+            gen_top.write_request(
+                str(path), cell_name, stem, has_resistors=stem == "adc_block"
+            )
         return path
 
     def test_one_shared_netlist_module(self):
         self.assertIs(gen_top.nl, gen_cells.nl)
         self.assertIs(gen_top.nl, gen_cmp.nl)
+
+    def test_only_the_resistor_bearing_requests_name_a_deck(self):
+        # Issue #652: a deck on the layout side is what lets `klt lvs` read
+        # a drawn resistor's `X` card as a device. Exactly the two streams
+        # that embed the comparator's poly resistors carry one; `adc_top` and
+        # every leaf cell draw none, and their requests stay deck-free.
+        decks = {}
+        for rel in self.committed_requests():
+            doc = json.loads((REPO / rel).read_text(encoding="utf-8"))
+            decks[rel] = doc["layout"].get("deck")
+        # Every `adc_block` request is written by the same `emit_deliverables`
+        # loop, the candidates' included, so each of them carries a deck too.
+        with_deck = sorted(rel for rel, deck in decks.items() if deck is not None)
+        self.assertEqual(
+            with_deck,
+            sorted(
+                rel
+                for rel in decks
+                if Path(rel).name in ("comparator.lvs.json", "adc_block.lvs.json")
+            ),
+        )
+        for rel in (
+            "layout/adc-top/adc_block.lvs.json",
+            "layout/adc-top/candidates/bank-fold-2x/adc_block.lvs.json",
+            "layout/adc-top/comparator.lvs.json",
+        ):
+            self.assertIn(rel, with_deck)
+        for rel in with_deck:
+            self.assertEqual(decks[rel], nl.EXTRACT_DECK)
+        self.assertNotIn("deck", json.loads((REPO / "layout/adc-top/adc_top.lvs.json").read_text())["layout"])
 
     def test_every_committed_request_is_reproduced_byte_for_byte(self):
         rels = self.committed_requests()
@@ -273,6 +345,12 @@ class GeneratorsShareTheRequestWriter(unittest.TestCase):
                 str(outdir / "adc_drv.lvs.json"), gen_cells.LEAF_CELLS["adc_drv"]
             )
             gen_top.write_request(str(outdir / "adc_top.lvs.json"), "ADC_TOP", "adc_top")
+            gen_top.write_request(
+                str(outdir / "adc_block.lvs.json"),
+                "ADC_BLOCK",
+                "adc_block",
+                has_resistors=True,
+            )
             with _no_geometry_side_effects():
                 gen_cmp.write_outputs(
                     str(outdir), _FakeLayout(), _comparator_info(), "comparator"
@@ -282,8 +360,15 @@ class GeneratorsShareTheRequestWriter(unittest.TestCase):
             [
                 (str(outdir / "adc_drv.lvs.json"), "ADC_DRV", "adc_drv"),
                 (str(outdir / "adc_top.lvs.json"), "ADC_TOP", "adc_top"),
+                (str(outdir / "adc_block.lvs.json"), "ADC_BLOCK", "adc_block"),
                 (str(outdir / "comparator.lvs.json"), "COMPARATOR", "comparator"),
             ],
+        )
+        # The deck travels as an argument, never inside the prose: the two
+        # resistor-bearing streams name it, the resistor-free ones do not.
+        self.assertEqual(
+            [c.kwargs.get("layout_deck") for c in shared.call_args_list],
+            [None, None, nl.EXTRACT_DECK, nl.EXTRACT_DECK],
         )
         for call in shared.call_args_list:
             comment = call.args[3]

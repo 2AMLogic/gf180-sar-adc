@@ -87,14 +87,6 @@ LAYER_NAMES = {
     L_METAL1_LABEL: "Metal1.label",
 }
 
-# ---------------------------------------------------------------------------
-# What this cell is expected to extract as, kept here (not just in
-# cells.json) so the generator's own claim about its geometry is next to the
-# geometry that makes it true. Keep in sync with cells.json.
-# ---------------------------------------------------------------------------
-EXPECTED_DEVICE_CLASS = "nfet"
-EXPECTED_PIN_NAMES = {"S", "D", "G", "VSUBS"}
-
 
 def build() -> kdb.Layout:
     layout = kdb.Layout()

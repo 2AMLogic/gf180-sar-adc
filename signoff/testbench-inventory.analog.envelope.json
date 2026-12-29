@@ -3,14 +3,14 @@
   "kind": "generic",
   "status": "pass",
   "t1_item": 9,
-  "summary": "T1 item 9 (Testbenches shipped): 159/159 attestation checks passed (klt signoff --attest)",
+  "summary": "T1 item 9 (Testbenches shipped): 165/165 attestation checks passed (klt signoff --attest)",
   "source": "signoff/testbench-inventory.analog.json",
   "attestation": {
     "producer": "klt signoff --attest",
     "inventory_schema_version": 1,
     "hash_algorithm": "sha256-raw-bytes",
-    "check_count": 159,
-    "passed_count": 159,
+    "check_count": 165,
+    "passed_count": 165,
     "checks": [
       {
         "check": "present",
@@ -66,7 +66,7 @@
         "role": "testbench",
         "path": "sim/adc-enob-fft/testbench/compose_enob_by_corner.py",
         "passed": true,
-        "content_hash": "sha256:08afd1242dde3b99c885bb05b1fe7c94d9dca1e018285db973f5927dfe2544b5"
+        "content_hash": "sha256:eb3694cb1771796a9bc94f3cf2d38b9b697d15be46e2543e7666b9b27a0f19db"
       },
       {
         "check": "present",
@@ -87,7 +87,7 @@
         "role": "testbench",
         "path": "sim/adc-enob-fft/testbench/tb_adc_enob_fft_extracted.spice",
         "passed": true,
-        "content_hash": "sha256:5865e66660927f1ce4577a7c880cae89546bc6ed889c15b089b05c730ada1d66"
+        "content_hash": "sha256:4b2d461e0c6b2139c6318ff6b42d096f6c77fb18fe6175316db4fb2e108e9908"
       },
       {
         "check": "present",
@@ -108,7 +108,49 @@
         "role": "testbench",
         "path": "sim/adc-inl-dnl/testbench/tb_adc_inl_dnl_extracted.spice",
         "passed": true,
-        "content_hash": "sha256:f7c162d7d67b8e07c81d99dd6bd6e0dc37e0185e27ec4d3b225e19c90abd0cbb"
+        "content_hash": "sha256:db6abd104686095a3d77c14371fbbc51b445292c211693335b541f9fa6e1d620"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/adc-low-rate-8bit/collate.py",
+        "passed": true,
+        "content_hash": "sha256:ba963b3da3ad64754d629e918df41c7db446614465b120be7c12e831e05731b0"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/adc-low-rate-8bit/gen_variant.py",
+        "passed": true,
+        "content_hash": "sha256:8158a40f60044e8f2b06794cd34d38bbc68931d103126202188ab31d5f6d1db5"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/adc-low-rate-8bit/run_sweep.sh",
+        "passed": true,
+        "content_hash": "sha256:4fedf1fae29d692ffb80b8c9c874161b54a6939804dea926db252b6bbb761533"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/adc-low-rate-8bit/testbench/tb.json",
+        "passed": true,
+        "content_hash": "sha256:c30f4612dff6627205ee9d036cf81e4e863bb25a6d59caf81dddcdc4416bc415"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/adc-low-rate-8bit/testbench/tb_adc_low_rate_8bit.spice",
+        "passed": true,
+        "content_hash": "sha256:e5306f87cfcc09bde87d1eb4925d6a19879235ddf8b3fcaa252add97815e2fee"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/adc-low-rate-8bit/testbench/tb_adc_low_rate_8bit_extracted.spice",
+        "passed": true,
+        "content_hash": "sha256:e831b7d2e20b4d2efaef565f086290d844256f99b94a8a02822e074a26b7d586"
       },
       {
         "check": "present",
@@ -570,7 +612,7 @@
         "role": "testbench",
         "path": "sim/adc-power/testbench/tb_adc_power_extracted.spice",
         "passed": true,
-        "content_hash": "sha256:2d41e5b1a56572bcd7fe91e13b3215961f50fc75594b30e773d91abcc29d3320"
+        "content_hash": "sha256:1569b5b9b5474e1d4c85fbda48c29487efc457f2ff4491b4f2c8c21fbe6bd8c5"
       },
       {
         "check": "present",
@@ -808,7 +850,7 @@
         "role": "testbench",
         "path": "sim/device-switch-ron/testbench/tb_switch_ron_extracted.spice",
         "passed": true,
-        "content_hash": "sha256:98d83044d7e7ee7c3210b10d84428b03328c4cd4911f131d8c8e7417f30cf60c"
+        "content_hash": "sha256:0e548ffc2f93c7200727cc241779a802446e389fafa9604030436b4ed6cf10d9"
       },
       {
         "check": "present",
@@ -822,7 +864,7 @@
         "role": "testbench",
         "path": "sim/dr0014-sampling/testbench-extracted/tb_dr0014_sampling_extracted.spice",
         "passed": true,
-        "content_hash": "sha256:77a6632433abff6d64801cc80b17833b2fab11e7460b1b2071c0e344428af001"
+        "content_hash": "sha256:64d51cda386d2e2fc3618aa11bf81a51856b051033e140e395c1616ea5ffa350"
       },
       {
         "check": "present",
@@ -1046,7 +1088,7 @@
         "role": "testbench",
         "path": "sim/vdd-full-pvt/run_full_pvt.sh",
         "passed": true,
-        "content_hash": "sha256:f87aabc250701c889754ac82862d7fb3b9ced64c6bc817872976e83d0d5a3701"
+        "content_hash": "sha256:bb3912b2300cd446849d5043fcbfe48e34760a9c4fb461e6c96caae08bae50f9"
       },
       {
         "check": "present",
@@ -1153,7 +1195,7 @@
         "path": "signoff/testbench-inventory.analog.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:988d79101f2b8aa3db244e835b6a35bd1498e41e5c436c519d76127e944a5750"
+      "content_hash": "sha256:16b47b59f9b23a680f57dccb63852e51c90c46100388283ec29d961cf3493872"
     }
   }
 }

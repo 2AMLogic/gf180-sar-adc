@@ -1080,3 +1080,19 @@ curated deck, not a foundry deck (210 rules unmodelled); the analog block's
 own item-3 envelope reads the same deck. #1304 (adopt the `f6eeac7` re-route
 or pin the committed trio) is answered for the digital macro by the route
 this section commits; its `spec/` decision is not made here.
+
+### Erratum (issue #1304): the committed `sar_ctrl.v` hash in the #754 table
+
+The "committed (`a90cb5ba`)" row for `sar_ctrl.v` in the table under
+"Re-qualified on the heavy fleet (issue #754)" → "The regenerated macro is
+not the committed one" reads
+`6d32ab0ed1ccb4b1d2c953060afbe3e5947bf634398661c2a04423023304b` (61
+characters, a truncation of the digest). The SHA-256 of
+`layout/adc-top/sar_ctrl/sar_ctrl.v` at `a90cb5ba` — the `0a0ab20b` route,
+in the tree until the #1305 re-route (`6772bace`) — is
+`6d32ab0ed1cd1ccb4b1d2c953060afbe3e5947bf634398661c2a04423023304b`
+(`git show 4c0bd01d^1:layout/adc-top/sar_ctrl/sar_ctrl.v | sha256sum`; also
+`routed_trio_sha256.committed` in
+`design/sar-logic/flow/sar_ctrl/reports/rs-20261208T194806Z-4fb91900-s00.fleet.json`).
+The `.def`, `.gds` and regenerated-column hashes in that table are
+unaffected. Nothing else in this record is changed.

@@ -10,7 +10,11 @@ exactly where the flow currently stops.
 drawn `design/adc-top/` block — 1024 common-centroid unit capacitors with
 dummy rings, the 216-transistor decode banks, the two input sampling
 switches, the comparator, guard rings and the reserved SAR-logic region —
-DRC-clean and LVS-matched against `design/adc-top/adc_top.spice`. See
+LVS-matched against `design/adc-top/adc_top.spice`. Under the pinned `klt`
+0.10.0 deck every block and leaf cell is DRC-clean, `comparator` and
+`adc_block` included since issue #838's 220 nm SAB overhang on the comparator's
+poly resistors cleared the 28 `poly2.enclosing.sab.1` (SB.10) markers (see
+"The gf180mcu deck: coverage" below). See
 [`adc-top/README.md`](adc-top/README.md) for what that does and does not
 prove, and for the as-drawn area tally.
 
@@ -143,11 +147,13 @@ the next reinstall — which is exactly what issue #70 did). ERC and signoff use
 [the ERC README](erc/README.md) and [the signoff README](../signoff/README.md).
 
 ```bash
-uv tool install klayout-tools==0.6.0
-# or: pip install klayout-tools==0.6.0   (plus `klayout==0.30.10`, the pip package
-# klt 0.6.0 expects; `klt version --format json` prints klayout_version_expected)
-# (that release is `layout/toolchain.json`'s `klt_install` -- treat this README's
-# copy as a courtesy and that file as the source of truth)
+uv tool install klayout-tools==0.10.0 --with klayout==0.30.13
+# or: pip install klayout-tools==0.10.0 klayout==0.30.13   (`klayout` is the engine
+# the wheel was tested against -- `klt version --format json` prints it as
+# klayout_version_expected; a plain install resolves a newer one and klt warns)
+# (that release is `layout/toolchain.json`'s `klt_install`, and that engine its
+# `klayout_package` -- treat this README's copy as a courtesy and that file as
+# the source of truth)
 
 klt --version
 klt drc --help
@@ -231,6 +237,21 @@ exit `3`.
 - **`klt` has no layout-generation verb** (the `klt gen` work is upstream
   epic [#152](https://github.com/2AMLogic/klayout-tools/issues/152)), so the
   proof cells are built directly against the `klayout.db` API — see below.
+
+## The PDK's native deck on `adc_block`
+
+`drc/native/run_native_drc.py` runs the foundry `gf180mcu.drc` through
+`klt drc --engine klayout` and records every firing rule with a class, location
+and reason under `drc/native/records/`. The curated deck above does not model
+all of the DRM: the first native record (issue #1396) has findings it does not
+report, so a curated-deck result is not a full DRC verdict.
+
+```bash
+uvx --from klayout-tools==0.10.0 python3 layout/drc/native/run_native_drc.py --check
+```
+
+It needs a standalone `klayout` on PATH and the pinned gf180mcuD PDK. It is not
+part of CI.
 
 ## Running LVS
 
@@ -433,7 +454,8 @@ Two things followed immediately, both recorded rather than argued:
   in `layout/adc-top/lib/geometry.py`; see
   [`adc-top/README.md`](adc-top/README.md)'s "The MiM stack".
 
-Still not covered at the **committed 0.6.0 pin**: implant-specific rules,
+Still not covered at the **0.6.0 pin those paragraphs were written under**:
+implant-specific rules,
 HV/5V-variant rules,
 density/antenna rules, and the DFM guidelines. The 0.8.0 deck *does* carry
 the implant families (7.8 Nplus / 7.9 Pplus, plus `comp.coverage.1`), and
@@ -443,6 +465,32 @@ drew the source/drain implants they check: measured
 cell, with the newly-activated `comp.tap_distance.*` family disclosed and
 tracked (#885) — see
 `layout/drc/records/20261117-171000-3a3d3617.md`.
+
+**At the committed 0.10.0 pin (issue #652, 2026-12-18) the deck also carries
+the `SB` section; `comparator` and `adc_block` did not clear it until issue
+#838 (2026-12-27) drew the 220 nm SAB overhang, and now report `clean`/`{}`
+(`drc/records/20261227-180951-015a77f8.md`). The paragraph below is that
+gap's history.**
+`comparator` and `adc_block` each report exactly 28 `poly2.enclosing.sab.1`
+markers (DRM SB.10, minimum Poly2 extension beyond related SAB, 220 nm):
+`draw_poly_resistor` draws each resistor's SAB marker coincident with its
+body, so the extension is 0 nm. It is the open finding issue #838 owns, whose
+220 nm Poly2 halo was ruled to wait for this very release, and
+`drc/cells/cells.json` pins the count as what those two cells are expected to
+report until it lands -- so a `run_drc.py --check` pass is not a claim that
+the block is DRC-clean. `sab.space.1` (SB.2) stays clear on the 550 nm column
+gap issue #890 drew. `adc_top` and the five leaf cells report `clean`. The
+two proof cells also moved with the deck: `sw_unit` gained one
+`comp.coverage.1` marker and `uncovered_layer_probe` one
+`metal5.enclosing.via4.1` marker; each cell's `role` in `cells.json` says
+why. Record: `drc/records/20261218-223744-39959be2.md`; adjudication of the
+0.8.0 deck's deltas: `drc/records/20261115-215548-7760b9f1.md`. What the 0.10.0
+deck did not evaluate on `adc_block` is in that report's own `coverage`
+block: 80 rules checked, 47 inapplicable (no applicable geometry, or an
+empty checked region -- the BJT, diode, dual-gate, LDMOS, MV-device,
+poly-fuse, ESD, eFuse, pad and MetalTop rules among them), 210 DRM rules
+the deck does not model, and four documented approximations on the
+tap-distance rules.
 
 **This block's precision element is on the MiM stack** (see
 `sim/device-characterization-report.md` §1 and
@@ -718,6 +766,12 @@ distinction is recorded because it will come up again: #16 (floorplan) and
 the other direction.
 
 ## Verifying this bring-up
+
+The sample lines in the transcript below are the original bring-up's, kept
+as written. What a run must reproduce is whatever `cells/cells.json` pins at
+the time: at the 0.10.0 pin that is `sw_unit` 3 violations,
+`uncovered_layer_probe` 12, `comparator` and `adc_block` 28 each, and the
+negative control at 11 findings.
 
 ```bash
 # 1. Rebuild both proof cells and confirm they match the committed GDS

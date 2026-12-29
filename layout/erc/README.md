@@ -62,10 +62,17 @@ python3 layout/erc/well_tap_audit.py --verify  # stdlib-only geometry freshness
 
 ## What the committed run says
 
-The 0.10.0 run ([ERC record](records/20261218-224511-54a519f1.md)) used
-`layout/adc-top/adc_block.gds` (SHA-256 `b70635c8…`) on the same geometry
-as the preceding ERC run; its supply declarations differ from that run's
-in one way, the `substrate_tie` entry added at issue #1327. The MiM body
+The current run ([ERC record](records/20261224-034448-8379d190.md), the
+issue #1382 edge-pin stream, `layout/adc-top/adc_block.gds` SHA-256
+`ce0a4a8d…`) reproduces every expectation of the 0.10.0 run before it
+([record](records/20261218-224511-54a519f1.md)): the two `vdd`/`vss` labels issue #1382 put on the
+block's south-edge supply pads change no finding, because they name nets
+that already carry those names. That 0.10.0 run used the geometry of the
+preceding ERC run, with supply declarations differing in one way, the
+`substrate_tie` entry added at issue #1327. The well-tap audit beside it
+was re-measured on the new stream: its one moved figure is
+`metal1_label_texts_total`, 84 → 75, the nine labels that moved from 34/10
+to 36/10; every tap measurement is unchanged. The MiM body
 area is 69.2224 µm², the overlap of 1,024 Via4 cuts of
 0.26 µm × 0.26 µm with the capacitor markers. The older tool reported
 16,384 µm², the full marker area. The poly resistor area is 300 µm² in

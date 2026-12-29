@@ -204,15 +204,35 @@ contract's direction A against the release `SUPPORTS_INSTALLED` names, where
 `ci.yml` tests only the release just before the change
 ([`release-cadence.md`](release-cadence.md), "Compatibility contract").
 
-Since #10700 the OTLP exporter is compiled unconditionally, so there is one
-build configuration: `ci.yml`'s `Rust Unit Tests` legs and the nightly
-unpartitioned run test the same code (`--features loom-daemon/otlp` is a no-op
-alias where it still appears), and the former PR-gate step for
+Since #10700 the OTLP exporter has been compiled unconditionally, and there is
+one build configuration: `ci.yml`'s `Rust Unit Tests` legs (`--features
+loom-daemon/otlp`) and the nightly unpartitioned run (`--all-features`, the
+workspace's only feature) enable the same feature, so they test the same code.
+The feature is not quite a no-op alias, though: `#[cfg(feature = "otlp")]`
+still gates `mod role_tick` and
+`the_daemon_backfill_drains_and_retires_an_egress_journal`, so a run that
+leaves it off silently skips both. Until #17816 the nightly paid for that with
+two nextest steps, feature off then `--all-features`, which built every
+`loom-daemon` test binary twice into one `target/`. After the runner was shut
+down during that second build twice in one day, the nightly builds once, with
+the feature on (the feature-off test set is a subset). It prints free disk and
+available memory before, during and after the build, runs the gated tests by
+name with PASS lines so the log shows them, and keeps the full unpartitioned
+run last among the steps that call cargo, because the first cargo invocation
+after it recompiles `loom-daemon`. The former PR-gate step for
 `#[cfg(not(feature = "otlp"))]` tests is gone with the tests themselves.
 
 **A red daily run nobody reads is worse than none**, because it trains people
 to ignore red. So the `report` job is part of the mechanism, not a nicety:
 
+- **Only a run on the default branch writes tracking issues.** Every
+  scheduled run does. A manual `workflow_dispatch` does only when it was
+  dispatched on the default branch; on any other branch or tag it exercises
+  that one commit, not the backstop `main` runs, so its `report` job is
+  `skipped` and it neither opens, comments on nor closes a tracking issue
+  (#17817: a branch dispatch had opened an issue for a failure `main` had
+  already fixed, and closed a standing one on the strength of the branch's
+  green). The run's own job results are unaffected; read them on the run.
 - **One tracking issue per failing job**, never per run and never per failing
   step. Title is exactly `[ci-daily] <job name>`; the lookup is an exact
   title match against **all** open issues (not a label query), so a second
@@ -225,11 +245,25 @@ to ignore red. So the `report` job is part of the mechanism, not a nicety:
   one.** `skipped`, `cancelled` and `neutral` leave any open issue exactly as
   it is — rule 6 applied to the reporter itself: a job that did not run is
   not a job that passed, and must not close a standing failure.
-- **`(warn-only)` in a job's name is a contract**, not decoration: the
-  reporter never files for such a job. `continue-on-error: true` alone is not
-  enough, because the job still reports a `failure` conclusion to the jobs
-  API. Rust beta is the only job that carries it today — an upcoming-toolchain
-  regression is information, not a defect in this repo.
+- **`(warn-only)` in a job's name is a contract**, not decoration, and it has
+  two halves. The reporter never files for such a job. And the job never
+  reports a red check for what it measured: its build-and-test step is
+  `continue-on-error: true` at **step** level, and a following `always()`
+  step turns a failed outcome into a `::warning::` annotation and a
+  step-summary entry, so the job's check-run concludes `success`. Rust beta is
+  the only job that carries it today — an upcoming-toolchain regression is
+  information, not a defect in this repo. `continue-on-error: true` on the job
+  alone is enough for neither half: the job still reports a `failure`
+  conclusion, and the exact-head all-CI gate (#10485) refuses on any red
+  check, required or not, with no exemption by name. A `workflow_dispatch` of
+  this workflow on a PR head attaches every job to that head, so a red
+  warn-only job would block that head's approval for as long as the
+  regression stands — a rerun cannot clear it (#17812). Only the measurement
+  is warn-only: a failed setup step (checkout, toolchain install, a non-beta
+  rustc) still fails the job, because that is an infrastructure failure a
+  rerun clears or a defect in this workflow, not a finding about the
+  toolchain. `ci_daily_warn_only_tests.rs` runs the workflow's own step
+  scripts over a stubbed failing `cargo`.
 - **The tracking issues use an existing label, never a new one.** They are
   filed with `loom:triage` — the ordinary intake label — so they enter the
   normal pipeline like any other filed issue. The workflow creates no labels:

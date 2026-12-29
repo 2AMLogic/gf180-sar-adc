@@ -431,6 +431,9 @@ A manifest the corner request cannot carry can instead opt into **deck
 transport** (`"klt_decks": true`, below), which ships the composed decks
 themselves. A run whose export is refused names that route in its error.
 
+A grid too long for one session is launched with `--submit-only` and recorded
+by a later `--collect` ("Submit now, collect later", below).
+
 ### Two scopes for a derived measurement
 
 `klt sim` runs one analysis, then evaluates every measurement in one of two
@@ -508,6 +511,15 @@ harness that already renders its own decks":
   engine, the staged PDK revision, each staged file's sha256 and the two
   counts above. Every deck is stored as a netlist snapshot
   (`<record-id>.deck.<corner-id>.spice`) beside the request and klt's report.
+- **Identified by `submission sha256`.** It is the sha256 of a `sha256sum`
+  listing, one `<sha256>  <name>` line per file in byte order of the name,
+  over what klt was handed: `decks.json` (stored as `klt-request.json`), each
+  `<corner-id>.spice` and each staged file under the name the record lists.
+  It changes when any deck's text or any staged byte does. The
+  `request sha256` beside it does not: the request document only names those
+  files, so two grids with the same corner ids and options share it whatever
+  they simulate. Records written before issue #1371 print `request sha256`
+  alone; compare their per-deck and staged-file digests instead.
 
 Deck transport is for decks the corner request cannot carry, and nothing else:
 the corner path's smaller job and its `klt_sim` pin should not be bypassed by
@@ -574,6 +586,212 @@ carry any of this: that file's bytes are attested by T1 item 10
 plus `signoff/run_signoff.py --regen` under the pinned `klt` build
 (`signoff/toolchain.json`) -- a signoff-owning change rather than a harness
 one.
+
+### Bounding the worker pool on a memory-heavy deck (`--max-workers`, `--mem-per-worker-mb`)
+
+Every knob above bounds *jobs*; this one bounds what a job does *inside* the
+instance. A batch job without a pool width runs one `ngspice -b` per physical
+core -- `--max-workers "$EDA_PHYSICAL_CORES"`, eight on a `c7i.4xlarge`. A
+corner grid of small decks wants exactly that. A memory-heavy deck does not:
+the 27-point extracted ENOB/SFDR re-take (issue #1445) launched a 9-unit
+member on a `c7i.4xlarge` spot (~32 GiB), three of its nine `ngspice` were
+`engine_killed` (SIGKILL, cgroup `oom_kill` rose, "29.8 GiB available of
+30.8 GiB"), and whether the same request completes depended on which
+instance type the fleet handed out -- the governing record
+`20261123-074332-78a2985` ran it to 27/27 on an `m7i.4xlarge` (~64 GiB). An
+OOM-killed unit is an `error` point, never `ok`; the record is simply short.
+
+Both flags write into every per-supply request's `options` -- the same
+document on the blocking, `--submit-only` and deck-transport paths -- and
+neither changes a measured value: they are scheduling knobs, like
+`--ngspice-threads`. Unset, the request carries neither key and is byte for
+byte what it was before issue #1445.
+
+- **`--max-workers N`** (`options.max_workers`) replaces the core-derived
+  width outright: at most N `ngspice` at once inside each fleet job. N=4 on a
+  32 GiB instance halves the peak resident set and roughly doubles the
+  member's wall time; it is the knob to reach for when one unit's footprint is
+  known and the fleet's instance type is not.
+- **`--mem-per-worker-mb MIB`** (`options.mem_per_worker_mb`) declares the
+  per-`ngspice` peak footprint in MiB -- one unit's `peak_rss_bytes`, say --
+  and lets the host that runs the pool size it from its *own* memory:
+  `max(1, min(width, floor((available - 2 GiB) / MIB)))`. The bound therefore
+  follows the instance the fleet hands out (a 64 GiB host still runs wide)
+  instead of assuming one. It stacks with `--max-workers` -- the memory cap
+  applies on top -- and on `batch` klt also checks the declared demand
+  (`N x MIB`) against the fleet's admitted instance types before any upload.
+
+Neither replaces a job ceiling or `--timeout`: a narrower pool runs the same
+units for the same per-unit budget, only fewer at once, so a split request
+still has to fit `--timeout x units + 120` (above).
+
+**Where the bound is refused.** Both flags are `batch` only. A run that resolves
+to `local` or `remote` (named, or through `auto` and `$KLT_SIM_BACKEND`) is
+refused before any point starts: the local runner sizes its pool from `--jobs`,
+and klt's remote launcher replaces `options.max_workers` with its own wave
+capacity or removes it. A fresh submission with either flag also needs a klt client of
+0.10.0 or newer (the one `klt X.Y.Z` line of the selected `--klt-cmd`'s
+`--version`; none or several is refused): an older batch
+client drops `options.max_workers` without a diagnostic. Use e.g. `--klt-cmd
+'uvx --from klayout-tools==0.10.0 klt'`. `--collect` and runs without the flags
+are not checked. The *runner* is not checked for `mem_per_worker_mb` either: with
+`--runner-version-check` relaxed, a runner older than 0.10.0 may ignore the
+memory cap, so pair it with `--max-workers`.
+
+**Reading what ran.** What you can read depends on the *client's* klt version.
+A 0.10.0 client enforces the bound, but its corner report carries neither width
+field, even when the worker reported one. The newer clients used here
+(0.10.14.dev) lift both into each job's `environment.remote` block. The Markdown
+record's *Executed via* line shows neither; read them from
+`<workdir>/klt/<stem>.report.json` (corner runs), or from the stored
+`klt-report.<stem>.json`. `requested_max_workers` is what the request asked for
+(`null` when unset) and `worker_max_workers` is the width the worker reported;
+`null` means the worker's report was never observed. With `--mem-per-worker-mb`
+set, the same block's `job_ceiling.instance_memory` records the client-side
+assessment (the demand, and which admitted instance types fit it). The worker's
+own `mem_per_worker_mb` and `memory_cap` figures are not lifted into the batch
+report, so a `worker_max_workers` below `requested_max_workers` does not say
+which cap lowered it: the memory cap and a `$KLT_SIM_MAX_WORKERS` set on the
+worker both do. A lower width never changes a unit's budget or its result.
+
+```
+# The issue #1445 deck: 9 units whose ngspice each peaked near 4 GiB, 8-wide
+# on a ~32 GiB instance. --max-workers 4 halves the peak resident set outright
+# (16 GiB, with headroom); --mem-per-worker-mb is the net under it if the fleet
+# hands out something smaller still (a 16 GiB instance would run 3-wide
+# instead of being killed).
+python3 sim/run_corners.py adc-enob-fft --backend batch \
+  --netlist sim/adc-enob-fft/testbench/tb_adc_enob_fft_extracted.spice \
+  --netlist-provenance "extracted (...)" --corners tt ss ff --timeout 3600 \
+  --max-workers 4 --mem-per-worker-mb 4096 --supersedes <record-id>
+```
+
+A width of 4 on a 9-unit member runs the units in three waves; keep
+`--timeout x units + 120` inside the job ceiling for the *whole* member as
+before -- a narrower pool stretches the member's wall time, not any unit's
+budget.
+
+**Verified on the fleet** (issue #1445; `smoke-sar-bias`, 3 units, one
+request, `--no-write`; client klt 0.10.14.dev, runner klt 0.10.0,
+`runner_compatibility: match`, both jobs on an `m6i.4xlarge` spot with
+`physical_cores: 8` -- so the core-derived width would have been 8):
+
+| flags | job | `requested_max_workers` | `worker_max_workers` |
+|---|---|---|---|
+| `--max-workers 1` | `klt-sim-d034b8ca1ed8` | 1 | 1 |
+| `--max-workers 4 --mem-per-worker-mb 15360` | `klt-sim-bc8646eefdc9` | 4 | **3** |
+
+The second row matches the memory cap acting on the runner: 4 x 15360 MiB
+is 60 GiB, the instance's `MemAvailable` less klt's 2 GiB headroom fits three,
+and the worker ran three (an inference: the report does not say which cap
+applied). The same report's `job_ceiling.instance_memory`
+records the client-side assessment (demand 61440 MiB, `fits: some` of the six
+types the fleet admitted at submit time). Every measured value of the three OP points was identical across the
+two runs: the pool width changed the schedule and nothing else.
+
+The cap only ever *lowers* a width, but never below one, and it is computed on
+the instance the job was **assigned**. It does not protect a unit that does not
+fit that host by itself: a 40 GiB unit fits a 64 GiB type and can still be
+OOM-killed on a 32 GiB one. The warning klt prints at submit names the types
+that are too small; it does not reserve a larger instance.
+
+### Submit now, collect later (`--submit-only`, `--collect`)
+
+A blocking `klt sim` run writes its record only if the same process is still
+alive when the last fleet job ends. A grid that outlasts the agent step which
+launched it (the 45-point `sar-logic-functional-gates` grid is estimated at
+70 to 90 minutes; a Doctor step is limited to 1800 s) therefore spent fleet
+time and left no evidence (issue #1373, finding F1 on PR #1322). The
+deferred path splits the run in two at the only seam that matters -- the
+fleet job -- and keeps it one record:
+
+```
+# session 1: launch, and exit (no record written)
+python3 sim/run_corners.py sar-logic-functional-gates \
+    --timeout 600 --max-units-per-job 5 --max-concurrent-jobs 3 --submit-only
+#   submission: sim/.work/sar-logic-functional-gates/<record-id>
+#   collect   : python3 sim/run_corners.py --collect sim/.work/sar-logic-functional-gates/<record-id>
+
+# session 2, any later time: attach, score, record
+python3 sim/run_corners.py --collect sim/.work/sar-logic-functional-gates/<record-id>
+```
+
+**What the submit does.** Every per-supply request is launched on its own
+with `klt sim <request> --submit-only` -- the same pre-submit gates as the
+blocking path, the `--wait-for-capacity 600` included -- and klt returns a
+receipt (a `job_id`, or `shards[]` and a `batch-shards.json` map when
+`--max-units-per-job` split the request) without polling. Nothing is
+simulated on this host and nothing is recorded. Before the first launch, and
+again as each receipt arrives, the run writes `submission.json` at the root
+of its work directory: the record id it reserved, its git state and start
+time, its flags, the sha256 of the netlist and manifest it exported, the PDK
+it resolved, and one entry per member with the generated body's and
+request's sha256 and klt's receipt. `sim/.work/` is git-ignored scratch that
+outlives the step, which is exactly what the collecting session needs and
+cannot reconstruct. A submit that fails after earlier members launched
+(`batch_no_capacity` on a later supply, say) keeps their receipts, names
+their job ids with the `klt sim --cancel <job-id>` line to withdraw them,
+and marks the submission `failed`: it cannot be collected.
+
+**What the collect does.** `--collect <dir>` reads the submission and
+nothing else from the session: the experiment, the flags that shape the
+record and the files to attach come from it. The bodies, the requests and
+each member's `--outdir` are taken from `<dir>/klt` -- the directory as
+given, not one rebuilt from this session's `sim/.work/` -- so a session in
+another checkout, or a submission directory moved or copied out of the work
+tree, collects from the path it was handed (issue #1376); a split member's
+shard map is likewise the one under `<dir>`, the path the receipt recorded
+being only a fallback. The testbench, and so the `records/` tree the record
+lands in, are still those of the submitting checkout, by the absolute paths
+the submission stores. The collect re-loads the testbench and
+refuses, writing nothing, if the netlist or the manifest no longer hashes to
+what was submitted, if a request or body on disk changed, or if the checkout
+now resolves another PDK revision. Then every job is read with `klt sim
+--job-status` *before any report is downloaded*: a job the fleet has not
+finished (`pending`, `running`, `interrupted`) refuses the whole collection
+without blocking -- collect again later. A job the fleet no longer knows is
+lost. Each member is then attached with `klt sim <request> --backend batch
+--attach <job id | shard map> -o <the submit's own -o>`: no capacity wait
+(`--attach` refuses it), nothing re-launched, klt itself checking the
+request and body against its receipt. From the reports on, the path is the
+blocking one: the same `to_point_results`, the same execution block, the
+same pin check against what the fleet reported, the same store.
+
+**Only a finished grid is recorded.** A collected report in which any unit's
+result was never observed -- `batch_job_interrupted` (Spot reclaim),
+`batch_job_timeout` (whole-job ceiling), `batch_job_failed`,
+`batch_poll_timeout`, `lost_shard`, `batch_shard_unfinished`,
+`batch_job_cancelled`, `batch_launch_credentials` -- writes no record; the
+grid is submitted again. This is deliberately stricter than the blocking
+path, which banks a partially reclaimed set with the lost supplies as
+`error` points, because here the unfinished units are the reason to wait
+and collect again, not a result to bank. A unit that *ran* to its own
+`timeout`, or errored inside a finished job, is still an `error` point in an
+ordinary record, as on the blocking path.
+
+**The record says both sessions.** It carries the submitting run's record id,
+`started_utc` and git provenance; `wall_seconds` is the submit's launch plus
+the collect's attach, not the hours the fleet ran unattended in between;
+and the *Executed via* block reads `submitted as klt sim --submit-only at
+<utc>, one request per vdd_val value; collected with --attach at <utc>`.
+Record-shaping flags (`--supersedes`, `--subset-reason`, `--note`,
+`--allow-toolchain-drift`, `--max-units-per-job`, `--max-workers`,
+`--mem-per-worker-mb`, ...) are the submit's and are replayed; only `--quiet`
+is the collector's. A collect that failed after
+staging (the store refused, exit 10) can be run again on the same
+submission: it clears its own leftovers for that record id from the
+git-ignored stage tree first.
+
+**What the deferred path does not carry.** It is refused by name before
+anything launches: deck transport (`klt_decks: true`), `--backend remote`
+(an instance provisioned for one blocking run has nothing to attach to), a
+run that resolves to the local runner, and `--max-in-flight` /
+`--capacity-retries`, which bound `klt sim --batch-set` -- a form
+`--submit-only` cannot be combined with. Every request is launched at once,
+so bound what the grid occupies with `--max-concurrent-jobs`, and remember
+the fleet's vCPU budget: a launch the fleet refuses once its capacity wait
+is spent fails the submit right there, with the jobs it did launch named
+for cancellation.
 
 ## Writing a testbench
 
@@ -766,6 +984,12 @@ fields).
 Generated decks land in `sim/.work/<experiment-slug>/<record-id>/` and are
 git-ignored, so a failing corner can be reproduced by hand with
 `ngspice -b sim/.work/<slug>/<record-id>/<corner-id>.spice`.
+
+A `--submit-only` run writes none of the table above: it exits `0` with the
+grid launched and leaves `submission.json` -- with the requests, bodies,
+receipts and shard maps it names -- under `sim/.work/<slug>/<record-id>/`
+for a later `--collect` of that same directory, wherever it is by then
+("Submit now, collect later"), to turn into the record.
 
 On the `klt sim` batch path, the deck of every point that did not score `ok`
 (error, timed out, failed) is also copied next to its committed log under

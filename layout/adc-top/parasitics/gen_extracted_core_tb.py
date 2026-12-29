@@ -671,6 +671,8 @@ def compose_se_deck(
     tag: str = "se",
     shadow_gated: bool = False,
     trailing_lines: list[str] | None = None,
+    preamble: list[str] | None = None,
+    drive: list[str] | None = None,
 ) -> str:
     """A #13 `se`-tagged deck against the extracted core: the header, the
     manifest-derived `.save` block, `gtop._preamble()`, the caller's
@@ -708,6 +710,10 @@ def compose_se_deck(
     the manifest is byte-for-byte guarded against `gen_adc_top.py`, so this
     skeleton must stay exactly what those committed decks were built from.
 
+    `preamble` replaces `gtop._preamble()` and `drive` the input drive network,
+    for a deck whose rails, clock and input differ from the ratified ones
+    (issue #1359). Both default to the ratified condition.
+
     Raises whatever :func:`library_and_core` and :func:`saved_vectors_lines`
     raise (an unrecognised top, or a manifest that reads no vector); nothing
     is caught on the way through.
@@ -716,13 +722,13 @@ def compose_se_deck(
     lines.append("")
     lines += saved_vectors_lines(manifest)
     lines.append("")
-    lines += gtop._preamble("{vdd_val/1024}")
+    lines += gtop._preamble("{vdd_val/1024}") if preamble is None else preamble
     lines.append("")
     lines += stimulus_lines
     lines.append(f"v{tag}vinn {tag}_vinn 0 dc {{vcm}}")
     lines.append("")
     lines.append("* ---- library: comparator + SAR controller + extracted core -------")
-    lines.append(library_and_core(top, tag=tag)[0])
+    lines.append(library_and_core(top, tag=tag, drive=drive)[0])
     if shadow_gated:
         lines += shadow_dac_and_error(tag=tag, gated=True)
     lines += trailing_lines or []
@@ -1012,7 +1018,8 @@ def core_pins(top: str = "ADC_TOP") -> tuple[list[str], str]:
     return nl.pins, core_text
 
 
-def _core_extracted(tag: str, mode: str, pins: list[str], top: str) -> list[str]:
+def _core_extracted(tag: str, mode: str, pins: list[str], top: str,
+                    drive: list[str] | None = None) -> list[str]:
     """One extracted-core conversion chain.
 
     Identical wiring to `gen_adc_top._core()` for the controller, the
@@ -1037,6 +1044,8 @@ def _core_extracted(tag: str, mode: str, pins: list[str], top: str) -> list[str]
     decision input -- instantiating both would put two comparators on one
     net).
 
+    `drive` replaces the input drive network, as in `gen_adc_top._core()`.
+
     Deliberately OMITTED relative to `_core()`: the ideal-shadow DAC and the
     LSB-referred error node. Those exist to support an INL/DNL CLAIM
     (Scope item 1, deferred); this harness's own claim is narrower --
@@ -1055,12 +1064,15 @@ def _core_extracted(tag: str, mode: str, pins: list[str], top: str) -> list[str]
     L += gtop.sar._wrap(f"x{tag}ctrl", ports + ["sar_ctrl_a"])
 
     # --- input drive network, DR-0013 -- identical to gen_adc_top._core() ---
-    a("* Input drive network (DR-0013), same R_s/C_pin gen_adc_top._core()")
-    a("* uses for the schematic core -- the drive contract is unchanged by")
-    a("* which core sits behind it.")
-    for s in ("p", "n"):
-        a(f"R{tag}s{s} {tag}_vin{s} {tag}_pin{s} {gtop.TRACK_RS_OHM}")
-        a(f"C{tag}x{s} {tag}_pin{s} 0 {gtop.TRACK_CPIN}")
+    if drive is None:
+        a("* Input drive network (DR-0013), same R_s/C_pin gen_adc_top._core()")
+        a("* uses for the schematic core -- the drive contract is unchanged by")
+        a("* which core sits behind it.")
+        for s in ("p", "n"):
+            a(f"R{tag}s{s} {tag}_vin{s} {tag}_pin{s} {gtop.TRACK_RS_OHM}")
+            a(f"C{tag}x{s} {tag}_pin{s} 0 {gtop.TRACK_CPIN}")
+    else:
+        L += drive
 
     # --- the extracted analog core (issue #89 Scope item 0) ------------------
     a(f"* {top}: both CDAC array sides (four-leg bottom-plate switches, local")
@@ -1093,7 +1105,8 @@ def _core_extracted(tag: str, mode: str, pins: list[str], top: str) -> list[str]
     return L
 
 
-def library_and_core(top: str = "ADC_TOP", tag: str = TAG) -> tuple[str, list[str]]:
+def library_and_core(top: str = "ADC_TOP", tag: str = TAG,
+                     drive: list[str] | None = None) -> tuple[str, list[str]]:
     """`(text, pins)`: the comparator + SAR-controller library, the extracted
     core's own `.SUBCKT`, and one wired conversion chain, ready to append
     after `gtop._preamble(...)` and a stimulus source.
@@ -1102,10 +1115,10 @@ def library_and_core(top: str = "ADC_TOP", tag: str = TAG) -> tuple[str, list[st
     module's own; a deck whose manifest reads `se_*` nets passes `tag="se"`.
     The text ends with a single newline, so a deck that appends it to a list
     of lines and joins with newlines has one blank line between the chain
-    and whatever follows it.
+    and whatever follows it. `drive` is `_core_extracted`'s.
     """
     pins, core_text = core_pins(top)
-    body = "\n".join(_core_extracted(tag, "0", pins, top)) + "\n"
+    body = "\n".join(_core_extracted(tag, "0", pins, top, drive)) + "\n"
     lib = (
         gtop.comparator_block()
         + "\n"

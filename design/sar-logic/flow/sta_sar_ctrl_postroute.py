@@ -172,7 +172,6 @@ from flow_env import (  # noqa: E402
     run_klt_request,
     run_sta_corner_sweep,
     sta_request,
-    supersedes_line,
     verdict_table,
     working_tree_dirty,
     # `run_multicorner_mode`'s `write_record: bool` parameter shadows the bare name inside it.

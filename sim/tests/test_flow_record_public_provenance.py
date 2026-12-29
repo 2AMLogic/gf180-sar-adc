@@ -186,7 +186,7 @@ class PnrRecordTests(unittest.TestCase):
         never again falls back to ORFS's 100 um."""
         footprint = {"ring_area_um2": 8000.0, "core_w_um": 80.0, "core_h_um": 80.0, "core_area_um2": 6400.0}
         with tempfile.TemporaryDirectory() as tmp:
-            request = self.pnr.build_request(_pdk(), footprint, Path(tmp) / "req.json")
+            request = self.pnr.build_request(footprint, Path(tmp) / "req.json")
             written = json.loads((Path(tmp) / "req.json").read_text())
         self.assertEqual(request["power"]["tapcell"], {"distance_um": 15})
         self.assertEqual(request["power"]["tapcell"]["distance_um"], flow_env.TAPCELL_PITCH_UM)

@@ -2,8 +2,9 @@
 """Run `klt extract --parasitics` on the adc-top blocks and mint an
 append-only evidence record.
 
-This is issue #17's Scope item 1: parasitic extraction of the DRC/LVS-clean
-`layout/adc-top/` block to a netlist, done reproducibly with the extraction
+This is issue #17's Scope item 1: parasitic extraction of the `layout/adc-top/`
+block (its DRC and LVS status is the `layout/drc/` and `layout/lvs/` record
+trails' to state, not this runner's) to a netlist, done reproducibly with the extraction
 path (tool, command, version) recorded so an outside reader can re-run it and
 reach the same numbers. It is the parasitic-extraction half of the flow
 `layout/lvs/run_lvs.py` stood up for LVS (issue #51): the same `klt extract`
@@ -391,8 +392,10 @@ def _record_lines(
     a(f"- **Record ID**: {rec_id}")
     a(
         "- **Claim**: issue #17 Scope item 1 -- parasitic extraction of the "
-        "DRC/LVS-clean `layout/adc-top/` blocks (DR-0014 four-leg bottom-plate "
-        "topology), plus every leaf cell `cells.json` names, to a netlist, "
+        "`layout/adc-top/` blocks (DR-0014 four-leg bottom-plate "
+        "topology; their DRC and LVS status is stated by the "
+        "`layout/drc/` and `layout/lvs/` record trails, not asserted here), "
+        "plus every leaf cell `cells.json` names, to a netlist, "
         "with the extraction path recorded for "
         "reproducibility. This record substantiates that the extracted "
         "netlist EXISTS and belongs to the committed geometry; it makes NO "

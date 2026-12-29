@@ -468,7 +468,7 @@ class TgateLoadTests(unittest.TestCase):
                                return_value=canned), \
              mock.patch.object(probe.R, "NGSPICE", "ngspice"), \
              mock.patch.object(probe.P, "find_pdk", return_value=object()), \
-             mock.patch.object(probe.subprocess, "run", fake_run):
+             mock.patch("probe_common.subprocess.run", fake_run):
             rc = probe.main(["sar-logic-functional-gates", "--tag", "df"])
         # issue #973: the empty fake log carries no `n = <count>` sentinel,
         # so the shared classifier rejects it as a run that never finished
@@ -499,7 +499,7 @@ class TgateLoadTests(unittest.TestCase):
                                return_value=canned), \
              mock.patch.object(probe.R, "NGSPICE", "ngspice"), \
              mock.patch.object(probe.P, "find_pdk", return_value=object()), \
-             mock.patch.object(probe.subprocess, "run", fake_run):
+             mock.patch("probe_common.subprocess.run", fake_run):
             unloaded = _unloaded_functional_deck(Path(tmp) / "unloaded.spice")
             probe.main(["sar-logic-functional-gates", "--tag", "df",
                         "--netlist", str(unloaded),
@@ -556,7 +556,7 @@ class KeepWorkspaceTests(unittest.TestCase):
                                    return_value=self.CANNED), \
                  mock.patch.object(probe.R, "NGSPICE", "ngspice"), \
                  mock.patch.object(probe.P, "find_pdk", return_value=object()), \
-                 mock.patch.object(probe.subprocess, "run", fake_run):
+                 mock.patch("probe_common.subprocess.run", fake_run):
                 probe.main(["sar-logic-timing-gates-ok",
                             "--keep", "keepdir"])
         keep = Path(td).resolve() / "keepdir"
@@ -625,7 +625,7 @@ class TruncatedRunTests(unittest.TestCase):
                                return_value=self.CANNED), \
              mock.patch.object(probe.R, "NGSPICE", "ngspice"), \
              mock.patch.object(probe.P, "find_pdk", return_value=object()), \
-             mock.patch.object(probe.subprocess, "run", fake_run), \
+             mock.patch("probe_common.subprocess.run", fake_run), \
              contextlib.redirect_stdout(buf):
             rc = probe.main(["sar-logic-timing-gates-ok"])
         return rc, buf.getvalue()

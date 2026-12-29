@@ -54,7 +54,6 @@ from __future__ import annotations
 import hashlib
 import io
 import json
-import sys
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout

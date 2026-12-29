@@ -1,0 +1,39 @@
+file: layout/adc-top/adc_block.gds
+deck: gf180mcu
+dbu_um: 0.001
+status: violations
+violations: 28
+unchecked layers in stream: 2
+warning: 210 foundry rule(s) not enforced by this deck: CO.6a, CO.6b, DF.15a_MV, DF.15b_MV, DF.16_MV, DF.17_MV, DF.19_MV, DF.1b_MV, ... (202 more) (see coverage.unmodeled_rules)
+
+rule_counts:
+  poly2.enclosing.sab.1: 28
+
+poly2.enclosing.sab.1  ADC_BLOCK  Poly2  (574780,46060)-(574780,83330)  minimum Poly2 extension beyond related SAB
+poly2.enclosing.sab.1  ADC_BLOCK  Poly2  (574780,83330)-(577380,83330)  minimum Poly2 extension beyond related SAB
+poly2.enclosing.sab.1  ADC_BLOCK  Poly2  (575780,46060)-(575780,82330)  minimum Poly2 extension beyond related SAB
+poly2.enclosing.sab.1  ADC_BLOCK  Poly2  (575780,82330)-(576380,82330)  minimum Poly2 extension beyond related SAB
+poly2.enclosing.sab.1  ADC_BLOCK  Poly2  (576380,46280)-(576380,82330)  minimum Poly2 extension beyond related SAB
+poly2.enclosing.sab.1  ADC_BLOCK  Poly2  (576380,46280)-(578980,46280)  minimum Poly2 extension beyond related SAB
+poly2.enclosing.sab.1  ADC_BLOCK  Poly2  (577380,47280)-(577380,83330)  minimum Poly2 extension beyond related SAB
+poly2.enclosing.sab.1  ADC_BLOCK  Poly2  (577380,47280)-(577980,47280)  minimum Poly2 extension beyond related SAB
+poly2.enclosing.sab.1  ADC_BLOCK  Poly2  (577980,47280)-(577980,83330)  minimum Poly2 extension beyond related SAB
+poly2.enclosing.sab.1  ADC_BLOCK  Poly2  (577980,83330)-(580580,83330)  minimum Poly2 extension beyond related SAB
+poly2.enclosing.sab.1  ADC_BLOCK  Poly2  (578980,46280)-(578980,82330)  minimum Poly2 extension beyond related SAB
+poly2.enclosing.sab.1  ADC_BLOCK  Poly2  (578980,82330)-(579580,82330)  minimum Poly2 extension beyond related SAB
+poly2.enclosing.sab.1  ADC_BLOCK  Poly2  (579580,46060)-(579580,82330)  minimum Poly2 extension beyond related SAB
+poly2.enclosing.sab.1  ADC_BLOCK  Poly2  (580580,46060)-(580580,83330)  minimum Poly2 extension beyond related SAB
+poly2.enclosing.sab.1  ADC_BLOCK  Poly2  (581130,46060)-(581130,83330)  minimum Poly2 extension beyond related SAB
+poly2.enclosing.sab.1  ADC_BLOCK  Poly2  (581130,83330)-(583730,83330)  minimum Poly2 extension beyond related SAB
+poly2.enclosing.sab.1  ADC_BLOCK  Poly2  (582130,46060)-(582130,82330)  minimum Poly2 extension beyond related SAB
+poly2.enclosing.sab.1  ADC_BLOCK  Poly2  (582130,82330)-(582730,82330)  minimum Poly2 extension beyond related SAB
+poly2.enclosing.sab.1  ADC_BLOCK  Poly2  (582730,46280)-(582730,82330)  minimum Poly2 extension beyond related SAB
+poly2.enclosing.sab.1  ADC_BLOCK  Poly2  (582730,46280)-(585330,46280)  minimum Poly2 extension beyond related SAB
+poly2.enclosing.sab.1  ADC_BLOCK  Poly2  (583730,47280)-(583730,83330)  minimum Poly2 extension beyond related SAB
+poly2.enclosing.sab.1  ADC_BLOCK  Poly2  (583730,47280)-(584330,47280)  minimum Poly2 extension beyond related SAB
+poly2.enclosing.sab.1  ADC_BLOCK  Poly2  (584330,47280)-(584330,83330)  minimum Poly2 extension beyond related SAB
+poly2.enclosing.sab.1  ADC_BLOCK  Poly2  (584330,83330)-(586930,83330)  minimum Poly2 extension beyond related SAB
+poly2.enclosing.sab.1  ADC_BLOCK  Poly2  (585330,46280)-(585330,82330)  minimum Poly2 extension beyond related SAB
+poly2.enclosing.sab.1  ADC_BLOCK  Poly2  (585330,82330)-(585930,82330)  minimum Poly2 extension beyond related SAB
+poly2.enclosing.sab.1  ADC_BLOCK  Poly2  (585930,46060)-(585930,82330)  minimum Poly2 extension beyond related SAB
+poly2.enclosing.sab.1  ADC_BLOCK  Poly2  (586930,46060)-(586930,83330)  minimum Poly2 extension beyond related SAB

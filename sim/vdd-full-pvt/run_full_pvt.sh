@@ -91,20 +91,32 @@ ENOB/SFDR citation it is meant to be read against."
 #   dr0014-sampling-extracted  27  manifest default -- GOVERNING, Gain error
 #                                  systematic (its own testbench-extracted/
 #                                  manifest, not a --netlist on the schematic
-#                                  one; sim/characterize.sh does the same)
+#                                  one; sim/characterize.sh does the same;
+#                                  pin is the PUBLISHED Gain error citation,
+#                                  20261020-233008-0bf0747. #1436's newer
+#                                  20261227-221925-77e01c9 matches the deck of
+#                                  extraction 20261227-181227-015a77f8 but is
+#                                  not cited (#886); #1458 changed the deck
+#                                  again, so neither record matches it now)
 #   adc-inl-dnl                63  manifest default (cdac 7 x 3 T x 3 V)
 #   adc-inl-dnl-extracted      27  --corners tt ss ff -- GOVERNING, INL / DNL
+#                                  (pin moved to 20261227-230925-d87a7b2 by
+#                                  #1433 on extraction 20261227-181227-015a77f8;
+#                                  predates #1458's deck)
 #   adc-power                  27  --corners tt ss ff (LOAD-BEARING, #266)
 #   adc-power-extracted        27  --corners tt ss ff -- GOVERNING, Power
+#                                  (pin moved to 20261227-221712-77e01c9 by
+#                                  #1435: it ran extraction
+#                                  20261227-181227-015a77f8, predates #1458)
 #   adc-enob-fft                9  --corners tt ss ff --temps 125 (two-stage)
 #   adc-enob-fft-extracted      9  same -- GOVERNING, ENOB / SFDR
 DECKS=(
   "dr0014-sampling|dr0014-sampling|sim/dr0014-sampling/testbench/tb_dr0014_sampling.spice||"
-  "dr0014-sampling-extracted|sim/dr0014-sampling/testbench-extracted|sim/dr0014-sampling/testbench-extracted/tb_dr0014_sampling_extracted.spice||sim/dr0014-sampling/records/20260923-104443-904af96.md"
+  "dr0014-sampling-extracted|sim/dr0014-sampling/testbench-extracted|sim/dr0014-sampling/testbench-extracted/tb_dr0014_sampling_extracted.spice||sim/dr0014-sampling/records/20261020-233008-0bf0747.md"
   "adc-inl-dnl|adc-inl-dnl|sim/adc-inl-dnl/testbench/tb_adc_inl_dnl.spice||"
-  "adc-inl-dnl-extracted|adc-inl-dnl|sim/adc-inl-dnl/testbench/tb_adc_inl_dnl_extracted.spice|--corners tt ss ff|sim/adc-inl-dnl/records/20260923-095400-904af96.md"
+  "adc-inl-dnl-extracted|adc-inl-dnl|sim/adc-inl-dnl/testbench/tb_adc_inl_dnl_extracted.spice|--corners tt ss ff|sim/adc-inl-dnl/records/20261227-230925-d87a7b2.md"
   "adc-power|adc-power|sim/adc-power/testbench/tb_adc_power.spice|--corners tt ss ff|"
-  "adc-power-extracted|adc-power|sim/adc-power/testbench/tb_adc_power_extracted.spice|--corners tt ss ff|sim/adc-power/records/20260923-102440-904af96.md"
+  "adc-power-extracted|adc-power|sim/adc-power/testbench/tb_adc_power_extracted.spice|--corners tt ss ff|sim/adc-power/records/20261227-221712-77e01c9.md"
   "adc-enob-fft|adc-enob-fft|sim/adc-enob-fft/testbench/tb_adc_enob_fft.spice|--corners tt ss ff --temps 125|"
   "adc-enob-fft-extracted|adc-enob-fft|sim/adc-enob-fft/testbench/tb_adc_enob_fft_extracted.spice|--corners tt ss ff --temps 125|sim/adc-enob-fft/records/20260923-111149-904af96.md"
 )

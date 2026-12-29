@@ -67,6 +67,13 @@ CAP_MODELS = {"mim_cap_2f0"}
 RES_DEVICE_CLASS = "ppolyf_u_1k"
 RES_SHEET_RHO_OHM_SQ = 1000.0
 
+#: The name of the `klt extract --deck` every layout netlist under
+#: `layout/adc-top/` is extracted with (`layout/lvs/run_lvs.py`,
+#: `layout/lvs/cells/cells.json`'s `deck`). An `klt lvs` request whose layout
+#: netlist carries drawn-resistor cards must name it as `layout.deck`: see
+#: `write_lvs_request`.
+EXTRACT_DECK = "gf180mcu"
+
 #: `klt extract`'s gf180mcu `CapacitorDevice` name for the 5LM MiM stack --
 #: the official PDK LVS deck's own device name, which is what the extracted
 #: netlist writes as each capacitor's model.
@@ -590,6 +597,7 @@ def write_lvs_request(
     comment: list[str],
     *,
     root: str | None = None,
+    layout_deck: str | None = None,
 ) -> None:
     """Write the `klt lvs` request document that compares the extracted
     layout netlist `<key>.spice` against the flat reference `<key>.ref.spice`
@@ -609,13 +617,28 @@ def write_lvs_request(
     file -- so a reader at the repo root runs exactly the file written,
     wherever the generator's `--outdir` pointed. The `layout` / `reference`
     netlist names resolve against the document's own directory.
+
+    `layout_deck`, when given, is written as the `layout` block's `deck`:
+    the extraction deck `<key>.spice` was extracted with. A netlist with a
+    drawn resistor needs it. `klt extract` writes a three-terminal resistor
+    as a subcircuit-call card (`X$N a b c ppolyf_u_1k r=... L=... W=...`),
+    which `NetlistSpiceReader` reads as an instance of an undefined
+    `ppolyf_u_1k` subcircuit -- so, without the deck, `klt lvs` reports a
+    `topology` mismatch against a reference that states an `R` device, on a
+    correctly drawn layout. Given the deck, it recovers the card as a device
+    of that deck class and compares `R` (issue #652; klayout-tools
+    `docs/cli/lvs.md`, "Netlist form"). Omit it for a netlist with no such
+    card.
     """
     if root is None:
         root = repo_root(os.path.dirname(os.path.abspath(__file__)))
     request_rel = os.path.relpath(path, root)
+    layout: dict[str, str] = {"netlist": f"{key}.spice", "top": top}
+    if layout_deck is not None:
+        layout["deck"] = layout_deck
     request = {
         "_comment": [*comment, "", f"    klt lvs {request_rel} --format json"],
-        "layout": {"netlist": f"{key}.spice", "top": top},
+        "layout": layout,
         "reference": {"netlist": f"{key}.ref.spice", "top": top},
     }
     with open(path, "w", encoding="utf-8") as fh:

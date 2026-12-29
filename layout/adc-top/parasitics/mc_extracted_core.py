@@ -82,10 +82,6 @@ TRANSITION = 256
 #: is silently ignored; `.options seed` freezes the draw).
 SEED = 20260805
 
-#: Conversions of settling before the measured one -- same convention as
-#: `gen_adc_top.INL_WARMUP_CONV`, imported rather than restated.
-WARMUP = None  # resolved from gtop at composition time
-
 
 def _decision_ns() -> tuple[float, float]:
     """`(measured-conversion start, its deciding strobe)` in ns."""

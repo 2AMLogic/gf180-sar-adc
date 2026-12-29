@@ -172,6 +172,15 @@ fi
 # Whether --dangerously-skip-permissions was passed (detected in main())
 SKIP_PERMISSIONS_MODE=false
 
+# Whether --strict-mcp-config was passed (detected in main()). Claude then
+# ignores every project .mcp.json, so check_mcp_server has nothing to check
+# unless --mcp-config names one of them (issue #18019).
+STRICT_MCP_MODE=false
+
+# Values of every --mcp-config argument (detected in main()). Claude loads
+# these even under --strict-mcp-config; each is a JSON file or a JSON string.
+MCP_CONFIG_VALUES=()
+
 # Global state for signal-handler log flush (issue #2586).
 # When tmux kill-session sends SIGHUP, the wrapper needs to append any
 # tee-captured output to the log file before dying.  These globals are set
@@ -182,25 +191,25 @@ _FLUSH_PRE_LOG_LINES=0     # Log file line count before CLI started
 
 # Retry state file for external observability (see issue #2296).
 # When TERMINAL_ID is set, the wrapper writes its retry/backoff state to this
-# file so agent-wait-bg.sh and the shepherd can distinguish "wrapper retrying"
-# from "claude actively working".
+# file so "wrapper retrying" can be told apart from "claude actively working".
+# Nothing in-tree reads it today (docs/design/persistence-inventory.md, E11).
 RETRY_STATE_DIR="${WORKSPACE}/.loom/retry-state"
 RETRY_STATE_FILE=""
 if [[ -n "${TERMINAL_ID}" ]]; then
     RETRY_STATE_FILE="${RETRY_STATE_DIR}/${TERMINAL_ID}.json"
 fi
 
-# Sidecar exit code file for shepherd visibility (issue #2737).
+# Sidecar exit code file (issue #2737).
 # When agent-wait returns 0 (shell idle, no claude process), the wrapper's
-# actual exit code is lost.  This file preserves it so run_worker_phase()
-# can detect failures that agent-wait missed.
+# actual exit code is lost.  This file preserves it.
+# Nothing in-tree reads it today (docs/design/persistence-inventory.md, E12).
 _EXIT_CODE_SIDECAR=""
 if [[ -n "${TERMINAL_ID}" ]]; then
     _EXIT_CODE_SIDECAR="${WORKSPACE}/.loom/exit-codes/${TERMINAL_ID}.exit"
 fi
 
 # Write the wrapper's exit code to the sidecar file.  Called on every exit
-# path (normal, pre-flight failure, signal kill) so the shepherd always has
+# path (normal, pre-flight failure, signal kill) so the sidecar always holds
 # the real exit code regardless of how the tmux session ended.
 _write_exit_sidecar() {
     local code="${1:-1}"
@@ -302,14 +311,14 @@ _flush_output_on_signal() {
     rm -f "$_FLUSH_TEMP_OUTPUT" 2>/dev/null || true
     _FLUSH_TEMP_OUTPUT=""
 
-    # Write sidecar exit code (1 = killed by signal) so the shepherd
-    # detects this wasn't a clean exit.  See issue #2737.
+    # Write sidecar exit code (1 = killed by signal) to record that
+    # this wasn't a clean exit.  See issue #2737.
     _write_exit_sidecar 1
 }
 
 # Write retry state to a JSON file for external observability (issue #2296).
-# Called when entering backoff or starting a new attempt so the shepherd
-# and agent-wait-bg.sh can see what the wrapper is doing.
+# Called when entering backoff or starting a new attempt so the file shows
+# what the wrapper is doing.
 write_retry_state() {
     if [[ -z "${RETRY_STATE_FILE}" ]]; then
         return
@@ -669,6 +678,77 @@ for name, srv in json.load(open(sys.argv[1])).get('mcpServers', {}).items():
     return 1
 }
 
+# Fill MCP_CONFIG_VALUES from the wrapper's arguments (#18019).
+# `--mcp-config=<value>` carries one value. The space form is variadic and
+# takes every following argument up to the next one that starts with `-`,
+# which is how the CLI delimits it. Exact matches only, like the
+# --strict-mcp-config scan in main(): a prompt that merely mentions the flag
+# is one argument.
+_collect_mcp_config_values() {
+    MCP_CONFIG_VALUES=()
+    local i j value
+    for ((i = 1; i <= $#; i++)); do
+        value="${!i}"
+        case "${value}" in
+            --mcp-config=*)
+                MCP_CONFIG_VALUES+=("${value#--mcp-config=}")
+                ;;
+            --mcp-config)
+                for ((j = i + 1; j <= $#; j++)); do
+                    if [[ "${!j}" == -?* ]]; then
+                        break
+                    fi
+                    MCP_CONFIG_VALUES+=("${!j}")
+                done
+                ;;
+        esac
+    done
+    return 0
+}
+
+# Canonical form of a path for comparison: absolute, `.`/`..` collapsed and
+# symlinks resolved (python3 os.path.realpath, the resolver lib/canonical-path.sh
+# uses too). A relative path is taken from the session's working directory, as
+# Claude takes a relative --mcp-config value. Prints nothing, returns 1 on an
+# empty path or when python3 is unavailable.
+_mcp_canonical_path() {
+    [[ -n "${1:-}" ]] || return 1
+    printf '%s' "$1" | "${LOOM_PYTHON}" -c '
+import os, sys
+sys.stdout.write(os.path.realpath(sys.stdin.buffer.read().decode("utf-8", "surrogateescape")))
+' 2>/dev/null
+}
+
+# Under --strict-mcp-config, emit the mcp_candidate_workspaces entries whose
+# .mcp.json a --mcp-config value names: the project configs Claude still loads
+# in strict mode (#18019). An inline JSON string or any other file matches
+# nothing, so the safehouse session config spawn-claude.sh appends never
+# turns the pre-flight back on.
+_strict_named_mcp_candidates() {
+    [[ ${#MCP_CONFIG_VALUES[@]} -gt 0 ]] || return 0
+
+    local -a named_paths=()
+    local value
+    for value in "${MCP_CONFIG_VALUES[@]}"; do
+        value="$(_mcp_canonical_path "${value}")" || continue
+        named_paths+=("${value}")
+    done
+    [[ ${#named_paths[@]} -gt 0 ]] || return 0
+
+    local candidate candidate_path
+    while IFS= read -r candidate; do
+        [[ -n "${candidate}" ]] || continue
+        candidate_path="$(_mcp_canonical_path "${candidate}/.mcp.json")" || continue
+        for value in "${named_paths[@]}"; do
+            if [[ "${value}" == "${candidate_path}" ]]; then
+                printf '%s\n' "${candidate}"
+                break
+            fi
+        done
+    done < <(mcp_candidate_workspaces)
+    return 0
+}
+
 # Pre-flight check: verify an MCP server can start.
 # Iterates the ordered candidate list from mcp_candidate_workspaces (#4349):
 # WORKSPACE's own .mcp.json first, falling back to the git common
@@ -677,7 +757,38 @@ for name, srv in json.load(open(sys.argv[1])).get('mcpServers', {}).items():
 # hard-fails when NO candidate config is healthy AND at least one candidate
 # was a real, parseable config (preserving the #4230 skip when every
 # candidate is unparseable or absent).
+#
+# Under --strict-mcp-config the session loads no project .mcp.json on its
+# own, so a broken server there cannot affect it and must not stop the
+# launch -- unless a --mcp-config value names one (#18019). Claude loads each
+# named file, so each is checked, with no fallback to the other candidate:
+# a healthy one the session does not load must not hide a broken named file.
 check_mcp_server() {
+    if [[ "${STRICT_MCP_MODE:-false}" == "true" ]]; then
+        local -a named=()
+        local line
+        while IFS= read -r line; do
+            [[ -n "${line}" ]] && named+=("${line}")
+        done < <(_strict_named_mcp_candidates)
+
+        if [[ ${#named[@]} -eq 0 ]]; then
+            log_info "Skipping project MCP pre-flight (--strict-mcp-config: .mcp.json is not loaded)"
+            return 0
+        fi
+
+        local candidate rc
+        for candidate in "${named[@]}"; do
+            log_info "MCP pre-flight: --mcp-config names ${candidate}/.mcp.json under --strict-mcp-config - checking it"
+            rc=0
+            _check_mcp_candidate "${candidate}" || rc=$?
+            if [[ ${rc} -eq 1 ]]; then
+                log_error "MCP pre-flight failed for the project config named by --mcp-config: ${candidate}/.mcp.json"
+                return 1
+            fi
+        done
+        return 0
+    fi
+
     local -a candidates=()
     local line
     while IFS= read -r line; do
@@ -1463,7 +1574,7 @@ check_auth_status() {
         fi
 
         # Unset CLAUDECODE to avoid nested-session guard when running inside
-        # a Claude Code session (e.g., during testing or shepherd-spawned builds).
+        # a Claude Code session (e.g., during testing or from its Bash tool).
         # Use timeout to prevent hanging after a long first attempt leaves
         # auth in a bad state (see issue #2472).
         auth_output=$(timeout 15 bash -c 'CLAUDECODE="" claude auth status --json 2>&1') || auth_exit_code=$?
@@ -1934,7 +2045,7 @@ _proxy_rotate() {
 # exhausted (used as the .bad_tokens reason string).
 _exhaustion_phrase() {
     local output="$1"
-    if echo "${output}" | grep -q "RATE_LIMIT_ABORT"; then
+    if grep -q "RATE_LIMIT_ABORT" <<< "${output}"; then
         echo "usage/plan limit modal (RATE_LIMIT_ABORT)"
         return
     fi
@@ -2163,7 +2274,7 @@ start_output_monitor() {
                 # the distinctive prompt text.
                 local normalized
                 normalized=$(echo "${tail_content}" | LC_ALL=C tr -cd '[:alnum:]')
-                if echo "${normalized}" | grep -qi "Stopandwaitforlimittoreset" 2>/dev/null; then
+                if grep -qi "Stopandwaitforlimittoreset" <<< "${normalized}" 2>/dev/null; then
                     log_warn "Output monitor: CLI usage/plan limit prompt detected — killing claude"
                     echo "# RATE_LIMIT_ABORT" >&2
                     pkill -INT -P $$ -f "claude" 2>/dev/null || true
@@ -2175,9 +2286,9 @@ start_output_monitor() {
                 # to "Youveused100ofyourweeklylimit...".  Unlike the plan-limit
                 # prompt, this does NOT show an interactive modal — the CLI just
                 # keeps spinning indefinitely.  Kill immediately and write the
-                # RATE_LIMIT_ABORT sentinel so the shepherd classifies this as
-                # non-retryable (same as the plan-limit case).
-                if echo "${normalized}" | grep -qi "Youveused100ofyourweeklylimit" 2>/dev/null; then
+                # RATE_LIMIT_ABORT sentinel, which `loom-daemon retry-classify`
+                # treats as non-retryable (same as the plan-limit case).
+                if grep -qi "Youveused100ofyourweeklylimit" <<< "${normalized}" 2>/dev/null; then
                     log_warn "Output monitor: Claude weekly usage limit exhausted (100%) — killing claude"
                     echo "# RATE_LIMIT_ABORT" >&2
                     pkill -INT -P $$ -f "claude" 2>/dev/null || true
@@ -2189,7 +2300,7 @@ start_output_monitor() {
                     "overloaded" "temporarily unavailable" "503 Service" \
                     "502 Bad Gateway" "No messages returned" \
                     "PreToolUse.*hook error"; do
-                    if echo "${tail_content}" | grep -qi "${pattern}" 2>/dev/null; then
+                    if grep -qi "${pattern}" <<< "${tail_content}" 2>/dev/null; then
                         found_error=true
                         break
                     fi
@@ -2280,14 +2391,14 @@ start_startup_monitor() {
             # The limit prompt often appears within seconds of startup.
             local head_normalized
             head_normalized=$(echo "${head_content}" | LC_ALL=C tr -cd '[:alnum:]')
-            if echo "${head_normalized}" | grep -qi "Stopandwaitforlimittoreset" 2>/dev/null; then
+            if grep -qi "Stopandwaitforlimittoreset" <<< "${head_normalized}" 2>/dev/null; then
                 log_warn "Startup monitor: CLI usage/plan limit prompt detected — killing claude"
                 echo "# RATE_LIMIT_ABORT" >&2
                 pkill -INT -P $$ -f "claude" 2>/dev/null || true
                 break
             fi
             # Check for 100% weekly usage limit in early output (see issue #2859).
-            if echo "${head_normalized}" | grep -qi "Youveused100ofyourweeklylimit" 2>/dev/null; then
+            if grep -qi "Youveused100ofyourweeklylimit" <<< "${head_normalized}" 2>/dev/null; then
                 log_warn "Startup monitor: Claude weekly usage limit exhausted (100%) — killing claude"
                 echo "# RATE_LIMIT_ABORT" >&2
                 pkill -INT -P $$ -f "claude" 2>/dev/null || true
@@ -2300,7 +2411,7 @@ start_startup_monitor() {
                 "MCP server failed" \
                 "MCP servers failed" \
                 "plugins failed"; do
-                if echo "${head_content}" | grep -qi "${pattern}" 2>/dev/null; then
+                if grep -qi "${pattern}" <<< "${head_content}" 2>/dev/null; then
                     found_failure=true
                     matched_pattern="${pattern}"
                     break
@@ -2548,9 +2659,9 @@ format_duration() {
 # calling-convention selection directly, without needing a real TTY on
 # stdin to reach it through run_with_retry's `[ -t 0 ]` branch.
 _run_via_script() {
-    local temp_output="$1"
+    local temp_output="$1" script_version
     shift
-    if script --version 2>/dev/null | grep -q util-linux; then
+    if script_version="$(script --version 2>/dev/null)" && grep -q util-linux <<< "${script_version}"; then
         # util-linux `script -c` exits 0 regardless of the child's exit
         # status unless `-e`/`--return` is passed, and the retry/error-
         # classification ladder in run_with_retry keys off `exit_code` --
@@ -2650,8 +2761,8 @@ run_with_retry() {
         #    Run claude directly with tee for error detection.
         start_output_monitor "${temp_output}" "${monitor_pid_file}"
         start_startup_monitor "${temp_output}" "${startup_monitor_pid_file}"
-        # Write sentinel marker so _is_low_output_session() in the shepherd can
-        # distinguish wrapper pre-flight output from actual Claude CLI output.
+        # Write sentinel marker so loom-daemon (sweep_registry::crash_signals)
+        # can tell a death in wrapper pre-flight from one after the CLI started.
         # The "# " prefix means it is also filtered as a header line.
         echo "# CLAUDE_CLI_START" >&2
         if [[ -z "$_reply_id" ]]; then
@@ -2671,7 +2782,7 @@ run_with_retry() {
             export TMPDIR
         fi
         # Detect slash command prompt in arguments (e.g., "/loom:judge 2434").
-        # On-demand workers spawned by the shepherd receive a slash command
+        # Workers spawned by `loom-daemon` receive a slash command
         # as a positional prompt argument.  This flag is used for log-capture
         # heuristics (fallback append when pipe-pane misses output).
         # Note: we do NOT switch to --print mode for slash commands because
@@ -2987,8 +3098,8 @@ run_preflight_checks() {
             log_warn "Authentication pre-flight check failed (non-fatal in --dangerously-skip-permissions mode)"
         else
             log_error "Authentication pre-flight check failed"
-            # Write sentinel so the shepherd can distinguish auth failures from
-            # generic low-output sessions and avoid futile retries.  See issue #2508.
+            # Write sentinel so loom-daemon's role_runner can classify this as an
+            # auth pre-flight failure and avoid futile retries.  See issue #2508.
             echo "# AUTH_PREFLIGHT_FAILED" >&2
             return 1
         fi
@@ -2997,8 +3108,8 @@ run_preflight_checks() {
     log_info "Running MCP server pre-flight check..."
     if ! check_mcp_server; then
         log_error "MCP server pre-flight check failed"
-        # Write sentinel so the shepherd can distinguish MCP pre-flight failures
-        # from generic low-output sessions.  Mirrors AUTH_PREFLIGHT_FAILED.
+        # Write sentinel so loom-daemon's role_runner and sweep_registry classify
+        # this as an MCP pre-flight failure.  Mirrors AUTH_PREFLIGHT_FAILED.
         # See issue #2706.
         echo "# MCP_PREFLIGHT_FAILED" >&2
         return 1
@@ -3088,6 +3199,15 @@ main() {
             break
         fi
     done
+    # Exact match only: a prompt that merely mentions the flag is one argument.
+    for arg in "$@"; do
+        if [[ "$arg" == "--strict-mcp-config" ]]; then
+            STRICT_MCP_MODE=true
+            break
+        fi
+    done
+    _collect_mcp_config_values "$@"
+
     if [[ "${SKIP_PERMISSIONS_MODE}" == "true" ]]; then
         log_info "Skip-permissions mode: ON (--dangerously-skip-permissions detected)"
     fi

@@ -8,6 +8,15 @@ git-ignored staging tree under ``sim/.work/.stage/``, stored through
 record reach the repo. The store is checked BEFORE simulating, and any store
 failure exits 10 with nothing committed (fail closed; the staged bytes are
 kept). ``--no-write`` runs need no store.
+
+SUBMIT NOW, COLLECT LATER (issue #1373): a grid longer than one session is
+launched with ``--submit-only`` (``klt sim --submit-only`` per supply request,
+no record) and recorded by a later ``--collect <submission dir>`` (``klt sim
+--job-status`` then ``--attach``). The submission under ``sim/.work/`` holds
+the submitting run's record inputs -- record id, git state, start time, flags,
+netlist and manifest sha256, and each receipt as it arrived -- so the record
+is built from them, and is refused if the netlist or manifest changed, if a
+job is still running, or if a unit never reported.
 """
 
 from __future__ import annotations
@@ -205,6 +214,39 @@ def build_parser() -> argparse.ArgumentParser:
         "fleet's instance cap. Default: every shard is submitted at once.",
     )
     parser.add_argument(
+        "--max-workers",
+        type=int,
+        default=None,
+        metavar="N",
+        help="batch path only (`options.max_workers`): run at most N "
+        "ngspice at once inside each fleet job, replacing the core-derived "
+        "width (one per physical core: 8 on a c7i.4xlarge). A memory-heavy "
+        "deck -- an extracted transient peaking at a few GB per ngspice -- is "
+        "OOM-killed (`engine_killed`) at that width on a ~32 GiB instance, and "
+        "its units are lost; N=4 trades wall time for completeness. Scheduling "
+        "only: no measured value changes. A klt client newer than 0.10.0 may "
+        "report `requested_max_workers` and `worker_max_workers` under "
+        "`environment.remote`; 0.10.0 enforces the limit but reports neither. "
+        "Default: klt's core-derived width. Refused on --backend local and "
+        "remote (including when auto resolves to either) and on a klt client "
+        "older than 0.10.0, which would not keep the limit.",
+    )
+    parser.add_argument(
+        "--mem-per-worker-mb",
+        type=float,
+        default=None,
+        metavar="MIB",
+        help="batch path only (`options.mem_per_worker_mb`): declare "
+        "the per-ngspice peak footprint in MiB (e.g. one unit's peak RSS) and "
+        "the job's host lowers the pool to "
+        "max(1, min(width, floor((available - 2 GiB) / MIB))) from its own "
+        "MemAvailable, so the bound follows the instance type the fleet hands "
+        "out instead of assuming one. Stacks with --max-workers (the cap "
+        "applies on top) and replaces neither a job ceiling nor --timeout. "
+        "Scheduling only. Default: unset -- klt sizes the pool from cores "
+        "alone.",
+    )
+    parser.add_argument(
         "--capacity-retries",
         type=int,
         default=0,
@@ -222,6 +264,37 @@ def build_parser() -> argparse.ArgumentParser:
         "runner/client version must match under 'enforce'; use e.g. "
         "`uvx --from klayout-tools==X.Y.Z klt` for a throwaway matching client "
         "instead of changing the host's tool.",
+    )
+    deferred = parser.add_argument_group(
+        "submit now, collect later (issue #1373)",
+        "A grid longer than one session: `--submit-only` launches it on the batch "
+        "fleet and exits; `--collect` attaches to the jobs later and writes the "
+        "ordinary record, from the flags, record id and netlist/manifest digests "
+        "the submitting run laid down.",
+    )
+    deferred.add_argument(
+        "--submit-only",
+        action="store_true",
+        help="batch path only: launch every per-supply request with `klt sim "
+        "--submit-only` and exit 0 without waiting -- no record is written. The "
+        "requests, receipts and the record inputs (record id, git state, start "
+        "time, flags, netlist and manifest sha256) are saved under the work dir, "
+        "which is printed as the submission to hand to a later `--collect`. Every "
+        "request is launched at once (`--submit-only` cannot be combined with "
+        "`--batch-set`), so `--max-in-flight` and `--capacity-retries` are refused; "
+        "bound what the grid occupies with `--max-concurrent-jobs` instead. Deck "
+        "transport and `--backend remote` are refused by name.",
+    )
+    deferred.add_argument(
+        "--collect",
+        metavar="SUBMISSION_DIR",
+        help="collect a `--submit-only` submission into an ordinary record: reads "
+        "every job with `klt sim --job-status`, attaches with `--attach`, and "
+        "scores the reports exactly as the blocking path. Refuses, writing "
+        "nothing, a netlist or manifest that changed since the submit, a job the "
+        "fleet has not finished (collect again later), or a unit whose result was "
+        "never observed. The record takes the submitting run's flags; EXPERIMENT, "
+        "when given, must name the same experiment.",
     )
     parser.add_argument(
         "--ngspice-threads",
@@ -495,9 +568,148 @@ def _write_json(path: Path, payload) -> None:
     path.write_text(json.dumps(payload, indent=2) + "\n")
 
 
+def _prepare_supply_set(args, tb, pdk, plan, corner_list, temperatures, supplies,
+                        klt_dir: Path, block: dict, pool: dict | None = None,
+                        save_vectors: list[str] | None = None):
+    """Build a fresh grid's per-supply requests and lay them down; return the members.
+
+    The one place a run's flags reach a ``klt sim`` request
+    (:func:`batch.build_supply_set`), so a blocking run
+    (:func:`_run_through_klt`) and a ``--submit-only`` one
+    (:func:`_submit_through_klt`) send the same request for the same grid and
+    flags. One request per supply value, each body binding ``.param
+    vdd_val=<V>`` (issue #505): klt's corners.supply_v axis can only alter a
+    source, and vdd_val also sets the clocks, references and thresholds at
+    parse time. What becomes of the members -- launched and read back, or
+    launched and receipted -- stays with the caller. ``pool`` is the
+    worker-pool bound (:func:`batch.pool_options`), validated by the caller
+    before anything is launched. ``save_vectors`` is the save list ``run``
+    derived once for the grid under ``--save-measured-vectors`` (``None``
+    with the flag off); it is not derived here again.
+    """
+    members = batch_mod.build_supply_set(
+        tb, pdk, plan, corner_list, temperatures, supplies,
+        timeout_s=args.timeout,
+        num_threads=args.ngspice_threads,
+        save_vectors=save_vectors,
+        batch=block,
+        pool=pool,
+    )
+    klt_dir.mkdir(parents=True, exist_ok=True)
+    for member in members:
+        (klt_dir / member.body_name).write_text(member.body)
+        (klt_dir / member.request_name).write_text(batch_mod.request_text(member.request))
+    return members
+
+
+def _check_deferred_route(args, tb, route: str, decks: bool, requested_backend: str) -> None:
+    """Refuse, by name and before anything launches, a shape the deferred path
+    (:func:`_submit_through_klt` / :func:`collect`) does not carry.
+
+    Raises :class:`batch.BatchError`. A collecting run re-checks the manifest
+    it verified by digest, so in practice this guards the submit.
+    """
+    what = "--collect" if not args.submit_only else "--submit-only"
+    if route != "klt":
+        raise batch_mod.BatchError(
+            f"{what} hands the grid to the batch fleet, but this run resolved to the "
+            f"local runner (--backend {args.backend}); pass --backend batch, or drop the flag"
+        )
+    if decks:
+        raise batch_mod.BatchError(
+            f"{what} does not carry deck transport ({tb.directory / tb_mod.MANIFEST_NAME} "
+            "sets \"klt_decks\": true): this path submits and attaches the per-supply "
+            "corner requests only. Run the grid as a blocking `klt sim` run instead."
+        )
+    if requested_backend != "batch":
+        raise batch_mod.BatchError(
+            f"{what} needs the batch fleet, but the backend resolved to "
+            f"{requested_backend!r}: `--backend remote` provisions an instance for one "
+            "blocking run and cannot be attached to later. Pass --backend batch."
+        )
+    if args.max_in_flight is not None or args.capacity_retries:
+        raise batch_mod.BatchError(
+            f"{what} cannot take --max-in-flight or --capacity-retries: both bound "
+            "`klt sim --batch-set`, which `--submit-only` cannot be combined with, so "
+            "every request is launched at once. Bound what the grid occupies with "
+            "--max-concurrent-jobs instead."
+        )
+
+
+def _submit_through_klt(
+    args, tb, pdk, plan, corner_list, temperatures, supplies, workdir, record_id,
+    started_utc, git, pdk_root=None, pool=None, save_vectors=None,
+) -> Path:
+    """Launch the grid with ``klt sim --submit-only`` and leave it to a later ``--collect``.
+
+    Returns the submission directory (the work dir). The submission document
+    (:class:`batch.Submission`) is written before anything launches and
+    rewritten as each receipt arrives, so the job ids survive a submit that is
+    killed or fails part-way; a failed submit leaves it marked ``failed`` for
+    :func:`collect` to refuse. Nothing is recorded here, and nothing runs on
+    this host. ``save_vectors`` is the save list ``run`` derived once for
+    the grid (:func:`_prepare_supply_set`).
+    """
+    block, requested = _klt_batch_and_backend(args)
+    klt_dir = workdir / "klt"
+    members = _prepare_supply_set(
+        args, tb, pdk, plan, corner_list, temperatures, supplies, klt_dir, block, pool,
+        save_vectors=save_vectors,
+    )
+    submission = batch_mod.Submission(
+        experiment=tb.experiment,
+        # Resolved: a later session may run from another working directory.
+        testbench_path=str(tb.directory.resolve()),
+        record_id=record_id,
+        started_utc=started_utc,
+        git=git,
+        args=vars(args),
+        netlist_path=str(tb.netlist.resolve()),
+        netlist_sha256=tb.netlist_sha256,
+        manifest_sha256=tb.manifest_sha256,
+        pdk_variant=pdk.variant,
+        pdk_version=pdk.version,
+        requested_backend=requested,
+        members=[batch_mod.MemberSubmission.of(m) for m in members],
+    )
+    path = workdir / batch_mod.SUBMISSION_NAME
+    wall_start = time.monotonic()
+    batch_mod.write_submission(submission, path)
+
+    def note(member, receipt):
+        submission.record_receipt(member.stem, receipt)
+        batch_mod.write_submission(submission, path)
+        if not args.quiet:
+            print(f"[{len(submission.launched_jobs())} launched] {member.request_name}: "
+                  f"{batch_mod.describe_receipt(receipt)}")
+
+    try:
+        batch_mod.submit_only(
+            members, klt_dir, klt_dir / "out", requested, klt_cmd=args.klt_cmd,
+            pdk_root=pdk_root, on_receipt=note,
+        )
+    except batch_mod.BatchError as exc:
+        submission.fail(str(exc), time.monotonic() - wall_start)
+        batch_mod.write_submission(submission, path)
+        launched = submission.launched_jobs()
+        raise batch_mod.BatchError(
+            f"{exc}\nThe submission {path} is incomplete and cannot be collected; "
+            "submit the grid again."
+            + (
+                f" Its earlier requests are left running on the fleet -- cancel each "
+                f"with `klt sim --cancel <job-id>`: {', '.join(launched)}."
+                if launched else ""
+            )
+        ) from exc
+    submission.finish(time.monotonic() - wall_start)
+    batch_mod.write_submission(submission, path)
+    return workdir
+
+
 def _run_through_klt(
     args, tb, pdk, plan, corner_list, temperatures, supplies, points,
     workdir, log_dir, stage_exp, record_id, no_write, progress, pins, pdk_root=None,
+    submission=None, pool=None, save_vectors=None,
 ):
     """Submit the grid as a ``klt sim`` request and read the report back.
 
@@ -507,31 +719,43 @@ def _run_through_klt(
     under which the variant is the captured ``pdk`` tree
     (``batch.klt_pdk_root``); the ``klt sim`` child gets it in ``PDK_ROOT`` so
     its client PDK stamp describes that install (issue #1343).
-    """
-    save_vectors = runner.measured_vectors(tb) if args.save_measured_vectors else None
-    block, requested = _klt_batch_and_backend(args)
-    # One request per supply value, each body binding `.param vdd_val=<V>`
-    # (issue #505): klt's corners.supply_v axis can only alter a source, and
-    # vdd_val also sets the clocks, references and thresholds at parse time.
-    members = batch_mod.build_supply_set(
-        tb, pdk, plan, corner_list, temperatures, supplies,
-        timeout_s=args.timeout,
-        num_threads=args.ngspice_threads,
-        save_vectors=save_vectors,
-        batch=block,
-    )
-    klt_dir = workdir / "klt"
-    klt_dir.mkdir(parents=True, exist_ok=True)
-    for member in members:
-        (klt_dir / member.body_name).write_text(member.body)
-        (klt_dir / member.request_name).write_text(batch_mod.request_text(member.request))
 
-    outcomes, envelope = batch_mod.submit_set(
-        members, klt_dir, klt_dir / "out", requested, klt_cmd=args.klt_cmd,
-        max_in_flight=args.max_in_flight,
-        capacity_retries=args.capacity_retries,
-        pdk_root=pdk_root,
-    )
+    With ``submission`` (:class:`batch.Submission`, issue #1373) this is the
+    collecting half of a ``--submit-only`` run: the members are the files the
+    submit laid down, read back and checked against their digests, and the
+    reports come from ``--attach`` instead of a fresh submit. From the
+    outcomes on, both paths are one.
+
+    ``save_vectors`` is the save list ``run`` derived once for the grid under
+    ``--save-measured-vectors`` (``None`` with the flag off). A fresh run
+    stages its requests with it; either run's runner caveat is raised when it
+    has entries, exactly as a request's ``save_mode`` is set when it does.
+    """
+    block, requested = _klt_batch_and_backend(args)
+    klt_dir = workdir / "klt"
+    deferred = None
+    if submission is not None:
+        members = batch_mod.load_submitted_set(submission, klt_dir)
+        outcomes = batch_mod.collect_set(
+            members, submission.receipts(), klt_dir, klt_dir / "out", requested,
+            klt_cmd=args.klt_cmd, pdk_root=pdk_root,
+        )
+        envelope = None
+        deferred = {
+            "submitted_utc": submission.started_utc,
+            "collected_utc": _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds"),
+        }
+    else:
+        members = _prepare_supply_set(
+            args, tb, pdk, plan, corner_list, temperatures, supplies, klt_dir, block, pool,
+            save_vectors=save_vectors,
+        )
+        outcomes, envelope = batch_mod.submit_set(
+            members, klt_dir, klt_dir / "out", requested, klt_cmd=args.klt_cmd,
+            max_in_flight=args.max_in_flight,
+            capacity_retries=args.capacity_retries,
+            pdk_root=pdk_root,
+        )
     if envelope is not None:
         _write_json(klt_dir / "set-report.json", envelope)
     for member, outcome in zip(members, outcomes):
@@ -548,7 +772,7 @@ def _run_through_klt(
     # record claims to have run on (issue #760).
     scored = batch_mod.scored_outcomes(outcomes, results)
     execution = batch_mod.execution_summary(
-        outcomes, members, requested, identity=scored
+        outcomes, members, requested, identity=scored, deferred=deferred
     )
     if not no_write:
         snap_dir = stage_exp / report.SNAPSHOT_DIR
@@ -577,7 +801,8 @@ def _run_through_klt(
 
 
 def _run_decks_through_klt(args, tb, pdk, points, workdir, log_dir, stage_exp, record_id,
-                           no_write, progress, pins, pdk_root=None):
+                           no_write, progress, pins, pdk_root=None, pool=None,
+                           save_vectors=None):
     """Submit the grid as one ``klt sim`` deck-list request and score it back.
 
     The deck-transport twin of :func:`_run_through_klt`: nothing about the
@@ -590,26 +815,30 @@ def _run_decks_through_klt(args, tb, pdk, points, workdir, log_dir, stage_exp, r
     captured tree the model files were staged from (``batch.klt_pdk_root``);
     the ``klt sim`` child gets it in ``PDK_ROOT`` (issue #1343).
 
-    The report is attested once (:func:`batch.check_units`), right after it
-    comes back; the scorer and the execution summary share that one
-    attestation, so the counts the record carries are the facts the points
-    were judged on.
+    ``save_vectors`` is the save list ``run`` derived once for the grid under
+    ``--save-measured-vectors`` (``None`` with the flag off); every deck is
+    composed with it. The runner caveat goes by the flag, as before.
+
+    The report is scored once (:func:`batch.deck_results`), right after it
+    comes back: one transcript read per point, which the point's check is
+    derived from and which is then scored and retained. The scorer returns
+    that :class:`batch.DeckAttestation` beside the results, and the
+    execution summary reads it, so the counts the record carries are the
+    facts the points were judged on.
     """
     block, requested = _klt_batch_and_backend(args)
     build = batch_mod.build_deck_request(
         tb, pdk, points, timeout_s=args.timeout,
         num_threads=args.ngspice_threads, save_measured=bool(args.save_measured_vectors),
-        batch=block,
+        batch=block, pool=pool, save_vectors=save_vectors,
     )
     deck_dir = workdir / "klt-decks"
     request_path = batch_mod.write_deck_request(build, deck_dir)
     outdir = deck_dir / "out"
     klt_report = batch_mod.submit_decks(request_path, outdir, requested, klt_cmd=args.klt_cmd,
                                         pdk_root=pdk_root)
-    attestation = batch_mod.check_units(build, klt_report, outdir)
-    results = batch_mod.deck_results(
+    results, attestation = batch_mod.deck_results(
         tb, points, build, klt_report, outdir, log_dir or workdir, args.timeout,
-        attestation=attestation,
     )
     for result in results:
         progress(result)
@@ -634,8 +863,33 @@ def _run_decks_through_klt(args, tb, pdk, points, workdir, log_dir, stage_exp, r
     return results, execution, engine_label, batch_mod.deck_toolchain_drifts(klt_report, pins, results)
 
 
-def run(args: argparse.Namespace) -> int:
-    tb_path = _resolve_tb_path(args.testbench)
+def _clear_staged(stage_exp: Path, log_dir: Path, record_id: str) -> int:
+    """Remove what an earlier, failed collect of this record staged, and count it.
+
+    A collect that failed after staging (the store refused, say) leaves this
+    record's bytes under the git-ignored stage tree, and the record id is the
+    submission's -- a retry cannot mint another. They are regenerated from the
+    same reports, so they are cleared here rather than tripping the append-only
+    guard on its own leftovers. Only this record id's files are touched.
+    """
+    cleared = 0
+    for path in (stage_exp / report.SNAPSHOT_DIR).glob(f"{record_id}.*"):
+        path.unlink()
+        cleared += 1
+    if log_dir.is_dir():
+        cleared += sum(1 for _ in log_dir.rglob("*"))
+        shutil.rmtree(log_dir, ignore_errors=True)
+    return cleared
+
+
+def run(args: argparse.Namespace, submission: batch_mod.Submission | None = None) -> int:
+    """One grid. With ``submission`` this is the collecting half of a
+    ``--submit-only`` run (issue #1373): the record is built from what the
+    submitting session laid down, and the reports come from ``--attach``.
+    ``args.collect`` names the directory holding it and is this run's work
+    dir, whatever this session's ``WORK_DIR`` (issue #1376)."""
+    collecting = submission is not None
+    tb_path = Path(submission.testbench_path) if collecting else _resolve_tb_path(args.testbench)
     tb = tb_mod.load(tb_path)
 
     if args.netlist:
@@ -665,6 +919,13 @@ def run(args: argparse.Namespace) -> int:
             file=sys.stderr,
         )
         return EXIT_ENVIRONMENT
+    if collecting:
+        # The grid that ran was exported from these two files; refuse an edit.
+        try:
+            batch_mod.check_submission_inputs(submission, tb)
+        except batch_mod.BatchError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return EXIT_ENVIRONMENT
 
     extensions = merge_extensions(tb.evidence, args)
 
@@ -681,6 +942,12 @@ def run(args: argparse.Namespace) -> int:
     except (PdkNotFound, UnknownVariant) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return EXIT_ENVIRONMENT
+    if collecting:
+        try:
+            batch_mod.check_submission_pdk(submission, pdk)
+        except batch_mod.BatchError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return EXIT_ENVIRONMENT
     try:
         pins = toolchain_mod.load_pins()
     except toolchain_mod.PinsError as exc:
@@ -729,8 +996,30 @@ def run(args: argparse.Namespace) -> int:
     except batch_mod.BatchError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return EXIT_ENVIRONMENT
+    # The pool bound is checked on every route, before klt is invoked, a record
+    # id is reserved or a point starts. A collect replays the flags of jobs
+    # already launched: nothing to gate there.
+    try:
+        pool = batch_mod.pool_options(args.max_workers, args.mem_per_worker_mb)
+        if pool and not collecting and route != "klt":
+            batch_mod.check_pool_support("local")
+    except batch_mod.BatchError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        print("nothing was launched, and no point was run on this host.", file=sys.stderr)
+        return EXIT_ENVIRONMENT
     plan = None
     decks = route == "klt" and tb.klt_decks
+    if args.submit_only or collecting:
+        # Issue #1373: a shape the deferred path does not carry is refused by
+        # name here, before anything is launched.
+        try:
+            _check_deferred_route(
+                args, tb, route, decks, batch_mod.klt_backend_name(args.backend)
+            )
+        except batch_mod.BatchError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            print("nothing was launched, and no point was run on this host.", file=sys.stderr)
+            return EXIT_ENVIRONMENT
     if route == "klt":
         try:
             if decks:
@@ -752,6 +1041,15 @@ def run(args: argparse.Namespace) -> int:
                 file=sys.stderr,
             )
             return EXIT_ENVIRONMENT
+        if pool and not collecting:
+            try:
+                batch_mod.check_pool_support(
+                    batch_mod.klt_backend_name(args.backend), args.klt_cmd
+                )
+            except batch_mod.BatchError as exc:
+                print(f"error: {exc}", file=sys.stderr)
+                print("nothing was launched, and no point was run on this host.", file=sys.stderr)
+                return EXIT_ENVIRONMENT
         if args.sabotage_corners:
             print("error: --sabotage-corners is a local self-test; use --backend local",
                   file=sys.stderr)
@@ -799,24 +1097,41 @@ def run(args: argparse.Namespace) -> int:
             return EXIT_NOT_STORED
 
     jobs = args.jobs or min(8, (os.cpu_count() or 2))
-    started = _dt.datetime.now(_dt.timezone.utc)
-    # Sample git state *before* the run: the harness writes its own per-corner
-    # logs into the tracked evidence tree, so sampling afterwards would mark
-    # every record as taken against a dirty tree.
-    git = report.git_provenance(REPO_ROOT)
-    # reserve_dir: every run -- --no-write included -- creates its own
-    # workdir, so reserving the id there atomically (rather than against
-    # records_dir, which is only written at the very end of a run) stops two
-    # concurrent runs of the same experiment started in the same second from
-    # minting the same record-id (#377). It is scratch (sim/.work/, never
-    # tracked as evidence), so a --no-write run reserving here still never
-    # touches the evidence tree.
     work_base = WORK_DIR / tb.experiment
-    record_id = report.allocate_record_id(
-        REPO_ROOT, records_dir, started, git=git, reserve_dir=work_base
-    )
-    workdir = work_base / record_id
+    if collecting:
+        # The record id, git state and start time are the submitting run's:
+        # they describe the tree the grid was exported from, and the id is
+        # already reserved under the work dir that holds the submission.
+        record_id = submission.record_id
+        git = submission.git
+        started_utc = submission.started_utc
+        workdir = Path(args.collect).resolve()
+    else:
+        started = _dt.datetime.now(_dt.timezone.utc)
+        # Sample git state *before* the run: the harness writes its own per-corner
+        # logs into the tracked evidence tree, so sampling afterwards would mark
+        # every record as taken against a dirty tree.
+        git = report.git_provenance(REPO_ROOT)
+        # reserve_dir: every run -- --no-write included -- creates its own
+        # workdir, so reserving the id there atomically (rather than against
+        # records_dir, which is only written at the very end of a run) stops two
+        # concurrent runs of the same experiment started in the same second from
+        # minting the same record-id (#377). It is scratch (sim/.work/, never
+        # tracked as evidence), so a --no-write run reserving here still never
+        # touches the evidence tree.
+        record_id = report.allocate_record_id(
+            REPO_ROOT, records_dir, started, git=git, reserve_dir=work_base
+        )
+        started_utc = started.isoformat(timespec="seconds")
+        workdir = work_base / record_id
     log_dir = None if no_write else stage_exp / report.CORNERS_DIR / record_id
+    if collecting and not no_write:
+        cleared = _clear_staged(stage_exp, log_dir, record_id)
+        if cleared:
+            print(
+                f"note: cleared {cleared} staged leftover(s) of an earlier collect of "
+                f"{record_id} that did not store", file=sys.stderr,
+            )
 
     if not args.quiet:
         print(f"experiment: {tb.experiment}"
@@ -828,6 +1143,8 @@ def run(args: argparse.Namespace) -> int:
                   + " -- grid runs off this host; engine/PDK checked from klt's report")
         else:
             print(f"ngspice   : {ngspice}")
+        if collecting:
+            print(f"collect   : {args.collect}  (submitted {submission.started_utc})")
         print(f"corners   : {', '.join(c.name for c in corner_list)}")
         print(f"temps (C) : {', '.join(report._fmt(t) for t in temperatures)}")
         print(f"supply (V): {', '.join(report._fmt(v) for v in supplies)} "
@@ -867,9 +1184,10 @@ def run(args: argparse.Namespace) -> int:
 
     # Fail fast on a save list this manifest cannot express, before any point
     # runs -- the alternative is discovering it at the far end of a long grid.
+    save_vectors = None
     if args.save_measured_vectors:
         try:
-            runner.measured_vectors(tb)
+            save_vectors = runner.measured_vectors(tb)
         except runner.UnsupportedSaveList as exc:
             print(f"error: --save-measured-vectors: {exc}", file=sys.stderr)
             return EXIT_ENVIRONMENT
@@ -882,22 +1200,38 @@ def run(args: argparse.Namespace) -> int:
             # directory's parent leads there only when that directory carries
             # the name (a variant link may point at `<variant>-<rev>`).
             with batch_mod.klt_pdk_root(pdk.path, pdk.variant) as pdk_root:
-                if decks:
+                if args.submit_only:
+                    submission_dir = _submit_through_klt(
+                        args, tb, pdk, plan, corner_list, temperatures, supplies,
+                        workdir, record_id, started_utc, git, pdk_root=pdk_root, pool=pool,
+                        save_vectors=save_vectors,
+                    )
+                elif decks:
                     results, execution, ngspice, fleet_drifts = _run_decks_through_klt(
                         args, tb, pdk, points,
                         workdir, log_dir, stage_exp, record_id, no_write, progress, pins,
-                        pdk_root=pdk_root,
+                        pdk_root=pdk_root, pool=pool, save_vectors=save_vectors,
                     )
                 else:
                     results, execution, ngspice, fleet_drifts = _run_through_klt(
                         args, tb, pdk, plan, corner_list, temperatures, supplies, points,
                         workdir, log_dir, stage_exp, record_id, no_write, progress, pins,
-                        pdk_root=pdk_root,
+                        pdk_root=pdk_root, submission=submission, pool=pool,
+                        save_vectors=save_vectors,
                     )
         except batch_mod.BatchError as exc:
             print(f"error: {exc}", file=sys.stderr)
             print("nothing was recorded, and no point was run on this host.", file=sys.stderr)
             return EXIT_ENVIRONMENT
+        if args.submit_only:
+            # Issue #1373: launched, not recorded. The grid is the fleet's now;
+            # a later session turns it into the record.
+            print()
+            print(f"submission: {submission_dir}")
+            print(f"collect   : python3 sim/run_corners.py --collect {submission_dir}")
+            print(f"work dir  : {workdir}")
+            print("status    : SUBMITTED (no record written)")
+            return EXIT_OK
         scored = any(r.status in ("ok", "failed") for r in results)
         if fleet_drifts and not scored:
             print("note: no point produced a result, so klt reported no engine/PDK "
@@ -923,6 +1257,7 @@ def run(args: argparse.Namespace) -> int:
                 log_dir=log_dir,
                 num_threads=args.ngspice_threads,
                 save_measured_only=args.save_measured_vectors,
+                save_vectors=save_vectors,
             )
         except NgspiceMissing as exc:
             print(f"error: {exc}", file=sys.stderr)
@@ -930,7 +1265,11 @@ def run(args: argparse.Namespace) -> int:
         except runner.UnsupportedSaveList as exc:
             print(f"error: --save-measured-vectors: {exc}", file=sys.stderr)
             return EXIT_ENVIRONMENT
+    # A collected run's wall is both of its sessions -- the submit's launch and
+    # this attach -- not the hours the fleet ran unattended in between.
     wall = time.monotonic() - wall_start
+    if collecting:
+        wall += submission.submit_wall_s
 
     # Public environment provenance (#1252), collected where the record is
     # built -- the launcher for a batch run, which is the host the lines
@@ -954,7 +1293,7 @@ def run(args: argparse.Namespace) -> int:
         ngspice=ngspice,
         repo_root=REPO_ROOT,
         record_id=record_id,
-        started_utc=started.isoformat(timespec="seconds"),
+        started_utc=started_utc,
         wall_seconds=wall,
         claim=args.claim,
         supersedes=args.supersedes,
@@ -1070,6 +1409,66 @@ def run(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def collect(args: argparse.Namespace) -> int:
+    """Collect a ``--submit-only`` submission into an ordinary record (issue #1373).
+
+    The submission is self-describing: the experiment, the flags that shape
+    the record and the files ``--attach`` needs all come from it, and
+    :func:`run` builds the record under the submitting run's flags. Only
+    ``--quiet`` is this invocation's. An ``EXPERIMENT`` given beside
+    ``--collect`` must name the same experiment. The bodies, requests and
+    attach outputs are read from ``<dir>/klt`` -- the directory as given, not
+    one rebuilt from this session's ``WORK_DIR`` -- so a submission collects
+    from wherever it is handed over (issue #1376).
+    """
+    directory = Path(args.collect).resolve()
+    try:
+        submission = batch_mod.load_submission(directory)
+    except batch_mod.BatchError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_ENVIRONMENT
+    document = directory / batch_mod.SUBMISSION_NAME
+    if submission.state != batch_mod.SUBMISSION_SUBMITTED:
+        launched = submission.launched_jobs()
+        print(
+            f"error: {document} is not a complete submission (state {submission.state!r}"
+            + (f": {submission.error}" if submission.error else "")
+            + "); it cannot be collected -- submit the grid again."
+            + (
+                " Its earlier requests are left running on the fleet -- cancel each with "
+                f"`klt sim --cancel <job-id>`: {', '.join(launched)}."
+                if launched else ""
+            ),
+            file=sys.stderr,
+        )
+        return EXIT_ENVIRONMENT
+    if args.testbench:
+        try:
+            named = _resolve_tb_path(args.testbench)
+        except FileNotFoundError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return EXIT_ENVIRONMENT
+        if named.resolve() != Path(submission.testbench_path).resolve():
+            print(
+                f"error: --collect {args.collect} holds a submission of "
+                f"{submission.experiment!r}, not {args.testbench!r}; the submission names "
+                "its experiment, so drop EXPERIMENT",
+                file=sys.stderr,
+            )
+            return EXIT_ENVIRONMENT
+    # Replay the submitting run's flags. New ones take their defaults, so a
+    # harness that gained a flag since the submit still collects.
+    replay = argparse.Namespace(
+        **{**vars(build_parser().parse_args([])), **submission.args}
+    )
+    replay.collect, replay.submit_only, replay.quiet = args.collect, False, args.quiet
+    if replay.netlist:
+        # As absolute as it was when the submit resolved it, whatever this
+        # session's working directory is.
+        replay.netlist = submission.netlist_path
+    return run(replay, submission=submission)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -1080,6 +1479,15 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_check_env()
     if args.print_env:
         return cmd_print_env()
+    if args.collect and args.submit_only:
+        print(
+            "error: --collect and --submit-only are alternatives: one launches the "
+            "grid, the other records it",
+            file=sys.stderr,
+        )
+        return EXIT_ENVIRONMENT
+    if args.collect:
+        return collect(args)
     if not args.testbench:
         parser.print_help()
         return EXIT_ENVIRONMENT

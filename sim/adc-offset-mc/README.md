@@ -311,6 +311,70 @@ The decision samples, the 6.6 normality gate (DR-0051, still `proposed`) and the
 2026-12-01 after a passing compatibility gate
 ([`campaigns/20261201-070200-gate-655.md`](campaigns/20261201-070200-gate-655.md)) and is in progress across
 sessions ([`campaigns/20261201-070934-decision-655.md`](campaigns/20261201-070934-decision-655.md)); its raw draws are recorded as they come back, without a verdict.
+*(2026-12-27, pass 8: [`campaigns/20261227-162431-resume8-655.md`](campaigns/20261227-162431-resume8-655.md).)* The seventh
+pass's 12 members (4,560 draws) **cannot be resumed on the current client**: klt `0.10.x` includes
+klayout-tools#8390, which adds the drawn Monte Carlo seeds to the resume fingerprint, so every pre-#8390 shard
+map is refused with `resume_fingerprint_mismatch` on `--resume` and on `--attach` alike, and the documented
+recovery is a re-run from scratch (re-billing the 4,560). That choice is an operator decision, recorded in the
+pass-8 note; the tool gap is klayout-tools#11555. Pass 8 instead submitted the next 12 untouched corners in §6.3 order (ranks 13–24) fresh on the
+host client after a passing gate (`runner_compatibility: match`, runner klt `0.10.0`, ngspice 47) and recorded
+their first **105 raw decision draws**. The maps klt wrote were not published; the stored ones were rebuilt from
+the run's evidence and are accepted by klt `0.10.14.dev890`; the host client installed later that day (`dev1239`) refuses them. The population stands at 4,665 of 22,050 raw decision draws valid, 0 of 45 corners complete,
+no grade, no verdict.
+*(2026-12-27, pass 9: [`campaigns/20261227-204844-resume9-655.md`](campaigns/20261227-204844-resume9-655.md).)* The pass-8 maps
+**could not be resumed as published**: `rebuild-maps.py` recomputed each map's `request_sha256` without the
+`--capacity-retries 6` of the pass-8 submit, so the documented resume command refused all 12
+(`differing request field(s): batch.capacity_retries`); klt's own `batch-run-history.json` had recorded the right
+digest. Pass 9 re-derived only the two request-identity fields (checked equal to that record, 12/12), passed the gate
+(`runner_compatibility: match`, runner klt `0.10.0`, ngspice 47) on klt `0.10.14.dev890`, and resumed ranks 13–24 in two
+legs for **495 new raw decision draws** (the 600 draws on those ranks include pass 8's 105). A `launching` map entry
+whose job never started is not launched by the first `--resume` over it; a second one that still cannot read it submits
+the units under a fresh job id (klayout-tools#11574). Four members were abandoned on a first pass: three recovered in
+leg 2 after their entries were re-marked `submitted`, and the fourth (`fs_v2.97_tm40`) was still abandoned at the stop.
+The next resume input is the 12 `reports/` maps (the stop copies after a read-only collect); do not edit them. The
+population stands at
+5,160 of 22,050 raw decision draws valid, 0 of 45 corners complete, no grade, no verdict.
+*(2026-12-28, pass 10: [`campaigns/20261227-234831-resume10-655.md`](campaigns/20261227-234831-resume10-655.md).)* The host client
+installed overnight (`0.10.14.dev1254`) **refuses every stored map**: klayout-tools#11270 keyed the resume fingerprint on the
+`options.ngspice_init` lines, and `--resume` and `--attach <shard map>` compare fingerprints before the request digest is
+consulted, so a pre-#11270 map is refused with `resume_fingerprint_mismatch` although its `request_sha256` names the request (the
+second fingerprint change to strand this campaign's maps in two days; recorded on klayout-tools#11555). Pass 10 ran on a scratch
+venv pinned at `7f510ae0cc2a` (klt `0.10.14.dev890`), passed the gate (`runner_compatibility: match`, runner klt `0.10.0`, ngspice 47),
+and resumed ranks 13–24 from the pass-9 `reports/` maps for **360 new raw decision draws**. This time `--resume` re-partitioned
+every outstanding unit, the 16 `submitted`-unlaunched ids included, under fresh job ids (no re-launch under id), and waited out the
+one unstamped `launching` entry, abandoning `ss_v3.63_tp125` in leg 1 as the pass-9 note predicted; leg 2 re-dispatched it. Three
+leg-1 jobs were Spot-reclaimed between the legs and re-submitted; no collected draw was lost or re-billed. The fleet's stale launch
+reservations (1,312 vCPU held against the 640 budget at the stop) bound the second leg to 10 shards. The population stands at
+**5,520 of 22,050** raw decision draws valid, 0 of 45 corners complete, no grade, no verdict. The next resume input is the 12
+`reports/` maps, and the pinned client is mandatory for them.
+*(2026-12-28, pass 11: [`campaigns/20261228-023300-resume11-655.md`](campaigns/20261228-023300-resume11-655.md).)* The host client
+moved on again (`0.10.14.dev1524`) and **refuses the maps exactly as `dev1254` did** (same `resume_fingerprint_mismatch`, same
+fingerprint pair), so the scratch venv pinned at `7f510ae0cc2a` remains mandatory. Pass 11 passed the gate
+(`runner_compatibility: match`, runner klt `0.10.0`, ngspice 47) and resumed ranks 13–24 from the pass-10 `reports/` maps in two
+legs for **340 new raw decision draws**. One correction to pass 10: on the same client, 10 of the 29 inherited
+`submitted`-unlaunched entries *were* re-launched under their job ids and collected, and 19 were re-minted; the split is per
+entry, not per member. Every leg
+abandoned the members that inherited an unstamped `launching` entry (`ff_v3.63_tp27` in leg 1, three more in leg 2) and the leg
+after re-dispatched them; no Spot interruption, no failed job. Capacity bound the pass: 27 shards exhausted their 600 s
+capacity-wait budget without launching, and the fleet read −480 vCPU at the leg-2 submit. The stop left ten `launching` entries,
+seven unstamped, so the next session's first leg will abandon seven members before the second re-dispatches them. The population
+stands at **5,860 of 22,050** raw decision draws valid, 0 of 45 corners complete, no grade, no verdict. The next resume input is
+the 12 `reports/` maps of that note.
+*(2026-12-28, pass 12: [`campaigns/20261228-110400-resume12-655.md`](campaigns/20261228-110400-resume12-655.md).)* Still on the
+pinned `7f510ae0cc2a` client (the host client `0.10.15.dev183` refuses the maps with the same `resume_fingerprint_mismatch`),
+the pass passed the gate and resumed ranks 13–24 from the pass-11 `reports/` maps for **385 new raw decision draws**. As the
+pass-11 stop predicted, leg 1 waited out the seven unstamped `launching` entries and abandoned their members, and leg 2
+re-dispatched them; leg 1's own stop left three more, whose members leg 2 abandoned in turn. Capacity bound the pass again (27
+`no_capacity` refusals, 4 shards exhausted their 600 s capacity-wait budget), and there was 1 Spot interruption. The population
+stands at **6,245 of 22,050** raw decision draws valid, 0 of 45 corners complete, no grade, no verdict. **The next resume input
+is the 12 `reports/` maps of this pass**, fetched from manifest `adc-offset-mc-20261228-110400-resume12-655`; the pass-11 maps
+are superseded. Four `launching` entries remain, only **one of them unstamped** (`tt_v2.97_tp125` shard 6), so the next
+session's first leg will abandon one member, not seven; run the command at least twice.
+
+**Owed first (6.6):** shard job `klt-sim-8ce6aadc0610` (`ss_v2.97_tm40` mc140–mc144), the decision stage's first `failed`
+job, returned five `timeout` units that are not counted as valid draws. It is nevertheless marked `collected`, so `--resume`
+will not run them (klayout-tools#11689): after its gate, the next session reruns that one slice explicitly with the identical
+seeds listed in the note. The corner cannot be complete, and no 1 % comparison is made for it, until those reruns are in.
 
 Two shards lost all five units to the 600 s kill on single instances (`ss_v3.63_tm40` shard 0 on
 `i-0f59de265f06c8378`, `sf_v3.63_tp27` shard 5 on `i-0e0e6199139d7608f`, 613 s each). A two-draw probe of

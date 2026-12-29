@@ -8,6 +8,8 @@ Writes, beside this file:
                        design/adc-top/adc_top.spice
     adc_top.lvs.json   the `klt lvs` request document
     area.json          the as-drawn area tally (per region, um^2)
+    adc_block.pins.json  ADC_BLOCK's interface as drawn: every pin's layer,
+                       rectangle and edge (issue #1382)
 
 WHAT THE BLOCK CONTAINS
 -----------------------
@@ -46,6 +48,15 @@ input sampling switch. Concretely, drawn:
 * **Guard rings and the analog/digital split** -- a contacted substrate ring
   around the analog core, and a physically separated, separately-ringed
   region reserved for the SAR-logic sequencer with its own supply rails.
+* **The interface, drawn on the block's edges** (issue #1382,
+  `_route_edge_pins`) -- `vref`, `vcm`, `pinp` and `pinn` leave at the WEST
+  short end, each as a Metal2 pad on the boundary carried in to its
+  decode-bank trunk; `vdd` and `vss` are enterable from the SOUTH long side
+  on pads over decode bank P's own rail trunks, and in `adc_block` the
+  comparator's `cmpclk`, `dout` and `doutb` drop to the same side. The
+  outline does not change: every pad is flush with the guard ring's own
+  outer edge. `pinn`'s route is `pinp`'s translated by the bank pitch,
+  asserted on the drawn shapes.
 
 The comparator is a separate cell (`gen_comparator.py`) with its own LVS
 target, because `design/adc-top/adc_top.spice` deliberately excludes it (it
@@ -87,22 +98,30 @@ WEIGHT_ORDER = [256, 128, 64, 32, 16, 8, 4, 2, 1]
 #: footprint, which `geometry.draw_mim_cap` derives from it. DR-0019 resized
 #: it from 17.24 fF / 2714 nm to close the gain-error matching gap.
 UNIT_CAP_NM = 4000
-#: Tiling pitch, **derived** from the two MiM rules the pinned deck checks
-#: rather than chosen: the drawn footprint is the plate plus
-#: `mim.enclosing.fusetop.1`'s 0.6 um Metal4 ring on every side (`MIMTM.3`),
-#: and adjacent footprints must clear `mim.space.1`'s 1.2 um (`MIMTM.1`).
-#: 4.0 + 2 x 0.6 + 1.2 = 6.4 um. This was 5.114 um at DR-0019's superseded
-#: 2.7136 um plate, and 3.914 um before issue #70 -- that oldest construction
-#: took the plate as the *Metal4* size and shrank FuseTop inside it, which
-#: drew neither the ratified device nor a legal stack. Both steps grew the
-#: array, and both are the DRM's numbers applied to a ratified plate size,
-#: not choices this layout makes.
-UNIT_PITCH, _UNIT_PITCH_Y = geo.mim_pitch(UNIT_CAP_NM, UNIT_CAP_NM)
-assert UNIT_PITCH == _UNIT_PITCH_Y == 6400, (
-    f"unit pitch drifted to {UNIT_PITCH} x {_UNIT_PITCH_Y} nm"
-)
-#: Bottom-plate-to-bottom-plate gap between adjacent units (`mim.space.1`).
+#: Tiling pitch, **derived** from the MiM rules the pinned deck checks and
+#: the DRM rules it does not, rather than chosen. X: the drawn footprint is
+#: the plate plus `mim.enclosing.fusetop.1`'s 0.6 um Metal4 ring on either
+#: side (`MIMTM.3`), and adjacent footprints must clear `mim.space.1`'s
+#: 1.2 um (`MIMTM.1`): 4.0 + 2 x 0.6 + 1.2 = 6.4 um. Y: the footprint also
+#: carries the 1.06 um bottom-plate landing tab `MIMTM.10(b)` needs for
+#: its Via4 (issue #1419), and below it every row needs a routing channel
+#: for its units' down-stack patches -- `MIMTM.1`'s 1.2 um, the 0.54 um
+#: patch, 1.2 um again -- so 4.0 + 0.6 + 1.06 + 1.2 + 0.54 + 1.2 = 8.6 um.
+#: It was 6.4 um square with the Via3-in-the-ring contact that `MIMTM.10`
+#: forbids, 5.114 um at DR-0019's superseded 2.7136 um plate, and 3.914 um
+#: before issue #70 -- that oldest construction took the plate as the
+#: *Metal4* size and shrank FuseTop inside it, which drew neither the
+#: ratified device nor a legal stack. Every step is a DRM number applied to
+#: a ratified plate size, not a choice this layout makes.
+UNIT_PITCH, UNIT_PITCH_Y = geo.mim_pitch(UNIT_CAP_NM, UNIT_CAP_NM)
+assert UNIT_PITCH == 6400, f"unit pitch drifted to {UNIT_PITCH} nm in X"
+assert UNIT_PITCH_Y == 8600, f"unit row pitch drifted to {UNIT_PITCH_Y} nm in Y"
+#: Bottom-plate-to-bottom-plate gap between adjacent units in a row
+#: (`mim.space.1`).
 UNIT_CAP_GAP = geo.MIM_M4_SPACE
+#: Row-to-row channel below each row's landing tabs: `mim.space.1`, the
+#: down-stack's Metal4 patch, `mim.space.1` (`geo.MIM_DROP_CHANNEL`).
+UNIT_ROW_GAP = geo.MIM_DROP_CHANNEL
 
 #: The tiled array's shape, per side: 32 x 16 = 512 unit positions.
 ARRAY_COLS = 32
@@ -115,11 +134,12 @@ ARRAY_ROWS = 16
 #: >= `metal2.width.1` (280 nm). Verified by `klt drc` against the pinned deck.
 SPINE_W = geo.VIA_SIDE + 2 * geo.VIA_METAL_MARGIN
 #: Y of the shallowest ("track 0") row trunk, as a drop below a row's own
-#: footprint bottom (`r * UNIT_PITCH`): 100 nm into the inter-row gap below the
-#: row, because `geometry.draw_mim_bottom_riser` wires DOWN from the cap's
-#: Metal4 bottom ring (`r*UNIT_PITCH + MIM_M4_ENCLOSURE//2`) and requires the
-#: trunk to sit at/below that ring. Deeper tracks step down by `geo.TRUNK_PITCH`.
-TRUNK_TRACK0_DROP = 100
+#: footprint bottom (`r * UNIT_PITCH_Y`): 100 nm below the channel's
+#: down-stack patches, because `geometry.draw_mim_bottom_riser` lands each
+#: unit's Via3 on a Metal4 patch `geo.MIM_DROP_DEPTH` below the landing tab
+#: and its Metal2 strip is shortest when the trunk sits under that patch.
+#: Deeper tracks step down by `geo.TRUNK_PITCH`.
+TRUNK_TRACK0_DROP = geo.MIM_DROP_DEPTH + 100 + geo.TRUNK_H // 2
 #: Column index of the inter-column gap each weight's spine occupies, spread
 #: every third column so no two spines share or neighbour a gap. Ten weights
 #: (nine `WEIGHT_ORDER` + `term`), gaps after columns 1, 4, ... 28 -- all
@@ -137,7 +157,7 @@ SPINE_GAP_BASE = 1
 #: block-level route below into a straight Metal2 drop at a known Y instead of
 #: ten special cases, and costs no area: the spine sits in an inter-column gap
 #: it already occupies, and the array cell's bounding box is the dummy ring's.
-SPINE_EXIT_Y = -UNIT_PITCH
+SPINE_EXIT_Y = -UNIT_PITCH_Y
 
 # --- block-level plate routing (issue #86, Part 2 of #81) ------------------ #
 #: Width of a top-level Metal2/Metal3 route. Same via-landing-pad width the
@@ -324,8 +344,9 @@ def centroid_tiling(
        sits wherever that pair landed and its individual displacement is not
        bounded by half a pitch. For the array this file actually builds
        (32 x 16, `WEIGHT_ORDER` plus `term`) the shared pair is `(30, 7)` /
-       `(1, 8)`: each odd group sits (14.5, 0.5) pitches -- (74.2, 2.6) um
-       at `UNIT_PITCH` -- off the array centre, in opposite directions.
+       `(1, 8)`: each odd group sits (14.5, 0.5) pitches -- (92.8, 4.3) um
+       at `UNIT_PITCH` / `UNIT_PITCH_Y` -- off the array centre, in opposite
+       directions.
        `sim/tests/test_layout_centroid_tiling.py` asserts both halves of
        this (combined centroid exact, individual offsets as measured), so
        neither can drift without a test failing.
@@ -432,14 +453,17 @@ def draw_cdac_array(
     banks -- that is #86):
 
     1. **Row trunks (Metal1).** For each row, one full-width Metal1 bar per
-       weight PRESENT in that row, placed just below the row and marching
-       downward by `geo.TRUNK_PITCH` (a row uses at most six -- asserted -- of
-       the ten weights, so the stack stays shallow and clears the row below).
-       Metal1 does not interact with Metal4/FuseTop, so a trunk freely spans
-       the full array width and runs under the row below's inert caps.
-    2. **Per-unit risers.** `geo.draw_mim_bottom_riser` (unchanged) drops each
-       real unit's Metal4 bottom plate onto its own (row, weight) trunk on
-       Metal3/Metal2 with a Via3/Via2/Via1 stack.
+       weight PRESENT in that row, placed just below the row's routing
+       channel and marching downward by `geo.TRUNK_PITCH` (a row uses at
+       most six -- asserted -- of the ten weights, so the stack stays shallow
+       and clears the row below). Metal1 does not interact with Metal4/
+       FuseTop, so a trunk freely spans the full array width and runs under
+       the row below's inert caps.
+    2. **Per-unit risers.** `geo.draw_mim_bottom_riser` drops each real
+       unit's Metal4 bottom plate onto its own (row, weight) trunk: through
+       the landing tab's Via4 onto Metal5, down to a routing Metal4 patch in
+       the channel below the row (`MIMTM.10` -- no Via3 may touch the
+       plate, issue #1419), then Via3/Via2/Via1 on Metal3/Metal2.
     3. **Per-weight spines (Metal2).** One vertical Metal2 spine per weight, in
        a dedicated inter-column gap, landing a Via1 on every row's trunk for
        that weight -- which merges the per-row segments into ONE array-wide net
@@ -464,23 +488,25 @@ def draw_cdac_array(
     plates: list[kdb.Box] = []
     for (c, r), _group in sorted(assignment.items()):
         cap = geo.draw_mim_cap(
-            cell, layers, c * UNIT_PITCH, r * UNIT_PITCH,
+            cell, layers, c * UNIT_PITCH, r * UNIT_PITCH_Y,
             UNIT_CAP_NM, UNIT_CAP_NM, device=True,
         )
         caps[(c, r)] = cap
         plates.append(cap.plate)
 
     # Full dummy ring: one extra tile all the way round, identical drawn
-    # geometry (same MiM stack, same size), electrically floating -- so an
-    # edge unit sees the same local etch/stress environment as an interior
-    # one (`layout/floorplan-matching-plan.md` Sec 1.3). Kept `device=False`:
-    # unmarked, no Via4, no bottom-plate riser, so it is inert and unconnected.
+    # geometry (same MiM stack, same size, same landing tab), electrically
+    # floating -- so an edge unit sees the same local etch/stress
+    # environment as an interior one
+    # (`layout/floorplan-matching-plan.md` Sec 1.3). Kept `device=False`:
+    # unmarked, no Via4, no bottom-plate riser, so it is inert and
+    # unconnected.
     for c in range(-1, ARRAY_COLS + 1):
         for r in range(-1, ARRAY_ROWS + 1):
             if 0 <= c < ARRAY_COLS and 0 <= r < ARRAY_ROWS:
                 continue
             geo.draw_mim_cap(
-                cell, layers, c * UNIT_PITCH, r * UNIT_PITCH,
+                cell, layers, c * UNIT_PITCH, r * UNIT_PITCH_Y,
                 UNIT_CAP_NM, UNIT_CAP_NM,
             )
 
@@ -488,7 +514,7 @@ def draw_cdac_array(
     metal1 = layers[geo.L_METAL1]
     metal2 = layers[geo.L_METAL2]
     via1 = layers[geo.L_VIA1]
-    foot_w = geo.mim_footprint(UNIT_CAP_NM, UNIT_CAP_NM)[0]
+    foot_w, _foot_h = geo.mim_footprint(UNIT_CAP_NM, UNIT_CAP_NM)
     trunk_x0 = 0
     trunk_x1 = (ARRAY_COLS - 1) * UNIT_PITCH + foot_w
 
@@ -503,7 +529,7 @@ def draw_cdac_array(
             f"row {r} has {len(present)} weights; trunk stack budget is 6"
         )
         for track, g in enumerate(present):
-            ty = r * UNIT_PITCH - TRUNK_TRACK0_DROP - track * geo.TRUNK_PITCH
+            ty = r * UNIT_PITCH_Y - TRUNK_TRACK0_DROP - track * geo.TRUNK_PITCH
             trunks[(r, g)] = kdb.Box(
                 trunk_x0, ty - geo.TRUNK_H // 2, trunk_x1, ty + geo.TRUNK_H // 2
             )
@@ -550,18 +576,25 @@ def draw_cdac_array(
     x_lo = min(p.left for p in plates)
     x_hi = max(p.right for p in plates)
     for r in range(ARRAY_ROWS):
-        y = r * UNIT_PITCH + geo.MIM_M4_ENCLOSURE + UNIT_CAP_NM // 2
-        cell.shapes(metal5).insert(
-            kdb.Box(x_lo, y - strap // 2, x_hi, y + strap // 2)
-        )
+        # On the plate centre, where `draw_mim_cap` puts the top-plate Via4:
+        # the plate starts one landing tab above the unit's own origin.
+        y = r * UNIT_PITCH_Y + geo.MIM_M4_LANDING + UNIT_CAP_NM // 2
+        row_strap = kdb.Box(x_lo, y - strap // 2, x_hi, y + strap // 2)
+        # Same-layer overlap alone merges, so neither DRC nor LVS notices a
+        # strap that only clips a unit's Via4 pad (PR #1458 review).
+        for (c, row), cap in caps.items():
+            assert row != r or (
+                row_strap.bottom <= cap.top_pad.bottom
+                and cap.top_pad.top <= row_strap.top
+            ), f"row {r} strap {row_strap} does not enclose unit {c}'s pad {cap.top_pad}"
+        cell.shapes(metal5).insert(row_strap)
     x_centre = top_plate_exit_x()
     cell.shapes(metal5).insert(
         kdb.Box(
             x_centre - strap,
             -UNIT_CAP_GAP,
             x_centre + strap,
-            (ARRAY_ROWS - 1) * UNIT_PITCH + 2 * geo.MIM_M4_ENCLOSURE
-            + UNIT_CAP_NM + UNIT_CAP_GAP,
+            (ARRAY_ROWS - 1) * UNIT_PITCH_Y + _foot_h + UNIT_ROW_GAP,
         )
     )
     return cell, assignment, spines
@@ -869,6 +902,57 @@ def _clear_offset(
 #: the analog ring to decode bank P's substrate-tie strip.
 RING_STRAP_W = 1000
 
+# --- block-edge pins (issue #1382) ------------------------------------------ #
+#: Depth of an edge pin's Metal2 pad, measured in from the block boundary.
+#: Deeper than the whole guard-ring band on that edge (1.4 um of ring plus
+#: its 0.16 um `Pplus` margin), so a connection landed from outside meets one
+#: uninterrupted Metal2 rectangle before it reaches anything below Metal2.
+PIN_PAD_DEPTH = 2000
+#: Along-edge size of a signal pad, and the pitch the west-end pads sit at:
+#: 400 nm of Metal2 between neighbours against `metal2.space.1`'s 280.
+PIN_PAD_W = 1600
+WEST_PAD_PITCH = 2000
+#: Along-edge size of the two supply pads. Wider than a signal pad because
+#: a parent lands a rail on them, not one route.
+SUPPLY_PAD_W = 3000
+#: The west-end analog pins, ordered south to north along the edge. Entry
+#: `k` puts its Via1 column `WEST_VIA_INSET0 + k * WEST_VIA_INSET_STEP` in
+#: from the ringed core's west boundary and its pad `WEST_PAD_Y0 +
+#: k * WEST_PAD_PITCH` above its own bank's row baseline, so the pad order
+#: and the column order agree -- which is what makes the L-shaped straps
+#: crossing-free: a strap's horizontal leg never reaches a later pin's
+#: vertical leg (it stops at its own, more westerly, column), and a later
+#: pin's horizontal leg runs above every earlier leg's vertical leg (every
+#: pad is north of its own trunk). `geo.assert_metal2_clear` re-checks the
+#: result against every Metal2 shape in the block either way.
+WEST_ANALOG_PINS: tuple[tuple[str, int], ...] = (("vref", 0), ("vcm", 1), ("pinp", 2))
+WEST_VIA_INSET0 = 1000
+WEST_VIA_INSET_STEP = 1000
+WEST_PAD_Y0 = -8000
+#: `pinn` is `pinp` carried into bank N: the same entry, the same offsets,
+#: and a bank that is the identical cell one bank pitch higher -- so its
+#: route is `pinp`'s translated, not re-derived (asserted below, and the
+#: stated P/N symmetry of the input routes).
+WEST_PINN_ENTRY = 2
+#: Which decode bank carries each west-end pin's trunk.
+WEST_TRUNK_BANK = {"pinp": "p", "pinn": "n", "vcm": "p", "vref": "p"}
+#: How much a continued trunk overlaps the trunk it continues (an overlap,
+#: not a shared edge -- the same discipline `_route_cdac_plates` applies to
+#: its drops). How far it reaches past its Via1 column is
+#: `Channel.extend_span`'s own 300 nm.
+TRUNK_OVERLAP = 1000
+#: Pitch of the south-edge pin field. Each bank-fed member sits a whole
+#: number of pitches west of the `vdd` far-hop column, the easternmost Metal2
+#: in the decode banks; the comparator's outputs sit the same pitch apart
+#: west of the east end of `doutb`'s trunk.
+SOUTH_PIN_PITCH = 6000
+SOUTH_SUPPLY_PITCHES = {"vdd": 2, "vss": 1}
+SOUTH_CMPCLK_PITCHES = 3
+#: Nets whose pin label moves out of the decode banks to a block-edge pad.
+WEST_UNLABELLED = frozenset(WEST_TRUNK_BANK)
+#: Nets whose pin label moves out of the comparator to a south-edge pad.
+SOUTH_CMP_PINS = ("cmpclk", "dout", "doutb")
+
 
 def _strap_guard_rings(
     top: kdb.Cell,
@@ -959,6 +1043,360 @@ def _strap_guard_rings(
     )
     x = vss_trunk.left + RING_STRAP_VIA_INSET
     geo.stitch_metal2(top, layers, x, [band, vss_trunk])
+
+
+def _um(*values: int) -> list[float]:
+    """Coordinates in um at this layout's dbu, rounded to the nm they are
+    drawn on (for the pin manifest)."""
+    return [round(v * geo.DBU_UM, 3) for v in values]
+
+
+def _box_um(box: kdb.Box) -> list[float]:
+    return _um(box.left, box.bottom, box.right, box.top)
+
+
+def _south_reach_column(
+    metal2: kdb.Region, trunk: kdb.Box, preferred: int, south: int
+) -> int | None:
+    """The X nearest `preferred` at which a `PIN_STRAP_W` Metal2 strap with
+    one Via1 on `trunk`'s centre line could run from `trunk` straight down
+    to the block's south boundary without touching any drawn Metal2.
+
+    COMPUTED, NOT DRAWN. It answers, for every pin this block still keeps as
+    an interior label, the question an integrator's abstract will be asked:
+    can that net be reached from the edge the digital logic sits beside? A
+    yes is a column with a length; a `None` is reported as one, never
+    smoothed over. The Via1 must sit inside `trunk`, and the whole strap
+    plus its cut must keep `geo.PIN_METAL2_CLEARANCE` from every Metal2
+    shape in the block -- which also clears every existing Via, since each
+    of them sits under Metal2 of its own.
+
+    Same search shape as `_pick_column` (outward from the preferred column,
+    first clear candidate wins), against regions instead of a list of taken
+    columns because what blocks a strap here is the landing columns and
+    supply straps that already cross this band. Columns are sampled on a
+    200 nm grid around the preferred one, snapped to the manufacturing
+    grid, so a `None` means "none on that grid" -- which is what a later
+    strap would have to be drawn on.
+    """
+    half = geo.PIN_STRAP_W // 2
+    lo = trunk.left + geo.VIA_SIDE // 2
+    hi = trunk.right - geo.VIA_SIDE // 2
+    clearance = geo.PIN_METAL2_CLEARANCE
+    top_y = trunk.center().y + half
+    for k in range((hi - lo) // 200 + 2):
+        for candidate in dict.fromkeys(
+            (geo.snap(preferred + k * 200), geo.snap(preferred - k * 200))
+        ):
+            if not lo <= candidate <= hi:
+                continue
+            probe = kdb.Region(
+                kdb.Box(
+                    candidate - half - clearance, south,
+                    candidate + half + clearance, top_y + clearance,
+                )
+            )
+            if (metal2 & probe).is_empty():
+                return candidate
+    return None
+
+
+def _route_edge_pins(
+    top: kdb.Cell,
+    layers: dict[tuple[int, int], int],
+    *,
+    core: kdb.Box,
+    banks: dict[str, place.PlacedBlock],
+    bank_ys: dict[str, int],
+    comparator_info: dict | None,
+    cmp_origin: tuple[int, int] | None,
+    far_x: int,
+) -> dict:
+    """Put the block's interface where an integrator can reach it, and
+    return the pin manifest `main()` writes beside `area.json`.
+
+    The request (issue #1382, from `gf180-tiny10-mcu`): a block 3.8 times
+    longer than it is tall is placed with its analog nets entering at ONE
+    SHORT END, so the input switches and the V_CM generator sit beside that
+    end, and with the comparator's clock and outputs leaving the LONG SIDE
+    the digital logic sits beside. Before this, `pinp`/`pinn` were labels in
+    the middle of two 532 um decode banks and `cmpclk`/`dout`/`doutb` were
+    labels 55 um inside the block.
+
+    WEST END -- `vref`, `vcm`, `pinp`, `pinn`. Each pin's decode-bank trunk
+    is continued west along its own track to a Via1 column, and from there a
+    Metal2 L carries it over the guard ring to a pad flush with the
+    boundary. The continuation is a TOP-LEVEL Metal1 bar overlapping the
+    trunk, not a `Channel.extend_drawn` inside the bank cell: the bank cells
+    -- and the `area.json` figures measured from their bounding boxes -- do
+    not move, and `Channel.extend_span` still makes the track-mate
+    assertion that governs an in-cell extension. The strip between the ring
+    and the banks' west edge is empty except for the two `vss` ring-to-strip
+    bars and one Metal2 `vss` strap at x = 2 um, all of which the straps
+    cross or clear on Metal2 without a cut.
+
+    Why the Via columns fan out eastward as the pads rise: see
+    `WEST_ANALOG_PINS`. `pinn` is `pinp`'s route one bank pitch higher, and
+    that is ASSERTED on the drawn shapes rather than argued -- the two input
+    nets leave the block through the same geometry, so the routing adds the
+    same load to each. What is NOT symmetric is stated in `../README.md`:
+    the surroundings each copy sits in.
+
+    SOUTH SIDE -- `vdd`, `vss`, and (in `adc_block`) `cmpclk`, `dout`,
+    `doutb`. One straight Metal2 drop per pin from a Via1 on its trunk to a
+    pad on the south boundary. The supplies land on decode bank P's own rail
+    trunks, the island every other sub-block is strapped to; the comparator
+    pins land on the comparator's trunks and cross nothing but lower layers
+    on their way out (the band east of the decode banks and south of the
+    comparator is empty). No pad moves the outline: the block's bounding box
+    before and after is asserted equal.
+
+    Everything drawn here is checked against every Metal2 shape already in
+    the block (`geo.assert_metal2_clear`), and every pin the block still
+    keeps as an interior label gets a computed south-edge reach column
+    (`_south_reach_column`) so "reachable" is a number, not a phrase.
+    """
+    outline_before = top.bbox()
+    west, south = outline_before.left, outline_before.bottom
+    # `merged()`, not the bare region: a Region built from a shape iterator
+    # is LAZY and would otherwise pull in the very shapes it is meant to
+    # be the "before" of, the first time the clearance check reads it.
+    metal2_before = kdb.Region(top.begin_shapes_rec(layers[geo.L_METAL2])).merged()
+    groups: list[tuple[str, list[kdb.Box]]] = []
+    pins: list[dict] = []
+    ring_labels: list[dict] = []
+    totals = {"Metal1": 0, "Metal2": 0}
+    input_routes: dict[str, list[tuple[tuple[int, int], kdb.Box]]] = {}
+    half_via = geo.VIA_SIDE // 2
+
+    def union_area(boxes: list[kdb.Box]) -> int:
+        union = kdb.Region()
+        for box in boxes:
+            union.insert(box)
+        return union.merged().area()
+
+    # -- west end: the analog inputs and references ---------------------- #
+    for net, entry in (*WEST_ANALOG_PINS, ("pinn", WEST_PINN_ENTRY)):
+        tag = WEST_TRUNK_BANK[net]
+        via_x = core.left + WEST_VIA_INSET0 + entry * WEST_VIA_INSET_STEP
+        pad_y = bank_ys[tag] + WEST_PAD_Y0 + entry * WEST_PAD_PITCH
+        channel = banks[tag].channel
+        grown = channel.extend_span(net, via_x).moved(0, bank_ys[tag])
+        current = channel.trunks()[net].moved(0, bank_ys[tag])
+        bar = kdb.Box(
+            grown.left, current.bottom, current.left + TRUNK_OVERLAP, current.top
+        )
+        top.shapes(layers[geo.L_METAL1]).insert(bar)
+        totals["Metal1"] += bar.area()
+        pad = kdb.Box(
+            west, pad_y - PIN_PAD_W // 2, west + PIN_PAD_DEPTH, pad_y + PIN_PAD_W // 2
+        )
+        drawn = geo.draw_edge_pin(top, layers, net, pad, grown, via_x)
+        via = kdb.Box(
+            via_x - half_via, grown.center().y - half_via,
+            via_x + half_via, grown.center().y + half_via,
+        )
+        if not bar.contains(via.p1) or not bar.contains(via.p2):
+            raise RuntimeError(
+                f"west pin {net!r}: Via1 at {via} is not inside the Metal1 "
+                f"continuation {bar} -- it would land on whatever the bank "
+                "draws at that track"
+            )
+        groups.append((net, drawn))
+        totals["Metal2"] += union_area(drawn)
+        input_routes[net] = [
+            (geo.L_METAL1, bar), (geo.L_VIA1, via),
+            *[(geo.L_METAL2, box) for box in drawn],
+            (geo.L_METAL2_LABEL, kdb.Box(pad.center(), pad.center())),
+        ]
+        pins.append(
+            {
+                "name": net,
+                "edge": "west",
+                "use": "analog input" if net in ("pinp", "pinn") else "reference",
+                "layer": "36/0",
+                "pad_um": _box_um(pad),
+                "label_um": _um(pad.center().x, pad.center().y),
+                "via_um": _um(via.center().x, via.center().y),
+                "lands_on": f"{channel.cell.name} `{net}` trunk",
+                "trunk_continuation_um": _box_um(bar),
+                "strap_um": [_box_um(box) for box in drawn[1:]],
+                "vias": 1,
+            }
+        )
+
+    # -- south side: the supplies, and the comparator's clock and outputs -- #
+    def south_pin(
+        net: str, trunk: kdb.Box, via_x: int, width: int, use: str, lands_on: str
+    ) -> None:
+        pad = kdb.Box(via_x - width // 2, south, via_x + width // 2, south + PIN_PAD_DEPTH)
+        drawn = geo.draw_edge_pin(top, layers, net, pad, trunk, via_x)
+        groups.append((net, drawn))
+        totals["Metal2"] += union_area(drawn)
+        pins.append(
+            {
+                "name": net,
+                "edge": "south",
+                "use": use,
+                "layer": "36/0",
+                "pad_um": _box_um(pad),
+                "label_um": _um(pad.center().x, pad.center().y),
+                "via_um": _um(via_x, trunk.center().y),
+                "lands_on": lands_on,
+                "strap_um": [_box_um(box) for box in drawn[1:]],
+                "vias": 1,
+            }
+        )
+
+    bank_p_name = banks["p"].channel.cell.name
+    for net, offset in sorted(SOUTH_SUPPLY_PITCHES.items(), key=lambda kv: kv[1]):
+        south_pin(
+            net,
+            banks["p"].channel.trunks()[net].moved(0, bank_ys["p"]),
+            far_x - offset * SOUTH_PIN_PITCH,
+            SUPPLY_PAD_W,
+            "supply",
+            f"{bank_p_name} `{net}` trunk",
+        )
+    if comparator_info is not None:
+        if cmp_origin is None:
+            raise RuntimeError("the comparator is drawn but its origin is not stated")
+        cmp_name = comparator_info["cell"].name
+        cmp_trunks = {
+            net: box.moved(*cmp_origin) for net, box in comparator_info["trunks"].items()
+        }
+        south_pin(
+            "cmpclk", cmp_trunks["cmpclk"],
+            far_x - SOUTH_CMPCLK_PITCHES * SOUTH_PIN_PITCH, PIN_PAD_W,
+            "comparator clock", f"{cmp_name} `cmpclk` trunk",
+        )
+        doutb_x = cmp_trunks["doutb"].right - geo.PIN_STRAP_W
+        south_pin(
+            "doutb", cmp_trunks["doutb"], doutb_x, PIN_PAD_W,
+            "comparator output", f"{cmp_name} `doutb` trunk",
+        )
+        south_pin(
+            "dout", cmp_trunks["dout"], doutb_x - SOUTH_PIN_PITCH, PIN_PAD_W,
+            "comparator output", f"{cmp_name} `dout` trunk",
+        )
+
+    # -- checks ------------------------------------------------------------ #
+    geo.assert_metal2_clear(metal2_before, groups)
+    if top.bbox() != outline_before:
+        raise RuntimeError(
+            "the edge pins moved the block outline: a pad is not flush with "
+            f"the boundary ({top.bbox()} was {outline_before})"
+        )
+    pitch = bank_ys["n"] - bank_ys["p"]
+    carried = [(layer, box.moved(0, pitch)) for layer, box in input_routes["pinp"]]
+    if carried != input_routes["pinn"]:
+        raise RuntimeError(
+            "`pinn`'s west-end route is not `pinp`'s translated by the bank "
+            "pitch -- the two input nets would leave the block through "
+            "different geometry"
+        )
+
+    # -- every pin still labelled inside the block: can it be reached? ---- #
+    metal2_all = kdb.Region(top.begin_shapes_rec(layers[geo.L_METAL2])).merged()
+    metal1_all = kdb.Region(top.begin_shapes_rec(layers[geo.L_METAL1])).merged()
+    half = geo.PIN_STRAP_W // 2
+
+    def interior_pin(text: kdb.Text, source: str) -> dict:
+        """The trunk a Metal1 label names, and the south-edge column a
+        strap from it would fit down."""
+        x, y = text.x, text.y
+        under = metal1_all.interacting(
+            kdb.Region(kdb.Box(x, y - half_via, x + 1, y + half_via))
+        )
+        if under.is_empty():
+            raise RuntimeError(
+                f"label {text.string!r} in {source} at ({x}, {y}) sits on no "
+                "Metal1 -- it names nothing"
+            )
+        # The trunk is the one Metal1 polygon under the label, read along
+        # the label's own line so a same-net shape stacked on the trunk at
+        # another height does not widen it.
+        row = under & kdb.Region(
+            kdb.Box(under.bbox().left, y - half_via, under.bbox().right, y + half_via)
+        )
+        hit = row.interacting(kdb.Region(kdb.Box(x, y - 1, x + 1, y + 1)))
+        if hit.is_empty():
+            raise RuntimeError(
+                f"label {text.string!r} in {source} at ({x}, {y}) is not inside "
+                "the Metal1 it interacts with"
+            )
+        trunk = hit.bbox()
+        column = _south_reach_column(metal2_all, trunk, x, south)
+        return {
+            "name": text.string,
+            "edge": "interior",
+            "layer": "34/0",
+            "cell": source,
+            "label_um": _um(x, y),
+            "trunk_um": _box_um(trunk),
+            "reached_from": "south",
+            "clear_column_um": (
+                None if column is None else round(column * geo.DBU_UM, 3)
+            ),
+            "metal2_length_um": (
+                None if column is None else round((y + half - south) * geo.DBU_UM, 3)
+            ),
+        }
+
+    labels = top.begin_shapes_rec(layers[geo.L_METAL1_LABEL])
+    while not labels.at_end():
+        shape = labels.shape()
+        if shape.is_text():
+            text = shape.text.transformed(labels.trans())
+            if labels.cell().name == top.name:
+                # The analog guard ring's own `vss` label(s): a tie ring on
+                # the boundary, not a trunk -- recorded as what it is.
+                ring_labels.append(
+                    {
+                        "name": text.string,
+                        "layer": "34/0",
+                        "cell": top.name,
+                        "label_um": _um(text.x, text.y),
+                        "where": "substrate-tie guard ring",
+                    }
+                )
+            else:
+                pins.append(interior_pin(text, labels.cell().name))
+        labels.next()
+
+    bar = input_routes["pinp"][0][1]
+    strap = input_routes["pinp"][3][1]
+    pad_centre = input_routes["pinp"][-1][1].p1
+    return {
+        "cell": top.name,
+        "outline_um": _box_um(outline_before),
+        "added_metal_um2": {
+            layer: round(area * geo.DBU_UM**2, 3) for layer, area in totals.items()
+        },
+        "input_route_symmetry": {
+            "nets": ["pinp", "pinn"],
+            "kind": "translation by the decode-bank pitch",
+            "dy_um": round(pitch * geo.DBU_UM, 3),
+            "route_um": {
+                "metal1_trunk_continuation": round(bar.width() * geo.DBU_UM, 3),
+                "metal2_vertical_leg": round(
+                    abs(strap.top - strap.bottom) * geo.DBU_UM, 3
+                ),
+                "metal2_horizontal_leg": round(
+                    (strap.center().x - pad_centre.x) * geo.DBU_UM, 3
+                ),
+                "vias": 1,
+            },
+        },
+        "edges": {
+            "west": "analog inputs and references (Metal2 pads on the boundary)",
+            "south": "supply entry, and the comparator's clock and outputs",
+            "east": "no pins",
+            "north": "no pins",
+        },
+        "guard_ring_labels": ring_labels,
+        "pins": pins,
+    }
 
 
 def build(
@@ -1082,9 +1520,20 @@ def build(
             cell,
             layers,
             cell_groups,
-            pins=bank_shared
-            + [input_pin[tag]]
-            + [p for p in control_pins if p.endswith(f"_{tag}")],
+            # `pinp`/`pinn`, `vcm` and `vref` get no label here: issue #1382
+            # moves each to a Metal2 pad on the block's west boundary and
+            # labels it there (`_route_edge_pins`), so the pin sits where an
+            # integrator can reach it. The nets are routed exactly as
+            # before and are still ports of the LVS reference.
+            pins=[
+                net
+                for net in (
+                    bank_shared
+                    + [input_pin[tag]]
+                    + [p for p in control_pins if p.endswith(f"_{tag}")]
+                )
+                if net not in WEST_UNLABELLED
+            ],
             escape=bank_shared,
             substrate_net=SUBSTRATE_TIE_NET,
             # The banks' rows are too dense in drop risers (shared
@@ -1159,7 +1608,6 @@ def build(
     # is where `layout/floorplan-matching-plan.md` Sec 1.5 puts them: at the
     # array's input edge, NOT inside the tiled array.
     bank_h = bank_cells["p"].bbox().height()
-    bank_w = bank_cells["p"].bbox().width()
     bank_p_y = 0
     bank_n_y = bank_p_y + bank_h + REGION_GAP
     top.insert(kdb.CellInstArray(bank_cells["p"], kdb.Vector(0, bank_p_y)))
@@ -1167,7 +1615,6 @@ def build(
 
     array_h = array_cell_p.bbox().height()
     array_w = array_cell_p.bbox().width()
-    switch_h = switch_cell.bbox().height()
     switch_w = switch_cell.bbox().width()
     array_y = bank_n_y + bank_h + REGION_GAP
     top.insert(kdb.CellInstArray(array_cell_p, kdb.Vector(0, array_y)))
@@ -1268,6 +1715,7 @@ def build(
 
     # -- the comparator (only in the assembled `adc_block` stream) --------- #
     comparator_info = None
+    cmp_origin: tuple[int, int] | None = None
     if comparator_subckts is not None:
         from gen_comparator import PINS as CMP_PINS
         from gen_comparator import build_into as build_comparator
@@ -1302,6 +1750,9 @@ def build(
             # takes over whenever the resistors need more (issue #215).
             escape_margin=6000,
             escape_left_margin=3500,
+            # `cmpclk`/`dout`/`doutb` are labelled on south-edge pads instead
+            # (issue #1382, `_route_edge_pins`); still routed, still ports.
+            unlabel=list(SOUTH_CMP_PINS),
             # The block rings both regions in `Pplus`-marked diffusion
             # strapped to `vss` (see `_strap_guard_rings`), so the deck's
             # `tap_pplus` derivation claims the tie and every NMOS body in
@@ -1344,6 +1795,7 @@ def build(
             [(net, comparator_info["trunks"][net]) for net in comparator_escaped],
             array_y,
         )
+        cmp_origin = (cmp_x, cmp_y)
         # Placed immediately beside the top-plate switches, i.e. at the
         # array edge nearest the top plates: the preamp end of the row faces
         # the arrays and the regenerating latch end faces away from them
@@ -1655,7 +2107,7 @@ def build(
         core.right,
         core.top,
     )
-    analog_ring = geo.draw_notched_guard_ring(
+    geo.draw_notched_guard_ring(
         top, layers, core, notch, GUARD_RING_W, label_net="vss"
     )
 
@@ -1705,6 +2157,22 @@ def build(
         },
     )
 
+    # -- the interface, drawn where an integrator can reach it ------------ #
+    # Last, because every pad is flush with the block's boundary and that
+    # boundary is the guard ring's: the pads are placed against the outline
+    # the rings have just fixed, and `_route_edge_pins` asserts they leave
+    # it unchanged.
+    edge_pins = _route_edge_pins(
+        top,
+        layers,
+        core=core,
+        banks=banks,
+        bank_ys={"p": bank_p_y, "n": bank_n_y},
+        comparator_info=comparator_info,
+        cmp_origin=cmp_origin,
+        far_x=far_x,
+    )
+
     ref_devices = list(mos) + cap_devices
     pin_set = {
         *rails, *control_pins,
@@ -1721,6 +2189,7 @@ def build(
         "cap_count": sum(1 for d in ref_devices if d.kind == "cap"),
         "body_net": body_net,
         "comparator": comparator_info,
+        "edge_pins": edge_pins,
         "pins": sorted(pin_set, key=str.lower),
         "assignment": assignment,
         "areas": {
@@ -1746,9 +2215,8 @@ def build(
             # file carried a decode_bank width (441.17) its own
             # `decode_bank_per_side` area (480.66 x 32.46) already
             # contradicted -- economy record 20261120-191014-2dd7403e
-            # Part 0. `bank_w`/`switch_w` themselves stay the early
-            # reads: placement consumes them and must not see the later
-            # growth.
+            # Part 0. `switch_w` itself stays the early read: placement
+            # consumes it and must not see the later growth.
             "block": [top.bbox().width() * geo.DBU_UM, top.bbox().height() * geo.DBU_UM],
             "cdac_array": [array_w * geo.DBU_UM, array_h * geo.DBU_UM],
             "decode_bank": [
@@ -1844,7 +2312,21 @@ def write_reference(path: str, info: dict, cell_name: str, key: str) -> None:
     )
 
 
-def write_request(path: str, cell_name: str, key: str) -> None:
+def write_request(
+    path: str, cell_name: str, key: str, *, has_resistors: bool = False
+) -> None:
+    deck_note: list[str] = []
+    if has_resistors:
+        deck_note = [
+            "",
+            "`layout.deck` is the deck this netlist was extracted with. A fresh",
+            "klayout-tools 0.10.0 extraction of ADC_BLOCK writes the embedded",
+            "comparator's two drawn poly resistors as three-terminal `X` cards,",
+            "which the SPICE reader would otherwise take as calls to an",
+            "undefined `ppolyf_u_1k` subcircuit and report as a `topology`",
+            "mismatch against the `R` devices in the reference. Older committed",
+            "candidate netlists still carry `R` cards and match either way.",
+        ]
     nl.write_lvs_request(
         path,
         cell_name,
@@ -1859,7 +2341,9 @@ def write_request(path: str, cell_name: str, key: str) -> None:
             "parses both -- see layout/lvs/cells/lvs_request_match.json for the",
             "engine artifact that avoids. Paths resolve against THIS file's",
             "directory.",
+            *deck_note,
         ],
+        layout_deck=nl.EXTRACT_DECK if has_resistors else None,
     )
 
 
@@ -1906,7 +2390,14 @@ def emit_deliverables(
         write_reference(
             os.path.join(outdir, f"{key}.ref.spice"), info, cell_name, key
         )
-        write_request(os.path.join(outdir, f"{key}.lvs.json"), cell_name, key)
+        write_request(
+            os.path.join(outdir, f"{key}.lvs.json"),
+            cell_name,
+            key,
+            # The same condition `write_reference` above states the resistors
+            # under: the embedded comparator's two drawn poly resistors.
+            has_resistors=cmp_subckts is not None,
+        )
         box = layout.cell(cell_name).bbox()
         print(
             f"wrote {key}.gds  transistors={info['transistor_count']}  "
@@ -1959,6 +2450,32 @@ def main() -> None:
         json.dump(tally, fh, indent=2, sort_keys=True)
         fh.write("\n")
     print(f"  unit-cap census per side: {census}")
+
+    # The block's interface as drawn (issue #1382): every edge pin's layer,
+    # pad and edge; every interior label's trunk and computed reach column.
+    # Written for ADC_BLOCK, the stream an integrator places.
+    manifest = dict(tally_info["edge_pins"])
+    manifest["_comment"] = [
+        "ADC_BLOCK's interface as drawn, written by",
+        "layout/adc-top/gen_adc_top.py beside area.json. Coordinates are um",
+        "in the GDS's own frame (the cell is not re-origined), rounded to the",
+        "nm they are drawn on. A pin with an `edge` is a Metal2 (36/0) pad",
+        "flush with that boundary, named by a 36/10 label on the pad and",
+        "carried in to one Via1 on its trunk by a Metal2 strap; `pad_um` and",
+        "every `strap_um` entry are [left, bottom, right, top].",
+        "",
+        "An `interior` pin is a Metal1 (34/0) label left where its net is",
+        "routed. `clear_column_um` is a column, computed by the generator and",
+        "not drawn, at which a Metal2 strap from that trunk to the SOUTH",
+        "boundary touches no Metal2 in the block -- null if there is none.",
+        "The stack is that of the klt gf180mcu extraction deck, so `layer`",
+        "names a GDS layer/datatype, not a PDK drawing layer.",
+    ]
+    pins_path = os.path.join(args.outdir, "adc_block.pins.json")
+    with open(pins_path, "w", encoding="utf-8") as fh:
+        json.dump(manifest, fh, indent=2)
+        fh.write("\n")
+    print(f"  edge pins: {manifest['edges']['west']}; {manifest['edges']['south']}")
 
 
 if __name__ == "__main__":

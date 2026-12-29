@@ -80,7 +80,7 @@ def _rel(p: Path) -> str:
     return str(p.relative_to(REPO_ROOT))
 
 
-def build_request(out_dir: Path, corner: str, sta_rid: str) -> dict:
+def build_request(corner: str, sta_rid: str) -> dict:
     """The per-corner request. Paths are relative to the request file's own
     directory (`tb/reports/<rid>/`): netlist at repo root, bench one level
     above `tb/`, SDF beside `sdf_sar_ctrl.py`'s committed output."""
@@ -285,7 +285,7 @@ def main() -> int:
     corners = []
     for corner, _ in CORNERS:
         request_path = out / f"fv_request.{corner}.json"
-        request_path.write_text(json.dumps(build_request(out, corner, args.sta_rid), indent=2) + "\n")
+        request_path.write_text(json.dumps(build_request(corner, args.sta_rid), indent=2) + "\n")
         run_dir = out / f"run-{corner}"
         print(f"gate-level SDF replay: corner {corner} ...")
         try:

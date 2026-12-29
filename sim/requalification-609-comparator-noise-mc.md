@@ -28,23 +28,26 @@ file and no follow-up decision record. The older `033b56b` / `90d7e67` records
 differ slightly (`vn_in_uv` max 153.223), a difference that predates this
 change: `56be937` already sat at the new values under `c6d73a3`.
 
-## Offset measurements pending under #593
+## Offset benches re-qualified under #593
 
 The November 8 run deferred both offset benches because the fleet's
 `monte_carlo` mode launched a new ngspice process for each sample. These
 benches seed a single process with `setseed 20260801` and call `reset` for
-each draw. Deck transport from #1052 now preserves that loop and its
-per-draw output. Both manifests select it.
+each draw. Deck transport from #1052 preserves that loop and its per-draw
+output. Both ran on the batch fleet on 2026-12-23 from clean trees under
+open_pdks `f6eeac7`.
 
-| Experiment | Run to repeat | Previous schematic record |
-|---|---|---|
-| `comparator-offset-gof` | 300 draws per supply at `tt`, 27 °C, three supplies | [20260806-233111-56be937](comparator-offset-gof/records/20260806-233111-56be937.md) |
-| `comparator-offset-mc` | 150 draws per point across 45 PVT points | [20260816-050001-d002e66](comparator-offset-mc/records/20260816-050001-d002e66.md) |
+| Experiment | Coverage | New record | Supersedes | Fleet job | Result |
+|---|---|---|---|---|---|
+| `comparator-offset-gof` | 300 draws per supply at `tt`, 27 °C, three supplies | [20261223-105717-e393bd5](comparator-offset-gof/records/20261223-105717-e393bd5.md) | `20260806-233111-56be937` | `klt-sim-cf77318051b3` | 3/3 points ok, PASS |
+| `comparator-offset-mc` | 150 draws per point across 45 PVT points | [20261223-110957-a72fd97](comparator-offset-mc/records/20261223-110957-a72fd97.md) | `20260816-050001-d002e66` | `klt-sim-915383d01638` | 45/45 points ok, PASS |
 
-The latter record supplies the schematic differential CMRR result. Its
+The new Monte Carlo record now supplies the schematic differential CMRR
+result: 99.6 dB systematic and 75.0 dB at 3σ, from 118.2 dB and 85.6 dB on
+the superseded record. Both clear the ratified 60 dB target. The
 [derived yield record](comparator-offset-mc/records/20260816-050504-66a0e2e.md)
-uses the same samples. The two replacement measurements and the old-to-new
-comparisons are tracked in the [device and comparator inventory](requalification-593-device-comparator.md).
+still uses the superseded record's samples. The old-to-new comparisons are
+in the [device and comparator inventory](requalification-593-device-comparator.md).
 
 ## Tooling and records (this tranche, including #612)
 

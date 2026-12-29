@@ -1,0 +1,11 @@
+{
+  "klt_version": "0.10.0",
+  "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
+  "klt_install": "klayout-tools==0.10.0",
+  "klt_path": "/tmp/issue-1382-klt/bin/klt",
+  "klayout_package": "0.30.13",
+  "python": "3.12.3",
+  "platform": "Linux x86_64",
+  "repo_git_sha": "8379d190fabfc00b7d234ec0e05dcf4baf5109f4",
+  "repo_dirty": true
+}

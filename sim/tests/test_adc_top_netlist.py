@@ -57,7 +57,7 @@ class NetlistFragmentRuleTests(unittest.TestCase):
         sys.path.insert(0, str(REPO / "sim"))
         from harness.testbench import FORBIDDEN_DIRECTIVES  # noqa: PLC0415
 
-        for name in ("inl", "fft", "power", "cpar", "dr14"):
+        for name in ("inl", "fft", "power", "cpar", "dr14", "low-rate"):
             rel, _ = gen.TARGETS[name]
             with self.subTest(target=name):
                 for lineno, raw in enumerate(
@@ -82,6 +82,7 @@ class NetlistFragmentRuleTests(unittest.TestCase):
             "adc-power",
             "top-plate-cpar",
             "dr0014-sampling",
+            "adc-low-rate-8bit",
         ):
             with self.subTest(experiment=slug):
                 tb = load(REPO / "sim" / slug)
@@ -95,7 +96,7 @@ class InlinedCopyTests(unittest.TestCase):
     def _decks(self) -> dict[str, str]:
         return {
             name: (REPO / gen.TARGETS[name][0]).read_text()
-            for name in ("inl", "fft", "power")
+            for name in ("inl", "fft", "power", "low-rate")
         }
 
     def test_every_deck_carries_the_canonical_comparator(self):
@@ -115,6 +116,90 @@ class InlinedCopyTests(unittest.TestCase):
         for name, text in self._decks().items():
             with self.subTest(target=name):
                 self.assertIn(block, text)
+
+
+class LowRateConditionTests(unittest.TestCase):
+    """Issue #1359: the 8-bit condition with no external reference parts."""
+
+    def _elements(self, text: str) -> dict[str, list[str]]:
+        """Top-level element lines of a deck, by lower-case name."""
+        out: dict[str, list[str]] = {}
+        depth = 0
+        for line in text.splitlines():
+            word = line.split()[0].lower() if line.split() else ""
+            if word == ".subckt":
+                depth += 1
+            elif word == ".ends":
+                depth -= 1
+            elif depth == 0 and word and word[0].isalpha():
+                out[word] = line.split()[1:]
+        return out
+
+    def test_the_condition_is_the_requested_one(self):
+        el = self._elements(gen.low_rate_deck())
+        # V_REF is the V_DD node, through a 0 V ammeter only.
+        self.assertEqual(el["vrefa"], ["vrefn", "vdd_pin", "dc", "0"])
+        # 10 kohm input, the negative input on the V_cm node, no pin capacitor.
+        self.assertEqual(el["rsesp"], ["se_vinp", "se_pinp", "10000"])
+        self.assertEqual(el["vsesn"], ["se_pinn", "vcmn", "dc", "0"])
+        self.assertEqual(el["rvcm"], ["vcms", "vcmn", "{r_vcm}"])
+        caps = {n: a for n, a in el.items() if n.startswith("c")}
+        self.assertEqual(caps, {"cvddpin": ["vdd_pin", "0", "40n"]})
+
+    def test_the_ratified_decks_keep_their_input_network(self):
+        el = self._elements(gen.inl_deck())
+        self.assertEqual(el["rsesp"][2], str(gen.TRACK_RS_OHM))
+        self.assertEqual(el["csexp"][2], gen.TRACK_CPIN)
+        self.assertEqual(el["cref"], ["vrefn", "0", gen.VREF_CDEC])
+
+    def test_the_clock_gives_7p5_us_to_sample_and_55_us_in_all(self):
+        phases = [gen._lr_phase_ns(ph) for ph in range(16)]
+        for (t0, dt), (t1, _dt) in zip(phases, phases[1:]):
+            self.assertAlmostEqual(t0 + dt, t1)
+        self.assertAlmostEqual(phases[4][0], 7500.0)
+        self.assertAlmostEqual(sum(phases[15]), 55000.0)
+        el = self._elements(gen.low_rate_deck())
+        self.assertEqual(len([n for n in el if n.startswith("vclk")]), 16)
+        self.assertEqual(len([n for n in el if n.startswith("vcmpclk")]), 16)
+
+    def test_probed_transitions_are_8_bit_and_steps_are_large(self):
+        self.assertTrue(all(k % 4 == 0 for k in gen.LR_TRANSITIONS))
+        self.assertEqual(sorted(gen.LR_ORDER), gen.LR_TRANSITIONS)
+        self.assertIn((252, 256), gen.LR_DNL_PAIRS)
+        self.assertIn((256, 260), gen.LR_DNL_PAIRS)
+        steps = [abs(b - a) for a, b in zip(gen.LR_ORDER, gen.LR_ORDER[1:])]
+        self.assertGreaterEqual(min(steps), 380)
+
+    def test_transition_errors_match_a_brute_force_converter(self):
+        """Give every decision its own error, find each transition by sweeping
+        a model of the converter, and compare with the manifest's expression."""
+        for seed in range(4):
+            for k in [t + d for t in gen.LR_TRANSITIONS for d in (0, 2)]:
+                errs = [((seed * 7919 + k * 31 + t * 104729) % 97 - 48) / 8.0
+                        for t in range(1, 11)]
+                below = 0
+                steps = 64 * 16
+                for i in range(-steps, steps + 1):
+                    v = k + i / 16.0
+                    code = 0
+                    for t, e in enumerate(errs, start=1):
+                        if v > code + 2 ** (10 - t) - e:
+                            code += 2 ** (10 - t)
+                    if code >= k:
+                        break
+                    below = v
+                names = {f"e{k}_{t}": e for t, e in enumerate(errs, start=1)}
+                got = eval(  # noqa: S307  (our own generated expression)
+                    gen._lr_transition_expr(k), {"min": min, "max": max}, names)
+                with self.subTest(seed=seed, transition=k):
+                    self.assertAlmostEqual(got, k - below, delta=0.07)
+
+    def test_a_vcm_error_changes_only_the_vcm_source(self):
+        base = gen.low_rate_deck().splitlines()
+        moved = gen.low_rate_deck(8700, -1).splitlines()
+        diff = [b for a, b in zip(base, moved) if a != b]
+        self.assertEqual(len(base), len(moved))
+        self.assertEqual(diff, [".param r_vcm=8700", ".param vcm_err_lsb8=-1"])
 
 
 class ArraySizingTests(unittest.TestCase):

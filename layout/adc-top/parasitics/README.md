@@ -1,8 +1,9 @@
 # Post-layout parasitic extraction of the adc-top block
 
 This directory is issue #17's **Scope item 1**: parasitic extraction of the
-DRC/LVS-clean `layout/adc-top/` block (the DR-0014 four-leg bottom-plate
-sampling topology) to a netlist, done reproducibly, with the extraction path
+`layout/adc-top/` block (the DR-0014 four-leg bottom-plate
+sampling topology; its DRC and LVS status is `../drc/`'s and `../lvs/`'s to
+state) to a netlist, done reproducibly, with the extraction path
 recorded so an outside reader can re-run it and reach the same numbers.
 
 It is the parasitic-extraction half of the flow `layout/lvs/` stood up for LVS
@@ -13,6 +14,161 @@ first-order lumped RC the schematic-equivalent LVS extraction deliberately
 omits.
 
 ## Reproduce
+> **⚠️ UPDATE 2026-12-28 (issue #886 — which extraction each post-layout
+> `sim/` result was measured on, after the MiM contact change). Read this
+> before citing a post-layout number.** The current extraction is
+> [`records/20261228-055304-8695734b.md`](records/20261228-055304-8695734b.md),
+> taken under the same 0.10.0 pin on the strap-corrected #1419 stream (PR
+> #1458; `cells.json` pins `adc_top` `03aef61f…` / `adc_block` `42ee7a73…` /
+> `adc_tgate` `36f7fdff…`). It superseded the intermediate
+> [`records/20261228-050507-e36621c9.md`](records/20261228-050507-e36621c9.md)
+> (the same contact with the top-plate row straps 600 nm high). Against
+> [`records/20261227-181227-015a77f8.md`](records/20261227-181227-015a77f8.md),
+> the extraction the five campaigns below ran on: `adc_top` total R +419 Ω
+> (+0.3 %) and C +377 fF (+5.6 %); `adc_block` the same deltas; `adc_tgate`
+> unchanged.
+>
+> **The five extracted campaigns were re-run on `015a77f8`, before the MiM
+> contact change — not on the current extraction.** They are #1433–#1437,
+> split out of [#886](https://github.com/2AMLogic/gf180-sar-adc/issues/886)
+> and all closed; PR #1458 regenerated their decks from `8695734b` and
+> attested them as files, and added no record for any of them. Their
+> governing records, each of which cites `015a77f8`:
+>
+> | campaign | issue | governing records |
+> |---|---|---|
+> | INL/DNL | [#1433](https://github.com/2AMLogic/gf180-sar-adc/issues/1433) | [`sim/adc-inl-dnl/records/20261227-230925-d87a7b2.md`](../../../sim/adc-inl-dnl/records/20261227-230925-d87a7b2.md), [`20261227-230945-d87a7b2.md`](../../../sim/adc-inl-dnl/records/20261227-230945-d87a7b2.md) (ideal-V_cm / V_cm-network arms) |
+> | ENOB/SFDR | [#1434](https://github.com/2AMLogic/gf180-sar-adc/issues/1434) | [`sim/adc-enob-fft/records/20261228-041442-a70a81e.md`](../../../sim/adc-enob-fft/records/20261228-041442-a70a81e.md) |
+> | Power | [#1435](https://github.com/2AMLogic/gf180-sar-adc/issues/1435) | [`sim/adc-power/records/20261227-221712-77e01c9.md`](../../../sim/adc-power/records/20261227-221712-77e01c9.md), [`20261227-223639-77e01c9.md`](../../../sim/adc-power/records/20261227-223639-77e01c9.md) (ideal-supply / V_DD-network arms) |
+> | DR-0014 sampling | [#1436](https://github.com/2AMLogic/gf180-sar-adc/issues/1436) | [`sim/dr0014-sampling/records/20261227-221925-77e01c9.md`](../../../sim/dr0014-sampling/records/20261227-221925-77e01c9.md), [`20261227-223624-ee255f6.md`](../../../sim/dr0014-sampling/records/20261227-223624-ee255f6.md) (the same two arms) |
+> | Switch on-resistance | [#1437](https://github.com/2AMLogic/gf180-sar-adc/issues/1437) | [`sim/device-switch-ron/records/20261227-223059-2b3305a.md`](../../../sim/device-switch-ron/records/20261227-223059-2b3305a.md) |
+>
+> Outside those five, #617 (PR #1454) later added an extracted INL/DNL V_DD
+> pair, [`20261228-031735-58677e0`](../../../sim/adc-inl-dnl/records/20261228-031735-58677e0.md)
+> (V_DD network) and
+> [`20261228-034026-58677e0`](../../../sim/adc-inl-dnl/records/20261228-034026-58677e0.md)
+> (ideal control), also on the `015a77f8` extraction.
+>
+> **The switch on-resistance deck changed only in its source-path comment.**
+> PR #1458's diff to `tb_switch_ron_extracted.spice` is the one `* Source:`
+> line, and the netlist it embeds, `adc_tgate.para.spice`, is byte-identical
+> (sha256 `45e47eeb…`) across the `015a77f8`, `e36621c9` and `8695734b`
+> extractions — the contact change did not touch the switch leaf. So #1437's
+> record measures the leaf netlist the current extraction also produces; the
+> other four campaigns' decks embed `adc_top`, which did change.
+>
+> **Excluded from the five — neither was re-run.** `sim/timing-budget-closure`
+> embeds no extracted core: its deck takes three post-layout scalars pinned
+> from 2026-08 records (`R_WORST_BIT_OHM` from
+> [`sim/device-switch-ron/records/20260814-191138-f613571.md`](../../../sim/device-switch-ron/records/20260814-191138-f613571.md),
+> `C_WORST_BIT_F` from
+> [`records/20260806-193910-68ad582.md`](records/20260806-193910-68ad582.md),
+> `T_COMP_REGEN_NS` from
+> [`sim/comparator-regeneration/records/20260814-215626-f613571.md`](../../../sim/comparator-regeneration/records/20260814-215626-f613571.md)),
+> so no extraction here moves it. `sim/adc-low-rate-8bit`'s extracted
+> record, [`20261223-095250-b874f01`](../../../sim/adc-low-rate-8bit/records/20261223-095250-b874f01.md),
+> predates the edge pins, #838 and the MiM change alike; PR #1458
+> regenerated its base deck and nothing re-ran.
+>
+> **Spec-row verdicts the five re-runs reported** (on `015a77f8`; each
+> comparison is linked):
+>
+> - **ENOB `> 9.0`: FAIL → PASS on the governing extracted record** (#1434,
+>   [`sim/adc-enob-fft/investigations/20261228-issue-1434-re-take-on-current-extraction.md`](../../../sim/adc-enob-fft/investigations/20261228-issue-1434-re-take-on-current-extraction.md)):
+>   worst composed ENOB 8.925 → 9.024 bits, corners at or below 9.0 2 of 27
+>   → 0 of 27. The margin at the new worst corner is 0.024 bits (0.27 %),
+>   inside the tone sensitivity #1347 measured on a sibling capture: it is
+>   this ratified capture's result, not design margin. **SFDR `≥ 62 dB`
+>   stayed FAIL** on the same record: worst 60.28 → 60.44 dB, corners below
+>   62 dB 7 of 27 → 3 of 27. Both rows are in
+>   [`sim/characterization-summary.md`](../../../sim/characterization-summary.md).
+> - **INL/DNL** (#1433,
+>   [`sim/adc-inl-dnl/investigations/20261227-issue-1433-re-take-on-current-extraction.md`](../../../sim/adc-inl-dnl/investigations/20261227-issue-1433-re-take-on-current-extraction.md))
+>   **and DR-0014 sampling** (#1436,
+>   [`sim/dr0014-sampling/investigations/20261227-issue-1436-extraction-refresh.md`](../../../sim/dr0014-sampling/investigations/20261227-issue-1436-extraction-refresh.md)):
+>   **no ratified verdict moved** — every spec-bearing row passes before and
+>   after, in both arms.
+> - **Power** (#1435, [`sim/vdd-full-pvt/README.md`](../../../sim/vdd-full-pvt/README.md)
+>   "Re-take on the current extraction"): 27/27 PASS in both arms, worst 229.5 µW
+>   with the ideal supply and 286.7 µW with the V_DD network; no verdict moved.
+> - **Switch `R_on`** (#1437): the harness verdict moved FAIL → PASS on its
+>   supply-axis sanity witness only (9.74 % → 10.34 % against a 10 % floor,
+>   as `ron_t_max` 647.3 → 633.5 Ω); the row's own verdict is unchanged, and
+>   the move tracks the 0.6.0 → 0.10.0 extraction pin, not geometry.
+>
+> **Block PEX.** The 117-corner grid behind T1 item 7 (analog) is current on
+> this stream:
+> [`sim/adc-block-pex/records/20261228-055710-8695734b.md`](../../../sim/adc-block-pex/records/20261228-055710-8695734b.md),
+> run on `adc_block.gds` `42ee7a73…` — the committed bytes — 468/468 delta
+> rows pass, cited by the current signoff report
+> [`signoff/reports/20261228-074152-865e619b/signoff.txt`](../../../signoff/reports/20261228-074152-865e619b/signoff.txt).
+> The earlier #867 re-take (`20261227-225237-77e01c96`, on `4dbbb574…`) is
+> history, two streams back. **#867 re-ran the block PEX only; the five
+> campaigns are #1433–#1437's, under #886.**
+>
+> **Still open.** No extracted campaign has run on `8695734b`. The four
+> `adc_top` campaigns above carry +377 fF (+5.6 %) of parasitic capacitance
+> and +419 Ω they never saw, and open layout issues #1402, #1403 and #1404
+> may move the geometry again, so a re-run on this stream is a separate
+> decision. Whether any figure reproduces on it is unverified.
+>
+> **The banners below are history, kept as written** — each one's "the
+> current extraction is" refers to its own date, and every extraction they
+> name is superseded by the record above. One attribution is corrected in
+> place: the 2026-12-24 banner credited #867 with the campaign re-runs, which
+> #1433–#1437 under #886 then did.
+>
+> **⚠️ UPDATE 2026-12-24 (issue #1382, the edge pins).** The current
+> extraction is
+> [`records/20261224-034421-8379d190.md`](records/20261224-034421-8379d190.md),
+> taken under the same 0.10.0 pin on the stream that moves `ADC_BLOCK`'s
+> interface to its edges (`cells.json` pins `adc_top` `10b537c1…` /
+> `adc_block` `ce0a4a8d…`). Device and element counts are unchanged
+> (`adc_block` 1421 devices, 3634 R, 172 C); the totals moved because nine
+> nets were given a route to a pad:
+>
+> | `adc_block` net | series R, Ω | capacitance, fF |
+> |---|---:|---:|
+> | `pinp` | 3911.768 → 3918.012 (+6.244) | 102.159 → 104.622 (+2.464) |
+> | `pinn` | 3911.768 → 3918.012 (+6.244) | 102.044 → 104.512 (+2.468) |
+> | `vcm` | 10200.670 → 10207.557 (+6.887) | 312.655 → 315.270 (+2.615) |
+> | `vref` | 9520.714 → 9528.250 (+7.536) | 220.926 → 223.709 (+2.783) |
+> | `cmpclk` | 389.700 → 398.803 (+9.103) | 6.310 → 10.566 (+4.255) |
+> | `dout` | 451.324 → 460.220 (+8.897) | 7.701 → 11.930 (+4.229) |
+> | `doutb` | 507.725 → 516.519 (+8.794) | 8.056 → 12.235 (+4.180) |
+> | `vdd` | 24156.517 → 24157.018 (+0.501) | 441.013 → 441.546 (+0.534) |
+> | `vss` | 5305.136 → 5306.822 (+1.686) | 577.917 → 578.768 (+0.851) |
+>
+> Block totals: R 145,054.07 → 145,109.96 Ω (+0.04 %), C 6,911.73 →
+> 6,936.04 fF (+0.35 %). The nine nets above gained 24.38 fF between them;
+> the balance is coupling redistributed among their neighbours. (Anonymous
+> nets cannot be compared one to one between the two records: the
+> extractor's `$N` labels follow label order, and nine labels moved.) The
+> two input nets gained the same resistance to the microhm and
+> capacitances 0.004 fF apart: their routes are the same shape one bank
+> pitch apart (stated in
+> [`../README.md`](../README.md), "P/N symmetry"). The six
+> `gen_extracted_*_tb.py` decks are regenerated from this record and
+> attested as files; **no extracted campaign was re-simulated** at that move,
+> so every post-layout `sim/` number predated this stream too. *(Attribution
+> corrected 2026-12-28, issue #886: the campaign re-runs were #1433–#1437
+> under [#886](https://github.com/2AMLogic/gf180-sar-adc/issues/886);
+> [#867](https://github.com/2AMLogic/gf180-sar-adc/issues/867) re-ran the
+> 117-corner block PEX only — see the banner above.)*
+>
+> **⚠️ UPDATE 2026-12-18 (issue #652, the klt 0.10.0 pin).** The current
+> extraction is
+> [`records/20261218-223842-39959be2.md`](records/20261218-223842-39959be2.md),
+> taken on the same GDS as `20261121-133413` under the new pin; its R/C
+> totals differ from that record's for model reasons, accounted net by net
+> in [`records/20261218-223925-39959be2.md`](records/20261218-223925-39959be2.md).
+> The six `gen_extracted_*_tb.py` decks are regenerated from it. **Every
+> extracted-campaign record under `sim/` predates it**: those campaigns ran
+> on decks built from the 0.6.0 extraction, and re-running them on this one
+> is tracked in
+> [#867](https://github.com/2AMLogic/gf180-sar-adc/issues/867). The banner
+> below is the earlier history, kept as written.
+>
 > **⚠️ EXTRACTION CURRENT, CAMPAIGNS STALE AS OF ISSUES #836 AND #885 —
 > read this before citing a post-layout sim number.** Two layout moves have
 > landed since the fleet campaigns last ran, and this directory's
@@ -776,6 +932,36 @@ keeps the committed PDK-relative `models` form, because the fleet resolves it
 against its own PDK root. The host-absolute rewrite used for the local
 backend fails remotely with `model library not found` (filed generically as
 klayout-tools#3296).
+
+**Update (issue #867): re-taken on the edge-pin stream, pin at klt 0.10.0.**
+The fleet's runner image is baked to 0.10.0 and refused the runner's 0.9.0
+client (`batch_runner_version_mismatch`, exit 87), so `PEX_KLT_VERSION`
+moved to the released 0.10.0 — `layout/toolchain.json`'s pin too — and the
+full grid ran again on `adc_block.gds` `4dbbb574…`: 468/468 delta rows pass
+([`sim/adc-block-pex/records/20261227-225237-77e01c96.md`](../../../sim/adc-block-pex/records/20261227-225237-77e01c96.md)).
+All 468 schematic values match the 2026-11-23 run
+(`20261123-074242-78a29859`) exactly. Against the 2026-11-19 envelope, 111 of
+them differ, by at most 10 µV, and the extracted `vres_diff` moved by
+−15 .. −5 µV, `vtop_cm` by −190 .. −80 µV;
+the decision rows still pass on every corner. `7.analog` cites it
+(`signoff/records/20261227-225418-77e01c96.md`).
+
+**Update (issue #1419; its campaign coverage is disclosed under #886):
+current on the MiM-contact stream.** PR #1458 re-ran the full grid on the
+strap-corrected `adc_block.gds` `42ee7a73…` — the committed bytes, matching
+`cells.json` — 468/468 delta rows pass
+([`sim/adc-block-pex/records/20261228-055710-8695734b.md`](../../../sim/adc-block-pex/records/20261228-055710-8695734b.md)).
+The extracted `vres_diff` spans −0.4903 … −0.4882 V against the schematic's
+−0.4969 … −0.4962 V, its delta 1.30–1.62 % (1.29–1.60 % before the contact);
+against the pre-contact run `20261227-225237-77e01c96`, the extracted
+`vtop_cm` range moved from 1.48482 … 1.81519 V to 1.48483 … 1.81521 V and the
+minimum `dout_end` from −40.851 to −52.506 µV. The shifts are small, and the
+decision checks still pass at all 117 corners. `7.analog` cites it in the
+current signoff report,
+[`signoff/reports/20261228-074152-865e619b/signoff.txt`](../../../signoff/reports/20261228-074152-865e619b/signoff.txt).
+That PR regenerated the extracted decks and re-attested item 9 as files; it
+re-ran none of the five campaigns, which stand on `015a77f8` — the
+"Reproduce" banner above says which, and what moved.
 
 ## `adc_block` coverage (this revision)
 

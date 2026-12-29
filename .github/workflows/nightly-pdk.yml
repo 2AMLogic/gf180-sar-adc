@@ -23,6 +23,9 @@
 #     never silently produce evidence against the wrong models: stage 2
 #     (`run_corners.py --check-env`) compares what was actually installed
 #     against the pins and exits non-zero on any drift.
+#   - The install recipes and cache keys live in .github/actions/setup-ngspice
+#     and .github/actions/setup-gf180mcu-pdk, one definition each, because the
+#     jobs below share the cache entries those recipes write.
 #
 # WHEN IT RUNS
 #   - nightly on a schedule (the default; only on the canonical repo);
@@ -66,18 +69,30 @@
 # Own dedup marker (`<!-- nightly-pdk-klt-layout -->`), never loom:urgent,
 # never writes evidence.
 #
-# A FOURTH, SEPARATE JOB (klt-parasitics, issue #958) runs the one layout/
-# runner `klt-layout` cannot: layout/adc-top/parasitics/run_extract_parasitics.py
+# A FOURTH, SEPARATE JOB (klt-parasitics, issue #958) runs the layout/ checks
+# `klt-layout` cannot. One is layout/adc-top/parasitics/run_extract_parasitics.py
 # --check. It cannot run PDK-free, even under --check: the runner binds every
 # extracted MOS device to the real PDK subcircuit, which means an unconditional
 # `klt pdk find --pdk gf180mcuD` that exits 1 when no gf180mcuD install at the
 # pinned open_pdks hash exists (measured, not inferred). So it gets the one
 # thing `klt-layout` is kept free of -- the cached gf180mcuD PDK `selftest`
-# and `xschem-smoke` already share, same key and same fetch recipe -- and
+# and `xschem-smoke` already share, through the same setup action -- and
 # stays out of both: `klt-layout`'s PDK-free, cache-free isolation and
 # `selftest`'s stage-4 signal are untouched. It runs under `klt-layout`'s
 # pinned klt build, in the same throwaway venv. Own dedup marker
 # (`<!-- nightly-pdk-klt-parasitics -->`), never loom:urgent, never writes
+# evidence.
+#
+# The job's other check, since issue #1387, is a step of its own:
+# layout/adc-top/gen_adc_block_lef.py --check, which regenerates the committed
+# `adc_block.socket.json` and `adc_block.lef` from the as-drawn GDS in a
+# temporary directory and byte-compares them, so the two generated files
+# beside the GDS cannot drift from it unnoticed (a GDS edit, a hand edit, or
+# the expected trigger, a `klt` pin bump). It needs the same two things this
+# job already installs -- the pinned klt and a real gf180mcuD install -- so
+# it is a step here rather than a fifth job, and it runs whether or not the
+# parasitics step passed, so one drift cannot hide the other. Own dedup marker
+# (`<!-- nightly-pdk-klt-lef-abstract -->`), never loom:urgent, never writes
 # evidence.
 
 name: Nightly PDK checks
@@ -119,6 +134,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # Full history: stage 1 includes test_issue1347_width_variants.py,
+          # which reads its base deck from an older commit with `git show`
+          # (issue #1357).
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -164,118 +184,19 @@ jobs:
           echo "pdk variant      : ${variant}"
 
       # ---------------------------------------------------------------- ngspice
-      - name: Restore ngspice build
+      - name: Set up ngspice (cached build)
         id: ngspice-cache
-        uses: actions/cache@v4
+        uses: ./.github/actions/setup-ngspice
         with:
-          path: ~/.local/ngspice
-          # -v1 is this workflow's build recipe. Bump it when the configure
-          # flags below change, so a cached binary built the old way is not
-          # reused under the same ngspice version.
-          key: ngspice-${{ steps.pins.outputs.ngspice_major }}-${{ runner.os }}-${{ runner.arch }}-v1
-
-      - name: Build ngspice from source
-        if: steps.ngspice-cache.outputs.cache-hit != 'true'
-        # No Ubuntu release ships an ngspice satisfying sim/toolchain.json's
-        # floor (24.04 ships 42; the pin is 46), and the pin exists because a
-        # run on an older engine is not something this repo has verified. So
-        # build exactly the pinned major from the upstream release tarball.
-        #
-        # Build options deliberately differ from the macOS/Homebrew reference
-        # build in docs/environment-setup.md §1 only where a headless runner
-        # forces it (no X11, no readline). XSPICE and CIDER are enabled to match
-        # the reference build, so a testbench that uses a behavioral device
-        # cannot pass locally and fail here for a reason unrelated to the design.
-        run: |
-          set -euo pipefail
-          version='${{ steps.pins.outputs.ngspice_major }}'
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends build-essential bison flex
-          workdir="$(mktemp -d)"
-          curl -fsSL --retry 3 --retry-delay 5 \
-            "https://sourceforge.net/projects/ngspice/files/ng-spice-rework/${version}/ngspice-${version}.tar.gz/download" \
-            -o "${workdir}/ngspice.tar.gz"
-          tar -xzf "${workdir}/ngspice.tar.gz" -C "${workdir}"
-          cd "${workdir}/ngspice-${version}"
-          ./configure \
-            --prefix="${HOME}/.local/ngspice" \
-            --disable-debug \
-            --without-x \
-            --with-readline=no \
-            --enable-xspice \
-            --enable-cider
-          make -j"$(nproc)"
-          make install
-
-      - name: Put ngspice on PATH
-        run: echo "${HOME}/.local/ngspice/bin" >> "$GITHUB_PATH"
+          version: ${{ steps.pins.outputs.ngspice_major }}
 
       # -------------------------------------------------------------------- PDK
-      - name: Restore gf180mcu PDK
+      - name: Set up gf180mcu PDK (cached ciel install)
         id: pdk-cache
-        uses: actions/cache@v4
+        uses: ./.github/actions/setup-gf180mcu-pdk
         with:
-          path: ~/.ciel
-          # The cached tree is PRUNED to one variant (see the fetch step) but
-          # keeps that variant's libs.ref alongside libs.tech: the gate-level
-          # SPICE replay testbenches read
-          # libs.ref/gf180mcu_fd_sc_mcu7t5v0/spice/gf180mcu_fd_sc_mcu7t5v0.spice
-          # (see the fetch step's comment). -v4 (ciel install now requests the
-          # standard-cell library explicitly) records that shape -- narrow the kept tree further
-          # and you must bump this suffix, or a testbench that needs the newly
-          # -pruned files would silently run against a cache missing them.
-          key: gf180mcu-ciel-${{ steps.pins.outputs.open_pdks }}-${{ steps.pins.outputs.variant }}-v4
-
-      - name: Fetch gf180mcu PDK (ciel)
-        if: steps.pdk-cache.outputs.cache-hit != 'true'
-        # Same install path as docs/environment-setup.md §3, at the same pinned
-        # open_pdks hash. ciel serves a prebuilt open_pdks release, so this is
-        # a download, not a build.
-        #
-        # Only the other three variants are pruned; the one this repo targets
-        # is kept whole (libs.tech AND libs.ref). Measured on the pinned hash:
-        # the full fetch is 4.8 GB across the four variants, and the targeted
-        # variant is 1.2 GB of that. libs.ref (GDS/LEF/CDL for standard cells,
-        # IO and SRAM) IS read: the gate-level SPICE replay testbenches
-        # (sim/tests/test_sar_ctrl_gates_tb.py, via
-        # design/sar-logic/flow/gen_sar_ctrl_gates_tb.py) load
-        # <variant>/libs.ref/gf180mcu_fd_sc_mcu7t5v0/spice/gf180mcu_fd_sc_mcu7t5v0.spice
-        # for the standard-cell models, so it must not be pruned (and `-l`
-        # must list that library, since it replaces ciel's default set). If a narrower prune is ever
-        # tempting, keep the whole variant instead -- a partial exclude-list is
-        # exactly how this cache went stale for issue #273 in the first place.
-        run: |
-          set -euo pipefail
-          open_pdks='${{ steps.pins.outputs.open_pdks }}'
-          variant='${{ steps.pins.outputs.variant }}'
-          # Pinned to the ciel release recorded in docs/environment-setup.md §1.
-          python3 -m pip install --disable-pip-version-check --quiet 'ciel==2.6.1'
-          ciel enable --pdk-family gf180mcu -l gf180mcu_fd_pr -l gf180mcu_fd_sc_mcu7t5v0 "${open_pdks}"
-          store="${HOME}/.ciel/ciel/gf180mcu/versions/${open_pdks}"
-          test -d "${store}/${variant}" \
-            || { echo "::error::ciel did not install ${variant} under ${store}"; exit 1; }
-          # -l REPLACES ciel's default library set, so confirm the standard-cell
-          # SPICE the gate-level replay testbenches read actually came down.
-          test -f "${store}/${variant}/libs.ref/gf180mcu_fd_sc_mcu7t5v0/spice/gf180mcu_fd_sc_mcu7t5v0.spice" \
-            || { echo "::error::ciel did not install gf180mcu_fd_sc_mcu7t5v0 SPICE under ${store}/${variant}/libs.ref"; exit 1; }
-          for dir in "${store}"/*/; do
-            name="$(basename "${dir}")"
-            if [ "${name}" != "${variant}" ]; then
-              rm -rf "${dir}"
-              rm -f "${HOME}/.ciel/${name}"
-            fi
-          done
-          echo "PDK size (other variants pruned): $(du -sh "${HOME}/.ciel" | cut -f1)"
-
-      - name: Export PDK environment
-        # The harness would find ~/.ciel on its own (it is a built-in search
-        # root), but exporting the conventional pair makes the resolved install
-        # explicit in the log and matches docs/environment-setup.md §4.
-        run: |
-          {
-            echo "PDK_ROOT=${HOME}/.ciel"
-            echo "PDK=${{ steps.pins.outputs.variant }}"
-          } >> "$GITHUB_ENV"
+          open-pdks: ${{ steps.pins.outputs.open_pdks }}
+          variant: ${{ steps.pins.outputs.variant }}
 
       # ------------------------------------------------------------ the checks
       - name: Toolchain + PDK resolution (sim/selftest.sh stage 2)
@@ -468,7 +389,7 @@ jobs:
       (github.event_name != 'pull_request' || github.event.label.name == 'ci:pdk')
     runs-on: ubuntu-latest
     # Cold path: ngspice build + PDK download (both possibly cache-shared with
-    # `selftest`, see the cache keys below) + an xschem build from source +
+    # `selftest`, see the setup actions below) + an xschem build from source +
     # one netlist/sim pair. Smaller than `selftest`'s 90 minutes -- this job
     # runs a single testbench, not an 8-experiment PVT sweep.
     timeout-minutes: 60
@@ -537,86 +458,19 @@ jobs:
           echo "pinned xschem       : ${xschem_tag} (${xschem_commit})"
 
       # ---------------------------------------------------------------- ngspice
-      # Identical recipe and cache key to `selftest`'s ngspice steps -- the
-      # smoke test needs ngspice too (it is an xschem-netlist-to-ngspice-batch-
-      # run check), and GitHub Actions cache entries are shared across jobs in
-      # the same repo, so whichever of the two jobs runs (or wrote the cache)
-      # first saves the other one the rebuild.
-      - name: Restore ngspice build
+      - name: Set up ngspice (cached build)
         id: ngspice-cache
-        uses: actions/cache@v4
+        uses: ./.github/actions/setup-ngspice
         with:
-          path: ~/.local/ngspice
-          key: ngspice-${{ steps.pins.outputs.ngspice_major }}-${{ runner.os }}-${{ runner.arch }}-v1
-
-      - name: Build ngspice from source
-        if: steps.ngspice-cache.outputs.cache-hit != 'true'
-        run: |
-          set -euo pipefail
-          version='${{ steps.pins.outputs.ngspice_major }}'
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends build-essential bison flex
-          workdir="$(mktemp -d)"
-          curl -fsSL --retry 3 --retry-delay 5 \
-            "https://sourceforge.net/projects/ngspice/files/ng-spice-rework/${version}/ngspice-${version}.tar.gz/download" \
-            -o "${workdir}/ngspice.tar.gz"
-          tar -xzf "${workdir}/ngspice.tar.gz" -C "${workdir}"
-          cd "${workdir}/ngspice-${version}"
-          ./configure \
-            --prefix="${HOME}/.local/ngspice" \
-            --disable-debug \
-            --without-x \
-            --with-readline=no \
-            --enable-xspice \
-            --enable-cider
-          make -j"$(nproc)"
-          make install
-
-      - name: Put ngspice on PATH
-        run: echo "${HOME}/.local/ngspice/bin" >> "$GITHUB_PATH"
+          version: ${{ steps.pins.outputs.ngspice_major }}
 
       # -------------------------------------------------------------------- PDK
-      - name: Restore gf180mcu PDK
+      - name: Set up gf180mcu PDK (cached ciel install)
         id: pdk-cache
-        uses: actions/cache@v4
+        uses: ./.github/actions/setup-gf180mcu-pdk
         with:
-          path: ~/.ciel
-          # Same key (and shared cache entry) as `selftest`'s equivalent step
-          # -- see that step's comment for what shape -v4 records.
-          key: gf180mcu-ciel-${{ steps.pins.outputs.open_pdks }}-${{ steps.pins.outputs.variant }}-v4
-
-      - name: Fetch gf180mcu PDK (ciel)
-        if: steps.pdk-cache.outputs.cache-hit != 'true'
-        # Same recipe as `selftest`'s equivalent step -- see that step's
-        # comment for why libs.ref is kept, not pruned.
-        run: |
-          set -euo pipefail
-          open_pdks='${{ steps.pins.outputs.open_pdks }}'
-          variant='${{ steps.pins.outputs.variant }}'
-          python3 -m pip install --disable-pip-version-check --quiet 'ciel==2.6.1'
-          ciel enable --pdk-family gf180mcu -l gf180mcu_fd_pr -l gf180mcu_fd_sc_mcu7t5v0 "${open_pdks}"
-          store="${HOME}/.ciel/ciel/gf180mcu/versions/${open_pdks}"
-          test -d "${store}/${variant}" \
-            || { echo "::error::ciel did not install ${variant} under ${store}"; exit 1; }
-          # -l REPLACES ciel's default library set, so confirm the standard-cell
-          # SPICE the gate-level replay testbenches read actually came down.
-          test -f "${store}/${variant}/libs.ref/gf180mcu_fd_sc_mcu7t5v0/spice/gf180mcu_fd_sc_mcu7t5v0.spice" \
-            || { echo "::error::ciel did not install gf180mcu_fd_sc_mcu7t5v0 SPICE under ${store}/${variant}/libs.ref"; exit 1; }
-          for dir in "${store}"/*/; do
-            name="$(basename "${dir}")"
-            if [ "${name}" != "${variant}" ]; then
-              rm -rf "${dir}"
-              rm -f "${HOME}/.ciel/${name}"
-            fi
-          done
-          echo "PDK size (other variants pruned): $(du -sh "${HOME}/.ciel" | cut -f1)"
-
-      - name: Export PDK environment
-        run: |
-          {
-            echo "PDK_ROOT=${HOME}/.ciel"
-            echo "PDK=${{ steps.pins.outputs.variant }}"
-          } >> "$GITHUB_ENV"
+          open-pdks: ${{ steps.pins.outputs.open_pdks }}
+          variant: ${{ steps.pins.outputs.variant }}
 
       # ----------------------------------------------------------------- xschem
       - name: Restore xschem build
@@ -626,7 +480,7 @@ jobs:
           path: ~/.local/xschem
           # Keyed on the exact pinned commit (not just the tag), so a pin bump
           # in sim/toolchain.json always misses the cache and rebuilds -- same
-          # discipline as the ngspice/PDK cache keys above. -v1 is this
+          # discipline as the ngspice/PDK setup actions' keys. -v1 is this
           # workflow's build recipe (configure flags, install prefix); bump it
           # if that recipe changes so a binary built the old way is never
           # reused under the same xschem commit.
@@ -815,11 +669,17 @@ jobs:
     # `xschem-smoke`: it needs no PDK, no ngspice and no cache, and its red
     # must not be confused with theirs.
     #
-    # Two throwaway venvs, because the repo deliberately pins two klt builds
-    # (layout/toolchain.json's issue #426 paragraph says why):
-    #   A: layout/toolchain.json's `klt_install` (PyPI release) -> DRC, LVS,
-    #      IR/EM (power); the same build layout/power/toolchain.json pins.
+    # Three throwaway venvs, one per toolchain file, because each flow pins
+    # its klt build on its own: today A and B name the same build and C an
+    # older one (layout/toolchain.json's issue #652 paragraph and
+    # layout/power/toolchain.json's _comment say why):
+    #   A: layout/toolchain.json's `klt_install` and `klayout_package` ->
+    #      DRC and LVS.
     #   B: layout/erc/toolchain.json's PyPI release and KLayout engine -> ERC.
+    #   C: layout/power/toolchain.json's PyPI release and KLayout engine ->
+    #      IR/EM (power). Since issue #652 moved A to 0.10.0 it is no longer
+    #      the build power pins (`run_power.py` asserts its own commit), so
+    #      power gets a venv of its own instead of failing under A.
     # Every pin is READ from those files, never restated here.
     #
     # Drift detection is each runner's own `--check` (run the cells, assert
@@ -833,8 +693,10 @@ jobs:
     # `--check` mints no record, and the last step asserts the tree is
     # still clean. `signoff/run_signoff.py --regen`
     # stays local and reviewed; layout/adc-top/parasitics/ needs the PDK and
-    # runs in the `klt-parasitics` job below (issue #958), not here -- adding
-    # the PDK cache to THIS job would couple its signal to ciel availability.
+    # runs in the `klt-parasitics` job below (issue #958), not here, and so
+    # does `layout/adc-top/gen_adc_block_lef.py --check` (issue #1387) --
+    # adding the PDK cache to THIS job would couple its signal to ciel
+    # availability.
     #
     # Known host sensitivity (layout/toolchain.json, "CAVEAT ... PR #195"):
     # `klt extract`'s anonymous net labels were not stable across host
@@ -866,28 +728,38 @@ jobs:
           read_pin() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))[sys.argv[2]])' "$1" "$2"; }
           klt_a="$(read_pin layout/toolchain.json klt_install)"
           klt_a_commit="$(read_pin layout/toolchain.json klt_last_verified_commit)"
+          layout_klayout_pkg="$(read_pin layout/toolchain.json klayout_package)"
           klt_b="$(read_pin layout/erc/toolchain.json klt_install)"
           erc_klayout_pkg="$(read_pin layout/erc/toolchain.json klayout_package)"
-          klayout_pkg="$(read_pin layout/power/toolchain.json klayout_package)"
-          for v in "$klt_a" "$klt_a_commit" "$klt_b" "$erc_klayout_pkg" "$klayout_pkg"; do
+          klt_c="$(read_pin layout/power/toolchain.json klt_install)"
+          power_klayout_pkg="$(read_pin layout/power/toolchain.json klayout_package)"
+          for v in "$klt_a" "$klt_a_commit" "$layout_klayout_pkg" "$klt_b" "$erc_klayout_pkg" "$klt_c" "$power_klayout_pkg"; do
             test -n "$v" || { echo "::error::a klt/klayout pin is empty"; exit 1; }
           done
 
           python3 -m venv "$RUNNER_TEMP/klt-a"
-          "$RUNNER_TEMP/klt-a/bin/pip" install --quiet "$klt_a" "klayout==$klayout_pkg"
+          "$RUNNER_TEMP/klt-a/bin/pip" install --quiet "$klt_a" "klayout==$layout_klayout_pkg"
 
           python3 -m venv "$RUNNER_TEMP/klt-b"
           "$RUNNER_TEMP/klt-b/bin/pip" install --quiet "$klt_b" "klayout==$erc_klayout_pkg"
 
-          # Provenance, in the log and the step summary.
+          python3 -m venv "$RUNNER_TEMP/klt-c"
+          "$RUNNER_TEMP/klt-c/bin/pip" install --quiet "$klt_c" "klayout==$power_klayout_pkg"
+
+          # Provenance, in the log and the step summary. Each build's
+          # `--version` line is printed as well as its JSON identity.
           {
             echo '### klt builds under test'
             echo '```'
-            echo "A (DRC/LVS/power): $klt_a  (expect commit $klt_a_commit)"
+            echo "A (DRC/LVS): $klt_a  (expect commit $klt_a_commit)"
+            "$RUNNER_TEMP/klt-a/bin/klt" --version
             "$RUNNER_TEMP/klt-a/bin/klt" version --format json
             echo "B (ERC): $klt_b"
             "$RUNNER_TEMP/klt-b/bin/klt" --version
             "$RUNNER_TEMP/klt-b/bin/klt" version --format json
+            echo "C (power): $klt_c"
+            "$RUNNER_TEMP/klt-c/bin/klt" --version
+            "$RUNNER_TEMP/klt-c/bin/klt" version --format json
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
@@ -903,12 +775,17 @@ jobs:
           raise SystemExit(not result.wasSuccessful())
           PY
 
-      - name: DRC, LVS and IR/EM runners (klt A)
+      - name: DRC and LVS runners (klt A)
         run: |
           set -euo pipefail
           export PATH="$RUNNER_TEMP/klt-a/bin:$PATH"
           python3 layout/drc/run_drc.py --check
           python3 layout/lvs/run_lvs.py --check
+
+      - name: IR/EM (power) runner (klt C)
+        run: |
+          set -euo pipefail
+          export PATH="$RUNNER_TEMP/klt-c/bin:$PATH"
           python3 layout/power/run_power.py --check
           python3 layout/power/run_power.py --verify
 
@@ -993,7 +870,7 @@ jobs:
             core.notice(`nightly klt layout failure filed as #${created.data.number}`);
 
   klt-parasitics:
-    name: layout/adc-top/parasitics/ runner (pinned klt + real PDK)
+    name: layout/adc-top/ parasitics runner + ADC_BLOCK LEF abstract (pinned klt + real PDK)
     # Issue #958. Re-runs `layout/adc-top/parasitics/run_extract_parasitics.py
     # --check` -- `klt extract --parasitics` on the adc-top blocks and leaf
     # cells, every summary asserted against
@@ -1015,17 +892,34 @@ jobs:
     # is its own job, independent of the other three (deliberately NOT
     # `needs:`), with its own red job and its own dedup'd issue.
     #
-    # Same cached gf180mcuD PDK (identical key AND fetch recipe) as `selftest`
+    # Same cached gf180mcuD PDK (through the same setup action) as `selftest`
     # and `xschem-smoke` -- GitHub Actions cache entries are shared across the
     # repo's jobs, so whichever of the three misses first saves the others the
     # download -- and the same `klt-a` throwaway venv as `klt-layout`
-    # (layout/toolchain.json's `klt_install` + layout/power/toolchain.json's
-    # `klayout_package`; no `klt-b`, ERC stays in `klt-layout`). Every pin is
+    # (layout/toolchain.json's `klt_install` and its `klayout_package`; no
+    # `klt-b`/`klt-c`, ERC and power stay in `klt-layout`). Every pin is
     # READ from those files, never restated here.
     #
     # Nothing is written: `--check` stages every netlist into a
     # tempfile.TemporaryDirectory() and returns before the append-only record
     # slot is reserved, and a late step asserts the tree is still clean.
+    #
+    # A SECOND CHECK, since issue #1387, is the step after the runner:
+    # layout/adc-top/gen_adc_block_lef.py --check. It regenerates the
+    # committed `adc_block.socket.json` and `adc_block.lef` -- the block's pin
+    # table and obstruction as `klt lef-abstract` writes them for the
+    # as-drawn GDS -- in a temporary directory and byte-compares them, so the
+    # two generated files beside the GDS are noticed when they stop following
+    # from it: after a GDS edit, a hand edit, or (the expected trigger) a
+    # `klt` pin bump. It lives here because it needs exactly what this job
+    # already installs and no other job has: the `klt` build
+    # `layout/toolchain.json` pins (the script refuses any other, exit 1)
+    # with the pip `klayout` package it imports directly, and a real
+    # gf180mcuD install -- the PDK's own `gf180mcu.map` recomputes the `OBS`
+    # shape counts, and the tech LEF of the standard-cell library named in
+    # `design/sar-logic/flow/flow_env.py` supplies the routing layers. Exit 1
+    # is a tooling or PDK problem, exit 2 byte drift or a failed abstract
+    # check; either fails the job.
     if: >-
       github.repository == '2AMLogic/gf180-sar-adc' &&
       (github.event_name != 'pull_request' || github.event.label.name == 'ci:pdk')
@@ -1074,7 +968,7 @@ jobs:
           read_pin() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))[sys.argv[2]])' "$1" "$2"; }
           klt_install="$(read_pin layout/toolchain.json klt_install)"
           klt_commit="$(read_pin layout/toolchain.json klt_last_verified_commit)"
-          klayout_pkg="$(read_pin layout/power/toolchain.json klayout_package)"
+          klayout_pkg="$(read_pin layout/toolchain.json klayout_package)"
           for v in "$klt_install" "$klt_commit" "$klayout_pkg"; do
             test -n "$v" || { echo "::error::a klt/klayout pin is empty"; exit 1; }
           done
@@ -1091,60 +985,12 @@ jobs:
           echo "pinned klayout   : ${klayout_pkg}"
 
       # -------------------------------------------------------------------- PDK
-      - name: Restore gf180mcu PDK
+      - name: Set up gf180mcu PDK (cached ciel install)
         id: pdk-cache
-        uses: actions/cache@v4
+        uses: ./.github/actions/setup-gf180mcu-pdk
         with:
-          path: ~/.ciel
-          # Same key (and shared cache entry) as `selftest`'s and
-          # `xschem-smoke`'s equivalent steps -- see `selftest`'s comment for
-          # what shape -v4 records. The fetch step below is that recipe
-          # VERBATIM for the same reason: whichever of the three jobs misses
-          # first writes the entry the other two restore, so a narrower fetch
-          # here would hand `selftest` a cache missing the libs.ref files its
-          # gate-level replay testbenches read.
-          key: gf180mcu-ciel-${{ steps.pins.outputs.open_pdks }}-${{ steps.pins.outputs.variant }}-v4
-
-      - name: Fetch gf180mcu PDK (ciel)
-        if: steps.pdk-cache.outputs.cache-hit != 'true'
-        # `selftest`'s fetch recipe verbatim -- see that step's comment for why
-        # libs.ref is kept rather than pruned, and the cache key above for why
-        # this job must not narrow it. (This job itself reads only gf180mcuD's
-        # libs.tech and its primitive-device library; the pruned single-variant
-        # shape is verified sufficient for `klt extract --parasitics --pdk`.)
-        run: |
-          set -euo pipefail
-          open_pdks='${{ steps.pins.outputs.open_pdks }}'
-          variant='${{ steps.pins.outputs.variant }}'
-          python3 -m pip install --disable-pip-version-check --quiet 'ciel==2.6.1'
-          ciel enable --pdk-family gf180mcu -l gf180mcu_fd_pr -l gf180mcu_fd_sc_mcu7t5v0 "${open_pdks}"
-          store="${HOME}/.ciel/ciel/gf180mcu/versions/${open_pdks}"
-          test -d "${store}/${variant}" \
-            || { echo "::error::ciel did not install ${variant} under ${store}"; exit 1; }
-          # -l REPLACES ciel's default library set, so confirm the standard-cell
-          # SPICE the gate-level replay testbenches read actually came down.
-          test -f "${store}/${variant}/libs.ref/gf180mcu_fd_sc_mcu7t5v0/spice/gf180mcu_fd_sc_mcu7t5v0.spice" \
-            || { echo "::error::ciel did not install gf180mcu_fd_sc_mcu7t5v0 SPICE under ${store}/${variant}/libs.ref"; exit 1; }
-          for dir in "${store}"/*/; do
-            name="$(basename "${dir}")"
-            if [ "${name}" != "${variant}" ]; then
-              rm -rf "${dir}"
-              rm -f "${HOME}/.ciel/${name}"
-            fi
-          done
-          echo "PDK size (other variants pruned): $(du -sh "${HOME}/.ciel" | cut -f1)"
-
-      - name: Export PDK environment
-        # `klt pdk find` would also find ~/.ciel on its own (it is a built-in
-        # search root), but exporting the conventional pair makes the resolved
-        # install explicit in the log (`resolved_via: PDK_ROOT environment
-        # variable`) and matches `selftest`/`xschem-smoke` and
-        # docs/environment-setup.md §4.
-        run: |
-          {
-            echo "PDK_ROOT=${HOME}/.ciel"
-            echo "PDK=${{ steps.pins.outputs.variant }}"
-          } >> "$GITHUB_ENV"
+          open-pdks: ${{ steps.pins.outputs.open_pdks }}
+          variant: ${{ steps.pins.outputs.variant }}
 
       # -------------------------------------------------------------------- klt
       - name: Install the pinned klt + klayout into a throwaway venv
@@ -1164,6 +1010,7 @@ jobs:
             echo '### klt build under test'
             echo '```'
             echo "A (parasitics): $klt_install  (expect commit ${{ steps.pins.outputs.klt_last_verified_commit }})"
+            "$RUNNER_TEMP/klt-a/bin/klt" --version
             "$RUNNER_TEMP/klt-a/bin/klt" version --format json
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
@@ -1186,11 +1033,38 @@ jobs:
           python3 layout/adc-top/parasitics/run_extract_parasitics.py --check 2>&1 | tee "${log}" || status=$?
           exit "${status}"
 
+      - name: ADC_BLOCK LEF abstract generator (klt A + real PDK)
+        id: lef
+        # Issue #1387. `--check` is what keeps this step from writing: the
+        # generator rebuilds both files in a tempfile.TemporaryDirectory()
+        # and only compares bytes against the committed ones, exiting 2 on
+        # any difference. Without it this step would overwrite
+        # layout/adc-top/adc_block.{lef,socket.json} on every run.
+        #
+        # Runs when the step above FAILED as well as when it passed, so a
+        # parasitics drift cannot hide a LEF drift: each has its own
+        # notifier below. It is skipped along with it when an environment
+        # step failed -- then there is nothing here to check, and the
+        # parasitics notifier reports that failure once, not twice.
+        #
+        # Same PATH prefix as the step above, and for one more reason: the
+        # script imports the pip `klayout` package directly, so `python3`
+        # must be the venv's interpreter, which is also where it looks for
+        # the pinned `klt` first.
+        if: ${{ !cancelled() && steps.parasitics.conclusion != 'skipped' }}
+        run: |
+          set -uo pipefail
+          export PATH="$RUNNER_TEMP/klt-a/bin:$PATH"
+          log="${RUNNER_TEMP}/klt-lef-abstract.log"
+          status=0
+          python3 layout/adc-top/gen_adc_block_lef.py --check 2>&1 | tee "${log}" || status=$?
+          exit "${status}"
+
       - name: Assert nothing wrote evidence
         if: always()
         # Same structural guard as the sibling jobs: --check must mean --check,
         # not "check unless something upstream forgot a flag". Runs even when
-        # the step above failed -- a half-written record is most likely then.
+        # a check step above failed -- a half-written record is most likely then.
         run: |
           set -euo pipefail
           dirty="$(git status --porcelain)"
@@ -1201,14 +1075,18 @@ jobs:
           fi
           echo "ok: working tree clean, no evidence written"
 
-      - name: Upload parasitics check log
+      - name: Upload check logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
           # A CI artifact, deliberately NOT committed: parasitics records are
-          # minted by a developer running run_extract_parasitics.py locally.
-          name: klt-parasitics-log-${{ github.run_id }}
-          path: ${{ runner.temp }}/klt-parasitics.log
+          # minted by a developer running run_extract_parasitics.py locally,
+          # and the LEF abstract by gen_adc_block_lef.py without --check.
+          # One log per check step.
+          name: klt-parasitics-logs-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/klt-parasitics.log
+            ${{ runner.temp }}/klt-lef-abstract.log
           retention-days: 30
           if-no-files-found: warn
 
@@ -1216,11 +1094,13 @@ jobs:
         if: always()
         run: |
           {
-            echo "## klt parasitics extraction runner"
+            echo "## klt parasitics extraction runner + ADC_BLOCK LEF abstract"
             echo
             echo "| item | value |"
             echo "| --- | --- |"
             echo "| result | ${{ job.status }} |"
+            echo "| parasitics \`--check\` | ${{ steps.parasitics.conclusion }} |"
+            echo "| LEF abstract \`--check\` | ${{ steps.lef.conclusion }} |"
             echo "| klt | ${{ steps.pins.outputs.klt_install }} (expect commit \`${{ steps.pins.outputs.klt_last_verified_commit }}\`) |"
             echo "| klayout | ${{ steps.pins.outputs.klayout_package }} |"
             echo "| open_pdks | \`${{ steps.pins.outputs.open_pdks }}\` |"
@@ -1228,13 +1108,21 @@ jobs:
             echo "| PDK cache | ${{ steps.pdk-cache.outputs.cache-hit == 'true' && 'hit' || 'miss (refetched)' }} |"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Notify on failure
+      - name: Notify on failure (parasitics)
         # Same shape as the sibling jobs' notifiers, with its own dedup marker.
         # Scheduled runs only; never loom:urgent -- a drifted parasitics
         # extraction is triage work (re-extract, re-baseline in a reviewed
         # change), not a broken safety net: nothing here re-runs the
         # sabotage/negative-control check that tier is reserved for.
-        if: failure() && github.event_name == 'schedule'
+        #
+        # Fires for the parasitics step's own failure, and for a job failure
+        # that is NOT the LEF step's (an environment step, or the tree-clean
+        # assertion) -- reported below as upstream of the runner. When only
+        # the LEF step failed it stays quiet: that is the next step's issue,
+        # and this one would point at the wrong file.
+        if: >-
+          failure() && github.event_name == 'schedule' &&
+          (steps.parasitics.conclusion == 'failure' || steps.lef.conclusion != 'failure')
         uses: actions/github-script@v7
         with:
           script: |
@@ -1277,7 +1165,7 @@ jobs:
               '```',
               '',
               'Reproduce locally: install `layout/toolchain.json`\'s `klt_install` and ' +
-                '`layout/power/toolchain.json`\'s `klayout_package` into a venv and put ' +
+                '`klayout_package` into a venv and put ' +
                 'it on PATH, point `PDK_ROOT` at the pinned gf180mcuD install ' +
                 '(docs/environment-setup.md §3), then from the repo root:',
               '',
@@ -1315,3 +1203,106 @@ jobs:
               labels: ['loom:triage'],
             });
             core.notice(`nightly klt parasitics failure filed as #${created.data.number}`);
+
+      - name: Notify on failure (LEF abstract)
+        # The second check's own notifier (issue #1387): its own dedup marker,
+        # so the issue it files names the LEF abstract and its reproduce
+        # command, not the parasitics runner. Fires only when that step
+        # itself failed; an environment failure never reaches it, because the
+        # step is skipped then and the previous notifier reports it once.
+        # Scheduled runs only; never loom:urgent, for the reason above.
+        if: failure() && github.event_name == 'schedule' && steps.lef.conclusion == 'failure'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const marker = '<!-- nightly-pdk-klt-lef-abstract -->';
+            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}` +
+                           `/actions/runs/${context.runId}`;
+
+            let excerpt = '(nothing to excerpt from the LEF abstract log -- see the run log)';
+            try {
+              const logPath = `${process.env.RUNNER_TEMP}/klt-lef-abstract.log`;
+              const lines = fs.readFileSync(logPath, 'utf8').split('\n');
+              // The generator states its verdict in one `--check:` line
+              // (stdout when the bytes match, stderr when they differ) and
+              // every tooling or abstract-check failure in an `ERROR:` block;
+              // its first summary line names the klt build and PDK it ran under.
+              const verdict = lines.filter((l) => l.startsWith('--check:'));
+              const at = lines.findIndex((l) => l.startsWith('ERROR'));
+              const detail = at < 0 ? [] : lines.slice(at, at + 12);
+              const build = lines.filter((l) => /^klt .*\(commit /.test(l)).slice(0, 1);
+              const failing = [...verdict, ...build, ...detail].slice(0, 30);
+              if (failing.length) excerpt = failing.join('\n');
+            } catch (err) {
+              core.info(`no klt-lef-abstract.log to excerpt: ${err.message}`);
+            }
+
+            const body = [
+              marker,
+              'The nightly LEF abstract check failed: ' +
+                '`layout/adc-top/gen_adc_block_lef.py --check` no longer ' +
+                'reproduces `layout/adc-top/adc_block.socket.json` and ' +
+                '`layout/adc-top/adc_block.lef` byte for byte from the ' +
+                'as-drawn `adc_block.gds` under the pinned klt and gf180mcuD ' +
+                'PDK, one of its abstract checks failed, or its toolchain/PDK ' +
+                'resolution failed. **This run itself minted nothing** (it ' +
+                'only runs `--check`), but the committed abstract no longer ' +
+                'follows from the committed GDS, generator and pin -- treat ' +
+                'it as unverified until the drift is understood and both ' +
+                'files are regenerated together in a reviewed change ' +
+                '(`layout/adc-top/README.md`, "Reproducing it").',
+              '',
+              'A `layout/toolchain.json` pin bump is the expected trigger: ' +
+                'two `klt lef-abstract` behaviours the committed LEF carries ' +
+                'were changed upstream after the 0.10.0 pin ' +
+                '(klayout-tools#9153, klayout-tools#10113; see "Friction ' +
+                'filed upstream" in that README), so the first nightly after ' +
+                'a bump fails here until the abstract is regenerated.',
+              '',
+              `- run: ${runUrl}`,
+              `- commit: ${context.sha}`,
+              '',
+              '```',
+              excerpt,
+              '```',
+              '',
+              'Reproduce locally: install `layout/toolchain.json`\'s ' +
+                '`klt_install` and `klayout_package` into a venv and put it ' +
+                'on PATH, point `PDK_ROOT` at the pinned gf180mcuD install ' +
+                '(docs/environment-setup.md §3), then from the repo root:',
+              '',
+              '```bash',
+              'python3 layout/adc-top/gen_adc_block_lef.py --check',
+              '```',
+              '',
+              'Exit 1 is a tooling/PDK problem; exit 2 is byte drift or a failed abstract check.',
+            ].join('\n');
+
+            const open = await github.paginate(github.rest.issues.listForRepo, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: 'open',
+              per_page: 100,
+            });
+            const existing = open.find(
+              (i) => !i.pull_request && (i.body || '').includes(marker)
+            );
+            if (existing) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: existing.number,
+                body,
+              });
+              core.notice(`nightly klt LEF abstract failure appended to #${existing.number}`);
+              return;
+            }
+            const created = await github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title: 'Nightly check: ADC_BLOCK LEF abstract drifted (gen_adc_block_lef.py --check)',
+              body,
+              labels: ['loom:triage'],
+            });
+            core.notice(`nightly klt LEF abstract failure filed as #${created.data.number}`);

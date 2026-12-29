@@ -77,7 +77,7 @@
   ],
   "layout": "layout/adc-top/adc_block.gds",
   "layout_top": "ADC_BLOCK",
-  "layout_sha256": "b70635c8b3a7ced119222048716f297c289857d8435559f9bee5148d5c5fbf79",
+  "layout_sha256": "42ee7a736ae737ed0d8e9a9cc9a6913fab90341910d380b5ec427b67d1cb7c8f",
   "layers": {
     "nwell": "21/0",
     "comp": "22/0",
@@ -100,41 +100,41 @@
     "comp_not_interacting_nwell": 170,
     "well_tap_candidates": 25,
     "substrate_tie_candidates": 7,
-    "substrate_tie_comp_area_um2": 3306.586,
-    "metal1_label_texts_total": 84,
+    "substrate_tie_comp_area_um2": 3409.724,
+    "metal1_label_texts_total": 75,
     "substrate_tie_rings": [
       {
         "name": "analog_core",
-        "comp_area_um2": 2160.592,
+        "comp_area_um2": 2262.904,
         "bbox_dbu": [
           -9300,
           -14060,
-          590660,
-          160420
+          591540,
+          196080
         ],
-        "contact_polygons": 3213,
+        "contact_polygons": 3364,
         "contact_min_dim_um": 0.22,
         "contact_max_dim_um": 0.22,
         "metal1_bars": 1,
         "metal1_bar_pairs_touching": 0,
-        "metal1_area_um2": 1874.247,
+        "metal1_area_um2": 1961.476,
         "metal1_label_texts": 2
       },
       {
         "name": "digital_reserved",
-        "comp_area_um2": 679.798,
+        "comp_area_um2": 680.624,
         "bbox_dbu": [
           459300,
-          117620,
-          662085,
-          160420
+          153280,
+          662380,
+          196080
         ],
-        "contact_polygons": 1010,
+        "contact_polygons": 1012,
         "contact_min_dim_um": 0.22,
         "contact_max_dim_um": 0.22,
         "metal1_bars": 1,
         "metal1_bar_pairs_touching": 0,
-        "metal1_area_um2": 1874.247,
+        "metal1_area_um2": 1961.476,
         "metal1_label_texts": 2
       }
     ]

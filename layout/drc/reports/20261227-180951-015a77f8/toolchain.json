@@ -1,0 +1,14 @@
+{
+  "klt_version": "klt 0.10.0",
+  "klt_path": "/tmp/d1430-venv/bin/klt",
+  "klt_required_commands": [
+    "drc",
+    "extract",
+    "lvs"
+  ],
+  "klayout_package": "0.30.14",
+  "python": "3.14.10",
+  "platform": "Linux x86_64",
+  "repo_git_sha": "015a77f88956a3866d8d060a32ad0d619fd63385",
+  "repo_dirty": false
+}

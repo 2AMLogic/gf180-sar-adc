@@ -152,7 +152,6 @@ from __future__ import annotations
 
 import argparse
 import re
-import subprocess  # noqa: F401  (kept: tests patch probe.subprocess.run)
 import sys
 import tempfile
 from pathlib import Path

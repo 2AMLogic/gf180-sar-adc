@@ -498,6 +498,12 @@ Receipts that must be on file before step 1 (a missing one = do not launch):
    statement from the fleet owner (2AMLogic/2am) that the image includes
    klayout-tools#2918 (`timestep_too_small`) and #3921 (progress-at-timeout).
    A `match` string is not accepted as this receipt (§4.3).
+
+   **Amendment 2026-12-25 (operator ruling r47-o04, 2026-12-22, recorded on
+   #303):** receipt 2 requires klayout-tools#2918 only. klayout-tools#3921 is
+   dropped from it: it was closed as not planned on 2026-10-18, so no runner
+   image can include it. The text above is kept as written. §6.6 is unchanged.
+
 3. `--dry-run` output for both requests, committed with the plan.
 4. The approval record on #303 (§6.7).
 
@@ -625,6 +631,9 @@ plan, as #584 requires; the 15-way-concurrency rates of §2 are used only to set
 | a decision on the deck remedy (R1/R1b) or a raised fleet ceiling | a new decision record / infra | Stage R |
 | permission to edit `tb.json`'s now-falsified sentence | the same decision record | amending the manifest note |
 | any change to the spec, comparator model, measurement bounds or ratified window | **not requested** | — |
+
+*Amendment 2026-12-25 (operator ruling r47-o04):* in the runner-image feature
+receipt row above, read `#2918` only; #3921 is dropped (§6.2(2)).
 
 ## 7. Follow-ups raised by this audit (none is done here)
 

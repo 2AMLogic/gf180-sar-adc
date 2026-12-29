@@ -343,29 +343,99 @@ not a new sigma claim, so it does not need #9's full grid):
 - **N = 300** draws, same `setseed 20260801` mechanism as #9 and
   `sim/device-mismatch-mc/`.
 
-**Result** (record: `sim/comparator-offset-gof/records/20260801-093644-c033611.md`;
-goodness-of-fit statistics computed by `sim/comparator-offset-gof/testbench/analyze_gof.py`
-from the raw printed samples in
-`sim/comparator-offset-gof/corners/20260801-093644-c033611/tt_27c_3.30v.log`,
-saved to `tt_27c_3.30v.gof.json` alongside that log):
+**Result — population of record** (record:
+`sim/comparator-offset-gof/records/20261223-105717-e393bd5.md`, #593's
+re-qualification at open_pdks `f6eeac7` on ngspice 47, run on the fleet;
+goodness-of-fit statistics computed by the unchanged
+`sim/comparator-offset-gof/testbench/analyze_gof.py` from the raw printed
+samples in
+`sim/comparator-offset-gof/corners/20261223-105717-e393bd5/tt_27c_3.30v.log`,
+which is held in the artifact store behind that record's manifest):
 
 | Quantity | Value |
 |---|---|
-| σ(V_os), this record's own ngspice running-sum measure (`sig_vos_mv`, nominal point, consistency check against #9's 1.18934–1.19477 mV) | 1.18934 mV |
-| σ(V_os), recomputed from the raw printed per-draw samples (`analyze_gof.py`, independent draw sequence, single-V_cm circuit — the population the goodness-of-fit check below actually runs against) | 1.1913 mV |
+| σ(V_os), this record's own ngspice running-sum measure (`sig_vos_mv`, nominal point, consistency check against #9's 1.1947 mV at the same point) | 1.19922 mV |
+| σ(V_os), recomputed from the raw printed per-draw samples (`analyze_gof.py`, N − 1 divisor, single-V_cm circuit — the population the goodness-of-fit check below actually runs against) | 1.2012 mV |
+| Shapiro-Wilk W / p | 0.9916 / 0.085 (does not reject normality at 5 %) |
+| Anderson-Darling statistic / 5 % critical value | 0.806 / 0.750 (**rejects normality at 5 %**; does not reject at 2.5 %, critical value 0.871) |
+
+(The two σ(V_os) estimators differ in the 4th significant figure because
+they divide by different N: ngspice's `sqrt(svaq/nmax - (sva/nmax)^2)`
+running sum divides by N and `analyze_gof.py` by N − 1, and
+1.2012 mV × √(299/300) = 1.1992 mV. Both read one population; this is not
+a second measurement.)
+
+**Earlier record, macOS host** (`sim/comparator-offset-gof/records/20260801-093644-c033611.md`,
+open_pdks `c6d73a3`, ngspice 46; statistics from
+`sim/comparator-offset-gof/corners/20260801-093644-c033611/tt_27c_3.30v.log`,
+saved to `tt_27c_3.30v.gof.json` alongside that log). This is the sample
+this section reported until #1369, kept here so that result stays
+readable:
+
+| Quantity | Value |
+|---|---|
+| σ(V_os), that record's own ngspice running-sum measure (`sig_vos_mv`, nominal point, consistency check against #9's 1.18934–1.19477 mV) | 1.18934 mV |
+| σ(V_os), recomputed from the raw printed per-draw samples (`analyze_gof.py`, independent draw sequence, single-V_cm circuit) | 1.1913 mV |
 | Shapiro-Wilk W / p | 0.9936 / 0.230 |
 | Anderson-Darling statistic / 5 % critical value | 0.391 / 0.750 (does not reject normality) |
 
-(The two σ(V_os) estimators differ in the 4th significant figure — ngspice's
-`sqrt(svaq/nmax - (sva/nmax)^2)` running-sum accumulates over full-precision
-internal values, while `analyze_gof.py` recomputes from the `print voa`
-lines' limited output precision; both read the same underlying population
-and the discrepancy is precision noise, not a second measurement.)
+On this sample neither test rejects at 5 %. It is no longer the
+population of record: `setseed 20260801` draws a different sequence on a
+macOS host than on a Linux one (the two samples correlate +0.01), and
+`20261223-105717-e393bd5` is draw for draw the same as the Linux-host
+record `20260806-233111-56be937`.
 
-Neither test gives any reason to reject the Gaussian assumption
+**Reading of the check**
+([DR-0057](decision-records/DR-0057-comparator-offset-gof-both-tests-at-5-percent.md),
+2026-12-24). The check is read as *both tests at 5 %*: met only when
+neither test rejects at 5 %. **On the population of record it is not
+met.** The three supply rows are one result, not three: one seeded draw
+sequence is evaluated at each supply, and W is 0.9916 with A² 0.805–0.806
+at all three. #14's acceptance criteria ask for the check to be flagged
+when the sampled distribution deviates from the assumed shape in the tail
+region being extrapolated, so it is flagged here.
+
+**Direction of the deviation.** The extreme tails are light, not heavy.
+On `20261223-105717-e393bd5` at the nominal point:
+
+| | Measured | A normal of 300 draws |
+|---|---|---|
+| Skew | +0.17 (1.2 standard errors) | 0 |
+| Excess kurtosis | +0.06 (0.2 standard errors) | 0 |
+| Draws beyond 2σ | 22 | 13.7 |
+| Draws beyond 2.5σ | 2 | 3.7 |
+| Draws beyond 3σ | 1 | 0.8 |
+| 0.5 % and 99.5 % quantiles | −2.27σ, +2.28σ | ±2.58σ |
+
+(Skew and excess kurtosis are the population-moment estimators about the
+sample mean; σ is the N − 1 figure of 1.2012 mV.)
+
+**What this section no longer claims.** Until #1369 it closed by saying
+that neither test gives any reason to reject the Gaussian assumption
 `spec/comparator-budget-memo.md` §3.3's quadrature combination and this
-memo's 3σ arithmetic both rest on. **This is the goodness-of-fit check
-AC1 requires for the comparator offset claim.**
+memo's 3σ arithmetic both rest on. On the population of record that is
+not so, and this memo makes no claim that the comparator offset is
+Gaussian. The goodness-of-fit check #14's AC1 requires has been run on the
+population of record and is not met. The record's own measurements do not
+depend on the reading — `sig_vos_mv` is 1.1992 mV, 3σ is 1.116 LSB, inside
+the manifest's band, and the record's verdict is PASS — but what it
+withholds is the shape check a 3σ extrapolation of that σ would rest on.
+
+The comparator-only shape is therefore carried forward as an open
+limitation (§5 item 4) to #655's gate
+(`sim/adc-offset-mc/README.md` §6.6,
+[DR-0051](decision-records/DR-0051-normality-gate-grouped-chi-square-on-bins.md)),
+which applies its own normality check to the comparator-inclusive
+population the Offset error row is graded on
+([DR-0038](decision-records/DR-0038-offset-error-definition.md)). That row
+is Unmeasured either way, and no ratified bound moves.
+
+The reading is stricter than either test alone. For a truly normal sample
+of 300 draws, "both pass at 5 %" fails 7.3 % of the time, and the pattern
+seen here (Anderson-Darling rejecting at 5 % while Shapiro-Wilk does not)
+occurs 2.3 % of the time (20,000 synthetic samples), so a later re-run can
+trip it by chance. A re-run that passes does not by itself reverse
+DR-0057; that takes a new record.
 
 ### 3.3 Model, per `spec/comparator-budget-memo.md` §9
 
@@ -375,8 +445,8 @@ this PDK, dominated by the preamp input pair's threshold mismatch), **plus
 zero code-correlated component** (measured, §3.1) — not as zero-mean
 per-trial noise. Tier 0 assumes the constant is removed digitally; nothing
 in this memo's Monte Carlo work changes that model, it only adds the
-goodness-of-fit evidence that the constant's *distribution across
-instances* is the Gaussian the 3σ arithmetic assumes.
+goodness-of-fit check on that constant's *distribution across instances*
+(§3.2), which on the population of record is not met.
 
 ### 3.4 Scope note: single-ended mode
 
@@ -430,13 +500,23 @@ merely a convenient shortcut.
 3. **This memo's two new tools require `numpy`+`scipy`**, a real (stated,
    not silent) divergence from the rest of `sim/`'s stdlib-only harness
    (§2.1). Neither tool is invoked by `sim/run_corners.py` or CI.
-4. **Comparator offset's latch contribution remains a derived, not
-   measured, term** (`spec/comparator-budget-memo.md` §3.3/§8.1) — this
-   memo's goodness-of-fit check is against the **measured preamp** term
-   only; the combined total's distribution shape (preamp ⊕ latch in
-   quadrature) inherits the preamp's confirmed-Gaussian shape and the
-   latch's much smaller, bound-only contribution, but has not itself been
-   independently fit.
+4. **Comparator offset: the latch contribution remains a derived, not
+   measured, term, and the preamp's shape check is not met**
+   (`spec/comparator-budget-memo.md` §3.3/§8.1; §3.2) — this memo's
+   goodness-of-fit check is against the **measured preamp** term only, and
+   on the population of record (`20261223-105717-e393bd5`)
+   Anderson-Darling rejects normality at 5 % while Shapiro-Wilk does not
+   ([DR-0057](decision-records/DR-0057-comparator-offset-gof-both-tests-at-5-percent.md)).
+   The memo therefore makes no claim that the preamp offset is Gaussian,
+   and the combined total's distribution shape (preamp ⊕ latch in
+   quadrature, the latch's contribution much smaller and bound-only) has
+   not itself been independently fit. The comparator-only shape is carried
+   forward to #655's gate (`sim/adc-offset-mc/README.md` §6.6,
+   [DR-0051](decision-records/DR-0051-normality-gate-grouped-chi-square-on-bins.md)),
+   which applies its own normality check to the comparator-inclusive
+   population the Offset error row is graded on
+   ([DR-0038](decision-records/DR-0038-offset-error-definition.md)); that
+   row is Unmeasured until that gate is run.
 5. **Single-ended mode's early-trial common-mode excursion is not covered**
    by a dedicated Monte Carlo campaign (§3.4) — open if single-ended
    becomes the shipped mode.

@@ -1,0 +1,281 @@
+{
+  "schema_version": 4,
+  "file": "layout/adc-top/cells/adc_drv.gds",
+  "deck": "gf180mcu",
+  "top": "ADC_DRV",
+  "dbu_um": 0.001,
+  "netlist_path": "adc_drv.extract.spice",
+  "netlist_sha256": "fceac624f7a58c65cc91190ca451a94dee4413e3b31f1cdc17881ded24878da4",
+  "netlist_normalized_sha256": "1d64e5bf8dc59a1ac7bea3baf194918f63a3ed1af5f941bfb0b1e1fc2147c77b",
+  "status": "extracted",
+  "device_count": 2,
+  "net_count": 4,
+  "pin_count": 4,
+  "device_counts": {
+    "nfet": 1,
+    "pfet": 1
+  },
+  "dummy_devices_dropped": 0,
+  "ignored_layers": [],
+  "device_recognition_only_layers": [],
+  "device_classes": [
+    "nfet",
+    "pfet",
+    "bjt",
+    "cap_mim_2f0_m4m5_noshield",
+    "cap_nmos_03v3",
+    "cap_nmos_03v3_dn",
+    "cap_pmos_03v3",
+    "cap_pmos_03v3_dn",
+    "cap_nmos_06v0",
+    "cap_nmos_06v0_dn",
+    "cap_pmos_06v0",
+    "cap_pmos_06v0_dn",
+    "cap_nmos_03v3_b",
+    "cap_pmos_03v3_b",
+    "cap_nmos_06v0_b",
+    "cap_pmos_06v0_b",
+    "resistor",
+    "diode_nd2ps_06v0",
+    "diode_pd2nw_06v0"
+  ],
+  "devices": [
+    {
+      "name": "$1",
+      "class": "nfet",
+      "nets": {
+        "s": "vss",
+        "g": "a",
+        "d": "y",
+        "b": "vss"
+      },
+      "params": {
+        "l_um": 0.35,
+        "w_um": 4.0,
+        "as_um2": 4.4,
+        "ad_um2": 4.4,
+        "ps_um": 10.2,
+        "pd_um": 10.2
+      },
+      "instance_path": []
+    },
+    {
+      "name": "$2",
+      "class": "pfet",
+      "nets": {
+        "s": "vdd",
+        "g": "a",
+        "d": "y",
+        "b": "vdd"
+      },
+      "params": {
+        "l_um": 0.35,
+        "w_um": 8.0,
+        "as_um2": 8.8,
+        "ad_um2": 8.8,
+        "ps_um": 18.2,
+        "pd_um": 18.2
+      },
+      "instance_path": []
+    }
+  ],
+  "nets": [
+    {
+      "name": "a",
+      "pin": true,
+      "device_count": 2,
+      "structural_id": null,
+      "net_id": 2,
+      "pin_index": 0,
+      "label_positions_um": [
+        {
+          "text": "a",
+          "x_um": 3.2,
+          "y_um": -2.49
+        }
+      ]
+    },
+    {
+      "name": "vdd",
+      "pin": true,
+      "device_count": 2,
+      "structural_id": null,
+      "net_id": 4,
+      "pin_index": 1,
+      "label_positions_um": [
+        {
+          "text": "vdd",
+          "x_um": 5.125,
+          "y_um": -3.11
+        }
+      ]
+    },
+    {
+      "name": "vss",
+      "pin": true,
+      "device_count": 2,
+      "structural_id": null,
+      "net_id": 5,
+      "pin_index": 2,
+      "label_positions_um": [
+        {
+          "text": "vss",
+          "x_um": -0.715,
+          "y_um": -1.87
+        }
+      ]
+    },
+    {
+      "name": "y",
+      "pin": true,
+      "device_count": 2,
+      "structural_id": null,
+      "net_id": 3,
+      "pin_index": 3,
+      "label_positions_um": [
+        {
+          "text": "y",
+          "x_um": 4.155,
+          "y_um": -1.87
+        }
+      ]
+    }
+  ],
+  "warnings": [
+    "6 poly-layer shapes not part of any recognised nfet/pfet gate touch contact at 2+ separate points (the resistor-body signature) and carry no resistor-marker layer at all; this deck may not model the device class drawn here, and its terminals have been absorbed into ordinary interconnect as an unintended short -- see docs/cli/extract.md's 'Known limitation: unmodelled device geometry'."
+  ],
+  "black_box_regions": [],
+  "abstracted_cells": [],
+  "unmodelled_poly": [
+    {
+      "bbox_um": {
+        "left": -1.95,
+        "bottom": -4.28,
+        "right": -1.55,
+        "top": -1.6
+      },
+      "reason": "unmarked"
+    },
+    {
+      "bbox_um": {
+        "left": 0.12,
+        "bottom": -2.08,
+        "right": 0.52,
+        "top": -0.75
+      },
+      "reason": "unmarked"
+    },
+    {
+      "bbox_um": {
+        "left": 2.03,
+        "bottom": -2.08,
+        "right": 2.43,
+        "top": -0.75
+      },
+      "reason": "unmarked"
+    },
+    {
+      "bbox_um": {
+        "left": 3.97,
+        "bottom": -3.32,
+        "right": 4.37,
+        "top": -0.75
+      },
+      "reason": "unmarked"
+    },
+    {
+      "bbox_um": {
+        "left": 5.88,
+        "bottom": -2.08,
+        "right": 6.28,
+        "top": -0.75
+      },
+      "reason": "unmarked"
+    },
+    {
+      "bbox_um": {
+        "left": 6.85,
+        "bottom": -3.38,
+        "right": 7.25,
+        "top": 8.9
+      },
+      "reason": "unmarked"
+    }
+  ],
+  "merged_net_labels": [],
+  "split_net_labels": [],
+  "voltage_domain_warnings": [],
+  "missing_flavour_markers": [],
+  "unsupported_devices": [],
+  "unbiased_pmos_body_nets": [],
+  "single_terminal_nets": [],
+  "dead_metal": [],
+  "dead_metal_omitted": false,
+  "dead_metal_summary": {
+    "clusters": 0,
+    "shapes": 0,
+    "area_um2": 0.0,
+    "by_layer": []
+  },
+  "matched_device_groups": [],
+  "def_pin_promotion": null,
+  "pin_renames": null,
+  "rename_declared_pins": false,
+  "declared_pins": null,
+  "def_pins": null,
+  "label_layers": null,
+  "device_models": null,
+  "probes": [],
+  "pdk": null,
+  "provenance": {
+    "klt_version": "0.10.0",
+    "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
+    "klt_reinstall_spec": "klayout-tools==0.10.0",
+    "klayout_version": "0.30.13",
+    "pdk": null,
+    "deck": {
+      "name": "gf180mcu",
+      "content_hash": "sha256:09232d1d451d53937b8796d243788049c5f3b124531b0d089f9e37b1fe1c5ea9",
+      "released": true,
+      "options": {
+        "metal_top": "9K",
+        "mim_cap": "cap_mim_2f0_m4m5_noshield",
+        "poly_res": "1k"
+      },
+      "options_explicit": {
+        "metal_top": false,
+        "mim_cap": false,
+        "poly_res": false
+      },
+      "options_hash": "sha256:6a7dc7660a470994263c5ca8ace6d8ac8c605d77e6876a9c5490949de6e7cb05"
+    },
+    "input": {
+      "content_hash": "sha256:a43153c451abc307c9fb0a9d61da5d9fd2eef31837851fa2acdd628a2df5e8e1",
+      "role": "layout"
+    },
+    "klayout_version_mismatch": false
+  },
+  "parasitics": null,
+  "spef_path": null,
+  "subcircuit": null,
+  "metrics": {
+    "extract__device__count": 2,
+    "extract__net__count": 4,
+    "extract__pin__count": 4
+  },
+  "timing": {
+    "stages": {
+      "read_layout": 0.0,
+      "l2n_extract_netlist": 0.0,
+      "device_extraction": 0.004,
+      "diagnostics": 0.0,
+      "unsupported_devices": 0.0,
+      "unmodeled_marker_diagnostic": 0.0,
+      "netlist_write": 0.0,
+      "netlist_hash": 0.0,
+      "netlist_normalized_hash": 0.0
+    },
+    "total_seconds": 0.012,
+    "unattributed_seconds": 0.006
+  }
+}

@@ -1,0 +1,428 @@
+{
+  "schema_version": 3,
+  "engine": "klayout",
+  "layout": {
+    "path": "layout/adc-top/comparator.spice",
+    "scope": "repo"
+  },
+  "reference": {
+    "path": "layout/adc-top/comparator.ref.spice",
+    "scope": "repo"
+  },
+  "top": "COMPARATOR",
+  "reference_top": "COMPARATOR",
+  "parameter_tolerance": null,
+  "options": {
+    "combine_devices": false,
+    "combine_devices_per_circuit": null,
+    "combine_devices_max_attempts": 5,
+    "flatten_layout": false,
+    "flatten_reference": false,
+    "netgen_setup": null,
+    "parameter_tolerance": null,
+    "compare_parameters": null,
+    "power_connectivity": null,
+    "anchor_top_level_pins": null,
+    "strict_top_level_pin_count": false,
+    "compare_mos_flavour": false,
+    "ignore_mos_bulk": false,
+    "supply_nets": [
+      "GND",
+      "VCC",
+      "VDD",
+      "VGND",
+      "VPWR",
+      "VSS"
+    ],
+    "finfet_bulk": null,
+    "normalize_stacks": false
+  },
+  "hints_applied": null,
+  "constant_nets_applied": null,
+  "status": "match",
+  "power_connectivity": {
+    "status": "unchecked",
+    "reason": "reference.form is 'plain-element', whose reference netlist carries its own power/ground pins and nets -- they take part in the ordinary compare, so this check (which exists to cover the signal-only 'gate-level-verilog' form) does not apply",
+    "power_pins": [],
+    "power_pins_derivation": null,
+    "instance_count": 0,
+    "expected_nets": null,
+    "unchecked_expected_pins": [],
+    "excluded_pins": [],
+    "well_pin_method": null,
+    "substrate_pin_method": null,
+    "findings": [],
+    "finding_count": 0
+  },
+  "body_verification": {
+    "status": "verified",
+    "reason": null,
+    "device_classes": [],
+    "device_count": 0,
+    "inspected_count": 27,
+    "findings": [],
+    "finding_count": 0
+  },
+  "top_level_pin_anchoring": {
+    "enabled": false,
+    "anchored_pin_count": 0
+  },
+  "device_parameter_coverage": [
+    {
+      "class": "NFET",
+      "device_kind": "mos",
+      "layout_devices": 15,
+      "reference_devices": 15,
+      "compared": [
+        "L",
+        "W"
+      ],
+      "not_compared": [
+        {
+          "parameter": "AS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "AD",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PD",
+          "reason": "secondary"
+        }
+      ]
+    },
+    {
+      "class": "PFET",
+      "device_kind": "mos",
+      "layout_devices": 12,
+      "reference_devices": 12,
+      "compared": [
+        "L",
+        "W"
+      ],
+      "not_compared": [
+        {
+          "parameter": "AS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "AD",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PD",
+          "reason": "secondary"
+        }
+      ]
+    },
+    {
+      "class": "ppolyf_u_1k",
+      "device_kind": "resistor",
+      "layout_devices": 2,
+      "reference_devices": 2,
+      "compared": [
+        "R"
+      ],
+      "not_compared": [
+        {
+          "parameter": "L",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "W",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "A",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "P",
+          "reason": "secondary"
+        }
+      ]
+    }
+  ],
+  "mismatches_omitted": false,
+  "mismatch_count": 1,
+  "error_count": 0,
+  "category_counts": {
+    "device.geometry_not_compared": 1
+  },
+  "category_error_counts": {},
+  "counts": {
+    "nets": {
+      "layout": 20,
+      "reference": 20,
+      "matched": 20
+    },
+    "devices": {
+      "layout": 29,
+      "reference": 29,
+      "matched": 29
+    },
+    "pins": {
+      "layout": 10,
+      "reference": 10,
+      "matched": 10
+    }
+  },
+  "pin_set_difference": {
+    "deck_synthesized_layout_pins": [],
+    "layout_only_pins": [],
+    "layout_only_pins_count": 0,
+    "layout_only_pins_truncated": false,
+    "reference_only_pins": [],
+    "reference_only_pins_count": 0,
+    "reference_only_pins_truncated": false
+  },
+  "ignored_layers": [],
+  "warnings": [],
+  "device_classes": [
+    "nfet",
+    "pfet",
+    "bjt",
+    "cap_mim_2f0_m4m5_noshield",
+    "cap_nmos_03v3",
+    "cap_nmos_03v3_dn",
+    "cap_pmos_03v3",
+    "cap_pmos_03v3_dn",
+    "cap_nmos_06v0",
+    "cap_nmos_06v0_dn",
+    "cap_pmos_06v0",
+    "cap_pmos_06v0_dn",
+    "cap_nmos_03v3_b",
+    "cap_pmos_03v3_b",
+    "cap_nmos_06v0_b",
+    "cap_pmos_06v0_b",
+    "resistor",
+    "diode_nd2ps_06v0",
+    "diode_pd2nw_06v0"
+  ],
+  "environment": {
+    "engine": "klayout",
+    "engine_version": "0.30.13",
+    "netgen_binary": null,
+    "layout_sha256": "25dfaef9ae314e113483c6e01e3289d13355c9d7dcd1070dcdd640210eb483d5",
+    "layout_netlist_closure": [
+      {
+        "path": "layout/adc-top/comparator.spice",
+        "scope": "repo",
+        "sha256": "25dfaef9ae314e113483c6e01e3289d13355c9d7dcd1070dcdd640210eb483d5"
+      }
+    ],
+    "reference_sha256": "937ec0b9989a378080d01b8fc187b762f3dbf0540aaf1006b5f6234dd9947ec6",
+    "extracted_netlist": null
+  },
+  "provenance": {
+    "klt_version": "0.10.0",
+    "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
+    "klt_reinstall_spec": "klayout-tools==0.10.0",
+    "klayout_version": "0.30.13",
+    "pdk": null,
+    "deck": {
+      "name": "gf180mcu",
+      "content_hash": "sha256:09232d1d451d53937b8796d243788049c5f3b124531b0d089f9e37b1fe1c5ea9",
+      "released": true,
+      "options": {
+        "metal_top": "9K",
+        "mim_cap": "cap_mim_2f0_m4m5_noshield",
+        "poly_res": "1k"
+      },
+      "options_explicit": {
+        "metal_top": false,
+        "mim_cap": false,
+        "poly_res": false
+      },
+      "options_hash": "sha256:6a7dc7660a470994263c5ca8ace6d8ac8c605d77e6876a9c5490949de6e7cb05"
+    },
+    "input": {
+      "content_hash": "sha256:25dfaef9ae314e113483c6e01e3289d13355c9d7dcd1070dcdd640210eb483d5",
+      "role": "netlist"
+    },
+    "klayout_version_mismatch": false
+  },
+  "mismatches": [
+    {
+      "category": "device.geometry_not_compared",
+      "severity": "warning",
+      "description": "device class 'ppolyf_u_1k' is a resistor class, whose ['A', 'L', 'P', 'W'] parameter(s) KLayout declares *secondary*: kdb.NetlistComparer compares primary parameters only, so none of them took part in this compare and each is NOT verified -- this resistor's geometry could differ between the two sides by any amount and this run would still report 'match'. The compared parameter(s) were ['R']. Name them in options.compare_parameters to compare them (see docs/cli/lvs.md, 'device.geometry_not_compared')",
+      "side": "both",
+      "net": null,
+      "device": {
+        "layout": null,
+        "reference": null,
+        "class": "ppolyf_u_1k"
+      },
+      "property": null,
+      "details": {
+        "device_kind": "resistor",
+        "compared_parameters": [
+          "R"
+        ],
+        "not_compared_parameters": [
+          "A",
+          "L",
+          "P",
+          "W"
+        ],
+        "layout_devices": 2,
+        "reference_devices": 2
+      },
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    }
+  ],
+  "net_correspondence": [
+    {
+      "layout": "CLK",
+      "layout_id": 0,
+      "reference": "CLK",
+      "reference_id": 0,
+      "pin": true
+    },
+    {
+      "layout": "DOUT",
+      "layout_id": 1,
+      "reference": "DOUT",
+      "reference_id": 1,
+      "pin": true
+    },
+    {
+      "layout": "DOUTB",
+      "layout_id": 2,
+      "reference": "DOUTB",
+      "reference_id": 2,
+      "pin": true
+    },
+    {
+      "layout": "IBIAS",
+      "layout_id": 3,
+      "reference": "IBIAS",
+      "reference_id": 3,
+      "pin": true
+    },
+    {
+      "layout": "\\$13",
+      "layout_id": 11,
+      "reference": "OUTN",
+      "reference_id": 14,
+      "pin": false
+    },
+    {
+      "layout": "\\$12",
+      "layout_id": 13,
+      "reference": "OUTP",
+      "reference_id": 15,
+      "pin": false
+    },
+    {
+      "layout": "PON",
+      "layout_id": 4,
+      "reference": "PON",
+      "reference_id": 4,
+      "pin": true
+    },
+    {
+      "layout": "POP",
+      "layout_id": 5,
+      "reference": "POP",
+      "reference_id": 5,
+      "pin": true
+    },
+    {
+      "layout": "\\$16",
+      "layout_id": 12,
+      "reference": "SRST",
+      "reference_id": 17,
+      "pin": false
+    },
+    {
+      "layout": "\\$15",
+      "layout_id": 10,
+      "reference": "SSET",
+      "reference_id": 16,
+      "pin": false
+    },
+    {
+      "layout": "VDD",
+      "layout_id": 6,
+      "reference": "VDD",
+      "reference_id": 6,
+      "pin": true
+    },
+    {
+      "layout": "VINN",
+      "layout_id": 7,
+      "reference": "VINN",
+      "reference_id": 7,
+      "pin": true
+    },
+    {
+      "layout": "VINP",
+      "layout_id": 8,
+      "reference": "VINP",
+      "reference_id": 8,
+      "pin": true
+    },
+    {
+      "layout": "VSS",
+      "layout_id": 9,
+      "reference": "VSS",
+      "reference_id": 9,
+      "pin": true
+    },
+    {
+      "layout": "\\$11",
+      "layout_id": 15,
+      "reference": "XLAT_DIN",
+      "reference_id": 13,
+      "pin": false
+    },
+    {
+      "layout": "\\$10",
+      "layout_id": 14,
+      "reference": "XLAT_DIP",
+      "reference_id": 12,
+      "pin": false
+    },
+    {
+      "layout": "\\$9",
+      "layout_id": 16,
+      "reference": "XLAT_LTAIL",
+      "reference_id": 11,
+      "pin": false
+    },
+    {
+      "layout": "\\$19",
+      "layout_id": 18,
+      "reference": "XNO1_PS",
+      "reference_id": 18,
+      "pin": false
+    },
+    {
+      "layout": "\\$20",
+      "layout_id": 19,
+      "reference": "XNO2_PS",
+      "reference_id": 19,
+      "pin": false
+    },
+    {
+      "layout": "\\$3",
+      "layout_id": 17,
+      "reference": "XPRE_PTAIL",
+      "reference_id": 10,
+      "pin": false
+    }
+  ]
+}
