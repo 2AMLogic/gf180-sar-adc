@@ -331,7 +331,7 @@ def _top_level_devices(text: str) -> set[str]:
 
 def _strip_inline_comment(line: str) -> str:
     """`line` without ngspice's inline comment (`;`, or a spaced `$`/`//`)."""
-    return re.split(r";|(?:^|\s)(?:\$|//)(?=\s|$)", line, maxsplit=1)[0]
+    return re.split(r";|(?:^|\s)(?:\$|//)", line, maxsplit=1)[0]
 
 
 def _top_level_lines(text: str) -> list[str]:
@@ -362,9 +362,21 @@ def _tgate_private_nodes(tag: str) -> set[str]:
 
 def _top_level_tokens(text: str) -> set[str]:
     """Every lower-cased word on a top-level card, which covers each node a
-    device, a `v(...)` expression or a `.global` can reach from there."""
-    return {word for line in _top_level_lines(text)
-            for word in re.findall(r"\w+", line.lower())}
+    device, a `v(...)` expression or a `.global` can reach from there.
+
+    Parameter names are not nodes, so `.param`/`.csparam`/`.func` cards and
+    the `{...}`/`'...'` expressions that read no `v(...)` are left out.
+    """
+    cards = re.sub(r"\n\+", " ", "\n".join(_top_level_lines(text)).lower())
+    words: set[str] = set()
+    for card in cards.splitlines():
+        if card.split(None, 1)[0] in (".param", ".csparam", ".func"):
+            continue
+        card = re.sub(r"\{[^{}]*\}|'[^']*'",
+                      lambda m: m[0] if re.search(r"\bv\(", m[0]) else " ",
+                      card)
+        words.update(re.findall(r"\w+", card))
+    return words
 
 
 def _tgate_load_devices(tag: str) -> set[str]:
@@ -425,6 +437,26 @@ def _check_tgate_leaf(para: Path) -> None:
             f"{[' '.join(d) for d in declared] or 'no declaration'}")
 
 
+def _tgate_leaf_text(para: Path) -> list[str]:
+    """`para`'s lines, inlined without its `.global` and `.end` cards.
+
+    The extracted leaf declares `.GLOBAL vsubs`, which would short every
+    node of that name inside the deck's own cells to the load's grounded
+    substrate. The leaf reaches ground through its `vsubs` pin instead, as
+    in the committed deck.
+    """
+    kept: list[str] = []
+    dropping = False
+    for line in para.read_text().splitlines():
+        words = line.split(None, 1)
+        if words and words[0].startswith("+") and dropping:
+            continue
+        dropping = bool(words) and words[0].lower() in (".global", ".end")
+        if not dropping:
+            kept.append(line)
+    return kept
+
+
 def _tgate_load(tag: str, para: Path) -> str:
     """The probe-only CDAC control-leg load for one loop's legs.
 
@@ -443,7 +475,8 @@ def _tgate_load(tag: str, para: Path) -> str:
         "* --tgate-load (issue #913, this run only): one local adc_drv and",
         f"* one extracted ADC_TGATE per CDAC control leg ({tag} loop, 54 legs),",
         "* channels parked on a mid-rail vcm_tg the probe never switches.",
-        f'.include "{para.resolve()}"',
+        f"* leaf: {para.resolve()}",
+        *_tgate_leaf_text(para),
         *_tgate_driver_text().splitlines(),
         "vgcm vcm_tg 0 dc {vdd_val/2}",
         "vsubsrc vsubs 0 dc 0",

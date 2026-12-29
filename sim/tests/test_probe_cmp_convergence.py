@@ -96,6 +96,23 @@ class LoopSectionTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             probe._only_loops(self.text, ("nosuchloop",))
 
+    def test_each_loop_keeps_its_own_control_leg_load(self):
+        """The CDAC load follows the last loop but belongs to both: a cut
+        keeps the shared definitions and supplies plus its own 54 pairs."""
+        text = (REPO / "sim" / "sar-logic-functional-gates" / "testbench"
+                / "tb_sar_logic_functional_gates.spice").read_text()
+        for keep, drop in (("se", "df"), ("df", "se")):
+            with self.subTest(keep=keep):
+                cut = probe._only_loops(text, (keep,))
+                for kind in ("Xdrv", "Xtg"):
+                    tags = re.findall(rf"(?m)^{kind}_([a-z]+)_", cut)
+                    self.assertEqual(tags, [keep] * 54)
+                for shared in (".subckt adc_drv a y vdd vss",
+                               "vgcm vcm_tg 0 ", "vsubsrc vsubs 0 ",
+                               ".global vdd_gate"):
+                    self.assertIn(shared, cut)
+                self.assertNotIn(f"* ---- loop {drop} ----", cut)
+
 
 class ComparatorRewriteTests(unittest.TestCase):
     """`--ideal-cmp` (the #296 A side) and `--cmp-rc` (#310's tau sweep) both

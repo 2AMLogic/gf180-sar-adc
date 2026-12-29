@@ -338,14 +338,42 @@ class TgateLoadTests(unittest.TestCase):
             "vdd_gate is where the legs' driver is powered, not a "
             "probe preference")
 
-    def test_the_leaf_is_included_by_resolved_absolute_path(self):
-        line = next(l for l in probe._tgate_load("df", PARA_SPICE)
-                    .splitlines() if l.startswith(".include "))
+    def test_the_leaf_is_inlined_without_its_global_substrate(self):
+        """The extracted file's `.GLOBAL vsubs` would short a cell's local
+        `vsubs` to ground; the substrate is grounded through the pin."""
+        lines = probe._tgate_load("df", PARA_SPICE).splitlines()
+        self.assertIn(f"* leaf: {PARA_SPICE.resolve()}", lines)
+        self.assertIn(".SUBCKT ADC_TGATE gn gp vdd vin vout vsubs", lines)
         self.assertEqual(
-            Path(line.split('"')[1]),
-            PARA_SPICE.resolve(),
-            "the include must name the leaf the flag was given, resolved "
-            "against the CWD the probe was invoked from")
+            [l for l in lines
+             if l.lstrip().lower().startswith((".global", ".include"))], [])
+
+    def test_leaf_global_and_end_cards_are_dropped_with_continuations(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            para = Path(tmp) / "leaf.spice"
+            para.write_text(".GLOBAL vsubs\n+ other\n.param k=1\n"
+                            ".ends\n.end\n")
+            self.assertEqual(probe._tgate_leaf_text(para),
+                             [".param k=1", ".ends"])
+
+    def test_a_parameter_name_is_not_an_occupied_node(self):
+        for card in (".param vsubs=0.5", ".param a=1\n+ vsubs=0.5",
+                     "rmon mon 0 {vsubs*1k}"):
+            with self.subTest(card=card):
+                self.assertNotIn("vsubs", probe._top_level_tokens(card))
+        for card in ("vx vsubs 0 1", "bx a 0 v={v(vsubs)}",
+                     "r1 a\n+ vsubs 1k"):
+            with self.subTest(card=card):
+                self.assertIn("vsubs", probe._top_level_tokens(card))
+
+    def test_unspaced_inline_comments_add_no_leaf_pins(self):
+        for mark in ("$", "//"):
+            with self.subTest(mark=mark), \
+                    tempfile.TemporaryDirectory() as tmp:
+                para = Path(tmp) / "leaf.spice"
+                para.write_text(".subckt ADC_TGATE gn gp vdd vin vout vsubs "
+                                f"{mark}comment\n.ends\n")
+                probe._check_tgate_leaf(para)
 
     def test_leaf_with_another_interface_is_refused_before_ngspice_runs(self):
         """Instances are wired positionally: a six-pin leaf in another order
