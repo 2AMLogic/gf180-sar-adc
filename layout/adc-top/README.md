@@ -118,6 +118,10 @@ and every metal shape are where they were, so the as-drawn area is unchanged
   [`parasitics/records/20261229-120021-6e6afd86.md`](parasitics/records/20261229-120021-6e6afd86.md):
   effect and re-simulation scope in
   [`parasitics/README.md`](parasitics/README.md).
+- Block PEX: one typical corner only,
+  [`sim/adc-block-pex/records/20261229-134354-5dabb21b.md`](../../sim/adc-block-pex/records/20261229-134354-5dabb21b.md)
+  (4/4 rows pass). The 117-corner grid and the T1 signoff re-grade are
+  **outstanding** on this stream.
 
 **Previous records (issue #1419, the MiM bottom-plate contact, 2026-12-28 —
 `adc_top.gds` `03aef61f…`, `adc_block.gds` `42ee7a73…`,

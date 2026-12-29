@@ -37,9 +37,13 @@ omits.
 > R figures lean high; `sel_in`'s lumped R·C is about 0.57 ns (0.45 ns
 > before), against a 62.5 ns clock period.
 >
-> **Re-simulation.** The block PEX behind T1 item 7 was re-taken on this
-> stream (see the signoff record). The extracted `adc_top` campaigns in the
-> table below were **not** re-run: they were already one stream behind, and
+> **Re-simulation.** Only one corner of the block PEX has been run on this
+> stream (typical, 3.3 V, 27 °C, local):
+> [`sim/adc-block-pex/records/20261229-134354-5dabb21b.md`](../../../sim/adc-block-pex/records/20261229-134354-5dabb21b.md),
+> 4/4 rows pass, `vres_diff` delta 1.448 %. **The 117-corner grid behind T1
+> item 7 has not been re-taken**: the batch fleet had no capacity for it, so
+> the signoff records still describe the previous stream. The extracted
+> `adc_top` campaigns in the table below were **not** re-run either: they were already one stream behind, and
 > whether any of their figures reproduces on this one is unverified. The one
 > to watch is ENOB, whose 0.024-bit margin is small. `sel_in` and `tp_gn`
 > set switch timing, so the size of this change is not by itself evidence
