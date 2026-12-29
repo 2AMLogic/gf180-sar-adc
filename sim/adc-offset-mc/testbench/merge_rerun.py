@@ -7,14 +7,17 @@ every such draw as a deterministic failure. This step writes the `decide --rerun
 original identity on each rerun's measurements and keeps the rerun's own identity beside it.
 
     merge_rerun.py --point ss_v2.97_tm40 --original REPORT.json --original-units DIR \\
-                   --rerun-root DIR --control 145 --out-dir DIR
+                   --rerun-root DIR --expect 140 [--expect ...] --control 145 --out-dir DIR
 
 `--original` is the member's report holding the failed draws; `--original-units` its per-unit
 directories (`*_mc<i>/corner.cir`); `--rerun-root` holds `rerun_<point>_mc<i>/{report.json,
 *_mc0/corner.cir}`. A rerun is tied to draw i only if the two decks differ in nothing but the
 `.param mc_*` labels, which nothing else in the deck references, and carry one equal
-`.options seed`. `--control` draws were already valid: each must reproduce exactly and is not
-written out. Standard library only; any mismatch is an error, never a skip.
+`.options seed`. Equal deck text does not fix what `.lib`/`.include` load, so both reports must
+also record the audited closure (`AUDITED`: model library, netlists, engine), in which nothing
+reads an `mc_*` label. `--expect` names the failed draws to replace: each must be present, and no
+other. `--control` draws were already valid: each must reproduce exactly and is not written out.
+Standard library only; any mismatch is an error, never a skip.
 """
 from __future__ import annotations
 
@@ -29,6 +32,35 @@ import analyze_campaign as C  # noqa: E402
 import analyze_pilot as A  # noqa: E402
 
 LABEL = re.compile(r"^\.param (mc_(?:sample_index|process_seed|mismatch_seed))=\d+\n", re.M)
+# SPICE names are case-insensitive.
+REFERENCE = re.compile(r"mc_(sample_index|process_seed|mismatch_seed)", re.I)
+
+# The closure of the #655 decision stage, audited for `mc_*` references (none, in any case): the two
+# repository netlists, and the gf180mcuD model library `sm141064.ngspice` of open_pdks f6eeac7d, whose
+# `.lib` includes name only its byte-identical copy `sm141064.spice`. A new hash needs a new audit.
+AUDITED = {
+    "engine_version": "47",
+    "models_lib_sha256": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "netlist_closure": {
+        "sim/adc-offset-mc/testbench/tb_adc_offset_screen.spice":
+            "563cd954565f5f3068e7d22a6225f36e5294e928623ea9f9c4347a0aac827b34",
+        "sim/adc-block-pex/netlist-snapshots/20261008-185501-c618a90d.spice":
+            "91c044dc66ce3e2fc3913abe634349e69a5838226a4f2691de81ae7ab5fcbaf0",
+    },
+}
+
+
+def check_closure(report: dict, audited: dict, what: str) -> None:
+    """The report's recorded engine, model library and netlists are the audited ones."""
+    env = report.get("environment") or {}
+    recorded = {"engine_version": env.get("engine_version"), "models_lib_sha256": env.get("models_lib_sha256"),
+                "netlist_closure": {c.get("path"): c.get("sha256") for c in env.get("netlist_closure") or []}}
+    for key, value in audited.items():
+        if recorded[key] != value:
+            raise ValueError(f"{what}: {key} is not the audited one: {recorded[key]}")
+    runner = (env.get("remote") or {}).get("runner_models_lib_sha256")
+    if runner is not None and runner != audited["models_lib_sha256"]:
+        raise ValueError(f"{what}: the runner's models_lib_sha256 is not the audited one: {runner}")
 
 
 def one(paths, what: str) -> Path:
@@ -43,7 +75,7 @@ def deck_seed(original: str, rerun: str, what: str) -> int:
     bodies = [LABEL.sub("", d) for d in (original, rerun)]
     if bodies[0] != bodies[1]:
         raise ValueError(f"{what}: decks differ beyond the mc_* labels")
-    if re.search(r"mc_(sample_index|process_seed|mismatch_seed)", bodies[0]):
+    if REFERENCE.search(bodies[0]):
         raise ValueError(f"{what}: the deck consumes an mc_* label, so the rerun is not identical")
     seeds = re.findall(r"^\.options seed=(\d+)\s*$", bodies[0], re.M)
     if len(seeds) != 1:
@@ -51,7 +83,11 @@ def deck_seed(original: str, rerun: str, what: str) -> int:
     return int(seeds[0])
 
 
-def merge(point: str, original: dict, original_units: Path, rerun_root: Path, controls: set[int]) -> dict:
+def merge(point: str, original: dict, original_units: Path, rerun_root: Path, expected: set[int],
+          controls: set[int], audited: dict = AUDITED) -> dict:
+    if expected & controls:
+        raise ValueError(f"{point}: draw(s) {sorted(expected & controls)} are both expected and control")
+    check_closure(original, audited, f"{point} original report")
     vdd = C.parse_point(point)[1]
     by_index = {c["monte_carlo"]["sample_index"]: c for c in original["corners"]}
     corners, seen_controls = [], set()
@@ -62,6 +98,9 @@ def merge(point: str, original: dict, original_units: Path, rerun_root: Path, co
         report = json.loads((d / "report.json").read_text())
         if len(report["corners"]) != 1 or i not in by_index:
             raise ValueError(f"{what}: need a one-unit rerun of a draw in the original report")
+        if i not in expected | controls:
+            raise ValueError(f"{what}: rerun is neither an expected replacement nor a control")
+        check_closure(report, audited, f"{what} rerun report")
         new, old = report["corners"][0], by_index[i]
         remote = report.get("environment", {}).get("remote") or {}
         if remote.get("runner_compatibility") != "match":
@@ -86,8 +125,11 @@ def merge(point: str, original: dict, original_units: Path, rerun_root: Path, co
                                                  "corner_id": new.get("corner_id")}})
     if seen_controls != controls:
         raise ValueError(f"{point}: control draw(s) {sorted(controls - seen_controls)} not found under {rerun_root}")
-    if not corners:
-        raise ValueError(f"{point}: no reruns under {rerun_root}")
+    found = [c["monte_carlo"]["sample_index"] for c in corners]
+    if sorted(found) != sorted(expected):
+        missing = [f"rerun_{point}_mc{i}/" for i in sorted(expected - set(found))]
+        raise ValueError(f"{point}: each expected draw needs exactly one rerun; found {sorted(found)}, "
+                         f"expected {sorted(expected)}; still needed under {rerun_root}: {missing}")
     return {"corners": corners}
 
 
@@ -97,10 +139,12 @@ def main(argv=None) -> int:
     ap.add_argument("--original", type=Path, required=True)
     ap.add_argument("--original-units", type=Path, required=True)
     ap.add_argument("--rerun-root", type=Path, required=True)
+    ap.add_argument("--expect", type=int, action="append", required=True)
     ap.add_argument("--control", type=int, action="append", default=[])
     ap.add_argument("--out-dir", type=Path, required=True)
     args = ap.parse_args(argv)
-    out = merge(args.point, json.loads(args.original.read_text()), args.original_units, args.rerun_root, set(args.control))
+    out = merge(args.point, json.loads(args.original.read_text()), args.original_units, args.rerun_root,
+                set(args.expect), set(args.control))
     path = args.out_dir / f"request_decision_{args.point}" / "report.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(out, indent=2) + "\n")

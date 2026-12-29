@@ -8,6 +8,7 @@ and the grouped chi-square of DR-0051. Stdlib only; no ngspice, klt or network.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import random
@@ -387,8 +388,11 @@ class Decision(unittest.TestCase):
                     path.parent.mkdir(parents=True, exist_ok=True)
                     path.write_text(text)
 
+            zero = "0" * 64                                             # make_report's recorded hashes
+            audited = {"engine_version": "47", "models_lib_sha256": zero, "netlist_closure": {}}
+
             def run():
-                return M.merge("tt_v3.30_tp27", prim, units, root, {145})
+                return M.merge("tt_v3.30_tp27", prim, units, root, set(failed), {145}, audited)
 
             merged = run()
             out = C.apply_rerun(pop, merged)
@@ -396,6 +400,30 @@ class Decision(unittest.TestCase):
             self.assertEqual((out["rerun"]["deterministic"], out["n_valid"], len(merged["corners"])), ([], 490, 5))
             self.assertEqual(out["rerun"]["transient"][0]["rerun_identity"]["monte_carlo"]["mismatch_seed"], 5140)
             self.assertEqual(out["draws"][145], pop["draws"][145])          # the control replaces nothing
+            # negative controls: a rerun under another model library, netlist or engine is not identical
+            path = root / "rerun_tt_v3.30_tp27_mc140" / "report.json"
+            good = path.read_text()
+            for key, value in (("models_lib_sha256", "1" * 64), ("engine_version", "46"),
+                               ("netlist_closure", [{"path": "a.spice", "sha256": zero}])):
+                bad = json.loads(good)
+                bad["environment"][key] = value
+                path.write_text(json.dumps(bad))
+                with self.assertRaisesRegex(ValueError, f"{key} is not the audited one"):
+                    run()
+            path.write_text(good)
+            # the unpatched default refuses the fixture: the pin is what the command line enforces
+            with self.assertRaisesRegex(ValueError, "not the audited one"):
+                M.merge("tt_v3.30_tp27", prim, units, root, set(failed), {145})
+            # SPICE names are case-insensitive: an upper-case reference still consumes the label
+            used = "R1 a 0 {MC_SAMPLE_INDEX}\n"
+            with self.assertRaisesRegex(ValueError, "consumes an mc_"):
+                M.deck_seed(deck(1, 9) + used, deck(0, 9) + used, "d")
+            # a withheld recovery is missing evidence, never a deterministic failure
+            held = root / "rerun_tt_v3.30_tp27_mc142"
+            held.rename(Path(tmp) / "held")
+            with self.assertRaisesRegex(ValueError, "still needed.*mc142"):
+                run()
+            (Path(tmp) / "held").rename(held)
             # negative control: a rerun deck that differs in the circuit is not an identical rerun
             seed = prim["corners"][142]["monte_carlo"]["seed"]
             (root / "rerun_tt_v3.30_tp27_mc142" / "c_mc0" / "corner.cir").write_text(deck(0, seed, load="2p"))
@@ -424,6 +452,14 @@ class Decision(unittest.TestCase):
         g = C.grade_decision(self.pop(normal_values(150, sd=1.2, seed=1), "ff_v3.63_tm40", vref=3.3, seed=5), 150, True, "grouped")
         self.assertEqual((g["vref_v"], g["point"]["vdd_v"]), (3.3, 3.63))
         self.assertAlmostEqual(g["lsb_mv"], LSB33, places=6)
+
+
+class AuditedRerunClosure(unittest.TestCase):
+    def test_the_repository_netlists_are_the_audited_ones_and_read_no_label(self):
+        for name, digest in M.AUDITED["netlist_closure"].items():
+            data = (TB.parents[2] / name).read_bytes()
+            self.assertEqual(hashlib.sha256(data).hexdigest(), digest, name)
+            self.assertIsNone(M.REFERENCE.search(data.decode()), name)
 
 
 class BlockVerdict(unittest.TestCase):
