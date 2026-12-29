@@ -120,8 +120,9 @@ change.**
    so these are not corner passes.
    **The 45-point grid on the corrected
    deck has not been run**: two batch submissions on 2026-12-29 did not get
-   the grid launched within the step's time limit. `cc9f63b` keeps its text and
-   verdicts as written.
+   the grid launched within the step's time limit, and a third the same day was
+   cancelled with its first shard still unlaunched. Issue #1471 tracks the grid.
+   `cc9f63b` keeps its text and verdicts as written.
 6. **Stop condition (the owner's ruling):** the load is adopted to model
    what the select drivers see, not to hide an overshoot. If a raw
    `nside_cells_df` excursion above 9.1 survives this load, the work stops
@@ -225,7 +226,8 @@ Decision 5). It does not yet describe the corrected deck.*
   **construction changed** to the corrected load of Decision 1, with a
   refusal for conflicting subcircuit definitions.
 - `sim/sar-logic-functional-gates/records/*` — `cc9f63b` and earlier
-  **untouched**; `20261220-045145-1088783` is new and supersedes `cc9f63b`.
+  **untouched**; `20261220-045145-1088783` is new, ran the earlier cross-wired
+  load, and does not supersede `cc9f63b` (grid on this deck: issue #1471).
 - `spec/decision-records/DR-0048-nside-witness-above-rail-attribution.md`,
   `DR-0027-gate-decode-one-hot-hazard-budget.md`,
   `DR-0054-gate-deck-clock-edge-resolution.md` — **not superseded, not
