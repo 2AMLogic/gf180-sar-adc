@@ -85,7 +85,7 @@
   "blocks": {
     "adc_top": {
       "gds": "../adc_top.gds",
-      "gds_sha256": "03aef61fe761bff7c81c508f03da0e42b347229ae384a93812e5c5e2c1314729",
+      "gds_sha256": "ef7316817faa6546e4eb64f6062fd1f0c07ab594b5e60c2938ddf95c3f0de082",
       "top": "ADC_TOP",
       "expect": {
         "device_count": 1392,
@@ -106,7 +106,7 @@
     },
     "adc_block": {
       "gds": "../adc_block.gds",
-      "gds_sha256": "42ee7a736ae737ed0d8e9a9cc9a6913fab90341910d380b5ec427b67d1cb7c8f",
+      "gds_sha256": "cd1021c126b8fd549261ec9a9671f19f441607b27144729667fade4ebb23a23e",
       "top": "ADC_BLOCK",
       "expect": {
         "device_count": 1421,
