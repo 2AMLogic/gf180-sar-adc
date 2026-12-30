@@ -579,10 +579,11 @@ At this corner the budget calculation puts the as-built array past both
 published V_CM limits (DR-0026, itself `proposed`), and the 250 Ω input pair
 marginally past its 30 ns. These are calculated shortfalls against assumed
 release-charge and settling budgets, not observed failures: no record shows
-the as-built droop or recovery exceeding those budgets. The folded extraction
-with the 40 nF / 220 Ω network itself reports worst |INL| / |DNL| of 0.669 /
-0.671 LSB (`sim/adc-inl-dnl/records/20261123-081333-78a2985.md`), inside the
-`< 1 LSB` row. Those are code-error measurements, not rail measurements.
+the as-built droop or recovery exceeding those budgets. The clean 27-corner
+retake of the folded 4 µm extraction with the 40 nF / 220 Ω network reports
+worst |INL| / |DNL| of 0.4081 / 0.4032 LSB
+(`sim/adc-inl-dnl/records/20261227-230945-d87a7b2.md`), inside the `< 1 LSB`
+row and the 0.5 LSB stretch target. It predates the Via4 contact (#1419). Those are code-error measurements, not rail measurements.
 Resized rail droop, recovery and conversion error are open at 1 MS/s and
 2 MS/s.
 
@@ -658,9 +659,9 @@ The 8.06 bits for A is a schematic-axis extrapolation, not a prediction of the
 extracted figure. Its −0.45 bit step is far larger than the 0.024 bit margin,
 so **choosing A puts a measured ENOB pass at risk**. The earlier 8.925 bits /
 60.28 dB (`20261123-074332-78a2985`, dirty tree) and 8.734 bits / 57.96 dB
-(unfolded) are historical. The folded finite-`V_cm` INL/DNL record
-(`20261123-081333-78a2985`) was taken against a dirty working tree and is not
-citable as a clean-tree result. Neither resized design has an extracted point,
+(unfolded) are historical. The older folded finite-`V_cm` INL/DNL record
+(`20261123-081333-78a2985`, dirty tree) is superseded by the clean
+`20261227-230945-d87a7b2`. Neither resized design has an extracted point,
 and one 1-LSB code flip is ≈ 1 dB on this 64-sample FFT.
 `sim/dr0019-cu-sweep/run_sweep.sh` has no 54.516 fF point and rejects one
 (exit 2); adding and running that point is work owed, and A's projected loss
@@ -1013,18 +1014,28 @@ print(f"SFDR A {56.41-19.00*d:.2f} dB ENOB {8.507-2.421*d:.3f}; B {59.75+f*(59.1
   done
   ```
 
-- **A square just above 5 µm** (next legal size 5.005 µm: the deck's
-  manufacturing grid is 5 nm). **Not ruled out.** The model card switches both
+- **A square just above 5 µm** (5.010 µm with this generator). **Not ruled
+  out.** A 5.005 µm plate is on the deck's 5 nm grid and passes the area rule,
+  but the generator centres the top Via4 on the plate, so the odd half-side
+  puts contacts and dependent routing off grid. A candidate `ADC_BLOCK` rebuild
+  (snippet 3 at 5005 nm, run through snippet 2's native deck with
+  `--top ADC_BLOCK`) gives no `MIMTM.8a` marker and 41,216 `OFFGRID` markers,
+  12,288 of them on Via4. The same run at 5000 and 5010 nm gives no `OFFGRID`
+  marker and no `MIMTM.8a` marker (neither run is a clean-DRC claim). Using
+  5.005 µm therefore needs the contacts and routing snapped to grid, which is
+  not done here. At 5.010 µm the candidate block is 764.92 × 227.63 µm
+  (0.174119 mm²) and the density law gives 54.725 fF, 0.38 % above
+  54.516 fF. The model card switches both
   voltage coefficients when both sides exceed 5 µm (`sm141064_mim.ngspice`;
   devchar §1.5): `c_vcr1`/`c_vcr2` go from −81e-6 / +16.7e-6 to +8.742e-6 /
   +9.188e-6. `c_vcr1·V + c_vcr2·V²` at +1.65 / −1.65 V is −88 / +179 ppm at
-  5.000 µm and +39 / +11 ppm at 5.005 µm, while the density law gives
-  54.620 fF, 0.19 % above 54.516 fF. These are model-card capacitance shifts:
+  5.000 µm and +39 / +11 ppm above 5 µm. These are model-card capacitance shifts:
   the active ngspice model comments the bias-dependent line out, so no
   simulation here contains either. Their charge and linearity effect over the
   actual plate swing has not been compared with the added load and settling
   cost (small beside the 0.89 ns corner margin, but not zero). The choice
-  between 5.000 and 5.005 µm is open for ratification. A larger margin (e.g.
+  between 5.000 and 5.010 µm (or a grid-snapped 5.005 µm) is open for
+  ratification. A larger margin (e.g.
   5.2 µm, 27.0 µm²) costs ∝ `C_u` on every row above.
   At 5.000 µm the plate is exactly 25.000 µm² and the deck's
   `with_area(nil, 25.um)` does not fire at equality (four-plate probe, snippet
@@ -1101,8 +1112,13 @@ print(f"SFDR A {56.41-19.00*d:.2f} dB ENOB {8.507-2.421*d:.3f}; B {59.75+f*(59.1
    resize (17.245 → 35.6528 fF, unfolded switches) took the extracted worst
    INL/DNL from 0.148/0.098 to 0.528/0.728 LSB. DR-0050's fold then changed
    switch geometry at a fixed 35.6528 fF and gave 0.267/0.216 LSB in the
-   ideal-`V_cm` control; with the 40 nF / 220 Ω network the same folded
-   extraction gives 0.669/0.671 LSB. A's 54.516 fF lies beyond both measured
+   ideal-`V_cm` control and 0.669/0.671 LSB with the 40 nF / 220 Ω network
+   (the latter from a dirty tree). The clean 27-corner retake at the same 4 µm
+   size, before the Via4 change (#1419), gives 0.2570/0.2061 LSB ideal and
+   0.4081/0.4032 LSB with the network
+   (`sim/adc-inl-dnl/investigations/20261227-issue-1433-re-take-on-current-extraction.md`);
+   the network arm went from 18 of 27 corners outside the 0.5 LSB stretch
+   target to none. Resized linearity on the Via4 layout is open. A's 54.516 fF lies beyond both measured
    capacitances, so this is an extrapolation on an axis nobody has swept
    post-layout. The 27-point extracted INL/DNL campaign is owed before that
    row is claimed.
@@ -1143,13 +1159,14 @@ on the allowable loss and a measured resized response, and this record supplies 
   candidate that needs a `SOUTH_CMPCLK_PITCHES` change.
 - The −81 ppm/V voltage coefficient of plates at or below 5 µm (devchar
   §1.5) applies at 5.0 µm as at 4.0 µm and is still in no simulated path; the
-  5.000 vs 5.005 µm comparison is owed.
+  5.000 vs 5.010 µm comparison is owed.
 - For B only: `C_m`, its return path and its local variation have no model; a
   B implementation needs an extracted test structure, separating
   midpoint-to-substrate, midpoint-to-top and midpoint-to-switched-terminal
   capacitance, before any matching claim.
 - The mask-bias and deck-revision margin of a plate at exactly 25.000 µm²
-  is not analysed; ratification needs a stated basis for it or 5.005 µm.
+  is not analysed; ratification needs a stated basis for it, or 5.010 µm (or
+  5.005 µm with contacts and routing snapped to grid and re-checked).
 - Checks owed: a `MIMTM.10` virtual-plate check (the deck does not make it),
   the native deck (`MIMTM.8a` = 0, no new rule), `klt lvs`
   (1,024 MiM devices, counts unchanged), extraction, `sim/dr0014-sampling`,
@@ -1394,3 +1411,13 @@ Numbering differs from the table above.
   open (EE F5). EE F1–F4 and the market escalation at `58b85a0f` stay open
   against this text. No new extraction or simulation beyond in-memory layout
   rebuilds.
+- 2026-12-30 — at `cd48edae`, EE key: **request changes** (F1 area; F2
+  SFDR/ENOB; F3 input endpoints; F4 folded-path `R_on` and bit trial; F5
+  V_CM / reference recovery; F6 mismatch coefficient and resized Monte Carlo;
+  F7 resized linearity, systematic gain and power). Market key: **escalate**.
+  Judge: changes requested (5.005 µm contacts off grid; superseded linearity
+  baseline).
+- 2026-12-30 — revised in PR #1416: 5.010 µm replaces 5.005 µm as the grid-clean
+  alternative, and the clean 4 µm INL/DNL retake replaces the older pair as the
+  baseline. Native-deck off-grid check on in-memory candidates only; no new
+  simulation or extraction. The EE and market items at `cd48edae` stay open.
