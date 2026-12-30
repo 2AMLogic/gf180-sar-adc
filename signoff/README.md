@@ -7,7 +7,7 @@ signoff --manifest`, with the grader's own output committed under
 [`reports/`](reports/) and re-derived by CI on every pull request.
 
 Current verdict — record <!-- signoff:current-record -->
-[`20261230-154556-1b7e2ad7`](records/20261230-154556-1b7e2ad7.md):
+[`20261230-160250-c48ed77d`](records/20261230-160250-c48ed77d.md):
 
 ```
 block: gf180-sar-adc  kind: mixed-signal
@@ -350,7 +350,7 @@ footnotes above). Each row's
 reasoning — and every coverage disclosure the checklist requires the
 *claimant* to make, which a `met` verdict does not discharge — is not
 in <!-- signoff:current-record -->
-[`records/20261230-154556-1b7e2ad7.md`](records/20261230-154556-1b7e2ad7.md)
+[`records/20261230-160250-c48ed77d.md`](records/20261230-160250-c48ed77d.md)
 alone. Each record's own title says what it re-pinned or re-pointed and
 whether it moved a row, and its `**Supersedes:**` line links its predecessor,
 so the chain behind the citation above is read by walking it backwards from
@@ -544,6 +544,8 @@ stays true whichever record the citation above names:
   width-sweep collator cleanup (#1479); verdict unchanged at 20/22, no row moved.
 - [`20261230-154440-93e82635`](records/20261230-154440-93e82635.md) — item 9 (analog) re-attested over issue #1480's
   FFT composer callable; verdict unchanged at 20/22, no row moved.
+- [`20261230-160250-c48ed77d`](records/20261230-160250-c48ed77d.md) — re-graded after merging `main` (#1480) into the
+  #1479 branch; verdict unchanged at 20/22, no row moved.
 
 ## What is here
 
