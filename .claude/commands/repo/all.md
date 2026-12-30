@@ -16,7 +16,7 @@ Orchestrate the hygiene commands in a deliberate order: scan, public-surface scr
 /repo:all                      # Full repo — apply safe fixes across stages, report as you go
 /repo:all --ask                # Confirm findings before applying at every stage
 /repo:all packages/core        # Scope the read-only scans to one subtree
-/repo:all --prune              # Also delete confirmed-safe branches/worktrees (passed to reset, after loss check)
+/repo:all --prune              # Also remove confirmed-safe worktrees (passed to reset, after loss check); safe branches are deferred, not deleted
 /repo:all --caches             # Also clear regenerable caches in the Tidy stage (passed to tidy; off by default)
 ```
 
@@ -43,7 +43,7 @@ git ls-files --error-unmatch -- "$path" >/dev/null 2>&1 && echo tracked || echo 
 
 ### 2. Sync early, if and only if nothing can be lost (see [[reset]])
 
-[[reset]] has two halves: **Sync-and-switch** (reversible): `git fetch`, checkout default, `git pull --ff-only`; and **Pruning** (gated): stash/branch/worktree deletion, stays in stage 7. Check branch state before Docs runs:
+[[reset]] has two halves: **Sync-and-switch** (reversible): `git fetch`, checkout default, `git pull --ff-only`; and **Pruning** (gated): stash/worktree removal and branch review (no local branch is deleted), stays in stage 7. Check branch state before Docs runs:
 
 ```bash
 current=$(git symbolic-ref --short HEAD 2>/dev/null) || current=""
@@ -135,7 +135,7 @@ Docs:         2 fixed (README table, CHANGELOG entry), 1 deferred: docs/analysis
 Tidy:         freed 240 MB (build/, .cache/, 3 empty dirs)
 Tools:        Anvil updated 1.4.0 → 1.5.1; Loom current
 Deps:         Dependabot, org policy current, alerts ON, 2 open alerts (1 high, 1 medium — 1 with no open fix PR), security PRs: Dependabot, cooldown 14d, automerge OFF, 3 open PRs (0 majors, 2 stale)
-Reset:        on main (up to date), tree clean, 4 branches deleted, 1 stash kept
+Reset:        on main (up to date), tree clean, 4 branches deferred (none deleted), 1 stash kept
 Skipped:      browser/sudo/host-optimize (never part of /repo:all); deps install/review (confirm-first — run /repo:deps); scrub --deep/--owner/--forks (run /repo:scrub)
 ```
 
@@ -150,7 +150,7 @@ Deps:         …, 3 open PRs (2 majors, no CI — local checks substituted; add
 ```
 
 When stage 2 ran, the `Reset:` line still carries the pruning half and notes the early switch once:
-`Reset:        synced early (feature/x → main, was 6 behind), tree clean, 4 branches deleted, 1 stash kept`
+`Reset:        synced early (feature/x → main, was 6 behind), tree clean, 4 branches deferred (none deleted), 1 stash kept`
 
 ### Where the fixes live (Loom-managed repos)
 

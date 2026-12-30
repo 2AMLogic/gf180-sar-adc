@@ -19,26 +19,10 @@ HERE = Path(__file__).resolve().parent
 BASE = HERE.parent / "dr0019-cu-sweep" / "analyze_sweep.py"
 
 
-# Newer klt prints the per-sample measurement as ``s000 = 7.32e2`` (the ``m_code_``
-# prefix of the older runner is gone); accept both so committed (x1.0, pre-#636)
-# and artifact-store logs collate with the same extractor arithmetic.
-_SAMPLE_ANY = re.compile(
-    r"^(?:m_code_)?s(\d+)\s*=\s*([-+]?[0-9.]+(?:[eE][-+]?[0-9]+)?)\s*$"
-)
-
-
 def _base():
     spec = importlib.util.spec_from_file_location("analyze_sweep_base", BASE)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    orig = mod.load_analyze_fft
-
-    def load():
-        fft = orig()
-        fft._SAMPLE_RE = _SAMPLE_ANY
-        return fft
-
-    mod.load_analyze_fft = load
     return mod
 
 

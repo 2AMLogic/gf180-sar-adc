@@ -32,8 +32,9 @@ repository quotes both:
   composes at every corner) -- one noise figure everywhere;
 * the per-corner composition of `compose_enob_by_corner.py` (same-corner
   comparator noise plus same-temperature kT/C, the issue #430 method the
-  characterization summary's ENOB row quotes) -- read from that script's own
-  output over the same verified logs, never recomputed here.
+  characterization summary's ENOB row quotes) -- computed by that script's own
+  `compose_log` over the same verified logs, never reimplemented here, and
+  compared at the three decimals that script publishes.
 
 SFDR does not depend on either and appears once.
 
@@ -54,8 +55,6 @@ import argparse
 import hashlib
 import importlib.util
 import json
-import re
-import subprocess
 import sys
 from pathlib import Path
 
@@ -70,25 +69,22 @@ from check_characterization_summary import (  # noqa: E402
 EXPERIMENT = "adc-enob-fft"
 TESTBENCH = Path("sim") / EXPERIMENT / "testbench"
 MANIFEST_DIR = Path("manifests") / "artifacts"
-#: One row of ``compose_enob_by_corner.py``'s table; group 2 is the composed
-#: ENOB cell (``noise-unavailable`` when that corner has no noise row).
-COMPOSE_ROW_RE = re.compile(r"^\| `([^`]+)` \|(.+)\|$")
 
 
 class DeltaError(Exception):
     """A refusal: the table cannot be derived from what is on disk."""
 
 
-def _load_analyze_fft(repo_root: Path):
-    """Load ``analyze_fft.py`` by path under a private module name.
+def _load_testbench(repo_root: Path, stem: str):
+    """Load ``<stem>.py`` of the testbench by path under a private module name.
 
-    Not ``import analyze_fft``: the test suite registers that name for its own
+    Not ``import <stem>``: the test suite registers these names for its own
     purposes, and a tools script must not depend on (or disturb) that.
     """
-    path = repo_root / TESTBENCH / "analyze_fft.py"
+    path = repo_root / TESTBENCH / f"{stem}.py"
     if not path.is_file():
         raise DeltaError(f"missing {path.relative_to(repo_root)}")
-    name = "_fft_record_delta_analyze_fft"
+    name = f"_fft_record_delta_{stem}"
     spec = importlib.util.spec_from_file_location(name, path)
     if spec is None or spec.loader is None:  # pragma: no cover - file is committed
         raise DeltaError(f"cannot load {path.relative_to(repo_root)}")
@@ -96,6 +92,26 @@ def _load_analyze_fft(repo_root: Path):
     sys.modules[name] = module
     spec.loader.exec_module(module)
     return module
+
+
+def _load_composer(repo_root: Path, af):
+    """Load ``compose_enob_by_corner.py`` bound to the analyzer ``af``.
+
+    The composer does ``import analyze_fft`` after putting its own directory on
+    ``sys.path``; both are undone afterwards, so it analyses with ``repo_root``'s
+    module and whatever the caller had registered is left alone.
+    """
+    saved_path = list(sys.path)
+    saved_module = sys.modules.get("analyze_fft")
+    sys.modules["analyze_fft"] = af
+    try:
+        return _load_testbench(repo_root, "compose_enob_by_corner")
+    finally:
+        sys.path[:] = saved_path
+        if saved_module is None:
+            sys.modules.pop("analyze_fft", None)
+        else:
+            sys.modules["analyze_fft"] = saved_module
 
 
 def record_path(repo_root: Path, experiment: str, record_id: str) -> Path:
@@ -201,33 +217,22 @@ def spectra(af, logs: dict[str, Path], sigma_extra_lsb: float) -> dict[str, dict
     return out
 
 
-def per_corner_composition(repo_root: Path, logs_dir: Path) -> dict[str, float | None]:
-    """``{corner-id: composed ENOB}`` from ``compose_enob_by_corner.py``'s own
-    table over ``logs_dir``; ``None`` where that script reports
-    ``noise-unavailable``."""
-    script = repo_root / TESTBENCH / "compose_enob_by_corner.py"
-    proc = subprocess.run(
-        [sys.executable, str(script), str(logs_dir)],
-        capture_output=True, text=True, check=False,
-    )
-    if proc.returncode != 0:
-        raise DeltaError(f"{script.name} exited {proc.returncode}: {proc.stderr.strip()[:200]}")
-    header: list[str] = []
-    composed: dict[str, float | None] = {}
-    for line in proc.stdout.splitlines():
-        if line.startswith("| corner-id"):
-            header = [c.strip() for c in line.strip().strip("|").split("|")]
-            continue
-        m = COMPOSE_ROW_RE.match(line)
-        if not m or not header:
-            continue
-        cells = [c.strip() for c in m.group(2).strip().strip("|").split("|")]
-        if len(cells) != len(header) - 1:
-            raise DeltaError(f"{script.name}: malformed row for {m.group(1)}")
-        cell = cells[header.index("composed ENOB") - 1]
-        composed[m.group(1)] = None if cell == "noise-unavailable" else float(cell)
-    if not composed:
-        raise DeltaError(f"{script.name} produced no rows for {logs_dir}")
+def per_corner_composition(composer, logs: dict[str, Path]) -> dict[str, float | None]:
+    """``{corner-id: composed ENOB}`` from the composer over the verified logs,
+    at the three decimals its table publishes (fail counts, worst-corner ties
+    and deltas are taken on those figures); ``None`` where the corner has no
+    noise term."""
+    try:
+        noise = composer.read_noise_rows(composer.DEFAULT_NOISE)
+        composed: dict[str, float | None] = {}
+        for stem, path in sorted(logs.items()):
+            c = composer.compose_log(path, noise)
+            composed[stem] = (
+                None if c.sigma_lsb is None
+                else float(f"{c.analysis['enob_composed_bits']:.3f}")
+            )
+    except (OSError, ValueError) as exc:
+        raise DeltaError(f"per-corner composition: {exc}") from exc
     return composed
 
 
@@ -358,7 +363,7 @@ def build_report(
     r_dir = retake_logs or corners_root / retake
     b_logs = verified_logs(repo_root, experiment, baseline, b_dir)
     r_logs = verified_logs(repo_root, experiment, retake, r_dir)
-    af = _load_analyze_fft(repo_root)
+    af = _load_testbench(repo_root, "analyze_fft")
     b_spec = spectra(af, b_logs, sigma_extra_lsb)
     r_spec = spectra(af, r_logs, sigma_extra_lsb)
     b_enob = {c: s["enob_composed_bits"] for c, s in b_spec.items()}
@@ -395,8 +400,9 @@ def build_report(
         shared, b_enob, r_enob, b_sfdr, r_sfdr, True, enob_floor, sfdr_floor,
     )
     if per_corner:
-        b_pc = per_corner_composition(repo_root, b_dir)
-        r_pc = per_corner_composition(repo_root, r_dir)
+        composer = _load_composer(repo_root, af)
+        b_pc = per_corner_composition(composer, b_logs)
+        r_pc = per_corner_composition(composer, r_logs)
         out += _enob_table(
             "2. Composed ENOB (per-corner composition, `compose_enob_by_corner.py`: "
             "same-corner comparator noise + same-T kT/C), per corner",
