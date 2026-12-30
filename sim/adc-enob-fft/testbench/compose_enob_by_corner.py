@@ -34,11 +34,14 @@ import math
 import re
 import sys
 from pathlib import Path
+from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import analyze_fft as af  # noqa: E402
 
 K_B = 1.380649e-23
+DEFAULT_C_SIDE_PF = 8.827
+DEFAULT_VREF = 3.3
 DEFAULT_NOISE = (
     Path(__file__).resolve().parents[2]
     / "comparator-preamp-noise"
@@ -58,16 +61,51 @@ def read_noise_rows(path: Path) -> dict[str, float]:
     return rows
 
 
+class Composition(NamedTuple):
+    """One log's analysis and the noise terms composed into it. The three
+    noise fields are ``None`` when the corner has no noise term, in which case
+    ``analysis["enob_composed_bits"]`` is not a composed value."""
+
+    analysis: dict
+    vn_uv: float | None
+    ktc_uv: float | None
+    sigma_lsb: float | None
+
+
+def compose_log(
+    log: Path,
+    noise: dict[str, float],
+    c_side_pf: float = DEFAULT_C_SIDE_PF,
+    vref: float = DEFAULT_VREF,
+) -> Composition:
+    """Analyse one FFT log with the noise of the corner its file name names."""
+    cid = log.stem
+    m = _ID.match(cid)
+    vn = noise.get(cid)
+    ktc = sig_lsb = None
+    if m is None:
+        vn = None
+    if vn is not None:
+        t_k = int(m.group("t")) + 273.15
+        ktc = math.sqrt(2 * K_B * t_k / (c_side_pf * 1e-12)) * 1e6
+        sig_lsb = math.hypot(vn, ktc) / (vref / 1024 * 1e6)
+    r = af.analyze(
+        af.extract_codes(log.read_text(), af.DEFAULT_N),
+        af.DEFAULT_BIN,
+        sigma_extra_lsb=sig_lsb,
+    )
+    return Composition(r, vn, ktc, sig_lsb)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("dirs", nargs="+", type=Path)
     ap.add_argument("--noise-record", type=Path, default=DEFAULT_NOISE)
-    ap.add_argument("--c-side-pf", type=float, default=8.827)
-    ap.add_argument("--vref", type=float, default=3.3)
+    ap.add_argument("--c-side-pf", type=float, default=DEFAULT_C_SIDE_PF)
+    ap.add_argument("--vref", type=float, default=DEFAULT_VREF)
     args = ap.parse_args()
 
     noise = read_noise_rows(args.noise_record)
-    lsb_uv = args.vref / 1024 * 1e6
     print(
         f"| corner-id | SFDR dB | THD dB | distortion-only SNDR dB | "
         f"distortion-only ENOB | comparator vn uV | kT/C uV | sigma LSB | "
@@ -78,19 +116,7 @@ def main() -> int:
     for d in args.dirs:
         for log in sorted(d.glob("*.log")):
             cid = log.stem
-            m = _ID.match(cid)
-            vn = noise.get(cid)
-            sig_lsb = None
-            if m is not None and vn is not None:
-                t_k = int(m.group("t")) + 273.15
-                ktc = math.sqrt(2 * K_B * t_k / (args.c_side_pf * 1e-12)) * 1e6
-                sig_uv = math.hypot(vn, ktc)
-                sig_lsb = sig_uv / lsb_uv
-            r = af.analyze(
-                af.extract_codes(log.read_text(), af.DEFAULT_N),
-                af.DEFAULT_BIN,
-                sigma_extra_lsb=sig_lsb,
-            )
+            r, vn, ktc, sig_lsb = compose_log(log, noise, args.c_side_pf, args.vref)
             if sig_lsb is None:
                 print(
                     f"| `{cid}` | {r['sfdr_db']:.2f} | {r['thd_db']:.2f} | "
