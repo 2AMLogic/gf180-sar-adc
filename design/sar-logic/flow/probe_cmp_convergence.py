@@ -256,6 +256,10 @@ from harness import corners as C  # noqa: E402
 from harness import pdk as P  # noqa: E402
 from harness import runner as R  # noqa: E402
 from harness import testbench as T  # noqa: E402
+from gen_sar_ctrl_gates_tb import (  # noqa: E402
+    TGATE_LEGS,
+    TGATE_LOAD_BANNER,
+)
 from probe_common import (  # noqa: E402  (issue #973: shared probe harness)
     DEFAULT_NUMDGT,
     _LOOP_BANNER_RE,
@@ -312,8 +316,10 @@ _RC_RE = re.compile(
 )
 
 #: First line AFTER the last loop section: everything from here on is shared
-#: (the `.global`/`.subckt` DUT definition and the library).
-_LOOPS_END_RE = re.compile(r"^\.global\b", re.MULTILINE)
+#: (the CDAC control-leg load where the deck carries one, then the
+#: `.global`/`.subckt` DUT definition and the library).
+_LOOPS_END_RE = re.compile(
+    rf"^(?:{re.escape(TGATE_LOAD_BANNER)}$|\.global\b)", re.MULTILINE)
 
 #: Marks each probe table in the ngspice log so the reader (and `--tail`)
 #: can tell them apart. `print` emits its own header, which is not enough
@@ -357,6 +363,13 @@ def _only_loops(text: str, keep: tuple[str, ...]) -> str:
     drop = sorted((spans[t] for t in spans if t not in keep), reverse=True)
     for start, stop in drop:
         text = text[:start] + text[stop:]
+    # The CDAC control-leg load is one shared section (definitions and
+    # supplies, then one inverter/T-gate pair per leg of every loop): a
+    # dropped loop's pairs go with it, or they load nets nothing drives.
+    for tag in sorted(set(spans) - set(keep)):
+        text = re.sub(
+            rf"(?im)^x(?:drv|tg)_{re.escape(tag)}_"
+            rf"(?:{'|'.join(TGATE_LEGS)})_\d+[np][ \t].*\n", "", text)
     return text
 
 
