@@ -6,6 +6,8 @@
 - **Date**: 2026-12-20
 - **Correction**: 2026-12-22, the load wiring (Decision 1). Text resting on
   record `20261220-045145-1088783` describes the earlier, cross-wired load.
+- **Grid of record added**: 2026-12-30, issue #1471, record
+  `20261230-151521-1e6c235` (Decision 5 and Consequences).
 - **Decided by**: Design owner (@rjwalters), operator ruling 2026-12-19;
   recorded by Builder agent, issue #1319
 - **Supersedes**: none — first record for this decision. It executes the
@@ -24,7 +26,9 @@
   [`20261210-110820-cc9f63b`](../../sim/sar-logic-functional-gates/records/20261210-110820-cc9f63b.md)
   (the unloaded baseline) and
   [`20261220-045145-1088783`](../../sim/sar-logic-functional-gates/records/20261220-045145-1088783.md)
-  (the loaded deck's 45-point grid), and
+  (the earlier cross-wired load's 45-point grid),
+  [`20261230-151521-1e6c235`](../../sim/sar-logic-functional-gates/records/20261230-151521-1e6c235.md)
+  (the 45-point grid of record for this load, #1471), and
   `sim/sar-logic-functional-gates/investigations/20261220-issue-1319-cdac-leg-load-replay.md`
   (the four-corner select replay, both decks).
 
@@ -152,21 +156,22 @@ change.**
    (`sar_ctrl.mcu7t5v0.synth.v`, sha256 `69d5e68d…`) is unchanged. The six
    gate-level timing decks and the rung-1 ideal decks are not loaded: their
    committed records stay evidence for the decks as recorded.
-5. **Disposition of the four points: open.** Record
-   `20261220-045145-1088783` ran an earlier load that wired one T-gate
+5. **Disposition of the four points: inside the bound on the grid of record.**
+   Record
+   [`20261230-151521-1e6c235`](../../sim/sar-logic-functional-gates/records/20261230-151521-1e6c235.md)
+   (testbench sha256 `086b8919…`, 108 `ADC_TGATE` and 108 `adc_drv`, 45 of 45
+   points completed) reads `nside_cells_df` inside 8.9–9.1 at every point:
+   `ss_-40c_2.97v` 9.16026 → 9.02849, `ss_-40c_3.30v` 9.15974 → 9.02751,
+   `ss_27c_3.63v` 9.14065 → 9.02303, `sf_125c_2.97v` 9.12987 → 9.02426
+   (baseline `20261210-110820-cc9f63b` → this record; each agrees with its
+   local replay in the investigation's correction section). The record's
+   overall verdict is FAIL, for `err_se_min` and `err_df_min` at
+   `ss_125c_2.97v` only, which read −1 in the baseline too (#1320). It
+   supersedes `cc9f63b`, which keeps its text and verdicts as written.
+   Record `20261220-045145-1088783` ran an earlier load that wired one T-gate
    between the p-side and n-side selects (54 instances, no inverters), found
    by the EE-key review of PR #1337. It is not evidence for the load in
-   item 1. All four corners have been replayed on the corrected deck, and
-   each replay window's raw maximum is inside the bound
-   (`ss_-40c_2.97v` 9.02849, `ss_-40c_3.30v` 9.02751, `sf_125c_2.97v`
-   9.02426, each to 2.6 µs; `ss_27c_3.63v` 9.02303, to 33.5 µs; see the
-   replay investigation's correction section). The check scores 1.5–64.5 µs,
-   so these are not corner passes.
-   **The 45-point grid on the corrected
-   deck has not been run**: two batch submissions on 2026-12-29 did not get
-   the grid launched within the step's time limit, and a third the same day was
-   cancelled with its first shard still unlaunched. Issue #1471 tracks the grid.
-   `cc9f63b` keeps its text and verdicts as written.
+   item 1.
 6. **Stop condition.** *The owner's ruling:* the load is adopted to model
    what the select drivers see, not to hide an overshoot. If a raw
    `nside_cells_df` excursion above 9.1 survives this load, the work stops
@@ -189,6 +194,10 @@ change.**
    earlier cross-wired load `sw_conflict_se` already reached 12.86 of 15
    (Consequences). Neither budget has been measured over the grid on this
    deck.
+   *Outcome on the grid of record (#1471):* the stop condition is not
+   triggered. No check that passed on `cc9f63b` fails on
+   `20261230-151521-1e6c235`. The margin on `sw_conflict_se` is small
+   (Consequences).
 
 ## Alternatives considered
 
@@ -217,27 +226,33 @@ change.**
 
 ## Consequences
 
-*The overshoot, full-grid, `err_*`, earlier-records, residual and cost
-figures below (the first four bullets, the residual bullet and **Cost**) were taken on the
-earlier cross-wired load (see Decision 5) and do not describe the corrected
-deck. The `--tgate-load` bullet and "Spec lines affected" describe the
-current tree.*
+*Figures in this section are from record `20261230-151521-1e6c235`, the grid
+of the corrected load, against baseline `20261210-110820-cc9f63b`, except
+where a bullet says otherwise. Record `20261220-045145-1088783` ran the
+earlier cross-wired load and none of its figures is carried over.*
 
-- **The four overshoots clear on the loaded deck, at the same instants.**
-  The four-corner select replay
-  (`sim/sar-logic-functional-gates/investigations/20261220-issue-1319-cdac-leg-load-replay.md`)
-  reproduces the baseline maxima to six significant figures and reads on
-  the loaded deck: `ss_-40c_2.97v` **9.04803** at 2.0008412539 µs,
-  `ss_-40c_3.30v` **9.04625** at 2.0007628136 µs, `ss_27c_3.63v` **9.03905**
-  at 33.0007809670 µs, `sf_125c_2.97v` **9.04016** at 2.0008581105 µs — all
-  inside 8.9–9.1, the above-rail term at the peak shrunk 3.5–3.8×, one leg
-  per weight asserted at every peak and no high/low overlap on any of the
-  20 accepted rows in the four windows. `ss_-40c_3.30v` reproduces issue
-  #910's E1 re-verification (9.04625, worst leg 3.35159 V) to five
-  significant figures.
-- **Full grid, record `20261220-045145-1088783` (earlier cross-wired load, not evidence for item 1):** 45 of 45 points completed, 44 PASS / 1 FAIL; the record's overall verdict is FAIL for that one point, against the baseline's 40 PASS / 5 FAIL..
-  `nside_cells_df` is inside 8.9–9.1 at all 45 points, spanning 9.00017 (`fs_125c_3.30v`) to 9.04803 (`ss_-40c_2.97v`, the grid maximum) against 9.0054–9.16026 unloaded: `ss_-40c_2.97v` 9.16026 → 9.04803, `ss_-40c_3.30v` 9.15974 → 9.04625, `ss_27c_3.63v` 9.14065 → 9.03905, `sf_125c_2.97v` 9.12987 → 9.04016, each reproducing its local replay to six significant figures. Every other previously passing check still passes: `code_*` and `conv_period_ns` are identical at all 45 points; `nside_cells_se` moves −0.014 … +0.006 (0.0287–0.0579 against a 0.1 bound); `sw_conflict_se` rises +1.76 … +2.47 at every point to 9.24–12.86 against its 15 budget (86 % used at `fs_-40c_2.97v`, 69 % unloaded) a one-hot gap (DR-0027's budget) sampled wider on slower edges is an untested hypothesis, since threshold-crossing times were not measured; `sw_conflict_df` moves −2.42 … +2.71 to 9.65–13.33 against 20; `acq_window_ns`, `iso_gap_ns` and `iso_gap_df_ns` move by at most 0.017 ns; `iso_skew_ns` reads +0.0005 … +0.0017 against ±0.01.
-- **`err_*` against the baseline:** identical corner by corner. `err_se_max` and `err_df_max` are 0 everywhere in both records; `err_se_min` and `err_df_min` are 0 at 44 points in both and −1 at `ss_125c_2.97v` in both. Every baseline zero stays zero.
+- **The four overshoots clear over the full window.** `nside_cells_df` spans
+  9.00052 (`fs_125c_3.30v`) to 9.02849 (`ss_-40c_2.97v`) over the 45 points,
+  against 9.0054–9.16026 unloaded.
+- **`sw_conflict_se` passes DR-0027's budget of 15 with little margin.** It
+  reads 10.80 (`sf_125c_3.63v`) to **14.31** (`fs_-40c_2.97v`), 95 % of the
+  budget at the worst point. It rose at every point, by +3.34 to +4.01, from
+  7.12–10.41 unloaded. DR-0027 set 15 as about 50 % headroom over the worst
+  value measured then; on this deck the headroom is 0.69, about 5 %. The
+  budget is unchanged. The cause of the rise was not measured: a one-hot gap
+  sampled wider on slower edges, and the unloaded `sel_in_n` leg
+  (Decision 1), are untested hypotheses.
+- **`sw_conflict_df` against its budget of 20:** 11.07 (`sf_125c_3.63v`) to
+  14.48 (`fs_-40c_2.97v`), a change of −1.02 to +3.96 from 9.33–12.64
+  unloaded.
+- **Every other previously passing check still passes.** `code_*` and
+  `conv_period_ns` are identical at all 45 points. `nside_cells_se` reads
+  0.0232–0.0401 against 0.1 (0.0299–0.0678 unloaded). `acq_window_ns`,
+  `iso_gap_ns` and `iso_gap_df_ns` move by at most 0.033 ns.
+  `iso_skew_ns` reads +0.0010 … +0.0024 against ±0.01.
+- **`err_*` against the baseline:** identical corner by corner. `err_se_max`
+  and `err_df_max` are 0 everywhere in both records; `err_se_min` and
+  `err_df_min` are 0 at 44 points in both and −1 at `ss_125c_2.97v` in both.
 - **What earlier records mean.** Every record of this experiment through
   `cc9f63b` is evidence for an unloaded instrument, with the deck digest,
   measurement windows and disposition that record states. They are not
@@ -249,14 +264,15 @@ current tree.*
   `20261116-012005-d0b5171`, `f73d1220…`, whose two largest peaks fall in
   the first conversion after power-up, DR-0046), and this record does not
   re-diagnose them.
-- **A residual stays, stated.** Into this load model the rising legs still
+- **A residual stays, stated (leg voltages measured on the earlier
+  cross-wired load; not re-read on this one).** Into this load model the rising legs still
   cross the rail at the peak sample (the worst leg, `sel_hi_n_4n`, by 46.4, 51.6, 48.6 and 40.2 mV at the four replayed corners), the family every corner
   already carried at nominal temperature inside the bound. The load
   models the bit cells' gate, not the select routing: no interconnect RC
   of the controller-to-array path, no place-and-route, and the channels are
   parked rather than switched. This record is not evidence about silicon
   overshoot; that is the post-route record's claim.
-- **Cost.** The 45-point grid took 2649.78 s of harness wall against 1951.35 s; 401–652 s of ngspice per point, median 488 s (331–512 s, median 387 s unloaded), 22 871 s against 18 035 s summed — about a quarter more simulation time for 108 extra devices and their parasitics.
+- **Cost (measured on the earlier cross-wired load).** That 45-point grid took 2649.78 s of harness wall against 1951.35 s; 401–652 s of ngspice per point, median 488 s (331–512 s, median 387 s unloaded), 22 871 s against 18 035 s summed — about a quarter more simulation time for 108 extra devices and their parasitics.
 - **`probe_code_readout.py --tgate-load` builds the corrected load, not
   E1's.** E1 used 27 cross-wired T-gates and no inverters per selected loop;
   the flag now emits 54 T-gates and 54 `adc_drv` inverters per selected loop,
@@ -296,7 +312,10 @@ current tree.*
   refusal for conflicting subcircuit definitions.
 - `sim/sar-logic-functional-gates/records/*` — `cc9f63b` and earlier
   **untouched**; `20261220-045145-1088783` is new, ran the earlier cross-wired
-  load, and does not supersede `cc9f63b` (grid on this deck: issue #1471).
+  load, and does not supersede `cc9f63b`. `20261230-125405-374a7ef` is new
+  and measured nothing (all 45 points timed out; supersedes nothing).
+  `20261230-151521-1e6c235` is the grid of record for this deck and
+  supersedes `cc9f63b` (#1471).
 - `spec/decision-records/DR-0048-nside-witness-above-rail-attribution.md`,
   `DR-0027-gate-decode-one-hot-hazard-budget.md`,
   `DR-0054-gate-deck-clock-edge-resolution.md` — **not superseded, not
