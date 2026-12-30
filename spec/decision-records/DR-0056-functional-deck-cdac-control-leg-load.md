@@ -97,22 +97,32 @@ change.**
    loaded, and `nside_cells_*`, the check the ruling
    is about, does not read `gn_in`. This is a choice of scope, not a finding
    that the leg's load does not matter.
-   *Direction of the bias on the one-hot gap, inferred from the netlist and
-   not measured:* each `rel_n_<w><side>` is a `nor2_1` or `aoi21_1` output
-   with `sel_in_n` as an input. Loading `sel_in_n` would slow its fall and
-   so overlap more of it with the `rel` leg's rise, which would shorten the
-   gap. Leaving it unloaded is therefore expected to read `sw_conflict_*`
-   pessimistically (higher). No arm with `gn_in` loaded has been run, and
-   no direction is claimed for `iso_*`.
+   *Direction of the bias: open.* Each `rel_n_<w><side>` is a `nor2_1` or
+   `aoi21_1` output with `sel_in_n` as an input, so loading `sel_in_n` would
+   move the `rel` leg's rise as well as the select's own fall. The check
+   scores the peak of a voltage sum over the 18 cells, not the timing of two
+   edges, so the netlist alone does not give the sign for `sw_conflict_*`.
+   No committed arm loads `gn_in`, and this record claims no direction for
+   `sw_conflict_*` or `iso_*`. (A review comparison on PR #1337 read lower
+   `sw_conflict_*` peaks with the fourth leg also loaded, over 1.5–2.6 µs at
+   two −40 °C / 2.97 V corners. It was a scratch deck, says nothing about
+   the full window or other corners, and no result here rests on it.)
    **No single-factor arm.** The load adds three things at once: the
    inverter's input capacitance, the T-gate's gate capacitance, and T-gate
    channels parked at mid-rail. None has been varied on its own on this
-   deck. They are adopted together because together they are what the
-   implemented bit cell puts on a leg, so this record does not select among
+   deck. They are adopted together as this deck's model of a bit cell's
+   load on a leg, so this record does not select among
    them or tune any of them. The cost is that no change in a check can be
    attributed to one of the three. This record claims no such attribution,
    and issue #1471's acceptance criteria (the grid) do not include these
    arms.
+   **Parked channels are a bench choice, not the cell's wiring.** In
+   `adc_cdac_cell` the release, high and low T-gates connect the bottom
+   plate to `vcm`, `vref` and `vss` respectively. The deck's CDAC is
+   behavioural and has no bottom-plate node for them to switch, so both
+   channel terminals sit on one mid-rail source, the termination issue
+   #910's E1 arm used. Bottom-plate transients, and any difference in gate
+   load between the three channel voltages, are not modelled or measured.
 2. **The leaf is pinned by content.** The inlined `.SUBCKT` block is that
    of `layout/adc-top/parasitics/reports/20261117-165510-3a3d361/adc_tgate.para.spice`
    (sha256 `44e9023872ae42b77b0139abdd4ce8fa46360015806a435fd56aa7fdeb6f9acf`),
@@ -239,7 +249,7 @@ current tree.*
   `20261116-012005-d0b5171`, `f73d1220…`, whose two largest peaks fall in
   the first conversion after power-up, DR-0046), and this record does not
   re-diagnose them.
-- **A residual stays, stated.** Into the real load the rising legs still
+- **A residual stays, stated.** Into this load model the rising legs still
   cross the rail at the peak sample (the worst leg, `sel_hi_n_4n`, by 46.4, 51.6, 48.6 and 40.2 mV at the four replayed corners), the family every corner
   already carried at nominal temperature inside the bound. The load
   models the bit cells' gate, not the select routing: no interconnect RC

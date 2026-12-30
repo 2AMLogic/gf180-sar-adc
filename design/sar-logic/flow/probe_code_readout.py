@@ -59,7 +59,7 @@ it is a debugging instrument, not an evidence writer. Only
 
     # issue #910's E1 load-swap A/B, re-runnable as a flag (issue #913):
     # the composed deck + one extracted ADC_TGATE per CDAC control leg
-    # (the real post-P&R gate load). Since DR-0056 (issue #1319) the
+    # (the DR-0056 gate-load model). Since DR-0056 (issue #1319) the
     # committed functional-gates deck carries this load itself, so the
     # flag needs an UNLOADED deck named with --netlist (the probe refuses
     # an already-loaded one). The pre-DR-0056 deck is reproducible from git:
@@ -357,12 +357,70 @@ def _top_level_lines(text: str) -> list[str]:
 
 
 def _tgate_load_devices(tag: str) -> set[str]:
-    """Every top-level device name `_tgate_load` emits (lower-cased): the
-    two tie sources, one `Xtg_*` and one `Xdrv_*` per leg net (all top level
-    in a loaded testbench deck) and the probe's own wrapper instance."""
-    return {"vgcm", "vsubsrc", f"x{TGATE_WRAPPER}_{tag}"} | {
+    """Top-level device names (lower-cased) that mean `<tag>`'s legs cannot
+    take the load: one `Xtg_*`/`Xdrv_*` per leg net (the deck already
+    carries it) and the probe's own wrapper instance. The load's tie sources
+    sit inside `TGATE_WRAPPER`, so a deck's `vgcm`/`vsubsrc` is no clash."""
+    return {f"x{TGATE_WRAPPER}_{tag}"} | {
         f"{kind}_{net}".lower() for kind in ("xtg", "xdrv")
         for net in _tgate_nets(tag)}
+
+
+def _global_nodes(text: str) -> set[str]:
+    """Every node `text` declares `.global`, lower-cased, at any depth
+    (`+` continuations included)."""
+    names: set[str] = set()
+    in_global = False
+    for raw in text.splitlines():
+        words = _strip_inline_comment(raw).strip().lower().split()
+        if not words or words[0].startswith("*"):
+            continue
+        if words[0].startswith("+"):
+            words = [words[0][1:], *words[1:]]
+        else:
+            in_global = words[0] == ".global"
+            words = words[1:]
+        if in_global:
+            names.update(w for w in words if w)
+    return names
+
+
+def _load_nodes(load: str) -> set[str]:
+    """Every node name used inside the load's subcircuits, lower-cased:
+    their ports and their device terminals (`R`/`C`/`V` cards have two; an
+    `X` card's last bare word is the subcircuit it instantiates)."""
+    nodes: set[str] = set()
+    depth = 0
+    for line in load.lower().splitlines():
+        words = [w for w in line.split() if "=" not in w]
+        if not words or words[0][0] in "*+":
+            continue
+        if words[0] == ".subckt":
+            depth += 1
+            nodes.update(words[2:])
+        elif words[0] == ".ends":
+            depth -= 1
+        elif depth:
+            nodes.update(words[1:-1] if words[0][0] == "x" else words[1:3])
+    return nodes
+
+
+def _check_tgate_globals(netlist_text: str, load: str, tag: str) -> None:
+    """Refuse a deck whose `.global` cards would rewire the load.
+
+    ngspice resolves a `.global` name to the deck-wide node even where a
+    subcircuit declares it as a port, so `.global vsubs` moves every
+    extracted NMOS body off the load's ground tie and still completes.
+    `vdd_gate`, the DUT supply, is the one global the load relies on.
+    """
+    declared = _global_nodes(netlist_text)
+    private = _load_nodes(load) - {"0", "vdd_gate"} - {
+        n.lower() for n in _tgate_nets(tag)}
+    clash = sorted(declared & private)
+    if clash:
+        raise SystemExit(
+            f"--tgate-load: the deck declares .global {', '.join(clash)}, "
+            f"which would rewire nodes inside the load")
 
 
 #: The probe's own name for its `adc_drv` copy. A deck may already declare
@@ -646,7 +704,9 @@ def main(argv: list[str] | None = None) -> int:
                         "leaf (any other content is refused), gn on the <tag>_<leg>_<w><p|n> select, gp on "
                         "the inverter output, vdd pin on vdd_gate, "
                         "channels parked on a private mid-rail node, vsubs "
-                        "grounded -- the real post-P&R gate load. Since "
+                        "grounded -- the DR-0056 gate-load model (unfolded "
+                        "leaf, channels parked, no select-routing RC), not "
+                        "the implemented cell's post-P&R load. Since "
                         "DR-0056 the committed functional-gates deck "
                         "carries this load itself: pass --netlist an "
                         "unloaded fragment, or the legs get it twice. "
@@ -768,6 +828,7 @@ def main(argv: list[str] | None = None) -> int:
             raise SystemExit(
                 "--tgate-load: this deck has no .global vdd_gate supply "
                 "node to tie the T-gate vdd pin to")
+        _check_tgate_globals(netlist_text, _tgate_load(tag, tgate_para), tag)
 
 
     with tempfile.TemporaryDirectory() as tmp:

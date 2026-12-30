@@ -383,7 +383,9 @@ class TgateLoadTests(unittest.TestCase):
         happens to use a similar name neither collides with nor drives it."""
         for card in (".param vsubs=0.5\nBmonitor mon 0 V = vsubs",
                      "Bref df_sel_hi_n_4n_gp 0 V = 0",
-                     "Vx vcm_tg 0 dc 1", ".global vsubs"):
+                     "Vx vcm_tg 0 dc 1", "vsubsrc vsubs 0 dc 0",
+                     "Vsubsrc vsubs 0 0", "vgcm vcm_tg 0 dc 1",
+                     ".global unrelated df_sel_hi_n_4n"):
             with self.subTest(card), tempfile.TemporaryDirectory() as tmp:
                 deck = _unloaded_functional_deck(Path(tmp) / "u.spice")
                 deck.write_text(f"{deck.read_text()}{card}\n")
@@ -462,13 +464,33 @@ class TgateLoadTests(unittest.TestCase):
             self.assertRegex(indented.read_text(), r"(?m)^  vgcm\b")
             self._assert_refused(indented)
 
-    def test_unloaded_deck_with_a_stray_tie_source_is_refused(self):
-        """A lone top-level `vsubsrc` is enough for ngspice to bail out
-        on the duplicate the load appends."""
-        with tempfile.TemporaryDirectory() as tmp:
-            deck = _unloaded_functional_deck(Path(tmp) / "u.spice")
-            deck.write_text(deck.read_text() + "vsubsrc vsubs 0 dc 0\n")
-            self._assert_refused(deck)
+    def test_global_that_would_rewire_the_load_is_refused(self):
+        """A `.global` name overrides a port of the same name: `vsubs` moves
+        the extracted NMOS bodies off the ground tie, `vdd` the pfet well off
+        `vdd_gate`, and ngspice still completes."""
+        for card, name in ((".global vsubs", "vsubs"),
+                           ("  .GLOBAL VDD", "vdd"),
+                           (".global other\n+ vss $ rail", "vss"),
+                           (".global vdd__t0", "vdd__t0"),
+                           (".global tgload_vcm", "tgload_vcm")):
+            with self.subTest(card=card), \
+                    tempfile.TemporaryDirectory() as tmp:
+                deck = _unloaded_functional_deck(Path(tmp) / "u.spice")
+                deck.write_text(f"{deck.read_text()}{card}\n")
+                with mock.patch("probe_common.subprocess.run") as run:
+                    with self.assertRaises(SystemExit) as ctx:
+                        self._run_with_tgate_load(deck)
+                self.assertIn(f".global {name},", str(ctx.exception))
+                run.assert_not_called()
+
+    def test_every_extracted_body_node_is_guarded_against_globals(self):
+        """The guard's node set comes from the composed load itself, so it
+        must hold the body terminal of each extracted device."""
+        load = probe._tgate_load("df", PARA_SPICE)
+        bodies = {l.split()[4].lower() for l in load.splitlines()
+                  if l.startswith("X$")}
+        self.assertEqual(bodies, {"vsubs", "vdd__t0"})
+        self.assertLessEqual(bodies, probe._load_nodes(load))
 
     def test_unloaded_deck_with_a_load_subckt_already_declared_is_refused(
             self):
