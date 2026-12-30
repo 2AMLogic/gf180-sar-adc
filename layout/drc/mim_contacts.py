@@ -207,12 +207,6 @@ def census(layout: kdb.Layout, cell_name: str | None = None) -> dict:
     return out
 
 
-def check_file(path: str, cell_name: str | None = None) -> dict:
-    layout = kdb.Layout()
-    layout.read(path)
-    return census(layout, cell_name)
-
-
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--json", action="store_true", help="print the census as JSON")
