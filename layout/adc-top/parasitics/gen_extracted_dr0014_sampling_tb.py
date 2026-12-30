@@ -234,23 +234,10 @@ def _dr14_pair_extracted(
         + (f", +{dcpar_ff:g} fF on the p top plate" if dcpar_ff else "")
     )
     for s, scale in (("p", 1.0 + f), ("n", 1.0 - f)):
-        a(f"v{tag}src{s} {tag}_src{s} 0 dc {{vcm*{scale!r}}}")
-        a(f"R{tag}s{s} {tag}_src{s} {tag}_pin{s} {gtop.TRACK_RS_OHM}")
-        a(f"C{tag}x{s} {tag}_pin{s} 0 {gtop.TRACK_CPIN}")
+        L += gtop._dr14_input_drive(tag, s, scale)
     dut_nets = [_wire_pin_for_pair(p, tag) for p in pins]
     L += sar._wrap(f"X{tag}dut", dut_nets + [top])
-    if dcpar_ff:
-        a(f"C{tag}dcpar {tag}_topp 0 {dcpar_ff:g}f")
-    a(f"i{tag}b vddc {tag}_ib dc {{ibias}}")
-    a(
-        f"X{tag}cmp {tag}_topp {tag}_topn cmpstrobe {tag}_ib {tag}_do"
-        f" {tag}_dob vddc 0 comparator"
-    )
-    a(f".nodeset v({tag}_do)=0 v({tag}_dob)={{vdd_val}}")
-    a(f"b{tag}dp {tag}_dp 0 V = (v({tag}_topp)-vcm)/lsb")
-    a(f"b{tag}dn {tag}_dn 0 V = (v({tag}_topn)-vcm)/lsb")
-    a(f"b{tag}dd {tag}_dd 0 V = (v({tag}_topp)-v({tag}_topn))/lsb")
-    a("")
+    L += gtop._dr14_readout(tag, dcpar_ff)
     return L
 
 
