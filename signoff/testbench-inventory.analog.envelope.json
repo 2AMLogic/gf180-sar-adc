@@ -17,7 +17,7 @@
         "role": "testbench",
         "path": "sim/acq-leg-width-sweep/analyze_width_sweep.py",
         "passed": true,
-        "content_hash": "sha256:a2675bab61f653c1bb05a664b74faab4bba773fa44c16b5404a78f1e5ec99881"
+        "content_hash": "sha256:d5fe45d6cacbd8d770ac073817fbc0627af7ce8d52a0cdd7ed9dd8d7997b18ba"
       },
       {
         "check": "present",
