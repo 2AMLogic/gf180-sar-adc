@@ -9,8 +9,17 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 
 ## Entries
 
+### 2026-12-30
+
+- **PR #1337**: fix(sim): load gate deck CDAC legs with the extracted T-gate
+- **Issue #1319** (closed): Resolve raw nside_cells_df overshoot at four functional gate-deck corners
+
 ### 2026-12-29
 
+- **PR #1476**: sim(adc-offset-mc): decision pass 15, 20 new raw draws, first draws on ranks 27 and 29 (#655)
+- **PR #1475**: sim(adc-enob-fft): re-run the extracted V_DD pair's ideal arm under open_pdks f6eeac7 (#617, partial)
+- **PR #1473**: sim(adc-offset-mc): decision pass 14 record, no new draws; ranks 1-12 adoption refused (#655)
+- **PR #1467**: docs(adc-offset-mc): decision stage pass 13 -- 115 raw draws on ranks 13-24, owed 6.6 reruns pass (#655)
 - **PR #1428**: ci: verify the ngspice release tarball's SHA-256 before building it
 - **Issue #1363** (closed): Verify the ngspice release tarball's SHA-256 before building it in CI
 
@@ -775,14 +784,4 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 - **Issue #679** (closed): Follow-on from PR #676: list superseding records next to the record they supersede
 - **PR #676**: docs: append correction for ADC_TOP 10 µm fold-point area (+5.3 %, not +7 %)
 - **Issue #674** (closed): Correct '+7 %' ADC_TOP figure in decode-bank folding record 20261030-223000-be1c350
-
-### 2026-10-30
-
-- **PR #670**: docs(layout): area-limit analysis of adc_block per sub-block
-- **Issue #644** (closed): T1 item 5 (analog, Area row): resolve adc_block 0.151827 mm^2 against the ratified < 0.1 mm^2 (DR-0024 is proposed, not ratified)
-- **PR #673**: docs(layout): record decode-bank folding as a null area result
-- **PR #672**: analysis(layout): CDAC array edge margin is the dummy ring; keep it
-- **PR #671**: docs: SAR-reserve right-column placement analysis and DR-0042
-- **Issue #669** (closed): layout: quantify the CDAC array edge-margin area against its matching role
-- **Issue #668** (closed): layout: fold the decode banks to recover their non-drawn bbox area
 
