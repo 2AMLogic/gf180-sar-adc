@@ -127,7 +127,9 @@ switch resistance, a later strobe or less capacitance. A is not to be
 implemented until one of those levers is chosen and verified on a resized
 extraction, or another design is chosen. The 5.000 µm side is the smallest legal square, not a settled
 optimum: a square just above 5 µm takes different model-card voltage
-coefficients, and that comparison is open (Alternatives considered).
+coefficients, and that comparison is open (Alternatives considered). Nor is
+the square shape settled: a 4 × 6.25 µm plate of the same area gives a smaller
+candidate block (0.167133 against 0.17378 mm², still outside 0.16 mm²).
 
 Nothing else in the array changes: 512 unit positions per side (511
 weighted + the `V_cm` terminator, DR-0011/DR-0014), the common-centroid
@@ -397,6 +399,8 @@ rebuild gives the same 0 / 1,024.
 
 **A does not fit DR-0024's proposed limit.** Choosing A needs a smaller layout
 or a new, independently justified area record; this record does neither.
+Part of the overrun comes from the plate shape: the 4 × 6.25 µm variant of A
+rebuilds at 0.167133 mm² (Alternatives considered), still outside the limit.
 A's rebuild (snippet 3) is built in memory with four geometry overrides for the
 plate and pitches and `SOUTH_CMPCLK_PITCHES = -7`. The committed value (3) is
 tuned to the 4.0 µm floorplan, and `_route_edge_pins` raises with it at 5.0 µm.
@@ -958,14 +962,57 @@ print(f"SFDR A {56.41-19.00*d:.2f} dB ENOB {8.507-2.421*d:.3f}; B {59.75+f*(59.1
   That variant puts both terminals on FuseTop/Metal5, the top-plate mesh's
   layer, so its routing and mid-node parasitic differ from B's. It is not
   evaluated here and would need its own assessment.
-- **A rectangular 25 µm² plate** (e.g. 4 × 6.25 µm). Not preferred on area:
-  the density law is area-dominated (54.6 vs 54.5 fF), Pelgrom's law is
-  area-only, and a square minimizes the pitch area at fixed plate area because
-  the 2.4 µm ring-and-space is per side. Its voltage response is distinct,
-  though: with one side above 5 µm and one not, both geometry predicates in
-  the model card are true and their terms add (`c_vcr1` = −72.258e-6,
-  `c_vcr2` = +25.888e-6). Include it in the charge-linearity comparison below;
-  the active capacitance expression omits these terms.
+- **A rectangular 25 µm² plate** (4 µm in x × 6.25 µm in y). **Not ruled
+  out, and smaller than the square.** Since #1419 the tile is not symmetric:
+  `mim_pitch` gives `(w + 2.4) × (h + 4.6)` µm, so at fixed plate area a
+  narrower, taller plate wastes less. Candidate rebuilds (snippet below; same
+  caveats as A's under Area: in memory, not DRC- or LVS-checked):
+
+  | plate, x × y (µm) | tile (µm²) | `ADC_TOP` (µm²) | `ADC_BLOCK` |
+  |---|---|---|---|
+  | 5.0 × 5.0 (A) | 71.04 | 165,438.5 | 764.00 × 227.46 µm = 0.173779 mm² |
+  | 4.0 × 6.25 | 69.44 | 162,482.2 | 672.00 × 248.71 µm = 0.167133 mm² |
+  | 6.25 × 4.0 | 74.39 | 177,276.8 | 879.00 × 210.46 µm = 0.184994 mm² |
+
+  4 × 6.25 is 6,646 µm² (3.8 %) under A, mostly because the array is narrower;
+  it keeps the committed `SOUTH_CMPCLK_PITCHES`, but still exceeds DR-0024's
+  proposed `< 0.16 mm²`. Matching is unchanged to first order (Pelgrom's law
+  is area-only) and the density law adds 0.22 % (54.635 against 54.516 fF), so
+  the drive and settling shortfalls remain. Its routed capacitance has not been
+  extracted. Its voltage response differs: with one side above 5 µm and one
+  not, both geometry predicates in the model card are true and their terms add
+  (`c_vcr1` = −72.258e-6, `c_vcr2` = +25.888e-6, i.e. −49 / +190 ppm at
+  +1.65 / −1.65 V against −88 / +179 ppm at 5.000 µm square). That does not
+  clearly favor either shape. The shape is open for ratification with the
+  side length below; the tables elsewhere in this record are for the square.
+
+  ```bash
+  # From the repository root. Prints ADC_TOP and ADC_BLOCK for x-by-y plates
+  # (nm). The generator assumes a square, so the two geometry helpers are
+  # overridden; UNIT_CAP_NM then only places the top-plate strap in y.
+  KP="$(dirname "$(readlink -f "$(command -v klt)")")/python"
+  for PLATE in "4000 6250 3" "6250 4000 -25"; do  # x, y, cmpclk pitches
+  PLATE="$PLATE" PYTHONPATH=layout/adc-top "$KP" - <<'EOF'
+  import os, sys; sys.argv = [sys.argv[0]]
+  import gen_adc_top as g, lib.geometry as geo, lib.netlist as nl
+  W, L, n = map(int, os.environ["PLATE"].split())
+  footprint, draw = geo.mim_footprint, geo.draw_mim_cap
+  geo.mim_footprint = lambda cw, cl: footprint(W, L)
+  geo.draw_mim_cap = lambda cell, layers, x, y, cw, cl, **k: draw(cell, layers, x, y, W, L, **k)
+  d = nl.design_dir(g.HERE); s = nl.parse(os.path.join(d, "adc-top", "adc_top.spice")); g.block_subckt(s)
+  g.UNIT_CAP_NM = L
+  g.UNIT_PITCH, g.UNIT_PITCH_Y = geo.mim_pitch(W, L)
+  g.SPINE_EXIT_Y = -g.UNIT_PITCH_Y
+  g.SOUTH_CMPCLK_PITCHES = n
+  _, info = g.build(s, None, cell_name=g.CELL_NAME)
+  print(info["areas"]["block_total"])
+  c = nl.parse(os.path.join(d, "comparator", "comparator.spice"))
+  _, info = g.build(s, c, cell_name=g.BLOCK_CELL_NAME)
+  print(info["dimensions_um"]["block"], info["areas"]["block_total"])
+  EOF
+  done
+  ```
+
 - **A square just above 5 µm** (next legal size 5.005 µm: the deck's
   manufacturing grid is 5 nm). **Not ruled out.** The model card switches both
   voltage coefficients when both sides exceed 5 µm (`sm141064_mim.ngspice`;
@@ -1335,3 +1382,15 @@ Numbering differs from the table above.
   stated, and a ceiling given on what A may forgo against a gain-sized bridge.
   No new extraction or simulation; the bridge study, resized evidence and the
   market escalation stay open.
+- 2026-12-30 — at `58b85a0f`, EE key: **request changes** (F1 no basis for
+  accepting A's area over an undesigned bridge; F2 no resized SFDR/ENOB
+  evidence; F3 neither input endpoint qualified; F4 folded-path `R_on`
+  unmeasured and the bit trial misses; F5 rectangular plate wrongly dismissed
+  on area). Market key: **escalate** to `loom:operator` (area, dynamic rows,
+  input drive, V_CM, combined gain/linearity/power). Judge: changes requested
+  (the rectangle area argument; these verdicts missing from this log).
+- 2026-12-30 — revised in PR #1416: the area argument against a rectangular
+  plate withdrawn; 4 × 6.25 µm rebuilt, found smaller than the square and left
+  open (EE F5). EE F1–F4 and the market escalation at `58b85a0f` stay open
+  against this text. No new extraction or simulation beyond in-memory layout
+  rebuilds.
