@@ -542,6 +542,8 @@ stays true whichever record the citation above names:
   #1479 branch; verdict unchanged at 20/22, no row moved.
 - [`20261230-150401-0d818bff`](records/20261230-150401-0d818bff.md) — item 9 (analog) re-attested over the
   width-sweep collator cleanup (#1479); verdict unchanged at 20/22, no row moved.
+- [`20261230-154440-93e82635`](records/20261230-154440-93e82635.md) — item 9 (analog) re-attested over issue #1480's
+  FFT composer callable; verdict unchanged at 20/22, no row moved.
 
 ## What is here
 
