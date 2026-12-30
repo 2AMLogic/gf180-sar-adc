@@ -2161,25 +2161,25 @@ def _dr14_side3(inst, top, rel_hi_lo, rel_other) -> list[str]:
     return sar._wrap(f"X{inst}", ports + ["tb3_cdac_side"])
 
 
-def _dr14_pair(tag: str, f: float, dcpar_ff: float = 0.0) -> list[str]:
-    """A differential sampling pair at input fraction `f`, +dC_par on p."""
+# The two emitters below are the stimulus and readout of one DR-0014 pair,
+# shared with layout/adc-top/parasitics/gen_extracted_dr0014_sampling_tb.py
+# so the schematic and extracted decks measure the same quantity.
+
+
+def _dr14_input_drive(tag: str, s: str, scale: float) -> list[str]:
+    """Side `s` ("p"/"n") of pair `tag`: source, series R and pin C."""
+    return [
+        f"v{tag}src{s} {tag}_src{s} 0 dc {{vcm*{scale!r}}}",
+        f"R{tag}s{s} {tag}_src{s} {tag}_pin{s} {TRACK_RS_OHM}",
+        f"C{tag}x{s} {tag}_pin{s} 0 {TRACK_CPIN}",
+    ]
+
+
+def _dr14_readout(tag: str, dcpar_ff: float) -> list[str]:
+    """What hangs off pair `tag`'s top plates: the optional +dC_par on p, the
+    comparator with its bias and initial condition, and the LSB readouts."""
     L: list[str] = []
     a = L.append
-    a(f"* ---- pair {tag}: differential input f = {f:+.3f} x V_cm"
-      + (f", +{dcpar_ff:g} fF on the p top plate" if dcpar_ff else ""))
-    for s, scale in (("p", 1.0 + f), ("n", 1.0 - f)):
-        a(f"v{tag}src{s} {tag}_src{s} 0 dc {{vcm*{scale!r}}}")
-        a(f"R{tag}s{s} {tag}_src{s} {tag}_pin{s} {TRACK_RS_OHM}")
-        a(f"C{tag}x{s} {tag}_pin{s} 0 {TRACK_CPIN}")
-        a(f"X{tag}tsw{s} {tag}_top{s} vcmn smptp vddt 0 adc_tp_sw")
-        L += _dr14_side(
-            f"{tag}arr{s}",
-            f"{tag}_top{s}",
-            f"{tag}_pin{s}",
-            "smpbp",
-            ("nrel256", "hi256" if s == "p" else "onl", "onl" if s == "p" else "lo256"),
-            "nrel",
-        )
     if dcpar_ff:
         a(f"C{tag}dcpar {tag}_topp 0 {dcpar_ff:g}f")
     a(f"i{tag}b vddc {tag}_ib dc {{ibias}}")
@@ -2192,6 +2192,27 @@ def _dr14_pair(tag: str, f: float, dcpar_ff: float = 0.0) -> list[str]:
     a(f"b{tag}dn {tag}_dn 0 V = (v({tag}_topn)-vcm)/lsb")
     a(f"b{tag}dd {tag}_dd 0 V = (v({tag}_topp)-v({tag}_topn))/lsb")
     a("")
+    return L
+
+
+def _dr14_pair(tag: str, f: float, dcpar_ff: float = 0.0) -> list[str]:
+    """A differential sampling pair at input fraction `f`, +dC_par on p."""
+    L: list[str] = []
+    a = L.append
+    a(f"* ---- pair {tag}: differential input f = {f:+.3f} x V_cm"
+      + (f", +{dcpar_ff:g} fF on the p top plate" if dcpar_ff else ""))
+    for s, scale in (("p", 1.0 + f), ("n", 1.0 - f)):
+        L += _dr14_input_drive(tag, s, scale)
+        a(f"X{tag}tsw{s} {tag}_top{s} vcmn smptp vddt 0 adc_tp_sw")
+        L += _dr14_side(
+            f"{tag}arr{s}",
+            f"{tag}_top{s}",
+            f"{tag}_pin{s}",
+            "smpbp",
+            ("nrel256", "hi256" if s == "p" else "onl", "onl" if s == "p" else "lo256"),
+            "nrel",
+        )
+    L += _dr14_readout(tag, dcpar_ff)
     return L
 
 
