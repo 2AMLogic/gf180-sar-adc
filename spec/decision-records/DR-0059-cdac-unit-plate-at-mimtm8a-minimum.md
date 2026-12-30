@@ -67,8 +67,12 @@ figure for either.**
 The 30.731 pF is the intrinsic MiM capacitance, not the load. That Input at
 `C_pin = 100 pF` cannot stay at the published `≤ 250 Ω` follows from the
 committed corner capacitance alone: intrinsic arithmetic already caps `R` at
-229.6 Ω, and parasitics only lower the cap. How far below is **not
-established**. An exploratory, single-corner, analog-core probe with no
+229.6 Ω, and parasitics only lower the cap. That one-time-constant cap is
+**necessary, not sufficient**: on the observable this record adopts (½ LSB at
+the sampling edge, on-chip switches and previous-conversion charge included),
+the lumped model needs `R ≤ ≈ 48.5 Ω` at 100 pF and `≤ ≈ 20 Ω` at 1 nF. Those
+are proxy-resistance sensitivities, not spec figures. The limit a resized
+block can publish is **not established**. An exploratory, single-corner, analog-core probe with no
 committed bench or `sim/` record reads 34.54 / 35.17 pF (single-ended /
 differential) and a cap near 222 Ω; these are not evidence for a spec figure
 (Track-mode pin load, under Estimates). An earlier `≤ 225 Ω` study value is
@@ -116,9 +120,12 @@ its end-to-end track bandwidth is below 5.3 MHz on this record's own lumped
 model (snippet under Estimates). The compliant
 bottom-plate contact (`MIMTM.10`) is now drawn on `main` (#1419). The switch
 resistance behind both is a proxy measured on a different gate geometry;
-the folded leg's own resistance is open. A is not to be
-implemented until those are closed on a resized extraction or another design
-is chosen. The 5.000 µm side is the smallest legal square, not a settled
+the folded leg's own resistance is open. A resized
+extraction can verify these; it cannot by itself close them. Acquisition needs
+a tighter source limit or less capacitance, and the bit trial needs a lower
+switch resistance, a later strobe or less capacitance. A is not to be
+implemented until one of those levers is chosen and verified on a resized
+extraction, or another design is chosen. The 5.000 µm side is the smallest legal square, not a settled
 optimum: a square just above 5 µm takes different model-card voltage
 coefficients, and that comparison is open (Alternatives considered).
 
@@ -134,7 +141,10 @@ This is a proposed spec change, flagged for **EE review** (the Input and V_CM
 drive figures and the dynamic-row consequence under Consequences) and **market
 review**. The supported reduction in the input source-impedance ceiling at
 100 pF is **at least 8.1 %** (`250 Ω` → at most 229.6 Ω, intrinsic corner
-capacitance). A reduction above 10 % (≈ 11 %, cap near 222 Ω) is
+capacitance). That is the floor of the movement, not its size: it comes from
+the one-time-constant budget alone, and the adopted acquisition observable puts
+the model's limit ≈ 81 % below `250 Ω` (≈ 48.5 Ω). A reduction above 10 %
+read from that same one-τ budget (≈ 11 %, cap near 222 Ω) is
 **exploratory**: one corner, bench not committed, and no drive requirement
 follows from it without committed full-block PVT evidence. The `V_cm` network
 a user must supply is also not yet known. The drive figures concerned are published ones (DR-0013 and DR-0026
@@ -300,7 +310,25 @@ release is taken as complete, and a linear lag appears largely as gain and delay
 than code error. They do show that the source-only figure overstates the
 margin, that the as-built design also misses on this model, and that A
 widens the miss. A transient on the resized extraction, with the source
-network attached, is the closure check.
+network attached, is the closure check. It is a check, not the remedy.
+
+**Which lever closes it.** Setting both switch resistances to zero still
+leaves A at **0.773 LSB** at 100 pF / 250 Ω (`R ≤ ≈ 232 Ω` would be needed),
+so no switch sizing or mesh improvement closes that endpoint: the source
+resistance has to come down, or the capacitance. Largest `R_source` that meets
+½ LSB on this model at 187.5 ns, corner capacitance:
+
+| largest `R_source` for ½ LSB | as built | A | B |
+|---|---|---|---|
+| `C_pin = 100 pF`, proxy switches (row: ≤ 250 Ω) | 188 Ω | **48.5 Ω** | 236 Ω |
+| `C_pin = 1 nF`, proxy switches (row: ≤ 25 Ω) | 39.9 Ω | **20.2 Ω** | 46.4 Ω |
+
+So on the model A's acquisition is closable by a source limit alone, with no
+margin at the quoted figure: ≈ 48.5 Ω is about a fifth of the published
+`250 Ω`, and the 1 nF endpoint would also have to tighten. The other lever is
+less capacitance (B, or a bridge). This shows reachability on a lumped model
+with a proxy leg resistance and an ideal release; it does not qualify either
+figure.
 
 **The 1 nF endpoint, and which bandwidth the row means.** The same network
 and transition at the other published endpoint, `C_pin = 1 nF`, `R = 25 Ω`,
@@ -722,6 +750,18 @@ def bandwidth(cu, rs, cpin, rleg=633.549, rtp=510.763, cpar=0.2e-12):
 for name, cu in (("built", 39.253e-15), ("A", 60.0219e-15), ("B", 30.011e-15)):
     print(name, f"acq@1nF {acquisition(cu, 25, cpin=1e-9):.3f}",
           *(bandwidth(cu, rs, cp) for rs, cp in ((25, 1e-9), (221.9, 100e-12), (250, 100e-12))))
+
+def rmax(cu, **kw):                                   # largest R_source for 1/2 LSB (bisection)
+    lo, hi = 0.5, 400.0
+    for _ in range(22):
+        m = (lo + hi)/2
+        lo, hi = (m, hi) if abs(acquisition(cu, m, **kw)) <= 0.5 else (lo, m)
+    return round(lo, 1)
+
+for name, cu in (("built", 39.253e-15), ("A", 60.0219e-15), ("B", 30.011e-15)):
+    print(name, "Rmax", rmax(cu), rmax(cu, cpin=1e-9))
+ideal = dict(rleg=1e-3, rtp=1e-3)                     # both switch resistances removed
+print("A ideal switches", f"{acquisition(60.0219e-15, 250, **ideal):.3f}", rmax(60.0219e-15, **ideal))
 ```
 
 The area and matching snippets:
@@ -903,6 +943,14 @@ print(f"SFDR A {56.41-19.00*d:.2f} dB ENOB {8.507-2.421*d:.3f}; B {59.75+f*(59.1
   eighth-size array would have. Adopting it re-opens DR-0011 and DR-0014.
   **That study is owed before A is ratified**, or ratification has to accept
   that A's wider misses may be avoidable.
+
+  *What choosing A without that study may give up*, for this 6 + 3 split: the
+  coarse bank is a floor on the bridge, so A's advantage forgone is **at
+  most** ≈ 46,400 µm² of array tiles (≈ 86,900 − ≈ 40,500) and ≈ 13.9 pF of
+  intrinsic corner load per side (30.7 − 16.8). The fine bank, coupling
+  capacitor and routing only reduce both. These are ceilings on the array
+  comparison, not a bound on block area, ENOB or SFDR, and not an accepted
+  loss.
 - **A shared Metal4 bottom plate under two FuseTops** (`MIMTM.11` permits
   it for common nodes). If the shared plate is the switched node, the two
   capacitors are in parallel and `C_u` doubles. If it floats and the two
@@ -969,7 +1017,7 @@ print(f"SFDR A {56.41-19.00*d:.2f} dB ENOB {8.507-2.421*d:.3f}; B {59.75+f*(59.1
 **What A costs — stated, not absorbed**
 
 1. **Published drive figures are affected (EE and market review).**
-   Input at `C_pin = 100 pF`: `≤ 250 Ω` → at most the intrinsic cap of 229.6 Ω, figure open (the
+   Input at `C_pin = 100 pF`: `≤ 250 Ω` → at most the intrinsic cap of 229.6 Ω, figure open; the model's ½ LSB limit is ≈ 48.5 Ω, and ≈ 20 Ω at 1 nF (the
    1 nF / ≤ 25 Ω pair stays inside 30 ns in the probe, but still leaves
    0.668 LSB at the sampling edge and 4.19 MHz end to end on the lumped model). V_CM (`≥ 40 nF`,
    `≤ 220 Ω`): open. DR-0026's whole-array assumption calculates ≈ 67 nF /
@@ -993,7 +1041,10 @@ print(f"SFDR A {56.41-19.00*d:.2f} dB ENOB {8.507-2.421*d:.3f}; B {59.75+f*(59.1
    with ideal clamps), and the on-chip acquisition network leaves 5.25 LSB
    (carry-over transition, corner, 100 pF) and 0.668 LSB (1 nF) at the
    sampling edge. The 1 MS/s rate is the target, not a demonstrated
-   property of the resized array; 2 MS/s is unresolved.
+   property of the resized array; 2 MS/s is unresolved. A resized extraction
+   alone closes neither: acquisition needs a tighter source limit (model:
+   ≈ 48.5 Ω at 100 pF, ≈ 20 Ω at 1 nF) or less capacitance, and the trial
+   needs a lower switch resistance, a later strobe or less capacitance.
 4. **Area grows to 0.17378 mm²** (+23 % on the 0.141429 mm² as built; an
    unchecked candidate rebuild). Further outside the ratified `< 0.1 mm²`, and
    **outside DR-0024's proposed `< 0.16 mm²`**: a smaller layout or a new area
@@ -1095,6 +1146,15 @@ coefficient that this text-only record does not contain.
 | market F5, gain, linearity, power | each gain row `≤ 0.5 LSB`; INL/DNL `< 1 LSB`; `< 1 mW` | The mismatch and systematic gain rows add. No combined figure for A, and no resized INL/DNL or power result. | resized corner results with the qualified networks |
 | market F1 and F6, competitiveness | named public parts; a comparable macro footprint | Not established, and this record names no comparable macro. It stays with `loom:operator`. | operator decision, on routed area and resized results |
 
+EE key at `6cec56f1` (numbering differs again):
+
+| finding | state after this revision |
+|---|---|
+| F1, Input row bounded by the one-τ figure | 229.6 Ω relabelled necessary, not sufficient; the acquisition model's ≈ 48.5 Ω / ≈ 20 Ω stated beside it; no replacement figure proposed |
+| F2, "closed on a resized extraction" | corrected: extraction only verifies; levers named, with reachability shown on the lumped model only |
+| F3, gain-sized bridge | **open**: not designed; the array-tile and load ceilings on what A may forgo are stated |
+| F4–F7 (advisory) | unchanged |
+
 EE F7 (advisory, the `512 C_u` total) is answered in the text: it is labelled
 intrinsic and is no longer called the `V_cm` release load.
 
@@ -1113,10 +1173,11 @@ Numbering differs from the table above.
 
 - `README.md#target-specification` — Input row — changed (`≤ 250 Ω` at
   `C_pin = 100 pF` must tighten, to no more than the intrinsic cap of
-  229.6 Ω; replacement figure open).
+  229.6 Ω, which is not sufficient: the acquisition model needs ≈ 48.5 Ω;
+  replacement figure open).
   The 30 ns budget, the 1 nF / ≤ 25 Ω pair and the 100 pF–1 nF range are
   not changed by this record, but A's acquisition at 1 nF / 25 Ω misses ½ LSB,
-  so that endpoint is not qualified. **Applied on ratification, with the implementation that draws the
+  so that endpoint is not qualified (the model needs ≈ 20 Ω there). **Applied on ratification, with the implementation that draws the
   5.0 µm unit and only once resized evidence supports a figure — not by this
   proposed record.**
 - `README.md#target-specification` — V_CM row — open (external decoupling
@@ -1267,3 +1328,10 @@ Numbering differs from the table above.
   tile figures re-derived, ENOB/SFDR, switch resistance and power taken from the
   current records, pin and `V_cm` probes marked historical. No new extraction
   or simulation beyond an in-memory layout rebuild.
+- 2026-12-29 — at `6cec56f1`, EE key: request changes; market key: escalate;
+  Judge: approved.
+- 2026-12-30 — revised in PR #1416: the one-τ 229.6 Ω cap labelled necessary
+  but not sufficient, the model's ½ LSB source limits and closure levers
+  stated, and a ceiling given on what A may forgo against a gain-sized bridge.
+  No new extraction or simulation; the bridge study, resized evidence and the
+  market escalation stay open.
