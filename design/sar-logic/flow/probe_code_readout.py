@@ -59,10 +59,15 @@ it is a debugging instrument, not an evidence writer. Only
 
     # issue #910's E1 load-swap A/B, re-runnable as a flag (issue #913):
     # the composed deck + one extracted ADC_TGATE per CDAC control leg
-    # (the real post-P&R gate load the committed testbench omits)
+    # (the DR-0056 gate-load model). Since DR-0056 (issue #1319) the
+    # committed functional-gates deck carries this load itself, so the
+    # flag needs an UNLOADED deck named with --netlist (the probe refuses
+    # an already-loaded one). The pre-DR-0056 deck is reproducible from git:
+    git show c2fe001e:sim/sar-logic-functional-gates/testbench/tb_sar_logic_functional_gates.spice \
+        > /tmp/unloaded_functional_gates.spice
     python3 design/sar-logic/flow/probe_code_readout.py \
         sar-logic-functional-gates --tag df --corner ss --temp -40 \
-        --vdd 3.30 --until 4.2u \
+        --vdd 3.30 --until 4.2u --netlist /tmp/unloaded_functional_gates.spice \
         --tgate-load layout/adc-top/parasitics/reports/20261117-165510-3a3d361/adc_tgate.para.spice
 
 `--until` shortens the transient stop time only; it never touches the
@@ -160,6 +165,14 @@ from harness import corners as C  # noqa: E402
 from harness import pdk as P  # noqa: E402
 from harness import runner as R  # noqa: E402
 from harness import testbench as T  # noqa: E402
+from gen_sar_ctrl_gates_tb import (  # noqa: E402
+    TGATE_LEAF_SHA256,
+    TGATE_MODEL,
+    TGATE_PINS,
+    _driver_subckt_text,
+    _tgate_subckt_text,
+)
+from flow_env import sha256  # noqa: E402
 from probe_common import (  # noqa: E402  (issue #973: shared probe harness)
     _LOOP_BANNER_RE,
     add_pvt_args,
@@ -305,35 +318,189 @@ def _tgate_nets(tag: str) -> list[str]:
             for pol in ("n", "p")]
 
 
-def _tgate_load(tag: str, para: Path) -> str:
-    """The probe-only extracted T-gate gate load on the CDAC control legs.
+def _top_level_devices(text: str) -> set[str]:
+    """Lower-cased names of the devices a deck defines at TOP LEVEL.
 
-    One extracted `ADC_TGATE` per control-leg family per bit weight (3 x 9
-    = 27 instances), `gn`/`gp` on this deck's own `<tag>_<leg>_<w>n/p` leg
-    nets exactly as the real bit cells drive them, the `vdd` pin on the
-    DUT supply `vdd_gate`, both channel terminals parked on one common
-    mid-rail node the probe never switches (the gate capacitance is the
-    load under test), `vsubs` grounded the way the committed extracted
-    bench (`sim/device-switch-ron/testbench/tb_switch_ron_extracted.spice`)
-    grounds it. This rebuilds investigation #910's hand-edited E1 arm as a
-    flag (issue #913) so the note's benign-demonstration numbers re-derive
-    from the committed tree. Emitted into the THROWAWAY deck only -- the
-    committed testbench, the manifest and every bound are untouched.
+    Device names are only global outside a `.subckt`: an instance named
+    `Xtg_*` inside a cell is scoped to it and cannot collide with the
+    load's, so lines between `.subckt` and its `.ends` are skipped. Leading
+    whitespace is insignificant to ngspice, `*` lines are comments and `+`
+    lines continue the previous card, so none of those start a device.
     """
+    return {line.split(None, 1)[0].lower()
+            for line in _top_level_lines(text)
+            if line[0] not in ".+"}
+
+
+def _strip_inline_comment(line: str) -> str:
+    """`line` without ngspice's inline comment (`;`, or a spaced `$`/`//`)."""
+    return re.split(r";|(?:^|\s)(?:\$|//)", line, maxsplit=1)[0]
+
+
+def _top_level_lines(text: str) -> list[str]:
+    """The stripped, comment-free lines of `text` outside every `.subckt`
+    (`.subckt`/`.ends` cards excluded; `+` continuations kept)."""
+    lines: list[str] = []
+    depth = 0
+    for raw in text.splitlines():
+        line = _strip_inline_comment(raw).strip()
+        if not line or line[0] == "*":
+            continue
+        word = line.split(None, 1)[0].lower()
+        if word == ".subckt":
+            depth += 1
+        elif word == ".ends":
+            depth = max(depth - 1, 0)
+        elif depth == 0:
+            lines.append(line)
+    return lines
+
+
+def _tgate_load_devices(tag: str) -> set[str]:
+    """Top-level device names (lower-cased) that mean `<tag>`'s legs cannot
+    take the load: one `Xtg_*`/`Xdrv_*` per leg net (the deck already
+    carries it) and the probe's own wrapper instance. The load's tie sources
+    sit inside `TGATE_WRAPPER`, so a deck's `vgcm`/`vsubsrc` is no clash."""
+    return {f"x{TGATE_WRAPPER}_{tag}"} | {
+        f"{kind}_{net}".lower() for kind in ("xtg", "xdrv")
+        for net in _tgate_nets(tag)}
+
+
+def _global_nodes(text: str) -> set[str]:
+    """Every node `text` declares `.global`, lower-cased, at any depth
+    (`+` continuations included)."""
+    names: set[str] = set()
+    in_global = False
+    for raw in text.splitlines():
+        words = _strip_inline_comment(raw).strip().lower().split()
+        if not words or words[0].startswith("*"):
+            continue
+        if words[0].startswith("+"):
+            words = [words[0][1:], *words[1:]]
+        else:
+            in_global = words[0] == ".global"
+            words = words[1:]
+        if in_global:
+            names.update(w for w in words if w)
+    return names
+
+
+def _load_nodes(load: str) -> set[str]:
+    """Every node name used inside the load's subcircuits, lower-cased:
+    their ports and their device terminals (`R`/`C`/`V` cards have two; an
+    `X` card's last bare word is the subcircuit it instantiates)."""
+    nodes: set[str] = set()
+    depth = 0
+    for line in load.lower().splitlines():
+        words = [w for w in line.split() if "=" not in w]
+        if not words or words[0][0] in "*+":
+            continue
+        if words[0] == ".subckt":
+            depth += 1
+            nodes.update(words[2:])
+        elif words[0] == ".ends":
+            depth -= 1
+        elif depth:
+            nodes.update(words[1:-1] if words[0][0] == "x" else words[1:3])
+    return nodes
+
+
+def _check_tgate_globals(netlist_text: str, load: str, tag: str) -> None:
+    """Refuse a deck whose `.global` cards would rewire the load.
+
+    ngspice resolves a `.global` name to the deck-wide node even where a
+    subcircuit declares it as a port, so `.global vsubs` moves every
+    extracted NMOS body off the load's ground tie and still completes.
+    `vdd_gate`, the DUT supply, is the one global the load relies on.
+    """
+    declared = _global_nodes(netlist_text)
+    private = _load_nodes(load) - {"0", "vdd_gate"} - {
+        n.lower() for n in _tgate_nets(tag)}
+    clash = sorted(declared & private)
+    if clash:
+        raise SystemExit(
+            f"--tgate-load: the deck declares .global {', '.join(clash)}, "
+            f"which would rewire nodes inside the load")
+
+
+#: The probe's own name for its `adc_drv` copy. A deck may already declare
+#: an `adc_drv` (with any pin order), and ngspice keeps the first definition.
+TGATE_DRIVER = "tgload_adc_drv"
+
+#: The subcircuit the whole load sits in, so its internal nodes are private:
+#: the deck's cards cannot drive them, and they cannot reach into its cells.
+TGATE_WRAPPER = "tgload"
+
+
+def _tgate_driver_text() -> str:
+    """The design's `adc_drv` block, renamed to `TGATE_DRIVER`."""
+    head, *body = _driver_subckt_text().splitlines()
+    words = head.split()
+    words[1] = TGATE_DRIVER
+    tail = [f".ends {TGATE_DRIVER}" if l.lower().startswith(".ends") else l
+            for l in body]
+    return "\n".join([" ".join(words), *tail])
+
+
+def _subckt_names(text: str) -> set[str]:
+    """Every `.subckt` name `text` declares, lower-cased (ngspice folds
+    case)."""
+    return {m.lower() for m in
+            re.findall(r"(?im)^[ \t]*\.subckt[ \t]+(\S+)", text)}
+
+
+def _check_tgate_leaf(para: Path) -> None:
+    """Refuse a `--tgate-load` file that is not the pinned extracted leaf.
+
+    Only that content is supported (DR-0056 Decision 2): another netlist can
+    carry pin orders, `.global` cards or relative `.include`s that change
+    meaning once composed into the probe deck, and ngspice still completes.
+    """
+    digest = sha256(para)
+    if digest != TGATE_LEAF_SHA256:
+        raise SystemExit(
+            f"--tgate-load: {para} sha256 {digest} is not the pinned "
+            f"{TGATE_MODEL} leaf {TGATE_LEAF_SHA256}; other netlists are "
+            f"not supported")
+
+
+def _tgate_load(tag: str, para: Path) -> str:
+    """The probe-only CDAC control-leg load for one loop's legs.
+
+    Per control-leg family, bit weight and array side (3 x 9 x 2 = 54), as
+    `design/adc-top/adc_top.spice`'s `adc_cdac_cell` wires a leg: a local
+    `adc_drv` inverter on the active-high select, and one extracted
+    `ADC_TGATE` with `gn` on the select and `gp` on the inverter's output.
+    The `p`/`n` suffix of a leg net names the array side. `vdd` sits on the
+    DUT supply `vdd_gate`, both channel terminals on one common mid-rail
+    node the probe never switches, `vsubs` grounded. All of it sits in one
+    subcircuit whose only ports are the leg nets. Emitted into the
+    THROWAWAY deck only -- the committed testbench, the manifest and every
+    bound are untouched.
+    """
+    _check_tgate_leaf(para)
+    nets = _tgate_nets(tag)
+    ports = " ".join(nets)
     lines = [
-        "* --tgate-load (issue #910 E1 via issue #913, this run only): one",
-        f"* extracted ADC_TGATE per CDAC control leg ({tag} loop, 27"
-        " instances),",
-        "* channels parked on a mid-rail vcm_tg the probe never switches.",
-        f'.include "{para.resolve()}"',
-        "vgcm vcm_tg 0 dc {vdd_val/2}",
-        "vsubsrc vsubs 0 dc 0",
+        "* --tgate-load (issue #913, this run only): one local adc_drv and",
+        f"* one extracted ADC_TGATE per CDAC control leg ({tag} loop, 54 legs),",
+        "* channels parked on a mid-rail node the probe never switches.",
+        f"* leaf: {para.resolve()}",
+        *_tgate_subckt_text().splitlines(),
+        *_tgate_driver_text().splitlines(),
+        f".subckt {TGATE_WRAPPER} {ports}",
+        "vgcm tgload_vcm 0 dc {vdd_val/2}",
+        "vsubsrc tgload_vsubs 0 dc 0",
     ]
-    for leg in TGATE_LEGS:
-        for w in TGATE_WEIGHTS:
-            lines.append(f"Xtg_{tag}_{leg}_{w} {tag}_{leg}_{w}n "
-                         f"{tag}_{leg}_{w}p vdd_gate vcm_tg vcm_tg vsubs "
-                         f"ADC_TGATE")
+    for net in nets:
+        gp = f"tgload_gp_{net}"
+        lines.append(f"Xdrv_{net} {net} {gp} vdd_gate 0 {TGATE_DRIVER}")
+        pins = {"gn": net, "gp": gp, "vdd": "vdd_gate", "vin": "tgload_vcm",
+                "vout": "tgload_vcm", "vsubs": "tgload_vsubs"}
+        lines.append(f"Xtg_{net} " + " ".join(pins[p] for p in TGATE_PINS)
+                     + f" {TGATE_MODEL}")
+    lines += [f".ends {TGATE_WRAPPER}",
+              f"X{TGATE_WRAPPER}_{tag} {ports} {TGATE_WRAPPER}"]
     return "\n".join(lines) + "\n"
 
 
@@ -531,14 +698,20 @@ def main(argv: list[str] | None = None) -> int:
                         "Probe-only readout; writes nothing")
     p.add_argument("--tgate-load", default=None, metavar="PARA.SPICE",
                    help="A/B knob (issue #910's E1, issue #913): append one "
-                        "extracted ADC_TGATE per CDAC-array control leg "
-                        "(rel/hi/lo x 9 weights, 27 instances) from the "
-                        "named parasitic leaf, gn/gp on this deck's own "
-                        "<tag>_<leg>_<w>n/p leg nets, vdd pin on vdd_gate, "
-                        "channels parked on a mid-rail vcm_tg, vsubs "
-                        "grounded -- the real post-P&R gate load. Writes "
-                        "NOTHING; this only answers what the control legs' "
-                        "ringing looks like into that load")
+                        "local adc_drv and one extracted ADC_TGATE per "
+                        "CDAC-array control leg and array side (rel/hi/lo x 9 "
+                        "weights x p/n, 54 legs) from the pinned parasitic "
+                        "leaf (any other content is refused), gn on the <tag>_<leg>_<w><p|n> select, gp on "
+                        "the inverter output, vdd pin on vdd_gate, "
+                        "channels parked on a private mid-rail node, vsubs "
+                        "grounded -- the DR-0056 gate-load model (unfolded "
+                        "leaf, channels parked, no select-routing RC), not "
+                        "the implemented cell's post-P&R load. Since "
+                        "DR-0056 the committed functional-gates deck "
+                        "carries this load itself: pass --netlist an "
+                        "unloaded fragment, or the legs get it twice. "
+                        "Writes NOTHING; this only answers what the control "
+                        "legs' ringing looks like into that load")
     p.add_argument("--exp-const", type=float, default=None, metavar="CODE",
                    help="reference code for a loop that has no <tag>_exp "
                         "node of its own (the `tie` loop measures against "
@@ -619,6 +792,7 @@ def main(argv: list[str] | None = None) -> int:
         tgate_para = Path(args.tgate_load)
         if not tgate_para.is_file():
             raise SystemExit(f"--tgate-load: no such file: {tgate_para}")
+        _check_tgate_leaf(tgate_para)
         missing = [n for n in _tgate_nets(tag)
                    if not re.search(rf"\b{re.escape(n)}\b", netlist_text)]
         if missing:
@@ -627,10 +801,34 @@ def main(argv: list[str] | None = None) -> int:
                 f"this flag wires are missing from {tb.netlist} (first: "
                 f"{missing[0]}) -- the <{tag}> loop does not carry the "
                 f"array's leg nets")
+        clash = sorted(_top_level_devices(netlist_text)
+                       & _tgate_load_devices(tag))
+        if clash:
+            raise SystemExit(
+                f"--tgate-load: {tb.netlist} already carries top-level "
+                f"device(s) the CDAC control-leg load would add again "
+                f"({len(clash)}, first: {clash[0]}; the committed "
+                f"functional-gates deck carries the whole load since "
+                f"DR-0056) -- ngspice bails out on a duplicate device. "
+                f"Pass --netlist an UNLOADED deck (e.g. the one at "
+                f"c2fe001e)")
+        # ngspice keeps the FIRST definition of a redeclared subckt and
+        # only warns, so the load would run on the deck's model instead.
+        redefined = sorted(
+            _subckt_names(netlist_text)
+            & (_subckt_names(_tgate_driver_text())
+               | {TGATE_MODEL.lower(), TGATE_WRAPPER}))
+        if redefined:
+            raise SystemExit(
+                f"--tgate-load: {tb.netlist} already declares .subckt "
+                f"{', '.join(redefined)}, which the CDAC control-leg load "
+                f"defines itself -- ngspice would ignore the load's "
+                f"definition and report on the deck's")
         if not re.search(r"(?m)^\.global vdd_gate$", netlist_text):
             raise SystemExit(
                 "--tgate-load: this deck has no .global vdd_gate supply "
                 "node to tie the T-gate vdd pin to")
+        _check_tgate_globals(netlist_text, _tgate_load(tag, tgate_para), tag)
 
 
     with tempfile.TemporaryDirectory() as tmp:
@@ -655,7 +853,7 @@ def main(argv: list[str] | None = None) -> int:
                   + " forced to 0 in the operating point (writes nothing)")
         if tgate_para is not None:
             head += _tgate_load(tag, tgate_para)
-            print(f"--tgate-load: 27 extracted ADC_TGATE instances on the "
+            print(f"--tgate-load: 54 extracted ADC_TGATE instances (each with its adc_drv) on the "
                   f"{tag} control legs, leaf {tgate_para} (writes nothing)")
 
         deck = head + "\n".join(
