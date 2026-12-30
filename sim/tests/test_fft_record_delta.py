@@ -160,6 +160,26 @@ class ZeroDelta(unittest.TestCase):
         self.assertNotIn("SFDR", table2)
 
 
+    @with_fixture
+    def test_table_2_counts_fails_on_the_published_three_decimals(self, root: Path):
+        """A corner whose unrounded ENOB clears the floor but whose published
+        (three-decimal) figure equals it is a fail in table 2, not in table 1."""
+        cid = NOISE_ROW_CORNERS[0]
+        composer = load_module("compose_enob_by_corner", TESTBENCH / "compose_enob_by_corner.py")
+        for i in range(200):
+            logs = {cid: sine_log(478.0, -60.0, 0.01 * i)}
+            path = root / f"{cid}.log"
+            path.write_text(logs[cid], encoding="utf-8")
+            raw = composer.compose_log(path, {cid: 100.0}).analysis["enob_composed_bits"]
+            floor = float(f"{raw:.3f}")
+            if raw > floor:
+                break
+        self.assertGreater(raw, floor)  # the fixture must straddle the boundary
+        fx = Fixture(root / "tree", logs, logs)
+        rc, out, err = fx.run("--enob-floor", repr(floor))
+        self.assertEqual((rc, err), (0, ""))
+        self.assertIn("baseline 1 of 1, re-take 1 of 1", out.split("## 2.")[1])
+
 class Moved(unittest.TestCase):
     @with_fixture
     def test_delta_is_retake_minus_baseline_and_fail_state_changes_are_listed(self, root: Path):
@@ -277,6 +297,23 @@ class Refusals(unittest.TestCase):
         rc, out, err = fx.run()
         self.assertEqual((rc, err), (0, ""))
         self.assertIn(f"- re-take Supersedes chain: {mid} -> {BASE}", out)
+
+    def test_a_missing_noise_record_or_composer_refuses_only_table_2(self):
+        logs = {c: sine_log(478.0, -60.0) for c in CORNERS}
+        for gone, message in (
+            ("sim/comparator-preamp-noise/records/20260801-123440-033b56b.md",
+             "error: per-corner composition: "),
+            ("sim/adc-enob-fft/testbench/compose_enob_by_corner.py",
+             "error: missing sim/adc-enob-fft/testbench/compose_enob_by_corner.py"),
+        ):
+            with self.subTest(gone=gone), tempfile.TemporaryDirectory() as tmp:
+                fx = Fixture(Path(tmp), logs, logs)
+                (fx.root / gone).unlink()
+                rc, out, err = fx.run()
+                self.assertEqual((rc, out), (1, ""))
+                self.assertIn(message, err)
+                rc, out, err = fx.run("--no-per-corner")
+                self.assertEqual((rc, err), (0, ""))
 
     def test_a_missing_record_or_manifest_is_refused(self):
         with tempfile.TemporaryDirectory() as tmp:
