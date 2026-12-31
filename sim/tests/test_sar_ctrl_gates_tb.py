@@ -373,7 +373,9 @@ class PerLoopManifestBoundsTests(unittest.TestCase):
         cls.split = {t: _manifest(_per_loop_slug(t)) for t in TIMING_LOOP_TAGS}
 
     #: Issue #328 (DR-0060): conversion 1 scored on its own, split decks only.
-    FIRST_CONV = ("abs_err_first_conv", "tie_first_conv_deviation")
+    FIRST_CONV = (
+        "abs_err_first_conv", "tie_first_conv_deviation", "first_rdy_ns",
+    )
 
     @staticmethod
     def _limits(check: dict) -> dict:
@@ -413,6 +415,23 @@ class PerLoopManifestBoundsTests(unittest.TestCase):
             "issue #311 explicitly forbids changing any tb.json bound; a limit "
             "moved between the five-loop deck and the per-loop split",
         )
+
+    def test_first_word_measurements_carry_a_ready_witness(self):
+        """A first-word error of 0 is vacuous unless settled drdy rose."""
+        for tag, man in self.split.items():
+            names = set(man["measure"])
+            if not names & {"abs_err_first_conv", "tie_first_conv_deviation"}:
+                continue
+            with self.subTest(tag=tag):
+                self.assertIn(
+                    f"meas tran rdy_first WHEN v({tag}_drdyg)=1.4 RISE=1",
+                    man["analyses"],
+                )
+                self.assertEqual("rdy_first*1e9", man["measure"]["first_rdy_ns"])
+                self.assertEqual(
+                    {"min": 100.0, "max": 1500.0},
+                    self._limits(man["checks"]["first_rdy_ns"]),
+                )
 
     def test_bad_stays_the_negative_control(self):
         check = self.split["bad"]["checks"]["abs_err_delay_70ns"]

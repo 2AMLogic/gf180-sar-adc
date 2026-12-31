@@ -21,14 +21,16 @@
     "meas tran ok_b WHEN v(ok_drdy)=1.4 RISE=7",
     "meas tran acq_av AVG v(ok_acq) FROM=0.5u TO=8.5u",
     "meas tran iso_av AVG v(ok_iso) FROM=0.5u TO=8.5u",
-    "meas tran aerr_first MAX v(ok_aerr) FROM=0.1u TO=1.5u"
+    "meas tran aerr_first MAX v(ok_aerr) FROM=0.1u TO=1.5u",
+    "meas tran rdy_first WHEN v(ok_drdyg)=1.4 RISE=1"
   ],
   "measure": {
     "abs_err_delay_0ns": "aerr_ok",
     "ok_conv_period_ns": "(ok_b-ok_a)/5*1e9",
     "acq_window_ns": "acq_av*1000",
     "iso_gap_ns": "iso_av*1000",
-    "abs_err_first_conv": "aerr_first"
+    "abs_err_first_conv": "aerr_first",
+    "first_rdy_ns": "rdy_first*1e9"
   },
   "checks": {
     "abs_err_delay_0ns": {
@@ -49,6 +51,11 @@
       "min": 31.3,
       "max": 75.0,
       "description": "DR-0014's TWO-PHASE SAMPLE: the isolation gap, and its SIGN is the ordering claim -- bound REVISED by DR-0028 (issue #319) from the inherited 62.2..62.8 ns, which has the same idealised single-corner origin as acq_window_ns above. LOWER LIMIT 31.3 ns = the ordering floor, half of one DR-0003 clock phase (31.25 ns, rounded UP). POSITIVE means sel_in_n falls LAST -- the input legs turn off onto an already-isolated node, which is the entire mechanism of DR-0014 -- and both real failure modes are a whole clock phase in size (second phase DROPPED -> 0 ns; the two phases SWAPPED -> -62.5 ns), so a half-phase floor still fails decisively on both, by 31.25 ns and 93.75 ns. It leaves 22.0 ns beyond the worst PVT excursion measured (53.3104 ns at sf_125c_2.97v, 9.19 ns below the 62.5 ns nominal) -- 2.4x that excursion -- as headroom for P&R interconnect skew, extracted parasitics and on-die mismatch, none of which this pre-layout netlist has. UPPER LIMIT 75.0 ns = the 250 ns sample phase less acq_window_ns's 175.0 ns settling floor: excess isolation is missing acquisition, and by the sum invariant noted above this ceiling IS that floor restated. LAYOUT-INDEPENDENT, for the same reason as acq_window_ns. Worst slack to date, PRE-LAYOUT: 22.0 ns on the floor, 1.67 ns on the ceiling (73.3269 ns at fs_125c_2.97v, same record). The asymmetry is the finding: input settling is the binding constraint on the two-phase sample, and the ordering claim itself is robust across the whole PVT box."
+    },
+    "first_rdy_ns": {
+      "min": 100.0,
+      "max": 1500.0,
+      "description": "Witness for the first-word measurement: the error signal is zero while settled drdy is low, so a missing first strobe would otherwise pass. The first settled-ready rise must fall inside the 0.1..1.5 us first-conversion window (nominal ~1063 ns; the second conversion is ~2063 ns)."
     },
     "abs_err_first_conv": {
       "max": 0.5,

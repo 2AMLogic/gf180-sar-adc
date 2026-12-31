@@ -19,12 +19,14 @@
     "meas tran dev_tie MAX v(tie_dev) FROM=1.5u",
     "meas tran tie_a WHEN v(tie_drdy)=1.4 RISE=2",
     "meas tran tie_b WHEN v(tie_drdy)=1.4 RISE=7",
-    "meas tran dev_first MAX v(tie_dev) FROM=0.1u TO=1.5u"
+    "meas tran dev_first MAX v(tie_dev) FROM=0.1u TO=1.5u",
+    "meas tran rdy_first WHEN v(tie_drdyg)=1.4 RISE=1"
   ],
   "measure": {
     "tie_code_deviation": "dev_tie",
     "tie_conv_period_ns": "(tie_b-tie_a)/5*1e9",
-    "tie_first_conv_deviation": "dev_first"
+    "tie_first_conv_deviation": "dev_first",
+    "first_rdy_ns": "rdy_first*1e9"
   },
   "checks": {
     "tie_code_deviation": {
@@ -35,6 +37,11 @@
       "min": 999.9,
       "max": 1000.1,
       "description": "THE CADENCE CLAIM UNDER THE TIE -- UNCHANGED bound. tie_conv_period_ns = (tie_b-tie_a)/5*1e9 is a FIVE-INTERVAL MEAN: the time from tie_drdy rising edge 2 (RISE=2) to tie_drdy rising edge 7 (RISE=7), divided by the five consecutive conversion periods between them. The 999.9..1000.1 ns bound applies to that MEAN, not to each interval on its own. DR-0008's design requirement is PER CONVERSION -- even with the comparator deciding a dead tie every conversion, every conversion must take exactly 16 clocks = 1000 ns, now on real gf180mcu logic -- and the mean landing there is evidence for that requirement, not a per-conversion check: a deviation in one interval that cancels in another (one short, one long) would still pass here. To claim that each conversion met the 16-clock requirement, report the interval between each consecutive pair of drdy edges (DR-0033 decision item 6). This is the concrete, gate-level form of the sync-vs-async row (spec/prior-art-survey.md Sec 4.3). Cite with scored coverage (DR-0033 decision items 5 and 6; see the claim and the SCORED COVERAGE note): tie_conv_period_ns is substantiated at 29 of 45 points of the historical grid (record 20260920-020802-2043286, deck cd57d203..., ngspice-46, default integration method and tolerances; 29 of 29 PASS) and at 39 of 45 points of the grid on deck 2a6bfef4... (record 20261117-094722-0185db3, ngspice-47, default integration method and tolerances; 999.999..1000 ns), with a 1000.0 ns five-interval mean at sf_27c_2.97v in the single-corner record 20261125-193834-c361768; at every unscored point it is unknown, not passing."
+    },
+    "first_rdy_ns": {
+      "min": 100.0,
+      "max": 1500.0,
+      "description": "Witness for the first-word measurement: the error signal is zero while settled drdy is low, so a missing first strobe would otherwise pass. The first settled-ready rise must fall inside the 0.1..1.5 us first-conversion window (nominal ~1063 ns; the second conversion is ~2063 ns)."
     },
     "tie_first_conv_deviation": {
       "max": 1.0,
