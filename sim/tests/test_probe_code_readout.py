@@ -48,15 +48,12 @@ Two groups, for two different failure modes of the same investigation:
   path against the committed functional deck, so the help text cannot
   drift back into the ambiguity that caused the misdiagnosis.
 
-* **`ResetStructureTests`** pins the *design* facts DR-0031 rests on, read
+* **`ResetStructureTests`** pins the *design* facts DR-0059 rests on, read
   off the committed RTL and the committed gate netlist rather than asserted
-  in prose: `start` reaches the D-cone of every `ph`/`drdy` flop and of no
-  `eng`/`q`/`c` flop, so a `start` pulse of any length re-establishes the
-  phase ring but leaves the engaged-weight state at its power-up value.
-  That asymmetry is the entire reason the first conversion after power-up is
-  not valid. If someone later adds a reset (the follow-on DR-0031 routes to
-  an issue rather than doing here), these tests fail and point at the record
-  that has to be revisited -- which is the intended behaviour, not a bug.
+  in prose: `start` reaches the D-cone of every `ph`/`drdy`/`eng` flop and of
+  no `q`/`c` flop. The engage flags are cleared by `start` (issue #328); the
+  bit and output registers need no clear. Behaviour is checked separately in
+  `test_sar_ctrl_start_clear.py`.
 
 No PDK and no ngspice needed: every assertion reads committed text and
 exercises pure-Python rewriting.
@@ -1049,18 +1046,18 @@ class RingReportTests(unittest.TestCase):
 
 
 class ResetStructureTests(unittest.TestCase):
-    """The facts DR-0031 is built on, read off the committed sources."""
+    """The reset structure DR-0059 rests on, read off the committed sources."""
 
     #: Flop output -> whether `start` must reach its D cone.
     START_REACHES = {"ph": True, "drdy": True,
-                     "eng": False, "q": False, "c": False}
+                     "eng": True, "q": False, "c": False}
 
     def setUp(self) -> None:
         self.rtl = RTL.read_text()
         self.deck = GATE_DECK.read_text()
 
     # ---- RTL ----------------------------------------------------------
-    def test_rtl_phase_ring_is_the_only_start_seeded_state(self):
+    def test_rtl_phase_ring_is_seeded_by_start(self):
         ph_block = self.rtl.split("reg [15:0] ph;")[1].split("endmodule")[0]
         ph_always = ph_block.split("always @(posedge clk) begin")[1] \
                             .split("end")[0]
@@ -1068,26 +1065,27 @@ class ResetStructureTests(unittest.TestCase):
         self.assertEqual(ph_always.count("~start"), 15,
                          "every non-zero phase must be cleared by start")
 
-    def test_rtl_engaged_flags_are_cleared_only_by_endconv(self):
+    def test_rtl_engaged_flags_are_cleared_by_start_and_endconv(self):
         for i in range(1, 10):
-            m = re.search(rf"eng{i} <= \(arm{i} \| eng{i}\) & ~endconv;",
-                          self.rtl)
-            self.assertIsNotNone(
-                m, f"eng{i}'s update equation changed -- DR-0031's "
-                   "first-conversion contract has to be revisited")
+            self.assertRegex(
+                self.rtl,
+                rf"eng{i} <= \(arm{i} \| eng{i}\) & ~endconv & ~start;",
+                f"eng{i}'s update equation changed -- DR-0059's "
+                "first-conversion contract has to be revisited")
         self.assertIn("wire endconv = ph[13];", self.rtl,
-                      "endconv moved; DR-0031 derives 'exactly one "
-                      "conversion' from it being ph[13]")
+                      "endconv moved; DR-0059 keeps the normal release there")
 
     def test_rtl_bit_and_output_registers_carry_no_reset_term(self):
         body = self.rtl.split("reg eng9,")[1].split("// Switch decode")[0]
+        body = "\n".join(l for l in body.splitlines()
+                         if not re.match(r"\s*(eng\d <=|//)", l))
         self.assertNotIn("start", body,
-                         "a reset term appeared on the eng/q slices -- "
-                         "DR-0031 says there is none")
+                         "a reset term appeared on the q slices -- "
+                         "DR-0059 says there is none")
         out = self.rtl.split("reg c9_r,")[1].split("assign c9 =")[0]
         self.assertNotIn("start", out,
                          "a reset term appeared on the output register -- "
-                         "DR-0031 says there is none")
+                         "DR-0059 says there is none")
 
     # ---- gate netlist -------------------------------------------------
     def _netlist(self):
@@ -1126,7 +1124,7 @@ class ResetStructureTests(unittest.TestCase):
             stack.extend(driver.get(net, ()))
         return cone
 
-    def test_start_reaches_the_phase_ring_and_nothing_else(self):
+    def test_start_reaches_the_phase_ring_and_engage_flags_only(self):
         body = self.deck.split(".subckt sar_ctrl_a")[1].split("\n.ends")[0]
         flops = []
         for line in body.splitlines():
@@ -1138,7 +1136,10 @@ class ResetStructureTests(unittest.TestCase):
                          "register correspondence (rtl/README.md) changed")
         seen = {k: 0 for k in self.START_REACHES}
         for d_net, q_net in flops:
-            kind = ("ph" if q_net.startswith("ph_") else
+            # Synthesis may name a phase flop by its RTL alias
+            # (arm9..arm1 = ph[4..12], endconv = ph[13]).
+            kind = ("ph" if q_net.startswith("ph_")
+                    or q_net in probe.RING_ALIAS.values() else
                     "drdy" if q_net == "drdy" else
                     "eng" if q_net.startswith("eng") else
                     "q" if re.fullmatch(r"q\d", q_net) else
@@ -1149,9 +1150,9 @@ class ResetStructureTests(unittest.TestCase):
             self.assertEqual(
                 reached, self.START_REACHES[kind],
                 f"{q_net}: start {'reaches' if reached else 'does not reach'}"
-                f" its D cone, DR-0031 expects the opposite. A reset was "
+                f" its D cone, DR-0059 expects the opposite. A reset was "
                 f"added or removed -- revisit spec/decision-records/"
-                f"DR-0031-power-up-first-conversion-validity.md")
+                f"DR-0059-start-clears-engage-flags.md")
         self.assertEqual(seen, {"ph": 15, "drdy": 1, "eng": 9, "q": 10,
                                 "c": 10},
                          "the flop census changed")
