@@ -2,6 +2,17 @@
 
 Sections moved byte-for-byte from [WORK_LOG.md](../WORK_LOG.md) by `loom-daemon work-docs archive`.
 
+### 2026-10-31
+
+- **PR #686**: sim: measure intermediate acquisition-leg width spectral points (1.1x-2.068x)
+- **Issue #429** (closed): Measure intermediate acquisition-leg widths before choosing an ENOB/SFDR recovery candidate
+- **PR #684**: sim: re-take sar-logic-timing supply grid on corrected deck
+- **Issue #460** (closed): sim(sar-logic-timing): re-take the Clock row's supply-axis grid on the #371-corrected deck
+- **PR #680**: docs: index superseded evidence records outside records/
+- **Issue #679** (closed): Follow-on from PR #676: list superseding records next to the record they supersede
+- **PR #676**: docs: append correction for ADC_TOP 10 µm fold-point area (+5.3 %, not +7 %)
+- **Issue #674** (closed): Correct '+7 %' ADC_TOP figure in decode-bank folding record 20261030-223000-be1c350
+
 ### 2026-10-30
 
 - **PR #670**: docs(layout): area-limit analysis of adc_block per sub-block

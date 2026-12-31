@@ -9,8 +9,23 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 
 ## Entries
 
+### 2026-12-31
+
+- **PR #1494**: sim(adc-offset-mc): decision pass 19, 495 new raw draws on ranks 13-28; no verdict (#655)
+- **PR #1492**: sim(adc-offset-mc): decision pass 18, 150 new raw draws on ranks 13-30; no verdict (#655)
+- **PR #1488**: sim(adc-offset-mc): decision pass 17, 225 new raw draws on ranks 13-30 (#655)
+
 ### 2026-12-30
 
+- **PR #1483**: Remove the width-sweep collator's duplicate FFT parser override
+- **PR #1486**: refactor(adc-enob-fft): consume the composer's numbers directly in the FFT record delta
+- **PR #1429**: Bump Repo Skills 0.29.29 -> 0.31.2
+- **PR #1484**: Share the DR-0014 sampling pair's stimulus and readout emitters
+- **PR #1482**: refactor(drc): remove unused check_file wrapper from mim_contacts
+- **Issue #1479** (closed): Remove the acquisition-width collator’s duplicate FFT parser override
+- **Issue #1480** (closed): Remove Markdown round-trip from FFT record delta per-corner composition
+- **Issue #1469** (closed): Share the stimulus and readout emitters for the DR-0014 sampling pair
+- **Issue #1478** (closed): Remove the unused check_file wrapper from the MiM contact checker
 - **PR #1337**: fix(sim): load gate deck CDAC legs with the extracted T-gate
 - **Issue #1319** (closed): Resolve raw nside_cells_df overshoot at four functional gate-deck corners
 
@@ -773,15 +788,4 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 ### 2026-11-01
 
 - **PR #688**: Bump Repo Skills 0.24.7 -> 0.25.1
-
-### 2026-10-31
-
-- **PR #686**: sim: measure intermediate acquisition-leg width spectral points (1.1x-2.068x)
-- **Issue #429** (closed): Measure intermediate acquisition-leg widths before choosing an ENOB/SFDR recovery candidate
-- **PR #684**: sim: re-take sar-logic-timing supply grid on corrected deck
-- **Issue #460** (closed): sim(sar-logic-timing): re-take the Clock row's supply-axis grid on the #371-corrected deck
-- **PR #680**: docs: index superseded evidence records outside records/
-- **Issue #679** (closed): Follow-on from PR #676: list superseding records next to the record they supersede
-- **PR #676**: docs: append correction for ADC_TOP 10 µm fold-point area (+5.3 %, not +7 %)
-- **Issue #674** (closed): Correct '+7 %' ADC_TOP figure in decode-bank folding record 20261030-223000-be1c350
 
