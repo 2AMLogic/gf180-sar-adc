@@ -47,6 +47,8 @@ The rung-1 XSPICE model (`sar_ctrl.spice`) is unchanged. It starts from
 initial conditions with the flags clear and never drives `start`.
 
 **Until ratification, keep discarding exactly one conversion (DR-0031).**
+`design/sar-logic/tb/test_sar_ctrl.py` discards nothing in warm-up because it
+tests the new RTL; that does not change the integrator rule above.
 
 ## Alternatives considered
 
@@ -61,7 +63,12 @@ initial conditions with the flags clear and never drives `start`.
 - DR-0055 (proposed) pins the hashes of the route this rebuild replaces. Its
   15 um tap-pitch choice still holds; its pinned hashes do not.
 - The netlist was re-synthesized with Yosys 0.67+post
-  (`docs/environment-setup.md`).
+  (`docs/environment-setup.md`) and klt `0.10.17.dev612`, which is not on PyPI.
+  It installs from the public repository into a throwaway venv as
+  `klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@d79ae9d6c83a7ff5ead7818a4696fad749807c47`.
+  That build, with the Yosys above first on `$PATH`, reproduced both committed
+  netlists byte for byte on 2026-12-31 (`synth_sar_ctrl.py --out-dir <tmp>
+  --no-record`).
 - 45 flops per library, unchanged. Synthesis now names `ph[4..13]` by their
   RTL aliases (`arm9..arm1`, `endconv`).
 - Evidence, per-library synthesis and register-correspondence equivalence:
