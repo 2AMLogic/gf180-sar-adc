@@ -328,14 +328,28 @@
      "mode": "extracted",
      "cited": "sim/adc-enob-fft/records/20261228-041442-a70a81e.md",
      "newer": "sim/adc-enob-fft/records/20261229-122211-a70a81e.md",
-     "reason": "Issue #617 ideal-V_DD arm of the vdd-full-pvt ENOB/SFDR pair: same deck (sha256 d9a196fa) re-taken on the campaign's 125 C subset, 9 of this citation's 27 points, with all 675 numeric cells on those points equal. It reproduces rather than replaces the citation; its V_DD PIN NETWORK arm has not run."
+     "reason": "Issue #617 ideal-V_DD arm of the vdd-full-pvt ENOB/SFDR pair: same deck (sha256 d9a196fa) re-taken on the campaign's 125 C subset, 9 of this citation's 27 points, with all 675 numeric cells on those points equal. It reproduces rather than replaces the citation; its V_DD PIN NETWORK arm is 20261231-173416-a70a81e."
   },
   {
      "row": "SFDR @ Nyquist",
      "mode": "extracted",
      "cited": "sim/adc-enob-fft/records/20261228-041442-a70a81e.md",
      "newer": "sim/adc-enob-fft/records/20261229-122211-a70a81e.md",
-     "reason": "Issue #617 ideal-V_DD arm of the vdd-full-pvt ENOB/SFDR pair: same deck (sha256 d9a196fa) re-taken on the campaign's 125 C subset, 9 of this citation's 27 points, with all 675 numeric cells on those points equal. It reproduces rather than replaces the citation; its V_DD PIN NETWORK arm has not run."
+     "reason": "Issue #617 ideal-V_DD arm of the vdd-full-pvt ENOB/SFDR pair: same deck (sha256 d9a196fa) re-taken on the campaign's 125 C subset, 9 of this citation's 27 points, with all 675 numeric cells on those points equal. It reproduces rather than replaces the citation; its V_DD PIN NETWORK arm is 20261231-173416-a70a81e."
+  },
+  {
+     "row": "ENOB @ Nyquist",
+     "mode": "extracted",
+     "cited": "sim/adc-enob-fft/records/20261228-041442-a70a81e.md",
+     "newer": "sim/adc-enob-fft/records/20261231-173416-a70a81e.md",
+     "reason": "Issue #617 V_DD-pin-network arm of the vdd-full-pvt ENOB/SFDR pair: a different netlist (ideal supply sources replaced by the DR-0036 network) on the campaign's 125 C subset, 9 of this citation's 27 points. A supply-impedance study, not a replacement for the ratified-row citation; ENOB and SFDR equal it on those points."
+  },
+  {
+     "row": "SFDR @ Nyquist",
+     "mode": "extracted",
+     "cited": "sim/adc-enob-fft/records/20261228-041442-a70a81e.md",
+     "newer": "sim/adc-enob-fft/records/20261231-173416-a70a81e.md",
+     "reason": "Issue #617 V_DD-pin-network arm of the vdd-full-pvt ENOB/SFDR pair: a different netlist (ideal supply sources replaced by the DR-0036 network) on the campaign's 125 C subset, 9 of this citation's 27 points. A supply-impedance study, not a replacement for the ratified-row citation; ENOB and SFDR equal it on those points."
   }
  ]
 }

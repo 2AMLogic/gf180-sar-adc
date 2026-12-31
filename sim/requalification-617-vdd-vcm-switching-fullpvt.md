@@ -416,3 +416,68 @@ Not available: there is no V_DD-network record on `f6eeac7`. The old pair's
 Run the V_DD-network arm from `a70a81e0` on deck `d9a196fa…` (or, if a newer
 governing ENOB / SFDR record exists by then, both arms on its deck),
 superseding `20261007-072721-800bf53`.
+
+## Re-run (2026-12-31): `adc-enob-fft` extracted, V_DD-network arm
+
+This completes the V_DD pair that the 2026-12-29 section left open.
+
+**Extraction measured:** `20261227-181227-015a77f8`, deck sha256 `d9a196fa…`,
+the same as the ideal arm and the published citation
+`20261228-041442-a70a81e`. **It is not current:** #1458 has since changed the
+committed deck (`4b2d461e…`), and nothing here describes that layout.
+
+| arm | record | fleet jobs | outcome |
+|---|---|---|---|
+| ideal | `20261229-122211-a70a81e` (supersedes `20261007-072654-800bf53`) | as in the 2026-12-29 section | 9/9 points |
+| V_DD network | `20261231-173416-a70a81e` (supersedes `20261007-072721-800bf53`) | `klt-sim-316ce57fa104`, `klt-sim-a59c36fdc156`, `klt-sim-c61629976167` | 9/9 points, PASS (capture validity), open_pdks `f6eeac7`, batch fleet |
+
+No point ran on the dispatch host. Run as the ideal arm was (clean clone at
+`a70a81e0`, untracked copy of `run_full_pvt.sh` with the row re-pinned and
+`--backend batch --capacity-retries 8`, `TIMEOUT=14400`), with `ARMS=vddnet`.
+The arms were taken two days apart and under different toolchains: klt client
+`0.10.16.dev169` with runner 0.10.0 (ideal), klt client `0.10.18.dev19` with
+runner 0.10.9 (network). PDK and ngspice major version (47) are the same.
+
+### Arm against arm
+
+`analyze_fft.py --sigma-extra-lsb 0.0488` prints the same SNDR, ENOB, SFDR,
+THD and amplitude for both arms at all 9 corners, so the table below is the
+network arm's too. All 64 output codes match at every corner. Of the 675
+numeric cells in the result tables (75 columns × 9 corners), 665 match and 10
+differ, all in `vref_droop_mv` or a `decerr_*` column, by at most 0.002 in the
+column's own units.
+
+### Old against new, V_DD-network arm, 125 °C
+
+Old is `20261007-072721-800bf53` (open_pdks `c6d73a3`, extraction of
+`20260923-111149-904af96`).
+
+| corner | ENOB composed, bits, old → new | SFDR, dB, old → new |
+|---|---|---|
+| `tt_125c_2.97v` | 9.118 → 9.453 | 62.58 → 64.40 |
+| `tt_125c_3.30v` | 9.227 → 9.490 | 62.82 → 65.69 |
+| `tt_125c_3.63v` | 8.855 → 9.597 | 61.47 → 64.52 |
+| `ss_125c_2.97v` | 8.969 → 9.213 | 61.09 → 61.27 |
+| `ss_125c_3.30v` | 9.172 → 9.358 | 62.96 → 63.32 |
+| `ss_125c_3.63v` | 9.125 → 9.413 | 64.08 → 65.56 |
+| `ff_125c_2.97v` | 9.247 → 9.451 | 60.41 → 66.89 |
+| `ff_125c_3.30v` | 9.281 → 9.234 | 63.64 → 64.55 |
+| `ff_125c_3.63v` | 9.247 → 9.124 | 60.48 → 63.48 |
+
+- Worst composed ENOB: 8.855 → 9.124 bits; points at or below 9.0: 2 → 0 of 9.
+- Worst SFDR: 60.41 → 61.27 dB; points below 62 dB: 4 → 1 of 9. **The SFDR row
+  still fails** (`ss_125c_2.97v`).
+
+The PDK and the extraction both changed between old and new, so these moves are
+not attributed to either. The new values are the same as the ideal arm's and
+equal the published citation at every shared point. The citation's own
+comparison starts from a different baseline (`20261123-074332-78a2985`), so it
+does not record this movement: at `ff_125c_3.63v` composed ENOB goes 9.076 →
+9.124 bits there and 9.247 → 9.124 bits here. The old-to-new movement of the
+network records is filed as
+[#1502](https://github.com/2AMLogic/gf180-sar-adc/issues/1502), cause open. The
+network itself moves no ENOB or SFDR figure on this extraction.
+
+### What is left under #617
+
+No run. The `adc-enob-fft` extracted pair was the last one outstanding.
