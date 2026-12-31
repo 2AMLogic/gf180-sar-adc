@@ -442,9 +442,10 @@ runner 0.10.9 (network). PDK and ngspice major version (47) are the same.
 
 `analyze_fft.py --sigma-extra-lsb 0.0488` prints the same SNDR, ENOB, SFDR,
 THD and amplitude for both arms at all 9 corners, so the table below is the
-network arm's too. All 64 output codes match at every corner. Of the 684
-numeric cells in the result tables, 10 differ, all in `vref_droop_mv` or a
-`decerr_*` column, by at most 0.002 in the column's own units.
+network arm's too. All 64 output codes match at every corner. Of the 675
+numeric cells in the result tables (75 columns × 9 corners), 665 match and 10
+differ, all in `vref_droop_mv` or a `decerr_*` column, by at most 0.002 in the
+column's own units.
 
 ### Old against new, V_DD-network arm, 125 °C
 
@@ -468,9 +469,14 @@ Old is `20261007-072721-800bf53` (open_pdks `c6d73a3`, extraction of
   still fails** (`ss_125c_2.97v`).
 
 The PDK and the extraction both changed between old and new, so these moves are
-not attributed to either. They are the same as the ideal arm's and equal the
-published citation at every shared point, so no new moved-metric follow-up is
-filed. The network itself moves no ENOB or SFDR figure on this extraction.
+not attributed to either. The new values are the same as the ideal arm's and
+equal the published citation at every shared point. The citation's own
+comparison starts from a different baseline (`20261123-074332-78a2985`), so it
+does not record this movement: at `ff_125c_3.63v` composed ENOB goes 9.076 →
+9.124 bits there and 9.247 → 9.124 bits here. The old-to-new movement of the
+network records is filed as
+[#1502](https://github.com/2AMLogic/gf180-sar-adc/issues/1502), cause open. The
+network itself moves no ENOB or SFDR figure on this extraction.
 
 ### What is left under #617
 
