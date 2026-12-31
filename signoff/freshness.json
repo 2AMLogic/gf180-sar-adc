@@ -158,8 +158,8 @@
       "input_artifact": "layout/adc-top/adc_block.gds"
     },
     "3.digital": {
-      "file": "design/sar-logic/flow/sar_ctrl/reports/20261208-210523-7c1e260f.mcu7t5v0.pnr_drc.json",
-      "manifest_pins": "sha256:6463fa6be608980981e6d4a0ca1391106f0022d0bea36a9f0d7e26a59d6bc168",
+      "file": "design/sar-logic/flow/sar_ctrl/reports/20261231-003504-19b7a87c.mcu7t5v0.pnr_drc.json",
+      "manifest_pins": "sha256:5db702c38e109347947c7bcd821244497ba39eb9a74580c534715a3e3bafb356",
       "manifest_pin_note": null,
       "note": [
         "T1 item 3 (DRC clean), DIGITAL partition (issue #1305): the P&R run's own `klt drc --deck gf180mcu` report on the",
@@ -177,10 +177,10 @@
       "envelope_asserts": {
         "status": "clean",
         "deck": "gf180mcu",
-        "provenance.input.content_hash": "sha256:6463fa6be608980981e6d4a0ca1391106f0022d0bea36a9f0d7e26a59d6bc168"
+        "provenance.input.content_hash": "sha256:5db702c38e109347947c7bcd821244497ba39eb9a74580c534715a3e3bafb356"
       },
       "artifacts": {
-        "layout/adc-top/sar_ctrl/sar_ctrl.gds": "sha256:6463fa6be608980981e6d4a0ca1391106f0022d0bea36a9f0d7e26a59d6bc168"
+        "layout/adc-top/sar_ctrl/sar_ctrl.gds": "sha256:5db702c38e109347947c7bcd821244497ba39eb9a74580c534715a3e3bafb356"
       },
       "input_artifact": "layout/adc-top/sar_ctrl/sar_ctrl.gds"
     },
@@ -276,8 +276,8 @@
       "input_artifact": "layout/adc-top/adc_block.spice"
     },
     "4.digital": {
-      "file": "layout/lvs/sar_ctrl/reports/20261208-210607-7c1e260f/gatelevel.lvs.json",
-      "manifest_pins": "sha256:2cba396e204479c3402a461514a9ac39e47503fa13e64297532ca86bd23d8692",
+      "file": "layout/lvs/sar_ctrl/reports/20261231-003555-19b7a87c/gatelevel.lvs.json",
+      "manifest_pins": "sha256:4366008a875091796940a64c59d3a8b62aa3a4f936910dfc94ce1c9f9d388abd",
       "manifest_pin_note": null,
       "note": [
         "T1 item 4 (LVS clean), DIGITAL partition (issue #559; re-pinned at #754 and at #1305): the routed SAR_CTRL macro's gate-level LVS,",
@@ -295,16 +295,16 @@
         "engine": "klayout",
         "top": "SAR_CTRL_A",
         "error_count": 0,
-        "mismatch_count": 13,
+        "mismatch_count": 12,
         "power_connectivity.status": "match",
-        "environment.layout_sha256": "2cba396e204479c3402a461514a9ac39e47503fa13e64297532ca86bd23d8692",
-        "environment.reference_sha256": "acea9f2576b55347b5ab9b2941961a2fd5e391f99c6c095979fccbf70bcd63fa",
-        "provenance.input.content_hash": "sha256:2cba396e204479c3402a461514a9ac39e47503fa13e64297532ca86bd23d8692",
+        "environment.layout_sha256": "4366008a875091796940a64c59d3a8b62aa3a4f936910dfc94ce1c9f9d388abd",
+        "environment.reference_sha256": "cf02c2bccbc4cf6e1a9269b5ee793248ca5b817ebd73539c85a1e18f99539f9c",
+        "provenance.input.content_hash": "sha256:4366008a875091796940a64c59d3a8b62aa3a4f936910dfc94ce1c9f9d388abd",
         "provenance.input.role": "netlist"
       },
       "artifacts": {
-        "layout/lvs/sar_ctrl/reports/20261208-210607-7c1e260f/gatelevel.extract.spice": "sha256:2cba396e204479c3402a461514a9ac39e47503fa13e64297532ca86bd23d8692",
-        "layout/adc-top/sar_ctrl/sar_ctrl.v": "sha256:acea9f2576b55347b5ab9b2941961a2fd5e391f99c6c095979fccbf70bcd63fa"
+        "layout/lvs/sar_ctrl/reports/20261231-003555-19b7a87c/gatelevel.extract.spice": "sha256:4366008a875091796940a64c59d3a8b62aa3a4f936910dfc94ce1c9f9d388abd",
+        "layout/adc-top/sar_ctrl/sar_ctrl.v": "sha256:cf02c2bccbc4cf6e1a9269b5ee793248ca5b817ebd73539c85a1e18f99539f9c"
       },
       "input_artifact": "layout/lvs/sar_ctrl/reports/20261208-210607-7c1e260f/gatelevel.extract.spice"
     },
@@ -327,8 +327,8 @@
       "parts": [
         {
           "role": "sta",
-          "file": "design/sar-logic/flow/sar_ctrl/reports/20261208-210631-7c1e260f.mcu7t5v0.sta_postroute_multicorner.sta_response.json",
-          "manifest_pins": "sha256:7887ab644bcac4ebe81d544ca7831f64d0e510ee7e98fb0603bd5d9adb73c772",
+          "file": "design/sar-logic/flow/sar_ctrl/reports/20261231-003620-19b7a87c.mcu7t5v0.sta_postroute_multicorner.sta_response.json",
+          "manifest_pins": "sha256:fbaef97b790b9d862ee949b055300ba31c2be6a620fe30ecfdcec6714aa94a3d",
           "manifest_pin_note": null,
           "note": [
             "Multi-corner post-route STA (re-pinned at #1305 to the 15 um tap-pitch re-route's DEF; record",
@@ -342,17 +342,17 @@
             "geometry_source": "routed",
             "clock_mode": "ideal",
             "spef_path": null,
-            "provenance.input.content_hash": "sha256:7887ab644bcac4ebe81d544ca7831f64d0e510ee7e98fb0603bd5d9adb73c772"
+            "provenance.input.content_hash": "sha256:fbaef97b790b9d862ee949b055300ba31c2be6a620fe30ecfdcec6714aa94a3d"
           },
           "artifacts": {
-            "layout/adc-top/sar_ctrl/sar_ctrl.def": "sha256:7887ab644bcac4ebe81d544ca7831f64d0e510ee7e98fb0603bd5d9adb73c772",
-            "design/sar-logic/flow/sar_ctrl/reports/20261208-210631-7c1e260f.mcu7t5v0.sta_postroute_multicorner.sta_request.json": "sha256:faf2d72b49a1f757d7f9cfedf1498d9856fe94171a699193fb716ce23a963d4e"
+            "layout/adc-top/sar_ctrl/sar_ctrl.def": "sha256:fbaef97b790b9d862ee949b055300ba31c2be6a620fe30ecfdcec6714aa94a3d",
+            "design/sar-logic/flow/sar_ctrl/reports/20261231-003620-19b7a87c.mcu7t5v0.sta_postroute_multicorner.sta_request.json": "sha256:faf2d72b49a1f757d7f9cfedf1498d9856fe94171a699193fb716ce23a963d4e"
           },
           "input_artifact": "layout/adc-top/sar_ctrl/sar_ctrl.def"
         },
         {
           "role": "functional-verification",
-          "file": "design/sar-logic/tb/reports/20261027-011423-812549af/fv_response.json",
+          "file": "design/sar-logic/tb/reports/20261231-010003-376dafa9/fv_response.json",
           "manifest_pins": null,
           "manifest_pin_note": "A `klt functional-verification` envelope carries no `provenance` block by design (klt signoff: pinning a content_hash on it grades unverifiable_provenance). Its bytes are pinned here instead, via `artifacts`/`envelope_asserts`; --check fails if the RTL, bench, request or results.xml change.",
           "note": [
@@ -368,10 +368,10 @@
             "skipped_count": 0
           },
           "artifacts": {
-            "design/sar-logic/rtl/sar_ctrl.v": "sha256:3b6f34fe70cc2fd70d953125f2428a194e8ef8aed4e5f2ff9eeb6bd4fda83287",
-            "design/sar-logic/tb/test_sar_ctrl.py": "sha256:690d9aaca0bd3e74ecaf13f2472fba65b8b270c44c16b4fce01f6a36896b1240",
+            "design/sar-logic/rtl/sar_ctrl.v": "sha256:9f38225008aa1b347d03112cb3df3e04755beaeebd9a03e8755b9330909cb989",
+            "design/sar-logic/tb/test_sar_ctrl.py": "sha256:3db2287ac7fa5025f33be1ce2ee711e0e0c0fc3c950a49fcb4da5ce817f69d33",
             "design/sar-logic/tb/sar_ctrl.fv_request.json": "sha256:bf1c01999d43d12a897f281f160f7d698a7a6e63b7af703b43fb41184e113e1b",
-            "design/sar-logic/tb/reports/20261027-011423-812549af/results_icarus.xml": "sha256:9a14cc13288f959d9141b294dfeb8ba75f82564e8d20c21ed1c40c9f41162b57"
+            "design/sar-logic/tb/reports/20261231-010003-376dafa9/results_icarus.xml": "sha256:3e3080dfcce35b0c243b89b603cb67caa9e71f60158ee52b85bf05bd0887d8e9"
           }
         }
       ]
@@ -574,8 +574,8 @@
       "parts": [
         {
           "role": "erc",
-          "file": "layout/erc/sar_ctrl/reports/20261208-211853-6772bace/sar_ctrl.supply.erc.json",
-          "manifest_pins": "sha256:6463fa6be608980981e6d4a0ca1391106f0022d0bea36a9f0d7e26a59d6bc168",
+          "file": "layout/erc/sar_ctrl/reports/20261231-010206-9ab7aee3/sar_ctrl.supply.erc.json",
+          "manifest_pins": "sha256:5db702c38e109347947c7bcd821244497ba39eb9a74580c534715a3e3bafb356",
           "manifest_pin_note": null,
           "note": [
             "`klt erc` supply run on layout/adc-top/sar_ctrl/sar_ctrl.gds (the 15 um tap-pitch re-route, issue #1305) with",
@@ -586,19 +586,19 @@
           "envelope_asserts": {
             "erc_status": "clean",
             "erc_finding_count": 0,
-            "provenance.input.content_hash": "sha256:6463fa6be608980981e6d4a0ca1391106f0022d0bea36a9f0d7e26a59d6bc168",
+            "provenance.input.content_hash": "sha256:5db702c38e109347947c7bcd821244497ba39eb9a74580c534715a3e3bafb356",
             "provenance.spec.content_hash": "sha256:0a29d2087dbcd1eed4d0b00737c6ca90886bb2640abe0d814486d5accfd8117b"
           },
           "artifacts": {
-            "layout/adc-top/sar_ctrl/sar_ctrl.gds": "sha256:6463fa6be608980981e6d4a0ca1391106f0022d0bea36a9f0d7e26a59d6bc168",
+            "layout/adc-top/sar_ctrl/sar_ctrl.gds": "sha256:5db702c38e109347947c7bcd821244497ba39eb9a74580c534715a3e3bafb356",
             "layout/erc/sar_ctrl.supply-spec.json": "sha256:0a29d2087dbcd1eed4d0b00737c6ca90886bb2640abe0d814486d5accfd8117b"
           },
           "input_artifact": "layout/adc-top/sar_ctrl/sar_ctrl.gds"
         },
         {
           "role": "lvs",
-          "file": "layout/lvs/sar_ctrl/reports/20261208-210607-7c1e260f/gatelevel.lvs.json",
-          "manifest_pins": "sha256:2cba396e204479c3402a461514a9ac39e47503fa13e64297532ca86bd23d8692",
+          "file": "layout/lvs/sar_ctrl/reports/20261231-003555-19b7a87c/gatelevel.lvs.json",
+          "manifest_pins": "sha256:4366008a875091796940a64c59d3a8b62aa3a4f936910dfc94ce1c9f9d388abd",
           "manifest_pin_note": null,
           "note": [
             "The same gate-level LVS report 4.digital grades (re-pinned at #1305); item 11 requires",
@@ -609,23 +609,23 @@
             "engine": "klayout",
             "top": "SAR_CTRL_A",
             "error_count": 0,
-            "mismatch_count": 13,
+            "mismatch_count": 12,
             "power_connectivity.status": "match",
-            "environment.layout_sha256": "2cba396e204479c3402a461514a9ac39e47503fa13e64297532ca86bd23d8692",
-            "environment.reference_sha256": "acea9f2576b55347b5ab9b2941961a2fd5e391f99c6c095979fccbf70bcd63fa",
-            "provenance.input.content_hash": "sha256:2cba396e204479c3402a461514a9ac39e47503fa13e64297532ca86bd23d8692",
+            "environment.layout_sha256": "4366008a875091796940a64c59d3a8b62aa3a4f936910dfc94ce1c9f9d388abd",
+            "environment.reference_sha256": "cf02c2bccbc4cf6e1a9269b5ee793248ca5b817ebd73539c85a1e18f99539f9c",
+            "provenance.input.content_hash": "sha256:4366008a875091796940a64c59d3a8b62aa3a4f936910dfc94ce1c9f9d388abd",
             "provenance.input.role": "netlist"
           },
           "artifacts": {
-            "layout/lvs/sar_ctrl/reports/20261208-210607-7c1e260f/gatelevel.extract.spice": "sha256:2cba396e204479c3402a461514a9ac39e47503fa13e64297532ca86bd23d8692",
-            "layout/adc-top/sar_ctrl/sar_ctrl.v": "sha256:acea9f2576b55347b5ab9b2941961a2fd5e391f99c6c095979fccbf70bcd63fa"
+            "layout/lvs/sar_ctrl/reports/20261231-003555-19b7a87c/gatelevel.extract.spice": "sha256:4366008a875091796940a64c59d3a8b62aa3a4f936910dfc94ce1c9f9d388abd",
+            "layout/adc-top/sar_ctrl/sar_ctrl.v": "sha256:cf02c2bccbc4cf6e1a9269b5ee793248ca5b817ebd73539c85a1e18f99539f9c"
           },
           "input_artifact": "layout/lvs/sar_ctrl/reports/20261208-210607-7c1e260f/gatelevel.extract.spice"
         },
         {
           "role": "pnr",
-          "file": "design/sar-logic/flow/sar_ctrl/reports/20261208-210523-7c1e260f.mcu7t5v0.pnr_response.json",
-          "manifest_pins": "sha256:69d5e68d54947621d734c75a17e23d20905a869fee5c41d0967a34776bacad2a",
+          "file": "design/sar-logic/flow/sar_ctrl/reports/20261231-003504-19b7a87c.mcu7t5v0.pnr_response.json",
+          "manifest_pins": "sha256:2b0a8cc04f29e5c281bdcb2602dadd42d5e4a50a284c45b910f977903225793c",
           "manifest_pin_note": null,
           "note": [
             "P&R response carrying the PDN (#485, #519; re-pinned at #1305). Its provenance.input hash is the pre-P&R source netlist,",
@@ -641,7 +641,7 @@
             "power.tapcell_distance_um": 15
           },
           "artifacts": {
-            "design/sar-logic/flow/sar_ctrl/reports/20261208-210523-7c1e260f.mcu7t5v0.pnr_response.json": "sha256:71fa143ca5ab92fa153e446db54ee905ec20538c0ac97b2d5620d102254efb7d"
+            "design/sar-logic/flow/sar_ctrl/reports/20261231-003504-19b7a87c.mcu7t5v0.pnr_response.json": "sha256:4e1ee08d99435ae54db66ea774d709cb43af7406f1a5c94894f798441649b966"
           }
         }
       ]
@@ -815,8 +815,8 @@
         "(options.sdf rejects --mutations); Icarus-dropped SDF classes (timingcheck, cond-expression IOPATHs) are",
         "machine-reported in each response -- see the record for what they mean."
       ],
-      "file": "design/sar-logic/tb/reports/20261208-213541-55b4d70e/fv_response.ss_125C_3v00.json",
-      "manifest_pins": "sha256:b2882ee60c54197277fed3f33cc7bdd63be6767fbbf2ffd2f62d0394aae5b5d1",
+      "file": "design/sar-logic/tb/reports/20261231-010021-2e694f69/fv_response.ss_125C_3v00.json",
+      "manifest_pins": "sha256:d718184d8733919a186687430db7bd9bd5f3a4cf3efffff115b25c076e4ea686",
       "manifest_pin_note": "The manifest content_hash is the response's own provenance.input.content_hash (the source-role hash over the PDK cell models + the routed netlist the run simulated), the same binding klt signoff verifies at grade time; provenance.sdf_sha256 below pins the exact SDF bytes.",
       "envelope_asserts": {
         "status": "pass",
@@ -827,32 +827,32 @@
         "failed_count": 0,
         "skipped_count": 0,
         "environment.sdf.annotated": true,
-        "provenance.input.content_hash": "sha256:b2882ee60c54197277fed3f33cc7bdd63be6767fbbf2ffd2f62d0394aae5b5d1",
-        "provenance.sdf_sha256": "5d2a58e423dde9b04daeab6fc6e5e277c7b2b2f93c693e6610bfec6a8efb7de0"
+        "provenance.input.content_hash": "sha256:d718184d8733919a186687430db7bd9bd5f3a4cf3efffff115b25c076e4ea686",
+        "provenance.sdf_sha256": "4e54603d552832ba6a6b5a892ef428fd226da8fa386b90947baddf0cc7096680"
       },
       "artifacts": {
-        "layout/adc-top/sar_ctrl/sar_ctrl.v": "sha256:acea9f2576b55347b5ab9b2941961a2fd5e391f99c6c095979fccbf70bcd63fa",
-        "design/sar-logic/flow/sar_ctrl/reports/20261208-213102-f0fd954e.mcu7t5v0.sar_ctrl.tt_025C_3v30.sdf": "sha256:0dcbe591c4fcdf0aafd81de95975f6b25de3393909b99335d29f3df70f7aaa2c",
-        "design/sar-logic/tb/reports/20261208-213541-55b4d70e/fv_request.tt_025C_3v30.json": "sha256:420bc364e4d9a6f122faa63c8ee26b77fd708abb35b3cae88f300d573abbd7bb",
-        "design/sar-logic/tb/reports/20261208-213541-55b4d70e/fv_response.tt_025C_3v30.json": "sha256:62a26e7da309d4cf97662d768ffd1b695062ecb85e6942efbb59a2b1788246bc",
-        "design/sar-logic/tb/reports/20261208-213541-55b4d70e/results_icarus.tt_025C_3v30.xml": "sha256:f309086ac6caaed6266c8a9edc4068c0f4a4b0331e5ebb94a25e73669628c0cd",
-        "design/sar-logic/flow/sar_ctrl/reports/20261208-213102-f0fd954e.mcu7t5v0.sar_ctrl.ss_125C_3v00.sdf": "sha256:5d2a58e423dde9b04daeab6fc6e5e277c7b2b2f93c693e6610bfec6a8efb7de0",
-        "design/sar-logic/tb/reports/20261208-213541-55b4d70e/fv_request.ss_125C_3v00.json": "sha256:05161510c1104772f340dad88a355185877ebcd463fa9c7fddc50d2f40702e91",
-        "design/sar-logic/tb/reports/20261208-213541-55b4d70e/fv_response.ss_125C_3v00.json": "sha256:59f1d70a0cba379fae33e055357873a142c84c83d090311b87db62bb655857c9",
-        "design/sar-logic/tb/reports/20261208-213541-55b4d70e/results_icarus.ss_125C_3v00.xml": "sha256:0be8e153e0bdc257bcf6238338ad5b55e833b707be2e3a218cbda34bf7ce0b8e",
-        "design/sar-logic/flow/sar_ctrl/reports/20261208-213102-f0fd954e.mcu7t5v0.sar_ctrl.ff_n40C_3v60.sdf": "sha256:863b4fdecda73beb9e48f2c9c8c331702f12643a2f7f6523a365b10be6117b26",
-        "design/sar-logic/tb/reports/20261208-213541-55b4d70e/fv_request.ff_n40C_3v60.json": "sha256:e68cfd8a9bce3cada4a72f4eb601a8209d1643a669b69bf1e48c96526232469b",
-        "design/sar-logic/tb/reports/20261208-213541-55b4d70e/fv_response.ff_n40C_3v60.json": "sha256:8cefd2e54d3dac600a9076024a1aee033c8fa46c7af6b862d32553d299dd1099",
-        "design/sar-logic/tb/reports/20261208-213541-55b4d70e/results_icarus.ff_n40C_3v60.xml": "sha256:53fcb0a1d537d4a7cf42589c33e8c0734c054f05fd447338c59db3c5295d250e",
-        "design/sar-logic/flow/sar_ctrl/reports/20261208-213102-f0fd954e.mcu7t5v0.sar_ctrl.ss_n40C_3v00.sdf": "sha256:77395f6b65677edefdcebaf362fb9f1aaabcec3056bf7071b0d543f86f2bf0ba",
-        "design/sar-logic/tb/reports/20261208-213541-55b4d70e/fv_request.ss_n40C_3v00.json": "sha256:7bcd0222b6ea69469ad4bfad1f2f873e6cd3bec3d4eb0680975bf29c948b4f0a",
-        "design/sar-logic/tb/reports/20261208-213541-55b4d70e/fv_response.ss_n40C_3v00.json": "sha256:2ae3aaca6f992e5e8c2e756064530dc511630facbb106e7f5f5edb6d5b301bf5",
-        "design/sar-logic/tb/reports/20261208-213541-55b4d70e/results_icarus.ss_n40C_3v00.xml": "sha256:71c280be5af0f02a09036150a290a6216cab51d07b5ad643a78069d753fbd8a3",
-        "design/sar-logic/flow/sar_ctrl/reports/20261208-213102-f0fd954e.mcu7t5v0.sar_ctrl.ff_125C_3v60.sdf": "sha256:42e8f9f43bf0a16e65c88c9bb5440d2fab4a855ea3e9273d5c6531a0ddfe1a5c",
-        "design/sar-logic/tb/reports/20261208-213541-55b4d70e/fv_request.ff_125C_3v60.json": "sha256:250f64069f32f31923abcc4b4b588bfcdf70b52c1dab7f9223161b133842370a",
-        "design/sar-logic/tb/reports/20261208-213541-55b4d70e/fv_response.ff_125C_3v60.json": "sha256:0421795f07b22a235cc4f434caf03d305fe8eb989fecb26b5d312b64829231b1",
-        "design/sar-logic/tb/reports/20261208-213541-55b4d70e/results_icarus.ff_125C_3v60.xml": "sha256:0caf6006a71fda417b8254e1522a7f423ae497e4a5618062e8b558332510c421",
-        "design/sar-logic/tb/test_sar_ctrl.py": "sha256:690d9aaca0bd3e74ecaf13f2472fba65b8b270c44c16b4fce01f6a36896b1240"
+        "layout/adc-top/sar_ctrl/sar_ctrl.v": "sha256:cf02c2bccbc4cf6e1a9269b5ee793248ca5b817ebd73539c85a1e18f99539f9c",
+        "design/sar-logic/flow/sar_ctrl/reports/20261231-005100-4c6f7543.mcu7t5v0.sar_ctrl.tt_025C_3v30.sdf": "sha256:8a3fca504c4e3f6c872718edde82cc8fb0c930c671e9982b8da4cc925b3d0624",
+        "design/sar-logic/tb/reports/20261231-010021-2e694f69/fv_request.tt_025C_3v30.json": "sha256:f0911256f63cae83ed6e541ad1cdac9fec8a3eec1d1e37c40218cce008c6c511",
+        "design/sar-logic/tb/reports/20261231-010021-2e694f69/fv_response.tt_025C_3v30.json": "sha256:00c59bc86654a5295fa0bc94546ce8dfdc9890a3d1102fe889a0463ad64682ae",
+        "design/sar-logic/tb/reports/20261231-010021-2e694f69/results_icarus.tt_025C_3v30.xml": "sha256:d59b065440003ff337323c5963d22e70c121d98d8207d91bcf11e40015c43035",
+        "design/sar-logic/flow/sar_ctrl/reports/20261231-005100-4c6f7543.mcu7t5v0.sar_ctrl.ss_125C_3v00.sdf": "sha256:4e54603d552832ba6a6b5a892ef428fd226da8fa386b90947baddf0cc7096680",
+        "design/sar-logic/tb/reports/20261231-010021-2e694f69/fv_request.ss_125C_3v00.json": "sha256:46a3968a220be974ee11a2ca3e03b930e11cdd4b3aab133d863153db674d9a11",
+        "design/sar-logic/tb/reports/20261231-010021-2e694f69/fv_response.ss_125C_3v00.json": "sha256:8f7a0f1570d11bc519c4dfc735d47db4e1a0bc9b476d0860988164f5e95b6080",
+        "design/sar-logic/tb/reports/20261231-010021-2e694f69/results_icarus.ss_125C_3v00.xml": "sha256:2b3e51071b0a3451322c149bc1b120d46b24aebe3446afecb998d551112ef92e",
+        "design/sar-logic/flow/sar_ctrl/reports/20261231-005100-4c6f7543.mcu7t5v0.sar_ctrl.ff_n40C_3v60.sdf": "sha256:4e8d30e04d153dea68719fbbbc08e264fd9efd707e4de70741c3912aebeaf22f",
+        "design/sar-logic/tb/reports/20261231-010021-2e694f69/fv_request.ff_n40C_3v60.json": "sha256:8dced533a7cae18611acd4f31776312c5aa3c0107cc3361d85e9fc1ebd67362b",
+        "design/sar-logic/tb/reports/20261231-010021-2e694f69/fv_response.ff_n40C_3v60.json": "sha256:9910c4f7120813beff78b718d30eed88578c6f03fd52f00ec7a150fbca6638a7",
+        "design/sar-logic/tb/reports/20261231-010021-2e694f69/results_icarus.ff_n40C_3v60.xml": "sha256:e46a87d1f506171b8a5efffab851409d6d6e3c65c8e4d0a152eadc64005f4187",
+        "design/sar-logic/flow/sar_ctrl/reports/20261231-005100-4c6f7543.mcu7t5v0.sar_ctrl.ss_n40C_3v00.sdf": "sha256:6cda7543d923d58b6f17b7c7246e49fc565b1e72b21d9729b0728c467aacff71",
+        "design/sar-logic/tb/reports/20261231-010021-2e694f69/fv_request.ss_n40C_3v00.json": "sha256:d5bc7f72736e357995db479384b5564ad6a48804820f8618c2463eeb2f187b37",
+        "design/sar-logic/tb/reports/20261231-010021-2e694f69/fv_response.ss_n40C_3v00.json": "sha256:77866b71fb73eac0f779411076146079db03624c825675f06a8469c30fc21ece",
+        "design/sar-logic/tb/reports/20261231-010021-2e694f69/results_icarus.ss_n40C_3v00.xml": "sha256:ddba5aa357df2a3a15307e5dbf2f1699d02afa540be0837f147ccddfbfe45395",
+        "design/sar-logic/flow/sar_ctrl/reports/20261231-005100-4c6f7543.mcu7t5v0.sar_ctrl.ff_125C_3v60.sdf": "sha256:62432822daede8c2eebf6a31f9a07024e975483857e2eda38bfe319fb6eae49f",
+        "design/sar-logic/tb/reports/20261231-010021-2e694f69/fv_request.ff_125C_3v60.json": "sha256:e063dc32de931666ef9cbe319a9ac60bf9f2d6f336ed4290a61c2a7155f4f4dc",
+        "design/sar-logic/tb/reports/20261231-010021-2e694f69/fv_response.ff_125C_3v60.json": "sha256:07f5838d0fddc15bd05e89fc5cea3718cabe633c0af16eacb26253d3e6bf0b30",
+        "design/sar-logic/tb/reports/20261231-010021-2e694f69/results_icarus.ff_125C_3v60.xml": "sha256:62c40fbb1ad73055f1922917c74da124fad9ae036e1f4d224b0497f97346c3e9",
+        "design/sar-logic/tb/test_sar_ctrl.py": "sha256:3db2287ac7fa5025f33be1ce2ee711e0e0c0fc3c950a49fcb4da5ce817f69d33"
       }
     },
     "8.analog": {
