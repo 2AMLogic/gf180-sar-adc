@@ -6,7 +6,11 @@
   2026-10-02 scheduling ruling on that issue. Ratification is two-key
   (2AMLogic/2am#1056) and has not happened.
 - **Supersedes**: DR-0031, part 1 (the discard-one-conversion contract), from
-  the date this record is ratified. DR-0031 part 2 (the code-error
+  the date this record is ratified, **only for a controller that has the
+  `& ~start` clear** (the #328 rebuild; mcu7t5v0 netlist sha256
+  `2b0a8cc04f29e5c281bdcb2602dadd42d5e4a50a284c45b910f977903225793c`, routed GDS
+  `5db702c38e109347947c7bcd821244497ba39eb9a74580c534715a3e3bafb356`). Every earlier implementation keeps the
+  discard-one-conversion contract. DR-0031 part 2 (the code-error
   instrument: settled `drdy`, `FROM=1.5u` on the existing checks) stands.
 - **Superseded by**: (none while this record stands)
 - **Related**: #328, #320, #327, DR-0031, DR-0046; records listed below
@@ -113,9 +117,10 @@ tests the new RTL; that does not change the integrator rule above.
     fix or the design-owner disposition of DR-0056 section 6 before the new
     macro is accepted; neither has happened.
 - The `first_cmp_en*` witness (the error comparator's own enable was true
-  inside 0.1 to 1.5 us, per mode) is in the `ok`, `lt`, `xl`, `tie` and
+  inside 0.1 to 1.5 us, measured per mode where a loop runs both) is in the `ok`, `lt`, `xl`, `tie` and
   `functional-gates` manifests. Without it a missing or very short first strobe
-  scored a first-word error of 0. Only `ok` has a complete grid with it:
+  scored a first-word error of 0. Only `ok` has a complete grid with it, and
+  `ok` ties `ok_mode` low, so that 45/45 first-word result is single-ended only:
   `functional-gates`, `lt` and `xl` have not been re-scored, so their
   first-word values alone do not show a word was compared. The `tie` records
   above predate it.

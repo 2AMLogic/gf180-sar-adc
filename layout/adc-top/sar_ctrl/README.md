@@ -135,8 +135,20 @@ the kept #1305 job on the heavy image. The committed bytes came from that job,
 so no independent reproduction is claimed: the second job the record reports
 has no committed receipt.
 
-Three routes of one synthesized netlist (`sha256:69d5e68d…`) and one seed (1)
-exist. Only C is in git.
+The files now in this directory are the #328 rebuild
+([P&R record](../../../design/sar-logic/flow/sar_ctrl/records/20261231-003504-19b7a87c.mcu7t5v0.pnr.md)).
+It is on this branch for review; its acceptance is open (DR-0060, DR-0056
+section 6). Committed sha256:
+
+| file | sha256 |
+|---|---|
+| `sar_ctrl.def` | `fbaef97b790b9d862ee949b055300ba31c2be6a620fe30ecfdcec6714aa94a3d` |
+| `sar_ctrl.gds` | `5db702c38e109347947c7bcd821244497ba39eb9a74580c534715a3e3bafb356` |
+| `sar_ctrl.v` | `cf02c2bccbc4cf6e1a9269b5ee793248ca5b817ebd73539c85a1e18f99539f9c` |
+
+The comparison below is history: three routes of one earlier synthesized
+netlist (`sha256:69d5e68d…`) and one seed (1). Of the three, only C was
+committed.
 
 | | A — `0a0ab20b` (2026-10-15) | B — `4fb91900` (#754, 2026-12-08) | C — `7c1e260f` (#1305, 2026-12-08) |
 |---|---|---|---|
@@ -147,7 +159,7 @@ exist. Only C is in git.
 | `sar_ctrl.gds` | `b261719520ff0c769bd76c0851718ee4269e2ca27834dd263d4b0ebed205081a` | `e225bf81786d0e259c467819de3c070c32c29ce1652146a90c7d69f0a01299e4` | `6463fa6be608980981e6d4a0ca1391106f0022d0bea36a9f0d7e26a59d6bc168` |
 | `sar_ctrl.v` | `6d32ab0ed1cd1ccb4b1d2c953060afbe3e5947bf634398661c2a04423023304b` | `e2fa406da2bf5c3d1e888dc9281bcf75b558717ed5b583eb790c26057f9d2016` | `acea9f2576b55347b5ab9b2941961a2fd5e391f99c6c095979fccbf70bcd63fa` |
 | `klt drc --deck gf180mcu` (klt 0.9.0 deck) | 365 | 391 | **0** |
-| status | **superseded**: in the tree until PR #1308 (`6772bace`) | **never committed, not adopted** | **ships**: the files in this directory |
+| status | **superseded**: in the tree until PR #1308 (`6772bace`) | **never committed, not adopted** | **superseded** by the #328 rebuild (historical) |
 
 Hash sources: A and B are `routed_trio_sha256` in the #754 job's
 [`fleet.json`](../../../design/sar-logic/flow/sar_ctrl/reports/rs-20261208T194806Z-4fb91900-s00.fleet.json);
@@ -160,7 +172,7 @@ pitch against DRM DF.13 / DF.14's 15 µm reach, and both fail latch-up on the
 deck that evaluates those rules (#1305). B reproduced across two jobs, but
 adopting it would have re-taken nine records onto a macro with 391 markers.
 The issue #1304 choice — adopt B, or pin A as a fixed artifact — was made
-moot by the #1305 re-route, which is the route that ships. The full
+moot by the #1305 re-route, which shipped until the #328 rebuild. The full
 comparison of the three routes is in `DR-0055`.
 
 What this means for the rest of this page: every hash, count and claim below
