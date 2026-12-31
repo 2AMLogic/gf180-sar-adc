@@ -235,33 +235,40 @@ module sar_ctrl_a (
   wire arm2 = ph[11];
   wire arm1 = ph[12];
 
+  // `start` is also a synchronous clear of the nine engage flags (issue
+  // #328): a sampled `start` disengages every weight on the same edge that
+  // seeds the ring, so the first sample window cannot see a weight left
+  // over from power-up or from an interrupted conversion. q9..q0 and
+  // c9..c0 need no clear: the switch decode gates each q<bit> with its
+  // eng<bit>, every q is rewritten before it is used, and the output
+  // register is loaded (ph14) before the first `drdy` (ph15) after start.
   always @(posedge clk) begin
     if (arm9) q9 <= dec;
-    eng9 <= (arm9 | eng9) & ~endconv;
+    eng9 <= (arm9 | eng9) & ~endconv & ~start;
 
     if (arm8) q8 <= dec;
-    eng8 <= (arm8 | eng8) & ~endconv;
+    eng8 <= (arm8 | eng8) & ~endconv & ~start;
 
     if (arm7) q7 <= dec;
-    eng7 <= (arm7 | eng7) & ~endconv;
+    eng7 <= (arm7 | eng7) & ~endconv & ~start;
 
     if (arm6) q6 <= dec;
-    eng6 <= (arm6 | eng6) & ~endconv;
+    eng6 <= (arm6 | eng6) & ~endconv & ~start;
 
     if (arm5) q5 <= dec;
-    eng5 <= (arm5 | eng5) & ~endconv;
+    eng5 <= (arm5 | eng5) & ~endconv & ~start;
 
     if (arm4) q4 <= dec;
-    eng4 <= (arm4 | eng4) & ~endconv;
+    eng4 <= (arm4 | eng4) & ~endconv & ~start;
 
     if (arm3) q3 <= dec;
-    eng3 <= (arm3 | eng3) & ~endconv;
+    eng3 <= (arm3 | eng3) & ~endconv & ~start;
 
     if (arm2) q2 <= dec;
-    eng2 <= (arm2 | eng2) & ~endconv;
+    eng2 <= (arm2 | eng2) & ~endconv & ~start;
 
     if (arm1) q1 <= dec;
-    eng1 <= (arm1 | eng1) & ~endconv;
+    eng1 <= (arm1 | eng1) & ~endconv & ~start;
   end
 
   // bit0 (LSB): weight-1's OWN decision, captured directly (no slice of
