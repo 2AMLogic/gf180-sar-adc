@@ -56,10 +56,10 @@ ROUTED_V = REPO_ROOT / "layout" / "adc-top" / "sar_ctrl" / "sar_ctrl.v"
 #: whose SDFs described the 100 um-tap macro.
 STA_SDF_RID = "20261208-213102-f0fd954e"
 
-#: The post-route netlist's qualified hash (the #1305 re-route's SPEF receipt
-#: `20261208-210641-7c1e260f`, #486): the replay must simulate the netlist
+#: The post-route netlist's qualified hash (the #328 rebuild's SPEF receipt
+#: `20261231-003632-19b7a87c`, #486): the replay must simulate the netlist
 #: that was routed, qualified and LVS'd.
-ROUTED_V_SHA256 = "acea9f2576b55347b5ab9b2941961a2fd5e391f99c6c095979fccbf70bcd63fa"
+ROUTED_V_SHA256 = "cf02c2bccbc4cf6e1a9269b5ee793248ca5b817ebd73539c85a1e18f99539f9c"
 
 OWN_OUTPUT_PREFIXES = ("design/sar-logic/tb/reports/",)
 
