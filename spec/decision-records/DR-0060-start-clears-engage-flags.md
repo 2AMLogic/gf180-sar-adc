@@ -54,7 +54,7 @@ tests the new RTL; that does not change the integrator rule above.
 
 - **Keep the discard contract only.** Leaves a silent wrong first word for any
   integrator who misses the note.
-- **Clear `q` and `c` as well.** 19 more reset terms for state that cannot
+- **Clear `q` and `c` as well.** 20 additional state bits to clear that cannot
   reach a valid word.
 - **Flops with a reset pin.** Needs a reset net and a port the pin-out lacks.
 

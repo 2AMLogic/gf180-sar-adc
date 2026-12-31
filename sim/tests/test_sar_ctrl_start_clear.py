@@ -40,7 +40,7 @@ module tb;
   task tick; begin #5 clk = 1; #5 clk = 0; end endtask
 
   task check(input ok, input [255:0] what);
-    if (!ok) begin
+    if (ok !== 1'b1) begin
       failures = failures + 1;
       $display("FAIL trial %0d: %0s", trial, what);
     end
