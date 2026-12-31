@@ -93,6 +93,14 @@ def _per_loop_deck(tag: str) -> str:
     )
 
 
+def _enable_lets(tag: str) -> list[str]:
+    return [
+        f"let {tag}_en = (time ge 1e-07) * (time le 1.5e-06) * "
+        f"(v({tag}_drdy) gt v(vdd_gate)/2) * (v({tag}_drdyg) gt v(vdd_gate)/2)",
+        f"let {tag}_en_max = vecmax({tag}_en)",
+    ]
+
+
 def _manifest(slug: str) -> dict:
     return json.loads((REPO / "sim" / slug / "testbench" / "tb.json").read_text())
 
@@ -374,7 +382,7 @@ class PerLoopManifestBoundsTests(unittest.TestCase):
 
     #: Issue #328 (DR-0060): conversion 1 scored on its own, split decks only.
     FIRST_CONV = (
-        "abs_err_first_conv", "tie_first_conv_deviation", "first_rdy_ns",
+        "abs_err_first_conv", "tie_first_conv_deviation", "first_cmp_en",
     )
 
     @staticmethod
@@ -416,22 +424,56 @@ class PerLoopManifestBoundsTests(unittest.TestCase):
             "moved between the five-loop deck and the per-loop split",
         )
 
-    def test_first_word_measurements_carry_a_ready_witness(self):
-        """A first-word error of 0 is vacuous unless settled drdy rose."""
-        for tag, man in self.split.items():
-            names = set(man["measure"])
-            if not names & {"abs_err_first_conv", "tie_first_conv_deviation"}:
-                continue
+    def test_first_word_measurements_witness_the_comparison_enable(self):
+        """A first-word error of 0 is vacuous unless the error was compared."""
+        cases = [
+            (man, tag, "first_cmp_en")
+            for tag, man in self.split.items()
+            if set(man["measure"]) & {"abs_err_first_conv", "tie_first_conv_deviation"}
+        ]
+        loaded = _manifest("sar-logic-functional-gates")
+        cases += [(loaded, mode, f"first_cmp_en_{mode}") for mode in ("se", "df")]
+        self.assertEqual(6, len(cases))
+        for man, tag, name in cases:
             with self.subTest(tag=tag):
-                self.assertIn(
-                    f"meas tran rdy_first WHEN v({tag}_drdyg)=1.4 RISE=1",
-                    man["analyses"],
-                )
-                self.assertEqual("rdy_first*1e9", man["measure"]["first_rdy_ns"])
-                self.assertEqual(
-                    {"min": 100.0, "max": 1500.0},
-                    self._limits(man["checks"]["first_rdy_ns"]),
-                )
+                for line in _enable_lets(tag):
+                    self.assertIn(line, man["analyses"])
+                self.assertEqual(f"{tag}_en_max", man["measure"][name])
+                self.assertEqual({"min": 0.5}, self._limits(man["checks"][name]))
+
+    @unittest.skipUnless(shutil.which("ngspice"), "ngspice not installed")
+    def test_the_enable_witness_rejects_missing_and_short_ready_strobes(self):
+        """A 450 ps strobe crosses the settled copy's edge threshold but never
+        enables the comparison; a full-width strobe does."""
+        strobes = {
+            "missing": "0",
+            "short": "pulse(0 3.3 1u 10p 10p 450p 10u)",
+            "full": "pulse(0 3.3 1u 100p 100p 62.5n 10u)",
+        }
+        for label, source in strobes.items():
+            with self.subTest(strobe=label), tempfile.TemporaryDirectory() as tmp:
+                deck = Path(tmp) / "witness.spice"
+                deck.write_text("\n".join([
+                    "* first-word enable witness",
+                    "vvdd vdd_gate 0 3.3",
+                    f"vd ok_drdy 0 {source}",
+                    "bdb ok_drdyb 0 V = v(ok_drdy)>1.65 ? 3.3 : 0",
+                    "rg ok_drdyb ok_drdyg 1k",
+                    "cg ok_drdyg 0 721.348f",
+                    ".control",
+                    "tran 50p 2u 0 50p",
+                    *_enable_lets("ok"),
+                    "echo witness $&ok_en_max",
+                    ".endc",
+                    ".end",
+                ]) + "\n")
+                out = subprocess.run(
+                    ["ngspice", "-b", str(deck)], capture_output=True, text=True,
+                    timeout=60, cwd=tmp,
+                ).stdout
+                got = re.search(r"^witness (\S+)", out, re.MULTILINE)
+                self.assertIsNotNone(got, out)
+                self.assertEqual(1.0 if label == "full" else 0.0, float(got.group(1)))
 
     def test_bad_stays_the_negative_control(self):
         check = self.split["bad"]["checks"]["abs_err_delay_70ns"]

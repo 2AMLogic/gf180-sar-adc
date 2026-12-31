@@ -36,7 +36,11 @@
     "meas tran err1_se_hi MAX v(se_err) FROM=0.1u TO=1.5u",
     "meas tran err1_se_lo MIN v(se_err) FROM=0.1u TO=1.5u",
     "meas tran err1_df_hi MAX v(df_err) FROM=0.1u TO=1.5u",
-    "meas tran err1_df_lo MIN v(df_err) FROM=0.1u TO=1.5u"
+    "meas tran err1_df_lo MIN v(df_err) FROM=0.1u TO=1.5u",
+    "let se_en = (time ge 1e-07) * (time le 1.5e-06) * (v(se_drdy) gt v(vdd_gate)/2) * (v(se_drdyg) gt v(vdd_gate)/2)",
+    "let se_en_max = vecmax(se_en)",
+    "let df_en = (time ge 1e-07) * (time le 1.5e-06) * (v(df_drdy) gt v(vdd_gate)/2) * (v(df_drdyg) gt v(vdd_gate)/2)",
+    "let df_en_max = vecmax(df_en)"
   ],
   "measure": {
     "err_se_max": "err_se_hi",
@@ -59,7 +63,9 @@
     "err_se_first_max": "err1_se_hi",
     "err_se_first_min": "err1_se_lo",
     "err_df_first_max": "err1_df_hi",
-    "err_df_first_min": "err1_df_lo"
+    "err_df_first_min": "err1_df_lo",
+    "first_cmp_en_se": "se_en_max",
+    "first_cmp_en_df": "df_en_max"
   },
   "checks": {
     "err_se_max": {
@@ -163,6 +169,14 @@
       "min": -0.5,
       "max": 0.5,
       "description": "Issue #328: conversion 1 after a single power-up start pulse, settled comparison, no forced internal state."
+    },
+    "first_cmp_en_se": {
+      "min": 0.5,
+      "description": "Issue #328 review: witness that the error comparator was enabled inside the 0.1..1.5 us first-conversion window. Same boolean as the error source (min(drdy, settled drdy) > vdd/2): 1 if it was ever true, 0 if not. The error signal is zero while the enable is false, so a first-word error of 0 is vacuous without this."
+    },
+    "first_cmp_en_df": {
+      "min": 0.5,
+      "description": "Issue #328 review: witness that the error comparator was enabled inside the 0.1..1.5 us first-conversion window. Same boolean as the error source (min(drdy, settled drdy) > vdd/2): 1 if it was ever true, 0 if not. The error signal is zero while the enable is false, so a first-word error of 0 is vacuous without this."
     }
   },
   "evidence": {
@@ -180,7 +194,8 @@
       "ISSUE #298 / DR-0027: #289's own corner-grid run (sim/sar-logic-functional-gates/records/20260915-214338-912a8ec.md) measured a severe, corner-independent violation of the sw_conflict_se/df/nside_cells_se checks above. #295's investigation (../investigations/20260916-issue-295-sw-conflict-root-cause.md) root-caused it to a genuine, real (not idealized) combinational hazard: klt synthesize De Morgan-folds sar_ctrl.v's shared smpb inverter into each rel_n_<weight><side> cell, opening a real ~143-165 ps four-leg one-hot gap (a floating switch node, not a shorted one) on every acquisition-window-closing edge. Issue #298 evaluated the physical significance of that gap and chose, per spec/decision-records/DR-0027-gate-decode-one-hot-hazard-budget.md, to accept it as a disclosed, bounded real-hazard budget -- revising sw_conflict_se/sw_conflict_df/nside_cells_se's bounds above (0.02 -> 15/20/0.1) -- rather than a synthesis-level delay-balancing fix, because the ratified synthesis flow (design/sar-logic/flow/synth_sar_ctrl.py, DR-0023 follow-on (a)) carries no timing/SDC methodology to durably enforce one. err_se_max/min/err_df_max/min (the actual conversion-correctness check) are unaffected by this change and already read exactly 0 on every corner recorded above.",
       "DR-0031 PART 2, MEASUREMENT CORRECTION (issue #327): the code-error measurement in this manifest changed WHEN it looks and nothing else. (a) Its window starts at FROM=1.5u rather than FROM=0.1u, so the discarded first conversion -- invalid after power-up because sar_ctrl_a's eng[9:1]/q[9:0]/c[9:0] have no reset and are cleared only by conversion 1's own endconv = ph[13] -- is no longer scored (DR-0031 part 1(b) ratifies 'assert start >= 1 clock, then discard exactly one conversion' as the power-up contract). 1.5u is between the measured close of drdy window #1 (~1.1257 us) and the rise of drdy #2 (2.06305 us). (b) The comparison is gated on a settled copy of drdy (design/sar-logic/gen_sar_logic.py's CODE_SETTLE_GUARD_NS = 0.5 ns, a buffered drdy through a two-element RC), so it no longer reads the output register during its own clk->Q transition. NO BOUND MOVED -- DR-0031 Alternative (b) records why widening the limit to admit the 512 LSB transient would destroy sim/sar-logic-timing-gates-bad/'s negative control instead of loosening it. CONSEQUENCE FOR THE EVIDENCE TREE: this deck's netlist sha256 changed, so every record taken before this change stays committed (append-only) but is evidence for the OLD instrument, not this one.",
       "CDAC CONTROL-LEG LOAD (issue #1319, DR-0056): without this load the deck's select legs have no external CDAC load -- the behavioural CDAC reads them inside B-source expressions; only the controller's own fan-out (p-side sel_hi_n, sel_in_n) loads any -- so each leg, on each array side, now carries a local adc_drv inverter (design/adc-top/adc_top.spice, schematic level) and one extracted ADC_TGATE (rel/hi/lo x 9 weights x p/n x se/df = 108 of each; leaf layout/adc-top/parasitics/reports/20261117-165510-3a3d361/adc_tgate.para.spice, sha256 44e90238...), gn on the active-high select and gp on the inverter output. Record 20261220-045145-1088783 ran an earlier load that wired one T-gate between the p-side and n-side selects (54 instances, testbench sha256 9d823880...); it is not evidence for this deck. Only a record whose netlist carries the 108-instance load is evidence for it. NOT LOADED: the bit cell's fourth control leg, gn_in (the deck's se|df_sel_in_n select), carries no inverter or T-gate here (0 instances), although sw_conflict_* and iso_* read it, so those checks see that one select with no external CDAC load (it still drives its controller fan-out, 18 release-decode inputs among it). Every record up to 20261210-110820-cc9f63b inclusive is evidence for an unloaded deck, each with the testbench digest, measurement windows and verdicts it records. Record 20261210-110820-cc9f63b alone ran testbench sha256 3a386afe...: its four nside_cells_df overshoots are above-rail driver peaks into legs with no CDAC load, not decode hazards. That diagnosis does not extend to earlier records. The peak falls when the legs are loaded; the source of the positive charge is open (DR-0056). No bound, measurement window, stimulus, `tran` line or controller netlist changed with the load; the raw nside_cells_df sum remains the pass/fail measure.",
-      "ISSUE #328: `start` now clears eng[9:1], so conversion 1 after power-up is scored. The *_first_conv measurements cover FROM=0.1u TO=1.5u (conversion 1 alone) with no internal state forced, against the same bound as later conversions; the existing FROM=1.5u measurements are unchanged."
+      "ISSUE #328: `start` now clears eng[9:1], so conversion 1 after power-up is scored. The *_first_conv measurements cover FROM=0.1u TO=1.5u (conversion 1 alone) with no internal state forced, against the same bound as later conversions; the existing FROM=1.5u measurements are unchanged.",
+      "Issue #328 review: the first-word measurements are witnessed by the comparison enable itself (first_cmp_en*); deck unchanged. Earlier records carry either no witness or first_rdy_ns, a filtered-edge witness a 450 ps ready pulse could satisfy."
     ]
   }
 }
