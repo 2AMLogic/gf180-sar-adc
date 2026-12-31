@@ -86,20 +86,47 @@ endmodule
 """.replace("@ENG@", ENG).replace("@STATE@", STATE)
 
 
+# Restart contract: previous word 0x000, interrupted word 0x3ff (cmp low keeps
+# every bit), `start` sampled on the edge leaving each phase in turn.
+RESTART_BENCH = BENCH.split("  initial begin")[0] + """  initial begin
+    for (trial = 0; trial < 15; trial = trial + 1) begin
+      start = 1; tick; start = 0;
+      convert(10'h000);
+      start = 1; tick; start = 0;  // ph0 of the conversion to interrupt
+      cmp = 0;
+      for (k = 0; k < trial; k = k + 1) tick;
+      start = 1; tick; start = 0;
+      check(!drdy, "drdy not suppressed");
+      check(c === (trial == 14 ? 10'h3ff : 10'h000), "output bus on restart");
+    end
+    $display("failures=%0d trials=%0d", failures, trial);
+    $finish;
+  end
+endmodule
+"""
+
+
+def run_bench(bench: str) -> str:
+    with tempfile.TemporaryDirectory() as tmp:
+        tb = Path(tmp) / "tb.v"
+        tb.write_text(bench)
+        out = Path(tmp) / "tb.vvp"
+        subprocess.run(["iverilog", "-g2012", "-o", str(out), str(tb),
+                        str(RTL)], check=True, capture_output=True)
+        return subprocess.run(["vvp", str(out)], check=True,
+                              capture_output=True, text=True).stdout
+
+
 @unittest.skipUnless(shutil.which("iverilog") and shutil.which("vvp"),
                      "iverilog not on PATH")
 class StartClearBehaviourTests(unittest.TestCase):
     def test_start_from_arbitrary_state_gives_a_clean_first_conversion(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            tb = Path(tmp) / "tb.v"
-            tb.write_text(BENCH)
-            out = Path(tmp) / "tb.vvp"
-            subprocess.run(["iverilog", "-g2012", "-o", str(out), str(tb),
-                            str(RTL)], check=True, capture_output=True)
-            run = subprocess.run(["vvp", str(out)], check=True,
-                                 capture_output=True, text=True)
-        self.assertIn("failures=0 trials=200", run.stdout,
-                      run.stdout[-2000:])
+        out = run_bench(BENCH)
+        self.assertIn("failures=0 trials=200", out, out[-2000:])
+
+    def test_output_bus_across_a_restart_from_every_phase(self):
+        out = run_bench(RESTART_BENCH)
+        self.assertIn("failures=0 trials=15", out, out[-2000:])
 
 
 if __name__ == "__main__":
