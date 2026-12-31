@@ -31,9 +31,9 @@ FLOW = REPO / "design" / "sar-logic" / "flow"
 
 drv = load_module("sdf_sar_ctrl", FLOW / "sdf_sar_ctrl.py")
 
-STA_RESPONSE = FLOW / "sar_ctrl" / "reports" / "20261208-213102-f0fd954e.mcu7t5v0.sta_sdf.sta_response.json"
-RID = "20261208-213102-f0fd954e"
-WHEN = datetime.datetime(2026, 12, 8, 21, 31, 2, tzinfo=datetime.timezone.utc)
+STA_RESPONSE = FLOW / "sar_ctrl" / "reports" / "20261231-005100-4c6f7543.mcu7t5v0.sta_sdf.sta_response.json"
+RID = "20261231-005100-4c6f7543"
+WHEN = datetime.datetime(2026, 12, 31, 0, 51, 0, tzinfo=datetime.timezone.utc)
 KLT_V = "9.9.9.dev1+gfeedface"
 SHA = "c0ffee0000000000000000000000000000000000"
 PDK_VARIANT = "gf180mcuD"
