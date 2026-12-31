@@ -75,9 +75,9 @@ initial conditions with the flags clear and never drives `start`.
 
   | Loop (`sim/sar-logic-...`) | Record | Result |
   | --- | --- | --- |
-  | `timing-gates-ok` | `20261231-003319-53f2645` | PASS, 45/45 scored; first-word and later-word error 0 at every point, which includes the eight #320 first-conversion cases |
+  | `timing-gates-ok` | `20261231-031635-4bb49c4` | PASS, 45/45 scored, with the first ready strobe witnessed at 1063 to 1064 ns; first-word and later-word error 0 at every point, which includes the eight #320 first-conversion cases |
   | `functional-gates` | `20261231-004454-53f2645` | **FAIL**, 45/45 scored, 34 pass (below) |
-  | `timing-gates-tie` | `20261231-003939-53f2645` | 42 scored, all pass; 3 ngspice timeouts (`tt_-40c_2.97v`, `tt_-40c_3.30v`, `fs_-40c_2.97v`), unknown |
+  | `timing-gates-tie` | `20261231-003939-53f2645` | 42 scored, all pass; 3 ngspice timeouts (`tt_-40c_2.97v`, `tt_-40c_3.30v`, `fs_-40c_2.97v`), unknown. No ready witness in this run. The re-run with it, `20261231-031901-4bb49c4`, scored only 11 (34 timeouts at 300 s) |
   | `timing-gates-lt` | `20261231-015012-f51130e` | **0 of 45 scored** (44 timeouts, 1 aborted analysis): unknown |
   | `timing-gates-xl` | `20261231-015259-f51130e` | **0 of 45 scored** (timeouts): unknown |
   | `timing-gates-bad` (negative control) | `20261231-015452-f51130e` | **0 of 45 scored** (timeouts): unknown |
@@ -103,6 +103,10 @@ initial conditions with the flags clear and never drives `start`.
     14.3066 became 15.7749. No bound was changed. It needs either a netlist
     fix or the design-owner disposition of DR-0056 section 6 before the new
     macro is accepted; neither has happened.
+- The `first_rdy_ns` witness (first settled `drdy` within 100 to 1500 ns) is
+  in the `ok`, `lt`, `xl` and `tie` manifests. Without it a missing first
+  strobe scored a first-word error of 0. `functional-gates` has no such
+  witness: its `err_*_first_*` values alone do not show a word was compared.
 - The five-loop parent deck `sim/sar-logic-timing-gates` was regenerated and
   not run.
 - The pre-layout grids simulate the synthesized netlist, not the routed one.
