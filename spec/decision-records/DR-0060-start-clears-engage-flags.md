@@ -52,6 +52,10 @@ initial conditions with the flags clear and never drives `start`.
 
 ## Consequences
 
+- DR-0055 (proposed) pins the hashes of the route this rebuild replaces. Its
+  15 um tap-pitch choice still holds; its pinned hashes do not.
+- The netlist was re-synthesized with Yosys 0.67+post
+  (`docs/environment-setup.md`).
 - 45 flops per library, unchanged. Synthesis now names `ph[4..13]` by their
   RTL aliases (`arm9..arm1`, `endconv`).
 - Evidence, per-library synthesis and register-correspondence equivalence:
@@ -64,7 +68,25 @@ initial conditions with the flags clear and never drives `start`.
   `.../20261231-005100-4c6f7543.mcu7t5v0.sta_sdf.md`; SDF replay
   `design/sar-logic/tb/reports/20261231-010021-2e694f69/record.md`.
 - 45-point gate-level grids with conversion 1 scored and no forced state:
-@GRIDS@
+
+  | Loop (`sim/sar-logic-...`) | Record | Result |
+  | --- | --- | --- |
+  | `timing-gates-ok` | `20261231-003319-53f2645` | PASS, 45/45 scored; first-word and later-word error 0 at every point, which includes the eight #320 first-conversion cases |
+  | `functional-gates` | `20261231-004454-53f2645` | **FAIL**, 45/45 scored, 34 pass (below) |
+  | `timing-gates-tie` | `20261231-003939-53f2645` | 42 scored, all pass; 3 ngspice timeouts (`tt_-40c_2.97v`, `tt_-40c_3.30v`, `fs_-40c_2.97v`), unknown |
+@REST@
+
+  The functional-grid failures are not first-word decode transients:
+  - `ss_125c_2.97v`: `err_*_min` = -1 LSB in both modes, in the first word and
+    in later words. The earlier grid `20261220-045145-1088783` shows the same
+    -1 LSB in later words at this point.
+  - 10 points exceed the `sw_conflict_se` budget of 15 (DR-0027), up to 15.77;
+    `sw_conflict_df` stays under its budget of 20. The earlier grid peaked at
+    12.86 but drove a different control-leg load (DR-0056), so it is not a
+    baseline for this deck. How much of the rise comes from the load and how
+    much from the new netlist has **not been isolated**. No bound was changed.
+- The five-loop parent deck `sim/sar-logic-timing-gates` was regenerated and
+  not run.
 - The pre-layout grids simulate the synthesized netlist, not the routed one.
 
 ## Spec lines affected
