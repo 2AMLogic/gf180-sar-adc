@@ -1,0 +1,73 @@
+# DR-0060: `start` clears the nine engage flags, so the first conversion after `start` is valid
+
+- **Status**: proposed
+- **Date**: 2026-12-31
+- **Decided by**: Builder agent, issue #328, implementing the operator's
+  2026-10-02 scheduling ruling on that issue. Ratification is two-key
+  (2AMLogic/2am#1056) and has not happened.
+- **Supersedes**: DR-0031, part 1 (the discard-one-conversion contract), from
+  the date this record is ratified. DR-0031 part 2 (the code-error
+  instrument: settled `drdy`, `FROM=1.5u` on the existing checks) stands.
+- **Superseded by**: (none while this record stands)
+- **Related**: #328, #320, #327, DR-0031, DR-0046; records listed below
+
+## Context
+
+`start` seeded the phase ring but did not reach `eng[9:1]`, which cleared only
+at `endconv = ph[13]`. The first conversion after power-up could therefore
+search against weights left engaged by the power-up state (8 of 45 points,
+1 to 252 LSB, #320). The ruling deferred the fix to the next required rerun of
+the `sar_ctrl` netlist; #1305 was that trigger.
+
+## Decision
+
+Each engage flag updates as `eng <= (arm | eng) & ~endconv & ~start`.
+
+**Contract on ratification:** after power-up, hold `start` high across at
+least one rising `clk` edge. The first `drdy` word after `start` is released
+is valid. No conversion needs to be discarded. A `start` during a conversion
+aborts it; the output register keeps the previous word until the restarted
+conversion loads it. Normal release at `endconv` and `drdy` timing are
+unchanged.
+
+**Validity boundary:** this covers the controller's own state only. `start` is
+synchronous and must meet setup and hold. It does not cover settling of the
+reference, input or comparator after power-up, and nothing is claimed before
+the first sampled `start`. `q[9:0]` and `c[9:0]` are not cleared: the switch
+decode gates `q<bit>` with `eng<bit>`, every `q` is rewritten before use, and
+`c` is loaded (`ph14`) before the first `drdy` (`ph15`).
+
+The rung-1 XSPICE model (`sar_ctrl.spice`) is unchanged. It starts from
+initial conditions with the flags clear and never drives `start`.
+
+**Until ratification, keep discarding exactly one conversion (DR-0031).**
+
+## Alternatives considered
+
+- **Keep the discard contract only.** Leaves a silent wrong first word for any
+  integrator who misses the note.
+- **Clear `q` and `c` as well.** 19 more reset terms for state that cannot
+  reach a valid word.
+- **Flops with a reset pin.** Needs a reset net and a port the pin-out lacks.
+
+## Consequences
+
+- 45 flops per library, unchanged. Synthesis now names `ph[4..13]` by their
+  RTL aliases (`arm9..arm1`, `endconv`).
+- Evidence, per-library synthesis and register-correspondence equivalence:
+  `design/sar-logic/flow/sar_ctrl/records/20261231-002958-e20d67f1.{mcu7t5v0,mcu9t5v0}.md`.
+- Routed macro (DRC, route and antenna violations 0, 15 um tap pitch):
+  `.../records/20261231-003504-19b7a87c.mcu7t5v0.pnr.md`; LVS
+  `layout/lvs/sar_ctrl/records/20261231-003555-19b7a87c.md`.
+- Post-route STA, five corners, and extracted SPEF:
+  `.../records/20261231-0036{13,20,32}-19b7a87c.*`; SDF
+  `.../20261231-005100-4c6f7543.mcu7t5v0.sta_sdf.md`; SDF replay
+  `design/sar-logic/tb/reports/20261231-005143-ba00b65d/record.md`.
+- 45-point gate-level grids with conversion 1 scored and no forced state:
+@GRIDS@
+- The pre-layout grids simulate the synthesized netlist, not the routed one.
+
+## Spec lines affected
+
+None in `spec/`. Power-up note: `design/sar-logic/rtl/README.md`, "Real
+hardware note".
