@@ -82,16 +82,16 @@ SHIPPED = dict(
 #: The routed macro's census, read from the DEF against the PDK Liberty
 #: (`filltie` and `endcap` are two sites each). Pinned here so the model's
 #: arithmetic is tested without the PDK; the PDK-gated class re-derives them.
-LOGICAL_UM2 = 5154.3296
+LOGICAL_UM2 = 5479.2192
 CELL_UM2 = 4.3904
 #: (logical + 78 taps + 20 endcaps) / (10 rows x 357 sites x 0.56 x 3.92),
-#: exact; the P&R response rounds it to `utilization_pct` 71.2605.
+#: exact; the P&R response rounds it to `utilization_pct` 75.4062.
 DEMONSTRATED = (LOGICAL_UM2 + 98 * CELL_UM2) / (10 * 357 * 0.56 * 3.92)
 
 
-#: Width in sites -> count of the 189 logical cells, from the Liberty areas
+#: Width in sites -> count of the 192 logical cells, from the Liberty areas
 #: over the 0.56 x 3.92 um site; the PDK-gated class re-derives it.
-WIDTHS = ((4, 26), (6, 44), (7, 1), (8, 57), (12, 1), (13, 10), (14, 5), (29, 45))
+WIDTHS = ((4, 25), (6, 37), (7, 1), (8, 58), (10, 1), (13, 10), (14, 5), (18, 9), (26, 1), (29, 45))
 
 
 def shipped_model() -> fit.MacroModel:
@@ -103,7 +103,7 @@ def shipped_model() -> fit.MacroModel:
         endcap_um2=CELL_UM2,
         tap_pitch_sites=26,
         shipped_utilization=DEMONSTRATED,
-        logical_instances=189,
+        logical_instances=192,
         logical_widths=WIDTHS,
     )
 
@@ -119,7 +119,7 @@ class DefCensus(unittest.TestCase):
 
     def test_die_rows_and_site_grid(self):
         c = self.census
-        self.assertAlmostEqual(c.die_w_um, 199.985)
+        self.assertAlmostEqual(c.die_w_um, 200.28)
         self.assertAlmostEqual(c.die_h_um, 40.0)
         self.assertEqual(c.site_name, "GF018hv5v_mcu_sc7")
         self.assertAlmostEqual(c.site_w_um, 0.56)
@@ -129,16 +129,16 @@ class DefCensus(unittest.TestCase):
 
     def test_component_census(self):
         c = self.census
-        self.assertEqual(c.n_components, 531)
+        self.assertEqual(c.n_components, 509)
         p = fit.LIB_PREFIX
         self.assertEqual(c.masters[p + "filltie"], 78)
         self.assertEqual(c.masters[p + "endcap"], 20)
         self.assertEqual(c.masters[p + "dffq_1"], 45)
-        self.assertEqual(sum(n for m, n in c.masters.items() if m.startswith(p + "fill_")), 244)
+        self.assertEqual(sum(n for m, n in c.masters.items() if m.startswith(p + "fill_")), 219)
         logical = sum(n for m, n in c.masters.items()
                       if not (m.endswith(("filltie", "endcap")) or m.startswith(p + "fill_")))
-        self.assertEqual(logical, 189)
-        self.assertEqual(sum(c.masters.values()), 531)
+        self.assertEqual(logical, 192)
+        self.assertEqual(sum(c.masters.values()), 509)
 
     def test_taps_are_the_tapcell_pattern_at_26_sites(self):
         c = self.census
@@ -192,11 +192,11 @@ class MacroModel(unittest.TestCase):
         self.assertEqual(m.tap_count(229, 12), 56)
 
     def test_shipped_die_is_the_shipped_utilization(self):
-        f = shipped_model().evaluate(199.985, 40.0)
+        f = shipped_model().evaluate(200.28, 40.0)
         self.assertEqual((f.n_rows, f.n_sites, f.tap_count, f.endcap_count), (10, 357, 78, 20))
-        self.assertAlmostEqual(f.required_um2, 5584.5888)
+        self.assertAlmostEqual(f.required_um2, 5909.4784)
         self.assertAlmostEqual(f.utilization, DEMONSTRATED, places=12)
-        self.assertEqual(round(100 * f.utilization, 4), 71.2605)
+        self.assertEqual(round(100 * f.utilization, 4), 75.4062)
         self.assertTrue(f.fits_hard and f.at_shipped_utilization)
 
     def test_the_records_110um_reserve_has_no_hard_fit(self):
@@ -209,7 +209,7 @@ class MacroModel(unittest.TestCase):
         m = shipped_model()
         f = m.evaluate(128.56, 47.04)
         self.assertEqual((f.n_rows, f.n_sites), (12, 229))
-        self.assertAlmostEqual(100 * f.utilization, 91.27, places=2)
+        self.assertAlmostEqual(100 * f.utilization, 96.65, places=2)
         # area alone would admit it; the legal free spans hold 40 of 45 dffq_1
         self.assertEqual((f.widest_slots, f.widest_needed), (40, 45))
         self.assertFalse(f.packs)
@@ -234,15 +234,15 @@ class MacroModel(unittest.TestCase):
         self.assertNotIn(208, m.tap_starts(209, 12)[0])
 
     def test_the_shipped_die_packs_its_flip_flops(self):
-        f = shipped_model().evaluate(199.985, 40.0)
+        f = shipped_model().evaluate(200.28, 40.0)
         self.assertTrue(f.packs)
         self.assertGreaterEqual(f.widest_slots, 45)
 
     def test_min_width_per_cap(self):
         m = shipped_model()
         self.assertEqual(m.min_width(10, 1.0).n_sites, 319)
-        self.assertEqual(m.min_width(11, 1.0).n_sites, 267)
-        self.assertEqual(m.min_width(12, 1.0).n_sites, 241)
+        self.assertEqual(m.min_width(11, 1.0).n_sites, 290)
+        self.assertEqual(m.min_width(12, 1.0).n_sites, 264)
         self.assertEqual(m.min_width(10, DEMONSTRATED).n_sites, 357)
         self.assertEqual(m.min_width(11, DEMONSTRATED).n_sites, 326)
         self.assertEqual(m.min_width(12, DEMONSTRATED).n_sites, 299)
@@ -270,24 +270,24 @@ class MacroModel(unittest.TestCase):
         self.assertEqual((f.status, f.fits_hard, f.packs), ("inconclusive", False, True))
         m.check_placement(14, 2, [(r, s, w) for r in (0, 1) for s, w in ((2, 4), (6, 3), (9, 3))])
 
-    def test_the_best_reserve_has_a_checked_placement_of_all_189_cells(self):
+    def test_the_best_reserve_has_a_checked_placement_of_all_192_cells(self):
         m = shipped_model()
-        for n_sites, n_rows in ((241, 12), (267, 11), (319, 10), (357, 10)):
+        for n_sites, n_rows in ((264, 12), (290, 11), (319, 10), (357, 10)):
             placed = m.place(n_sites, n_rows)
-            self.assertEqual(len(placed), 189)
+            self.assertEqual(len(placed), 192)
             m.check_placement(n_sites, n_rows, placed)
 
     def test_check_placement_refuses_illegal_assignments(self):
         m = shipped_model()
-        placed = m.place(241, 12)
+        placed = m.place(264, 12)
         row, _, width = placed[0]
         for bad in (placed[1:],                                 # a cell missing
                     [(row, 0, width), *placed[1:]],             # over the endcap
-                    [(row, 241 - 3, width), *placed[1:]],       # past the row
+                    [(row, 264 - 3, width), *placed[1:]],       # past the row
                     [(12, 2, width), *placed[1:]],              # no such row
                     [placed[1], *placed[1:]]):                  # overlap
             with self.assertRaises(ValueError):
-                m.check_placement(241, 12, bad)
+                m.check_placement(264, 12, bad)
 
     def test_every_narrower_reserve_than_the_minima_is_proved_out(self):
         m = shipped_model()
@@ -434,9 +434,9 @@ class _PinnedGenerator:
 
 #: Master -> width in sites, for the Liberty the report test writes.
 MASTER_SITES = dict(
-    and2_1=8, aoi21_1=8, buf_4=14, clkinv_1=4, clkinv_2=6, dffq_1=29, endcap=2, fill_1=1, fill_2=2,
+    and2_1=8, aoi21_1=8, buf_4=14, clkinv_1=4, clkinv_2=6, dffq_1=29, endcap=2, fill_1=1, fill_2=2, fill_16=16,
     fill_4=4, fill_8=8, filltie=2,
-    inv_3=8, mux2_1=13, nand2_4=16, nand3_1=7, nor2_1=6, nor3_1=8, or2_1=8, or4_1=12,
+    inv_3=8, mux2_1=13, buf_1=6, clkinv_4=10, nor2_4=18, or4_4=26, nand3_1=7, nor2_1=6, nor3_1=8, or2_1=8, or4_1=12,
 )
 
 
@@ -444,26 +444,28 @@ class Report(unittest.TestCase):
     """`main()` end to end, with the generator and the stream pinned."""
 
     def test_an_inconclusive_narrower_width_is_reported(self):
-        # Turn the 20 `fill_16` fillers into 16-site spare `nand2_4` cells:
-        # positions, taps and endcaps stay put, and on 12 rows the search
-        # cannot decide 241 sites but places everything at 242.
+        # Make the placement search give up at the area minimum (264 sites on
+        # 12 rows), as best-fit packing can: the report must call that width
+        # inconclusive and name the next one as verified. No substitution on
+        # the shipped census produces such a failure by itself.
+        real_place = fit.MacroModel.place
+
+        def place(model, n_sites, n_rows):
+            return None if (n_sites, n_rows) == (264, 12) else real_place(model, n_sites, n_rows)
+
         with tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp)
-            def_path = tmp / "spares.def"
-            def_path.write_text(DEF.read_text().replace(fit.LIB_PREFIX + "fill_16 ", fit.LIB_PREFIX + "nand2_4 "))
-            response = json.loads(fit.PNR_RESPONSE.read_text())
-            response["utilization_pct"] = 80.2241
-            (tmp / "response.json").write_text(json.dumps(response))
             (tmp / "cells.lib").write_text("".join(
                 f"cell ({fit.LIB_PREFIX}{name}) {{ area : {sites * CELL_UM2 / 2:.4f}; }}\n"
                 for name, sites in MASTER_SITES.items()
             ))
-            argv = ["sar_reserve_fit.py", "--def", str(def_path), "--pnr-response", str(tmp / "response.json"),
+            argv = ["sar_reserve_fit.py", "--def", str(DEF), "--pnr-response", str(fit.PNR_RESPONSE),
                     "--liberty", str(tmp / "cells.lib"), "--json", str(tmp / "report.json")]
             area = json.loads(AREA_JSON.read_text())
             w, h = area["dimensions_um"]["block"]
             out = io.StringIO()
             with mock.patch.object(sys, "argv", argv), \
+                    mock.patch.object(fit.MacroModel, "place", place), \
                     mock.patch.object(fit, "Generator", _PinnedGenerator), \
                     mock.patch.object(fit, "measure_stream_bbox", return_value=(0.0, 0.0, w, h)), \
                     mock.patch.object(fit, "toolchain_provenance", return_value={}), \
@@ -473,10 +475,10 @@ class Report(unittest.TestCase):
 
         self.assertTrue(report["part_b"]["cross_check_ok"])
         row = next(r for r in report["part_d"]["minima"] if r["note"] == "12 rows, cap 100 %")
-        self.assertEqual(row["inconclusive_narrower_sites"], [241])
-        self.assertEqual((row["fit"]["n_sites"], row["fit"]["status"]), (242, "placed"))
+        self.assertEqual(row["inconclusive_narrower_sites"], [264])
+        self.assertEqual((row["fit"]["n_sites"], row["fit"]["status"]), (265, "placed"))
         self.assertRegex(out.getvalue(), re.escape(
-            "12 rows, cap 100 %: inconclusive at [241] sites (narrowest verified placement: 242 sites)"))
+            "12 rows, cap 100 %: inconclusive at [264] sites (narrowest verified placement: 265 sites)"))
 
 
 def _pdk_liberty():
@@ -504,21 +506,21 @@ class EndToEnd(unittest.TestCase):
 
     def test_census_against_the_liberty(self):
         m = self.model
-        self.assertEqual(m.logical_instances, 189)
+        self.assertEqual(m.logical_instances, 192)
         self.assertAlmostEqual(m.logical_um2, LOGICAL_UM2)
         self.assertAlmostEqual(m.tap_um2, CELL_UM2)
         self.assertAlmostEqual(m.endcap_um2, CELL_UM2)
         self.assertAlmostEqual(m.shipped_utilization, DEMONSTRATED, places=12)
-        self.assertEqual(round(100 * m.shipped_utilization, 4), 71.2605)
+        self.assertEqual(round(100 * m.shipped_utilization, 4), 75.4062)
         self.assertAlmostEqual(self.areas["dffq_1"], 63.6608)
 
     def test_the_row_is_not_reachable_by_any_reserve(self):
         m, lm = self.model, shipped_landmarks()
         self.assertAlmostEqual(lm.block_area_um2(lm.clamp_w), 126520.1336)
         self.assertGreater(lm.analog_block_w * lm.shipped_block_h, fit.BUDGET_UM2)
-        self.assertEqual(m.min_width(12, 1.0).n_sites, 241)
+        self.assertEqual(m.min_width(12, 1.0).n_sites, 264)
         self.assertFalse(m.evaluate(lm.clamp_w, 12 * 3.92).fits_hard)
-        self.assertTrue(m.evaluate(134.96, 12 * 3.92).fits_hard)
+        self.assertTrue(m.evaluate(264 * 0.56, 12 * 3.92).fits_hard)
 
 
 if __name__ == "__main__":

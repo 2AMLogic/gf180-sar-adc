@@ -82,22 +82,22 @@ including nets declared INSIDE a cell `.subckt` (the `dffq_1` flop's
 `net0..net8`, a gate's `net_0`/`net_1`): ngspice names such a vector by
 the instance path AS WRITTEN IN THE NETLIST, dot-separated from the deck
 top level. In the functional-gates deck the `df` DUT is instance `xdf`
-of `sar_ctrl_a` and the `q4` flop is instance `X_204_` of
+of `sar_ctrl_a` and the `q4` flop is instance `X_214_` of
 `gf180mcu_fd_sc_mcu7t5v0__dffq_1`, so its master-latch net is
 
     python3 design/sar-logic/flow/probe_code_readout.py \
         sar-logic-functional-gates --tag df --corner tt \
-        --nodes xdf.x_204_.net4
+        --nodes xdf.x_214_.net4
 
 (verified on ngspice-47, tt/27C/3.30V: the net reads out). Two rules the
 first attempt at this (the #910 investigation, which concluded these
 nets were unreachable) got wrong, recorded so they are not re-derived:
 
-  * the FULL instance name is part of the path -- `x_204_`, with the
-    underscore between `x` and `204`, not `x204_`;
+  * the FULL instance name is part of the path -- `x_214_`, with the
+    underscore between `x` and `204`, not `x214_`;
   * a wrong name does NOT error at `save` time; the run completes and
     only the `print` warns `vector ... is not available or has zero
-    length`. Names are case-folded (`XDF.X_204_.NET4` reads the same
+    length`. Names are case-folded (`XDF.X_214_.NET4` reads the same
     vector).
 
 Each `--nodes` expression prints its own table, so one unresolvable
@@ -545,10 +545,10 @@ def _extra_report(tables: dict[str, list[tuple[float, ...]]],
                      "path AS WRITTEN IN THE")
         lines.append("  NETLIST, dot-separated from the deck top level "
                      "(ngspice case-folds names): the df")
-        lines.append("  DUT is xdf of sar_ctrl_a, its q4 flop is X_204_ of "
+        lines.append("  DUT is xdf of sar_ctrl_a, its q4 flop is X_214_ of "
                      "gf180mcu_fd_sc_mcu7t5v0__dffq_1, so its")
-        lines.append("  master-latch net is xdf.x_204_.net4 -- the underscore "
-                     "in x_204_ is part of the name.")
+        lines.append("  master-latch net is xdf.x_214_.net4 -- the underscore "
+                     "in x_214_ is part of the name.")
     return lines, unresolved
 
 
@@ -724,15 +724,15 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--nodes", default=None,
                    help="comma-separated extra node expressions to save and "
                         "print as per-node raw timepoint tables, e.g. "
-                        "xse.ph_0 or xdf.x_204_.net4 -- names are used "
+                        "xse.ph_0 or xdf.x_214_.net4 -- names are used "
                         "verbatim inside v(...). A node inside a cell "
                         ".subckt is named by its instance path AS WRITTEN "
                         "IN THE NETLIST, dot-separated from the deck top "
                         "level (ngspice case-folds names): the df DUT is "
-                        "xdf of sar_ctrl_a, its q4 flop is X_204_ of "
+                        "xdf of sar_ctrl_a, its q4 flop is X_214_ of "
                         "gf180mcu_fd_sc_mcu7t5v0__dffq_1, so its "
-                        "master-latch net is xdf.x_204_.net4 (the "
-                        "underscore in x_204_ is part of the name). Each "
+                        "master-latch net is xdf.x_214_.net4 (the "
+                        "underscore in x_214_ is part of the name). Each "
                         "name prints its own table; an unresolvable one is "
                         "reported by name and exits nonzero instead of "
                         "silently printing nothing. Probe-only readout; "

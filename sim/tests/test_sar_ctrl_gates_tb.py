@@ -351,6 +351,8 @@ class PerLoopManifestBoundsTests(unittest.TestCase):
     """Issue #311: the five per-loop `tb.json` manifests must PARTITION the
     five-loop manifest's measurements -- same names, same expressions, same
     numeric limits -- with nothing dropped, duplicated, widened or tightened.
+    The one addition is issue #328's conversion-1 measurement, which the split
+    decks carry and the five-loop cross-check deck does not.
 
     Issue #311 forbids changing any bound; this is the check that makes that
     prohibition enforceable rather than a promise. Descriptions are allowed
@@ -370,6 +372,9 @@ class PerLoopManifestBoundsTests(unittest.TestCase):
         cls.base = _manifest(FIVE_LOOP_SLUG)
         cls.split = {t: _manifest(_per_loop_slug(t)) for t in TIMING_LOOP_TAGS}
 
+    #: Issue #328 (DR-0060): conversion 1 scored on its own, split decks only.
+    FIRST_CONV = ("abs_err_first_conv", "tie_first_conv_deviation")
+
     @staticmethod
     def _limits(check: dict) -> dict:
         return {k: v for k, v in check.items() if k != "description"}
@@ -378,6 +383,8 @@ class PerLoopManifestBoundsTests(unittest.TestCase):
         seen: dict[str, str] = {}
         for tag, man in self.split.items():
             for name in man["measure"]:
+                if name in self.FIRST_CONV:
+                    continue
                 self.assertNotIn(
                     name, seen,
                     f"{name} is measured by both {seen.get(name)} and {tag} -- "
@@ -389,6 +396,8 @@ class PerLoopManifestBoundsTests(unittest.TestCase):
     def test_every_measurement_expression_is_carried_over_unchanged(self):
         for tag, man in self.split.items():
             for name, expr in man["measure"].items():
+                if name in self.FIRST_CONV:
+                    continue
                 with self.subTest(tag=tag, measurement=name):
                     self.assertEqual(self.base["measure"][name], expr)
 
@@ -396,7 +405,8 @@ class PerLoopManifestBoundsTests(unittest.TestCase):
         union = {}
         for man in self.split.values():
             for name, check in man["checks"].items():
-                union[name] = self._limits(check)
+                if name not in self.FIRST_CONV:
+                    union[name] = self._limits(check)
         self.assertEqual(
             {n: self._limits(c) for n, c in self.base["checks"].items()},
             union,

@@ -40,7 +40,7 @@ Two groups, for two different failure modes of the same investigation:
 
 * **`ExtraNodesTests`** pins issue #911's outcome: cell-internal nets
   ARE reachable through `--nodes` -- the #910 investigation's
-  `xdf.x204_.net4` failed only because the flop instance is `X_204_`
+  `xdf.x214_.net4` failed only because the flop instance is `X_214_`
   (the underscore between `x` and `204` is part of the name), and one
   bad name on a grouped `print` silently emptied every table. The tests
   guard the per-name print isolation, the named diagnostic for an
@@ -834,18 +834,18 @@ class SummaryTests(unittest.TestCase):
 
 class ExtraNodesTests(unittest.TestCase):
     """Issue #911: cell-internal nets ARE reachable through `--nodes`; the
-    #910 name failed only because the instance is `X_204_`, and the probe
+    #910 name failed only because the instance is `X_214_`, and the probe
     then died silently -- one bad name on a grouped `print` empties the
     whole table while the run still reports success."""
 
     def test_each_extra_node_prints_its_own_table(self):
         lines = probe._control(_Tb(TRAN), "ok", None, False, False,
-                               ["ok_drdy", "xok.x_204_.net4"])
+                               ["ok_drdy", "xok.x_214_.net4"])
         self.assertIn("  echo ---READOUT extra0 v(ok_drdy)", lines)
-        self.assertIn("  echo ---READOUT extra1 v(xok.x_204_.net4)", lines)
-        self.assertIn("  print v(xok.x_204_.net4)", lines)
+        self.assertIn("  echo ---READOUT extra1 v(xok.x_214_.net4)", lines)
+        self.assertIn("  print v(xok.x_214_.net4)", lines)
         self.assertIn("  print v(ok_drdy)", lines)
-        self.assertNotIn("  print v(ok_drdy) v(xok.x_204_.net4)", lines,
+        self.assertNotIn("  print v(ok_drdy) v(xok.x_214_.net4)", lines,
                          "ngspice kills a whole `print` when any one name "
                          "on it is unresolvable -- grouping the extra "
                          "nodes reintroduces issue #911's silent empty "
@@ -866,16 +866,16 @@ class ExtraNodesTests(unittest.TestCase):
             "0\t0.000000e+00\t1.0\t2.0\t3.0",
             "---READOUT extra0 v(df_drdy)",
             "0\t0.000000e+00\t1.0",
-            "---READOUT extra1 v(xdf.x204_.net4)",
-            "Warning from checkvalid: vector xdf.x204_.net4 is not "
+            "---READOUT extra1 v(xdf.x214_.net4)",
+            "Warning from checkvalid: vector xdf.x214_.net4 is not "
             "available or has zero length.",
         ])
         tables = probe._tables(log)
         self.assertEqual(len(tables["extra0"]), 1)
-        quoted = ('ngspice: "vector xdf.x204_.net4 is not available or '
+        quoted = ('ngspice: "vector xdf.x214_.net4 is not available or '
                   'has zero length"')
         verdicts = {}
-        for bad in ("xdf.x204_.net4", "v(xdf.x204_.net4)"):
+        for bad in ("xdf.x214_.net4", "v(xdf.x214_.net4)"):
             with self.subTest(bad=bad):
                 lines, unresolved = probe._extra_report(
                     tables, ["df_drdy", bad], log)
@@ -887,16 +887,16 @@ class ExtraNodesTests(unittest.TestCase):
                 self.assertIn("v(df_drdy): 1 timepoints", joined,
                               "the resolvable name's table must still be "
                               "reported")
-                self.assertIn("x_204_", joined,
+                self.assertIn("x_214_", joined,
                               "the diagnostic must state the naming rule the "
-                              "name violated (the underscore in x_204_ is "
+                              "name violated (the underscore in x_214_ is "
                               "part of the instance name)")
                 self.assertEqual(
                     verdicts[bad],
-                    [f"  v(xdf.x204_.net4): NO TABLE -- {quoted}"],
+                    [f"  v(xdf.x214_.net4): NO TABLE -- {quoted}"],
                     "the diagnostic must quote ngspice's own warning")
-        self.assertEqual(verdicts["v(xdf.x204_.net4)"],
-                         verdicts["xdf.x204_.net4"],
+        self.assertEqual(verdicts["v(xdf.x214_.net4)"],
+                         verdicts["xdf.x214_.net4"],
                          "ngspice emits the same warning whichever way the "
                          "name is wrapped on the command line")
 
@@ -920,7 +920,7 @@ class ExtraNodesTests(unittest.TestCase):
                       "for this name", lines)
 
     def test_the_documented_example_path_exists_in_the_committed_deck(self):
-        """The help/docstring example `xdf.x_204_.net4` is not invented:
+        """The help/docstring example `xdf.x_214_.net4` is not invented:
         every path component is read off the committed functional deck,
         so a netlist regeneration that renames any of them fails here
         instead of leaving the docs teaching a wrong name."""
@@ -930,9 +930,9 @@ class ExtraNodesTests(unittest.TestCase):
                          "--nodes example in the help/docstring is stale")
         self.assertRegex(
             text,
-            r"(?m)^X_204_ _025_ clk q4 .*gf180mcu_fd_sc_mcu7t5v0__dffq_1",
-            "the q4 flop is no longer instance `X_204_` of dffq_1 -- the "
-            "documented example name xdf.x_204_.net4 is stale")
+            r"(?m)^X_214_ _027_ clk q4 .*gf180mcu_fd_sc_mcu7t5v0__dffq_1",
+            "the q4 flop is no longer instance `X_214_` of dffq_1 -- the "
+            "documented example name xdf.x_214_.net4 is stale")
         dffq = text.split(".SUBCKT gf180mcu_fd_sc_mcu7t5v0__dffq_1")[1] \
                    .split(".ENDS")[0]
         self.assertRegex(dffq, r"\bnet4\b",
@@ -941,7 +941,7 @@ class ExtraNodesTests(unittest.TestCase):
 
     def test_help_and_docstring_state_the_instance_path_rule(self):
         text = PROBE.read_text()
-        for fragment in ("x_204_", "case-fold"):
+        for fragment in ("x_214_", "case-fold"):
             self.assertIn(fragment, text,
                           f"the --nodes naming guidance lost {fragment!r} "
                           "-- issue #911 was a wrong-name misdiagnosis; "

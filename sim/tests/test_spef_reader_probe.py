@@ -134,10 +134,10 @@ class ProbedNetsAreTheDefSAliasedNets(unittest.TestCase):
         lib_pins = spef_audit.parse_liberty_pins(
             liberty_path(pdk, "tt_025C_3v30").read_text(), set(def_.components.values()))
         drivers = _probe().aliased_drivers(def_, lib_pins)
-        self.assertEqual(list(drivers), ["c0", "c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8", "c9", "drdy"])
+        self.assertEqual(list(drivers), ["c0", "c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8", "c9"])
         self.assertEqual(list(drivers.values()), [
-            "_211_/Q", "_212_/Q", "_213_/Q", "_214_/Q", "_215_/Q",
-            "_216_/Q", "_217_/Q", "_218_/Q", "_219_/Q", "_220_/Q", "_245_/Q",
+            "_221_/Q", "_222_/Q", "_223_/Q", "_224_/Q", "_225_/Q",
+            "_226_/Q", "_227_/Q", "_228_/Q", "_229_/Q", "_230_/Q",
         ])
         # A net with two outputs, or none, is refused rather than guessed.
         probe = _probe()
