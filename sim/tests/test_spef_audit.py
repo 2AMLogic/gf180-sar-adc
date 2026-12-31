@@ -507,7 +507,7 @@ class TestCommittedSarCtrlInputs(unittest.TestCase):
         self.assertTrue(result["signal_pins_agree"], "Liberty signal pins differ across corners")
         for c in result["corners"]:
             self.assertEqual(c["proof"]["no_net"], ["clkload0/ZN", "clkload1/ZN", "clkload2/ZN"], c["corner"])
-            self.assertEqual(c["proof"]["outputs_examined"], 189, c["corner"])
+            self.assertEqual(c["proof"]["outputs_examined"], 192, c["corner"])
 
 
 if __name__ == "__main__":

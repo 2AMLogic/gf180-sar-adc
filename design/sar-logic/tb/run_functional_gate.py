@@ -51,15 +51,15 @@ STA_REPORTS = REPO_ROOT / "design" / "sar-logic" / "flow" / "sar_ctrl" / "report
 ROUTED_V = REPO_ROOT / "layout" / "adc-top" / "sar_ctrl" / "sar_ctrl.v"
 
 #: The SDF-minting run this driver consumes (`sdf_sar_ctrl.py`'s record): the
-#: #1305 re-route's, minted on the heavy fleet (job
-#: `rs-20261208T212907Z-f0fd954e-s00`). Supersedes `20261123-084121-ef8cc306`,
-#: whose SDFs described the 100 um-tap macro.
-STA_SDF_RID = "20261208-213102-f0fd954e"
+#: #328 rebuild's, minted on the heavy fleet (job
+#: `rs-20261231T004838Z-4c6f7543-...-s00`). Supersedes `20261208-213102-f0fd954e`,
+#: whose SDFs described the macro without the start clear.
+STA_SDF_RID = "20261231-005100-4c6f7543"
 
-#: The post-route netlist's qualified hash (the #1305 re-route's SPEF receipt
-#: `20261208-210641-7c1e260f`, #486): the replay must simulate the netlist
+#: The post-route netlist's qualified hash (the #328 rebuild's SPEF receipt
+#: `20261231-003632-19b7a87c`, #486): the replay must simulate the netlist
 #: that was routed, qualified and LVS'd.
-ROUTED_V_SHA256 = "acea9f2576b55347b5ab9b2941961a2fd5e391f99c6c095979fccbf70bcd63fa"
+ROUTED_V_SHA256 = "cf02c2bccbc4cf6e1a9269b5ee793248ca5b817ebd73539c85a1e18f99539f9c"
 
 OWN_OUTPUT_PREFIXES = ("design/sar-logic/tb/reports/",)
 
@@ -201,11 +201,11 @@ def render_record(
   (written from the qualified SPEF by `sdf_sar_ctrl.py`, record `{sta_rid}.mcu7t5v0.sta_sdf`).
   Cited as `7.digital` in `signoff/gf180-sar-adc.manifest.json` (issue #645): the graded citation is
   the setup-binding slowest corner `ss_125C_3v00`; the other four corners are committed beside it.
-- **Verdict**: **{verdict}** -- the bench is `test_sar_ctrl.py` UNMODIFIED from #642 (`5.digital`):
-  swapping `sources` to the routed netlist and adding `options.sdf` is the only difference. The
-  suite's sensitivity (nine RTL mutants killed) is #642's mutation record; mutation testing is not
-  combinable with `options.sdf` (klt rejects the pair), so the gate-level leg carries no mutants of
-  its own.
+- **Verdict**: **{verdict}** -- the bench is the `test_sar_ctrl.py` the RTL leg (`5.digital`)
+  runs, not a gate-level variant (hash below): swapping `sources` to the routed netlist and adding
+  `options.sdf` is the only difference. The suite's sensitivity is measured by the RTL leg's
+  mutation record (`design/sar-logic/tb/reports/`); mutation testing is not combinable with
+  `options.sdf` (klt rejects the pair), so the gate-level leg carries no mutants of its own.
 
 | Corner | Tests | SDF | Icarus-dropped SDF classes | Verdict |
 | --- | --- | --- | --- | --- |

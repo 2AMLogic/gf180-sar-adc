@@ -40,7 +40,7 @@ Two groups, for two different failure modes of the same investigation:
 
 * **`ExtraNodesTests`** pins issue #911's outcome: cell-internal nets
   ARE reachable through `--nodes` -- the #910 investigation's
-  `xdf.x204_.net4` failed only because the flop instance is `X_204_`
+  `xdf.x214_.net4` failed only because the flop instance is `X_214_`
   (the underscore between `x` and `204` is part of the name), and one
   bad name on a grouped `print` silently emptied every table. The tests
   guard the per-name print isolation, the named diagnostic for an
@@ -48,15 +48,12 @@ Two groups, for two different failure modes of the same investigation:
   path against the committed functional deck, so the help text cannot
   drift back into the ambiguity that caused the misdiagnosis.
 
-* **`ResetStructureTests`** pins the *design* facts DR-0031 rests on, read
+* **`ResetStructureTests`** pins the *design* facts DR-0060 rests on, read
   off the committed RTL and the committed gate netlist rather than asserted
-  in prose: `start` reaches the D-cone of every `ph`/`drdy` flop and of no
-  `eng`/`q`/`c` flop, so a `start` pulse of any length re-establishes the
-  phase ring but leaves the engaged-weight state at its power-up value.
-  That asymmetry is the entire reason the first conversion after power-up is
-  not valid. If someone later adds a reset (the follow-on DR-0031 routes to
-  an issue rather than doing here), these tests fail and point at the record
-  that has to be revisited -- which is the intended behaviour, not a bug.
+  in prose: `start` reaches the D-cone of every `ph`/`drdy`/`eng` flop and of
+  no `q`/`c` flop. The engage flags are cleared by `start` (issue #328); the
+  bit and output registers need no clear. Behaviour is checked separately in
+  `test_sar_ctrl_start_clear.py`.
 
 No PDK and no ngspice needed: every assertion reads committed text and
 exercises pure-Python rewriting.
@@ -837,18 +834,18 @@ class SummaryTests(unittest.TestCase):
 
 class ExtraNodesTests(unittest.TestCase):
     """Issue #911: cell-internal nets ARE reachable through `--nodes`; the
-    #910 name failed only because the instance is `X_204_`, and the probe
+    #910 name failed only because the instance is `X_214_`, and the probe
     then died silently -- one bad name on a grouped `print` empties the
     whole table while the run still reports success."""
 
     def test_each_extra_node_prints_its_own_table(self):
         lines = probe._control(_Tb(TRAN), "ok", None, False, False,
-                               ["ok_drdy", "xok.x_204_.net4"])
+                               ["ok_drdy", "xok.x_214_.net4"])
         self.assertIn("  echo ---READOUT extra0 v(ok_drdy)", lines)
-        self.assertIn("  echo ---READOUT extra1 v(xok.x_204_.net4)", lines)
-        self.assertIn("  print v(xok.x_204_.net4)", lines)
+        self.assertIn("  echo ---READOUT extra1 v(xok.x_214_.net4)", lines)
+        self.assertIn("  print v(xok.x_214_.net4)", lines)
         self.assertIn("  print v(ok_drdy)", lines)
-        self.assertNotIn("  print v(ok_drdy) v(xok.x_204_.net4)", lines,
+        self.assertNotIn("  print v(ok_drdy) v(xok.x_214_.net4)", lines,
                          "ngspice kills a whole `print` when any one name "
                          "on it is unresolvable -- grouping the extra "
                          "nodes reintroduces issue #911's silent empty "
@@ -869,16 +866,16 @@ class ExtraNodesTests(unittest.TestCase):
             "0\t0.000000e+00\t1.0\t2.0\t3.0",
             "---READOUT extra0 v(df_drdy)",
             "0\t0.000000e+00\t1.0",
-            "---READOUT extra1 v(xdf.x204_.net4)",
-            "Warning from checkvalid: vector xdf.x204_.net4 is not "
+            "---READOUT extra1 v(xdf.x214_.net4)",
+            "Warning from checkvalid: vector xdf.x214_.net4 is not "
             "available or has zero length.",
         ])
         tables = probe._tables(log)
         self.assertEqual(len(tables["extra0"]), 1)
-        quoted = ('ngspice: "vector xdf.x204_.net4 is not available or '
+        quoted = ('ngspice: "vector xdf.x214_.net4 is not available or '
                   'has zero length"')
         verdicts = {}
-        for bad in ("xdf.x204_.net4", "v(xdf.x204_.net4)"):
+        for bad in ("xdf.x214_.net4", "v(xdf.x214_.net4)"):
             with self.subTest(bad=bad):
                 lines, unresolved = probe._extra_report(
                     tables, ["df_drdy", bad], log)
@@ -890,16 +887,16 @@ class ExtraNodesTests(unittest.TestCase):
                 self.assertIn("v(df_drdy): 1 timepoints", joined,
                               "the resolvable name's table must still be "
                               "reported")
-                self.assertIn("x_204_", joined,
+                self.assertIn("x_214_", joined,
                               "the diagnostic must state the naming rule the "
-                              "name violated (the underscore in x_204_ is "
+                              "name violated (the underscore in x_214_ is "
                               "part of the instance name)")
                 self.assertEqual(
                     verdicts[bad],
-                    [f"  v(xdf.x204_.net4): NO TABLE -- {quoted}"],
+                    [f"  v(xdf.x214_.net4): NO TABLE -- {quoted}"],
                     "the diagnostic must quote ngspice's own warning")
-        self.assertEqual(verdicts["v(xdf.x204_.net4)"],
-                         verdicts["xdf.x204_.net4"],
+        self.assertEqual(verdicts["v(xdf.x214_.net4)"],
+                         verdicts["xdf.x214_.net4"],
                          "ngspice emits the same warning whichever way the "
                          "name is wrapped on the command line")
 
@@ -923,7 +920,7 @@ class ExtraNodesTests(unittest.TestCase):
                       "for this name", lines)
 
     def test_the_documented_example_path_exists_in_the_committed_deck(self):
-        """The help/docstring example `xdf.x_204_.net4` is not invented:
+        """The help/docstring example `xdf.x_214_.net4` is not invented:
         every path component is read off the committed functional deck,
         so a netlist regeneration that renames any of them fails here
         instead of leaving the docs teaching a wrong name."""
@@ -933,9 +930,9 @@ class ExtraNodesTests(unittest.TestCase):
                          "--nodes example in the help/docstring is stale")
         self.assertRegex(
             text,
-            r"(?m)^X_204_ _025_ clk q4 .*gf180mcu_fd_sc_mcu7t5v0__dffq_1",
-            "the q4 flop is no longer instance `X_204_` of dffq_1 -- the "
-            "documented example name xdf.x_204_.net4 is stale")
+            r"(?m)^X_214_ _027_ clk q4 .*gf180mcu_fd_sc_mcu7t5v0__dffq_1",
+            "the q4 flop is no longer instance `X_214_` of dffq_1 -- the "
+            "documented example name xdf.x_214_.net4 is stale")
         dffq = text.split(".SUBCKT gf180mcu_fd_sc_mcu7t5v0__dffq_1")[1] \
                    .split(".ENDS")[0]
         self.assertRegex(dffq, r"\bnet4\b",
@@ -944,7 +941,7 @@ class ExtraNodesTests(unittest.TestCase):
 
     def test_help_and_docstring_state_the_instance_path_rule(self):
         text = PROBE.read_text()
-        for fragment in ("x_204_", "case-fold"):
+        for fragment in ("x_214_", "case-fold"):
             self.assertIn(fragment, text,
                           f"the --nodes naming guidance lost {fragment!r} "
                           "-- issue #911 was a wrong-name misdiagnosis; "
@@ -1049,18 +1046,18 @@ class RingReportTests(unittest.TestCase):
 
 
 class ResetStructureTests(unittest.TestCase):
-    """The facts DR-0031 is built on, read off the committed sources."""
+    """The reset structure DR-0060 rests on, read off the committed sources."""
 
     #: Flop output -> whether `start` must reach its D cone.
     START_REACHES = {"ph": True, "drdy": True,
-                     "eng": False, "q": False, "c": False}
+                     "eng": True, "q": False, "c": False}
 
     def setUp(self) -> None:
         self.rtl = RTL.read_text()
         self.deck = GATE_DECK.read_text()
 
     # ---- RTL ----------------------------------------------------------
-    def test_rtl_phase_ring_is_the_only_start_seeded_state(self):
+    def test_rtl_phase_ring_is_seeded_by_start(self):
         ph_block = self.rtl.split("reg [15:0] ph;")[1].split("endmodule")[0]
         ph_always = ph_block.split("always @(posedge clk) begin")[1] \
                             .split("end")[0]
@@ -1068,26 +1065,27 @@ class ResetStructureTests(unittest.TestCase):
         self.assertEqual(ph_always.count("~start"), 15,
                          "every non-zero phase must be cleared by start")
 
-    def test_rtl_engaged_flags_are_cleared_only_by_endconv(self):
+    def test_rtl_engaged_flags_are_cleared_by_start_and_endconv(self):
         for i in range(1, 10):
-            m = re.search(rf"eng{i} <= \(arm{i} \| eng{i}\) & ~endconv;",
-                          self.rtl)
-            self.assertIsNotNone(
-                m, f"eng{i}'s update equation changed -- DR-0031's "
-                   "first-conversion contract has to be revisited")
+            self.assertRegex(
+                self.rtl,
+                rf"eng{i} <= \(arm{i} \| eng{i}\) & ~endconv & ~start;",
+                f"eng{i}'s update equation changed -- DR-0060's "
+                "first-conversion contract has to be revisited")
         self.assertIn("wire endconv = ph[13];", self.rtl,
-                      "endconv moved; DR-0031 derives 'exactly one "
-                      "conversion' from it being ph[13]")
+                      "endconv moved; DR-0060 keeps the normal release there")
 
     def test_rtl_bit_and_output_registers_carry_no_reset_term(self):
         body = self.rtl.split("reg eng9,")[1].split("// Switch decode")[0]
+        body = "\n".join(l for l in body.splitlines()
+                         if not re.match(r"\s*(eng\d <=|//)", l))
         self.assertNotIn("start", body,
-                         "a reset term appeared on the eng/q slices -- "
-                         "DR-0031 says there is none")
+                         "a reset term appeared on the q slices -- "
+                         "DR-0060 says there is none")
         out = self.rtl.split("reg c9_r,")[1].split("assign c9 =")[0]
         self.assertNotIn("start", out,
                          "a reset term appeared on the output register -- "
-                         "DR-0031 says there is none")
+                         "DR-0060 says there is none")
 
     # ---- gate netlist -------------------------------------------------
     def _netlist(self):
@@ -1126,7 +1124,7 @@ class ResetStructureTests(unittest.TestCase):
             stack.extend(driver.get(net, ()))
         return cone
 
-    def test_start_reaches_the_phase_ring_and_nothing_else(self):
+    def test_start_reaches_the_phase_ring_and_engage_flags_only(self):
         body = self.deck.split(".subckt sar_ctrl_a")[1].split("\n.ends")[0]
         flops = []
         for line in body.splitlines():
@@ -1138,7 +1136,10 @@ class ResetStructureTests(unittest.TestCase):
                          "register correspondence (rtl/README.md) changed")
         seen = {k: 0 for k in self.START_REACHES}
         for d_net, q_net in flops:
-            kind = ("ph" if q_net.startswith("ph_") else
+            # Synthesis may name a phase flop by its RTL alias
+            # (arm9..arm1 = ph[4..12], endconv = ph[13]).
+            kind = ("ph" if q_net.startswith("ph_")
+                    or q_net in probe.RING_ALIAS.values() else
                     "drdy" if q_net == "drdy" else
                     "eng" if q_net.startswith("eng") else
                     "q" if re.fullmatch(r"q\d", q_net) else
@@ -1149,9 +1150,9 @@ class ResetStructureTests(unittest.TestCase):
             self.assertEqual(
                 reached, self.START_REACHES[kind],
                 f"{q_net}: start {'reaches' if reached else 'does not reach'}"
-                f" its D cone, DR-0031 expects the opposite. A reset was "
+                f" its D cone, DR-0060 expects the opposite. A reset was "
                 f"added or removed -- revisit spec/decision-records/"
-                f"DR-0031-power-up-first-conversion-validity.md")
+                f"DR-0060-start-clears-engage-flags.md")
         self.assertEqual(seen, {"ph": 15, "drdy": 1, "eng": 9, "q": 10,
                                 "c": 10},
                          "the flop census changed")

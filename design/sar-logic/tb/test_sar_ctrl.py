@@ -72,14 +72,13 @@ async def start_clock(dut):
 
 
 async def warm_up(dut):
-    """Real hardware has no reset: one start pulse seeds the ring, one full
-    conversion clears the engage flags."""
+    """Real hardware has no reset pin: one sampled `start` seeds the ring and
+    clears the engage flags (issue #328), so nothing is discarded. Returns in
+    phase 0."""
     await FallingEdge(dut.clk)
     dut.start.value = 1
     await FallingEdge(dut.clk)
     dut.start.value = 0
-    for _ in range(NPHASE + 1):
-        await FallingEdge(dut.clk)
 
 
 async def run_conversions(dut, codes, mode, *, restart_each: bool, prev_code=None):
@@ -137,39 +136,33 @@ async def test_free_running_wrap(dut):
     """No `start` between conversions: ph15 wraps into ph0 on its own."""
     await start_clock(dut)
     await warm_up(dut)
-    # warm_up leaves us in phase 1 of a free-running ring; align to phase 15
+    # warm_up leaves us in phase 0 of a free-running ring; align to phase 15
     # by waiting out the rest of that conversion, then check three wraps.
-    for _ in range(NPHASE - 2):
+    for _ in range(NPHASE - 1):
         await FallingEdge(dut.clk)
     await run_conversions(dut, [0x2A5, 0x3FF, 0x000, 0x155], 1, restart_each=False, prev_code=None)
 
 
 @cocotb.test()
 async def test_start_restarts_mid_conversion(dut):
-    """`start` asserted mid-conversion forces phase 0 and a single token."""
+    """`start` in any phase, with weights engaged, gives a clean conversion:
+    every output of the restarted conversion matches the model, for a
+    single-cycle and for a held `start`."""
     await start_clock(dut)
     await warm_up(dut)
-    for _ in range(7):
+    for at, held in [(a, h) for a in range(NPHASE) for h in (False, True)]:
+        dut.start.value = 1
         await FallingEdge(dut.clk)
-    dut.start.value = 1
-    await FallingEdge(dut.clk)
-    dut.start.value = 0
-    # ring must be exactly phase 0: sampling window outputs of phase 0
-    assert int(dut.samp_tp_n.value) == 1 and int(dut.sel_in_n.value) == 1 and int(dut.drdy.value) == 0
-    # a full conversion from here must be bit-exact (start edge already taken)
-    dut.mode.value = 1
-    code = 0x1B6
-    decided = 0
-    for phase in range(NPHASE):
-        exp = expected_phase_outputs(phase, code, 1, None)
-        for name in ("samp_tp_n", "sel_in_n", "drdy"):
-            assert int(getattr(dut, name).value) == exp[name], f"restart phase {phase}: {name}"
-        if 4 <= phase <= 13:
-            dut.cmp.value = trial_cmp(code, phase, decided)
-            if code >= decided | (1 << (13 - phase)):
-                decided |= 1 << (13 - phase)
-        if phase == NPHASE - 1:
-            got = sum(int(getattr(dut, f"c{b}").value) << b for b in range(10))
-            assert got == code, f"restart conversion returned {got}, expected {code}"
-        else:
+        dut.start.value = 0
+        dut.cmp.value = 0  # keep every bit, so weights stay engaged
+        for _ in range(at):
             await FallingEdge(dut.clk)
+        if held:  # phase 0 outputs stay, no weight engaged
+            dut.start.value = 1
+            for _ in range(3):
+                await FallingEdge(dut.clk)
+                for name, want in expected_phase_outputs(0, 0, 1, None).items():
+                    if not name.startswith("c"):
+                        got = getattr(dut, name).value
+                        assert int(got) == want, f"held start at {at}: {name} = {got}"
+        await run_conversions(dut, [0x1B6], 1, restart_each=True, prev_code=None)

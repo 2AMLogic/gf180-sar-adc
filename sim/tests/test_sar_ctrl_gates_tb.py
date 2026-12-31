@@ -93,6 +93,14 @@ def _per_loop_deck(tag: str) -> str:
     )
 
 
+def _enable_lets(tag: str) -> list[str]:
+    return [
+        f"let {tag}_en = (time ge 1e-07) * (time le 1.5e-06) * "
+        f"(v({tag}_drdy) gt v(vdd_gate)/2) * (v({tag}_drdyg) gt v(vdd_gate)/2)",
+        f"let {tag}_en_max = vecmax({tag}_en)",
+    ]
+
+
 def _manifest(slug: str) -> dict:
     return json.loads((REPO / "sim" / slug / "testbench" / "tb.json").read_text())
 
@@ -351,6 +359,8 @@ class PerLoopManifestBoundsTests(unittest.TestCase):
     """Issue #311: the five per-loop `tb.json` manifests must PARTITION the
     five-loop manifest's measurements -- same names, same expressions, same
     numeric limits -- with nothing dropped, duplicated, widened or tightened.
+    The one addition is issue #328's conversion-1 measurement, which the split
+    decks carry and the five-loop cross-check deck does not.
 
     Issue #311 forbids changing any bound; this is the check that makes that
     prohibition enforceable rather than a promise. Descriptions are allowed
@@ -370,6 +380,11 @@ class PerLoopManifestBoundsTests(unittest.TestCase):
         cls.base = _manifest(FIVE_LOOP_SLUG)
         cls.split = {t: _manifest(_per_loop_slug(t)) for t in TIMING_LOOP_TAGS}
 
+    #: Issue #328 (DR-0060): conversion 1 scored on its own, split decks only.
+    FIRST_CONV = (
+        "abs_err_first_conv", "tie_first_conv_deviation", "first_cmp_en",
+    )
+
     @staticmethod
     def _limits(check: dict) -> dict:
         return {k: v for k, v in check.items() if k != "description"}
@@ -378,6 +393,8 @@ class PerLoopManifestBoundsTests(unittest.TestCase):
         seen: dict[str, str] = {}
         for tag, man in self.split.items():
             for name in man["measure"]:
+                if name in self.FIRST_CONV:
+                    continue
                 self.assertNotIn(
                     name, seen,
                     f"{name} is measured by both {seen.get(name)} and {tag} -- "
@@ -389,6 +406,8 @@ class PerLoopManifestBoundsTests(unittest.TestCase):
     def test_every_measurement_expression_is_carried_over_unchanged(self):
         for tag, man in self.split.items():
             for name, expr in man["measure"].items():
+                if name in self.FIRST_CONV:
+                    continue
                 with self.subTest(tag=tag, measurement=name):
                     self.assertEqual(self.base["measure"][name], expr)
 
@@ -396,13 +415,65 @@ class PerLoopManifestBoundsTests(unittest.TestCase):
         union = {}
         for man in self.split.values():
             for name, check in man["checks"].items():
-                union[name] = self._limits(check)
+                if name not in self.FIRST_CONV:
+                    union[name] = self._limits(check)
         self.assertEqual(
             {n: self._limits(c) for n, c in self.base["checks"].items()},
             union,
             "issue #311 explicitly forbids changing any tb.json bound; a limit "
             "moved between the five-loop deck and the per-loop split",
         )
+
+    def test_first_word_measurements_witness_the_comparison_enable(self):
+        """A first-word error of 0 is vacuous unless the error was compared."""
+        cases = [
+            (man, tag, "first_cmp_en")
+            for tag, man in self.split.items()
+            if set(man["measure"]) & {"abs_err_first_conv", "tie_first_conv_deviation"}
+        ]
+        loaded = _manifest("sar-logic-functional-gates")
+        cases += [(loaded, mode, f"first_cmp_en_{mode}") for mode in ("se", "df")]
+        self.assertEqual(6, len(cases))
+        for man, tag, name in cases:
+            with self.subTest(tag=tag):
+                for line in _enable_lets(tag):
+                    self.assertIn(line, man["analyses"])
+                self.assertEqual(f"{tag}_en_max", man["measure"][name])
+                self.assertEqual({"min": 0.5}, self._limits(man["checks"][name]))
+
+    @unittest.skipUnless(shutil.which("ngspice"), "ngspice not installed")
+    def test_the_enable_witness_rejects_missing_and_short_ready_strobes(self):
+        """A 450 ps strobe crosses the settled copy's edge threshold but never
+        enables the comparison; a full-width strobe does."""
+        strobes = {
+            "missing": "0",
+            "short": "pulse(0 3.3 1u 10p 10p 450p 10u)",
+            "full": "pulse(0 3.3 1u 100p 100p 62.5n 10u)",
+        }
+        for label, source in strobes.items():
+            with self.subTest(strobe=label), tempfile.TemporaryDirectory() as tmp:
+                deck = Path(tmp) / "witness.spice"
+                deck.write_text("\n".join([
+                    "* first-word enable witness",
+                    "vvdd vdd_gate 0 3.3",
+                    f"vd ok_drdy 0 {source}",
+                    "bdb ok_drdyb 0 V = v(ok_drdy)>1.65 ? 3.3 : 0",
+                    "rg ok_drdyb ok_drdyg 1k",
+                    "cg ok_drdyg 0 721.348f",
+                    ".control",
+                    "tran 50p 2u 0 50p",
+                    *_enable_lets("ok"),
+                    "echo witness $&ok_en_max",
+                    ".endc",
+                    ".end",
+                ]) + "\n")
+                out = subprocess.run(
+                    ["ngspice", "-b", str(deck)], capture_output=True, text=True,
+                    timeout=60, cwd=tmp,
+                ).stdout
+                got = re.search(r"^witness (\S+)", out, re.MULTILINE)
+                self.assertIsNotNone(got, out)
+                self.assertEqual(1.0 if label == "full" else 0.0, float(got.group(1)))
 
     def test_bad_stays_the_negative_control(self):
         check = self.split["bad"]["checks"]["abs_err_delay_70ns"]

@@ -44,9 +44,39 @@ batch fleet's heavy image instead, the committed route is reproduced by
 design/sar-logic/flow/fleet/flows-1305.json --issue 1305` and the submit
 command it prints (`fleet/run_flows.py` runs the driver unchanged there).
 
-## Current geometry: re-routed for latch-up (issue #1305, 2026-12-08)
+## Current geometry: rebuilt with the start clear (issue #328, 2026-12-31)
 
-The files in this directory are the **15 µm tap-pitch re-route**, minted by
+The files in this directory are the rebuild of the `sar_ctrl.v` that clears
+`eng[9:1]` on `start` (DR-0060, proposed), minted by Spot `repo-script` job
+`rs-20261231T003245Z-19b7a87c-...-s00` (klt 0.10.9, OpenROAD
+`26Q4-1310-g98c6045c72`, open_pdks `f6eeac7`) on `flows-328.json`:
+
+| file | sha256 | replaces |
+|---|---|---|
+| `sar_ctrl.def` | `fbaef97b790b9d862ee949b055300ba31c2be6a620fe30ecfdcec6714aa94a3d` | `7887ab64…` |
+| `sar_ctrl.gds` | `5db702c38e109347947c7bcd821244497ba39eb9a74580c534715a3e3bafb356` | `6463fa6b…` |
+| `sar_ctrl.v` | `cf02c2bccbc4cf6e1a9269b5ee793248ca5b817ebd73539c85a1e18f99539f9c` | `acea9f25…` |
+
+The die is 200.280 × 40 µm (the reserved box as `area.json` now gives it), 509
+components, 75.41 % utilization, 78 tap cells at the 15 µm pitch, with 0 route,
+antenna and deck DRC violations and `klt tap-distance` at most 7.04 µm
+(n-well) / 7.01 µm (p-substrate). Records:
+[P&R](../../../design/sar-logic/flow/sar_ctrl/records/20261231-003504-19b7a87c.mcu7t5v0.pnr.md),
+[LVS](../../lvs/sar_ctrl/records/20261231-003555-19b7a87c.md) (`match`, 1988
+devices / 998 nets / 73 pins), STA
+([nominal](../../../design/sar-logic/flow/sar_ctrl/records/20261231-003613-19b7a87c.mcu7t5v0.sta_postroute.md),
+[five corners](../../../design/sar-logic/flow/sar_ctrl/records/20261231-003620-19b7a87c.mcu7t5v0.sta_postroute_multicorner.md),
+[SPEF](../../../design/sar-logic/flow/sar_ctrl/records/20261231-003632-19b7a87c.mcu7t5v0.sta_postroute_spef.md)).
+
+[`DR-0055`](../../../spec/decision-records/DR-0055-sar-ctrl-ships-tap-pitch-reroute.md)
+(proposed) fixed the previous route C by hash. Those hashes no longer ship;
+its 15 µm tap-pitch choice stands. **The sections below that describe route C
+(`7c1e260f`) or earlier routes are history**, except the live SPEF-timing claim,
+which has been re-taken on this rebuild.
+
+## Previous geometry: re-routed for latch-up (issue #1305, 2026-12-08)
+
+Route C was the **15 µm tap-pitch re-route**, minted by
 Spot `repo-script` job `rs-20261208T210336Z-7c1e260f-s00` on the heavy
 image (klt 0.9.0 at `5dbbad05ff42`, OpenROAD `26Q4-1310-g98c6045c72`, KLayout
 0.30.13, open_pdks `f6eeac7`), through
@@ -97,16 +127,28 @@ dated prose.
 
 ## Which route ships (DR-0055, issue #1304)
 
-**The shipped macro is route C below** — the three files in this directory,
-the `7c1e260f` re-route. It is a **fixed artifact**, fixed by
+**Until the #328 rebuild the shipped macro was route C below**, the
+`7c1e260f` re-route. It is a **fixed artifact**, fixed by
 [`DR-0055`](../../../spec/decision-records/DR-0055-sar-ctrl-ships-tap-pitch-reroute.md),
 and it is the output of `pnr_sar_ctrl.py`, with the request as committed, in
 the kept #1305 job on the heavy image. The committed bytes came from that job,
 so no independent reproduction is claimed: the second job the record reports
 has no committed receipt.
 
-Three routes of one synthesized netlist (`sha256:69d5e68d…`) and one seed (1)
-exist. Only C is in git.
+The files now in this directory are the #328 rebuild
+([P&R record](../../../design/sar-logic/flow/sar_ctrl/records/20261231-003504-19b7a87c.mcu7t5v0.pnr.md)).
+It is on this branch for review; its acceptance is open (DR-0060, DR-0056
+section 6). Committed sha256:
+
+| file | sha256 |
+|---|---|
+| `sar_ctrl.def` | `fbaef97b790b9d862ee949b055300ba31c2be6a620fe30ecfdcec6714aa94a3d` |
+| `sar_ctrl.gds` | `5db702c38e109347947c7bcd821244497ba39eb9a74580c534715a3e3bafb356` |
+| `sar_ctrl.v` | `cf02c2bccbc4cf6e1a9269b5ee793248ca5b817ebd73539c85a1e18f99539f9c` |
+
+The comparison below is history: three routes of one earlier synthesized
+netlist (`sha256:69d5e68d…`) and one seed (1). Of the three, only C was
+committed.
 
 | | A — `0a0ab20b` (2026-10-15) | B — `4fb91900` (#754, 2026-12-08) | C — `7c1e260f` (#1305, 2026-12-08) |
 |---|---|---|---|
@@ -117,7 +159,7 @@ exist. Only C is in git.
 | `sar_ctrl.gds` | `b261719520ff0c769bd76c0851718ee4269e2ca27834dd263d4b0ebed205081a` | `e225bf81786d0e259c467819de3c070c32c29ce1652146a90c7d69f0a01299e4` | `6463fa6be608980981e6d4a0ca1391106f0022d0bea36a9f0d7e26a59d6bc168` |
 | `sar_ctrl.v` | `6d32ab0ed1cd1ccb4b1d2c953060afbe3e5947bf634398661c2a04423023304b` | `e2fa406da2bf5c3d1e888dc9281bcf75b558717ed5b583eb790c26057f9d2016` | `acea9f2576b55347b5ab9b2941961a2fd5e391f99c6c095979fccbf70bcd63fa` |
 | `klt drc --deck gf180mcu` (klt 0.9.0 deck) | 365 | 391 | **0** |
-| status | **superseded**: in the tree until PR #1308 (`6772bace`) | **never committed, not adopted** | **ships**: the files in this directory |
+| status | **superseded**: in the tree until PR #1308 (`6772bace`) | **never committed, not adopted** | **superseded** by the #328 rebuild (historical) |
 
 Hash sources: A and B are `routed_trio_sha256` in the #754 job's
 [`fleet.json`](../../../design/sar-logic/flow/sar_ctrl/reports/rs-20261208T194806Z-4fb91900-s00.fleet.json);
@@ -130,7 +172,7 @@ pitch against DRM DF.13 / DF.14's 15 µm reach, and both fail latch-up on the
 deck that evaluates those rules (#1305). B reproduced across two jobs, but
 adopting it would have re-taken nine records onto a macro with 391 markers.
 The issue #1304 choice — adopt B, or pin A as a fixed artifact — was made
-moot by the #1305 re-route, which is the route that ships. The full
+moot by the #1305 re-route, which shipped until the #328 rebuild. The full
 comparison of the three routes is in `DR-0055`.
 
 What this means for the rest of this page: every hash, count and claim below
@@ -354,39 +396,33 @@ This removes only the dirty-tree caveat. The ideal clock, the single nominal
 extraction and the missing wire resistance (lumped-star model) still apply, so
 this is not timing closure.
 
-**Bounded claim (issue #1028, 2026-11-26; closes #486 per the operator ruling
-of 2026-11-26. Re-taken on the re-routed macro at #1305, 2026-12-08).** From
-the re-route's receipt
-[`20261208-210641-7c1e260f`](../../../design/sar-logic/flow/sar_ctrl/records/20261208-210641-7c1e260f.mcu7t5v0.sta_postroute_spef.md)
--- and, before it, from both November receipts,
-[`20261104-195336-b4950aa2`](../../../design/sar-logic/flow/sar_ctrl/records/20261104-195336-b4950aa2.mcu7t5v0.sta_postroute_spef.md)
-and
-[`20261104-212437-9cde5a64`](../../../design/sar-logic/flow/sar_ctrl/records/20261104-212437-9cde5a64.mcu7t5v0.sta_postroute_spef.md),
-which the re-route supersedes -- the routed macro's timing is
-**SPEF-annotated, ideal clock, lumped no-R extraction, 5 corners met
-(setup/hold, 0 violators); not propagated-clock or RC closure.** The
-#1305 receipt ran under the pinned `klt 0.8.0` in a per-flow venv on the
-heavy fleet (KLayout 0.30.14, OpenROAD `26Q4-1310-g98c6045c72`), from a
-clean tree, 5 of 5 corners through the annotation gate with every negative
-control rejected for its own defect, and against the no-SPEF baseline minted
-in the same job on the same DEF (`20261208-210627-7c1e260f`); its driver
-checked that the baseline read this DEF and that the P&R DRC report read
-this GDS. SPEF run at the ratified 62.5 ns clock, with the change against
-the same-toolchain unannotated reference:
+**Bounded claim (issue #1028; closes #486 per the operator ruling of
+2026-11-26. Re-taken on the #328 rebuild, 2026-12-31).** From the rebuild's
+receipt
+[`20261231-003632-19b7a87c`](../../../design/sar-logic/flow/sar_ctrl/records/20261231-003632-19b7a87c.mcu7t5v0.sta_postroute_spef.md)
+the routed macro's timing is **SPEF-annotated, ideal clock, lumped no-R
+extraction, 5 corners met (setup/hold, 0 violators); not propagated-clock or RC
+closure.** Earlier receipts
+([`20261208-210641-7c1e260f`](../../../design/sar-logic/flow/sar_ctrl/records/20261208-210641-7c1e260f.mcu7t5v0.sta_postroute_spef.md),
+[`20261104-195336-b4950aa2`](../../../design/sar-logic/flow/sar_ctrl/records/20261104-195336-b4950aa2.mcu7t5v0.sta_postroute_spef.md),
+[`20261104-212437-9cde5a64`](../../../design/sar-logic/flow/sar_ctrl/records/20261104-212437-9cde5a64.mcu7t5v0.sta_postroute_spef.md))
+describe superseded geometry. The receipt ran under the pinned `klt 0.8.0` in a
+per-flow venv on the heavy fleet, against the no-SPEF baseline minted in the
+same job on the same DEF (`20261231-003613-19b7a87c`). SPEF run at the ratified
+62.5 ns clock, with the change against the same-toolchain unannotated
+reference:
 
 | Corner | Setup slack (ns) | Hold slack (ns) | Setup/hold violators | Setup delta vs. no SPEF (ns) | Hold delta vs. no SPEF (ns) |
 |---|---|---|---|---|---|
-| `tt_025C_3v30` | +59.0830 | +1.2593 | 0/0 | -0.3961 | +0.1128 |
-| `ss_125C_3v00` | +55.6262 | +2.5299 | 0/0 | -0.7388 | +0.2104 |
-| `ff_n40C_3v60` | +60.5367 | +0.7206 | 0/0 | -0.2511 | +0.0694 |
-| `ss_n40C_3v00` | +57.6219 | +1.7863 | 0/0 | -0.5482 | +0.1552 |
-| `ff_125C_3v60` | +59.7520 | +1.0061 | 0/0 | -0.3412 | +0.0965 |
+| `tt_025C_3v30` | +59.1092 | +1.3162 | 0/0 | -0.3699 | +0.0859 |
+| `ss_125C_3v00` | +55.6752 | +2.6326 | 0/0 | -0.6898 | +0.1605 |
+| `ff_n40C_3v60` | +60.5620 | +0.7493 | 0/0 | -0.2258 | +0.0543 |
+| `ss_n40C_3v00` | +57.6580 | +1.8847 | 0/0 | -0.5121 | +0.1233 |
+| `ff_125C_3v60` | +59.7952 | +1.0531 | 0/0 | -0.2980 | +0.0746 |
 
-Worst setup slack is +55.6262 ns (`ss_125C_3v00`) and worst hold slack
-+0.7206 ns (`ff_n40C_3v60`), within 0.06 ns of the November receipts' on the
-superseded geometry (+55.6796 / +0.7250): the logic is the same netlist and
-the clock is generous. Wire capacitance costs 0.25 to 0.74 ns of setup
-slack per corner and adds 0.07 to 0.21 ns of hold slack. What the claim does
+Worst setup slack is +55.6752 ns (`ss_125C_3v00`) and worst hold slack
++0.7493 ns (`ff_n40C_3v60`). Wire capacitance costs 0.23 to 0.69 ns of setup
+slack per corner and adds 0.05 to 0.16 ns of hold slack. What the claim does
 not cover:
 
 * **Ideal clock**, as above.
@@ -397,45 +433,41 @@ not cover:
   did not: the 67 output ports are unconstrained endpoints and the 3 non-clock
   inputs (`cmp`, `mode`, `start`) are unconstrained startpoints. Only
   register-to-register paths are timed.
-* **Geometry (issues #485 and #1305), as above:** the #1305 receipt records
-  DEF `7887ab64...` / GDS `6463fa6b...`, which match the re-routed
-  `sar_ctrl.def`/`.gds` in this directory; the November receipts record
-  `96c8e30a...` / `b2617195...`, the superseded 100 µm-tap macro, and only
-  the September and 2026-10-09 records time the pre-repair files.
+* **Geometry:** the #328 receipt records DEF `fbaef97b...` / GDS
+  `5db702c3...`, which match `sar_ctrl.def`/`.gds` in this directory.
 
-**AC 2 reconciliation: the eleven aliased timed nets.** #486 AC 2 requires
-"the eleven aliased timed nets receive parasitics, audited pin mappings
-agree". The #1305 receipt reports **11 partially unannotated drivers** at
-every corner, as both November receipts did, so the reconciliation was
-re-taken on the re-route before the claim above cites it. It is: the eleven
-are the same nets, and each one carries its extracted parasitics.
+**AC 2 reconciliation: the aliased timed nets.** #486 AC 2 requires "the
+eleven aliased timed nets receive parasitics, audited pin mappings agree". In
+the #328 netlist there are ten: `drdy` is now driven by a net of its own name,
+so it is no longer an alias of `ph[15]`. The receipt reports **10 partially
+unannotated drivers** at every corner, and each net carries its extracted
+parasitics.
 
 | Timed net | Port alias | Driver | Timed load | `*D_NET` cap (fF) | Reader wire cap (fF) | Pin the reader flags |
 |---|---|---|---|---|---|---|
-| `c0_r` | `c0` | `_211_/Q` | `_175_/I0` | 4.037 | 4.04 | `c0` |
-| `c1_r` | `c1` | `_212_/Q` | `_178_/I0` | 4.399 | 4.40 | `c1` |
-| `c2_r` | `c2` | `_213_/Q` | `_179_/I0` | 3.524 | 3.52 | `c2` |
-| `c3_r` | `c3` | `_214_/Q` | `_188_/I0` | 7.204 | 7.20 | `c3` |
-| `c4_r` | `c4` | `_215_/Q` | `_191_/I0` | 6.022 | 6.02 | `c4` |
-| `c5_r` | `c5` | `_216_/Q` | `_192_/I0` | 5.141 | 5.14 | `c5` |
-| `c6_r` | `c6` | `_217_/Q` | `_197_/I0` | 4.756 | 4.76 | `c6` |
-| `c7_r` | `c7` | `_218_/Q` | `_198_/I0` | 4.966 | 4.97 | `c7` |
-| `c8_r` | `c8` | `_219_/Q` | `_171_/I0` | 5.301 | 5.30 | `c8` |
-| `c9_r` | `c9` | `_220_/Q` | `_172_/I0` | 3.661 | 3.66 | `c9` |
-| `ph[15]` | `drdy` | `_245_/Q` | `_170_/A2` | 8.679 | 8.68 | `drdy` |
+| `c0_r` | `c0` | `_221_/Q` | `_204_/I0` | 4.002 | 4.00 | `c0` |
+| `c1_r` | `c1` | `_222_/Q` | `_205_/I0` | 5.098 | 5.10 | `c1` |
+| `c2_r` | `c2` | `_223_/Q` | `_212_/I0` | 6.115 | 6.12 | `c2` |
+| `c3_r` | `c3` | `_224_/Q` | `_183_/I0` | 3.828 | 3.83 | `c3` |
+| `c4_r` | `c4` | `_225_/Q` | `_188_/I0` | 5.904 | 5.90 | `c4` |
+| `c5_r` | `c5` | `_226_/Q` | `_189_/I0` | 4.773 | 4.77 | `c5` |
+| `c6_r` | `c6` | `_227_/Q` | `_192_/I0` | 3.973 | 3.97 | `c6` |
+| `c7_r` | `c7` | `_228_/Q` | `_193_/I0` | 3.794 | 3.79 | `c7` |
+| `c8_r` | `c8` | `_229_/Q` | `_194_/I0` | 4.008 | 4.01 | `c8` |
+| `c9_r` | `c9` | `_230_/Q` | `_197_/I0` | 4.092 | 4.09 | `c9` |
 
 Each column answers a different question:
 
-* **Pin mappings agree.** These are the only eleven DEF nets whose top-level
-  PIN is named differently from the net, the only eleven `assign` aliases in
-  the routed Verilog, and the eleven nets the October 9 audit names as on a
-  timed register path -- the re-route kept every driver and load. The
+* **Pin mappings agree.** These are the only ten DEF nets whose top-level
+  PIN is named differently from the net, the only ten `assign` aliases in
+  the routed Verilog, and all are among the eleven nets the October 9 audit
+  names as on a timed register path. The
   receipt's SPEF writes `*P <alias>`, `*I <driver>` and `*I <load>` for each,
   and the static audit finds no error.
 * **Extracted capacitance.** The `*D_NET` header of each net carries the
   capacitance shown, in the receipt's SPEF. (The November receipts' values
   were another route's.)
-* **The reader kept it.** At all five corners of the receipt, 192 of 192
+* **The reader kept it.** At all five corners of the receipt, 195 of 195
   design nets are named, the reader discards no record (0 warnings) and
   `delay_changed` is true. That is run-wide. Per net, OpenSTA's `report_net`
   gives the wire capacitance shown, equal to the `*D_NET` value.
@@ -446,31 +478,19 @@ Each column answers a different question:
   the timed load hangs on that net. Every output port is an unconstrained
   endpoint, so the flagged pin is on no timed path.
 
-The DR-0040 exemptions are separate, and moved with the route: the only
-unannotated drivers are the three CTS dummy-load outputs `clkload0/ZN`,
-`clkload1/ZN` and `clkload2/ZN` (two until the #1305 re-route), which the
+The DR-0040 exemptions are separate: the only unannotated drivers are the three
+CTS dummy-load outputs `clkload0/ZN`, `clkload1/ZN` and `clkload2/ZN`, which the
 independent DEF/Verilog/Liberty proof puts on no net
-([`20261208-213102-f0fd954e.mcu7t5v0.no_net_prover`](../../../design/sar-logic/flow/sar_ctrl/records/20261208-213102-f0fd954e.mcu7t5v0.no_net_prover.md),
-189 outputs examined).
+([`20261231-005100-4c6f7543.mcu7t5v0.no_net_prover`](../../../design/sar-logic/flow/sar_ctrl/records/20261231-005100-4c6f7543.mcu7t5v0.no_net_prover.md)).
 
-The receipt retains only the first 20 lines of the reader's listing, which
-covers ten drivers and cuts the eleventh. The full listing and the per-net
-capacitance come from a single-corner reader probe, now a driver:
-[`20261208-213118-f0fd954e.mcu7t5v0.sar_ctrl.spef_reader_probe_tt.json`](../../../design/sar-logic/flow/sar_ctrl/reports/20261208-213118-f0fd954e.mcu7t5v0.sar_ctrl.spef_reader_probe_tt.json)
-(its [`.tcl`](../../../design/sar-logic/flow/sar_ctrl/reports/20261208-213118-f0fd954e.mcu7t5v0.sar_ctrl.spef_reader_probe_tt.tcl)),
+The full listing and the per-net capacitance come from a single-corner reader
+probe,
+[`20261231-005119-4c6f7543.mcu7t5v0.sar_ctrl.spef_reader_probe_tt.json`](../../../design/sar-logic/flow/sar_ctrl/reports/20261231-005119-4c6f7543.mcu7t5v0.sar_ctrl.spef_reader_probe_tt.json)
+(its [`.tcl`](../../../design/sar-logic/flow/sar_ctrl/reports/20261231-005119-4c6f7543.mcu7t5v0.sar_ctrl.spef_reader_probe_tt.tcl)),
 produced by `design/sar-logic/flow/spef_reader_probe.py --receipt
-20261208-210641-7c1e260f` on the heavy image's OpenROAD
-`26Q4-1310-g98c6045c72` against the committed DEF, the receipt's SPEF and the
-TT Liberty. It is reader accounting, not a receipt: the probed nets are the
-DEF's own aliased nets, the listing names exactly their drivers and agrees
-with the receipt's annotation accounting, and no gate reads it. It replaces
-the hand-written probe of 2026-11-26
-([`20261126-070556-780bae77.mcu7t5v0.sar_ctrl.spef_reader_probe_tt.json`](../../../design/sar-logic/flow/sar_ctrl/reports/20261126-070556-780bae77.mcu7t5v0.sar_ctrl.spef_reader_probe_tt.json)),
-which read the superseded geometry; the driver reproduces that probe's
-script byte for byte and parses its transcript as its author recorded it
-(`sim/tests/test_spef_reader_probe.py`).
-`sim/tests/test_sta_postroute_spef_record.py` re-derives both tables above
-from the committed DEF, Verilog, SPEF, receipt and probe.
+20261231-003632-19b7a87c`. It is reader accounting, not a receipt, and no gate
+reads it. `sim/tests/test_sta_postroute_spef_record.py` re-derives both tables
+above from the committed DEF, Verilog, SPEF, receipt and probe.
 
 Both committed November records were rendered before the record renderer was
 fixed. Their summary lines read "every corner is rejected ... exits 1" beside

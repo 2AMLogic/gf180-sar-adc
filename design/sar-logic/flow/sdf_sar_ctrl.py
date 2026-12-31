@@ -13,8 +13,8 @@ OpenSTA session runs `write_sdf -divider . -include_typ` immediately after
 (`{path, scope, content_hash}`).
 
 The SPEF is NOT re-extracted and NOT re-qualified here: the #486 receipt
-(`QUALIFIED_RECEIPT_RID`: the #1305 re-route's own, which superseded the
-`20261104-212437-9cde5a64` clean-tree re-run) is the only input, and this
+(`QUALIFIED_RECEIPT_RID`: the #328 rebuild's own, which superseded
+`20261208-210641-7c1e260f`) is the only input, and this
 driver refuses to run if any of the four inputs that receipt hash-pinned
 (DEF, GDS, gate-level netlist, SPEF) has moved -- a moved input means the
 receipt is orphaned and the SDF would describe geometry nobody qualified.
@@ -68,18 +68,18 @@ ROUTED_V = REPO_ROOT / "layout" / "adc-top" / "sar_ctrl" / "sar_ctrl.v"
 #: The qualified SPEF receipt this run consumes: the #1305 re-route's own
 #: (#486's gate, re-run on the re-routed macro under the pinned klt 0.8.0 on
 #: the heavy fleet, 5/5 corners accepted, every negative control rejected for
-#: its own defect). Supersedes `20261104-212437-9cde5a64`, whose four inputs
-#: the 15 um tap re-route replaced. The driver re-checks them before every
+#: its own defect). The current pin is the #328 rebuild's, which supersedes
+#: `20261208-210641-7c1e260f` (its four inputs were replaced). The driver re-checks them before every
 #: run so a P&R rerun or a touched SPEF orphans the receipt loudly, not
 #: silently.
-QUALIFIED_RECEIPT_RID = "20261208-210641-7c1e260f"
+QUALIFIED_RECEIPT_RID = "20261231-003632-19b7a87c"
 QUALIFIED_SPEF = REPORTS_DIR / f"{QUALIFIED_RECEIPT_RID}.{LIB_TAG}.sar_ctrl.spef"
 QUALIFIED_INPUT_SHA256 = {
-    "layout/adc-top/sar_ctrl/sar_ctrl.def": "7887ab644bcac4ebe81d544ca7831f64d0e510ee7e98fb0603bd5d9adb73c772",
-    "layout/adc-top/sar_ctrl/sar_ctrl.gds": "6463fa6be608980981e6d4a0ca1391106f0022d0bea36a9f0d7e26a59d6bc168",
-    "layout/adc-top/sar_ctrl/sar_ctrl.v": "acea9f2576b55347b5ab9b2941961a2fd5e391f99c6c095979fccbf70bcd63fa",
+    "layout/adc-top/sar_ctrl/sar_ctrl.def": "fbaef97b790b9d862ee949b055300ba31c2be6a620fe30ecfdcec6714aa94a3d",
+    "layout/adc-top/sar_ctrl/sar_ctrl.gds": "5db702c38e109347947c7bcd821244497ba39eb9a74580c534715a3e3bafb356",
+    "layout/adc-top/sar_ctrl/sar_ctrl.v": "cf02c2bccbc4cf6e1a9269b5ee793248ca5b817ebd73539c85a1e18f99539f9c",
     f"design/sar-logic/flow/sar_ctrl/reports/{QUALIFIED_RECEIPT_RID}.{LIB_TAG}.sar_ctrl.spef": (
-        "6652e6254610b75f648e4779dbdcae92252a996c0ead7442a2a8ebcd07e7f82a"
+        "333eee3ad36ad91bcb720f99f1110b527dca2e79cec9a5fdb64b32d2829ad965"
     ),
 }
 

@@ -51,9 +51,8 @@ ROUTED_V = REPO_ROOT / "layout" / "adc-top" / "sar_ctrl" / "sar_ctrl.v"
 
 #: The exempt set the prover is expected to return at every corner: the
 #: `clkload` dummy-load cells CTS leaves in the committed route, whose outputs
-#: are unconnected in both views. Three since the #1305 re-route (issue
-#: #1305: `clkload0` is an `inv_3`, so `ZN`; `clkload1` and `clkload2` are
-#: `clkinv_2` / `clkinv_1`); two, `clkload0/Z` and `clkload1/ZN`, in every
+#: are unconnected in both views. Three since the #1305 re-route and unchanged
+#: by the #328 rebuild (all `ZN`: `clkinv_4`, `clkinv_2`, `inv_3`); two, `clkload0/Z` and `clkload1/ZN`, in every
 #: route before it (#485's). The set is pinned so a route that floats anything
 #: else is a divergence, never a silent new exemption.
 EXPECTED_NO_NET = ["clkload0/ZN", "clkload1/ZN", "clkload2/ZN"]

@@ -43,7 +43,7 @@ bounds of `MacroModel.packing`), which no placement can get round under this
 tap pattern. When the bounds pass but the search finds no assignment the
 result is "inconclusive", neither a fit nor a rejection. An assignment is a
 site-legal witness with no regard to connectivity or wiring. The utilization the shipped route reached on the
-shipped 199.985 x 40 um outline is reported as a comparison point only: no
+shipped 200.28 x 40 um outline is reported as a comparison point only: no
 other outline has been routed, so routability is unverified for every other
 candidate. No P&R is run here.
 
@@ -91,7 +91,7 @@ GDS_PATH = REPO_ROOT / "layout" / "adc-top" / "adc_block.gds"
 AREA_JSON = REPO_ROOT / "layout" / "adc-top" / "area.json"
 PNR_RESPONSE = (
     REPO_ROOT / "design" / "sar-logic" / "flow" / "sar_ctrl" / "reports"
-    / "20261208-210523-7c1e260f.mcu7t5v0.pnr_response.json"
+    / "20261231-003504-19b7a87c.mcu7t5v0.pnr_response.json"
 )
 
 
@@ -250,7 +250,7 @@ class MacroModel:
     `logical_um2` is the as-built logical cell area read from the routed DEF
     against the Liberty; `tap_um2` and `endcap_um2` are one cell each.
     `shipped_utilization` is what the shipped route achieved on the shipped
-    199.985 x 40 um outline. It is a comparison point only: no other outline
+    200.28 x 40 um outline. It is a comparison point only: no other outline
     has been routed, so a candidate at or under it is not thereby shown
     routable.
 

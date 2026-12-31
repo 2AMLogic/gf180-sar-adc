@@ -92,7 +92,7 @@ def main() -> int:
 | --- | --- | --- |
 {rows}
 
-- **Why the suite can fail**: `{PROPOSALS.relative_to(REPO_ROOT)}` mutates the RTL nine ways (restart clear,
+- **Why the suite can fail**: `{PROPOSALS.relative_to(REPO_ROOT)}` mutates the RTL ten ways (restart clear, engage-flag clear,
   sample window, comparator polarity, drdy, a stuck bit, LSB timing, an n-side leg, a gating term, an output
   wiring); every mutant is killed (`mutation_response.json`).
 - **Scope**: zero-delay RTL only. The gate-level / SDF re-run is item 7 (#645) and reuses `test_sar_ctrl.py`

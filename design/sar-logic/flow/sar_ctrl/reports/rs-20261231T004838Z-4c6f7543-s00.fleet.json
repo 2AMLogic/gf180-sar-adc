@@ -1,0 +1,233 @@
+{
+  "job_id": "rs-20261231T004838Z-4c6f7543-31ed6920654944846d54fae0f47c859d-s00",
+  "rs_commit": "4c6f75433df77e1ae72d877744c733c57f2bde3a",
+  "rs_src_sha256": "f97aa3f7a0db8f132899b1bf15fc095c2198651b1321df564ff0b3b75ca5f35c",
+  "rs_synthetic_head": "1",
+  "job_tree_base": "59100f1175c736f342c815eaa81bc05c193df555",
+  "image": {
+    "manifest": {
+      "schema": "eda-batch-image/1",
+      "profile": "heavy",
+      "issue": "2am-3632",
+      "built_at": "2026-12-29T14:28:56Z",
+      "pin_digest": "a73cbede0577cca195e7d053467893d886e2bb1876d92d15bb1c612436f7f198",
+      "base_ami": "ami-0effa751368f23f99",
+      "source_commit": "273629601",
+      "security": {
+        "ca_certificates": "20261130ubuntu0.24.04.1",
+        "libnss3": "2:3.98-1ubuntu0.3",
+        "distrusted_root": "emSign ECC Root CA - G3|AAA Certificate Services",
+        "eda_certifi": "2026.10.19",
+        "awscli_certifi": "2026.10.19",
+        "awscli_botocore": "1.43.62 /opt/aws-cli/lib/python3.12/site-packages/awscli/botocore/__init__.py",
+        "awscli_pyvenv_cfg": "include-system-site-packages=false",
+        "bundles": {
+          "system": {
+            "path": "/etc/ssl/certs/ca-certificates.crt",
+            "certs": 112,
+            "sha256": "eef5c97caf4410d2ea59dd3ea34b80502950bedb765d58bf3a173772b90dca32"
+          },
+          "system_python": {
+            "path": "/etc/ssl/certs/ca-certificates.crt",
+            "certs": 112,
+            "sha256": "eef5c97caf4410d2ea59dd3ea34b80502950bedb765d58bf3a173772b90dca32"
+          },
+          "eda_venv": {
+            "path": "/opt/eda/venv/lib/python3.12/site-packages/certifi/cacert.pem",
+            "certs": 120,
+            "sha256": "50f79f98dac192b20dbf73f35c56f0b0c557ab267ff5199d1117cc1180b70785"
+          },
+          "awscli_botocore": {
+            "path": "/opt/aws-cli/lib/python3.12/site-packages/certifi/cacert.pem",
+            "certs": 120,
+            "sha256": "50f79f98dac192b20dbf73f35c56f0b0c557ab267ff5199d1117cc1180b70785"
+          }
+        }
+      },
+      "tools": {
+        "awscli": "1.46.3",
+        "awscli_lock_sha256": "3fb8e443a03f98faeae55c5d95e57f7ce01f452f7f4d481a9400443980a07aed",
+        "klt": "0.10.9",
+        "klt_build": "0.10.9",
+        "yosys": "0.68",
+        "openroad": "26Q4-1310-g98c6045c72",
+        "sby": "v0.70",
+        "z3": "4.8.12-3.1build1",
+        "magic": "8.3.683",
+        "netgen": "1.5.133-1.2",
+        "klayout": "0.30.12-1",
+        "magic_bytes": "11144270",
+        "verification_apt_bytes": "1022976",
+        "openems_prereq_bytes": "2688126976",
+        "python3_tk": "3.12.3-0ubuntu1",
+        "python3_tk_bytes": "2506752",
+        "orfs_commit": "7bf5a814e47c54ec6c64692b464d398184d99891",
+        "tool_bytes": "4209819730"
+      },
+      "openems": {
+        "consumer": "2AMLogic/sg13g2-sat-rx@0f2d5aa540721bad773e45d2b2bd7f7a8c4186c7",
+        "openems_project_commit": "ea3c012c688c9110973b2fdbf77b7b8aa09a099b",
+        "apt": "cmake=3.28.3-1build7 git=1:2.43.0-1ubuntu7.5 pkg-config=1.8.1-2build1 python3-dev=3.12.3-0ubuntu2.1 cython3=3.0.8-1ubuntu3 libhdf5-dev=1.10.10+repack-3.1ubuntu4 libvtk9-dev=9.1.0+really9.1.0+dfsg2-7.1build3 libboost-all-dev=1.83.0.1ubuntu2 libcgal-dev=5.6-1build3 libtinyxml-dev=2.6.2-6.1 bison=2:3.8.2+dfsg-1ubuntu0.24.04.1 flex=2.6.4-8.2build1 libreadline-dev=8.2-4build1"
+      },
+      "pdk": {
+        "root_default": "/opt/pdk",
+        "variants": "sky130A gf180mcuD ihp-sg13g2",
+        "bytes": "2847000239",
+        "sky130_open_pdks": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "gf180mcu_open_pdks": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "ihp_open_pdk": "0.3.0",
+        "ihp_bytes": "772208661"
+      },
+      "heavy_bytes": "9759620943"
+    },
+    "ami-id": "ami-0b9d55da80622d603",
+    "instance-type": "m6i.4xlarge"
+  },
+  "tools": {
+    "klt": "klt 0.10.9",
+    "openroad": "26Q4-1310-g98c6045c72",
+    "yosys": "Yosys 0.68+ (git sha1 a5af9d690, Release, GNU /usr/bin/c++ 13.3.0) [github.com/The-OpenROAD-Project/yosys at HEAD]",
+    "python": "/opt/eda/venv/bin/python3",
+    "klayout": "0.30.14"
+  },
+  "pdk_root": "pdk (relative to the source root)",
+  "pdk_find": {
+    "variant": "gf180mcuD",
+    "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "resolved_via": "PDK_ROOT environment variable",
+    "compatibility": {
+      "status": "match",
+      "package": "open_pdks-gf180mcu",
+      "variant": "gf180mcuD",
+      "expected": {
+        "namespace": "open_pdks-sources",
+        "value": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+      },
+      "installed": {
+        "namespace": "open_pdks-sources",
+        "value": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+      },
+      "source": "docker/eda-sim/pdk-versions.json pdks.families.gf180mcu.open_pdks_commit",
+      "installed_source": "SOURCES"
+    },
+    "install": null
+  },
+  "flows": [
+    {
+      "name": "no_net_prover",
+      "script": "design/sar-logic/flow/prove_no_net_sar_ctrl.py",
+      "args": [
+        "--supersedes",
+        "20261208-213102-f0fd954e.mcu7t5v0.no_net_prover"
+      ],
+      "pip": [],
+      "exit_code": 0,
+      "verdict": "met",
+      "records": [
+        "design/sar-logic/flow/sar_ctrl/records/20261231-005100-4c6f7543.mcu7t5v0.no_net_prover.md"
+      ],
+      "record_id": "20261231-005100-4c6f7543",
+      "files": [
+        "design/sar-logic/flow/sar_ctrl/records/20261231-005100-4c6f7543.mcu7t5v0.no_net_prover.md"
+      ],
+      "stderr_tail": ""
+    },
+    {
+      "name": "sdf",
+      "script": "design/sar-logic/flow/sdf_sar_ctrl.py",
+      "args": [],
+      "pip": [],
+      "exit_code": 0,
+      "verdict": "met",
+      "records": [
+        "design/sar-logic/flow/sar_ctrl/records/20261231-005100-4c6f7543.mcu7t5v0.sta_sdf.md"
+      ],
+      "record_id": "20261231-005100-4c6f7543",
+      "files": [
+        "design/sar-logic/flow/sar_ctrl/records/20261231-005100-4c6f7543.mcu7t5v0.sta_sdf.md",
+        "design/sar-logic/flow/sar_ctrl/reports/20261231-005100-4c6f7543.mcu7t5v0.sar_ctrl.ff_125C_3v60.sdf",
+        "design/sar-logic/flow/sar_ctrl/reports/20261231-005100-4c6f7543.mcu7t5v0.sar_ctrl.ff_n40C_3v60.sdf",
+        "design/sar-logic/flow/sar_ctrl/reports/20261231-005100-4c6f7543.mcu7t5v0.sar_ctrl.ss_125C_3v00.sdf",
+        "design/sar-logic/flow/sar_ctrl/reports/20261231-005100-4c6f7543.mcu7t5v0.sar_ctrl.ss_n40C_3v00.sdf",
+        "design/sar-logic/flow/sar_ctrl/reports/20261231-005100-4c6f7543.mcu7t5v0.sar_ctrl.tt_025C_3v30.sdf",
+        "design/sar-logic/flow/sar_ctrl/reports/20261231-005100-4c6f7543.mcu7t5v0.sta_sdf.sta_request.json",
+        "design/sar-logic/flow/sar_ctrl/reports/20261231-005100-4c6f7543.mcu7t5v0.sta_sdf.sta_response.json"
+      ],
+      "stderr_tail": ""
+    },
+    {
+      "name": "fv_gate",
+      "script": "design/sar-logic/tb/run_functional_gate.py",
+      "args": [
+        "--sta-rid",
+        "20261231-005100-4c6f7543"
+      ],
+      "pip": [
+        "klayout-tools[functional-verification]==0.10.0"
+      ],
+      "exit_code": 1,
+      "verdict": "recorded",
+      "records": [],
+      "record_id": "",
+      "files": [
+        "design/sar-logic/tb/reports/20261231-005118-4c6f7543/fv_request.tt_025C_3v30.json",
+        "design/sar-logic/tb/reports/20261231-005118-4c6f7543/run-tt_025C_3v30/klt_sdf_alias_dropped.sdf",
+        "design/sar-logic/tb/reports/20261231-005118-4c6f7543/run-tt_025C_3v30/klt_sdf_annotate.v",
+        "design/sar-logic/tb/reports/20261231-005118-4c6f7543/run-tt_025C_3v30/klt_sdf_cond_expression_dropped.sdf",
+        "design/sar-logic/tb/reports/20261231-005118-4c6f7543/run-tt_025C_3v30/klt_sdf_dut_wrapper.v",
+        "design/sar-logic/tb/reports/20261231-005118-4c6f7543/run-tt_025C_3v30/klt_sdf_ifnone_edge_modpath_dropped.sdf",
+        "design/sar-logic/tb/reports/20261231-005118-4c6f7543/run-tt_025C_3v30/klt_sdf_internal_bus_net_dropped.sdf"
+      ],
+      "stderr_tail": "ERROR: klt functional-verification (fv_request.tt_025C_3v30.json) printed no JSON (exit 1):\n{\n  \"schema_version\": 1,\n  \"error\": {\n    \"command\": \"functional-verification\",\n    \"message\": \"options.sdf: cannot establish the HDL time unit for the retained INTERCONNECT entries (annotation module 'klt_sdf_annotate') in a 1ns SDF: could not preprocess HDL with Icarus: [Errno 2] No such file or directory: 'iverilog'\"\n  }\n}\n\n"
+    },
+    {
+      "name": "spef_reader_probe",
+      "script": "design/sar-logic/flow/spef_reader_probe.py",
+      "args": [
+        "--receipt",
+        "20261231-003632-19b7a87c"
+      ],
+      "pip": [],
+      "exit_code": 0,
+      "verdict": "met",
+      "records": [],
+      "record_id": "",
+      "files": [
+        "design/sar-logic/flow/sar_ctrl/reports/20261231-005119-4c6f7543.mcu7t5v0.sar_ctrl.spef_reader_probe_tt.json",
+        "design/sar-logic/flow/sar_ctrl/reports/20261231-005119-4c6f7543.mcu7t5v0.sar_ctrl.spef_reader_probe_tt.tcl"
+      ],
+      "stderr_tail": ""
+    }
+  ],
+  "committed_drc": {
+    "exit_code": 0,
+    "command": [
+      "klt",
+      "drc",
+      "layout/adc-top/sar_ctrl/sar_ctrl.gds",
+      "--deck",
+      "gf180mcu"
+    ],
+    "status": "clean",
+    "violation_count": 0,
+    "rule_counts": {},
+    "source_cell_rollup": null
+  },
+  "routed_trio_sha256": {
+    "committed": {
+      "layout/adc-top/sar_ctrl/sar_ctrl.def": "fbaef97b790b9d862ee949b055300ba31c2be6a620fe30ecfdcec6714aa94a3d",
+      "layout/adc-top/sar_ctrl/sar_ctrl.gds": "5db702c38e109347947c7bcd821244497ba39eb9a74580c534715a3e3bafb356",
+      "layout/adc-top/sar_ctrl/sar_ctrl.v": "cf02c2bccbc4cf6e1a9269b5ee793248ca5b817ebd73539c85a1e18f99539f9c"
+    },
+    "regenerated": {
+      "layout/adc-top/sar_ctrl/sar_ctrl.def": "fbaef97b790b9d862ee949b055300ba31c2be6a620fe30ecfdcec6714aa94a3d",
+      "layout/adc-top/sar_ctrl/sar_ctrl.gds": "5db702c38e109347947c7bcd821244497ba39eb9a74580c534715a3e3bafb356",
+      "layout/adc-top/sar_ctrl/sar_ctrl.v": "cf02c2bccbc4cf6e1a9269b5ee793248ca5b817ebd73539c85a1e18f99539f9c"
+    },
+    "identical": {
+      "layout/adc-top/sar_ctrl/sar_ctrl.def": true,
+      "layout/adc-top/sar_ctrl/sar_ctrl.gds": true,
+      "layout/adc-top/sar_ctrl/sar_ctrl.v": true
+    }
+  }
+}

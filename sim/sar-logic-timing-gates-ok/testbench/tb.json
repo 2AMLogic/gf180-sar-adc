@@ -20,13 +20,18 @@
     "meas tran ok_a WHEN v(ok_drdy)=1.4 RISE=2",
     "meas tran ok_b WHEN v(ok_drdy)=1.4 RISE=7",
     "meas tran acq_av AVG v(ok_acq) FROM=0.5u TO=8.5u",
-    "meas tran iso_av AVG v(ok_iso) FROM=0.5u TO=8.5u"
+    "meas tran iso_av AVG v(ok_iso) FROM=0.5u TO=8.5u",
+    "meas tran aerr_first MAX v(ok_aerr) FROM=0.1u TO=1.5u",
+    "let ok_en = (time ge 1e-07) * (time le 1.5e-06) * (v(ok_drdy) gt v(vdd_gate)/2) * (v(ok_drdyg) gt v(vdd_gate)/2)",
+    "let ok_en_max = vecmax(ok_en)"
   ],
   "measure": {
     "abs_err_delay_0ns": "aerr_ok",
     "ok_conv_period_ns": "(ok_b-ok_a)/5*1e9",
     "acq_window_ns": "acq_av*1000",
-    "iso_gap_ns": "iso_av*1000"
+    "iso_gap_ns": "iso_av*1000",
+    "abs_err_first_conv": "aerr_first",
+    "first_cmp_en": "ok_en_max"
   },
   "checks": {
     "abs_err_delay_0ns": {
@@ -47,6 +52,14 @@
       "min": 31.3,
       "max": 75.0,
       "description": "DR-0014's TWO-PHASE SAMPLE: the isolation gap, and its SIGN is the ordering claim -- bound REVISED by DR-0028 (issue #319) from the inherited 62.2..62.8 ns, which has the same idealised single-corner origin as acq_window_ns above. LOWER LIMIT 31.3 ns = the ordering floor, half of one DR-0003 clock phase (31.25 ns, rounded UP). POSITIVE means sel_in_n falls LAST -- the input legs turn off onto an already-isolated node, which is the entire mechanism of DR-0014 -- and both real failure modes are a whole clock phase in size (second phase DROPPED -> 0 ns; the two phases SWAPPED -> -62.5 ns), so a half-phase floor still fails decisively on both, by 31.25 ns and 93.75 ns. It leaves 22.0 ns beyond the worst PVT excursion measured (53.3104 ns at sf_125c_2.97v, 9.19 ns below the 62.5 ns nominal) -- 2.4x that excursion -- as headroom for P&R interconnect skew, extracted parasitics and on-die mismatch, none of which this pre-layout netlist has. UPPER LIMIT 75.0 ns = the 250 ns sample phase less acq_window_ns's 175.0 ns settling floor: excess isolation is missing acquisition, and by the sum invariant noted above this ceiling IS that floor restated. LAYOUT-INDEPENDENT, for the same reason as acq_window_ns. Worst slack to date, PRE-LAYOUT: 22.0 ns on the floor, 1.67 ns on the ceiling (73.3269 ns at fs_125c_2.97v, same record). The asymmetry is the finding: input settling is the binding constraint on the two-phase sample, and the ordering claim itself is robust across the whole PVT box."
+    },
+    "abs_err_first_conv": {
+      "max": 0.5,
+      "description": "Issue #328: conversion 1 after a single power-up start pulse, settled comparison, no forced internal state."
+    },
+    "first_cmp_en": {
+      "min": 0.5,
+      "description": "Issue #328 review: witness that the error comparator was enabled inside the 0.1..1.5 us first-conversion window. Same boolean as the error source (min(drdy, settled drdy) > vdd/2): 1 if it was ever true, 0 if not. The error signal is zero while the enable is false, so a first-word error of 0 is vacuous without this."
     }
   },
   "evidence": {
@@ -57,7 +70,9 @@
       "CROSS-CHECK: this split deck's measurements are expected to agree with the five-loop sim/sar-logic-timing-gates/ deck's own `ok_*`/`acq_window_ns`/`iso_gap_ns` measurements at the same PVT point, to the solver's tolerance -- both instantiate byte-identical loop SPICE (design/sar-logic/gen_sar_logic.py's `_loop('ok', ...)`), differing only in how many OTHER loops share the deck. A record here states whether that cross-check was actually run and what it found; if a full five-loop run at nominal PVT could not be afforded, the record says so rather than asserting equivalence (issue #311 acceptance criteria).",
       "The behavioural CDAC/comparator model, comparator output slew fix (issue #296, `cmp_out_rc`) and start-pulse seeding (design/sar-logic/rtl/README.md's 'Real hardware note') are all UNCHANGED from the five-loop deck -- only the loop composition changed.",
       "What this record does NOT claim: no place-and-route, no STA/timing closure (DR-0023 follow-ons (b)/(c), issues #274/#275) -- this is a pre-layout gate-level netlist wrapped directly in SPICE, with no extracted parasitics and no real interconnect delay. It is also not evidence about real CDAC settling or comparator behaviour.",
-      "DR-0031 PART 2, MEASUREMENT CORRECTION (issue #327): the code-error measurement in this manifest changed WHEN it looks and nothing else. (a) Its window starts at FROM=1.5u rather than FROM=0.1u, so the discarded first conversion -- invalid after power-up because sar_ctrl_a's eng[9:1]/q[9:0]/c[9:0] have no reset and are cleared only by conversion 1's own endconv = ph[13] -- is no longer scored (DR-0031 part 1(b) ratifies 'assert start >= 1 clock, then discard exactly one conversion' as the power-up contract). 1.5u is between the measured close of drdy window #1 (~1.1257 us) and the rise of drdy #2 (2.06305 us). (b) The comparison is gated on a settled copy of drdy (design/sar-logic/gen_sar_logic.py's CODE_SETTLE_GUARD_NS = 0.5 ns, a buffered drdy through a two-element RC), so it no longer reads the output register during its own clk->Q transition. NO BOUND MOVED -- DR-0031 Alternative (b) records why widening the limit to admit the 512 LSB transient would destroy sim/sar-logic-timing-gates-bad/'s negative control instead of loosening it. CONSEQUENCE FOR THE EVIDENCE TREE: this deck's netlist sha256 changed, so every record taken before this change stays committed (append-only) but is evidence for the OLD instrument, not this one."
+      "DR-0031 PART 2, MEASUREMENT CORRECTION (issue #327): the code-error measurement in this manifest changed WHEN it looks and nothing else. (a) Its window starts at FROM=1.5u rather than FROM=0.1u, so the discarded first conversion -- invalid after power-up because sar_ctrl_a's eng[9:1]/q[9:0]/c[9:0] have no reset and are cleared only by conversion 1's own endconv = ph[13] -- is no longer scored (DR-0031 part 1(b) ratifies 'assert start >= 1 clock, then discard exactly one conversion' as the power-up contract). 1.5u is between the measured close of drdy window #1 (~1.1257 us) and the rise of drdy #2 (2.06305 us). (b) The comparison is gated on a settled copy of drdy (design/sar-logic/gen_sar_logic.py's CODE_SETTLE_GUARD_NS = 0.5 ns, a buffered drdy through a two-element RC), so it no longer reads the output register during its own clk->Q transition. NO BOUND MOVED -- DR-0031 Alternative (b) records why widening the limit to admit the 512 LSB transient would destroy sim/sar-logic-timing-gates-bad/'s negative control instead of loosening it. CONSEQUENCE FOR THE EVIDENCE TREE: this deck's netlist sha256 changed, so every record taken before this change stays committed (append-only) but is evidence for the OLD instrument, not this one.",
+      "ISSUE #328: `start` now clears eng[9:1], so conversion 1 after power-up is scored. The *_first_conv measurements cover FROM=0.1u TO=1.5u (conversion 1 alone) with no internal state forced, against the same bound as later conversions; the existing FROM=1.5u measurements are unchanged.",
+      "Issue #328 review: the first-word measurements are witnessed by the comparison enable itself (first_cmp_en*); deck unchanged. Earlier records carry either no witness or first_rdy_ns, a filtered-edge witness a 450 ps ready pulse could satisfy."
     ]
   }
 }

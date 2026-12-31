@@ -467,8 +467,8 @@ build that wrote them** (issue #316):
 
 | Tool | Version | Source |
 |---|---|---|
-| klt (klayout-tools) | **0.4.0** (a `+g<sha>[.dirty]` local segment on `klt --version` is a checkout marker, not a different release, and is ignored) | [`2AMLogic/klayout-tools`](https://github.com/2AMLogic/klayout-tools) — **frozen synthesis provenance**: the build that minted the committed netlists, a source checkout of 0.4.0. A `klayout-tools==0.4.0` release has since been published to PyPI, but it has not been verified here to reproduce these bytes, so treat the PyPI wheel as unproven for `GateNetlistDriftTests` (see the note below the table) |
-| Yosys (on `$PATH`, and used by `klt synthesize`) | **0.69+post** (git sha1 `143eb14f9cc55d6f8927e68523b0c9d2166ed02c`) | whatever your platform ships / a source build; `klt` resolves the `yosys` on `$PATH` |
+| klt (klayout-tools) | **0.10.17.dev612** (a `+g<sha>[.dirty]` local segment on `klt --version` is a checkout marker, not a different release, and is ignored) | [`2AMLogic/klayout-tools`](https://github.com/2AMLogic/klayout-tools) — **synthesis provenance**: the build that minted the committed netlists (issue #328; the previous netlists came from 0.4.0) |
+| Yosys (on `$PATH`, and used by `klt synthesize`) | **0.67+post** (git sha1 `b8e7da6f40ae8f552c116bf6c359b07c6533e159`) | the dispatch worker's build; `klt` resolves the `yosys` on `$PATH` |
 | gf180mcu PDK | the same pinned hash as §1 (the standard-cell liberty files come from it) | `ciel enable`, see §3 |
 | gf180mcu standard-cell libraries | `gf180mcu_fd_sc_mcu7t5v0` / `gf180mcu_fd_sc_mcu9t5v0`, `tt_025C_3v30` corner (DR-0023) | PDK, `libs.ref/…/lib/` |
 
@@ -499,14 +499,15 @@ re-runs each runner under its own.
 function of the RTL *and* of the exact Yosys/ABC build that maps it. Two
 Yosys releases produce two different netlists from identical RTL — both
 correct, both fully mapped, both provably equivalent to the RTL, just mapped
-differently. Measured on `sar_ctrl.v` with **no RTL change at all**:
+differently. Measured on the pre-#328 `sar_ctrl.v` with **no RTL change at
+all** between the two builds:
 
-| Library | Yosys 0.69+post (committed) | Yosys 0.33 |
+| Library | Yosys 0.69+post | Yosys 0.33 |
 |---|---|---|
 | `mcu7t5v0` | 181 cells, `area_um2` 4961.152 | 189 cells, `area_um2` 5051.1552 |
 | `mcu9t5v0` | 187 cells, `area_um2` 6917.7024 | 196 cells, `area_um2` 7050.3552 |
 
-(Committed column: the evidence records
+(0.69 column: the evidence records
 `design/sar-logic/flow/sar_ctrl/records/20260910-224930-2d1394f.*.md`. Yosys
 0.33 column: measured on a host with native Yosys 0.33 while verifying issue
 #314, reported in issue #316 — both netlists were `klt equiv`

@@ -49,9 +49,9 @@ NOVEMBER_CLEAN_JSON = REPORTS / "20261104-212437-9cde5a64.mcu7t5v0.sta_postroute
 #: The receipt the live claim rests on: the #1305 re-route's own, minted on the
 #: committed DEF, Verilog and GDS (issue #1305). Only it is reconciled against
 #: the committed tree; the November receipts describe a macro no longer here.
-CLEAN_JSON = REPORTS / "20261208-210641-7c1e260f.mcu7t5v0.sta_postroute_spef.audit.json"
+CLEAN_JSON = REPORTS / "20261231-003632-19b7a87c.mcu7t5v0.sta_postroute_spef.audit.json"
 ACCEPTED_JSONS = (CLEAN_JSON,)
-PROBE_ID = "20261208-213118-f0fd954e.mcu7t5v0.sar_ctrl.spef_reader_probe_tt"
+PROBE_ID = "20261231-005119-4c6f7543.mcu7t5v0.sar_ctrl.spef_reader_probe_tt"
 PROBE_JSON = REPORTS / f"{PROBE_ID}.json"
 PROBE_TCL = REPORTS / f"{PROBE_ID}.tcl"
 ROUTED_DEF = MACRO / "sar_ctrl.def"
@@ -318,26 +318,32 @@ class TimedNetsReconciliation(unittest.TestCase):
 
     #: net -> (DEF top-level PIN, driver pin, first timed load)
     TIMED_NETS = {
-        "c0_r": ("c0", "_211_/Q", "_175_/I0"),
-        "c1_r": ("c1", "_212_/Q", "_178_/I0"),
-        "c2_r": ("c2", "_213_/Q", "_179_/I0"),
-        "c3_r": ("c3", "_214_/Q", "_188_/I0"),
-        "c4_r": ("c4", "_215_/Q", "_191_/I0"),
-        "c5_r": ("c5", "_216_/Q", "_192_/I0"),
-        "c6_r": ("c6", "_217_/Q", "_197_/I0"),
-        "c7_r": ("c7", "_218_/Q", "_198_/I0"),
-        "c8_r": ("c8", "_219_/Q", "_171_/I0"),
-        "c9_r": ("c9", "_220_/Q", "_172_/I0"),
-        "ph[15]": ("drdy", "_245_/Q", "_170_/A2"),
+        "c0_r": ("c0", "_221_/Q", "_204_/I0"),
+        "c1_r": ("c1", "_222_/Q", "_205_/I0"),
+        "c2_r": ("c2", "_223_/Q", "_212_/I0"),
+        "c3_r": ("c3", "_224_/Q", "_183_/I0"),
+        "c4_r": ("c4", "_225_/Q", "_188_/I0"),
+        "c5_r": ("c5", "_226_/Q", "_189_/I0"),
+        "c6_r": ("c6", "_227_/Q", "_192_/I0"),
+        "c7_r": ("c7", "_228_/Q", "_193_/I0"),
+        "c8_r": ("c8", "_229_/Q", "_194_/I0"),
+        "c9_r": ("c9", "_230_/Q", "_197_/I0"),
     }
-    #: `*D_NET` total capacitance (fF) in the #1305 receipt's SPEF, the README
-    #: table's middle column (the route's own; the November SPEFs carried
-    #: 4.296, 3.577, 4.084, 6.216, 5.269, 3.757, 4.057, 4.718, 4.325, 3.913
-    #: and 7.798 on the superseded geometry).
+    #: `*D_NET` total capacitance (fF) in the #328 receipt's SPEF, the README
+    #: table's middle column (the route's own). `drdy` is no longer aliased:
+    #: its flop output carries the port name since the #328 synthesis, so ten
+    #: nets are aliased, not the eleven of #486 AC 2.
     TOTAL_CAP_FF = {
-        "c0_r": 4.036843, "c1_r": 4.398854, "c2_r": 3.52401, "c3_r": 7.204352, "c4_r": 6.021841,
-        "c5_r": 5.141128, "c6_r": 4.755941, "c7_r": 4.966309, "c8_r": 5.301155, "c9_r": 3.66091,
-        "ph[15]": 8.67938,
+        "c0_r": 4.002311,
+        "c1_r": 5.098069,
+        "c2_r": 6.115327,
+        "c3_r": 3.827854,
+        "c4_r": 5.903858,
+        "c5_r": 4.772779,
+        "c6_r": 3.973374,
+        "c7_r": 3.79441,
+        "c8_r": 4.008147,
+        "c9_r": 4.092104,
     }
     DFF = "gf180mcu_fd_sc_mcu7t5v0__dffq_1"
     #: The CTS dummy-load outputs on no net in the #1305 route (three; two
@@ -357,9 +363,9 @@ class TimedNetsReconciliation(unittest.TestCase):
         self.assertEqual(_sha256(path), ev["extraction"]["spef_sha256"])
         return {n.name: n for n in audit.parse_spef(path.read_text()).nets}
 
-    def test_eleven_nets_are_exactly_the_aliased_top_level_pins(self):
+    def test_ten_nets_are_exactly_the_aliased_top_level_pins(self):
         nets = set(self.TIMED_NETS)
-        self.assertEqual(set(self.october["static_audit"]["timed_path_witness"]), nets)
+        self.assertEqual(set(self.october["static_audit"]["timed_path_witness"]), nets | {"ph[15]"})
         self.assertEqual({p: n for p, n in self.def_.pins.items() if p != n},
                          {pin: net for net, (pin, _, _) in self.TIMED_NETS.items()})
         self.assertEqual(set(self.verilog.assigns),
@@ -369,7 +375,9 @@ class TimedNetsReconciliation(unittest.TestCase):
         witness = self.october["static_audit"]["timed_path_witness"]
         for net, (pin, driver, load) in self.TIMED_NETS.items():
             with self.subTest(net=net):
-                self.assertTrue(witness[net].startswith(f"{net} -> {load} -> "), witness[net])
+                # The October audit read the superseded netlist: same nets,
+                # different instance names.
+                self.assertTrue(witness[net].startswith(f"{net} -> "), witness[net])
                 self.assertTrue(witness[net].endswith(f"({self.DFF})"), witness[net])
                 self.assertEqual(self.def_.pin_dirs[pin], "OUTPUT")
 
@@ -401,28 +409,25 @@ class TimedNetsReconciliation(unittest.TestCase):
                 ann = c["spef_annotation"]
                 with self.subTest(record=path.name[:15], corner=c["corner"]):
                     self.assertEqual((c["accepted"], c["gate_reasons"]), (True, []))
-                    self.assertEqual((ann["design_nets_annotated"], ann["design_nets_total"]), (192, 192))
+                    self.assertEqual((ann["design_nets_annotated"], ann["design_nets_total"]), (195, 195))
                     self.assertEqual(ann["design_nets_missing_sample"], [])
                     self.assertEqual(ann["reader_warning_count"], 0)
                     self.assertEqual(c["reader_warnings"]["touching_design"], {})
                     self.assertIs(ann["delay_changed"], True)
                     self.assertIs(ann["annotation_complete"], True)
 
-    def test_sample_names_ten_drivers_with_their_alias_pin_and_cuts_the_eleventh(self):
-        pairs = [(d, p) for net, (p, d, _) in self.TIMED_NETS.items() if net != "ph[15]"]
-        expected = [x for pair in pairs for x in pair]
+    def test_sample_names_all_ten_drivers_with_their_alias_pin(self):
+        expected = [x for pin, driver, _ in self.TIMED_NETS.values() for x in (driver, pin)]
         self.assertEqual(len(expected), 20)
         for path, ev in self.receipts.items():
             for c in ev["corners"]:
                 ann = c["spef_annotation"]
                 with self.subTest(record=path.name[:15], corner=c["corner"]):
-                    self.assertEqual(ann["partially_unannotated_driver_count"], 11)
+                    self.assertEqual(ann["partially_unannotated_driver_count"], 10)
                     self.assertEqual(ann["partially_unannotated_driver_sample"], expected)
-        for name in ("_245_/Q", "drdy"):
-            self.assertNotIn(name, expected)
 
-    def test_dr0040_exceptions_are_separate_from_the_eleven(self):
-        eleven = [d for _, (_, d, _) in self.TIMED_NETS.items()]
+    def test_dr0040_exceptions_are_separate_from_the_timed_nets(self):
+        timed = [d for _, (_, d, _) in self.TIMED_NETS.items()]
         for path, ev in self.receipts.items():
             proof = ev["no_net_proof"]
             self.assertEqual(proof["no_net"], self.DR0040)
@@ -438,7 +443,7 @@ class TimedNetsReconciliation(unittest.TestCase):
                     self.assertEqual(ann["floating_driver_count"], len(self.DR0040))
                     self.assertEqual(ann["floating_driver_sample"], self.DR0040)
                     self.assertEqual(ann["unannotated_driver_sample"], [])
-                    self.assertFalse(set(eleven) & set(self.DR0040))
+                    self.assertFalse(set(timed) & set(self.DR0040))
 
     def test_measured_timing_and_limits_at_five_corners(self):
         for path, ev in self.receipts.items():
@@ -455,8 +460,8 @@ class TimedNetsReconciliation(unittest.TestCase):
                     self.assertGreater(d["worst_hold_slack_ns"], 0)
             setup = min((c["spef"]["worst_slack_ns"], c["corner"]) for c in ev["corners"])
             hold = min((c["spef"]["worst_hold_slack_ns"], c["corner"]) for c in ev["corners"])
-            self.assertEqual(setup, (55.6262, "ss_125C_3v00"))
-            self.assertEqual(hold, (0.72061, "ff_n40C_3v60"))
+            self.assertEqual(setup, (55.6752, "ss_125C_3v00"))
+            self.assertEqual(hold, (0.74931, "ff_n40C_3v60"))
             outs = ev["output_ports_without_output_delay"]
             self.assertEqual(len(outs), 67)
             self.assertEqual(ev["input_ports_without_input_delay"], ["cmp", "mode", "start"])
@@ -489,8 +494,7 @@ def _reader_listing(text: str, begin: str, end: str) -> list:
 
 class ReaderProbeEvidence(unittest.TestCase):
     """The single-corner reader probe (`spef_reader_probe.py`): what OpenSTA
-    kept for the eleven nets, which the receipt's 20-line sample cannot show
-    in full."""
+    kept for the ten aliased nets."""
 
     def setUp(self):
         self.probe = json.loads(PROBE_JSON.read_text())
@@ -521,7 +525,7 @@ class ReaderProbeEvidence(unittest.TestCase):
         self.assertEqual(p["toolchain"]["pdk"]["name"], ev["toolchain"]["pdk"]["variant"])
         self.assertTrue(p["openroad_stdout"].startswith("OpenROAD "), "the transcript is the run's own")
 
-    def test_full_listing_is_the_eleven_nets_and_the_sample_cut_the_last_pair(self):
+    def test_full_listing_is_the_ten_aliased_nets(self):
         p = self.probe
         flat = _reader_listing(p["openroad_stdout"], "===PROBE_PARASITIC_ANNOTATION_BEGIN===", "===PROBE_PARASITIC_ANNOTATION_END===")
         self.assertEqual(p["parasitic_annotation"]["unannotated_drivers"], TimedNetsReconciliation.DR0040)
@@ -531,9 +535,7 @@ class ReaderProbeEvidence(unittest.TestCase):
         for c in self.receipt["corners"]:
             sample = c["spef_annotation"]["partially_unannotated_driver_sample"]
             with self.subTest(corner=c["corner"]):
-                self.assertEqual(len(sample), 20)
-                self.assertEqual(flat[3:3 + len(sample)], sample)
-        self.assertEqual(flat[-2:], ["_245_/Q", "drdy"])
+                self.assertEqual(flat[3:], sample)
         # The probed set is the DEF's own aliased nets, not the capped sample.
         self.assertEqual({v["driver"] for v in p["aliased_nets"].values()},
                          {driver for _, driver, _ in TimedNetsReconciliation.TIMED_NETS.values()})
@@ -553,7 +555,7 @@ class ReaderProbeEvidence(unittest.TestCase):
                 self.assertEqual(r["loads"][0]["pin_capacitance_ff"], r["pin_capacitance_ff"])
                 self.assertEqual(r["driver_cell"], TimedNetsReconciliation.DFF)
         block = p["openroad_stdout"].split("===PROBE_REPORT_NET_BEGIN===\n", 1)[1]
-        self.assertEqual(len(re.findall(r"^Net ", block, re.MULTILINE)), 11)
+        self.assertEqual(len(re.findall(r"^Net ", block, re.MULTILINE)), 10)
         for pin, _, _ in TimedNetsReconciliation.TIMED_NETS.values():
             self.assertRegex(block, rf"(?m)^ {re.escape(pin)} output port \(\d+, \d+\)$")
 
@@ -594,8 +596,8 @@ class LiveClaimReadmes(unittest.TestCase):
                     self.assertTrue(target.is_file())
                     self.assertIn(f"]({os.path.relpath(target, path.parent)})", text)
                 self.assertIn(CLAIM, flat)
-                self.assertIn("+55.6262", flat)
-                self.assertIn("+0.7206", flat)
+                self.assertIn("+55.6752", flat)
+                self.assertIn("+0.7493", flat)
                 for limit in ("ideal clock", "lumped", "67 output ports", "3 inputs" if path is SIGNOFF_README else "3 non-clock inputs"):
                     self.assertIn(limit, flat.lower())
 
