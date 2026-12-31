@@ -150,14 +150,14 @@ async def test_start_restarts_mid_conversion(dut):
     single-cycle and for a held `start`."""
     await start_clock(dut)
     await warm_up(dut)
-    for at in range(NPHASE):
+    for at, held in [(a, h) for a in range(NPHASE) for h in (False, True)]:
         dut.start.value = 1
         await FallingEdge(dut.clk)
         dut.start.value = 0
         dut.cmp.value = 0  # keep every bit, so weights stay engaged
         for _ in range(at):
             await FallingEdge(dut.clk)
-        if at % 2:  # held start: phase 0 outputs stay, no weight engaged
+        if held:  # phase 0 outputs stay, no weight engaged
             dut.start.value = 1
             for _ in range(3):
                 await FallingEdge(dut.clk)
