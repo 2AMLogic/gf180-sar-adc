@@ -11,6 +11,11 @@ Merged pull requests and closed issues from the initial 30-day lookback (2026-09
 
 ### 2026-12-31
 
+- **PR #1498**: sim(adc-offset-mc): decision pass 22, 35 new raw draws; no verdict (#655)
+- **PR #1497**: sim(adc-offset-mc): decision pass 21, 105 new raw draws; no verdict (#655)
+- **PR #1489**: sim: 45-point grid of record for the corrected CDAC leg-load deck (#1471)
+- **PR #1496**: sim(adc-offset-mc): decision pass 20, 180 new raw draws on ranks 13-30; no verdict (#655)
+- **Issue #1471** (closed): Run the 45-point grid on the corrected CDAC leg-load deck (DR-0056, follow-up to #1319)
 - **PR #1494**: sim(adc-offset-mc): decision pass 19, 495 new raw draws on ranks 13-28; no verdict (#655)
 - **PR #1492**: sim(adc-offset-mc): decision pass 18, 150 new raw draws on ranks 13-30; no verdict (#655)
 - **PR #1488**: sim(adc-offset-mc): decision pass 17, 225 new raw draws on ranks 13-30 (#655)
