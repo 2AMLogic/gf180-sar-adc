@@ -62,7 +62,7 @@ initial conditions with the flags clear and never drives `start`.
 - Post-route STA, five corners, and extracted SPEF:
   `.../records/20261231-0036{13,20,32}-19b7a87c.*`; SDF
   `.../20261231-005100-4c6f7543.mcu7t5v0.sta_sdf.md`; SDF replay
-  `design/sar-logic/tb/reports/20261231-005143-ba00b65d/record.md`.
+  `design/sar-logic/tb/reports/20261231-010021-2e694f69/record.md`.
 - 45-point gate-level grids with conversion 1 scored and no forced state:
 @GRIDS@
 - The pre-layout grids simulate the synthesized netlist, not the routed one.

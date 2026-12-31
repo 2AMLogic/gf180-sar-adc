@@ -48,7 +48,7 @@ Two groups, for two different failure modes of the same investigation:
   path against the committed functional deck, so the help text cannot
   drift back into the ambiguity that caused the misdiagnosis.
 
-* **`ResetStructureTests`** pins the *design* facts DR-0059 rests on, read
+* **`ResetStructureTests`** pins the *design* facts DR-0060 rests on, read
   off the committed RTL and the committed gate netlist rather than asserted
   in prose: `start` reaches the D-cone of every `ph`/`drdy`/`eng` flop and of
   no `q`/`c` flop. The engage flags are cleared by `start` (issue #328); the
@@ -1046,7 +1046,7 @@ class RingReportTests(unittest.TestCase):
 
 
 class ResetStructureTests(unittest.TestCase):
-    """The reset structure DR-0059 rests on, read off the committed sources."""
+    """The reset structure DR-0060 rests on, read off the committed sources."""
 
     #: Flop output -> whether `start` must reach its D cone.
     START_REACHES = {"ph": True, "drdy": True,
@@ -1070,10 +1070,10 @@ class ResetStructureTests(unittest.TestCase):
             self.assertRegex(
                 self.rtl,
                 rf"eng{i} <= \(arm{i} \| eng{i}\) & ~endconv & ~start;",
-                f"eng{i}'s update equation changed -- DR-0059's "
+                f"eng{i}'s update equation changed -- DR-0060's "
                 "first-conversion contract has to be revisited")
         self.assertIn("wire endconv = ph[13];", self.rtl,
-                      "endconv moved; DR-0059 keeps the normal release there")
+                      "endconv moved; DR-0060 keeps the normal release there")
 
     def test_rtl_bit_and_output_registers_carry_no_reset_term(self):
         body = self.rtl.split("reg eng9,")[1].split("// Switch decode")[0]
@@ -1081,11 +1081,11 @@ class ResetStructureTests(unittest.TestCase):
                          if not re.match(r"\s*(eng\d <=|//)", l))
         self.assertNotIn("start", body,
                          "a reset term appeared on the q slices -- "
-                         "DR-0059 says there is none")
+                         "DR-0060 says there is none")
         out = self.rtl.split("reg c9_r,")[1].split("assign c9 =")[0]
         self.assertNotIn("start", out,
                          "a reset term appeared on the output register -- "
-                         "DR-0059 says there is none")
+                         "DR-0060 says there is none")
 
     # ---- gate netlist -------------------------------------------------
     def _netlist(self):
@@ -1150,9 +1150,9 @@ class ResetStructureTests(unittest.TestCase):
             self.assertEqual(
                 reached, self.START_REACHES[kind],
                 f"{q_net}: start {'reaches' if reached else 'does not reach'}"
-                f" its D cone, DR-0059 expects the opposite. A reset was "
+                f" its D cone, DR-0060 expects the opposite. A reset was "
                 f"added or removed -- revisit spec/decision-records/"
-                f"DR-0059-start-clears-engage-flags.md")
+                f"DR-0060-start-clears-engage-flags.md")
         self.assertEqual(seen, {"ph": 15, "drdy": 1, "eng": 9, "q": 10,
                                 "c": 10},
                          "the flop census changed")

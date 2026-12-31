@@ -1,4 +1,4 @@
-"""Behaviour of the `start` clear on `sar_ctrl.v` (issue #328, DR-0059).
+"""Behaviour of the `start` clear on `sar_ctrl.v` (issue #328, DR-0060).
 
 A plain Icarus bench over the sign-off RTL. Every case first loads an
 arbitrary state into all 45 registers (what a flop without a reset pin may
