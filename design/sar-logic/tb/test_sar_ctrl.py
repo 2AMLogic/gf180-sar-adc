@@ -166,3 +166,27 @@ async def test_start_restarts_mid_conversion(dut):
                         got = getattr(dut, name).value
                         assert int(got) == want, f"held start at {at}: {name} = {got}"
         await run_conversions(dut, [0x1B6], 1, restart_each=True, prev_code=None)
+
+
+@cocotb.test()
+async def test_output_word_across_restart(dut):
+    """Restart contract (DR-0060): `drdy` is suppressed, and the bus holds the
+    previous word except on the edge leaving phase 14, which loads the
+    interrupted conversion's word. Previous and interrupted words differ."""
+    await start_clock(dut)
+    await warm_up(dut)
+    for at in range(NPHASE - 1):
+        await run_conversions(dut, [0x000], 1, restart_each=True, prev_code=None)
+        dut.start.value = 1
+        await FallingEdge(dut.clk)
+        dut.start.value = 0
+        dut.cmp.value = 0  # keep every bit: the interrupted word is 0x3FF
+        for _ in range(at):
+            await FallingEdge(dut.clk)
+        dut.start.value = 1
+        await FallingEdge(dut.clk)
+        dut.start.value = 0
+        word = sum(int(getattr(dut, f"c{b}").value) << b for b in range(10))
+        want = 0x3FF if at == 14 else 0x000
+        assert word == want, f"restart at {at}: c = {word:#05x}, want {want:#05x}"
+        assert int(dut.drdy.value) == 0, f"restart at {at}: drdy high"

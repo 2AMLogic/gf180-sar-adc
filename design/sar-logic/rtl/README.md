@@ -817,6 +817,8 @@ possibility either replay could newly discover.
 > no clear and need none. **Until DR-0060 is ratified (two-key), the contract
 > in force is still DR-0031's: assert `start` for ≥ 1 clock and discard
 > exactly one conversion.** On ratification the discard is no longer required.
+> Read `c[9:0]` only with `drdy`: a `start` on the edge leaving `ph14` still
+> loads the interrupted conversion's word.
 > History: `spec/decision-records/DR-0031-power-up-first-conversion-validity.md`
 > and `sim/sar-logic-timing-gates-ok/investigations/20260919-issue-320-first-conversion-and-decode-transient.md`.
 

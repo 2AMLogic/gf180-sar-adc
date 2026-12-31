@@ -25,10 +25,14 @@ Each engage flag updates as `eng <= (arm | eng) & ~endconv & ~start`.
 
 **Contract on ratification:** after power-up, hold `start` high across at
 least one rising `clk` edge. The first `drdy` word after `start` is released
-is valid. No conversion needs to be discarded. A `start` during a conversion
-aborts it; the output register keeps the previous word until the restarted
-conversion loads it. Normal release at `endconv` and `drdy` timing are
-unchanged.
+does not depend on controller state from before `start`, so no conversion
+needs to be discarded. Its accuracy is that of any later conversion (the
+functional grid below misses it by -1 LSB at one corner). A `start` during a
+conversion aborts it and suppresses its `drdy`. The output bus is valid only
+when qualified by `drdy`: the register loads whenever `ph[14]` is high, so a
+`start` sampled on the edge leaving phase 14 still loads the interrupted
+conversion's word; from any other phase the previous word is held until the
+next load. Normal release at `endconv` and `drdy` timing are unchanged.
 
 **Validity boundary:** this covers the controller's own state only. `start` is
 synchronous and must meet setup and hold. It does not cover settling of the
@@ -90,9 +94,15 @@ initial conditions with the flags clear and never drives `start`.
     -1 LSB in later words at this point.
   - 10 points exceed the `sw_conflict_se` budget of 15 (DR-0027), up to 15.77;
     `sw_conflict_df` stays under its budget of 20. The earlier grid peaked at
-    12.86 but drove a different control-leg load (DR-0056), so it is not a
-    baseline for this deck. How much of the rise comes from the load and how
-    much from the new netlist has **not been isolated**. No bound was changed.
+    12.86 but drove a different control-leg load (DR-0056).
+  - **Same-load baseline:** `20261230-151521-1e6c235` (PR #1489, commit
+    `244bdadd`) ran testbench sha256 `086b8919...`, the deck this change
+    started from. All 45 points were within 15 (peak 14.3066; 44 passed, the
+    miss being the -1 LSB point). The ten excursions are therefore a
+    regression of the rebuilt netlist, not of the load: at `fs_-40c_2.97v`
+    14.3066 became 15.7749. No bound was changed. It needs either a netlist
+    fix or the design-owner disposition of DR-0056 section 6 before the new
+    macro is accepted; neither has happened.
 - The five-loop parent deck `sim/sar-logic-timing-gates` was regenerated and
   not run.
 - The pre-layout grids simulate the synthesized netlist, not the routed one.
