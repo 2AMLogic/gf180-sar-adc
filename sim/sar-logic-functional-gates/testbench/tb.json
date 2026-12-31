@@ -32,7 +32,11 @@
     "meas tran tdr_b WHEN v(se_drdy)=1.4 RISE=60",
     "meas tran acq_av AVG v(se_acq) FROM=2u TO=62u",
     "meas tran iso_av AVG v(se_iso) FROM=2u TO=62u",
-    "meas tran iso_av_df AVG v(df_iso) FROM=2u TO=62u"
+    "meas tran iso_av_df AVG v(df_iso) FROM=2u TO=62u",
+    "meas tran err1_se_hi MAX v(se_err) FROM=0.1u TO=1.5u",
+    "meas tran err1_se_lo MIN v(se_err) FROM=0.1u TO=1.5u",
+    "meas tran err1_df_hi MAX v(df_err) FROM=0.1u TO=1.5u",
+    "meas tran err1_df_lo MIN v(df_err) FROM=0.1u TO=1.5u"
   ],
   "measure": {
     "err_se_max": "err_se_hi",
@@ -51,7 +55,11 @@
     "acq_window_ns": "acq_av*1000",
     "iso_gap_ns": "iso_av*1000",
     "iso_gap_df_ns": "iso_av_df*1000",
-    "iso_skew_ns": "(iso_av_df-iso_av)*1000"
+    "iso_skew_ns": "(iso_av_df-iso_av)*1000",
+    "err_se_first_max": "err1_se_hi",
+    "err_se_first_min": "err1_se_lo",
+    "err_df_first_max": "err1_df_hi",
+    "err_df_first_min": "err1_df_lo"
   },
   "checks": {
     "err_se_max": {
@@ -135,6 +143,26 @@
       "min": -0.01,
       "max": 0.01,
       "description": "ISSUE #334: THE DIFFERENCE iso_gap_ns and iso_gap_df_ns's own descriptions name and defer -- (iso_av_df-iso_av)*1000, i.e. iso_gap_df_ns minus iso_gap_ns computed directly rather than by subtracting two independently-rounded checks. WHY ITS BOUND CAN BE TIGHT WHERE THE PER-LOOP BOUNDS CANNOT: iso_gap_ns/iso_gap_df_ns each bound a physical margin with a real +/-10 ns PVT spread (DR-0028/DR-0030), so each needs the wide 31.3..75.0 ns window that spread demands. The skew between them carries none of that spread, because both loops sample the input through the SAME two controls (samp_tp_n, sel_in_n) in the SAME 250 ns sample phase, driven from the SAME phase sequencer edge -- any PVT shift that moves one loop's isolation gap moves the other's by (to first order) the same amount, so it cancels in the difference and the expectation is exactly zero, not merely small. The residual is not zero in practice only because the two loops are physically distinct instances (the differential loop switches all 18 cells against the single-ended loop's 9, a real fanout/loading difference on internal decode nodes) measured with the same AVG-over-N-whole-conversions instrument as iso_gap_ns/iso_gap_df_ns, which floors this at the instrument's own resolution rather than at anything the ordering claim itself limits. LOWER/UPPER LIMIT +/-0.01 ns: derived, not copied from the issue's own worked example -- across every scored point committed under sim/sar-logic-functional-gates/records/ (20260915-214338-912a8ec, 20260916-043850-e5440a0, 20260917-044312-c7ff0ff, 11 rows spanning the tt/ff/ss/fs/sf process axis at 27C/3.30V, including the fs_27c/sf_27c rows that fail iso_gap_ns/iso_gap_df_ns outright), the two numbers agree to <= 0.0004 ns -- so +/-0.01 ns is 25x that worst-observed residual (headroom for the temperature/supply axes this deck has not yet scored a full grid on, per iso_gap_ns's own note), while still three orders of magnitude tighter than iso_gap_ns/iso_gap_df_ns's own 43.7 ns window and multiple orders of magnitude below either real failure mode this check would also see indirectly (a mode-gated sel_in drives this to about -62.5 or +62.5 ns, not a few ps). SIGN IS NOT A CLAIM HERE (unlike iso_gap_ns): the two loops are nominally identical, not ordered, so the bound is symmetric about zero rather than one-sided."
+    },
+    "err_se_first_max": {
+      "min": -0.5,
+      "max": 0.5,
+      "description": "Issue #328: conversion 1 after a single power-up start pulse, settled comparison, no forced internal state."
+    },
+    "err_se_first_min": {
+      "min": -0.5,
+      "max": 0.5,
+      "description": "Issue #328: conversion 1 after a single power-up start pulse, settled comparison, no forced internal state."
+    },
+    "err_df_first_max": {
+      "min": -0.5,
+      "max": 0.5,
+      "description": "Issue #328: conversion 1 after a single power-up start pulse, settled comparison, no forced internal state."
+    },
+    "err_df_first_min": {
+      "min": -0.5,
+      "max": 0.5,
+      "description": "Issue #328: conversion 1 after a single power-up start pulse, settled comparison, no forced internal state."
     }
   },
   "evidence": {
@@ -151,7 +179,8 @@
       "CORNER-GRID RUNS ARE RECORDED HERE: this experiment has populated records/, corners/ and netlist-snapshots/ directories, and its first corner-grid run is sim/sar-logic-functional-gates/records/20260915-214338-912a8ec.md, executed under issue #289. Read the individual record for what any given run actually measured and which corner points it covered -- this note does not summarise results. HISTORY (kept because it explains the gap between this deck being written and its first grid being recorded): the deck initially carried no corner-grid run because of #282's non-convergence blocker (the missing `.global vdd_gate` declaration described in the note above, now fixed); after that fix it still carried none for a DIFFERENT reason, namely that actually executing the full 45-point mos grid for this deck is a substantial compute-cost undertaking in its own right (see the REDUCED CONVERSION COUNT note above: ~8.4 CPU-minutes/point at nconv=64, ~6+ hours serial CPU-time for the full grid) that #282's own session could not complete on top of severe, measured host contention that session hit (a single nominal-corner point took over an hour of wall-clock time against an ~8.4-minute CPU estimate, on a host reporting sustained load averages of 27-39 on 28 cores). That pure execution/recording follow-on was tracked as issue #289, which has since run the grid -- it never reopened the convergence question #282 answered.",
       "ISSUE #298 / DR-0027: #289's own corner-grid run (sim/sar-logic-functional-gates/records/20260915-214338-912a8ec.md) measured a severe, corner-independent violation of the sw_conflict_se/df/nside_cells_se checks above. #295's investigation (../investigations/20260916-issue-295-sw-conflict-root-cause.md) root-caused it to a genuine, real (not idealized) combinational hazard: klt synthesize De Morgan-folds sar_ctrl.v's shared smpb inverter into each rel_n_<weight><side> cell, opening a real ~143-165 ps four-leg one-hot gap (a floating switch node, not a shorted one) on every acquisition-window-closing edge. Issue #298 evaluated the physical significance of that gap and chose, per spec/decision-records/DR-0027-gate-decode-one-hot-hazard-budget.md, to accept it as a disclosed, bounded real-hazard budget -- revising sw_conflict_se/sw_conflict_df/nside_cells_se's bounds above (0.02 -> 15/20/0.1) -- rather than a synthesis-level delay-balancing fix, because the ratified synthesis flow (design/sar-logic/flow/synth_sar_ctrl.py, DR-0023 follow-on (a)) carries no timing/SDC methodology to durably enforce one. err_se_max/min/err_df_max/min (the actual conversion-correctness check) are unaffected by this change and already read exactly 0 on every corner recorded above.",
       "DR-0031 PART 2, MEASUREMENT CORRECTION (issue #327): the code-error measurement in this manifest changed WHEN it looks and nothing else. (a) Its window starts at FROM=1.5u rather than FROM=0.1u, so the discarded first conversion -- invalid after power-up because sar_ctrl_a's eng[9:1]/q[9:0]/c[9:0] have no reset and are cleared only by conversion 1's own endconv = ph[13] -- is no longer scored (DR-0031 part 1(b) ratifies 'assert start >= 1 clock, then discard exactly one conversion' as the power-up contract). 1.5u is between the measured close of drdy window #1 (~1.1257 us) and the rise of drdy #2 (2.06305 us). (b) The comparison is gated on a settled copy of drdy (design/sar-logic/gen_sar_logic.py's CODE_SETTLE_GUARD_NS = 0.5 ns, a buffered drdy through a two-element RC), so it no longer reads the output register during its own clk->Q transition. NO BOUND MOVED -- DR-0031 Alternative (b) records why widening the limit to admit the 512 LSB transient would destroy sim/sar-logic-timing-gates-bad/'s negative control instead of loosening it. CONSEQUENCE FOR THE EVIDENCE TREE: this deck's netlist sha256 changed, so every record taken before this change stays committed (append-only) but is evidence for the OLD instrument, not this one.",
-      "CDAC CONTROL-LEG LOAD (issue #1319, DR-0056): without this load the deck's select legs have no external CDAC load -- the behavioural CDAC reads them inside B-source expressions; only the controller's own fan-out (p-side sel_hi_n, sel_in_n) loads any -- so each leg, on each array side, now carries a local adc_drv inverter (design/adc-top/adc_top.spice, schematic level) and one extracted ADC_TGATE (rel/hi/lo x 9 weights x p/n x se/df = 108 of each; leaf layout/adc-top/parasitics/reports/20261117-165510-3a3d361/adc_tgate.para.spice, sha256 44e90238...), gn on the active-high select and gp on the inverter output. Record 20261220-045145-1088783 ran an earlier load that wired one T-gate between the p-side and n-side selects (54 instances, testbench sha256 9d823880...); it is not evidence for this deck. Only a record whose netlist carries the 108-instance load is evidence for it. NOT LOADED: the bit cell's fourth control leg, gn_in (the deck's se|df_sel_in_n select), carries no inverter or T-gate here (0 instances), although sw_conflict_* and iso_* read it, so those checks see that one select with no external CDAC load (it still drives its controller fan-out, 18 release-decode inputs among it). Every record up to 20261210-110820-cc9f63b inclusive is evidence for an unloaded deck, each with the testbench digest, measurement windows and verdicts it records. Record 20261210-110820-cc9f63b alone ran testbench sha256 3a386afe...: its four nside_cells_df overshoots are above-rail driver peaks into legs with no CDAC load, not decode hazards. That diagnosis does not extend to earlier records. The peak falls when the legs are loaded; the source of the positive charge is open (DR-0056). No bound, measurement window, stimulus, `tran` line or controller netlist changed with the load; the raw nside_cells_df sum remains the pass/fail measure."
+      "CDAC CONTROL-LEG LOAD (issue #1319, DR-0056): without this load the deck's select legs have no external CDAC load -- the behavioural CDAC reads them inside B-source expressions; only the controller's own fan-out (p-side sel_hi_n, sel_in_n) loads any -- so each leg, on each array side, now carries a local adc_drv inverter (design/adc-top/adc_top.spice, schematic level) and one extracted ADC_TGATE (rel/hi/lo x 9 weights x p/n x se/df = 108 of each; leaf layout/adc-top/parasitics/reports/20261117-165510-3a3d361/adc_tgate.para.spice, sha256 44e90238...), gn on the active-high select and gp on the inverter output. Record 20261220-045145-1088783 ran an earlier load that wired one T-gate between the p-side and n-side selects (54 instances, testbench sha256 9d823880...); it is not evidence for this deck. Only a record whose netlist carries the 108-instance load is evidence for it. NOT LOADED: the bit cell's fourth control leg, gn_in (the deck's se|df_sel_in_n select), carries no inverter or T-gate here (0 instances), although sw_conflict_* and iso_* read it, so those checks see that one select with no external CDAC load (it still drives its controller fan-out, 18 release-decode inputs among it). Every record up to 20261210-110820-cc9f63b inclusive is evidence for an unloaded deck, each with the testbench digest, measurement windows and verdicts it records. Record 20261210-110820-cc9f63b alone ran testbench sha256 3a386afe...: its four nside_cells_df overshoots are above-rail driver peaks into legs with no CDAC load, not decode hazards. That diagnosis does not extend to earlier records. The peak falls when the legs are loaded; the source of the positive charge is open (DR-0056). No bound, measurement window, stimulus, `tran` line or controller netlist changed with the load; the raw nside_cells_df sum remains the pass/fail measure.",
+      "ISSUE #328: `start` now clears eng[9:1], so conversion 1 after power-up is scored. The *_first_conv measurements cover FROM=0.1u TO=1.5u (conversion 1 alone) with no internal state forced, against the same bound as later conversions; the existing FROM=1.5u measurements are unchanged."
     ]
   }
 }

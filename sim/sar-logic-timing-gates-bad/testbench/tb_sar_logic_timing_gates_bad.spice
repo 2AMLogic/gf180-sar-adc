@@ -111,187 +111,193 @@ bbadaerr bad_aerr 0 V = abs(v(bad_err))
 .global vdd_gate
 
 .subckt sar_ctrl_a clk start mode cmp samp_tp_n sel_in_n drdy c9 c8 c7 c6 c5 c4 c3 c2 c1 c0 rel_n_256p sel_hi_n_256p sel_lo_n_256p rel_n_128p sel_hi_n_128p sel_lo_n_128p rel_n_64p sel_hi_n_64p sel_lo_n_64p rel_n_32p sel_hi_n_32p sel_lo_n_32p rel_n_16p sel_hi_n_16p sel_lo_n_16p rel_n_8p sel_hi_n_8p sel_lo_n_8p rel_n_4p sel_hi_n_4p sel_lo_n_4p rel_n_2p sel_hi_n_2p sel_lo_n_2p rel_n_1p sel_hi_n_1p sel_lo_n_1p rel_n_256n sel_hi_n_256n sel_lo_n_256n rel_n_128n sel_hi_n_128n sel_lo_n_128n rel_n_64n sel_hi_n_64n sel_lo_n_64n rel_n_32n sel_hi_n_32n sel_lo_n_32n rel_n_16n sel_hi_n_16n sel_lo_n_16n rel_n_8n sel_hi_n_8n sel_lo_n_8n rel_n_4n sel_hi_n_4n sel_lo_n_4n rel_n_2n sel_hi_n_2n sel_lo_n_2n rel_n_1n sel_hi_n_1n sel_lo_n_1n
-X_065_ eng3 _030_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__clkinv_1
-X_066_ mode _031_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__clkinv_1
-X_067_ ph_2 _032_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__clkinv_1
-X_068_ ph_0 _033_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__clkinv_1
-X_069_ ph_1 _034_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__clkinv_1
-X_070_ ph_3 _035_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__clkinv_1
-X_071_ eng4 _036_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__clkinv_1
-X_072_ eng5 _037_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__clkinv_1
-X_073_ eng6 _038_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__clkinv_1
-X_074_ eng7 _039_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__clkinv_1
-X_075_ eng8 _040_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__clkinv_1
-X_076_ eng9 _041_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__clkinv_1
-X_077_ eng2 _042_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__clkinv_1
-X_078_ ph_12 _043_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__clkinv_1
-X_079_ eng1 _044_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__clkinv_1
-X_080_ ph_13 _045_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__clkinv_1
-X_081_ ph_11 _046_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__clkinv_1
-X_082_ ph_10 _047_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__clkinv_1
-X_083_ ph_9 _048_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__clkinv_1
-X_084_ ph_8 _049_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__clkinv_1
-X_085_ ph_7 _050_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__clkinv_1
-X_086_ ph_6 _051_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__clkinv_1
-X_087_ ph_5 _052_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__clkinv_1
-X_088_ ph_4 _053_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__clkinv_1
-X_089_ ph_14 _054_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__clkinv_1
-X_090_ _030_ q3 sel_lo_n_4p vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
-X_091_ _030_ _031_ q3 sel_hi_n_4n vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor3_1
-X_092_ _032_ _033_ _034_ samp_tp_n vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nand3_1
-X_093_ ph_2 ph_0 ph_1 ph_3 sel_in_n vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__or4_1
-X_094_ eng3 sel_in_n rel_n_4p vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
-X_095_ eng3 mode sel_in_n rel_n_4n vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__aoi21_1
-X_096_ eng3 q3 sel_hi_n_4p vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__and2_1
-X_097_ q4 eng4 sel_hi_n_8p vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__and2_1
-X_098_ mode sel_hi_n_8p sel_lo_n_8n vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__and2_1
-X_099_ q4 _036_ sel_lo_n_8p vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
-X_100_ _031_ q4 _036_ sel_hi_n_8n vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor3_1
-X_101_ eng4 sel_in_n rel_n_8p vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
-X_102_ mode eng4 sel_in_n rel_n_8n vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__aoi21_1
-X_103_ q5 eng5 sel_hi_n_16p vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__and2_1
-X_104_ mode sel_hi_n_16p sel_lo_n_16n vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__and2_1
-X_105_ q5 _037_ sel_lo_n_16p vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
-X_106_ _031_ q5 _037_ sel_hi_n_16n vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor3_1
-X_107_ eng5 sel_in_n rel_n_16p vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
-X_108_ mode eng5 sel_in_n rel_n_16n vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__aoi21_1
-X_109_ q6 eng6 sel_hi_n_32p vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__and2_1
-X_110_ mode sel_hi_n_32p sel_lo_n_32n vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__and2_1
-X_111_ q6 _038_ sel_lo_n_32p vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
-X_112_ _031_ q6 _038_ sel_hi_n_32n vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor3_1
-X_113_ eng6 sel_in_n rel_n_32p vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
-X_114_ mode eng6 sel_in_n rel_n_32n vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__aoi21_1
-X_115_ q7 eng7 sel_hi_n_64p vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__and2_1
-X_116_ mode sel_hi_n_64p sel_lo_n_64n vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__and2_1
-X_117_ q7 _039_ sel_lo_n_64p vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
-X_118_ _031_ q7 _039_ sel_hi_n_64n vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor3_1
-X_119_ eng7 sel_in_n rel_n_64p vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
-X_120_ mode eng7 sel_in_n rel_n_64n vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__aoi21_1
-X_121_ q8 eng8 sel_hi_n_128p vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__and2_1
-X_122_ mode sel_hi_n_128p sel_lo_n_128n vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__and2_1
-X_123_ q8 _040_ sel_lo_n_128p vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
-X_124_ _031_ q8 _040_ sel_hi_n_128n vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor3_1
-X_125_ eng8 sel_in_n rel_n_128p vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
-X_126_ mode eng8 sel_in_n rel_n_128n vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__aoi21_1
-X_127_ mode sel_hi_n_4p sel_lo_n_4n vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__and2_1
-X_128_ q9 eng9 sel_hi_n_256p vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__and2_1
-X_129_ mode sel_hi_n_256p sel_lo_n_256n vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__and2_1
-X_130_ q9 _041_ sel_lo_n_256p vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
-X_131_ _031_ q9 _041_ sel_hi_n_256n vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor3_1
-X_132_ eng9 sel_in_n rel_n_256p vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
-X_133_ mode eng9 sel_in_n rel_n_256n vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__aoi21_1
-X_134_ eng2 sel_in_n rel_n_2p vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
-X_135_ eng2 q2 sel_hi_n_2p vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__and2_1
-X_136_ _043_ _044_ ph_13 _000_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__aoi21_1
-X_137_ _042_ _046_ ph_13 _001_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__aoi21_1
-X_138_ _042_ q2 sel_lo_n_2p vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
-X_139_ _030_ _047_ ph_13 _002_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__aoi21_1
-X_140_ _036_ _048_ ph_13 _003_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__aoi21_1
-X_141_ _037_ _049_ ph_13 _004_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__aoi21_1
-X_142_ _038_ _050_ ph_13 _005_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__aoi21_1
-X_143_ mode eng2 sel_in_n rel_n_2n vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__aoi21_1
-X_144_ _039_ _051_ ph_13 _006_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__aoi21_1
-X_145_ _040_ _052_ ph_13 _007_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__aoi21_1
-X_146_ _041_ _053_ ph_13 _008_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__aoi21_1
-X_147_ _031_ _042_ q2 sel_hi_n_2n vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor3_1
-X_148_ _054_ start _009__15 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
-X_149_ _045_ start _009__14 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
-X_150_ mode sel_hi_n_2p sel_lo_n_2n vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__and2_1
-X_151_ _043_ start _009__13 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
-X_152_ _046_ start _009__12 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
-X_153_ eng1 sel_in_n rel_n_1p vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
-X_154_ _047_ start _009__11 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
-X_155_ eng1 q1 sel_hi_n_1p vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__and2_1
-X_156_ _048_ start _009__10 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
-X_157_ _049_ start _009__9 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
-X_158_ _044_ q1 sel_lo_n_1p vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
-X_159_ _050_ start _009__8 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
-X_160_ mode sel_hi_n_1p sel_lo_n_1n vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__and2_1
-X_161_ _051_ start _009__7 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
-X_162_ _052_ start _009__6 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
-X_163_ _031_ _044_ q1 sel_hi_n_1n vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor3_1
-X_164_ _053_ start _009__5 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
-X_165_ _035_ start _009__4 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
-X_166_ _032_ start _009__3 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
-X_167_ mode eng1 sel_in_n rel_n_1n vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__aoi21_1
-X_168_ _034_ start _009__2 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
-X_169_ _033_ start _009__1 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
-X_170_ start drdy _009__0 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__or2_1
-X_171_ c8 q8 ph_14 _010_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__mux2_1
-X_172_ c9 q9 ph_14 _011_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__mux2_1
-X_173_ ph_13 q0 _055_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
-X_174_ ph_13 cmp _055_ _012_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__aoi21_1
-X_175_ c0 q0 ph_14 _013_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__mux2_1
-X_176_ q6 ph_7 _056_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
-X_177_ ph_7 cmp _056_ _014_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__aoi21_1
-X_178_ c1 q1 ph_14 _015_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__mux2_1
-X_179_ c2 q2 ph_14 _016_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__mux2_1
-X_180_ q2 ph_11 _057_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
-X_181_ ph_11 cmp _057_ _017_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__aoi21_1
-X_182_ q7 ph_6 _058_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
-X_183_ ph_6 cmp _058_ _018_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__aoi21_1
-X_184_ q5 ph_8 _059_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
-X_185_ ph_8 cmp _059_ _019_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__aoi21_1
-X_186_ ph_12 q1 _060_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
-X_187_ ph_12 cmp _060_ _020_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__aoi21_1
-X_188_ c3 q3 ph_14 _021_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__mux2_1
-X_189_ q8 ph_5 _061_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
-X_190_ ph_5 cmp _061_ _022_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__aoi21_1
-X_191_ c4 q4 ph_14 _023_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__mux2_1
-X_192_ c5 q5 ph_14 _024_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__mux2_1
-X_193_ q4 ph_9 _062_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
-X_194_ ph_9 cmp _062_ _025_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__aoi21_1
-X_195_ q9 ph_4 _063_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
-X_196_ ph_4 cmp _063_ _026_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__aoi21_1
-X_197_ c6 q6 ph_14 _027_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__mux2_1
-X_198_ c7 q7 ph_14 _028_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__mux2_1
-X_199_ q3 ph_10 _064_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
-X_200_ ph_10 cmp _064_ _029_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__aoi21_1
-X_201_ _020_ clk q1 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
-X_202_ _017_ clk q2 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
-X_203_ _029_ clk q3 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
-X_204_ _025_ clk q4 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
-X_205_ _019_ clk q5 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
-X_206_ _014_ clk q6 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
-X_207_ _018_ clk q7 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
-X_208_ _022_ clk q8 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
-X_209_ _026_ clk q9 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
-X_210_ _012_ clk q0 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
-X_211_ _013_ clk c0 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
-X_212_ _015_ clk c1 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
-X_213_ _016_ clk c2 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
-X_214_ _021_ clk c3 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
-X_215_ _023_ clk c4 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
-X_216_ _024_ clk c5 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
-X_217_ _027_ clk c6 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
-X_218_ _028_ clk c7 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
-X_219_ _010_ clk c8 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
-X_220_ _011_ clk c9 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
-X_221_ _008_ clk eng9 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
-X_222_ _007_ clk eng8 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
-X_223_ _006_ clk eng7 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
-X_224_ _005_ clk eng6 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
-X_225_ _004_ clk eng5 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
-X_226_ _003_ clk eng4 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
-X_227_ _002_ clk eng3 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
-X_228_ _001_ clk eng2 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
-X_229_ _000_ clk eng1 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
-X_230_ _009__0 clk ph_0 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
-X_231_ _009__1 clk ph_1 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
-X_232_ _009__2 clk ph_2 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
-X_233_ _009__3 clk ph_3 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
-X_234_ _009__4 clk ph_4 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
-X_235_ _009__5 clk ph_5 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
-X_236_ _009__6 clk ph_6 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
-X_237_ _009__7 clk ph_7 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
-X_238_ _009__8 clk ph_8 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
-X_239_ _009__9 clk ph_9 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
-X_240_ _009__10 clk ph_10 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
-X_241_ _009__11 clk ph_11 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
-X_242_ _009__12 clk ph_12 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
-X_243_ _009__13 clk ph_13 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
-X_244_ _009__14 clk ph_14 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
-X_245_ _009__15 clk drdy vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
+X_071_ eng3 q3 sel_hi_n_4p vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__and2_1
+X_072_ ph_2 _030_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__clkinv_1
+X_073_ ph_0 _031_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__clkinv_1
+X_074_ ph_1 _032_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__clkinv_1
+X_075_ _030_ _031_ _032_ samp_tp_n vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nand3_1
+X_076_ ph_2 ph_0 ph_1 ph_3 _033_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__or4_4
+X_077_ _033_ _034_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__buf_8
+X_078_ _034_ sel_in_n vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__buf_16
+X_079_ eng3 sel_in_n rel_n_4p vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_4
+X_080_ q4 eng4 sel_hi_n_8p vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__and2_1
+X_081_ mode _035_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__buf_1
+X_082_ _035_ sel_hi_n_8p sel_lo_n_8n vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__and2_1
+X_083_ eng4 _036_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__clkinv_1
+X_084_ q4 _036_ sel_lo_n_8p vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
+X_085_ mode _037_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__clkinv_1
+X_086_ q4 _036_ _037_ sel_hi_n_8n vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor3_1
+X_087_ eng4 sel_in_n rel_n_8p vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_4
+X_088_ eng4 _035_ _034_ rel_n_8n vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__aoi21_1
+X_089_ q5 eng5 sel_hi_n_16p vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__and2_1
+X_090_ mode sel_hi_n_16p sel_lo_n_16n vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__and2_1
+X_091_ eng5 _038_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__clkinv_1
+X_092_ q5 _038_ sel_lo_n_16p vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
+X_093_ _037_ q5 _038_ sel_hi_n_16n vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor3_1
+X_094_ eng5 sel_in_n rel_n_16p vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_4
+X_095_ _035_ eng5 _034_ rel_n_16n vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__aoi21_1
+X_096_ q6 eng6 sel_hi_n_32p vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__and2_1
+X_097_ mode sel_hi_n_32p sel_lo_n_32n vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__and2_1
+X_098_ eng6 _039_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__clkinv_1
+X_099_ q6 _039_ sel_lo_n_32p vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
+X_100_ _037_ q6 _039_ sel_hi_n_32n vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor3_1
+X_101_ eng6 sel_in_n rel_n_32p vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_4
+X_102_ _035_ eng6 _034_ rel_n_32n vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__aoi21_1
+X_103_ q7 eng7 sel_hi_n_64p vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__and2_1
+X_104_ mode sel_hi_n_64p sel_lo_n_64n vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__and2_1
+X_105_ eng7 _040_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__clkinv_1
+X_106_ q7 _040_ sel_lo_n_64p vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
+X_107_ _037_ q7 _040_ sel_hi_n_64n vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor3_1
+X_108_ eng7 sel_in_n rel_n_64p vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_4
+X_109_ _035_ eng7 _034_ rel_n_64n vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__aoi21_1
+X_110_ q8 eng8 sel_hi_n_128p vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__and2_1
+X_111_ mode sel_hi_n_128p sel_lo_n_128n vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__and2_1
+X_112_ eng8 _041_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__clkinv_1
+X_113_ q8 _041_ sel_lo_n_128p vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
+X_114_ _037_ q8 _041_ sel_hi_n_128n vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor3_1
+X_115_ eng8 sel_in_n rel_n_128p vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_4
+X_116_ _035_ eng8 _034_ rel_n_128n vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__aoi21_1
+X_117_ eng3 _042_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__clkinv_1
+X_118_ _042_ q3 sel_lo_n_4p vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
+X_119_ q9 eng9 sel_hi_n_256p vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__and2_1
+X_120_ mode sel_hi_n_256p sel_lo_n_256n vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__and2_1
+X_121_ eng9 _043_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__clkinv_1
+X_122_ q9 _043_ sel_lo_n_256p vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
+X_123_ _037_ q9 _043_ sel_hi_n_256n vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor3_1
+X_124_ eng9 sel_in_n rel_n_256p vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_4
+X_125_ _035_ eng9 _034_ rel_n_256n vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__aoi21_1
+X_126_ eng3 _035_ _034_ rel_n_4n vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__aoi21_1
+X_127_ arm1 _044_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__clkinv_1
+X_128_ eng1 _045_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__clkinv_1
+X_129_ start endconv _046_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__or2_1
+X_130_ _044_ _045_ _046_ _000_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__aoi21_1
+X_131_ arm2 _047_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__clkinv_1
+X_132_ eng2 _048_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__clkinv_1
+X_133_ _047_ _048_ _046_ _001_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__aoi21_1
+X_134_ arm3 _049_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__clkinv_1
+X_135_ _042_ _049_ _046_ _002_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__aoi21_1
+X_136_ _042_ q3 _037_ sel_hi_n_4n vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor3_1
+X_137_ arm4 _050_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__clkinv_1
+X_138_ _036_ _050_ _046_ _003_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__aoi21_1
+X_139_ mode sel_hi_n_4p sel_lo_n_4n vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__and2_1
+X_140_ arm5 _051_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__clkinv_1
+X_141_ _038_ _051_ _046_ _004_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__aoi21_1
+X_142_ eng2 sel_in_n rel_n_2p vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_4
+X_143_ eng2 q2 sel_hi_n_2p vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__and2_1
+X_144_ arm6 _052_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__clkinv_1
+X_145_ _039_ _052_ _046_ _005_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__aoi21_1
+X_146_ _048_ q2 sel_lo_n_2p vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
+X_147_ arm7 _053_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__clkinv_1
+X_148_ _040_ _053_ _046_ _006_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__aoi21_1
+X_149_ arm8 _054_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__clkinv_1
+X_150_ _041_ _054_ _046_ _007_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__aoi21_1
+X_151_ _035_ eng2 _034_ rel_n_2n vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__aoi21_1
+X_152_ arm9 _055_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__clkinv_1
+X_153_ _043_ _055_ _046_ _008_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__aoi21_1
+X_154_ eng1 q1 sel_hi_n_1p vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__and2_1
+X_155_ mode sel_hi_n_1p sel_lo_n_1n vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__and2_1
+X_156_ start _056_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__buf_1
+X_157_ ph_14 _057_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__buf_2
+X_158_ _057_ _058_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__clkinv_1
+X_159_ _056_ _058_ _009__15 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
+X_160_ _045_ q1 sel_lo_n_1p vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
+X_161_ _037_ _045_ q1 sel_hi_n_1n vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor3_1
+X_162_ endconv _059_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__clkinv_1
+X_163_ _056_ _059_ _009__14 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
+X_164_ _044_ start _009__13 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
+X_165_ _056_ _047_ _009__12 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
+X_166_ eng1 sel_in_n rel_n_1p vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_4
+X_167_ _035_ eng1 _034_ rel_n_1n vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__aoi21_1
+X_168_ _056_ _049_ _009__11 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
+X_169_ _056_ _050_ _009__10 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
+X_170_ _056_ _051_ _009__9 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
+X_171_ _056_ _052_ _009__8 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
+X_172_ _056_ _053_ _009__7 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
+X_173_ _056_ _054_ _009__6 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
+X_174_ _056_ _055_ _009__5 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
+X_175_ ph_3 _060_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__clkinv_1
+X_176_ _060_ start _009__4 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
+X_177_ _030_ start _009__3 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
+X_178_ mode sel_hi_n_2p sel_lo_n_2n vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__and2_1
+X_179_ _032_ start _009__2 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
+X_180_ _031_ start _009__1 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
+X_181_ _037_ _048_ q2 sel_hi_n_2n vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor3_1
+X_182_ start drdy _009__0 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__or2_1
+X_183_ c3 q3 _057_ _010_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__mux2_1
+X_184_ q3 arm3 _061_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
+X_185_ arm3 cmp _061_ _011_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__aoi21_1
+X_186_ q9 arm9 _062_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
+X_187_ arm9 cmp _062_ _012_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__aoi21_1
+X_188_ c4 q4 _057_ _013_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__mux2_1
+X_189_ c5 q5 _057_ _014_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__mux2_1
+X_190_ q7 arm7 _063_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
+X_191_ arm7 cmp _063_ _015_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__aoi21_1
+X_192_ c6 q6 _057_ _016_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__mux2_1
+X_193_ c7 q7 _057_ _017_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__mux2_1
+X_194_ c8 q8 _057_ _018_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__mux2_1
+X_195_ q6 arm6 _064_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
+X_196_ arm6 cmp _064_ _019_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__aoi21_1
+X_197_ c9 q9 _057_ _020_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__mux2_1
+X_198_ endconv q0 _065_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
+X_199_ endconv cmp _065_ _021_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__aoi21_1
+X_200_ arm1 q1 _066_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
+X_201_ arm1 cmp _066_ _022_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__aoi21_1
+X_202_ q5 arm5 _067_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
+X_203_ arm5 cmp _067_ _023_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__aoi21_1
+X_204_ c0 q0 _057_ _024_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__mux2_1
+X_205_ c1 q1 _057_ _025_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__mux2_1
+X_206_ arm2 q2 _068_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
+X_207_ arm2 cmp _068_ _026_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__aoi21_1
+X_208_ q4 arm4 _069_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
+X_209_ arm4 cmp _069_ _027_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__aoi21_1
+X_210_ q8 arm8 _070_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__nor2_1
+X_211_ arm8 cmp _070_ _028_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__aoi21_1
+X_212_ c2 q2 ph_14 _029_ vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__mux2_1
+X_213_ _011_ clk q3 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
+X_214_ _027_ clk q4 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
+X_215_ _023_ clk q5 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
+X_216_ _019_ clk q6 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
+X_217_ _015_ clk q7 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
+X_218_ _028_ clk q8 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
+X_219_ _012_ clk q9 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
+X_220_ _021_ clk q0 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
+X_221_ _024_ clk c0 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
+X_222_ _025_ clk c1 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
+X_223_ _029_ clk c2 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
+X_224_ _010_ clk c3 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
+X_225_ _013_ clk c4 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
+X_226_ _014_ clk c5 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
+X_227_ _016_ clk c6 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
+X_228_ _017_ clk c7 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
+X_229_ _018_ clk c8 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
+X_230_ _020_ clk c9 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
+X_231_ _022_ clk q1 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
+X_232_ _026_ clk q2 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
+X_233_ _008_ clk eng9 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
+X_234_ _007_ clk eng8 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
+X_235_ _006_ clk eng7 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
+X_236_ _005_ clk eng6 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
+X_237_ _004_ clk eng5 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
+X_238_ _003_ clk eng4 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
+X_239_ _002_ clk eng3 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
+X_240_ _001_ clk eng2 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
+X_241_ _000_ clk eng1 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
+X_242_ _009__0 clk ph_0 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
+X_243_ _009__1 clk ph_1 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
+X_244_ _009__2 clk ph_2 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
+X_245_ _009__3 clk ph_3 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
+X_246_ _009__4 clk arm9 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
+X_247_ _009__5 clk arm8 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
+X_248_ _009__6 clk arm7 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
+X_249_ _009__7 clk arm6 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
+X_250_ _009__8 clk arm5 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
+X_251_ _009__9 clk arm4 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
+X_252_ _009__10 clk arm3 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
+X_253_ _009__11 clk arm2 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
+X_254_ _009__12 clk arm1 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
+X_255_ _009__13 clk endconv vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
+X_256_ _009__14 clk ph_14 vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
+X_257_ _009__15 clk drdy vdd_gate vdd_gate 0 0 gf180mcu_fd_sc_mcu7t5v0__dffq_1
 .ends
 
 .SUBCKT gf180mcu_fd_sc_mcu7t5v0__and2_1 A1 A2 Z VDD VNW VPW VSS
@@ -310,6 +316,100 @@ X_i_2 VSS B ZN VPW nfet_05v0 W=5.1e-07 L=6e-07
 X_i_4 ZN A2 net_1 VNW pfet_05v0 W=1.215e-06 L=5e-07
 X_i_3 net_1 A1 ZN VNW pfet_05v0 W=1.215e-06 L=5e-07
 X_i_5 VDD B net_1 VNW pfet_05v0 W=1.215e-06 L=5e-07
+.ENDS
+
+.SUBCKT gf180mcu_fd_sc_mcu7t5v0__buf_1 I Z VDD VNW VPW VSS
+X_i_2 VSS I Z_neg VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_i_0 Z Z_neg VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_3 VDD I Z_neg VNW pfet_05v0 W=5.65e-07 L=5e-07
+X_i_1 Z Z_neg VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+.ENDS
+
+.SUBCKT gf180mcu_fd_sc_mcu7t5v0__buf_2 I Z VDD VNW VPW VSS
+X_i_2 VSS I Z_neg VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_0 Z Z_neg VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_1 VSS Z_neg Z VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_3 VDD I Z_neg VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_0 Z Z_neg VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_1 VDD Z_neg Z VNW pfet_05v0 W=1.22e-06 L=5e-07
+.ENDS
+
+.SUBCKT gf180mcu_fd_sc_mcu7t5v0__buf_8 I Z VDD VNW VPW VSS
+X_i_2_0 Z_neg I VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_2_1 VSS I Z_neg VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_2_2 Z_neg I VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_2_3 VSS I Z_neg VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_0 Z Z_neg VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_1 VSS Z_neg Z VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_2 Z Z_neg VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_3 VSS Z_neg Z VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_4 Z Z_neg VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_5 VSS Z_neg Z VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_6 Z Z_neg VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_7 VSS Z_neg Z VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_3_0 Z_neg I VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_3_1 VDD I Z_neg VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_3_2 Z_neg I VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_3_3 VDD I Z_neg VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_0 Z Z_neg VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_1 VDD Z_neg Z VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_2 Z Z_neg VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_3 VDD Z_neg Z VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_4 Z Z_neg VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_5 VDD Z_neg Z VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_6 Z Z_neg VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_7 VDD Z_neg Z VNW pfet_05v0 W=1.22e-06 L=5e-07
+.ENDS
+
+.SUBCKT gf180mcu_fd_sc_mcu7t5v0__buf_16 I Z VDD VNW VPW VSS
+X_i_2_0 Z_neg I VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_2_1 VSS I Z_neg VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_2_2 Z_neg I VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_2_3 VSS I Z_neg VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_2_4 Z_neg I VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_2_5 VSS I Z_neg VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_2_6 Z_neg I VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_2_7 VSS I Z_neg VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_0 Z Z_neg VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_1 VSS Z_neg Z VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_2 Z Z_neg VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_3 VSS Z_neg Z VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_4 Z Z_neg VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_5 VSS Z_neg Z VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_6 Z Z_neg VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_7 VSS Z_neg Z VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_8 Z Z_neg VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_9 VSS Z_neg Z VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_10 Z Z_neg VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_11 VSS Z_neg Z VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_12 Z Z_neg VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_13 VSS Z_neg Z VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_14 Z Z_neg VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_15 VSS Z_neg Z VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_3_0 Z_neg I VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_3_1 VDD I Z_neg VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_3_2 Z_neg I VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_3_3 VDD I Z_neg VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_3_4 Z_neg I VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_3_5 VDD I Z_neg VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_3_6 Z_neg I VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_3_7 VDD I Z_neg VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_0 Z Z_neg VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_1 VDD Z_neg Z VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_2 Z Z_neg VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_3 VDD Z_neg Z VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_4 Z Z_neg VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_5 VDD Z_neg Z VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_6 Z Z_neg VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_7 VDD Z_neg Z VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_8 Z Z_neg VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_9 VDD Z_neg Z VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_10 Z Z_neg VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_11 VDD Z_neg Z VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_12 Z Z_neg VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_13 VDD Z_neg Z VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_14 Z Z_neg VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_15 VDD Z_neg Z VNW pfet_05v0 W=1.22e-06 L=5e-07
 .ENDS
 
 .SUBCKT gf180mcu_fd_sc_mcu7t5v0__clkinv_1 I ZN VDD VNW VPW VSS
@@ -375,6 +475,25 @@ X_i_3 net_0 A2 VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
 X_i_2 ZN A1 net_0 VNW pfet_05v0 W=1.22e-06 L=5e-07
 .ENDS
 
+.SUBCKT gf180mcu_fd_sc_mcu7t5v0__nor2_4 A1 A2 ZN VDD VNW VPW VSS
+X_i_1_3 ZN A2 VSS VPW nfet_05v0 W=5.65e-07 L=6e-07
+X_i_0_3 VSS A1 ZN VPW nfet_05v0 W=5.65e-07 L=6e-07
+X_i_0_2 ZN A1 VSS VPW nfet_05v0 W=5.65e-07 L=6e-07
+X_i_1_2 VSS A2 ZN VPW nfet_05v0 W=5.65e-07 L=6e-07
+X_i_1_1 ZN A2 VSS VPW nfet_05v0 W=5.65e-07 L=6e-07
+X_i_0_1 VSS A1 ZN VPW nfet_05v0 W=5.65e-07 L=6e-07
+X_i_0_0 ZN A1 VSS VPW nfet_05v0 W=5.65e-07 L=6e-07
+X_i_1_0 VSS A2 ZN VPW nfet_05v0 W=5.65e-07 L=6e-07
+X_i_3_3 net_0_0 A2 VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_2_3 ZN A1 net_0_0 VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_2_2 net_0_1 A1 ZN VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_3_2 VDD A2 net_0_1 VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_3_1 net_0_2 A2 VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_2_1 ZN A1 net_0_2 VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_2_0 net_0_3 A1 ZN VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_3_0 VDD A2 net_0_3 VNW pfet_05v0 W=1.22e-06 L=5e-07
+.ENDS
+
 .SUBCKT gf180mcu_fd_sc_mcu7t5v0__nor3_1 A1 A2 A3 ZN VDD VNW VPW VSS
 X_i_2 ZN A3 VSS VPW nfet_05v0 W=4.65e-07 L=6e-07
 X_i_1 VSS A2 ZN VPW nfet_05v0 W=4.65e-07 L=6e-07
@@ -393,17 +512,31 @@ X_i_5 VDD A2 net_0 VNW pfet_05v0 W=5.65e-07 L=5e-07
 X_i_1 Z Z_neg VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
 .ENDS
 
-.SUBCKT gf180mcu_fd_sc_mcu7t5v0__or4_1 A1 A2 A3 A4 Z VDD VNW VPW VSS
-X_i_2 Z_neg A1 VSS VPW nfet_05v0 W=3.6e-07 L=6e-07
-X_i_3 VSS A2 Z_neg VPW nfet_05v0 W=3.6e-07 L=6e-07
-X_i_4 Z_neg A3 VSS VPW nfet_05v0 W=3.6e-07 L=6e-07
-X_i_5 VSS A4 Z_neg VPW nfet_05v0 W=3.6e-07 L=6e-07
-X_i_0 Z Z_neg VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
-X_i_6 net_0 A1 Z_neg VNW pfet_05v0 W=5.6e-07 L=5e-07
-X_i_7 net_1 A2 net_0 VNW pfet_05v0 W=5.6e-07 L=5e-07
-X_i_8 net_2 A3 net_1 VNW pfet_05v0 W=5.6e-07 L=5e-07
-X_i_9 VDD A4 net_2 VNW pfet_05v0 W=5.6e-07 L=5e-07
-X_i_1 Z Z_neg VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+.SUBCKT gf180mcu_fd_sc_mcu7t5v0__or4_4 A1 A2 A3 A4 Z VDD VNW VPW VSS
+X_i_5_1_x2_1 Z_neg A4 VSS VPW nfet_05v0 W=4.65e-07 L=6e-07
+X_i_4_1_x2_1 VSS A3 Z_neg VPW nfet_05v0 W=4.65e-07 L=6e-07
+X_i_3_1_x2_1 Z_neg A2 VSS VPW nfet_05v0 W=4.65e-07 L=6e-07
+X_i_2_1_x2_1 VSS A1 Z_neg VPW nfet_05v0 W=4.65e-07 L=6e-07
+X_i_2_1_x2_0 Z_neg A1 VSS VPW nfet_05v0 W=4.65e-07 L=6e-07
+X_i_3_1_x2_0 VSS A2 Z_neg VPW nfet_05v0 W=4.65e-07 L=6e-07
+X_i_4_1_x2_0 Z_neg A3 VSS VPW nfet_05v0 W=4.65e-07 L=6e-07
+X_i_5_1_x2_0 VSS A4 Z_neg VPW nfet_05v0 W=4.65e-07 L=6e-07
+X_i_0_3_x4_3 Z Z_neg VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_3_x4_2 VSS Z_neg Z VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_3_x4_1 Z Z_neg VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_3_x4_0 VSS Z_neg Z VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_9_0_m2_1 net_2_0_1 A4 VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_8_0_m2_1 net_1_0_1 A3 net_2_0_1 VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_7_0_m2_1 net_0_0_1 A2 net_1_0_1 VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_6_0_m2_1 Z_neg A1 net_0_0_1 VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_6_0_m2_0 net_0_0_0 A1 Z_neg VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_7_0_m2_0 net_1_0_0 A2 net_0_0_0 VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_8_0_m2_0 net_2_0_0 A3 net_1_0_0 VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_9_0_m2_0 VDD A4 net_2_0_0 VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_3_x4_3 Z Z_neg VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_3_x4_2 VDD Z_neg Z VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_3_x4_1 Z Z_neg VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_3_x4_0 VDD Z_neg Z VNW pfet_05v0 W=1.22e-06 L=5e-07
 .ENDS
 
 vvdd_gate vdd_gate 0 dc {vdd_val}
