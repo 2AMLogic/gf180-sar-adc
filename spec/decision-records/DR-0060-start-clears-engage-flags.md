@@ -26,8 +26,10 @@ Each engage flag updates as `eng <= (arm | eng) & ~endconv & ~start`.
 **Contract on ratification:** after power-up, hold `start` high across at
 least one rising `clk` edge. The first `drdy` word after `start` is released
 does not depend on controller state from before `start`, so no conversion
-needs to be discarded. Its accuracy is that of any later conversion (the
-functional grid below misses it by -1 LSB at one corner). A `start` during a
+needs to be discarded on that account. This contract claims no code accuracy:
+the functional grid below reads -1 LSB at one corner, and no first-word result
+exists with delayed comparator decisions (witnessed first-word results cover
+the added-delay-0 `ok` loop only). A `start` during a
 conversion aborts it and suppresses its `drdy`. The output bus is valid only
 when qualified by `drdy`: the register loads whenever `ph[14]` is high, so a
 `start` sampled on the edge leaving phase 14 still loads the interrupted
@@ -109,6 +111,8 @@ initial conditions with the flags clear and never drives `start`.
   witness: its `err_*_first_*` values alone do not show a word was compared.
 - The five-loop parent deck `sim/sar-logic-timing-gates` was regenerated and
   not run.
+- The switch-decode checks (`sw_conflict_*`, `nside_cells_*`) still start at
+  `FROM=1.5u`, so decode during the first conversion is not measured.
 - The pre-layout grids simulate the synthesized netlist, not the routed one.
 
 ## Spec lines affected

@@ -35,7 +35,7 @@
       "index": 4,
       "category": "manual",
       "file": "../rtl/sar_ctrl.v",
-      "line": 156,
+      "line": 194,
       "original_code": "ph[15]",
       "mutated_code": "ph[14]",
       "detectability_argument": "drdy one phase early drdy compared per cycle."

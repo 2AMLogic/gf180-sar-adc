@@ -201,11 +201,11 @@ def render_record(
   (written from the qualified SPEF by `sdf_sar_ctrl.py`, record `{sta_rid}.mcu7t5v0.sta_sdf`).
   Cited as `7.digital` in `signoff/gf180-sar-adc.manifest.json` (issue #645): the graded citation is
   the setup-binding slowest corner `ss_125C_3v00`; the other four corners are committed beside it.
-- **Verdict**: **{verdict}** -- the bench is `test_sar_ctrl.py` UNMODIFIED from #642 (`5.digital`):
-  swapping `sources` to the routed netlist and adding `options.sdf` is the only difference. The
-  suite's sensitivity (nine RTL mutants killed) is #642's mutation record; mutation testing is not
-  combinable with `options.sdf` (klt rejects the pair), so the gate-level leg carries no mutants of
-  its own.
+- **Verdict**: **{verdict}** -- the bench is the `test_sar_ctrl.py` the RTL leg (`5.digital`)
+  runs, not a gate-level variant (hash below): swapping `sources` to the routed netlist and adding
+  `options.sdf` is the only difference. The suite's sensitivity is measured by the RTL leg's
+  mutation record (`design/sar-logic/tb/reports/`); mutation testing is not combinable with
+  `options.sdf` (klt rejects the pair), so the gate-level leg carries no mutants of its own.
 
 | Corner | Tests | SDF | Icarus-dropped SDF classes | Verdict |
 | --- | --- | --- | --- | --- |
