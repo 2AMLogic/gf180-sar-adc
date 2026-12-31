@@ -1,0 +1,389 @@
+{
+  "schema_version": 1,
+  "engine": "yosys-sequential",
+  "engine_version": "0.67+post",
+  "yosys_binary": "/home/ubuntu/.local/bin/yosys",
+  "sim_backend": "iverilog",
+  "status": "equivalent",
+  "gold": {
+    "top": "sar_ctrl_a",
+    "sources": [
+      "/home/ubuntu/GitHub/gf180-sar-adc/.loom/worktrees/issue-328/design/sar-logic/rtl/sar_ctrl.v"
+    ],
+    "liberty": null,
+    "parameters": {},
+    "defines": {}
+  },
+  "gate": {
+    "top": "sar_ctrl_a",
+    "sources": [
+      "/home/ubuntu/GitHub/gf180-sar-adc/.loom/worktrees/issue-328/design/sar-logic/flow/sar_ctrl/netlist/sar_ctrl.mcu9t5v0.synth.v"
+    ],
+    "liberty": "/home/ubuntu/.ciel/gf180mcuD/libs.ref/gf180mcu_fd_sc_mcu9t5v0/lib/gf180mcu_fd_sc_mcu9t5v0__tt_025C_3v30.lib",
+    "parameters": {},
+    "defines": {}
+  },
+  "port_map": null,
+  "timeout_s": 120,
+  "elapsed_s": 0.456,
+  "induction_depth": 4,
+  "counterexample": null,
+  "diagnostics": [],
+  "transition_check": null,
+  "coverage": {
+    "output_bits": {
+      "count": 67,
+      "ports": [
+        {
+          "name": "c0",
+          "width": 1
+        },
+        {
+          "name": "c1",
+          "width": 1
+        },
+        {
+          "name": "c2",
+          "width": 1
+        },
+        {
+          "name": "c3",
+          "width": 1
+        },
+        {
+          "name": "c4",
+          "width": 1
+        },
+        {
+          "name": "c5",
+          "width": 1
+        },
+        {
+          "name": "c6",
+          "width": 1
+        },
+        {
+          "name": "c7",
+          "width": 1
+        },
+        {
+          "name": "c8",
+          "width": 1
+        },
+        {
+          "name": "c9",
+          "width": 1
+        },
+        {
+          "name": "drdy",
+          "width": 1
+        },
+        {
+          "name": "rel_n_128n",
+          "width": 1
+        },
+        {
+          "name": "rel_n_128p",
+          "width": 1
+        },
+        {
+          "name": "rel_n_16n",
+          "width": 1
+        },
+        {
+          "name": "rel_n_16p",
+          "width": 1
+        },
+        {
+          "name": "rel_n_1n",
+          "width": 1
+        },
+        {
+          "name": "rel_n_1p",
+          "width": 1
+        },
+        {
+          "name": "rel_n_256n",
+          "width": 1
+        },
+        {
+          "name": "rel_n_256p",
+          "width": 1
+        },
+        {
+          "name": "rel_n_2n",
+          "width": 1
+        },
+        {
+          "name": "rel_n_2p",
+          "width": 1
+        },
+        {
+          "name": "rel_n_32n",
+          "width": 1
+        },
+        {
+          "name": "rel_n_32p",
+          "width": 1
+        },
+        {
+          "name": "rel_n_4n",
+          "width": 1
+        },
+        {
+          "name": "rel_n_4p",
+          "width": 1
+        },
+        {
+          "name": "rel_n_64n",
+          "width": 1
+        },
+        {
+          "name": "rel_n_64p",
+          "width": 1
+        },
+        {
+          "name": "rel_n_8n",
+          "width": 1
+        },
+        {
+          "name": "rel_n_8p",
+          "width": 1
+        },
+        {
+          "name": "samp_tp_n",
+          "width": 1
+        },
+        {
+          "name": "sel_hi_n_128n",
+          "width": 1
+        },
+        {
+          "name": "sel_hi_n_128p",
+          "width": 1
+        },
+        {
+          "name": "sel_hi_n_16n",
+          "width": 1
+        },
+        {
+          "name": "sel_hi_n_16p",
+          "width": 1
+        },
+        {
+          "name": "sel_hi_n_1n",
+          "width": 1
+        },
+        {
+          "name": "sel_hi_n_1p",
+          "width": 1
+        },
+        {
+          "name": "sel_hi_n_256n",
+          "width": 1
+        },
+        {
+          "name": "sel_hi_n_256p",
+          "width": 1
+        },
+        {
+          "name": "sel_hi_n_2n",
+          "width": 1
+        },
+        {
+          "name": "sel_hi_n_2p",
+          "width": 1
+        },
+        {
+          "name": "sel_hi_n_32n",
+          "width": 1
+        },
+        {
+          "name": "sel_hi_n_32p",
+          "width": 1
+        },
+        {
+          "name": "sel_hi_n_4n",
+          "width": 1
+        },
+        {
+          "name": "sel_hi_n_4p",
+          "width": 1
+        },
+        {
+          "name": "sel_hi_n_64n",
+          "width": 1
+        },
+        {
+          "name": "sel_hi_n_64p",
+          "width": 1
+        },
+        {
+          "name": "sel_hi_n_8n",
+          "width": 1
+        },
+        {
+          "name": "sel_hi_n_8p",
+          "width": 1
+        },
+        {
+          "name": "sel_in_n",
+          "width": 1
+        },
+        {
+          "name": "sel_lo_n_128n",
+          "width": 1
+        },
+        {
+          "name": "sel_lo_n_128p",
+          "width": 1
+        },
+        {
+          "name": "sel_lo_n_16n",
+          "width": 1
+        },
+        {
+          "name": "sel_lo_n_16p",
+          "width": 1
+        },
+        {
+          "name": "sel_lo_n_1n",
+          "width": 1
+        },
+        {
+          "name": "sel_lo_n_1p",
+          "width": 1
+        },
+        {
+          "name": "sel_lo_n_256n",
+          "width": 1
+        },
+        {
+          "name": "sel_lo_n_256p",
+          "width": 1
+        },
+        {
+          "name": "sel_lo_n_2n",
+          "width": 1
+        },
+        {
+          "name": "sel_lo_n_2p",
+          "width": 1
+        },
+        {
+          "name": "sel_lo_n_32n",
+          "width": 1
+        },
+        {
+          "name": "sel_lo_n_32p",
+          "width": 1
+        },
+        {
+          "name": "sel_lo_n_4n",
+          "width": 1
+        },
+        {
+          "name": "sel_lo_n_4p",
+          "width": 1
+        },
+        {
+          "name": "sel_lo_n_64n",
+          "width": 1
+        },
+        {
+          "name": "sel_lo_n_64p",
+          "width": 1
+        },
+        {
+          "name": "sel_lo_n_8n",
+          "width": 1
+        },
+        {
+          "name": "sel_lo_n_8p",
+          "width": 1
+        }
+      ]
+    },
+    "equiv_cells": {
+      "total": 122,
+      "proven": 122,
+      "unproven": 0
+    },
+    "registers": {
+      "gold": 30,
+      "gate": 45,
+      "compared": 30,
+      "names": [
+        "c0_r",
+        "c1_r",
+        "c2_r",
+        "c3_r",
+        "c4_r",
+        "c5_r",
+        "c6_r",
+        "c7_r",
+        "c8_r",
+        "c9_r",
+        "eng1",
+        "eng2",
+        "eng3",
+        "eng4",
+        "eng5",
+        "eng6",
+        "eng7",
+        "eng8",
+        "eng9",
+        "ph",
+        "q0",
+        "q1",
+        "q2",
+        "q3",
+        "q4",
+        "q5",
+        "q6",
+        "q7",
+        "q8",
+        "q9"
+      ]
+    }
+  },
+  "artifacts": {
+    "script_path": "/home/ubuntu/GitHub/gf180-sar-adc/.loom/worktrees/issue-328/design/sar-logic/flow/sar_ctrl/reports/.klt/equiv/equiv_seq_stage1.ys",
+    "netlist_path": "/home/ubuntu/GitHub/gf180-sar-adc/.loom/worktrees/issue-328/design/sar-logic/flow/sar_ctrl/reports/.klt/equiv/equiv_seq_netlist.v",
+    "log_path": "/home/ubuntu/GitHub/gf180-sar-adc/.loom/worktrees/issue-328/design/sar-logic/flow/sar_ctrl/reports/.klt/equiv/equiv_seq_stage1.log",
+    "stage2_script_path": null,
+    "stage2_log_path": null,
+    "stage1_blacklist_path": null,
+    "transition_miter_path": null,
+    "transition_script_path": null,
+    "transition_log_path": null,
+    "attempt_dir": "/home/ubuntu/GitHub/gf180-sar-adc/.loom/worktrees/issue-328/design/sar-logic/flow/sar_ctrl/reports/.klt/equiv/runs/run-lfbyq1_0"
+  },
+  "provenance": {
+    "klt_version": "0.10.17.dev612+gd79ae9d6c83a",
+    "klt_git_commit": "d79ae9d6c83a7ff5ead7818a4696fad749807c47",
+    "klt_reinstall_spec": "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@d79ae9d6c83a7ff5ead7818a4696fad749807c47",
+    "klayout_version": "0.30.14",
+    "pdk": null,
+    "deck": null,
+    "input": {
+      "content_hash": "sha256:f3119d42a4de272c20a64a6ac685ef452b65f6040cd8dd8b541b63d3bbbb45e4",
+      "role": "source",
+      "source_hashes": {
+        "gold": [
+          {
+            "path": "/home/ubuntu/GitHub/gf180-sar-adc/.loom/worktrees/issue-328/design/sar-logic/rtl/sar_ctrl.v",
+            "sha256": "9f38225008aa1b347d03112cb3df3e04755beaeebd9a03e8755b9330909cb989"
+          }
+        ],
+        "gate": [
+          {
+            "path": "/home/ubuntu/GitHub/gf180-sar-adc/.loom/worktrees/issue-328/design/sar-logic/flow/sar_ctrl/netlist/sar_ctrl.mcu9t5v0.synth.v",
+            "sha256": "5dd150be030eb256348a7d354d59a5d7e4805d2e6d2ffe4d1136ae5967e61825"
+          }
+        ]
+      },
+      "aux_content_hash": "sha256:1157d0aa147dba75a214708197d7a046f970175d723cdec108025f6f06727c12"
+    }
+  }
+}
