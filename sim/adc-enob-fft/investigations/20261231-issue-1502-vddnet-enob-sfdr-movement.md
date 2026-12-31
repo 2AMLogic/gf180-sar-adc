@@ -114,10 +114,12 @@ Values are identical in both compat modes.
   after joining continuation lines and removing quoting and whitespace, leaves
   no difference in any of the 50 sections. This is a textual comparison; the
   matching codes are the measured control.
-- **Capture witnesses.** All 32 units pass the `tb.json` coverage witnesses:
-  `code_max` 989 to 990 (floor 900), `code_min` 33 to 34 (ceiling 124), V_REF
-  droop 3.35 to 4.48 mV (ceiling 50 mV). A capture PASS says the capture is
-  valid; it is **not** a spec verdict.
+- **Capture witnesses.** All 32 units pass the `tb.json` checks on the
+  testbench's full-window measures: `code_max` 989 to 990 (900 to 1023.5),
+  `code_min` 33 to 34 (−0.5 to 124), V_REF droop 3.35 to 4.48 mV (ceiling
+  50 mV). The droop process spread, taken at fixed supply within each
+  deck/PDK/mode, is at least 8.1 % (floor 3 %). A capture PASS says the capture
+  is valid; it is **not** a spec verdict.
 
 ## Matched endpoints against their historical records
 
@@ -140,13 +142,15 @@ each other.
 Outside `ADC_TOP` the two network decks are identical (258 non-comment lines).
 Inside it:
 
+All counts below are inside `ADC_TOP` only:
+
 | | October deck | December deck |
 |---|---|---|
-| `pfet_03v3` instances | 157 | 229 |
+| `pfet_03v3` instances | 148 | 220 |
 | of which L = 0.28 µm: | 74 at W = 20 µm | 2 at W = 20 µm, 144 at W = 10 µm |
-| total `pfet_03v3` / `nfet_03v3` width, µm | 2118 / 1209 | 2118 / 1209 |
-| `R` lines in `ADC_TOP` and the testbench | 3237 | 3525 |
-| `C` lines | 590 | 580 |
+| total `pfet_03v3` / `nfet_03v3` width, µm | 2072 / 1036 | 2072 / 1036 |
+| `R` lines | 3233 | 3521 |
+| `C` lines | 586 | 576 |
 
 So 72 decode-bank PMOS devices of W = 20 µm became 144 of W = 10 µm (the
 DR-0050 shared-S/D fold, commit `91b296ad`) at unchanged total width, and the
@@ -197,6 +201,9 @@ done
 # into $RUNS/rerun with --report-out $RUNS/rerun.report.json
 python3 $D/collate.py --repo . --restored $REST --runs $RUNS --out results.json
 ```
+
+To re-collate the archived captures without simulating, restore the issue #1502
+manifest into `$EV` and pass `--runs $EV/$D`.
 
 Rebuilding the decks this way was checked against the job reports: all 32 unit
 decks and every file they include are byte-identical to what ran.
