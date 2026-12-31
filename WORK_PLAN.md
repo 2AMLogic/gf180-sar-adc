@@ -3,12 +3,12 @@
 Current queue from GitHub labels. Updated through Guide document maintenance.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-31T10:00:28Z (snapshot; compare against live labels)_
+_Generated: 2026-12-31T17:30:50Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-- **#1489**: sim: 45-point grid of record for the corrected CDAC leg-load deck (#1471) *(held: champion ratification hold)*
+_None._
 
 ## Very Important
 
@@ -30,7 +30,6 @@ _None._
 - **#1320**: Expected-code reference of the 64-conversion functional deck is biased +0.19 LSB by the ramp rate — err_* = −1 at ss_125c_2.97v
 - **#1402**: layout: MOSFETs have no Poly2 end cap and field Poly2 abuts COMP (native DRC PL.4/PL.5/DF.6 on adc_block)
 - **#1404**: layout: CDAC dummy caps have FuseTop without CAP_MK (native DRC MIMTM.7)
-- **#1471**: Run the 45-point grid on the corrected CDAC leg-load deck (DR-0056, follow-up to #1319)
 
 ## Ready
 
@@ -55,7 +54,6 @@ Issues currently being built (`loom:building`).
 - **#1367**: Use the exact-build klt check for the DRC, LVS and parasitics runners
 - **#1402**: layout: MOSFETs have no Poly2 end cap and field Poly2 abuts COMP (native DRC PL.4/PL.5/DF.6 on adc_block)
 - **#1403**: CDAC unit MiM cap is 16 um2, below the 25 um2 minimum (native DRC MIMTM.8a) -- needs a spec decision
-- **#1471**: Run the 45-point grid on the corrected CDAC leg-load deck (DR-0056, follow-up to #1319)
 
 ## PRs Awaiting Review
 
@@ -68,7 +66,7 @@ PRs waiting on Judge (`loom:review-requested`).
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides), and PRs marked `*(draft: not queued)*` are drafts the Champion queue skips.
 
-- **#1489**: sim: 45-point grid of record for the corrected CDAC leg-load deck (#1471) — closes #1471 *(held: champion ratification hold)*
+_None._
 
 ## Proposed
 
@@ -91,7 +89,6 @@ Issues carrying `loom:curated`.
 - **#1403**: CDAC unit MiM cap is 16 um2, below the 25 um2 minimum (native DRC MIMTM.8a) -- needs a spec decision *(curated)*
 - **#1404**: layout: CDAC dummy caps have FuseTop without CAP_MK (native DRC MIMTM.7) *(curated)*
 - **#1426**: PEX runner probes klt identity and runs klt pex from different working directories *(curated)* *(held)*
-- **#1471**: Run the 45-point grid on the corrected CDAC leg-load deck (DR-0056, follow-up to #1319) *(curated)*
 
 ## Proposed (Architect / Hermit)
 
@@ -100,6 +97,7 @@ Issues carrying `loom:curated`.
 - **#1487**: Use the shared SAR cell-library constant in LEF and fleet staging *(hermit)*
 - **#1490**: Drop the unused corner argument from SAR gate replay verdicts *(hermit)*
 - **#1493**: Drop the unused repo_root argument from flow_env.klt_version *(hermit)*
+- **#1499**: Share CDAC bottom-plate detection between remediation and the raw-pin check *(hermit)*
 
 ## Epics
 
@@ -109,15 +107,15 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 1 |
+| Operator merge-risk holds | 0 |
 | Very important | 0 |
-| Important | 11 |
+| Important | 10 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 7 |
+| In Progress (`loom:building`) | 6 |
 | Held, no other bucket | 4 |
 | PRs awaiting review | 2 |
-| Approved PRs awaiting merge | 1 |
-| Curated | 18 |
-| Architect / Hermit proposals | 5 |
+| Approved PRs awaiting merge | 0 |
+| Curated | 17 |
+| Architect / Hermit proposals | 6 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
