@@ -2707,6 +2707,9 @@ def deck_results(
     derived from. The attestation therefore counts a transcript exactly
     when the score and the retained log have it, and
     :func:`deck_execution_summary` reads it instead of the artifacts again.
+
+    Each point's log is written once: by :func:`runner.score_output` for a
+    unit that is handed to it, and here for every unit that is not.
     """
     log_dir.mkdir(parents=True, exist_ok=True)
     units = {
@@ -2754,31 +2757,27 @@ def deck_results(
                         + (f"; {message}" if message else ""),
             ))
             continue
-        # From here the streams exist: keep them whatever the checks below say.
-        log_path.write_text(transcript)
+        # From here the streams exist and are kept whatever the checks below
+        # say, written once: by the scorer for a unit that passes them (it
+        # files the transcript before it parses it), here for a rejected one.
         if not check.deck_sha256_match:
-            results.append(PointResult(
-                point=point, status="error", seconds=seconds, deck=deck_name, log=log_name,
-                message=(
-                    f"the runner executed deck sha256 {unit.get('deck_sha256')}, not the deck "
-                    f"the harness composed ({build.deck_sha256(corner_id)})"
-                ),
+            rejection = (
+                f"the runner executed deck sha256 {unit.get('deck_sha256')}, not the deck "
+                f"the harness composed ({build.deck_sha256(corner_id)})"
+            )
+        elif check.worker_error:
+            rejection = check.worker_error
+        elif unit.get("exit_code") is None:
+            rejection = message or "the engine never launched for this unit"
+        else:
+            results.append(runner.score_output(
+                tb, point, transcript, unit.get("exit_code"), seconds, deck_name, log_name, log_path,
             ))
             continue
-        if check.worker_error:
-            results.append(PointResult(
-                point=point, status="error", seconds=seconds, deck=deck_name, log=log_name,
-                message=check.worker_error,
-            ))
-            continue
-        if unit.get("exit_code") is None:
-            results.append(PointResult(
-                point=point, status="error", seconds=seconds, deck=deck_name, log=log_name,
-                message=message or "the engine never launched for this unit",
-            ))
-            continue
-        results.append(runner.score_output(
-            tb, point, transcript, unit.get("exit_code"), seconds, deck_name, log_name, log_path,
+        log_path.write_text(transcript)
+        results.append(PointResult(
+            point=point, status="error", seconds=seconds, deck=deck_name, log=log_name,
+            message=rejection,
         ))
     return results, DeckAttestation(staged, checks)
 
