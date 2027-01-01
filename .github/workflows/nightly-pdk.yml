@@ -950,7 +950,9 @@ jobs:
           log="${RUNNER_TEMP}/klt-parasitics.log"
           status=0
           python3 layout/adc-top/parasitics/run_extract_parasitics.py --check 2>&1 | tee "${log}" || status=$?
-          exit "${status}"
+          # TEMPORARY, issue #1512 check: fail this step whatever the runner said.
+          echo 'ERROR (tooling): forced failure, the report-failures check for #1512. NOT a real drift. "double" `tick` $dollar %25 <tag> back\slash é §' | tee -a "${log}"
+          exit 1
 
       - name: ADC_BLOCK LEF abstract generator (klt A + real PDK)
         id: lef
