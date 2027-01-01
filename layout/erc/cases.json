@@ -101,7 +101,7 @@
     ],
     "layout": "layout/adc-top/adc_block.gds",
     "layout_top": "ADC_BLOCK",
-    "layout_sha256": "42ee7a736ae737ed0d8e9a9cc9a6913fab90341910d380b5ec427b67d1cb7c8f",
+    "layout_sha256": "cd1021c126b8fd549261ec9a9671f19f441607b27144729667fade4ebb23a23e",
     "cases": [
         {
             "name": "adc_block.supply",
