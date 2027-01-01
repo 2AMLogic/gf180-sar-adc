@@ -468,7 +468,7 @@ def synthesize_one(
                 cell_library=cell_library,
                 pdk=pdk,
                 liberty=liberty,
-                klt_v=klt_version(REPO_ROOT),
+                klt_v=klt_version(),
                 yosys_v=yosys_version(),
                 synth_resp=synth_resp,
                 counts=counts,

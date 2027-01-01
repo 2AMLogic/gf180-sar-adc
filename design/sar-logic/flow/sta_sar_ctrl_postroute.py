@@ -416,7 +416,7 @@ def run_multicorner_mode(*, pdk: Pdk, rid: str, when, write_record: bool) -> int
         rid=rid,
         when=when,
         pdk=pdk,
-        klt_v=klt_version(REPO_ROOT),
+        klt_v=klt_version(),
         response=response,
         dirty=working_tree_dirty(REPO_ROOT, OWN_OUTPUT_PREFIXES),
         sha=sha,
