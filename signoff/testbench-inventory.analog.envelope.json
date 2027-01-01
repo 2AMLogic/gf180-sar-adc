@@ -689,7 +689,7 @@
         "role": "testbench",
         "path": "sim/characterize.sh",
         "passed": true,
-        "content_hash": "sha256:d354c61192a84373697e6f5be798b5bd89c508a8e06e53c113447711f9ff89a8"
+        "content_hash": "sha256:a02c594f58896bb8b8dbf3d937f2c3aa94d884e0086d42e519e6c8a8771d11d6"
       },
       {
         "check": "present",
