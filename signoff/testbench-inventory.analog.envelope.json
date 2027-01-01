@@ -1137,7 +1137,7 @@
         "role": "testbench",
         "path": "sim/vdd-full-pvt/run_full_pvt.sh",
         "passed": true,
-        "content_hash": "sha256:bb3912b2300cd446849d5043fcbfe48e34760a9c4fb461e6c96caae08bae50f9"
+        "content_hash": "sha256:7ea88d3edef64c3e8ad5bdbe311976b9580b04c0c0f23299090eedfc46c5e2dc"
       },
       {
         "check": "present",
