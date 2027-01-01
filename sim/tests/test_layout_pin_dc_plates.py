@@ -31,3 +31,30 @@ class LayoutPinBottomPlates(unittest.TestCase):
             "ADC_TOP",
         )
         self.assertEqual(_rail_to_plates(nl, R._collect_bottom_plates(nl)), {})
+
+    def test_one_connection_walk_feeds_both_callers(self):
+        nl = R.parse(
+            ".SUBCKT ADC_TOP pinn pinp sel_in topn topp vdd vss\n"
+            "X1 bp1__t0 sel_in pinp__t0 vss nfet_03v3\n"  # plate on the drain
+            "X2 pinp__t1 sel_in bp1__t1 vdd pfet_03v3\n"  # plate on the source
+            "X3 bp1__t2 sel_in bp2__t0 vss nfet_03v3\n"  # two plates: not a leg
+            "X4 n1 sel_in n2 vss nfet_03v3\n"  # no plate
+            "X5 vss sel_in bp2__t1 vss nfet_03v3\n"  # a supply leg
+            "X6 bp2__t2 sel_in pinn__t0 vss nfet_03v3\n"
+            f"X7 topp bp1__t3 {R.MIM_SUBCKT}\n"
+            f"X8 topn bp2__t3 {R.MIM_SUBCKT}\n"
+            ".ENDS ADC_TOP\n",
+            "ADC_TOP",
+        )
+        plates = R._collect_bottom_plates(nl)
+        self.assertEqual(plates, {"bp1", "bp2"})
+        self.assertEqual(
+            list(R._bottom_plate_connections(nl, plates)),
+            [("pinp", "bp1"), ("pinp", "bp1"), ("vss", "bp2"), ("pinn", "bp2")],
+        )
+        # The raw-pin check keeps every leg source; remediation drops the supply.
+        self.assertEqual(
+            _rail_to_plates(nl, plates),
+            {"pinp": {"bp1"}, "vss": {"bp2"}, "pinn": {"bp2"}},
+        )
+        self.assertEqual(R._find_input_rails(nl, plates), ["pinp", "pinn"])

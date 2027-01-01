@@ -123,7 +123,7 @@ def run_corner(pdk: Pdk, request_path: Path, run_dir: Path) -> dict:
         ) from None
 
 
-def corner_verdict(corner: str, response: dict, sdf: Path) -> tuple[bool, list[str]]:
+def corner_verdict(response: dict, sdf: Path) -> tuple[bool, list[str]]:
     """Pass iff the suite passed, the run was SDF-annotated, and the SDF the
     runner hashed is the committed file this driver pointed it at."""
     problems: list[str] = []
@@ -298,7 +298,7 @@ def main() -> int:
         if results_xml.is_file():
             shutil.copy(results_xml, out / f"results_icarus.{corner}.xml")
         shutil.rmtree(run_dir, ignore_errors=True)
-        ok, problems = corner_verdict(corner, response, sdfs[corner])
+        ok, problems = corner_verdict(response, sdfs[corner])
         corners.append((corner, response, sdfs[corner], ok, problems))
         print(f"  {'PASS' if ok else 'FAIL'}: {response.get('passed_count')}/{response.get('test_count')} tests"
               + (f" -- {'; '.join(problems)}" if problems else ""))

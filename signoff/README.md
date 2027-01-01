@@ -7,7 +7,7 @@ signoff --manifest`, with the grader's own output committed under
 [`reports/`](reports/) and re-derived by CI on every pull request.
 
 Current verdict — record <!-- signoff:current-record -->
-[`20270101-135648-cf00f6d8`](records/20270101-135648-cf00f6d8.md):
+[`20270101-140028-cbe15bb4`](records/20270101-140028-cbe15bb4.md):
 
 ```
 block: gf180-sar-adc  kind: mixed-signal
@@ -350,7 +350,7 @@ footnotes above). Each row's
 reasoning — and every coverage disclosure the checklist requires the
 *claimant* to make, which a `met` verdict does not discharge — is not
 in <!-- signoff:current-record -->
-[`records/20270101-135648-cf00f6d8.md`](records/20270101-135648-cf00f6d8.md)
+[`records/20270101-140028-cbe15bb4.md`](records/20270101-140028-cbe15bb4.md)
 alone. Each record's own title says what it re-pinned or re-pointed and
 whether it moved a row, and its `**Supersedes:**` line links its predecessor,
 so the chain behind the citation above is read by walking it backwards from
@@ -552,6 +552,8 @@ stays true whichever record the citation above names:
   V_DD network arm running the preflighted deck; verdict unchanged at 20/22, no row moved.
 - [`20270101-135648-cf00f6d8`](records/20270101-135648-cf00f6d8.md) — item 9 (analog) re-attested over the V_DD
   wrapper's one-run-per-checkout lock (PR #1519 review); verdict unchanged at 20/22, no row moved.
+- [`20270101-140028-cbe15bb4`](records/20270101-140028-cbe15bb4.md) — item 9 (analog) re-attested over issue #1485's
+  single campaign result handler in `sim/characterize.sh`; verdict unchanged at 20/22, no row moved.
 
 ## What is here
 

@@ -13,7 +13,9 @@ into a throwaway tree so nothing is written under the repo's sim/ evidence or
 
 Stub `python3` behaviour is chosen per sweep point through environment
 variables: GEN_FAIL=<tag> fails variant generation for that point;
-RUN_FAIL=<tag>[:code] makes that point's `run_corners.py` exit non-zero.
+RUN_FAIL=<tag>[:code] makes that point's `run_corners.py` exit non-zero;
+CAMPAIGN_FAIL=<manifest>[:code][,...] makes those ordinary `_run` campaigns
+in `sim/characterize.sh` exit non-zero (#1485).
 """
 
 from __future__ import annotations
@@ -50,6 +52,14 @@ case "$args" in
       exit "$code"
     fi
     exit 0;;
+  *run_corners.py*)
+    for spec in ${CAMPAIGN_FAIL//,/ }; do
+      if [[ "$args" == *"run_corners.py ${spec%%:*} "* ]]; then
+        code="${spec#*:}"; [ "$code" = "$spec" ] && code=1
+        exit "$code"
+      fi
+    done
+    exit 0;;
 esac
 exit 0
 """
@@ -80,7 +90,8 @@ class _Tree(unittest.TestCase):
         _exe(self.bin / "python3", PY_STUB)
 
     def _env(self, **extra: str) -> dict[str, str]:
-        env = {k: v for k, v in os.environ.items() if k not in ("GEN_FAIL", "RUN_FAIL")}
+        env = {k: v for k, v in os.environ.items()
+               if k not in ("GEN_FAIL", "RUN_FAIL", "CAMPAIGN_FAIL")}
         env["PATH"] = f"{self.bin}:{env['PATH']}"
         env["CHARACTERIZE_WORK"] = str(self.root / "work")
         env["JOBS"] = "1"
@@ -93,9 +104,10 @@ class _Tree(unittest.TestCase):
             capture_output=True, text=True, env=self._env(**env), cwd=self.root,
         )
 
-    def characterize(self, **env: str) -> subprocess.CompletedProcess:
+    def characterize(self, mode: str = "characterize",
+                     **env: str) -> subprocess.CompletedProcess:
         return subprocess.run(
-            ["bash", str(self.root / "sim/characterize.sh"), "characterize"],
+            ["bash", str(self.root / "sim/characterize.sh"), mode],
             capture_output=True, text=True, env=self._env(**env), cwd=self.root,
         )
 
@@ -170,6 +182,57 @@ class CharacterizeVcmClassification(_Tree):
         fake = self.root / "fake_sweep.sh"
         _exe(fake, "#!/usr/bin/env bash\necho '  ideal exit=0'\nexit 1\n")
         self.assert_sweep_failed(self.characterize(VCM_SWEEP_SCRIPT=str(fake)))
+
+
+class CharacterizeOrdinaryCampaignFailure(_Tree):
+    """`_run` hands run_corners.py's exit status straight to `_report` (#1485).
+
+    A failed ordinary campaign must reach the summary with its exact status,
+    and every later campaign -- through `_run` and through the bespoke
+    `_report` callers alike -- must still run, in both modes.
+    """
+
+    FIRST = "sar-logic-functional (Resolution, Interface)"
+    LAST_RUN = "adc-power extracted, GOVERNING (Power)"
+
+    def assert_first_failed(self, r: subprocess.CompletedProcess, status: int) -> None:
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn(f"FAIL  {self.FIRST} (exit {status})", r.stdout)
+        self.assertIn("FAIL: 1 campaign(s) did not pass.", r.stdout)
+        self.assertNotIn("PASS: every campaign", r.stdout)
+        # Later campaigns still ran, through both reporters.
+        self.assertIn(f"OK    {self.LAST_RUN}", r.stdout)
+        self.assertIn("OK    vcm-drive-impedance", r.stdout)
+        self.assertIn("OK    mc-cdac-mismatch", r.stdout)
+
+    def test_smoke_reports_exact_status_and_continues(self) -> None:
+        for status in (7, 2):
+            with self.subTest(status=status):
+                self.assert_first_failed(
+                    self.characterize("smoke", CAMPAIGN_FAIL=f"sar-logic-functional:{status}"),
+                    status,
+                )
+
+    def test_characterize_reports_exact_status_and_continues(self) -> None:
+        for status in (7, 2):
+            with self.subTest(status=status):
+                self.assert_first_failed(
+                    self.characterize(CAMPAIGN_FAIL=f"sar-logic-functional:{status}"),
+                    status,
+                )
+
+    def test_failures_count_across_both_reporters(self) -> None:
+        r = self.characterize(
+            CAMPAIGN_FAIL="sar-logic-functional:7,comparator-offset-mc:2",
+            RUN_FAIL="ideal:3",
+        )
+        self.assertEqual(r.returncode, 3, r.stdout)
+        self.assertIn(f"FAIL  {self.FIRST} (exit 7)", r.stdout)
+        self.assertIn("FAIL  comparator-offset-mc (Offset error, CMRR) (exit 2)", r.stdout)
+        self.assertIn("FAIL  vcm-drive-impedance full sweep (V_CM drive) (exit 1)", r.stdout)
+        self.assertIn("FAIL: 3 campaign(s) did not pass.", r.stdout)
+        self.assertIn(f"OK    {self.LAST_RUN}", r.stdout)
+        self.assertIn("OK    comparator-regeneration extracted", r.stdout)
 
 
 if __name__ == "__main__":

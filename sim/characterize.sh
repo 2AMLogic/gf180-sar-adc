@@ -77,13 +77,8 @@ _run() {
   echo
   echo "-- ${label} (${MODE}) --"
   echo "   python3 sim/run_corners.py $*"
-  if python3 "${SIM_DIR}/run_corners.py" "$@"; then
-    RESULTS+=("OK    ${label}")
-  else
-    local st=$?
-    RESULTS+=("FAIL  ${label} (exit ${st})")
-    FAILURES=$((FAILURES + 1))
-  fi
+  python3 "${SIM_DIR}/run_corners.py" "$@"
+  _report "${label}" "$?"
 }
 
 _report() {

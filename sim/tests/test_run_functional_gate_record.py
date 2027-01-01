@@ -64,7 +64,7 @@ def _committed_corners() -> list[tuple[str, dict, Path, bool, list[str]]]:
     corners = []
     for corner, _ in gate.CORNERS:
         response = _load(corner)
-        ok, problems = gate.corner_verdict(corner, response, _sdf(corner))
+        ok, problems = gate.corner_verdict(response, _sdf(corner))
         corners.append((corner, response, _sdf(corner), ok, problems))
     return corners
 
@@ -102,35 +102,35 @@ class CornerVerdict(unittest.TestCase):
     def test_status_not_pass(self):
         response = _resp("ss_125C_3v00")
         response["status"] = "fail"
-        ok, problems = gate.corner_verdict("ss_125C_3v00", response, _sdf("ss_125C_3v00"))
+        ok, problems = gate.corner_verdict(response, _sdf("ss_125C_3v00"))
         self.assertFalse(ok)
         self.assertTrue(any("status 'fail'" in p for p in problems), problems)
 
     def test_sdf_not_annotated(self):
         response = _resp("ss_125C_3v00")
         response["environment"]["sdf"]["annotated"] = False
-        ok, problems = gate.corner_verdict("ss_125C_3v00", response, _sdf("ss_125C_3v00"))
+        ok, problems = gate.corner_verdict(response, _sdf("ss_125C_3v00"))
         self.assertFalse(ok)
         self.assertTrue(any("environment.sdf.annotated is not true" in p for p in problems), problems)
 
     def test_sdf_block_absent(self):
         response = _resp("ss_125C_3v00")
         del response["environment"]["sdf"]
-        ok, problems = gate.corner_verdict("ss_125C_3v00", response, _sdf("ss_125C_3v00"))
+        ok, problems = gate.corner_verdict(response, _sdf("ss_125C_3v00"))
         self.assertFalse(ok)
         self.assertTrue(any("environment.sdf.annotated is not true" in p for p in problems), problems)
 
     def test_provenance_sdf_hash_wrong(self):
         response = _resp("ss_125C_3v00")
         response["provenance"]["sdf_sha256"] = "0" * 64
-        ok, problems = gate.corner_verdict("ss_125C_3v00", response, _sdf("ss_125C_3v00"))
+        ok, problems = gate.corner_verdict(response, _sdf("ss_125C_3v00"))
         self.assertFalse(ok)
         self.assertTrue(any("provenance.sdf_sha256" in p for p in problems), problems)
 
     def test_sdf_file_swapped(self):
         response = _resp("ss_125C_3v00")
         other = _sdf("tt_025C_3v30")
-        ok, problems = gate.corner_verdict("ss_125C_3v00", response, other)
+        ok, problems = gate.corner_verdict(response, other)
         self.assertFalse(ok)
         self.assertTrue(any("!= committed" in p for p in problems), problems)
 
@@ -140,7 +140,7 @@ class CornerVerdict(unittest.TestCase):
             s for s in response["environment"]["sources"]
             if s.get("path") != "layout/adc-top/sar_ctrl/sar_ctrl.v"
         ]
-        ok, problems = gate.corner_verdict("ss_125C_3v00", response, _sdf("ss_125C_3v00"))
+        ok, problems = gate.corner_verdict(response, _sdf("ss_125C_3v00"))
         self.assertFalse(ok)
         self.assertTrue(any("netlist source pin" in p for p in problems), problems)
 
@@ -151,7 +151,7 @@ class CornerVerdict(unittest.TestCase):
             if s.get("path") == "layout/adc-top/sar_ctrl/sar_ctrl.v"
         ]
         response["environment"]["sources"].append(copy.deepcopy(pinned[0]))
-        ok, problems = gate.corner_verdict("ss_125C_3v00", response, _sdf("ss_125C_3v00"))
+        ok, problems = gate.corner_verdict(response, _sdf("ss_125C_3v00"))
         self.assertFalse(ok)
         self.assertTrue(any("netlist source pin" in p for p in problems), problems)
 
@@ -160,7 +160,7 @@ class CornerVerdict(unittest.TestCase):
         for s in response["environment"]["sources"]:
             if s.get("path") == "layout/adc-top/sar_ctrl/sar_ctrl.v":
                 s["sha256"] = "f" * 64
-        ok, problems = gate.corner_verdict("ss_125C_3v00", response, _sdf("ss_125C_3v00"))
+        ok, problems = gate.corner_verdict(response, _sdf("ss_125C_3v00"))
         self.assertFalse(ok)
         self.assertTrue(any("netlist source pin" in p for p in problems), problems)
 
@@ -169,7 +169,7 @@ class CornerVerdict(unittest.TestCase):
         for s in response["environment"]["sources"]:
             if s.get("path") == "layout/adc-top/sar_ctrl/sar_ctrl.v":
                 s["path"] = None
-        ok, problems = gate.corner_verdict("ss_125C_3v00", response, _sdf("ss_125C_3v00"))
+        ok, problems = gate.corner_verdict(response, _sdf("ss_125C_3v00"))
         self.assertFalse(ok)
         self.assertTrue(any("netlist source pin" in p for p in problems), problems)
 
@@ -206,7 +206,7 @@ class RenderTracksData(unittest.TestCase):
         corners = copy.deepcopy(self.corners)
         corner, response, sdf, _, _ = corners[2]
         response["status"] = "fail"
-        ok, problems = gate.corner_verdict(corner, response, sdf)
+        ok, problems = gate.corner_verdict(response, sdf)
         corners[2] = (corner, response, sdf, ok, problems)
         text = _render(corners)
         self.assertIn("**FAIL**", text)

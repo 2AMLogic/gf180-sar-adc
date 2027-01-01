@@ -121,22 +121,13 @@ def _bias(pin: str, vdd: float) -> float:
 
 def _rail_to_plates(nl: R.Netlist, bottom_plates: set[str]) -> dict[str, set[str]]:
     """net -> the set of bottom-plate nets it reaches through exactly one
-    T-gate channel terminal -- the same structural rule
-    `remediate_extracted._find_input_rails` uses, generalised to return
-    every match (not just the two rail candidates), so this module can look
-    up `pinp`/`pinn`'s own bottom plates directly rather than re-deriving
-    the rule."""
+    T-gate channel terminal. The connections come from
+    `remediate_extracted._bottom_plate_connections`, the walk
+    `_find_input_rails` also reads; this keeps every match (not just the
+    two rail candidates), so this module can look up `pinp`/`pinn`'s own
+    bottom plates directly rather than re-deriving the rule."""
     out: dict[str, set[str]] = {}
-    for card in nl.cards:
-        if not R._is_mos(card):
-            continue
-        d, _g, s, _b = R._mos_terminals(card)
-        chan = [R._hub(d), R._hub(s)]
-        touched = [n for n in chan if n in bottom_plates]
-        if len(touched) != 1:
-            continue
-        bp = touched[0]
-        other = chan[1] if chan[0] == bp else chan[0]
+    for other, bp in R._bottom_plate_connections(nl, bottom_plates):
         out.setdefault(other, set()).add(bp)
     return out
 
