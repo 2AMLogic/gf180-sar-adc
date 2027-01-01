@@ -156,6 +156,13 @@ vdd_provenance() {
   fi
 }
 
+# The V_DD-network deck of one row. ONE definition, used by the preflight
+# that generates it and by the run loop that hands it to run_corners.py, so
+# the network arm runs the deck the preflight checked.
+vdd_variant() {  # $1: tag
+  printf '%s' "${VARIANT_DIR}/tb_${1}_vddnet.spice"
+}
+
 fpvt_preflight_row() {  # tag exp deck extra gov
   local tag="$1" deck="$3" gov="$5" got pin
   if [ -n "$gov" ]; then
@@ -171,9 +178,11 @@ fpvt_preflight_row() {  # tag exp deck extra gov
     provs+=("$(governing_prov "$gov")")
   fi
   provs+=("$(vdd_provenance "$deck" "$gov")")
+  # The ONLY generator call for this row (issue #1506): it is the generator
+  # check, and the deck it writes is the one the network arm runs.
   python3 sim/vdd-drive-impedance/gen_vdd_variant.py --deck "$deck" \
     --z-ohm "$Z_OHM" --c-dec-nf "$C_DEC_NF" --corner-hz "$CORNER_HZ" \
-    --out "${VARIANT_DIR}/tb_${tag}_vddnet.spice" >/dev/null
+    --out "$(vdd_variant "$tag")" >/dev/null
 }
 
 fpvt_banner() {  # tag arm
@@ -183,7 +192,7 @@ fpvt_banner() {  # tag arm
 # Appends this arm's --netlist / --netlist-provenance / --note to `args`.
 fpvt_arm_args() {  # tag arm deck gov
   local tag="$1" arm="$2" deck="$3" gov="$4"
-  local which_deck variant
+  local which_deck
   if [ -n "$gov" ]; then
     which_deck="This is the EXTRACTED deck -- the governing netlist for the ratified row this experiment owns, byte-identical (sha256-checked) to the one governing record $(basename "$gov" .md) ran -- so its paired control is that same deck, unpatched."
   else
@@ -196,15 +205,34 @@ fpvt_arm_args() {  # tag arm deck gov
     fi
     args+=(--note "PAIRED IDEAL-V_DD CONTROL for the issue #393 full-PVT V_DD-pin-network re-run (DR-0036's budget). ${which_deck} It is re-taken at THIS commit, on THIS host, rather than read off an older record, so the paired delta against the V_DD-network arm carries the V_DD network and nothing else. Paired arm: same experiment, same grid, netlist provenance 'V_DD PIN NETWORK AT DR-0036 BUDGET'. See sim/vdd-full-pvt/README.md.")
   else
-    variant="${VARIANT_DIR}/tb_${tag}_vddnet.spice"
-    python3 sim/vdd-drive-impedance/gen_vdd_variant.py --deck "$deck" \
-      --z-ohm "$Z_OHM" --c-dec-nf "$C_DEC_NF" --corner-hz "$CORNER_HZ" \
-      --out "$variant"
-    args+=(--netlist "$variant"
+    # The deck fpvt_preflight_row generated for this row, not a second
+    # generator run: fpvt_main gets here only after the preflight passed for
+    # the same selected rows (issue #1506).
+    args+=(--netlist "$(vdd_variant "$tag")"
       --netlist-provenance "$(vdd_provenance "$deck" "$gov")"
       --note "ISSUE #393: this deck re-run against a REAL external V_DD pin network at DR-0036's derived budget (proposed, not operator-ratified) -- ONE ideal source behind R || L (DC-accurate, resistive above the 1 MHz conversion rate) feeding C_dec to ground at a single shared pin node, from which every supply island is fed through a 0 V ammeter -- instead of the ideal, zero-impedance per-island V_DD sources every existing record in this suite uses. Z_vdd = ${Z_OHM} ohm, C_dec = ${C_DEC_NF} nF. NOT modelled: package inductance (no package model exists, DR-0036 open question 2), on-die rail resistance between the pin and each island, and on-die decoupling (DR-0036 clause 3, unmet as drawn) -- so this grades the EXTERNAL budget alone. Paired same-commit control: the 'PAIRED IDEAL-V_DD CONTROL' record of the same experiment and grid. Differences: sim/vdd-full-pvt/compare_vdd.py; findings: sim/vdd-full-pvt/README.md.")
   fi
 }
+
+# One invocation per checkout. Every run writes the same variant path for a
+# tag, whatever its Z_OHM / C_DEC_NF / CORNER_HZ, so a second run --
+# PREFLIGHT_ONLY=1 included -- could swap the deck under a campaign whose
+# provenance still names the first run's network. Refuse the second run before
+# it generates anything. The flock is on fd 9, which run_corners.py inherits,
+# so it lasts until this script AND the harness it started have exited, even
+# if this script is killed first. It is taken on this directory rather than on
+# a file under sim/.work, so clearing scratch cannot drop it.
+exec 9<"$REPO_ROOT/sim/vdd-full-pvt"
+python3 - <<'PY' || exit 2
+import fcntl, sys
+try:
+    fcntl.flock(9, fcntl.LOCK_EX | fcntl.LOCK_NB)
+except BlockingIOError:
+    sys.exit("PREFLIGHT FAIL: another sim/vdd-full-pvt/run_full_pvt.sh is "
+             "active in this checkout, and both would write the same variant "
+             "decks; wait for it or use a separate clone. Nothing was "
+             "generated or run.")
+PY
 
 mkdir -p "$VARIANT_DIR"
 fpvt_main "$@"
