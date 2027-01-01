@@ -507,7 +507,9 @@ SUBTIE_RISER_COMP_CLEAR = (RISER_W // 2 + 100) + _COMP_SPACE_MIN
 #: risers of the column it occupies: `find_stitch_column`'s own demand, and
 #: comfortably over `poly2.space.1`'s 240. The corridor sits in the widest
 #: inter-riser gap of the row (`place._subtie_riser_column`), sized here so
-#: the assertion below states the real requirement.
+#: the assertion below states the real requirement. `find_stitch_column`
+#: reads this for every column it vets, the well-tap riser's
+#: (`place._route_well_taps`) as well as the strip's.
 SUBTIE_RISER_COLUMN_CLEAR = 300
 assert SUBTIE_RISER_COLUMN_CLEAR >= _POLY2_SPACE_MIN + 50, (
     "substrate-tie stitch corridor clearance is under poly2.space.1 plus "
@@ -1257,7 +1259,6 @@ class _Drop:
     net: str
     x: int
     from_y: int
-    riser_w: int
 
 
 @dataclass
@@ -1299,13 +1300,13 @@ class Channel:
 
     # -- construction ----------------------------------------------------- #
 
-    def drop(self, net: str, x: int, from_y: int, riser_w: int = RISER_W) -> None:
-        """Record a Poly2 riser at `x`, running from `from_y` down to `net`'s
-        track. Drawn by `finish()` (the track's Y is not known until every
-        net's span is)."""
+    def drop(self, net: str, x: int, from_y: int) -> None:
+        """Record a `RISER_W`-wide Poly2 riser at `x`, running from `from_y`
+        down to `net`'s track. Drawn by `finish()` (the track's Y is not
+        known until every net's span is)."""
         if self._finished:
             raise RuntimeError("Channel.drop() after finish()")
-        self._drops.append(_Drop(net=net, x=x, from_y=from_y, riser_w=riser_w))
+        self._drops.append(_Drop(net=net, x=x, from_y=from_y))
 
     def extend(self, net: str, x: int) -> None:
         """Force `net`'s trunk to reach `x` even if no riser lands there --
@@ -1438,9 +1439,9 @@ class Channel:
             riser_bottom = ty0 + (TRUNK_H - RISER_CONTACT) // 2 - 100
             self.cell.shapes(poly2).insert(
                 kdb.Box(
-                    drop.x - drop.riser_w // 2,
+                    drop.x - RISER_W // 2,
                     riser_bottom,
-                    drop.x + drop.riser_w // 2,
+                    drop.x + RISER_W // 2,
                     drop.from_y,
                 )
             )
@@ -1614,22 +1615,24 @@ def find_stitch_column(
     candidates: list[int],
     y_lo: int,
     y_hi: int,
-    *,
-    riser_w: int = RISER_W,
-    clearance: int = 300,
 ) -> int | None:
-    """First `x` in `candidates` where a `riser_w`-wide Poly2 corridor from
-    `y_lo` to `y_hi` clears every drawn `Comp` and `Poly2` by `clearance`.
+    """First `x` in `candidates` where a `RISER_W`-wide Poly2 corridor from
+    `y_lo` to `y_hi` clears every drawn `Comp` and `Poly2` by
+    `SUBTIE_RISER_COLUMN_CLEAR`.
 
     :func:`stitch` asserts only that its corridor does not *intersect*
     either layer, which is the correctness condition (a parasitic device, a
-    short). `clearance` is the manufacturability condition on top of it:
+    short). The clearance is the manufacturability condition on top of it:
     `poly2.space.1` is 240 nm, so a corridor that merely misses an existing
     riser by 1 nm is DRC-dirty rather than wrong. Callers that place a
     corridor into a gap they do not fully control -- the guard-ring strap,
     and any tap whose group abuts a later-drawn structure such as the
     comparator's load-resistor columns -- search with this first and hand
     the winner to `stitch`, which re-checks the strict condition anyway.
+
+    The width and the clearance are the module's constants, not
+    parameters: `place._subtie_riser_column` sizes the gap it reserves from
+    the same two, so the reservation and this check cannot disagree.
 
     Returns `None` when no candidate is clear, so the caller can raise with
     its own context rather than inherit a generic message.
@@ -1641,10 +1644,10 @@ def find_stitch_column(
     for x in candidates:
         probe = kdb.Region(
             kdb.Box(
-                x - riser_w // 2 - clearance,
-                y_lo - clearance,
-                x + riser_w // 2 + clearance,
-                y_hi + clearance,
+                x - RISER_W // 2 - SUBTIE_RISER_COLUMN_CLEAR,
+                y_lo - SUBTIE_RISER_COLUMN_CLEAR,
+                x + RISER_W // 2 + SUBTIE_RISER_COLUMN_CLEAR,
+                y_hi + SUBTIE_RISER_COLUMN_CLEAR,
             )
         )
         if all((region & probe).is_empty() for region in drawn.values()):
