@@ -317,7 +317,9 @@ jobs:
             // Keep the excerpt within its share of NEEDS; see `report-failures`.
             const size = excerpt.replace(/[^ !#-[\]-~]/g, '1234567').length;
             if (size > 24000) {
-              excerpt = excerpt.slice(0, 3000).toWellFormed() + '\n(excerpt cut here; see the run log)';
+              // Going through a Buffer replaces half a character left by the cut.
+              excerpt = Buffer.from(excerpt.slice(0, 3000)).toString() +
+                        '\n(excerpt cut here; see the run log)';
             }
 
             const headline = stage4
@@ -585,7 +587,9 @@ jobs:
             // Keep the excerpt within its share of NEEDS; see `report-failures`.
             const size = excerpt.replace(/[^ !#-[\]-~]/g, '1234567').length;
             if (size > 24000) {
-              excerpt = excerpt.slice(0, 3000).toWellFormed() + '\n(excerpt cut here; see the run log)';
+              // Going through a Buffer replaces half a character left by the cut.
+              excerpt = Buffer.from(excerpt.slice(0, 3000)).toString() +
+                        '\n(excerpt cut here; see the run log)';
             }
 
             const body = [
@@ -1080,7 +1084,9 @@ jobs:
             // Keep the excerpt within its share of NEEDS; see `report-failures`.
             const size = excerpt.replace(/[^ !#-[\]-~]/g, '1234567').length;
             if (size > 24000) {
-              excerpt = excerpt.slice(0, 3000).toWellFormed() + '\n(excerpt cut here; see the run log)';
+              // Going through a Buffer replaces half a character left by the cut.
+              excerpt = Buffer.from(excerpt.slice(0, 3000)).toString() +
+                        '\n(excerpt cut here; see the run log)';
             }
 
             const body = [
@@ -1156,7 +1162,9 @@ jobs:
             // Keep the excerpt within its share of NEEDS; see `report-failures`.
             const size = excerpt.replace(/[^ !#-[\]-~]/g, '1234567').length;
             if (size > 24000) {
-              excerpt = excerpt.slice(0, 3000).toWellFormed() + '\n(excerpt cut here; see the run log)';
+              // Going through a Buffer replaces half a character left by the cut.
+              excerpt = Buffer.from(excerpt.slice(0, 3000)).toString() +
+                        '\n(excerpt cut here; see the run log)';
             }
 
             const body = [

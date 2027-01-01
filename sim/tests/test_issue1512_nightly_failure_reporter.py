@@ -31,6 +31,10 @@ REPORT_OUTPUT = re.compile(r"      ([\w-]+): \$\{\{ steps\.([\w-]+)\.outputs\.re
 
 # Runs one github-script `script:` the way the action does, with a mock client.
 DRIVER = r"""
+// Node 18 and older lack these. The local checks run on whatever `node` is
+// installed, so a script that needs them must fail on a newer one too.
+delete String.prototype.toWellFormed;
+delete String.prototype.isWellFormed;
 const input = JSON.parse(require('fs').readFileSync(0, 'utf8'));
 const issues = input.open;
 const log = { calls: [], notices: [], failed: [], outputs: {}, issues };
