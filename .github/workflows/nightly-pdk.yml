@@ -775,6 +775,18 @@ jobs:
           raise SystemExit(not result.wasSuccessful())
           PY
 
+      - name: Gate geometry tests (klt A, issue #1402)
+        run: |
+          "$RUNNER_TEMP/klt-a/bin/python" - <<'PY'
+          import unittest
+
+          suite = unittest.defaultTestLoader.discover("sim/tests", pattern="test_gate_geometry.py")
+          result = unittest.TextTestRunner(verbosity=2).run(suite)
+          if not result.testsRun or result.skipped:
+              raise SystemExit("Gate geometry tests must run without skips")
+          raise SystemExit(not result.wasSuccessful())
+          PY
+
       - name: DRC and LVS runners (klt A)
         run: |
           set -euo pipefail

@@ -179,6 +179,7 @@ def comparator_header(substrate_net: str) -> list[str]:
                 gen_cmp.geo,
                 assert_on_grid=mock.DEFAULT,
                 assert_contacts_exact=mock.DEFAULT,
+                assert_gate_geometry=mock.DEFAULT,
                 save_options=mock.DEFAULT,
             ),
             mock.patch.object(nl, "write_lvs_request"),

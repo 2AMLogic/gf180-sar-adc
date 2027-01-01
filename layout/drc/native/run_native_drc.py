@@ -66,17 +66,9 @@ DEFECT, DENSITY = "real defect", "whole-die density"
 
 #: rule -> (class, reason, follow-up). Hand-adjudicated; a rule missing here
 #: fails the run rather than being recorded unclassified.
-_END_CAP = ("#1402", "draw_mosfet ends the gate stripe flush with the active's top edge")
-_HEAD = ("#1402", "draw_mosfet's gate head (field poly) abuts the active's bottom edge, "
-         "two places per device")
 _FILL = ("-", "judged over the extent of the layout handed to the deck; this block "
          "carries no dummy fill and is not a die")
 CLASSIFICATION = {
-    "PL.4_LV": (DEFECT, f"no Poly2 end cap (0 um, needs 0.22): {_END_CAP[1]}", _END_CAP[0]),
-    "DF.6_LV": (DEFECT, "COMP does not extend past the Poly2 edge; the same flush edge "
-                "as PL.4_LV", _END_CAP[0]),
-    "PL.5a_LV": (DEFECT, f"field Poly2 to COMP 0 um (needs 0.1): {_HEAD[1]}", _HEAD[0]),
-    "PL.5b_LV": (DEFECT, "same edges as PL.5a_LV, related-COMP form of the rule", _HEAD[0]),
     "MIMTM.8a": (DEFECT, "every FuseTop plate is 4.0 x 4.0 um = 16 um2; minimum is 25 um2. "
                  "Set by DR-0019, so needs a spec decision", "#1403"),
     "MIMTM.7": (DEFECT, "the 100 dummy plates per CDAC array are drawn without CAP_MK", "#1404"),
@@ -381,7 +373,6 @@ def record_lines(rec_id: str, s: dict, issue: str | None,
         "",
         "## Layout follow-ups",
         "",
-        "- #1402 (MOSFET gate end cap and head): moves `comparator.gds` and `adc_block.gds`.",
         "- #1404 (dummy `CAP_MK`): moves `adc_block.gds`.",
         "- #1403 (unit cap area): needs a spec decision first. Do not wait for it.",
         *comparison_lines(previous),

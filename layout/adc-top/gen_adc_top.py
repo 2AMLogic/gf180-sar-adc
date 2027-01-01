@@ -2386,6 +2386,7 @@ def emit_deliverables(
         assert layout.dbu == geo.DBU_UM, f"dbu drifted to {layout.dbu}"
         geo.assert_on_grid(layout)
         geo.assert_contacts_exact(layout)
+        geo.assert_gate_geometry(layout)
         layout.write(os.path.join(outdir, f"{key}.gds"), geo.save_options())
         write_reference(
             os.path.join(outdir, f"{key}.ref.spice"), info, cell_name, key

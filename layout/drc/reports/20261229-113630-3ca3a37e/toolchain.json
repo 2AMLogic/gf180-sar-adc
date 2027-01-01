@@ -1,0 +1,14 @@
+{
+  "klt_version": "klt 0.10.0",
+  "klt_path": "/home/ubuntu/.cache/uv/archive-v0/RQfqOjhFOIPGJ8jW/bin/klt",
+  "klt_required_commands": [
+    "drc",
+    "extract",
+    "lvs"
+  ],
+  "klayout_package": "0.30.13",
+  "python": "3.14.10",
+  "platform": "Linux x86_64",
+  "repo_git_sha": "3ca3a37e30da260a6442622387a7d547adbb13f0",
+  "repo_dirty": false
+}

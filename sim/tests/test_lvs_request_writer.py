@@ -240,6 +240,7 @@ def _no_geometry_side_effects():
         gen_cmp.geo,
         assert_on_grid=mock.DEFAULT,
         assert_contacts_exact=mock.DEFAULT,
+        assert_gate_geometry=mock.DEFAULT,
         save_options=mock.DEFAULT,
     )
 
