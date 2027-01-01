@@ -8,6 +8,11 @@ deck in its preflight, and dispatch is gated on that preflight. The network
 arm must hand that same file to `sim/run_corners.py`, not generate it again:
 one generator call per row, whichever arms run.
 
+The deck's path does not carry the network parameters, so an overlapping
+invocation with other settings could replace it under a running campaign. The
+wrapper allows one invocation per checkout, and the overlap controls start a
+second one at each point where the first is exposed.
+
 These controls drive the real wrapper, shared driver, generator and
 provenance validator in a throwaway tree. Only `sim/run_corners.py` is a
 stub, which records its arguments and the sha256 of the deck it was given. A
@@ -45,8 +50,25 @@ variant = load_module("gen_vdd_variant_full_pvt", REPO / GENERATOR)
 SCHEMATIC = "adc-power"
 EXTRACTED = "adc-power-extracted"
 
+RUN_CORNERS = "sim/run_corners.py"
+
 PY_SHIM = f"""#!/usr/bin/env bash
-# Count generator calls, then run the real interpreter.
+# Count generator calls, then run the real interpreter. With OVERLAP_BEFORE
+# naming a script, each call of it is preceded by a second, preflight-only
+# wrapper run at another budget, whose exit status and output are logged.
+# KILL_WRAPPER=1 first kills the wrapper that made the call.
+if [ -n "${{OVERLAP_BEFORE:-}}" ] && [ "${{1:-}}" = "$OVERLAP_BEFORE" ]; then
+  if [ -n "${{KILL_WRAPPER:-}}" ]; then
+    kill -9 "$PPID"
+    while kill -0 "$PPID" 2>/dev/null && [ "$(ps -o stat= -p "$PPID" | cut -c1)" != Z ]; do
+      sleep 0.05
+    done
+  fi
+  status=0
+  OVERLAP_BEFORE="" PREFLIGHT_ONLY=1 Z_OHM=15 C_DEC_NF=8 \\
+    bash {WRAPPER} {SCHEMATIC} >>"$OVERLAP_LOG" 2>&1 || status=$?
+  echo "overlap exit=$status" >>"$OVERLAP_LOG"
+fi
 if [ "${{1:-}}" = "{GENERATOR}" ]; then echo gen >>"$GEN_LOG"; fi
 exec "$REAL_PYTHON" "$@"
 """
@@ -111,7 +133,8 @@ class _Tree(unittest.TestCase):
         env = {k: v for k, v in os.environ.items() if k not in KNOBS}
         env.update(PATH=f"{self.bin}:{env['PATH']}", REAL_PYTHON=sys.executable,
                    GEN_LOG=str(self.root / "gen.log"),
-                   RUN_LOG=str(self.root / "run.log"), **knobs)
+                   RUN_LOG=str(self.root / "run.log"),
+                   OVERLAP_LOG=str(self.root / "overlap.log"), **knobs)
         return subprocess.run(["bash", str(self.root / WRAPPER), *tags],
                               capture_output=True, text=True, env=env, cwd=self.root)
 
@@ -199,6 +222,47 @@ class FailedPreflightDispatchesNothing(_Tree):
         self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
         self.assertIn("--z-ohm and --c-dec-nf must be > 0", r.stderr)
         self.assertEqual(self.dispatches(), [])
+
+
+class OverlappingRunIsRefused(_Tree):
+    def assert_refused(self, times: int) -> None:
+        log = (self.root / "overlap.log").read_text()
+        self.assertEqual(re.findall(r"^overlap exit=(\d+)$", log, re.M), ["2"] * times, log)
+        self.assertEqual(log.count("is active in this checkout"), times, log)
+        self.assertEqual(self.generator_calls(), 1, log)
+
+    def test_during_generation(self) -> None:
+        r = self.campaign(SCHEMATIC, OVERLAP_BEFORE=GENERATOR)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assert_refused(1)
+        self.assert_network_arm(self.dispatches()[1], SCHEMATIC)
+
+    def test_during_each_arm_of_a_pair(self) -> None:
+        r = self.campaign(SCHEMATIC, OVERLAP_BEFORE=RUN_CORNERS)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assert_refused(2)
+        self.assert_network_arm(self.dispatches()[1], SCHEMATIC)
+
+    def test_during_the_network_arm_alone(self) -> None:
+        r = self.campaign(SCHEMATIC, ARMS="vddnet", OVERLAP_BEFORE=RUN_CORNERS)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assert_refused(1)
+        (network,) = self.dispatches()
+        self.assert_network_arm(network, SCHEMATIC)
+
+    def test_while_the_harness_outlives_a_killed_wrapper(self) -> None:
+        r = self.campaign(SCHEMATIC, ARMS="vddnet", OVERLAP_BEFORE=RUN_CORNERS,
+                          KILL_WRAPPER="1")
+        self.assertEqual(r.returncode, -9, r.stdout + r.stderr)
+        self.assert_refused(1)
+        (network,) = self.dispatches()
+        self.assert_network_arm(network, SCHEMATIC)
+
+    def test_a_later_run_is_not_refused(self) -> None:
+        for _ in range(2):
+            r = self.campaign(SCHEMATIC, PREFLIGHT_ONLY="1")
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(self.generator_calls(), 2)
 
 
 if __name__ == "__main__":

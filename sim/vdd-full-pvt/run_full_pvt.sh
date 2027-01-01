@@ -214,5 +214,25 @@ fpvt_arm_args() {  # tag arm deck gov
   fi
 }
 
+# One invocation per checkout. Every run writes the same variant path for a
+# tag, whatever its Z_OHM / C_DEC_NF / CORNER_HZ, so a second run --
+# PREFLIGHT_ONLY=1 included -- could swap the deck under a campaign whose
+# provenance still names the first run's network. Refuse the second run before
+# it generates anything. The flock is on fd 9, which run_corners.py inherits,
+# so it lasts until this script AND the harness it started have exited, even
+# if this script is killed first. It is taken on this directory rather than on
+# a file under sim/.work, so clearing scratch cannot drop it.
+exec 9<"$REPO_ROOT/sim/vdd-full-pvt"
+python3 - <<'PY' || exit 2
+import fcntl, sys
+try:
+    fcntl.flock(9, fcntl.LOCK_EX | fcntl.LOCK_NB)
+except BlockingIOError:
+    sys.exit("PREFLIGHT FAIL: another sim/vdd-full-pvt/run_full_pvt.sh is "
+             "active in this checkout, and both would write the same variant "
+             "decks; wait for it or use a separate clone. Nothing was "
+             "generated or run.")
+PY
+
 mkdir -p "$VARIANT_DIR"
 fpvt_main "$@"
