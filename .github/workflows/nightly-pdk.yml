@@ -46,6 +46,15 @@
 # regressed, i.e. a sabotaged corner sweep PASSED. Manual and label-triggered
 # runs skip the issue: whoever pushed the button is already looking.
 #
+# ONE JOB FILES, THE OTHERS ONLY REPORT. Each job below ends by composing the
+# report for its own failure -- dedup marker, title and body -- and passes it
+# on as a job output. The last job, `report-failures`, is the only one holding
+# `issues: write`: for each report it comments on the open issue carrying that
+# marker, or opens one. So the jobs that build tools from source or install
+# packages cannot write issues, and how a failure is matched and labelled is
+# written once. The cost is timing: an issue appears when all four jobs have
+# finished, not the moment one fails.
+#
 # NOTHING HERE WRITES EVIDENCE. sim/selftest.sh is invoked without --record, so
 # the corner runner runs with --no-write and mints no records; a final step
 # asserts the working tree is still clean.
@@ -54,9 +63,9 @@
 # -- the xschem -> ngspice installation smoke test, see the inventory in
 # ci.yml. It is its own job, not a step here, so a broken from-source xschem
 # build (no Ubuntu package exists) cannot make THIS job's signal -- the one
-# stage 4 depends on -- noisy. It fails/comments-on its own dedup'd issue
+# stage 4 depends on -- noisy. Its failure is reported on its own dedup'd issue
 # (`<!-- nightly-pdk-xschem-smoke -->`), separate from this job's
-# (`<!-- nightly-pdk-selftest -->`), and never applies loom:urgent: an
+# (`<!-- nightly-pdk-selftest -->`), and never asks for loom:urgent: an
 # installation failure here says nothing about whether corner switching
 # still works, which is the only thing that tier is reserved for. It also
 # never writes evidence: run_smoke_test.sh --no-write, same contract as
@@ -90,7 +99,7 @@
 # beside the GDS cannot drift from it unnoticed (a GDS edit, a hand edit, or
 # the expected trigger, a `klt` pin bump). It needs the same two things this
 # job already installs -- the pinned klt and a real gf180mcuD install -- so
-# it is a step here rather than a fifth job, and it runs whether or not the
+# it is a step here rather than a job of its own, and it runs whether or not the
 # parasitics step passed, so one drift cannot hide the other. Own dedup marker
 # (`<!-- nightly-pdk-klt-lef-abstract -->`), never loom:urgent, never writes
 # evidence.
@@ -126,10 +135,10 @@ jobs:
     # Cold path: ngspice build + ~5 GB PDK download + ~2.5 min of simulation.
     timeout-minutes: 90
 
-    permissions:
-      contents: read
-      # Only used by the "notify" step below, and only on scheduled runs.
-      issues: write
+    outputs:
+      # Set by the last step, on a scheduled failure only. `report-failures`
+      # files it.
+      report: ${{ steps.report.outputs.report }}
 
     steps:
       - name: Checkout
@@ -275,12 +284,13 @@ jobs:
             echo "| PDK cache | ${{ steps.pdk-cache.outputs.cache-hit == 'true' && 'hit' || 'miss (refetched)' }} |"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Notify on failure
+      - name: Compose failure report
         # Scheduled failures need a destination other than the Actions tab: a
         # nightly that quietly goes red is indistinguishable from one nobody
         # broke. Manual and `ci:pdk` runs are skipped -- the person who
-        # triggered them is already watching the run.
-        id: notify
+        # triggered them is already watching the run. This step only writes
+        # the report; `report-failures` files it.
+        id: report
         if: failure() && github.event_name == 'schedule'
         uses: actions/github-script@v7
         env:
@@ -332,50 +342,12 @@ jobs:
               '```',
             ].join('\n');
 
-            // De-duplicate on the marker rather than opening one issue a night.
-            const open = await github.paginate(github.rest.issues.listForRepo, {
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              state: 'open',
-              per_page: 100,
-            });
-            const existing = open.find(
-              (i) => !i.pull_request && (i.body || '').includes(marker)
-            );
-
-            if (existing) {
-              await github.rest.issues.createComment({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                issue_number: existing.number,
-                body,
-              });
-              if (stage4 && !existing.labels.some((l) => (l.name || l) === 'loom:urgent')) {
-                await github.rest.issues.addLabels({
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
-                  issue_number: existing.number,
-                  labels: ['loom:urgent'],
-                });
-              }
-              core.setOutput('issue_url', existing.html_url);
-              core.notice(`nightly PDK failure appended to #${existing.number}`);
-              return;
-            }
-
-            const labels = ['loom:triage'];
-            if (stage4) labels.push('loom:urgent');
-            const created = await github.rest.issues.create({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              title: stage4
-                ? 'Nightly PDK check: corner switching is NOT verified (stage 4 regression)'
-                : 'Nightly PDK check failed (sim/selftest.sh stages 2-4)',
-              body,
-              labels,
-            });
-            core.setOutput('issue_url', created.data.html_url);
-            core.notice(`nightly PDK failure filed as #${created.data.number}`);
+            const what = 'nightly PDK failure';
+            const title = stage4
+              ? 'Nightly PDK check: corner switching is NOT verified (stage 4 regression)'
+              : 'Nightly PDK check failed (sim/selftest.sh stages 2-4)';
+            // `urgent` asks for loom:urgent, on a new issue or the open one.
+            core.setOutput('report', JSON.stringify({ marker, what, title, urgent: stage4, body }));
 
   xschem-smoke:
     name: sim/smoke_test/run_smoke_test.sh (xschem from source)
@@ -394,11 +366,8 @@ jobs:
     # runs a single testbench, not an 8-experiment PVT sweep.
     timeout-minutes: 60
 
-    permissions:
-      contents: read
-      # Only used by the "Notify on failure" step below, and only on
-      # scheduled runs.
-      issues: write
+    outputs:
+      report: ${{ steps.report.outputs.report }}
 
     steps:
       - name: Checkout
@@ -577,15 +546,16 @@ jobs:
             echo "| PDK cache | ${{ steps.pdk-cache.outputs.cache-hit == 'true' && 'hit' || 'miss (refetched)' }} |"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Notify on failure
+      - name: Compose failure report
         # Same shape as `selftest`'s equivalent step, but a DISTINCT dedup
         # marker: this is an installation signal (can the toolchain still
         # netlist and simulate a trivial schematic), not evidence-integrity
         # one (can the corner runner still switch corners) -- conflating the
         # two markers would make one notification's urgency ambiguous. Never
-        # escalates to loom:urgent: nothing in this job re-runs the
+        # asks for loom:urgent: nothing in this job re-runs the
         # sabotage/negative-control check, so there is no regression tier here
         # equivalent to `selftest`'s stage 4.
+        id: report
         if: failure() && github.event_name == 'schedule'
         uses: actions/github-script@v7
         with:
@@ -630,35 +600,9 @@ jobs:
               '```',
             ].join('\n');
 
-            const open = await github.paginate(github.rest.issues.listForRepo, {
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              state: 'open',
-              per_page: 100,
-            });
-            const existing = open.find(
-              (i) => !i.pull_request && (i.body || '').includes(marker)
-            );
-
-            if (existing) {
-              await github.rest.issues.createComment({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                issue_number: existing.number,
-                body,
-              });
-              core.notice(`nightly xschem smoke-test failure appended to #${existing.number}`);
-              return;
-            }
-
-            const created = await github.rest.issues.create({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              title: 'Nightly PDK check: xschem installation smoke test failed',
-              body,
-              labels: ['loom:triage'],
-            });
-            core.notice(`nightly xschem smoke-test failure filed as #${created.data.number}`);
+            const what = 'nightly xschem smoke-test failure';
+            const title = 'Nightly PDK check: xschem installation smoke test failed';
+            core.setOutput('report', JSON.stringify({ marker, what, title, body }));
 
   klt-layout:
     name: layout/ klt runners (pinned klt, no PDK)
@@ -709,9 +653,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
-    permissions:
-      contents: read
-      issues: write
+    outputs:
+      report: ${{ steps.report.outputs.report }}
 
     steps:
       - name: Checkout
@@ -819,10 +762,11 @@ jobs:
             exit 1
           fi
 
-      - name: Notify on failure
-        # Same shape as the sibling jobs' notifiers, with its own dedup marker.
-        # Scheduled runs only; never loom:urgent -- a drifted layout report is
-        # triage work, not a broken safety net.
+      - name: Compose failure report
+        # Same shape as the sibling jobs' report steps, with its own dedup
+        # marker. Scheduled runs only; never loom:urgent -- a drifted layout
+        # report is triage work, not a broken safety net.
+        id: report
         if: failure() && github.event_name == 'schedule'
         uses: actions/github-script@v7
         with:
@@ -841,33 +785,9 @@ jobs:
                 '`layout/power/toolchain.json` and `layout/erc/toolchain.json` (see `layout/README.md`).',
             ].join('\n');
 
-            const open = await github.paginate(github.rest.issues.listForRepo, {
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              state: 'open',
-              per_page: 100,
-            });
-            const existing = open.find(
-              (i) => !i.pull_request && (i.body || '').includes(marker)
-            );
-            if (existing) {
-              await github.rest.issues.createComment({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                issue_number: existing.number,
-                body,
-              });
-              core.notice(`nightly klt layout failure appended to #${existing.number}`);
-              return;
-            }
-            const created = await github.rest.issues.create({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              title: 'Nightly check: klt layout job failed',
-              body,
-              labels: ['loom:triage'],
-            });
-            core.notice(`nightly klt layout failure filed as #${created.data.number}`);
+            const what = 'nightly klt layout failure';
+            const title = 'Nightly check: klt layout job failed';
+            core.setOutput('report', JSON.stringify({ marker, what, title, body }));
 
   klt-parasitics:
     name: layout/adc-top/ parasitics runner + ADC_BLOCK LEF abstract (pinned klt + real PDK)
@@ -929,11 +849,10 @@ jobs:
     # ~11 s warm on an ubuntu x86_64 dev host). Same bound as `klt-layout`.
     timeout-minutes: 30
 
-    permissions:
-      contents: read
-      # Only used by the "Notify on failure" step below, and only on
-      # scheduled runs.
-      issues: write
+    outputs:
+      # One per check step; each has its own report step and dedup marker.
+      parasitics_report: ${{ steps.report-parasitics.outputs.report }}
+      lef_report: ${{ steps.report-lef.outputs.report }}
 
     steps:
       - name: Checkout
@@ -1043,9 +962,9 @@ jobs:
         #
         # Runs when the step above FAILED as well as when it passed, so a
         # parasitics drift cannot hide a LEF drift: each has its own
-        # notifier below. It is skipped along with it when an environment
+        # report step below. It is skipped along with it when an environment
         # step failed -- then there is nothing here to check, and the
-        # parasitics notifier reports that failure once, not twice.
+        # parasitics report step covers that failure once, not twice.
         #
         # Same PATH prefix as the step above, and for one more reason: the
         # script imports the pip `klayout` package directly, so `python3`
@@ -1108,11 +1027,11 @@ jobs:
             echo "| PDK cache | ${{ steps.pdk-cache.outputs.cache-hit == 'true' && 'hit' || 'miss (refetched)' }} |"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Notify on failure (parasitics)
-        # Same shape as the sibling jobs' notifiers, with its own dedup marker.
-        # Scheduled runs only; never loom:urgent -- a drifted parasitics
-        # extraction is triage work (re-extract, re-baseline in a reviewed
-        # change), not a broken safety net: nothing here re-runs the
+      - name: Compose failure report (parasitics)
+        # Same shape as the sibling jobs' report steps, with its own dedup
+        # marker. Scheduled runs only; never loom:urgent -- a drifted
+        # parasitics extraction is triage work (re-extract, re-baseline in a
+        # reviewed change), not a broken safety net: nothing here re-runs the
         # sabotage/negative-control check that tier is reserved for.
         #
         # Fires for the parasitics step's own failure, and for a job failure
@@ -1120,6 +1039,7 @@ jobs:
         # assertion) -- reported below as upstream of the runner. When only
         # the LEF step failed it stays quiet: that is the next step's issue,
         # and this one would point at the wrong file.
+        id: report-parasitics
         if: >-
           failure() && github.event_name == 'schedule' &&
           (steps.parasitics.conclusion == 'failure' || steps.lef.conclusion != 'failure')
@@ -1176,41 +1096,18 @@ jobs:
               'Exit 1 is a tooling/PDK problem; exit 2 is a cells.json assertion mismatch.',
             ].join('\n');
 
-            const open = await github.paginate(github.rest.issues.listForRepo, {
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              state: 'open',
-              per_page: 100,
-            });
-            const existing = open.find(
-              (i) => !i.pull_request && (i.body || '').includes(marker)
-            );
-            if (existing) {
-              await github.rest.issues.createComment({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                issue_number: existing.number,
-                body,
-              });
-              core.notice(`nightly klt parasitics failure appended to #${existing.number}`);
-              return;
-            }
-            const created = await github.rest.issues.create({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              title: 'Nightly check: klt parasitics extraction drifted from cells.json',
-              body,
-              labels: ['loom:triage'],
-            });
-            core.notice(`nightly klt parasitics failure filed as #${created.data.number}`);
+            const what = 'nightly klt parasitics failure';
+            const title = 'Nightly check: klt parasitics extraction drifted from cells.json';
+            core.setOutput('report', JSON.stringify({ marker, what, title, body }));
 
-      - name: Notify on failure (LEF abstract)
-        # The second check's own notifier (issue #1387): its own dedup marker,
-        # so the issue it files names the LEF abstract and its reproduce
+      - name: Compose failure report (LEF abstract)
+        # The second check's own report (issue #1387): its own dedup marker,
+        # so the issue filed for it names the LEF abstract and its reproduce
         # command, not the parasitics runner. Fires only when that step
         # itself failed; an environment failure never reaches it, because the
-        # step is skipped then and the previous notifier reports it once.
+        # step is skipped then and the previous report step covers it once.
         # Scheduled runs only; never loom:urgent, for the reason above.
+        id: report-lef
         if: failure() && github.event_name == 'schedule' && steps.lef.conclusion == 'failure'
         uses: actions/github-script@v7
         with:
@@ -1279,30 +1176,70 @@ jobs:
               'Exit 1 is a tooling/PDK problem; exit 2 is byte drift or a failed abstract check.',
             ].join('\n');
 
-            const open = await github.paginate(github.rest.issues.listForRepo, {
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              state: 'open',
-              per_page: 100,
-            });
-            const existing = open.find(
-              (i) => !i.pull_request && (i.body || '').includes(marker)
-            );
-            if (existing) {
-              await github.rest.issues.createComment({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                issue_number: existing.number,
-                body,
-              });
-              core.notice(`nightly klt LEF abstract failure appended to #${existing.number}`);
-              return;
+            const what = 'nightly klt LEF abstract failure';
+            const title = 'Nightly check: ADC_BLOCK LEF abstract drifted (gen_adc_block_lef.py --check)';
+            core.setOutput('report', JSON.stringify({ marker, what, title, body }));
+
+  report-failures:
+    name: File failure issues
+    # The one place a scheduled failure becomes an issue. Each job above
+    # composes its own report; this job finds the open issue carrying that
+    # report's marker and comments on it, or opens one. It needs no checkout,
+    # so a job whose `Checkout` step failed is still reported.
+    #
+    # Every job above must be listed in `needs:`, and every output of those
+    # jobs must be a report: a job left out would fail without an issue.
+    # sim/tests/test_issue1512_nightly_failure_reporter.py checks both.
+    needs: [selftest, xschem-smoke, klt-layout, klt-parasitics]
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    permissions:
+      issues: write
+
+    steps:
+      - name: Comment on the open issue or file a new one
+        uses: actions/github-script@v7
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        with:
+          script: |
+            const repo = { owner: context.repo.owner, repo: context.repo.repo };
+            const jobs = Object.entries(JSON.parse(process.env.NEEDS));
+            for (const [name, job] of jobs) {
+              const reports = Object.values(job.outputs).filter(Boolean);
+              core.info(`${name}: ${job.result}, ${reports.length} report(s)`);
+              // The run is red either way; this names the job nobody was told about.
+              if (job.result === 'failure' && !reports.length) {
+                core.setFailed(`${name} failed without a report`);
+              }
+              for (const report of reports) {
+                // One report's error must not stop the next from being filed.
+                try {
+                  const { marker, what, title, urgent, body } = JSON.parse(report);
+                  // De-duplicate on the marker rather than opening one issue a night.
+                  const open = await github.paginate(github.rest.issues.listForRepo, {
+                    ...repo, state: 'open', per_page: 100,
+                  });
+                  const existing = open.find(
+                    (i) => !i.pull_request && (i.body || '').includes(marker)
+                  );
+                  if (!existing) {
+                    const labels = ['loom:triage'];
+                    if (urgent) labels.push('loom:urgent');
+                    const created = await github.rest.issues.create({ ...repo, title, body, labels });
+                    core.notice(`${what} filed as #${created.data.number}`);
+                    continue;
+                  }
+                  const issue_number = existing.number;
+                  await github.rest.issues.createComment({ ...repo, issue_number, body });
+                  if (urgent && !existing.labels.some((l) => (l.name || l) === 'loom:urgent')) {
+                    await github.rest.issues.addLabels({ ...repo, issue_number, labels: ['loom:urgent'] });
+                  }
+                  core.notice(`${what} appended to #${issue_number}`);
+                } catch (err) {
+                  core.setFailed(`${name}: ${err.message}`);
+                }
+              }
             }
-            const created = await github.rest.issues.create({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              title: 'Nightly check: ADC_BLOCK LEF abstract drifted (gen_adc_block_lef.py --check)',
-              body,
-              labels: ['loom:triage'],
-            });
-            core.notice(`nightly klt LEF abstract failure filed as #${created.data.number}`);
