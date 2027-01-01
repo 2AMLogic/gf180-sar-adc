@@ -198,6 +198,11 @@ ARMS=vddnet ./sim/vdd-full-pvt/run_full_pvt.sh adc-power     # one deck, one arm
 PREFLIGHT_ONLY=1 ./sim/vdd-full-pvt/run_full_pvt.sh          # hash/provenance/generator checks only
 ```
 
+The preflight writes each selected row's network deck to
+`sim/.work/vdd-full-pvt/variants/tb_<tag>_vddnet.spice`, and the network arm
+runs that file: the generator is called once per row (#1506;
+`sim/tests/test_vdd_full_pvt_preflight_deck.py`).
+
 **Run each arm from its own clean clone.** `sim/run_corners.py` stamps a
 dirty tree into the record, and every arm writes into the tracked evidence
 tree. The committed records were taken with one `git clone --shared -b
