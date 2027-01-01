@@ -1254,6 +1254,22 @@ def deck_unit(outdir: Path, unit_id: str, deck_text: str, stdout: str, stderr: s
     }
 
 
+@contextlib.contextmanager
+def counted_log_writes():
+    """Count the ``Path.write_text`` calls made inside the block, per
+    ``*.log`` path: ``{path: writes}``. A log nothing wrote has no entry."""
+    counts: dict[Path, int] = {}
+    write_text = Path.write_text
+
+    def counting(path, *args, **kwargs):
+        if path.suffix == ".log":
+            counts[path] = counts.get(path, 0) + 1
+        return write_text(path, *args, **kwargs)
+
+    with mock.patch.object(Path, "write_text", counting):
+        yield counts
+
+
 def deck_report(units, engine_version="46", remote=None):
     report = {
         "schema_version": 3, "mode": "decks", "status": "pass", "backend": "batch",
@@ -1833,14 +1849,19 @@ class DeckTransportTests(unittest.TestCase):
         missing. The scoring pass is now the only reader: one transcript load
         and one worker record per reported point, the staged inputs hashed
         once before it, and the returned attestation carries what the points
-        were judged on."""
+        were judged on.
+
+        Issue #1514: it is also the only writer of each log, once. The
+        launcher used to write the transcript and then hand the same text
+        and path to the scorer, which writes it first thing."""
         build = self._build()
         units = [self._unit(p, "m_n = 3\nm_vout_mv = 1.5\n", build=build) for p in self.points]
         report = deck_report(units)
         (self.root / "out" / units[1]["id"] / "unit.json").unlink()
         with mock.patch.object(batch, "_unit_transcript", wraps=batch._unit_transcript) as streams, \
                 mock.patch.object(batch, "_worker_record", wraps=batch._worker_record) as records, \
-                mock.patch.object(batch, "_sha256_raw", wraps=batch._sha256_raw) as digests:
+                mock.patch.object(batch, "_sha256_raw", wraps=batch._sha256_raw) as digests, \
+                counted_log_writes() as writes:
             results, attested = batch.deck_results(
                 self.tb, self.points, build, report, self.root / "out", self.logs, 60)
         self.assertEqual(streams.call_count, 2, "one transcript load per point")
@@ -1856,8 +1877,49 @@ class DeckTransportTests(unittest.TestCase):
         self.assertTrue(bad.transcript and bad.deck_sha256_match)
         self.assertEqual((bad.worker_key_present, results[1].message),
                          (False, "the worker's unit.json is missing, unreadable, or has no usable key"))
+        self.assertEqual(writes, {self.logs / result.log: 1 for result in results},
+                         "one write per log, scored or rejected")
         for result in results:  # the streams exist: kept whatever the checks say
-            self.assertIn("m_n = 3", (self.logs / result.log).read_text())
+            self.assertEqual((self.logs / result.log).read_text(), "m_n = 3\nm_vout_mv = 1.5\n\n")
+
+    def test_a_log_is_written_once_by_the_scorer_or_once_by_the_launcher(self):
+        """Issue #1514: a unit that reaches the scorer is filed by the scorer
+        alone -- also when it scores ``failed`` -- and a unit the launcher
+        rejects is filed by the launcher. Either way the log is the whole
+        transcript, written once, and a unit rejected on more than one count
+        still reports the first: another deck, then the worker's evidence,
+        then an engine that never launched."""
+        build = self._build()
+        tt, ss = self.points
+        good = "m_n = 3\nm_vout_mv = 1.5\n"
+        other_deck, no_record = {"deck_sha256": "f" * 64}, {"record": False}
+        never_ran = {"status": "error", "exit_code": None}
+        ran_another = (f"the runner executed deck sha256 {'f' * 64}, not the deck the harness "
+                       f"composed ({build.deck_sha256(tt.corner_id)})")
+        for name, stdout, kw, status, message in (
+            ("scored ok", good, {}, "ok", None),
+            ("scored failed", "m_n = 3\n", {}, "failed", None),
+            ("another deck", good, {**other_deck, **no_record, **never_ran}, "error", ran_another),
+            ("worker evidence", good, {**no_record, **never_ran}, "error",
+             "the worker's unit.json is missing, unreadable, or has no usable key"),
+            ("never launched", good, never_ran, "error", "the engine never launched for this unit"),
+        ):
+            with self.subTest(first=name):
+                for earlier in (self.root / "out", self.logs):  # no record or log from the last case
+                    shutil.rmtree(earlier, ignore_errors=True)
+                units = [self._unit(tt, stdout, build=build, **kw), self._unit(ss, good, build=build)]
+                with counted_log_writes() as writes, \
+                        mock.patch.object(runner, "score_output", wraps=runner.score_output) as scorer:
+                    results = self._deck_results(build, units)[0]
+                self.assertEqual([r.status for r in results], [status, "ok"])
+                if message is not None:
+                    self.assertEqual(results[0].message, message)
+                    self.assertEqual(results[0].measurements, {})
+                self.assertEqual([call.args[1] for call in scorer.call_args_list],
+                                 [ss] if status == "error" else [tt, ss])
+                self.assertEqual(writes, {self.logs / r.log: 1 for r in results})
+                self.assertEqual([(self.logs / r.log).read_text() for r in results],
+                                 [stdout + "\n", good + "\n"])
 
     def test_each_transcript_is_released_before_the_next_one_is_read(self):
         """Issue #1438: only one point's transcript is resident. After a
@@ -3570,7 +3632,8 @@ class CliDeckTests(_MockedCliTestCase):
         log_dir = self.root / "stage" / "exp" / "corners" / "rid"
         stage_exp = self.root / "stage" / "exp"
         with mock.patch.object(cli.batch_mod, "submit_decks", side_effect=self._fleet()), \
-                mock.patch.object(cli, "WORK_DIR", self.root / "work"):
+                mock.patch.object(cli, "WORK_DIR", self.root / "work"), \
+                counted_log_writes() as writes:
             results, execution, label, drifts = cli._run_decks_through_klt(
                 args, tb, self.pdk, points, workdir, log_dir, stage_exp, "rid",
                 False, lambda result: None, PINS,
@@ -3589,7 +3652,11 @@ class CliDeckTests(_MockedCliTestCase):
         )
         self.assertEqual(len(json.loads((log_dir / "klt-request.json").read_text())["decks"]), 2)
         self.assertEqual(json.loads((log_dir / "klt-report.json").read_text())["unit_count"], 2)
-        self.assertIn("m_n = 3", (log_dir / f"{points[0].corner_id}.log").read_text())
+        # A recorded run's logs are staged, each written once (issue #1514).
+        self.assertEqual(writes, {log_dir / f"{p.corner_id}.log": 1 for p in points})
+        for point in points:
+            self.assertEqual((log_dir / f"{point.corner_id}.log").read_text(),
+                             "m_n = 3\nm_vout_mv = 1.5\n\n")
         self.assertEqual(label, "ngspice-46 (run by aws-batch-fleet, job klt-sim-deckjob01)")
         self.assertEqual(drifts, [])
         self.assertEqual(execution["units"], {
@@ -3611,7 +3678,10 @@ class CliDeckTests(_MockedCliTestCase):
         between was counted as present yet scored as missing. The scoring
         pass is now the only one: per unit its streams are loaded once (that
         text is checked, scored and retained) and its worker record read
-        once; the attestation it returns is the one the summary counts."""
+        once; the attestation it returns is the one the summary counts.
+
+        It is the only writer too (issue #1514): under ``--no-write`` each
+        log goes to the run's work directory, once."""
         produced = []
         score_points = batch.deck_results  # captured: patching cli.batch_mod patches batch too
 
@@ -3625,8 +3695,13 @@ class CliDeckTests(_MockedCliTestCase):
                 mock.patch.object(batch, "_worker_record", wraps=batch._worker_record) as records, \
                 mock.patch.object(cli.batch_mod, "deck_results", side_effect=scored) as score, \
                 mock.patch.object(cli.batch_mod, "deck_execution_summary",
-                                  wraps=batch.deck_execution_summary) as summary:
+                                  wraps=batch.deck_execution_summary) as summary, \
+                counted_log_writes() as writes:
             results, execution = self._recorded(self._fleet())
+        workdir, = (self.root / "work" / "exp").iterdir()
+        self.assertEqual(writes, {workdir / f"{r.point.corner_id}.log": 1 for r in results})
+        for log in writes:
+            self.assertEqual(log.read_text(), "m_n = 3\nm_vout_mv = 1.5\n\n")
         self.assertEqual(score.call_count, 1)
         self.assertNotIn("attestation", score.call_args.kwargs)
         self.assertEqual(streams.call_count, 2, "one transcript load per point")
