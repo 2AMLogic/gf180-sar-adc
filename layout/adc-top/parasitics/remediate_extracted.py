@@ -122,6 +122,7 @@ from __future__ import annotations
 import argparse
 import re
 import sys
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -416,6 +417,36 @@ def _assert_no_unreachable_bodies(nl: Netlist, pins: list[str]) -> None:
         )
 
 
+def _bottom_plate_connections(
+    nl: Netlist, bottom_plates: set[str]
+) -> Iterator[tuple[str, str]]:
+    """`(other, bottom_plate)` for every MOS, in netlist order, whose channel
+    touches exactly one bottom plate.
+
+    Drain and source are resolved to their hubs first (see `_hub`): "is this
+    terminal a bottom plate?" is a question about the NET, and on an
+    extraction with terminal legs the card carries `<net>__t<k>` names that
+    are in no plate set. `other` is the channel terminal that is not the
+    plate -- a leg source. A MOS with both channel terminals in the plate
+    set, or with neither, is not a bottom-plate switch and yields nothing.
+
+    This is the only place that rule is written. `_find_input_rails` picks
+    the sampled-input rails out of these connections, and
+    `verify_layout_pin_dc._rail_to_plates` collects every plate each leg
+    source reaches. They used to walk the devices separately, and the
+    raw-pin check's copy skipped the hub step, so it found no plate at all
+    on extractions with terminal legs until #1218.
+    """
+    for card in nl.cards:
+        if not _is_mos(card):
+            continue
+        drain, _gate, source, _body = _mos_terminals(card)
+        drain, source = _hub(drain), _hub(source)
+        if (drain in bottom_plates) == (source in bottom_plates):
+            continue
+        yield (source, drain) if drain in bottom_plates else (drain, source)
+
+
 def _find_input_rails(nl: Netlist, bottom_plates: set[str]) -> list[str]:
     """The two per-side sampled-input rails, identified structurally.
 
@@ -426,10 +457,11 @@ def _find_input_rails(nl: Netlist, bottom_plates: set[str]) -> list[str]:
     written against) or -- since issue #91 drew the missing pin label at the
     layout level -- an already-declared `pinp`/`pinn` pin (`RAW_LAYOUT_INPUT_
     PINS`). Either way: for each MOS whose channel touches exactly one bottom
-    plate, the OTHER channel terminal is a leg source; the non-supply,
-    non-already-pinned leg sources -- PLUS the two `RAW_LAYOUT_INPUT_PINS`
-    names specifically -- are the input rails. We expect exactly two (one per
-    side) and order them by which side's top plate their bottom plates feed.
+    plate, the OTHER channel terminal is a leg source (the walk
+    `_bottom_plate_connections` does); the non-supply, non-already-pinned
+    leg sources -- PLUS the two `RAW_LAYOUT_INPUT_PINS` names specifically
+    -- are the input rails. We expect exactly two (one per side) and order
+    them by which side's top plate their bottom plates feed.
 
     The "already a declared pin -> not a candidate" half of this rule is
     NOT redundant with `SUPPLY_LIKE`: the DR-0011 terminating unit's cap
@@ -456,16 +488,7 @@ def _find_input_rails(nl: Netlist, bottom_plates: set[str]) -> list[str]:
 
     pins = set(nl.pins)
     rail_side: dict[str, str] = {}
-    for card in nl.cards:
-        if not _is_mos(card):
-            continue
-        d, g, s, _b = (_hub(n) for n in _mos_terminals(card))
-        chan = [d, s]
-        touched = [n for n in chan if n in bottom_plates]
-        if len(touched) != 1:
-            continue
-        bp = touched[0]
-        other = chan[1] if chan[0] == bp else chan[0]
+    for other, bp in _bottom_plate_connections(nl, bottom_plates):
         if other in SUPPLY_LIKE:
             continue
         if other in pins and other not in RAW_LAYOUT_INPUT_PINS:
