@@ -20,11 +20,11 @@ silently, on the next edit to either. That is the same argument
 `layout/klt_env.py` (issues #194/#253) makes for the `layout/` runners, and
 this module deliberately mirrors its shape.
 
-`repo_root` is a parameter on every function rather than a module constant
-even though this file sits beside its callers (so it *could* compute
-`parents[3]` for itself). Two reasons: each driver already computes its own
-`REPO_ROOT` and stays the single source of truth for it, and a parameter
-makes these functions exercisable against a throwaway checkout --
+`repo_root` is a parameter on every function that reads the checkout, rather
+than a module constant, even though this file sits beside its callers (so it
+*could* compute `parents[3]` for itself). Two reasons: each driver already
+computes its own `REPO_ROOT` and stays the single source of truth for it, and
+a parameter makes these functions exercisable against a throwaway checkout --
 `sim/tests/test_flow_env.py` runs `git`/`git_status_porcelain`/`record_id`
 against a temp-directory git repo, which a module-level constant pinned to
 this working copy would make impossible.
