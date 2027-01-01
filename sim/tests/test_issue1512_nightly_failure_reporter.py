@@ -13,6 +13,7 @@ mock GitHub client.
 """
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -24,12 +25,13 @@ REPO = Path(__file__).resolve().parents[2]
 WORKFLOW = REPO / ".github" / "workflows" / "nightly-pdk.yml"
 REPORTER = "report-failures"
 NODE = shutil.which("node")
+# Linux's limit on one "NAME=value" environment string, with its closing NUL.
+MAX_ENV_STRING = 128 * 1024
 REPORT_OUTPUT = re.compile(r"      ([\w-]+): \$\{\{ steps\.([\w-]+)\.outputs\.report \}\}")
 
 # Runs one github-script `script:` the way the action does, with a mock client.
 DRIVER = r"""
 const input = JSON.parse(require('fs').readFileSync(0, 'utf8'));
-Object.assign(process.env, input.env);
 const issues = input.open;
 const log = { calls: [], notices: [], failed: [], outputs: {}, issues };
 let next = 9000;
@@ -120,11 +122,21 @@ def _report_outputs(lines):
 
 
 def _run(script, *, env=None, open_issues=(), fail_call=0):
-    request = {"script": script, "env": env or {}, "open": list(open_issues),
-               "fail_call": fail_call}
+    request = {"script": script, "open": list(open_issues), "fail_call": fail_call}
+    # `env` goes through the real environment, as on the runner, so that a
+    # value too large to start a process with fails here too.
     done = subprocess.run([NODE, "-e", DRIVER], input=json.dumps(request),
-                          capture_output=True, text=True, check=True)
+                          env={**os.environ, **(env or {})},
+                          capture_output=True, encoding="utf-8", check=True)
     return json.loads(done.stdout)
+
+
+def _to_json(needs):
+    """`toJSON(needs)` as the Actions runner writes it."""
+    text = json.dumps(needs, indent=2, ensure_ascii=False)
+    for char in "\x85\u2028\u2029":
+        text = text.replace(char, f"\\u{ord(char):04x}")
+    return text
 
 
 class ReporterWiringTests(unittest.TestCase):
@@ -177,7 +189,28 @@ class ReporterBehaviourTests(unittest.TestCase):
         cls.reporter = _scripts(cls.jobs[REPORTER])[None]
 
     def report(self, needs, **kwargs):
-        return _run(self.reporter, env={"NEEDS": json.dumps(needs, indent=2)}, **kwargs)
+        return _run(self.reporter, env={"NEEDS": _to_json(needs)}, **kwargs)
+
+    def compose_all(self, log_text=None):
+        """`needs` after every job failed and stage 4 regressed.
+
+        Runs the workflow's own report steps. Every log they read holds
+        `log_text`, or is missing when that is None.
+        """
+        needs = {}
+        with tempfile.TemporaryDirectory() as runner_temp:
+            env = {"RUNNER_TEMP": runner_temp, "STAGE4_REGRESSED": "true"}
+            for job, lines in self.jobs.items():
+                if job == REPORTER:
+                    continue
+                scripts = _scripts(lines)
+                if log_text is not None:
+                    for log in re.findall(r"RUNNER_TEMP\}/([\w.-]+)", "\n".join(scripts.values())):
+                        Path(runner_temp, log).write_text(log_text, encoding="utf-8")
+                outputs = {name: _run(scripts[step], env=env)["outputs"]["report"]
+                           for name, step in _report_outputs(lines).items()}
+                needs[job] = {"result": "failure", "outputs": outputs}
+        return needs
 
     def one_report(self, **fields):
         fields = {"marker": self.MARKER, "what": "a failure", "title": "T",
@@ -233,17 +266,8 @@ class ReporterBehaviourTests(unittest.TestCase):
     def test_every_job_s_report_is_filed_and_one_error_does_not_stop_the_rest(self):
         # The workflow's own report steps, as on a night when everything failed
         # before any log was written and stage 4 had regressed.
-        needs, composed = {}, 0
-        with tempfile.TemporaryDirectory() as runner_temp:
-            env = {"RUNNER_TEMP": runner_temp, "STAGE4_REGRESSED": "true"}
-            for job, lines in self.jobs.items():
-                if job == REPORTER:
-                    continue
-                scripts = _scripts(lines)
-                outputs = {name: _run(scripts[step], env=env)["outputs"]["report"]
-                           for name, step in _report_outputs(lines).items()}
-                composed += len(outputs)
-                needs[job] = {"result": "failure", "outputs": outputs}
+        needs = self.compose_all()
+        composed = sum(len(job["outputs"]) for job in needs.values())
         self.assertGreaterEqual(composed, 5)
 
         first = self.report(needs)
@@ -269,6 +293,56 @@ class ReporterBehaviourTests(unittest.TestCase):
         broken = self.report(needs, fail_call=2)
         self.assertEqual(len(broken["failed"]), 1)
         self.assertEqual(len(broken["notices"]), composed - 1)
+
+    # A line every report step picks out of its log.
+    PICKED = "ERROR ::error "
+    CUT = "(excerpt cut here; see the run log)"
+
+    def test_oversized_logs_do_not_stop_any_report(self):
+        # All reports share one environment variable. If it is too large the
+        # reporter never starts and nothing is filed, stage 4 included.
+        # The cut falls in the middle of an emoji, which must not leave half of it.
+        fillers = {"plain": "x", "JSON": '["x","y"],', "control": "\x1b",
+                   "next line": "\x85", "emoji": "\U0001f600a"}
+        for name, filler in fillers.items():
+            with self.subTest(filler=name):
+                needs = self.compose_all(self.PICKED + filler * 40000)
+                value = f"NEEDS={_to_json(needs)}\0".encode("utf-8")
+                self.assertLessEqual(len(value), MAX_ENV_STRING)
+                log = self.report(needs)
+                created = [params for call, params in log["calls"] if call == "create"]
+                self.assertEqual(len(created), 5)
+                self.assertEqual(log["failed"], [])
+                self.assertEqual(sum("loom:urgent" in c["labels"] for c in created), 1)
+                # Every report with an excerpt says that it was cut.
+                cut = [c for c in created if self.PICKED + filler in c["body"]]
+                self.assertEqual(len(cut), 4)
+                for issue in cut:
+                    self.assertIn(self.CUT, issue["body"])
+                    issue["body"].encode("utf-8")  # raises on half a character
+
+    def test_reports_fit_together_at_every_log_size(self):
+        # Sizes between "cut to almost nothing" and "not cut at all", where a
+        # limit that is too high or that miscounts escapes would let too much by.
+        for filler in "x", '"', "\x1b", "\x85":
+            for length in 6000, 12000, 23000, 36000:
+                with self.subTest(filler=filler, length=length):
+                    needs = self.compose_all(self.PICKED + filler * length)
+                    value = f"NEEDS={_to_json(needs)}\0".encode("utf-8")
+                    self.assertLessEqual(len(value), MAX_ENV_STRING)
+
+    def test_largest_uncut_excerpts_fit_together(self):
+        # Just under the limit in each way of spending it: nothing is cut.
+        for name, filler in (("plain", "x" * 23900), ("control", "\x1b" * 3400),
+                             ("next line", "\x85" * 3400), ("quote", '"' * 3400)):
+            with self.subTest(filler=name):
+                needs = self.compose_all(self.PICKED + filler)
+                value = f"NEEDS={_to_json(needs)}\0".encode("utf-8")
+                self.assertLessEqual(len(value), MAX_ENV_STRING)
+                log = self.report(needs)
+                bodies = [params["body"] for call, params in log["calls"] if call == "create"]
+                self.assertEqual(sum(self.PICKED + filler in body for body in bodies), 4)
+                self.assertFalse([body for body in bodies if self.CUT in body])
 
 
 if __name__ == "__main__":

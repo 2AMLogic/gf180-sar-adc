@@ -314,6 +314,12 @@ jobs:
               core.info(`no selftest.log to excerpt: ${err.message}`);
             }
 
+            // Keep the excerpt within its share of NEEDS; see `report-failures`.
+            const size = excerpt.replace(/[^ !#-[\]-~]/g, '1234567').length;
+            if (size > 24000) {
+              excerpt = excerpt.slice(0, 3000).toWellFormed() + '\n(excerpt cut here; see the run log)';
+            }
+
             const headline = stage4
               ? '**Stage 4 regressed: a sabotaged corner sweep PASSED.** Corner ' +
                 'switching is not taking effect, or the sensitivity checks no longer ' +
@@ -574,6 +580,12 @@ jobs:
               excerpt = failing.length ? failing.join('\n') : lines.slice(-20).join('\n');
             } catch (err) {
               core.info(`no smoke_test.log to excerpt: ${err.message}`);
+            }
+
+            // Keep the excerpt within its share of NEEDS; see `report-failures`.
+            const size = excerpt.replace(/[^ !#-[\]-~]/g, '1234567').length;
+            if (size > 24000) {
+              excerpt = excerpt.slice(0, 3000).toWellFormed() + '\n(excerpt cut here; see the run log)';
             }
 
             const body = [
@@ -1065,6 +1077,12 @@ jobs:
               core.info(`no klt-parasitics.log to excerpt: ${err.message}`);
             }
 
+            // Keep the excerpt within its share of NEEDS; see `report-failures`.
+            const size = excerpt.replace(/[^ !#-[\]-~]/g, '1234567').length;
+            if (size > 24000) {
+              excerpt = excerpt.slice(0, 3000).toWellFormed() + '\n(excerpt cut here; see the run log)';
+            }
+
             const body = [
               marker,
               'The nightly klt parasitics check failed: ' +
@@ -1135,6 +1153,12 @@ jobs:
               core.info(`no klt-lef-abstract.log to excerpt: ${err.message}`);
             }
 
+            // Keep the excerpt within its share of NEEDS; see `report-failures`.
+            const size = excerpt.replace(/[^ !#-[\]-~]/g, '1234567').length;
+            if (size > 24000) {
+              excerpt = excerpt.slice(0, 3000).toWellFormed() + '\n(excerpt cut here; see the run log)';
+            }
+
             const body = [
               marker,
               'The nightly LEF abstract check failed: ' +
@@ -1190,6 +1214,14 @@ jobs:
     # Every job above must be listed in `needs:`, and every output of those
     # jobs must be a report: a job left out would fail without an issue.
     # sim/tests/test_issue1512_nightly_failure_reporter.py checks both.
+    #
+    # All reports arrive in one environment variable, NEEDS. Linux will not
+    # start a process with a variable over 128 KiB, so one oversized report
+    # would stop every other one from being filed too. Each report step
+    # therefore limits its log excerpt to 24,000 bytes of NEEDS, and cuts a
+    # longer one to its first 3,000 characters. The excerpt is JSON-encoded
+    # twice on the way here, so a character JSON may escape counts as 7 bytes,
+    # the most any character can take. The same test checks the total.
     needs: [selftest, xschem-smoke, klt-layout, klt-parasitics]
     if: failure() && github.event_name == 'schedule'
     runs-on: ubuntu-latest
