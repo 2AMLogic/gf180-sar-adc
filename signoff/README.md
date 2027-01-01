@@ -7,7 +7,7 @@ signoff --manifest`, with the grader's own output committed under
 [`reports/`](reports/) and re-derived by CI on every pull request.
 
 Current verdict — record <!-- signoff:current-record -->
-[`20270101-142540-bd0e0d64`](records/20270101-142540-bd0e0d64.md):
+[`20270101-145047-805eef69`](records/20270101-145047-805eef69.md):
 
 ```
 block: gf180-sar-adc  kind: mixed-signal
@@ -350,7 +350,7 @@ footnotes above). Each row's
 reasoning — and every coverage disclosure the checklist requires the
 *claimant* to make, which a `met` verdict does not discharge — is not
 in <!-- signoff:current-record -->
-[`records/20270101-142540-bd0e0d64.md`](records/20270101-142540-bd0e0d64.md)
+[`records/20270101-145047-805eef69.md`](records/20270101-145047-805eef69.md)
 alone. Each record's own title says what it re-pinned or re-pointed and
 whether it moved a row, and its `**Supersedes:**` line links its predecessor,
 so the chain behind the citation above is read by walking it backwards from
@@ -558,6 +558,8 @@ stays true whichever record the citation above names:
   #1506 branch; verdict unchanged at 20/22, no row moved.
 - [`20270101-143323-e3a036fc`](records/20270101-143323-e3a036fc.md) — item 1 (digital) re-pinned over issue #1493's
   `flow_env.klt_version()` signature cleanup in `synth_sar_ctrl.py`; verdict unchanged at 20/22, no row moved.
+- [`20270101-145047-805eef69`](records/20270101-145047-805eef69.md) — item 1 (digital) re-attested after merging `main` (#1506) into the
+  #1493 branch; verdict unchanged at 20/22, no row moved.
 
 ## What is here
 
