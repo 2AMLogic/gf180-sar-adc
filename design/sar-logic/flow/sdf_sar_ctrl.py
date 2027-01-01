@@ -259,7 +259,7 @@ def main() -> int:
                     rid=rid,
                     when=when,
                     pdk=pdk,
-                    klt_v=klt_version(REPO_ROOT),
+                    klt_v=klt_version(),
                     response=response,
                     sdfs=sdfs,
                     dirty=working_tree_dirty(REPO_ROOT, OWN_OUTPUT_PREFIXES),

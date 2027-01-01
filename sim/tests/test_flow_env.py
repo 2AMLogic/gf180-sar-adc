@@ -1574,7 +1574,7 @@ class RunStaCornerSweepTests(unittest.TestCase):
                 )
                 self.assertEqual(self.record.read_text(), self._render_record(**self.rendered))
                 self.git_reader.assert_called_once_with(self.root)
-                self.klt_reader.assert_called_once_with(self.root)
+                self.klt_reader.assert_called_once_with()
                 self.dirty_reader.assert_called_once_with(self.root, ("own/",))
 
     def test_prints_the_hold_slack_only_when_the_result_carries_it(self):

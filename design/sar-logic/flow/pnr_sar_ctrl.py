@@ -641,7 +641,7 @@ def main() -> int:
                 rid=rid,
                 when=when,
                 pdk=pdk,
-                klt_v=klt_version(REPO_ROOT),
+                klt_v=klt_version(),
                 openroad_v=openroad_v,
                 footprint=footprint,
                 response=response,

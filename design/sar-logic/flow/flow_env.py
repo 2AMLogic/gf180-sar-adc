@@ -20,11 +20,11 @@ silently, on the next edit to either. That is the same argument
 `layout/klt_env.py` (issues #194/#253) makes for the `layout/` runners, and
 this module deliberately mirrors its shape.
 
-`repo_root` is a parameter on every function rather than a module constant
-even though this file sits beside its callers (so it *could* compute
-`parents[3]` for itself). Two reasons: each driver already computes its own
-`REPO_ROOT` and stays the single source of truth for it, and a parameter
-makes these functions exercisable against a throwaway checkout --
+`repo_root` is a parameter on every function that reads the checkout, rather
+than a module constant, even though this file sits beside its callers (so it
+*could* compute `parents[3]` for itself). Two reasons: each driver already
+computes its own `REPO_ROOT` and stays the single source of truth for it, and
+a parameter makes these functions exercisable against a throwaway checkout --
 `sim/tests/test_flow_env.py` runs `git`/`git_status_porcelain`/`record_id`
 against a temp-directory git repo, which a module-level constant pinned to
 this working copy would make impossible.
@@ -168,7 +168,7 @@ def liberty_path(pdk, corner: str) -> Path:
     return pdk.path / "libs.ref" / CELL_LIBRARY / "lib" / f"{CELL_LIBRARY}__{corner}.lib"
 
 
-def klt_version(repo_root: Path) -> str:
+def klt_version() -> str:
     """`klt --version` as the evidence records stamp it (`klt_env.klt_version`)."""
     return klt_env.klt_version("klt")
 
@@ -543,7 +543,7 @@ def run_sta_corner_sweep(
     `record_path` `None` is ``--no-record``. Otherwise, once every corner has
     run, the provenance is read here -- ``source_commit(repo_root)``
     (``"unknown"`` when that fails), `working_tree_dirty(repo_root,
-    own_prefixes)` and `klt_version(repo_root)` -- and the record is the text
+    own_prefixes)` and `klt_version()` -- and the record is the text
     ``render_record(results=, klt_v=, dirty=, sha=)`` returns, written
     through :func:`write_record`: an existing record is refused with its
     ``ERROR:`` line and exit 1, as every driver reported it. The record is
@@ -586,7 +586,7 @@ def run_sta_corner_sweep(
         dirty = working_tree_dirty(repo_root, own_prefixes)
         try:
             write_record(
-                record_path, render_record(results=results, klt_v=klt_version(repo_root), dirty=dirty, sha=sha)
+                record_path, render_record(results=results, klt_v=klt_version(), dirty=dirty, sha=sha)
             )
         except FileExistsError as exc:
             print(f"ERROR: {exc}", file=sys.stderr)

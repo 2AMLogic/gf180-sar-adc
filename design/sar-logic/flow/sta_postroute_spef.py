@@ -199,7 +199,7 @@ def record_toolchain(pdk, ext: dict, openroad_version) -> dict:
     (#1255).
     """
     return {
-        "klt": klt_version(REPO_ROOT),
+        "klt": klt_version(),
         "klayout": ext.get("provenance", {}).get("klayout_version"),
         "openroad": openroad_version,
         "pdk": {"variant": pdk.variant, "open_pdks": pdk.version, "source": pdk.discovery},

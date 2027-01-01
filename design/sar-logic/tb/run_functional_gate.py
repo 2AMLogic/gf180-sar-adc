@@ -310,7 +310,7 @@ def main() -> int:
                 rid=rid,
                 when=when,
                 pdk=pdk,
-                klt_v=klt_version(REPO_ROOT),
+                klt_v=klt_version(),
                 corners=corners,
                 dirty=working_tree_dirty(REPO_ROOT, OWN_OUTPUT_PREFIXES),
                 sha=git(REPO_ROOT, "rev-parse", "HEAD") or "unknown",

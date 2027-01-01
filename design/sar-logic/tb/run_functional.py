@@ -97,7 +97,7 @@ def main() -> int:
   wiring); every mutant is killed (`mutation_response.json`).
 - **Scope**: zero-delay RTL only. The gate-level / SDF re-run is item 7 (#645) and reuses `test_sar_ctrl.py`
   with a different `sources` list.
-- **Tool versions**: `klt` `{klt_version(REPO_ROOT)}`; {env.get("engine")} {env.get("engine_version")};
+- **Tool versions**: `klt` `{klt_version()}`; {env.get("engine")} {env.get("engine_version")};
   cocotb {env.get("cocotb_version")}; random seed {env.get("random_seed")}.
 - **Reproducibility**: commit `{git(REPO_ROOT, "rev-parse", "HEAD") or "unknown"}`; re-run with
   `python3 design/sar-logic/tb/run_functional.py` (response `environment` paths are the run host's).
