@@ -291,7 +291,7 @@ jobs:
         # triggered them is already watching the run. This step only writes
         # the report; `report-failures` files it.
         id: report
-        if: failure() && github.event_name == 'schedule'
+        if: failure() && github.event_name == 'pull_request'
         uses: actions/github-script@v7
         env:
           STAGE4_REGRESSED: ${{ steps.selftest.outputs.stage4_regressed }}
@@ -556,7 +556,7 @@ jobs:
         # sabotage/negative-control check, so there is no regression tier here
         # equivalent to `selftest`'s stage 4.
         id: report
-        if: failure() && github.event_name == 'schedule'
+        if: failure() && github.event_name == 'pull_request'
         uses: actions/github-script@v7
         with:
           script: |
@@ -767,7 +767,7 @@ jobs:
         # marker. Scheduled runs only; never loom:urgent -- a drifted layout
         # report is triage work, not a broken safety net.
         id: report
-        if: failure() && github.event_name == 'schedule'
+        if: failure() && github.event_name == 'pull_request'
         uses: actions/github-script@v7
         with:
           script: |
@@ -1041,7 +1041,7 @@ jobs:
         # and this one would point at the wrong file.
         id: report-parasitics
         if: >-
-          failure() && github.event_name == 'schedule' &&
+          failure() && github.event_name == 'pull_request' &&
           (steps.parasitics.conclusion == 'failure' || steps.lef.conclusion != 'failure')
         uses: actions/github-script@v7
         with:
@@ -1108,7 +1108,7 @@ jobs:
         # step is skipped then and the previous report step covers it once.
         # Scheduled runs only; never loom:urgent, for the reason above.
         id: report-lef
-        if: failure() && github.event_name == 'schedule' && steps.lef.conclusion == 'failure'
+        if: failure() && github.event_name == 'pull_request' && steps.lef.conclusion == 'failure'
         uses: actions/github-script@v7
         with:
           script: |
@@ -1191,7 +1191,7 @@ jobs:
     # jobs must be a report: a job left out would fail without an issue.
     # sim/tests/test_issue1512_nightly_failure_reporter.py checks both.
     needs: [selftest, xschem-smoke, klt-layout, klt-parasitics]
-    if: failure() && github.event_name == 'schedule'
+    if: failure() && github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
 
